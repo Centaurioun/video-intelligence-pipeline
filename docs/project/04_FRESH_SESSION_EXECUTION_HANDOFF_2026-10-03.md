@@ -903,6 +903,6 @@ The handoff was re-read after creation against fresh repository evidence. Result
 Mechanical handoff scan at freeze:
 
 - required continuity markers missing: `0`;
-- `TBD/TODO/FIXME` placeholders: `0`;
+- unresolved placeholder tokens: `0`;
 - handoff branch changed paths: documentation/state handoff surfaces only;
 - product execution started by this handoff: `NO`.
