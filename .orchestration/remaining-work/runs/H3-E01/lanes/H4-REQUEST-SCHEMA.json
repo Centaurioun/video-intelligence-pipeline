@@ -1,0 +1,83 @@
+{
+  "PORTFOLIO_ID": "remaining-work-execution-atlas-v1",
+  "GOAL_ID": "H3-E01-20261003",
+  "LANE_ID": "H4-REQUEST-SCHEMA",
+  "BRANCH": "agent/h3-e01/request-schema",
+  "BASE_SHA": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "HEAD_SHA": null,
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-REQUEST-SCHEMA.json"
+  ],
+  "interface_surface_observations": {
+    "existing_request_type": {
+      "path": "src/gate3/refinement_request.py",
+      "state": "already_exists_at_base",
+      "shape": "frozen dataclass with request_id, originator_kind, source_revision_id, requested_start_ticks, requested_end_ticks",
+      "validation": "originator_kind in human/policy; end > start; no exact-int guard, digest/path/stream/candidate/attempt/idempotency/timebase fields, or closed input mapping",
+      "other_type": "ResolvedResult(request_id, resolved_start_ticks, resolved_end_ticks, policy)"
+    },
+    "contract_delta": "Existing RefinementRequest is a request for human/policy temporal authority resolution, whereas H3-E01 requires a control envelope for deterministic byte-bound measurement from a non-binding retrieval candidate. Reusing the existing name/meaning without an explicit compatibility decision conflates authority origin with producer provenance and is a material interface mismatch.",
+    "refinement": "gate3.refinement.refine accepts a PtsTable plus requested tuple and requires attempt_id, source_revision_id, source_content_digest, stream_index, and byte authority (container_path or verified measurement artifact); its IDs are derived from attempt/revision/stream/endpoints/domain/content digest. It does not take a request ID or idempotency key.",
+    "ingress": "validate_candidate is a closed A.1 candidate ingress, derives observation_group_key from producer/invocation/config/input digests plus optional stage_idempotency_key, and marks no semantic ingress binding-eligible. Logical idempotency identity is distinct from unique attempt identity.",
+    "container_pts": "container.parse_iso_bmff_timing(path, selected_stream_index=...) returns measured source digest, stream index, media_timescale, and ordered source-native pts_ticks. PtsTable requires nonempty, nondecreasing integer ticks and TimeBase. Gate-3 refinement checks exact-int endpoints, endpoint membership, measured byte/stream/timebase agreement, and contract-authorized tail behavior."
+  },
+  "proposed_closed_request_design": {
+    "type": "frozen dataclass; construction from mappings, if supported, rejects any key outside the exact field set",
+    "fields": {
+      "request_id": "nonempty opaque stable logical request identifier; do not derive from semantic rank/score/timestamp",
+      "candidate_assertion_ref": "nonempty provenance reference to the admitted MATCHED candidate/assertion",
+      "source_revision_id": "nonempty opaque source revision identity; remains distinct from content digest",
+      "source_locator": "nonempty exact local path string; do not silently resolve/canonicalize/re-target it; measurement boundary separately requires named regular non-symlink file per Frozen Core",
+      "expected_source_sha256": "exact lowercase 64-hex SHA-256 required (not optional; revision identity is not a substitute)",
+      "stream_index": "nonnegative int with bool explicitly rejected",
+      "requested_start_pts": "exact int with bool rejected",
+      "requested_end_pts": "exact int with bool rejected; require start < end; half-open source PTS interval",
+      "producer_attempt_id": "nonempty unique attempt identifier; retries get new attempt IDs",
+      "idempotency_key": "nonempty stable logical operation key, separate from attempt ID and request ID",
+      "expected_timebase": "optional pair of exact positive integers (num, den), both bool-rejected; consistency assertion only, compare rationally to measured timebase, never use to build PTS table or convert endpoints"
+    },
+    "validation": [
+      "Validate exact runtime types before numeric comparisons; reject bool and float for stream and PTS fields.",
+      "Require [start,end) nonempty; endpoint observability/tail admissibility is deferred to fresh source-native measurement, not schema validation.",
+      "Reject malformed digest, empty required strings, missing required fields, and undeclared mapping fields.",
+      "Keep request/control object outside evidence classes; it is not MEASURED and does not itself grant binding, editorial acceptance, or plan/render authority."
+    ],
+    "identity_idempotency": "request_id identifies the logical request envelope; idempotency_key groups retries of that logical operation; producer_attempt_id identifies one execution. Deterministic refinement authority identity should continue to use the existing Gate-3 derivation unless deliberately extended under contract: current refinement_id includes attempt_id and therefore changes across retries. Do not deduplicate or alias different source revision, expected digest, stream, endpoints, domain, or measurement evidence. If retry-stable result identity is needed, separately define a logical authority key excluding attempt and retain attempt lineage; no such stable identity is currently defined by Gate-3."
+  },
+  "relevant_constraints": [
+    "Frozen Core requires source revision identity and source content digest as distinct required bindings.",
+    "Semantic/model/provider timestamps, rank, and score remain candidate evidence and cannot define exact requested PTS boundaries or confer binding.",
+    "Exact temporal authority starts only after measuring source-native PTS/timebase from named bytes; expected timebase is only a contradiction check.",
+    "Named source bytes must be hashed before and after refinement; source changes refuse; source media and prior sealed evidence remain immutable.",
+    "Only existing Gate-3 measured endpoint and tail contracts justify requested endpoints; no nominal-FPS arithmetic or seconds-to-frame inference.",
+    "Successful MEASURED output still requires gate3.refinement.is_binding_eligible(...); this is technical-boundary evidence, not semantic event truth or editorial/render authority.",
+    "Canonical contracts distinguish logical idempotency key from unique attempt ID."
+  ],
+  "test_entrypoints": [
+    "tests/vip_fvs/adversarial/test_temporal_authority.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "focused tests under tests/gate3/ for refinement, PTS, and container authority"
+  ],
+  "findings": [
+    "A request dataclass already exists at the immutable base, contrary to the apparent create-new-file assumption; however, it is a different contract and is not frozen/closed to the H3-E01 required surface.",
+    "The H3-E01 adapter can use the current deterministic refinement and byte-binding machinery; its current candidate wrapper takes source/revision/endpoints as separate kwargs, accepts an absent expected digest, and has no request envelope.",
+    "Request schema ownership needs root adjudication on whether the existing Gate-3 human/policy request API is replaced/versioned, renamed, or preserved alongside a distinct refinement execution request."
+  ],
+  "open_Problems": [
+    {
+      "id": "H3-E01-REQUEST-TYPE-COLLISION",
+      "status": "OPEN_FOR_ROOT_DISPOSITION",
+      "problem": "Existing RefinementRequest represents authority-resolution intent; H3-E01 uses the same type name for a byte-bound measurement request with different required fields and invariants.",
+      "impact": "Blind overwrite could break external Gate-3 consumers or conflate policy/human originator with producer attempt. Resolve API compatibility/versioning before implementation."
+    },
+    {
+      "id": "H3-E01-RETRY-IDENTITY-SEMANTICS",
+      "status": "OPEN_FOR_ROOT_DISPOSITION",
+      "problem": "Current refinement_id includes attempt_id, while frozen test language asks deterministic identity for repeated identical request/evidence where Gate-3 defines it.",
+      "impact": "Same attempt replay is deterministic; cross-attempt retry gets a different refinement_id. Do not change existing identity semantics unless root confirms that the Frozen Core intends retry-stable authority identity."
+    }
+  ],
+  "blocker": null,
+  "STATE_PATH": ".orchestration/remaining-work/runs/H3-E01/lanes/H4-REQUEST-SCHEMA.json",
+  "memo_head_sha_note": "HEAD_SHA is null because a commit cannot contain its own SHA. The exact memo commit SHA is returned in the lane handoff."
+}
