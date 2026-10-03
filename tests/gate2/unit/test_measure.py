@@ -8,6 +8,7 @@ from gate2.measure import (
     Measurement,
     MeasurementSet,
 )
+from gate2.preregistration import FrozenPreregistration, Preregistration, PreregistrationError
 from gate0.identity import digest_json
 
 
@@ -68,3 +69,14 @@ def test_serialization_is_deterministic_and_digest_bearing():
 def test_descriptive_identity_is_permitted():
     m = Measurement.measured(metric_id="scene-17-duration", value=2.0, unit="s", derivation="PTS delta")
     assert m.metric_id == "scene-17-duration"
+
+
+def test_gate2_package_exports_its_current_measurement_and_preregistration_seam():
+    import gate2
+
+    assert gate2.Measurement is Measurement
+    assert gate2.MeasurementSet is MeasurementSet
+    assert gate2.NOT_OBSERVED is NOT_OBSERVED
+    assert gate2.Preregistration is Preregistration
+    assert gate2.PreregistrationError is PreregistrationError
+    assert gate2.FrozenPreregistration is FrozenPreregistration
