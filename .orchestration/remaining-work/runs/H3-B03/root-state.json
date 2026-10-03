@@ -109,11 +109,10 @@
   },
   "durability": {
     "remote_execution_branch": "execution/h3-b03-batch-002-20261003",
-    "first_checkpoint_sha": "27230ca2f56d5137f49ed29663ab4fc9bb17a257",
-    "first_checkpoint_push": "SUCCESS; non-force new branch push",
-    "final_receipt_commit": "recorded in Frozen Core terminal receipt",
-    "final_push_status": "PENDING",
-    "execution_head_equals_remote": "PENDING_FINAL_RECEIPT_PUSH"
+    "last_verified_checkpoint_sha": "6a686e74c3f834f8b96aeb4f4a99c97e3168e263",
+    "checkpoint_push": "SUCCESS; non-force fast-forward; local execution HEAD equaled origin execution branch after fetch",
+    "final_state_commit": "this durable state update; terminal receipt records its exact SHA and final remote equality",
+    "canonical_main_modified": false
   },
   "unlocks": [
     "H3-B04"
