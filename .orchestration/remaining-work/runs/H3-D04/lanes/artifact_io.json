@@ -1,0 +1,35 @@
+{
+  "task": "H3-D04",
+  "lane_id": "H3-D04-ARTIFACT-IO",
+  "status": "BUILD_GREEN",
+  "branch": "agent/h3-d04/artifact-io",
+  "base_sha": "32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+  "head_sha": null,
+  "changed_paths": [
+    "src/gate1/artifacts.py",
+    "tests/gate1/unit/test_artifacts_verifier.py",
+    ".orchestration/remaining-work/runs/H3-D04/lanes/artifact_io.json"
+  ],
+  "tdd": {
+    "red_observed": [
+      "test_loader_rejects_noncanonical_or_unsorted_jsonl failed because loader accepted unsorted records",
+      "test_frozen_protocol_binds_current_d01_ranking_input_declarations failed with KeyError for stale ranking_input_artifacts field"
+    ],
+    "green": "48 focused Gate-1 artifact/canonical-json/contract/schema tests passed"
+  },
+  "test_entrypoints": [
+    "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py tests/gate1/unit/test_canonical_json.py tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py",
+    "git diff --check"
+  ],
+  "public_interfaces_changed": [
+    "load_artifact_root validates the exact ten-file closure, registry mappings, schema references, and canonical JSON/JSONL bytes",
+    "frozen_protocol_payload now binds current D01 candidate_production_inputs as ordered ranking_input_declarations"
+  ],
+  "shared_surfaces_touched": [],
+  "contract_deltas": [
+    "Current D01 manifest candidate_production_inputs replaces stale ranking_input_artifacts as the frozen ranking-input identity input"
+  ],
+  "open_problem_ids": [],
+  "blocker": null,
+  "push_status": "NOT_PUSHED; lane branch handoff to root integrator"
+}
