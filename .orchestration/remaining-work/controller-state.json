@@ -32,5 +32,12 @@
   "prompts_dispatched": true,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
-  "phase9_status": "EXECUTION_ACTIVE_BATCH_002_READY_BOOTSTRAP_V2_0_3"
+  "phase9_status": "EXECUTION_ACTIVE_BATCH_002_READY_BOOTSTRAP_V2_0_3",
+  "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-001/manifest.json",
+  "current_launch_pack_dispatched": false,
+  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/batch-001-reconciliation-20261003.json",
+  "active_recovery_prompt_refs": [
+    ".orchestration/remaining-work/reconciliation/prompts/01-H3-E01-durability-recovery.md",
+    ".orchestration/remaining-work/reconciliation/prompts/02-H3-F01-durability-recovery.md"
+  ]
 }
