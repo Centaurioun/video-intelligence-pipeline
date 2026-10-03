@@ -792,7 +792,8 @@ def test_first_real_launch_pack_binds_bootstrap_v2_and_copy_ready_prompts():
     pack_path = ROOT / ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
     pack = json.loads(pack_path.read_text())
     bootstrap = pack["launch_bootstrap"]
-    assert bootstrap["version"] == "launch-bootstrap-v2.0.3"
+    assert bootstrap["version"] == "launch-bootstrap-v2.0.2"
+    assert bootstrap["metadata_ref"].endswith("launch-bootstrap-v2.0.2.json")
     bootstrap_text = (ROOT / bootstrap["ref"]).read_text()
     assert hashlib.sha256((ROOT / bootstrap["ref"]).read_bytes()).hexdigest() == bootstrap["sha256"]
     for entry in pack["entries"]:
