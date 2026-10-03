@@ -75,18 +75,13 @@ def _paths_overlap(a: str, b: str) -> bool:
 
 
 def _resolve_current_main(root: Path) -> tuple[str, str]:
-    resolved = {}
-    for ref in ("origin/main", "main"):
-        proc = _git(root, "rev-parse", "--verify", ref, check=False)
-        if proc.returncode == 0:
-            resolved[ref] = proc.stdout.strip()
-    if not resolved:
-        raise RuntimeError("cannot_resolve_canonical_main")
-    if "origin/main" in resolved and "main" in resolved and resolved["origin/main"] != resolved["main"]:
-        raise RuntimeError("main_ref_mismatch")
-    if "origin/main" in resolved:
-        return "origin/main", resolved["origin/main"]
-    return "main", resolved["main"]
+    origin = _git(root, "rev-parse", "--verify", "origin/main", check=False)
+    if origin.returncode == 0:
+        return "origin/main", origin.stdout.strip()
+    local = _git(root, "rev-parse", "--verify", "main", check=False)
+    if local.returncode == 0:
+        return "main", local.stdout.strip()
+    raise RuntimeError("cannot_resolve_canonical_main")
 
 
 def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
@@ -257,6 +252,11 @@ def workspace_preflight(root: Path, task_id: str, overlay_path: Path, worktree: 
     overlay_path = Path(overlay_path)
     if not overlay_path.is_absolute():
         overlay_path = root / overlay_path
+
+    packet = packet_preflight(root, task_id, overlay_path)
+    if packet.get("status") != "PASS":
+        return packet
+
     try:
         overlay = _load(overlay_path)
         atlas = _load(root / ".orchestration/remaining-work/atlas/atlas.json")
