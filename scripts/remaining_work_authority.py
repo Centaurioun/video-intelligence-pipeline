@@ -55,7 +55,9 @@ def validate_implementation_authority(
     if not isinstance(record, dict):
         return "implementation_authorization_record_invalid", actual_digest
 
-    supersession = record.get("supersession") or {}
+    supersession = record.get("supersession")
+    if not isinstance(supersession, dict):
+        return "implementation_authorization_record_invalid", actual_digest
     if (
         record.get("schema_version") != "owner-implementation-authorization.v1"
         or record.get("status") != "AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION"
@@ -91,6 +93,8 @@ def validate_implementation_authority(
 
     authority_refs = record.get("authority_inputs")
     if not isinstance(authority_refs, dict):
+        return "implementation_authorization_record_invalid", actual_digest
+    if any(not isinstance(authority_refs.get(key), dict) for key in AUTHORITY_PATHS):
         return "implementation_authorization_record_invalid", actual_digest
     for key, expected_path in AUTHORITY_PATHS.items():
         ref_key = "successor_implementation_plan" if key == "successor_implementation_plan" else key

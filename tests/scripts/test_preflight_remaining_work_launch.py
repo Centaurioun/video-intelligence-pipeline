@@ -6,6 +6,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "preflight-remaining-work-launch.py"
 
@@ -390,6 +392,43 @@ def test_packet_preflight_leaves_historical_amendment_unchanged(tmp_path):
     got = m.packet_preflight(repo, "H3-X01", overlay)
     assert got["status"] == "PASS"
     assert historical.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    ("path", "malformed"),
+    [
+        (("supersession",), "invalid"),
+        (("authority_inputs", "task4_amendment"), ["invalid"]),
+    ],
+)
+def test_packet_preflight_structures_malformed_authority_records_as_blocked(
+    tmp_path, path, malformed
+):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    record_path = _require_fixture_authority(repo, overlay)
+    record = json.loads(record_path.read_text())
+    target = record
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = malformed
+    record_path.write_text(json.dumps(record, sort_keys=True) + "\n")
+    auth_ref = {
+        "path": str(record_path.relative_to(repo)),
+        "sha256": hashlib.sha256(record_path.read_bytes()).hexdigest(),
+    }
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"][0]["implementation_authorization_ref"] = auth_ref
+    atlas_path.write_text(json.dumps(atlas))
+    overlay_data = json.loads((repo / overlay).read_text())
+    overlay_data["implementation_authorization_ref"] = auth_ref
+    (repo / overlay).write_text(json.dumps(overlay_data))
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "implementation_authorization_record_invalid" in got["problems"]
 
 
 def test_workspace_preflight_rejects_dirty_isolated_worktree_without_cleanup(tmp_path):
