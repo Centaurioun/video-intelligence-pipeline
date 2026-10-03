@@ -100,5 +100,12 @@
       "candidate_tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df"
     }
   ],
-  "push_status": "PENDING_NON_FORCE_PUSH"
+  "push_status": "SUCCESS_NON_FORCE",
+  "push_evidence": {
+    "remote": "origin",
+    "branch": "execution/h3-b04-batch-003-20261003",
+    "initial_pushed_head": "9b87bd90b1e58197dc0276efe54990becd287cd5",
+    "method": "fast-forward, non-force",
+    "receipt_update": "This receipt change is to be included in the next fast-forward push."
+  }
 }
