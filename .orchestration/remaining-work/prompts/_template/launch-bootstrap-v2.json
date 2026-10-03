@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-launch-bootstrap.v2",
-  "version": "launch-bootstrap-v2.0.0",
-  "sha256": "731ffa38718fe1c11d937df2e1f2bfb7707a0eddf73233cb8ba87a4fc3f29808",
+  "version": "launch-bootstrap-v2.0.1",
+  "sha256": "5d0a3cac86e8b4a75d3d57ebdc9fb8597f36b56250228bf3bad31e95413d658f",
   "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md",
   "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
   "verified_superpowers_skills": [
