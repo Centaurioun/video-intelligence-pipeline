@@ -23,8 +23,10 @@ Durable progress:
 
 - Chunk A complete and policy v5 canonical on `main`.
 - Chunk B complete on `execution/remaining-work-atlas-machinery-20261003@fd416e9ec03a2d4a5e7899dbd3d0422bec494602`.
-- Next: **Chunk C / Phase 4 — actual Remaining Work table of contents + DAG + contract fingerprints + H0=100 weight freeze.**
-- Prompt generation has not started.
+- Chunk C complete on `execution/remaining-work-atlas-toc-20261003@35585a13f1f51ac106ec67902ef6df067423c73f`.
+- Frozen Atlas: **7 H1 / 33 H3 / H0=100**, with **6 initial READY H3** totaling **21/100** and zero predicted independent-writer overlap pairs.
+- Next: **Chunk D1 / Phase 5 — generate/version/validate H1-A Frozen Core prompts only (H3-A01..H3-A07).**
+- No Codex execution prompts have been dispatched.
 
 Do not reinterpret older sections below as requiring four roots, one heavy job, or serial chapter/certification barriers.
 
