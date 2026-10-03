@@ -73,6 +73,7 @@ def _candidate_entry(node: dict) -> dict | None:
         'write_domain': list(node.get('write_domain') or []),
         'prompt_core_ref': node.get('prompt_core_ref'),
         'prompt_core_sha256': node.get('prompt_core_sha256'),
+        'overlay_ref': node.get('overlay_ref'),
     }
 
 
@@ -201,7 +202,7 @@ def render_pack(*, root: Path, batch_id: str, generated_at_head: str, output_dir
         digest = hashlib.sha256(core_text.encode('utf-8')).hexdigest()
         if digest != entry['prompt_core_sha256']:
             raise ValueError(f"prompt core hash mismatch for {entry['task_id']}")
-        overlay_path = core_path.with_name('overlay.json')
+        overlay_path = root / entry['overlay_ref'] if entry.get('overlay_ref') else core_path.with_name('overlay.json')
         overlay = load_json(overlay_path)
         _validate_overlay(overlay, entry['task_id'])
 

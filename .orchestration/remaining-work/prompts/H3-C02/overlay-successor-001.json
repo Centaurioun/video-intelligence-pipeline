@@ -22,7 +22,7 @@
     "ENV_ADMIN": 1
   },
   "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
-  "reconciled_at_head": "b9ef1d9e5931738a41d94e612c888490c9fcf310",
+  "reconciled_at_head": "4cb3b0b83010d84bafe6090a9f053ac9aec43327",
   "reconciled_contract_deltas": [
     {
       "problem_id": "H3-B04-CD-001",

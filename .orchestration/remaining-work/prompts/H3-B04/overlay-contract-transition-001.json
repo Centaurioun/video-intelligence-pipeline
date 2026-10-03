@@ -20,7 +20,7 @@
     "ENV_ADMIN": 1
   },
   "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
-  "reconciled_at_head": "b9ef1d9e5931738a41d94e612c888490c9fcf310",
+  "reconciled_at_head": "4cb3b0b83010d84bafe6090a9f053ac9aec43327",
   "contract_fingerprints": {
     "vip_fvs_local_semantic": "851b18616d0b2e338e8221728bcfa5b423462156",
     "vip_fvs_retrieval_adapter": "473948ce43ecc41f1b5e68a0208f58b217457fd0",

@@ -14,5 +14,5 @@
   ],
   "build_progress_percent": 40.0,
   "verification_progress_percent": 29.0,
-  "note": "B04 same-ID producer transition reconciled with immutable consumed evidence and exact candidate output blobs. Batch-004 A03 remains in flight. Batch-005 selects the B04 VERIFY, B05/C02/E02 BUILD frontier and excludes A03."
+  "note": "B04 same-ID producer transition reconciled with immutable consumed evidence and exact candidate output blobs. Batch-004 A02, E01, and A03 remain owned; Batch-005 selects B04 VERIFY and B05/C02/E02 BUILD."
 }

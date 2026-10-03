@@ -140,6 +140,34 @@ def test_render_pack_writes_copy_ready_prompt_and_manifest(tmp_path):
     assert '# CORE' in prompt
 
 
+def test_render_pack_uses_atlas_overlay_ref_for_versioned_core(tmp_path):
+    m = load_mod()
+    root = tmp_path
+    n = node('H3-A')
+    n['prompt_core_ref'] = '.orchestration/remaining-work/prompts/H3-A/v1.0.1/core.md'
+    n['overlay_ref'] = '.orchestration/remaining-work/prompts/H3-A/overlay-successor-001.json'
+    core = root / n['prompt_core_ref']
+    core.parent.mkdir(parents=True)
+    body = '# Versioned CORE\n'
+    core.write_text(body)
+    import hashlib
+    n['prompt_core_sha256'] = hashlib.sha256(body.encode()).hexdigest()
+    overlay = root / n['overlay_ref']
+    overlay.parent.mkdir(parents=True, exist_ok=True)
+    overlay.write_text(json.dumps({
+        'schema_version':'remaining-work-launch-overlay.v1','task_id':'H3-A','version':'h3-a-overlay-v1.1',
+        'base_sha':'e'*40,'dependency_heads':{},'branch':'execution/h3-a','worktree':None,
+        'open_problem_ids':[],'contract_deltas':[],'resource_leases':{'LIGHTWEIGHT_CPU_TEST':16},
+        'resolved_model_identity':'gpt-6-luna | reasoning=medium | family=LUNA','reconciled_at_head':'f'*40,
+    }))
+    (root/'.orchestration/remaining-work/atlas').mkdir(parents=True)
+    (root/'.orchestration/remaining-work/atlas/atlas.json').write_text(json.dumps(atlas([n])))
+    _write_launch_bootstrap_v2(root)
+    out = root/'.orchestration/remaining-work/launch-packs/batch-001'
+    manifest = m.render_pack(root=root, batch_id='batch-001', generated_at_head='f'*40, output_dir=out)
+    assert manifest['entries'][0]['overlay_ref'] == n['overlay_ref']
+
+
 def _write_launch_bootstrap_v2(root):
     import hashlib
     template = root / '.orchestration/remaining-work/prompts/_template'
