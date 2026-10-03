@@ -1,0 +1,45 @@
+{
+  "schema_version": "remaining-work-authority-rebind-proposal.v1",
+  "proposal_id": "H3-A04-AUTHORITY-REBIND-V1.0.1-PROPOSED-20261004",
+  "status": "PROPOSED_NOT_ACTIVE",
+  "task_id": "H3-A04",
+  "historical_authority": {
+    "record_ref": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "record_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+    "authorized_chain": "Gate-0 successor Tasks 4–12 / H3-A02 through H3-A07",
+    "historical_scope_remains_valid": true,
+    "owner_authorization_record_must_not_be_mutated": true
+  },
+  "core_binding": {
+    "old_version": "h3-a04-core-v1.0.0",
+    "old_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+    "old_metadata_sha256": "14f1b258b8ec855e0f803768be06a79e3e9d244abe9c4a75bf44b3fb7730e9a0",
+    "new_version": "h3-a04-core-v1.0.1",
+    "new_core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
+    "new_metadata_sha256": "a2d7626337ead46ad09e7abeb01d181f16e5a3710a8f1443bf2ea75e268e0a73"
+  },
+  "exact_write_domain_delta": {
+    "added": [
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py"
+    ],
+    "removed": [],
+    "directories_or_globs": [],
+    "behavior_change": false,
+    "contract_change": false
+  },
+  "rebind_decision": {
+    "behavioral_task_chain_authority": "REMAINS_HISTORICAL_AUTHORITY",
+    "exact_core_binding": "MUST_BE_EXPLICITLY_UPDATED",
+    "owner_authorization_still_required_before_activation": true,
+    "owner_authorization_status": "NOT_GRANTED_FOR_V1.0.1",
+    "automatic_inheritance_to_new_core": false,
+    "dispatch_authorized": false,
+    "activation_authorized": false
+  },
+  "activation_effects_if_later_owner_approved": [
+    "Explicitly bind H3-A04 to h3-a04-core-v1.0.1 and its exact hashes.",
+    "Reconcile only the H3-A04 prompt index, Atlas references/state, and any launch artifacts that must consume the newly authorized binding.",
+    "Do not change Task-6 behavior, contracts, dependencies, acceptance criteria, resource class, owner-authority exclusions, or Gate-0 temporal/evidence rules."
+  ]
+}

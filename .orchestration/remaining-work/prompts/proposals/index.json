@@ -1,0 +1,19 @@
+{
+  "schema_version": "remaining-work-proposal-catalog.v1",
+  "status": "PROPOSALS_ONLY_NOT_ACTIVE",
+  "proposals": [
+    {
+      "task_id": "H3-A04",
+      "version": "h3-a04-core-v1.0.1",
+      "status": "PROPOSED_NOT_ACTIVE",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1-proposed/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1-proposed/core.json",
+      "core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
+      "metadata_sha256": "a2d7626337ead46ad09e7abeb01d181f16e5a3710a8f1443bf2ea75e268e0a73",
+      "proposal_ref": ".orchestration/remaining-work/prompts/proposals/h3-a04-core-v1.0.1-proposal.json",
+      "authority_rebind_ref": ".orchestration/remaining-work/prompts/proposals/h3-a04-authority-rebind-v1.0.1-proposal.json",
+      "active_prompt_index_unchanged": true,
+      "dispatch_authorized": false
+    }
+  ]
+}
