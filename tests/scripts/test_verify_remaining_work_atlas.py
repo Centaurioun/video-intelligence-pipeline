@@ -869,6 +869,8 @@ def _write_launch_prompt_fixture(root: Path, *, stale_core=False, stale_overlay=
     core_ref = node_a["prompt_core_ref"]
     core_text = (root / core_ref).read_text()
     overlay_ref, overlay = _write_exact_overlay_for_launch_prompt(root, "H3-A", "c" * 40)
+    node_a["overlay_ref"] = overlay_ref
+    write_json(root, ATLAS_REL, a)
     embedded_core = core_text + ("STALE\n" if stale_core else "")
     embedded_overlay = dict(overlay)
     if stale_overlay:
