@@ -102,6 +102,7 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
             "resource_class": "LIGHTWEIGHT_CPU_TEST",
             "prompt_core_ref": core_ref,
             "prompt_core_sha256": digest,
+            "overlay_ref": core_ref.replace("core.md", "overlay.json"),
         }],
     }
     (repo / ".orchestration/remaining-work/atlas/atlas.json").write_text(json.dumps(atlas))

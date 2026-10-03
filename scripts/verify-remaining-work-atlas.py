@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -749,7 +750,12 @@ def verify_launch_pack(
                             problems.add(f"launch prompt overlay invalid JSON for {task_id}")
                         else:
                             generated_at_head = pack.get("generated_at_head")
-                            if embedded_overlay.get("base_sha") != generated_at_head:
+                            from remaining_work_materialized_base import is_materialized_base_candidate
+                            materialized_metadata = (
+                                not historical
+                                and is_materialized_base_candidate(task_id, embedded_overlay)
+                            )
+                            if embedded_overlay.get("base_sha") != generated_at_head and not materialized_metadata:
                                 problems.add(f"launch overlay base/generation mismatch for {task_id}")
                             if historical:
                                 snapshot_leases = embedded_overlay.get("resource_leases")
@@ -770,8 +776,27 @@ def verify_launch_pack(
                                     if isinstance(exact_overlay, dict) and embedded_overlay != exact_overlay:
                                         problems.add(f"launch prompt overlay mismatch for {task_id}")
                                     if isinstance(exact_overlay, dict):
-                                        if exact_overlay.get("base_sha") != generated_at_head:
+                                        if exact_overlay.get("base_sha") != generated_at_head and not materialized_metadata:
                                             problems.add(f"launch overlay base/generation mismatch for {task_id}")
+                                        if not historical and is_materialized_base_candidate(task_id, exact_overlay):
+                                            from remaining_work_materialized_base import validate_materialized_base
+                                            current_main = subprocess.run(
+                                                ["git", "-C", str(root), "rev-parse", "--verify", "origin/main"],
+                                                text=True, capture_output=True, check=False,
+                                            )
+                                            if current_main.returncode != 0:
+                                                current_main = subprocess.run(
+                                                    ["git", "-C", str(root), "rev-parse", "--verify", "main"],
+                                                    text=True, capture_output=True, check=False,
+                                                )
+                                            materialized_error = validate_materialized_base(
+                                                root, task_id, by_id[task_id], exact_overlay,
+                                                current_controller_sha=current_main.stdout.strip() if current_main.returncode == 0 else "",
+                                                generated_at_head=generated_at_head,
+                                                overlay_ref=overlay_ref,
+                                            )
+                                            if materialized_error:
+                                                problems.add(f"launch {materialized_error} for {task_id}")
 
                         core_section = prompt_text.split(core_marker, 1)[1]
                         if core_section.startswith("\n\n"):

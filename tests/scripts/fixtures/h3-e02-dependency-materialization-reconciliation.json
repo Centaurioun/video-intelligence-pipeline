@@ -1,0 +1,87 @@
+{
+  "auto_merge_tree": "c7af2032fdbc5d0931f159c6462337d36cc7afcf",
+  "conflict_paths": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/atlas/contract-registry.json",
+    ".orchestration/remaining-work/prompts/H3-E01/overlay-repair-001.json",
+    ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-001.json",
+    ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/problem-reconciliation.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json"
+  ],
+  "controller_base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "controller_winning_blobs": {
+    ".orchestration/remaining-work/atlas/atlas.json": "61c6dac477427cc44ab9b782bc06c517daa67b69",
+    ".orchestration/remaining-work/atlas/contract-registry.json": "ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8",
+    ".orchestration/remaining-work/prompts/H3-E01/overlay-repair-001.json": "49464509e1998d510766acb0d157e31a34707401",
+    ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-001.json": "4316e3ff05f124ceff052d6cdbd1149f8b7b2e48",
+    ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json": "7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+    ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation.json": "2f9b73ee36dda6efd84aaa15101169109efcf5c1",
+    ".orchestration/remaining-work/runs/H3-E01/verification/problem-reconciliation.json": "f299d525a53b4ecdcde532d2e4e571d904a90f26",
+    ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json": "210a56559a7cd61a01442da69f662e3e09b0b309"
+  },
+  "dependency_blobs": {
+    ".orchestration/remaining-work/atlas/atlas.json": "6889365ecbf10de6d9c7fdf743e6bab93452aa05",
+    ".orchestration/remaining-work/atlas/contract-registry.json": "fa6394848059cdc2503c8bbec555ebbefd523ee9",
+    ".orchestration/remaining-work/prompts/H3-E01/overlay-repair-001.json": "e8a3d4ba415bb01d2fb6f0f9721fdfbda5fcb248",
+    ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-001.json": "5137faa55d5c8de55e46c0428bfea605a5470c2a",
+    ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json": "6c7504a5d4b2956533ea72eec0e287b739a3260b",
+    ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation.json": "1542948aa089c016b09927724230ab962f598774",
+    ".orchestration/remaining-work/runs/H3-E01/verification/problem-reconciliation.json": "d4447fa93aaa2c6ad712bc2778176ac9e0505dce",
+    ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json": "5554baff62fbd145efbcd6c76bcafe462eac10a5"
+  },
+  "dependency_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+  "dependency_tree": "994030816eca9db050a3ba53945baeb31b6c11a3",
+  "extra_conflict_policy": "STOP",
+  "field_level_merge": false,
+  "materialization_merge_commit": "75034492ed565a68df1d1aedf47f7da400a1c804",
+  "materialization_merge_tree": "4515616ccfbc58cfba26a632369945530aaad772",
+  "preservation": {
+    "controller_blobs_preserved_whole_file": true,
+    "dependency_commit_is_merge_parent": true,
+    "exact_dependency_ancestry": true,
+    "historical_e01_evidence_reachable": true,
+    "product_and_test_changes_materialized_without_conflicts": true
+  },
+  "product_conflict_exception": false,
+  "product_conflicts": [],
+  "schema_version": "remaining-work-dependency-materialization-reconciliation.v1",
+  "semantic_disposition": "KEEP_CURRENT_CONTROLLER_WHOLE_FILE",
+  "simulated_conflict_paths": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/atlas/contract-registry.json",
+    ".orchestration/remaining-work/prompts/H3-E01/overlay-repair-001.json",
+    ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-001.json",
+    ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/problem-reconciliation.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json"
+  ],
+  "source_test_conflict_paths": [],
+  "source_test_merge_blobs": {
+    "src/gate3/functional_prototype.py": "87c066aa9614616446bff05a4707ae66c191979f",
+    "src/gate3/refinement.py": "a27f0081a94900ad3abc37f09e04d26345428062",
+    "src/gate3/refinement_request.py": "b2512a0b04427815f0b96a3ecb5cc2ac5192dd43",
+    "src/vip_fvs/refinement_adapter.py": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+    "tests/scripts/test_preflight_remaining_work_launch.py": "11e0781b33dfa1b3c5565927a48529839a019762",
+    "tests/scripts/test_render_remaining_work_launch_pack.py": "f79d6796c48c09a71a1833a58513c4abaf1a25bf",
+    "tests/scripts/test_verify_remaining_work_atlas.py": "cafabc363ded07ebc9a09255097b9bc52599d6f7",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py": "6352733334ed671b992c1812968928800db8e8cf",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py": "bcf5771b45aacdbbd62c9520fa0ba2942c4d4e14",
+    "tests/vip_fvs/unit/test_refinement_adapter.py": "543c46adab0c5d4fbf8bdfb36068cfcec39e0f38"
+  },
+  "source_test_paths_from_dependency": [
+    "src/gate3/functional_prototype.py",
+    "src/gate3/refinement.py",
+    "src/gate3/refinement_request.py",
+    "src/vip_fvs/refinement_adapter.py",
+    "tests/scripts/test_preflight_remaining_work_launch.py",
+    "tests/scripts/test_render_remaining_work_launch_pack.py",
+    "tests/scripts/test_verify_remaining_work_atlas.py",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "task_id": "H3-E02"
+}

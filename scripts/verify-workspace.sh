@@ -5,11 +5,119 @@ set -uo pipefail
 
 workspace_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 require_pushed=0
-if [[ "${1:-}" == "--require-pushed" ]]; then
-  require_pushed=1
-elif [[ $# -ne 0 ]]; then
-  printf 'usage: %s [--require-pushed]\n' "$0" >&2
+task_mode=0
+task_id=""
+task_overlay=""
+preflight_root=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --require-pushed)
+      require_pushed=1
+      shift
+      ;;
+    --task-mode)
+      task_mode=1
+      shift
+      ;;
+    --task-id|--overlay|--preflight-root)
+      option="$1"
+      if [[ $# -lt 2 || -z "$2" ]]; then
+        printf 'usage: %s [--require-pushed] [--task-mode --task-id ID --overlay PATH --preflight-root PATH]\n' "$0" >&2
+        exit 2
+      fi
+      case "$option" in
+        --task-id) task_id="$2" ;;
+        --overlay) task_overlay="$2" ;;
+        --preflight-root) preflight_root="$2" ;;
+      esac
+      shift 2
+      ;;
+    *)
+      printf 'usage: %s [--require-pushed] [--task-mode --task-id ID --overlay PATH --preflight-root PATH]\n' "$0" >&2
+      exit 2
+      ;;
+  esac
+done
+if [[ "$task_mode" -eq 0 && ( -n "$task_id" || -n "$task_overlay" || -n "$preflight_root" ) ]]; then
+  printf 'FAIL  task-only options require --task-mode\n' >&2
   exit 2
+fi
+if [[ "$task_mode" -eq 1 && "$require_pushed" -eq 1 ]]; then
+  printf 'FAIL  --task-mode cannot be combined with --require-pushed\n' >&2
+  exit 2
+fi
+if [[ "$task_mode" -eq 1 ]]; then
+  if [[ -z "$task_id" || -z "$task_overlay" || -z "$preflight_root" ]]; then
+    printf 'usage: %s --task-mode --task-id ID --overlay PATH --preflight-root PATH\n' "$0" >&2
+    exit 2
+  fi
+  preflight_root="$(cd "$preflight_root" 2>/dev/null && pwd -P)"
+  canonical_main_root="$(git -C "$workspace_root" worktree list --porcelain 2>/dev/null \
+    | awk '$1 == "worktree" { path = substr($0, 10) } \
+           $1 == "branch" && $2 == "refs/heads/main" { print path; exit }')"
+  if [[ -z "$canonical_main_root" || "$preflight_root" != "$canonical_main_root" ]]; then
+    printf 'TASK-MODE FAIL task=%s reason=preflight_root_not_canonical_main_worktree\n' "$task_id" >&2
+    exit 1
+  fi
+  if [[ -n "$(git -C "$canonical_main_root" status --porcelain 2>/dev/null)" ]]; then
+    printf 'TASK-MODE FAIL task=%s reason=canonical_preflight_root_dirty\n' "$task_id" >&2
+    exit 1
+  fi
+  if ! task_overlay="$(python3 - "$canonical_main_root" "$task_id" "$task_overlay" <<'OVERLAY_REF_CHECK'
+import json
+import subprocess
+import sys
+from pathlib import Path, PurePosixPath
+
+root = Path(sys.argv[1]).resolve()
+task_id, supplied = sys.argv[2], Path(sys.argv[3])
+try:
+    atlas = json.loads((root / ".orchestration/remaining-work/atlas/atlas.json").read_text(encoding="utf-8"))
+    node = next((n for n in atlas.get("nodes", []) if n.get("id") == task_id), None)
+    if node is None:
+        print(supplied)
+        sys.exit(0)
+    overlay_ref = node.get("overlay_ref")
+    relative = PurePosixPath(overlay_ref) if isinstance(overlay_ref, str) else None
+    if relative is None or not overlay_ref or relative.is_absolute() or ".." in relative.parts or relative.as_posix() != overlay_ref:
+        raise ValueError("invalid overlay ref")
+    canonical = root.joinpath(*relative.parts)
+    if canonical.is_symlink():
+        raise ValueError("overlay ref is a symlink")
+    canonical = canonical.resolve(strict=True)
+    canonical.relative_to(root)
+    candidate = supplied if supplied.is_absolute() else root / supplied
+    if candidate.resolve(strict=True) != canonical:
+        raise ValueError("overlay path differs from Atlas overlay ref")
+    tracked = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "-e", f"HEAD:{overlay_ref}"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if tracked.returncode != 0:
+        raise ValueError("overlay ref is not in canonical HEAD")
+    print(canonical)
+except Exception:
+    sys.exit(1)
+OVERLAY_REF_CHECK
+  )"; then
+    printf 'TASK-MODE FAIL task=%s reason=overlay_ref_mismatch\n' "$task_id" >&2
+    exit 1
+  fi
+  preflight_script="$(git -C "$workspace_root" show main:scripts/preflight-remaining-work-launch.py 2>/dev/null)"
+  if [[ -z "$preflight_script" ]]; then
+    printf 'TASK-MODE FAIL task=%s reason=canonical_preflight_script_unavailable\n' "$task_id" >&2
+    exit 1
+  fi
+  preflight_output="$(python3 -c "$preflight_script" workspace \
+    --root "$preflight_root" --task-id "$task_id" --overlay "$task_overlay" \
+    --worktree "$workspace_root" 2>&1)"
+  preflight_status=$?
+  if [[ "$preflight_status" -ne 0 ]]; then
+    printf 'TASK-MODE FAIL task=%s preflight=%s\n' "$task_id" "$preflight_output" >&2
+    exit 1
+  fi
+  printf 'TASK-MODE PASS task=%s preflight=%s\n' "$task_id" "$preflight_output"
 fi
 cd "$workspace_root"
 
@@ -67,7 +175,11 @@ else
   fail 'not a valid local Git repository'
 fi
 
-[[ "$(git branch --show-current 2>/dev/null)" == "main" ]] && pass 'local branch is main' || fail 'local branch is not main'
+if [[ "$task_mode" -eq 1 ]]; then
+  pass 'task branch and isolated worktree are authorized by launch preflight'
+else
+  [[ "$(git branch --show-current 2>/dev/null)" == "main" ]] && pass 'local branch is main' || fail 'local branch is not main'
+fi
 
 origin_url="$(git remote get-url origin 2>/dev/null || true)"
 case "$origin_url" in
@@ -150,10 +262,16 @@ else
   fail 'reference bootstrap re-verification failed'
 fi
 
-if python3 scripts/build-reference-pack.py --check >/dev/null 2>&1; then
-  pass 'reference-pack source/map integrity check passes'
+reference_pack_output="$(python3 scripts/build-reference-pack.py --check 2>&1)"
+reference_pack_rc=$?
+if [[ "$reference_pack_rc" -eq 0 && "$reference_pack_output" == *"STATUS VERIFIED_MATCH"* ]]; then
+  pass 'reference-pack source/map integrity status is VERIFIED_MATCH'
+elif [[ "$reference_pack_output" == *"STATUS INPUT_NOT_AVAILABLE"* ]]; then
+  fail 'reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match'
+elif [[ "$reference_pack_output" == *"STATUS MISMATCH"* ]]; then
+  fail 'reference-pack source/map integrity status is MISMATCH'
 else
-  fail 'reference-pack source/map integrity check failed'
+  fail "reference-pack source/map integrity check failed: ${reference_pack_output//$'\n'/; }"
 fi
 
 if git check-ignore -q external/.phase0-ignore-sentinel; then
@@ -205,10 +323,14 @@ else
   fail 'Google Video Analyzer source is duplicated or missing'
 fi
 
-if [[ -f prototypes/google-video-analyzer/.env.local ]] && git check-ignore -q prototypes/google-video-analyzer/.env.local; then
-  pass 'prototype .env.local remains local and ignored'
+prototype_env_path='prototypes/google-video-analyzer/.env.local'
+prototype_env_tracked="$(git ls-files -- "$prototype_env_path")"
+if [[ -n "$prototype_env_tracked" ]]; then
+  fail 'prototype .env.local is tracked'
+elif git check-ignore -q "$prototype_env_path"; then
+  pass 'prototype .env.local path is ignored (presence optional)'
 else
-  fail 'prototype .env.local is absent or not ignored'
+  fail 'prototype .env.local path is not covered by an ignore rule'
 fi
 
 if rg -q "gemini-2\.5-flash" prototypes/google-video-analyzer/api.ts \

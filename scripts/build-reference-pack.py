@@ -125,6 +125,7 @@ def main() -> int:
             references = [item for item in references if item.get("id") in requested]
         return purge_prohibited_snapshots(references, args.dry_run)
     failures = 0
+    unavailable = 0
     copied = 0
     verified = 0
     for reference in references:
@@ -146,8 +147,8 @@ def main() -> int:
             source = safe_child(EXTERNAL / identifier, source_path)
             destination = safe_child(PACK / identifier / "source", source_path)
             if not source.is_file():
-                print(f"FAILED {identifier}: missing external source {source_path}", file=sys.stderr)
-                failures += 1
+                print(f"INPUT_NOT_AVAILABLE {identifier}: missing external source {source_path}")
+                unavailable += 1
                 continue
             if not copy_source:
                 if destination.exists():
@@ -173,8 +174,10 @@ def main() -> int:
             shutil.copy2(source, destination)
             print(f"COPIED   {identifier}: {source_path}")
             copied += 1
-    print(f"Summary: copied={copied} verified={verified} failed={failures}")
-    return 1 if failures else 0
+    status = "MISMATCH" if failures else "INPUT_NOT_AVAILABLE" if unavailable else "VERIFIED_MATCH"
+    print(f"STATUS {status}")
+    print(f"Summary: copied={copied} verified={verified} unavailable={unavailable} failed={failures}")
+    return 1 if failures else 2 if unavailable else 0
 
 
 if __name__ == "__main__":

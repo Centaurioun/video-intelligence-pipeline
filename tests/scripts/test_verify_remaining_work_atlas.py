@@ -595,6 +595,29 @@ def test_historical_b04_launch_snapshot_stays_immutable_during_current_verificat
     assert after == before
 
 
+def test_historical_launch_rejects_unverified_materialized_base_metadata(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    manifest_path = root / ".orchestration/remaining-work/launch-packs/batch-003/manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entry = manifest["entries"][0]
+    prompt_path = root / ".orchestration/remaining-work/launch-packs/batch-003" / entry["prompt_ref"]
+    prompt = prompt_path.read_text(encoding="utf-8")
+    marker, end = "## Launch Overlay\n", "## Frozen Core"
+    before, rest = prompt.split(marker, 1)
+    overlay_text, after = rest.split(end, 1)
+    overlay_text = overlay_text.strip()
+    if overlay_text.startswith("```json"):
+        overlay_text = overlay_text[len("```json"):].strip()
+    overlay = json.loads(overlay_text.removesuffix("```").strip())
+    overlay["base_sha"] = "f" * 40
+    overlay["dependency_materialization_reconciliation_ref"] = {"path": "untrusted.json"}
+    prompt_path.write_text(before + marker + "```json\n" + json.dumps(overlay, indent=2) + "\n```\n\n" + end + after)
+
+    result = run_verify(root, "--launch-pack", str(manifest_path), "--historical-launch-pack")
+    assert result.returncode == 2
+    assert "launch overlay base/generation mismatch" in result.stderr
+
+
 def write_test_launch_bootstrap(root: Path):
     ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md"
     text = "# Launch Bootstrap v2\n"
