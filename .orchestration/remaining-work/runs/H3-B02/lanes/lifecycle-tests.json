@@ -1,0 +1,43 @@
+{
+  "portfolio_id": "remaining-work-execution-atlas-v1",
+  "goal_id": "H3-B02-20261003",
+  "lane_id": "H3-B02-LIFECYCLE-TESTS-01",
+  "status": "RED_TESTS_ADDED",
+  "branch": "agent/h3-b02-20261003/lifecycle-tests",
+  "base_sha": "2f3c3399c0051fe32e2844d67b6484f97862dcde",
+  "head_sha": "PENDING_COMMIT",
+  "changed_paths": [
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    ".orchestration/remaining-work/runs/H3-B02/lanes/lifecycle-tests.json"
+  ],
+  "tests_added": [
+    "test_remove_nonlast_duplicate_location_keeps_object_and_samples_active",
+    "test_remove_last_location_supersedes_object_and_deactivates_samples",
+    "test_remove_unknown_location_is_idempotent_and_preserves_counts",
+    "test_remove_location_under_writer_lock_rejects_concurrent_writer",
+    "test_remove_location_preserves_vector_prefix_and_manifest_generation"
+  ],
+  "red": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_source_lifecycle.py -k 'remove_nonlast_duplicate_location_keeps_object_and_samples_active or remove_last_location_supersedes_object_and_deactivates_samples or remove_unknown_location_is_idempotent_and_preserves_counts or remove_location_under_writer_lock_rejects_concurrent_writer or remove_location_preserves_vector_prefix_and_manifest_generation'",
+    "result": "5 failed, 23 deselected; all five fail at API resolution because indexer.remove_source_location is absent on BASE_SHA; pytest collected and exercised synthetic FFmpeg fixtures; behavioral/API RED, not collection/environment failure"
+  },
+  "environment_recovery": {
+    "environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv (reused per root instruction)",
+    "python": "3.14.7",
+    "packages": "pytest and numpy present; no mutation",
+    "install_command": null,
+    "package_manager": null,
+    "package_sources": "none",
+    "shared_environment_mutation": false
+  },
+  "diff_check": "git diff --check passed",
+  "contract_deltas": [],
+  "problems": [],
+  "blocker": null,
+  "public_interfaces_changed": false,
+  "test_entrypoints": [
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py"
+  ],
+  "candidate_generation": "test-only focused lifecycle removal assertions",
+  "push_status": "not requested; branch-local commit only"
+}
