@@ -212,7 +212,7 @@ def _git(root: Path, *args: str) -> str:
 
 def _candidate_contract_repo(tmp_path, *, surfaces=1):
     root = tmp_path / "candidate-repo"
-    root.mkdir()
+    root.mkdir(parents=True)
     _git(root, "init", "-b", "main")
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "Test User")
@@ -353,6 +353,220 @@ def test_one_candidate_can_advance_multiple_registered_surfaces(tmp_path):
     assert atlas["contract_registry"] == {
         item["id"]: item["fingerprint"] for item in produced
     }
+
+
+def _clone_current_repository(tmp_path):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    root = tmp_path / "b04-repository"
+    subprocess.run(
+        ["git", "clone", "--shared", "--quiet", str(ROOT), str(root)],
+        check=True,
+        text=True,
+        capture_output=True,
+    )
+    return root
+
+
+def _b04_records(root):
+    atlas = json.loads((root / ATLAS_REL).read_text(encoding="utf-8"))
+    registry = json.loads(
+        (root / ".orchestration/remaining-work/atlas/contract-registry.json")
+        .read_text(encoding="utf-8")
+    )
+    by_id = {item["id"]: item for item in atlas["nodes"]}
+    provenance = {item["id"]: item for item in registry["entries"]}
+    return atlas, by_id, provenance
+
+
+def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    atlas, nodes, registry = _b04_records(root)
+    producer = nodes["H3-B04"]
+    candidate_sha = "73959e08ce962d9d21d294b29a703afc69e54009"
+    old = {
+        "vip_fvs_local_semantic": "851b18616d0b2e338e8221728bcfa5b423462156",
+        "vip_fvs_retrieval_adapter": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
+    }
+    new = {
+        "vip_fvs_local_semantic": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+        "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+        "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+    }
+
+    assert producer["state"] == "VERIFY_READY"
+    consumed = {
+        item["id"]: item["fingerprint"] for item in producer["consumed_contracts"]
+    }
+    for contract_id, fingerprint in old.items():
+        assert consumed[contract_id] == fingerprint
+        assert producer["candidate_generation"]["contract_fingerprints"][contract_id] == fingerprint
+    assert {item["id"]: item["fingerprint"] for item in producer["produced_contracts"]} == new
+
+    expected_paths = {
+        "vip_fvs_local_semantic": "src/vip_fvs/local_semantic.py",
+        "vip_fvs_retrieval_adapter": "src/vip_fvs/retrieval_adapter.py",
+        "vip_fvs_semantic_index": "src/vip_fvs/semantic_index.py",
+    }
+    for contract_id, fingerprint in new.items():
+        entry = registry[contract_id]
+        path, revision = entry["source"].rsplit("@", 1)
+        assert entry["kind"] == "GIT_BLOB"
+        assert path == expected_paths[contract_id]
+        assert revision == candidate_sha
+        assert entry["fingerprint"] == fingerprint
+        assert _git(root, "rev-parse", f"{candidate_sha}:{path}") == fingerprint
+        assert atlas["contract_registry"][contract_id] == fingerprint
+
+    consumer = nodes["H3-B05"]
+    assert consumer["state"] == "READY"
+    assert consumer["prompt_core_ref"].endswith("/v1.0.1/core.md")
+    assert {item["id"]: item["fingerprint"] for item in consumer["consumed_contracts"]}[
+        "vip_fvs_retrieval_adapter"
+    ] == new["vip_fvs_retrieval_adapter"]
+    assert {
+        (item["node_id"], item["kind"]) for item in consumer["dependencies"]
+    } >= {("H3-B04", "HARD_BUILD_DEPENDENCY")}
+
+    p = run_verify(
+        root,
+        "--launch-pack",
+        str(root / ".orchestration/remaining-work/launch-packs/batch-005/manifest.json"),
+    )
+    assert p.returncode == 0, p.stderr + p.stdout
+
+
+def test_concrete_b04_old_snapshot_and_ready_old_consumer_are_rejected(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    atlas, nodes, _ = _b04_records(root)
+    producer = nodes["H3-B04"]
+    old = "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+    new = "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+
+    producer["consumed_contracts"] = [
+        {**item, "fingerprint": new}
+        if item["id"] == "vip_fvs_retrieval_adapter"
+        else item
+        for item in producer["consumed_contracts"]
+    ]
+    producer["candidate_generation"]["contract_fingerprints"][
+        "vip_fvs_retrieval_adapter"
+    ] = new
+    write_json(root, ATLAS_REL, atlas)
+    p = run_verify(root)
+    assert p.returncode == 2
+    assert "candidate consumed snapshot differs from candidate-bound launch overlay for H3-B04" in p.stderr
+    assert old != new
+
+    root = _clone_current_repository(tmp_path / "second")
+    atlas, nodes, _ = _b04_records(root)
+    consumer = nodes["H3-B05"]
+    consumer["consumed_contracts"] = [
+        {**item, "fingerprint": old}
+        if item["id"] == "vip_fvs_retrieval_adapter"
+        else item
+        for item in consumer["consumed_contracts"]
+    ]
+    write_json(root, ATLAS_REL, atlas)
+    p = run_verify(root)
+    assert p.returncode == 2
+    assert "contract fingerprint mismatch for H3-B05: vip_fvs_retrieval_adapter" in p.stderr
+
+    root = _clone_current_repository(tmp_path / "reconciled")
+    atlas, nodes, _ = _b04_records(root)
+    consumer = nodes["H3-B05"]
+    consumer["state"] = "DIRTY_BY_CONTRACT_DELTA"
+    consumer["consumed_contracts"] = [
+        {**item, "fingerprint": old}
+        if item["id"] == "vip_fvs_retrieval_adapter"
+        else item
+        for item in consumer["consumed_contracts"]
+    ]
+    write_json(root, ATLAS_REL, atlas)
+    p = run_verify(root)
+    assert p.returncode == 0, p.stderr + p.stdout
+
+
+def test_concrete_b04_each_output_is_checked_against_its_candidate_blob(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    atlas, nodes, registry = _b04_records(root)
+    output_id = "vip_fvs_semantic_index"
+    forged = "1" * 40
+    nodes["H3-B04"]["produced_contracts"] = [
+        {**item, "fingerprint": forged} if item["id"] == output_id else item
+        for item in nodes["H3-B04"]["produced_contracts"]
+    ]
+    atlas["contract_registry"][output_id] = forged
+    registry[output_id]["fingerprint"] = forged
+    registry[output_id]["source"] = "src/vip_fvs/semantic_index.py@main"
+    for node_record in atlas["nodes"]:
+        node_record["consumed_contracts"] = [
+            {**item, "fingerprint": forged} if item.get("id") == output_id else item
+            for item in node_record.get("consumed_contracts", [])
+        ]
+    write_json(root, ATLAS_REL, atlas)
+    write_json(
+        root,
+        ".orchestration/remaining-work/atlas/contract-registry.json",
+        {"schema_version": "remaining-work-contract-registry-provenance.v1", "entries": list(registry.values())},
+    )
+
+    p = run_verify(root)
+    assert p.returncode == 2
+    assert "produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_semantic_index" in p.stderr
+
+
+def test_each_same_candidate_output_requires_candidate_pinned_provenance(tmp_path):
+    for index in range(3):
+        root, atlas, _, produced, _ = _candidate_contract_repo(
+            tmp_path / f"surface-{index}", surfaces=3
+        )
+        registry_path = root / ".orchestration/remaining-work/atlas/contract-registry.json"
+        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+        registry["entries"][index]["source"] = (
+            registry["entries"][index]["source"].rsplit("@", 1)[0] + "@main"
+        )
+        write_json(root, registry_path.relative_to(root), registry)
+        p = run_verify(root)
+        assert p.returncode == 2
+        contract_id = produced[index]["id"]
+        assert (
+            "produced contract fingerprint does not match candidate blob "
+            f"for H3-PRODUCER: {contract_id}"
+        ) in p.stderr
+
+
+def test_historical_b04_launch_snapshot_stays_immutable_during_current_verification(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    historical_manifest = root / ".orchestration/remaining-work/launch-packs/batch-003/manifest.json"
+    historical_prompt = root / ".orchestration/remaining-work/launch-packs/batch-003/prompts/02-H3-B04.md"
+    before = {
+        path: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in (historical_manifest, historical_prompt)
+    }
+    prompt_text = historical_prompt.read_text(encoding="utf-8")
+    assert "473948ce43ecc41f1b5e68a0208f58b217457fd0" in prompt_text
+    assert "851b18616d0b2e338e8221728bcfa5b423462156" in prompt_text
+    assert "a00fd25861358a022f1fcfc97eae434f5bd62bc8" not in prompt_text
+
+    p = run_verify(
+        root,
+        "--launch-pack",
+        str(root / ".orchestration/remaining-work/launch-packs/batch-005/manifest.json"),
+    )
+    assert p.returncode == 0, p.stderr + p.stdout
+
+    historical_check = run_verify(
+        root,
+        "--launch-pack",
+        str(historical_manifest),
+        "--historical-launch-pack",
+    )
+    assert historical_check.returncode == 0, historical_check.stderr + historical_check.stdout
+    after = {
+        path: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in (historical_manifest, historical_prompt)
+    }
+    assert after == before
 
 
 def write_test_launch_bootstrap(root: Path):

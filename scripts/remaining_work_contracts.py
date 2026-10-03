@@ -90,6 +90,7 @@ def produced_blob_mismatches(root: Path, node: dict, registry_by_id: dict) -> li
         source = registry_entry.get("source")
         source_revision = source.rsplit("@", 1)[-1] if isinstance(source, str) and "@" in source else None
         if source_revision != candidate["sha"]:
+            mismatches.append(item["id"])
             continue
         candidate_blob = _candidate_blob(root, candidate["sha"], registry_entry)
         if candidate_blob is None or candidate_blob != item.get("fingerprint"):
