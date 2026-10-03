@@ -222,7 +222,7 @@
       "artifact": ".orchestration/remaining-work/runs/H3-B01/lanes/feature-review-final.json"
     }
   },
-  "push_status": "PENDING_FINAL_FRESHNESS_GATE",
+  "push_status": "PUSHED_FAST_FORWARD",
   "final_gate": {
     "canonical_main_sync": {
       "status": "PASS",
@@ -246,6 +246,13 @@
       "status": "PASS",
       "matches": []
     },
-    "push_status": "PENDING_FINAL_FRESHNESS_GATE"
+    "push_status": "PENDING_FINAL_FRESHNESS_GATE",
+    "execution_branch_push": {
+      "status": "PUSHED_FAST_FORWARD",
+      "branch": "execution/h3-b01-batch-001-20261003",
+      "pushed_sha_before_receipt_update": "54297577c6f8c18a8e7636ac53beb016af98d3ff",
+      "force": false,
+      "canonical_main_modified": false
+    }
   }
 }
