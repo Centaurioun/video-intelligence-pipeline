@@ -393,3 +393,83 @@ def test_workspace_preflight_rechecks_packet_state_after_worktree_creation(tmp_p
     assert got["status"] == "FAIL"
     assert got["recommended_state"] == "BLOCKED"
     assert "problem_set_mismatch" in got["problems"]
+
+
+def _add_materializable_dependency(repo: Path, overlay: Path, base: str, *, candidate_sha: str | None = None):
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    if candidate_sha is None:
+        tree = git(repo, "rev-parse", f"{base}^{{tree}}").stdout.strip()
+        candidate_sha = subprocess.run(
+            ["git", "-C", str(repo), "commit-tree", tree, "-p", base],
+            input="dependency candidate\n",
+            text=True,
+            capture_output=True,
+            check=True,
+        ).stdout.strip()
+    else:
+        tree = "b" * 40
+    dep = {
+        "id": "H3-Y01",
+        "level": "H3",
+        "title": "Y",
+        "state": "BUILD_GREEN",
+        "dependencies": [],
+        "candidate_generation": {
+            "sha": candidate_sha,
+            "tree": tree,
+            "prompt_core_version": "y-core-v1",
+            "overlay_version": "y-overlay-v1",
+            "contract_fingerprints": {},
+        },
+        "problem_ids": [],
+        "write_domain": ["src/y.py"],
+        "consumed_contracts": [],
+        "executor_mode": "PARALLEL_PORTFOLIO",
+        "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        "prompt_core_ref": None,
+        "prompt_core_sha256": None,
+    }
+    atlas["nodes"].append(dep)
+    atlas["nodes"][0]["dependencies"] = [
+        {"node_id": "H3-Y01", "kind": "HARD_BUILD_DEPENDENCY"}
+    ]
+    atlas_path.write_text(json.dumps(atlas))
+    core_meta_path = repo / ".orchestration/remaining-work/prompts/H3-X01/core.json"
+    core_meta = json.loads(core_meta_path.read_text())
+    core_meta["prompt_core"]["dependencies"] = atlas["nodes"][0]["dependencies"]
+    core_meta_path.write_text(json.dumps(core_meta))
+    overlay_path = repo / overlay
+    payload = json.loads(overlay_path.read_text())
+    payload["dependency_heads"] = {"H3-Y01": candidate_sha}
+    overlay_path.write_text(json.dumps(payload))
+    return candidate_sha
+
+
+def test_packet_preflight_rejects_dependency_commit_missing_locally(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    missing = "d" * 40
+    _add_materializable_dependency(repo, overlay, base, candidate_sha=missing)
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "dependency_commit_missing:H3-Y01" in got["problems"]
+
+
+def test_workspace_preflight_requires_exact_dependency_head_materialized(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    dependency_sha = _add_materializable_dependency(repo, overlay, base)
+    wt = tmp_path / "wt-dependency"
+    git(repo, "worktree", "add", "-b", "execution/h3-x01", str(wt), base)
+
+    before = m.workspace_preflight(repo, "H3-X01", overlay, wt)
+    assert before["status"] == "FAIL"
+    assert before["recommended_state"] == "STALE_IN_FLIGHT"
+    assert "dependency_not_materialized:H3-Y01" in before["problems"]
+
+    git(wt, "merge", "--no-ff", "--no-edit", dependency_sha)
+    after = m.workspace_preflight(repo, "H3-X01", overlay, wt)
+    assert after["status"] == "PASS"
+    assert after["checks"]["dependency_materialization"] == {"H3-Y01": dependency_sha}
