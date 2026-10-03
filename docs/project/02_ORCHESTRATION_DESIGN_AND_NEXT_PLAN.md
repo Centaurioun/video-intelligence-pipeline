@@ -25,9 +25,9 @@ Durable progress:
 
 - The owner-approved Remaining Work Atlas architecture remains current; no new design/spec/implementation-plan cycle was opened.
 - Frozen Core zigzag audit completed **33 / 33**; only H3-G02 and H3-G03 required semantic contract repair, both now **v1.0.1**. The other 31 cores were not rewritten.
-- Launch Bootstrap **v2.0.1** is the single shared dispatch-time layer for safe worktree/bootstrap, canonical BASE/ancestry, core/contract/dependency/Problem/delta/resource preflight, verified Superpowers routing, and fail-closed stale/dirty handling.
+- Launch Bootstrap **v2.0.2** is the single shared dispatch-time layer for safe worktree/bootstrap, canonical BASE/ancestry, core/contract/dependency/Problem/delta/resource preflight plus workspace-time packet-state recheck, verified Superpowers routing, and fail-closed stale/dirty handling.
 - TDD hardening added regression coverage for core hash drift, contract drift, dependency state/head drift, current Problem drift, resource-lease drift, canonical main-ref disagreement, dirty worktrees, non-ancestor BASE, and stale embedded copy-ready Core/Overlay.
-- Fresh executable evidence on exact production-script bytes at `10d1629a6ded8b603ee19cdd7d6915032c053e94`: Python compile **3/3 PASS**; preflight harness **14/14 PASS**; renderer harness **10/10 PASS**; verifier harness **6/6 PASS**.
+- Fresh executable evidence on exact production-script bytes at `1ab72ec241d0e158d2ad44181e9f241c51367ebd`: Python compile **3/3 PASS**; preflight harness **15/15 PASS**; renderer harness **10/10 PASS**; verifier harness **6/6 PASS**.
 - GitHub Actions/status remains **NOT_OBSERVED** because this repository exposes no workflow/status run for the hardening branch.
 - Real-tree byte audit: Frozen Cores **33/33 PASS**; batch-001 embedded Bootstrap/Overlay/Core **6/6 PASS**; writer overlap **0**; initial resource use **6/16 LIGHTWEIGHT_CPU_TEST**.
 - Launch BASE remains `ee376e50936be6859b4b08dbbf57dbd8642f36fd`; no task-relevant delta was observed for any initial batch root.

@@ -3,12 +3,12 @@
   "record_type": "remaining_work_pre_dispatch_hardening_readiness",
   "date": "2026-10-03",
   "status": "PROMPTS_READY_FOR_DISPATCH",
-  "verified_tooling_candidate_head": "10d1629a6ded8b603ee19cdd7d6915032c053e94",
+  "verified_tooling_candidate_head": "1ab72ec241d0e158d2ad44181e9f241c51367ebd",
   "canonical_main_at_hardening_start": "a887e59fdfc8cd762ddb2ffe5e3431cfb42e4b32",
   "launch_base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
   "launch_bootstrap": {
-    "version": "launch-bootstrap-v2.0.1",
-    "sha256": "5d0a3cac86e8b4a75d3d57ebdc9fb8597f36b56250228bf3bad31e95413d658f"
+    "version": "launch-bootstrap-v2.0.2",
+    "sha256": "7bf3a3947f79ac8726d4357245c7fc107bb1700445395f35c2c4e445b674c512"
   },
   "frozen_core_audit": {
     "audited": 33,
@@ -22,11 +22,11 @@
   },
   "runtime_verification": {
     "py_compile_exact_production_scripts": "PASS_3_OF_3",
-    "preflight_exact_production_runtime_harness": "PASS_14_OF_14",
+    "preflight_exact_production_runtime_harness": "PASS_15_OF_15",
     "renderer_exact_production_runtime_harness": "PASS_10_OF_10",
     "verifier_exact_production_runtime_harness": "PASS_6_OF_6",
     "github_actions": "NOT_OBSERVED_NO_WORKFLOWS_OR_STATUSES",
-    "note": "Runtime harnesses executed exact GitHub branch production-script bytes whose SHA256 values were independently matched before execution; repository-native CI was unavailable."
+    "note": "Runtime harnesses executed exact GitHub branch production-script bytes whose SHA256 values were independently matched before execution; repository-native CI was unavailable. Preflight was freshly re-run after the final code-review repair; renderer/verifier were freshly re-run against Bootstrap v2.0.2 fixtures."
   },
   "real_tree": {
     "core_hashes": "PASS_33_OF_33",

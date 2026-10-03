@@ -33,13 +33,13 @@ Current verified state:
 - exact UTF-8 core hash audit against Atlas + prompt index: **33 / 33 PASS**
 - only semantic core repairs: **H3-G02 v1.0.1** and **H3-G03 v1.0.1**, each adding the mandatory Atlas authority read to structured `read_scope`
 - other Frozen Cores unchanged: **31 / 33**
-- common launch layer: **Launch Bootstrap v2.0.1**
-- Bootstrap SHA256: `5d0a3cac86e8b4a75d3d57ebdc9fb8597f36b56250228bf3bad31e95413d658f`
-- mandatory fail-closed packet/workspace preflight now checks current BASE ancestry, core hash, consumed-contract fingerprints, dependency state/heads, Problems, contract deltas, resource lease, canonical-main ref consistency, task-relevant base deltas, isolated branch/worktree identity, and cleanliness
+- common launch layer: **Launch Bootstrap v2.0.2**
+- Bootstrap SHA256: `7bf3a3947f79ac8726d4357245c7fc107bb1700445395f35c2c4e445b674c512`
+- mandatory fail-closed packet/workspace preflight now checks current BASE ancestry, core hash, consumed-contract fingerprints, dependency state/heads, Problems, contract deltas, resource lease, canonical-main resolution, task-relevant base deltas, isolated branch/worktree identity, packet-state recheck, and cleanliness
 - `worktree:null` means create/select a safe isolated worktree; it never authorizes mutation of a dirty/current checkout
 - machine-specific historical paths are optional discovery inputs unless no immutable authorized Git/object/blob substitute exists
 - Superpowers routing is explicit and restricted to verified available skill names; stock `subagent-driven-development` remains non-default
-- exact production-script runtime evidence at hardening candidate `10d1629a6ded8b603ee19cdd7d6915032c053e94`: preflight **14/14 PASS**, renderer **10/10 PASS**, verifier **6/6 PASS**, plus Python compile **3/3 PASS**
+- exact production-script runtime evidence at hardening candidate `1ab72ec241d0e158d2ad44181e9f241c51367ebd`: preflight **15/15 PASS**, renderer **10/10 PASS**, verifier **6/6 PASS**, plus Python compile **3/3 PASS**
 - GitHub Actions/status evidence: **NOT_OBSERVED** because the repository has no workflow/status run for this branch
 - `batch-001` exact embedded Bootstrap + Overlay + Frozen Core binding: **6 / 6 PASS**
 - batch writer-overlap pairs: **0**; resource use: **LIGHTWEIGHT_CPU_TEST 6/16**
