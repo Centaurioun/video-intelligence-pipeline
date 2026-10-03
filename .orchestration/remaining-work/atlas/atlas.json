@@ -36,7 +36,10 @@
     "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
     "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
     "vip_fvs_cli": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
-    "vip_fvs_source_adapter": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"
+    "vip_fvs_source_adapter": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
+    "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+    "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+    "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
   },
   "resource_leases": {
     "LIGHTWEIGHT_CPU_TEST": 16,
@@ -1467,13 +1470,30 @@
         {
           "id": "execution_portfolio_design",
           "fingerprint": "ab92ab94584978e4c5d71450724b5b932ac80188"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
       ],
       "produced_contracts": [],
       "write_domain": [
-        "src/gate1/contracts.py",
+        "src/gate1/__init__.py",
+        "src/gate1/canonical_json.py",
+        "src/gate1/contracts/",
         "schemas/gate1/",
-        "tests/gate1/test_contracts.py"
+        "tests/gate1/unit/test_canonical_json.py",
+        "tests/gate1/unit/test_schemas.py",
+        "tests/gate1/unit/test_contract_validator.py",
+        ".orchestration/remaining-work/runs/H3-D01/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -2051,6 +2071,18 @@
         {
           "id": "vip_fvs_retrieval_adapter",
           "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
       ],
       "produced_contracts": [],
@@ -2058,7 +2090,8 @@
         "src/vip_fvs/retrieval_adapter.py",
         "src/vip_fvs/query_modality.py",
         "src/vip_fvs/cli.py",
-        "tests/vip_fvs/unit/test_query_modality.py"
+        "tests/vip_fvs/unit/test_query_modality.py",
+        ".orchestration/remaining-work/runs/H3-D02/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -2093,12 +2126,27 @@
         {
           "id": "canonical_contracts",
           "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
       ],
       "produced_contracts": [],
       "write_domain": [
+        "src/gate1/ranking.py",
         "src/gate1/evaluation.py",
-        "tests/gate1/test_evaluation.py"
+        "tests/gate1/unit/test_ranking.py",
+        "tests/gate1/unit/test_evaluation.py",
+        ".orchestration/remaining-work/runs/H3-D03/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -2133,14 +2181,28 @@
         {
           "id": "canonical_contracts",
           "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
       ],
       "produced_contracts": [],
       "write_domain": [
         "src/gate1/artifacts.py",
         "src/gate1/verify.py",
+        "scripts/verify-gate1.py",
         "schemas/gate1/",
-        "tests/gate1/test_artifacts_verifier.py"
+        "tests/gate1/unit/test_artifacts_verifier.py",
+        ".orchestration/remaining-work/runs/H3-D04/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -2187,13 +2249,27 @@
         {
           "id": "canonical_contracts",
           "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
       ],
       "produced_contracts": [],
       "write_domain": [
         "src/gate1/cli.py",
         "src/gate1/harness.py",
-        "tests/gate1/integration/"
+        "tests/gate1/fixtures/",
+        "tests/gate1/integration/",
+        ".orchestration/remaining-work/runs/H3-D05/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
