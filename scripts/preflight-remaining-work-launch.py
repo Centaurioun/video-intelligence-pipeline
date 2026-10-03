@@ -164,6 +164,8 @@ def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
         candidate_sha = (upstream.get("candidate_generation") or {}).get("sha")
         if not candidate_sha or dependency_heads.get(dep_id) != candidate_sha:
             return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=[f"dependency_head_mismatch:{dep_id}"])
+        if _git(root, "cat-file", "-e", f"{candidate_sha}^{{commit}}", check=False).returncode != 0:
+            return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=[f"dependency_commit_missing:{dep_id}"])
     if set(dependency_heads) != expected_dependency_ids:
         return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=["dependency_head_set_mismatch"])
     checks["dependencies"] = "MATCH"
@@ -289,9 +291,21 @@ def workspace_preflight(root: Path, task_id: str, overlay_path: Path, worktree: 
     if _git(worktree, "merge-base", "--is-ancestor", base_sha, head_sha, check=False).returncode != 0:
         return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", problems=["workspace_head_not_descendant_of_base"])
 
+    dependency_materialization = {}
+    for dep_id, dep_sha in (overlay.get("dependency_heads") or {}).items():
+        if _git(worktree, "merge-base", "--is-ancestor", dep_sha, head_sha, check=False).returncode != 0:
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="STALE_IN_FLIGHT",
+                problems=[f"dependency_not_materialized:{dep_id}"],
+            )
+        dependency_materialization[dep_id] = dep_sha
+
     return _result(
         task_id,
         "PASS",
+        checks={"dependency_materialization": dependency_materialization},
         lane=lane,
         base_sha=base_sha,
         head_sha=head_sha,
