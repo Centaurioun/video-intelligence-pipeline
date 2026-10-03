@@ -170,6 +170,8 @@ Current canonical main at this handoff:
 
 PR #36 added/updated only controller/Atlas/launch/reconciliation artifacts for the next frontier.
 
+The earlier working branch `state/remaining-work-batch001-reconciliation-20261003` is now superseded by PR #36. At handoff review it had **0 commits ahead of main** and was behind current main. Do not resume or merge that branch as pending work.
+
 ---
 
 ## 7. Launch Bootstrap v2.0.3 semantics that must be preserved
@@ -381,12 +383,12 @@ Manifest:
 
 Batch-002 contains six copy-ready prompts:
 
-1. `prompts/01-H3-C01.md` — VERIFY / READ_ONLY
-2. `prompts/02-H3-A02.md` — BUILD
-3. `prompts/03-H3-B02.md` — BUILD
-4. `prompts/04-H3-B03.md` — BUILD
-5. `prompts/05-H3-D03.md` — BUILD
-6. `prompts/06-H3-D04.md` — BUILD
+1. `.orchestration/remaining-work/launch-packs/batch-002/prompts/01-H3-C01.md` — VERIFY / READ_ONLY
+2. `.orchestration/remaining-work/launch-packs/batch-002/prompts/02-H3-A02.md` — BUILD
+3. `.orchestration/remaining-work/launch-packs/batch-002/prompts/03-H3-B02.md` — BUILD
+4. `.orchestration/remaining-work/launch-packs/batch-002/prompts/04-H3-B03.md` — BUILD
+5. `.orchestration/remaining-work/launch-packs/batch-002/prompts/05-H3-D03.md` — BUILD
+6. `.orchestration/remaining-work/launch-packs/batch-002/prompts/06-H3-D04.md` — BUILD
 
 All use Launch Bootstrap v2.0.3.
 
