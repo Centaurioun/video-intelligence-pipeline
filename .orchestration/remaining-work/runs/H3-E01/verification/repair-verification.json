@@ -23,6 +23,11 @@
   "compileall": "PASS",
   "diff_check": "PASS",
   "initial_feature_review": "NEEDS_WORK: request identity could disagree with measured C2 facts; repaired in candidate 5a092cd27f7eebfa61c6e2736e537aa0f2899d24.",
-  "feature_review": "PENDING_ON_EXACT_FINAL_SHARED_STATE_AND_REPAIR_CANDIDATE",
-  "terminal_state": "BUILD_GREEN"
+  "feature_review": {
+    "status": "ACCEPT",
+    "candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+    "shared_state_sha_reviewed": "1e1ab8aa903d0deb80894189c5a125947c11676f",
+    "review_record": ".orchestration/remaining-work/runs/H3-E01/verification/feature-review-final.json"
+  },
+  "terminal_state": "VERIFY_READY"
 }

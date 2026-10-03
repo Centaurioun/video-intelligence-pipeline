@@ -49,5 +49,5 @@
     "repair_candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
     "repair": "Carry canonical closed request payload, recompute request_digest, and fail closed unless request facts equal measured C2 facts."
   },
-  "status": "RECONCILED_AT_H3-E01; FINAL_EXACT_REVIEW_PENDING; DESCENDANT_RECONCILIATION_REMAINS_OPEN"
+  "status": "RECONCILED_AT_H3-E01; VERIFY_READY; DESCENDANT_RECONCILIATION_REMAINS_OPEN"
 }

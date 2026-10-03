@@ -1604,7 +1604,7 @@
       "title": "Generalize source-native measured refinement request/authority from the accepted FVS path",
       "parent_id": "H2-E1",
       "weight": 4,
-      "state": "BUILD_GREEN",
+      "state": "VERIFY_READY",
       "candidate_generation": {
         "sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
         "tree": "994030816eca9db050a3ba53945baeb31b6c11a3",
