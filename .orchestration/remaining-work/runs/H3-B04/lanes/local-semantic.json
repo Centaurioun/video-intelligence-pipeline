@@ -1,0 +1,25 @@
+{
+  "schema_version": "remaining-work-lane-state.v1",
+  "run_id": "H3-B04-batch-003",
+  "lane_id": "H4-WR-LOCAL-SEMANTIC",
+  "status": "WAITING_DEPENDENCY",
+  "base_sha": "6a925c80b5d8f577dd9c287a1b97f1a09eafccfa",
+  "head_sha": "7e79c0c419dd1072bd69bc4f093ab9d365e8f43d",
+  "branch": "agent/h3-b04/local-semantic",
+  "changed_paths": [
+    "src/vip_fvs/local_semantic.py",
+    "tests/vip_fvs/unit/test_local_semantic.py",
+    ".orchestration/remaining-work/runs/H3-B04/lanes/local-semantic.json"
+  ],
+  "interface_delta": "CheckedLocalSemanticRuntime now imports SemanticSpace from vip_fvs.semantic_index; test asserts exact identity with persistent_local_index.model_space.SemanticSpace.",
+  "tests": {
+    "red": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_local_semantic.py -k canonical_semantic_space_identity",
+      "result": "FAILED during collection: ImportError cannot import name semantic_index from vip_fvs because seam implementation is not yet present on assigned base"
+    },
+    "green": "NOT_RUN_WAITING_FOR_SEMANTIC_INDEX_WRITER"
+  },
+  "open_problem_ids": [],
+  "blocker": "Awaiting parent to materialize the semantic-index writer's exact committed seam head; do not stub outside exclusive path ownership.",
+  "push_status": "NOT_PUSHED"
+}

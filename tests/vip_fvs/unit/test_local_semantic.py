@@ -18,6 +18,8 @@ from persistent_local_index.model_space import (
     build_generation_spec,
 )
 from vip_fvs import retrieval_adapter as adapter
+from vip_fvs import semantic_index
+from vip_fvs.local_semantic import CheckedLocalSemanticRuntime
 
 
 def _real_space() -> SemanticSpace:
@@ -32,6 +34,17 @@ def _real_space() -> SemanticSpace:
         embedding_dim=EMBEDDING_DIM,
         dtype=EMBEDDING_DTYPE,
         normalization="l2",
+    )
+
+
+def test_local_runtime_uses_canonical_semantic_space_identity():
+    """FVS runtime validation shares the stable seam's exact identity type."""
+    space = _real_space()
+    assert semantic_index.SemanticSpace is SemanticSpace
+    assert isinstance(space, semantic_index.SemanticSpace)
+    assert isinstance(
+        CheckedLocalSemanticRuntime(_stub_image_embedder, _stub_text_embedder, space),
+        CheckedLocalSemanticRuntime,
     )
 
 
