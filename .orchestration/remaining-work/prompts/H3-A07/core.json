@@ -3,7 +3,7 @@
   "task_id": "H3-A07",
   "prompt_core": {
     "version": "h3-a07-core-v1.0.0",
-    "sha256": "66de4e642707ab5f0aa2051ff630e07aa3eff28a5108d57b0562e9d754d3b6dc",
+    "sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
     "goal": "Complete successor Tasks 11→12: false-green acceptance hardening, broad local/synthetic Gate-0 verification, exact candidate freeze, and compact durable handoff.",
     "dependencies": [
       {

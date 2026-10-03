@@ -3,7 +3,7 @@
   "task_id": "H3-B05",
   "prompt_core": {
     "version": "h3-b05-core-v1.0.0",
-    "sha256": "b9af183adccfe503008c7812e0ed1566a7c851ea45b16cce554f034ef172088d",
+    "sha256": "626352c4daec5d1d250bce4f9e9d7b9251e8843529291357d16a7e505918032d",
     "goal": "Complete product-facing single-source local index/query orchestration and CLI surfaces through the B04 semantic-index seam, without introducing a daemon, remote service, or multi-source behavior.",
     "dependencies": [
       {

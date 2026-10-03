@@ -3,7 +3,7 @@
   "task_id": "H3-B04",
   "prompt_core": {
     "version": "h3-b04-core-v1.0.0",
-    "sha256": "b8a227286eabc2d0b7a950d38a03e83cfcbbca3c35b0e120d982cfc27c624365",
+    "sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
     "goal": "Introduce one stable product-facing semantic-index seam for FVS callers, isolating persistent_local_index implementation details behind an adapter while preserving current retrieval behavior and provenance.",
     "dependencies": [
       {

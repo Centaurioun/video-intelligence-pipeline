@@ -3,7 +3,7 @@
   "task_id": "H3-B03",
   "prompt_core": {
     "version": "h3-b03-core-v1.0.0",
-    "sha256": "3a2396c50bce919574bc33beae3f904421b344336b48108e762f42b169b767f8",
+    "sha256": "0b2833f158697e1b182f0bf8b6350bb259671fb237a19e8853172b497ead34df",
     "goal": "Freeze Attempt-4 exact search/materialization behavior as a stable engine contract while preserving exact ranking/provenance semantics and bounded metadata construction.",
     "dependencies": [
       {

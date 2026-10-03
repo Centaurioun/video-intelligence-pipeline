@@ -3,7 +3,7 @@
   "task_id": "H3-B02",
   "prompt_core": {
     "version": "h3-b02-core-v1.0.0",
-    "sha256": "af63d00e477abaad63204642607ddf7976f1654d3e6873733b689d577b0c4301",
+    "sha256": "7e532821f894e1355ec476e9b5c8b45b1bc8d4e9bae5dc34990b813c990c93ae",
     "goal": "Close the retained v1.x lifecycle gap for explicit removal of a source location so the last remaining location correctly deactivates its old digest and samples without indexing another source.",
     "dependencies": [
       {

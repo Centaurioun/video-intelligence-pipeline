@@ -3,7 +3,7 @@
   "task_id": "H3-B01",
   "prompt_core": {
     "version": "h3-b01-core-v1.0.0",
-    "sha256": "dc46a882836cf1ac464ebc568f19b95c3f9cccdbecfaf702ed55958c9a41966c",
+    "sha256": "b3edce675ab69373cee9b994f5e8c54ce402c8baaa6b46128b6619b8e03dcc32",
     "goal": "Stabilize the existing persistent local semantic-index engine contracts in place—semantic-space identity, generation identity, persistence authority, writer lifecycle, and incremental index invariants—without relocating the engine or adding infrastructure.",
     "dependencies": [],
     "expected_deliverables": [
