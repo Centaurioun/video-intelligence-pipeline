@@ -1,0 +1,20 @@
+{
+  "run_id": "H3-B03",
+  "lane_id": "H3-B03-bounded-backfill-regression",
+  "branch": "agent/h3-b03/bounded-backfill-red",
+  "base_sha": "d892121ca460d42870c35cad46815d4a72d18e5d",
+  "status": "COMPLETE_WITH_OPEN_PROBLEM",
+  "write_mode": "TEST_ONLY",
+  "changed_paths": [
+    "experiments/persistent_local_index/tests/test_search_materialization.py",
+    ".orchestration/remaining-work/runs/H3-B03/lanes/bounded-backfill.json"
+  ],
+  "problem_ids": ["H3-B03-BOUNDED-METADATA-BACKFILL"],
+  "test": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_search_materialization.py::test_backfill_fetches_only_remaining_slots_and_expands_boundary_ties",
+    "result": "RED: returned hits [0, 3, 4] as expected, but fetched [3, 4, 5] on backfill instead of only [3, 4]; row 5 was an unnecessary metadata candidate"
+  },
+  "contract": "Backfill must request no more than the number of still-needed hits, while expanding all rows tied at the selection boundary.",
+  "blocker": "Production repair is outside this test-only lane write scope.",
+  "commit": null
+}

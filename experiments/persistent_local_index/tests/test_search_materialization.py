@@ -335,6 +335,34 @@ def test_missing_candidate_metadata_does_not_hide_next_returnable_row():
     assert [hit.row_id for hit in hits] == [1]
 
 
+def test_backfill_fetches_only_remaining_slots_and_expands_boundary_ties():
+    """Backfill is bounded by open Top-K slots, including ties at that boundary."""
+    scores = np.asarray([1.0, 0.95, 0.9, 0.8, 0.8, 0.7], dtype=np.float64)
+    vectors = _matrix(*[_axis(0, float(score)) for score in scores])
+    metadata = _metadata(
+        (0, True, "a" * 64, 0, 1, 1000, True),
+        (3, True, "d" * 64, 0, 1, 1000, True),
+        (4, True, "e" * 64, 0, 1, 1000, True),
+    )
+    fetch_calls: list[list[int]] = []
+
+    def fetch(row_ids):
+        fetch_calls.append(list(row_ids))
+        return {row_id: metadata[row_id] for row_id in row_ids if row_id in metadata}
+
+    hits = exact_top_k_indexed(
+        vectors,
+        _axis(0),
+        np.ones(6, dtype=bool),
+        fetch,
+        3,
+        scores=scores,
+    )
+
+    assert [hit.row_id for hit in hits] == [0, 3, 4]
+    assert fetch_calls == [[0, 1, 2], [3, 4]]
+
+
 # --------------------------------------------------------------------------
 # 2. equivalence on a real generation (storage contract, still no media)
 # --------------------------------------------------------------------------
