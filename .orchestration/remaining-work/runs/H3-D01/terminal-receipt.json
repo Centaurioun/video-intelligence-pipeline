@@ -1,0 +1,63 @@
+{
+  "TASK": "H3-D01",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "CANDIDATE_GENERATION": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+  "PRE_HANDOFF_HEAD_SHA": "00f153e95a7bd4947868854492b431a3020c5030",
+  "FOCUSED_TESTS": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_canonical_json.py tests/gate1/unit/test_schemas.py tests/gate1/unit/test_contract_validator.py",
+    "result": "43 passed"
+  },
+  "OTHER_VERIFICATION": {
+    "compileall": "PASS: python3 -m compileall -q src/gate1",
+    "diff_check": "PASS: git diff --check",
+    "schema_json_parse": "PASS: all schemas/gate1/*.json parsed",
+    "workspace_preflight": "PASS at candidate 8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+    "feature_review": "ACCEPT at exact candidate 8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6; memo lanes/feature-rereview-final.md",
+    "jsonschema_engine": "NOT_OBSERVED: jsonschema import unavailable in the existing project environment",
+    "workspace_verifier": "FAIL with pre-existing reference-pack source/map integrity and prototype .env.local absent-or-not-ignored failures; high-confidence secret scan PASS; canonical main verifier showed unauthorized-count=0"
+  },
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-D01/lanes/feature-rereview-final.md",
+    ".orchestration/remaining-work/runs/H3-D01/lanes/feature-review-01.md",
+    ".orchestration/remaining-work/runs/H3-D01/lanes/h4-adversarial.md",
+    ".orchestration/remaining-work/runs/H3-D01/lanes/h4-canonical-json.json",
+    ".orchestration/remaining-work/runs/H3-D01/lanes/h4-types-schema.json",
+    ".orchestration/remaining-work/runs/H3-D01/lanes/h4-validator.json",
+    "schemas/gate1/benchmark_report.json",
+    "schemas/gate1/capability_descriptor.json",
+    "schemas/gate1/comparison_contract.json",
+    "schemas/gate1/embedding_result.json",
+    "schemas/gate1/failure_ledger.json",
+    "schemas/gate1/judgment.json",
+    "schemas/gate1/policy_decision.json",
+    "schemas/gate1/ranked_candidate.json",
+    "schemas/gate1/registry.json",
+    "schemas/gate1/run_manifest.json",
+    "schemas/gate1/synthetic_receipt.json",
+    "src/gate1/__init__.py",
+    "src/gate1/canonical_json.py",
+    "src/gate1/contracts/__init__.py",
+    "src/gate1/contracts/types.py",
+    "src/gate1/contracts/validator.py",
+    "tests/gate1/unit/test_canonical_json.py",
+    "tests/gate1/unit/test_contract_validator.py",
+    "tests/gate1/unit/test_schemas.py",
+    ".orchestration/remaining-work/runs/H3-D01/terminal-receipt.json"
+  ],
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    "No task-owned open Problem IDs.",
+    "Runtime JSON Schema engine validation is NOT_OBSERVED because jsonschema is unavailable; structural schema tests and JSON parsing pass.",
+    "The workspace verifier has two existing repository integrity failures: reference-pack source/map integrity and prototype .env.local absent-or-not-ignored. No unrelated files were changed to address them."
+  ],
+  "H4_LANES": {
+    "canonical_json": "accepted commits f49e2b6db60ded90dea21eb838044499e45f75a6 and c449da6c; lane receipt committed",
+    "types_schema": "accepted commits 70780de798cc0c7b8473c6c2883a44b81af26bf1 and 99ba55b8; lane receipt committed",
+    "validator": "accepted commits 59e2f982885b838a36a738b3e9e7484451339b0d and 9c5a58b3; lane receipt committed",
+    "adversarial": "review memo accepted from 1d1c0d5fbd18ff196aaf5bfd9d8cefe72a290bc9",
+    "feature_review": "initial NEEDS_REPAIR memo a00eb45a; final ACCEPT memo 9198bfad08f28a812bb0e5717161c333b57bbb47"
+  },
+  "UNLOCKS": ["H3-D03", "H3-D04"],
+  "PUSH_STATUS": "pending final remote freshness check at handoff creation"
+}
