@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import FrozenInstanceError
+import os
+from dataclasses import FrozenInstanceError, replace
 
 import pytest
 
@@ -218,3 +219,62 @@ def test_manifest_entry_keeps_locator_revision_content_and_digest_semantics_sepa
     assert manifest.find_entry(first.source_path, "f" * 64) is None
     assert manifest.find_entry(second.source_path, "f" * 64) is None
     assert manifest.find_entry(tmp_path / "missing.mp4", first.source_sha256) is None
+
+
+def test_manifest_rejects_binding_whose_byte_digest_disagrees_with_inventory(tmp_path):
+    build_multi_source_manifest = _manifest_api("build_multi_source_manifest")
+    binding = _binding(tmp_path, "source.mp4", "rev_one", b"source bytes")
+    inconsistent = replace(binding, source_sha256="f" * 64)
+
+    with pytest.raises(ValueError):
+        build_multi_source_manifest((inconsistent,))
+
+
+def test_manifest_load_rejects_non_digest_source_sha256_even_with_recomputed_manifest_digest(tmp_path):
+    build_multi_source_manifest = _manifest_api("build_multi_source_manifest")
+    load_multi_source_manifest = _manifest_api("load_multi_source_manifest")
+    save_multi_source_manifest = _manifest_api("save_multi_source_manifest")
+    binding = _binding(tmp_path, "source.mp4", "rev_one", b"source bytes")
+    manifest_path = tmp_path / "manifest.json"
+    save_multi_source_manifest(build_multi_source_manifest((binding,)), manifest_path)
+    document = json.loads(manifest_path.read_text(encoding="utf-8"))
+    document["entries"][0]["source_sha256"] = "not-a-sha256"
+    body = {key: value for key, value in document.items() if key != "manifest_digest"}
+    document["manifest_digest"] = hashlib.sha256(
+        json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    manifest_path.write_text(
+        json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        load_multi_source_manifest(manifest_path)
+
+
+def test_manifest_save_refuses_a_source_locator_as_its_destination(tmp_path):
+    build_multi_source_manifest = _manifest_api("build_multi_source_manifest")
+    save_multi_source_manifest = _manifest_api("save_multi_source_manifest")
+    binding = _binding(tmp_path, "source.mp4", "rev_one", b"immutable source bytes")
+    manifest = build_multi_source_manifest((binding,))
+    before = binding.source_path.read_bytes()
+
+    with pytest.raises(ValueError):
+        save_multi_source_manifest(manifest, binding.source_path)
+
+    assert binding.source_path.read_bytes() == before
+
+
+def test_manifest_save_refuses_a_hardlink_to_a_source_as_its_destination(tmp_path):
+    build_multi_source_manifest = _manifest_api("build_multi_source_manifest")
+    save_multi_source_manifest = _manifest_api("save_multi_source_manifest")
+    binding = _binding(tmp_path, "source.mp4", "rev_one", b"immutable source bytes")
+    manifest = build_multi_source_manifest((binding,))
+    alias = tmp_path / "source-alias.mp4"
+    os.link(binding.source_path, alias)
+    before = binding.source_path.read_bytes()
+
+    with pytest.raises(ValueError):
+        save_multi_source_manifest(manifest, alias)
+
+    assert binding.source_path.read_bytes() == before
