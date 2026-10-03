@@ -140,6 +140,9 @@ def _write_launch_bootstrap_v2(root):
     ref = '.orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md'
     (root / ref).write_text(text)
     digest = hashlib.sha256(text.encode()).hexdigest()
+    script = root / 'scripts/preflight-remaining-work-launch.py'
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text('#!/usr/bin/env python3\n')
     (template / 'launch-bootstrap-v2.json').write_text(json.dumps({
         'schema_version': 'remaining-work-launch-bootstrap.v2',
         'version': 'launch-bootstrap-v2.0.0',
