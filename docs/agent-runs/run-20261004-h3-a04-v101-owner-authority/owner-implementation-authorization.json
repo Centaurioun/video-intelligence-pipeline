@@ -1,0 +1,96 @@
+{
+  "schema_version": "owner-implementation-authorization.v1",
+  "record_id": "OWNER-AUTHORIZATION-H3-A04-V1.0.1-2026-10-04",
+  "effective_date": "2026-10-04",
+  "status": "AUTHORIZED_FOR_H3_A04_IMPLEMENTATION_AND_VERIFICATION",
+  "owner_ruling": {
+    "source": "direct owner instruction in the 2026-10-04 controller session",
+    "approved_core_version": "h3-a04-core-v1.0.1",
+    "approved_core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
+    "authorized_operations": [
+      "CORE_ACTIVATION",
+      "EXACT_H3_A04_AUTHORITY_REBIND",
+      "H3_A04_IMPLEMENTATION",
+      "H3_A04_VERIFICATION"
+    ],
+    "not_performed_by_this_authority_evidence_task": [
+      "ATLAS_ACTIVATION",
+      "PROMPT_INDEX_MODIFICATION",
+      "H3_A04_DISPATCH"
+    ]
+  },
+  "task_binding": {
+    "task_id": "H3-A04",
+    "successor_task_ids": [6],
+    "historical_chain": "Gate-0 successor Tasks 4-12 / H3-A02 through H3-A07"
+  },
+  "historical_authority": {
+    "record_ref": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "record_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+    "preserved_unchanged": true,
+    "historical_behavioral_authority_and_exclusions_remain": true,
+    "scope_of_this_record": "forward-only exact H3-A04 core rebind and two-path write-domain delta"
+  },
+  "proposal_binding": {
+    "proposal_id": "H3-A04-AUTHORITY-REBIND-V1.0.1-PROPOSED-20261004",
+    "proposal_branch": "codex/h3-a04-v101-core-proposal-20261003",
+    "proposal_head": "556f5040c252c9a91a481c54f950cb515cf4db9f",
+    "proposal_path": ".orchestration/remaining-work/prompts/proposals/h3-a04-authority-rebind-v1.0.1-proposal.json",
+    "proposal_status_at_bound_head": "PROPOSED_NOT_ACTIVE"
+  },
+  "core_rebind": {
+    "old": {
+      "version": "h3-a04-core-v1.0.0",
+      "core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+      "metadata_sha256": "14f1b258b8ec855e0f803768be06a79e3e9d244abe9c4a75bf44b3fb7730e9a0"
+    },
+    "new": {
+      "version": "h3-a04-core-v1.0.1",
+      "core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
+      "metadata_sha256": "a2d7626337ead46ad09e7abeb01d181f16e5a3710a8f1443bf2ea75e268e0a73"
+    }
+  },
+  "exact_write_domain_delta": {
+    "added": [
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py"
+    ],
+    "removed": [],
+    "directories_or_globs": [],
+    "behavior_change": false,
+    "contract_change": false,
+    "no_other_write_domain_expansion": true
+  },
+  "authorization": {
+    "core_activation_authorized": true,
+    "exact_authority_rebind_authorized": true,
+    "implementation_authorized": true,
+    "verification_authorized": true,
+    "dispatch_authorized": false,
+    "atlas_activation_performed": false,
+    "prompt_index_modified": false,
+    "canonical_main_integration_authorized": false,
+    "protected_archive_execution_authorized": false,
+    "provider_cloud_authorized": false,
+    "model_download_authorized": false,
+    "gate_promotion_authorized": false,
+    "broader_write_domain_authorized": false
+  },
+  "preserved_behavioral_authority": {
+    "tasks_4_through_12_behavioral_authorization_remains": true,
+    "contracts_and_acceptance_criteria_changed": false,
+    "existing_exclusions_remain": true,
+    "historical_record_rewritten": false
+  },
+  "non_authorized_scope": [
+    "canonical-main integration",
+    "protected or archive execution",
+    "provider or cloud use",
+    "model downloads",
+    "Gate promotion",
+    "broader write-domain expansion",
+    "Atlas activation in this task",
+    "prompt-index modification in this task",
+    "H3-A04 dispatch in this task"
+  ]
+}
