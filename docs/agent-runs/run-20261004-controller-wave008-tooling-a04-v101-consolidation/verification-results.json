@@ -6,6 +6,13 @@
   "tooling_head": "72b24eedfc80da45a775d2cb9b17ff86efbfb5d6",
   "a04_authority_head": "6d1f5b6b99cb86649b13c1c68c3802e402bded02",
   "a04_core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
+  "code_review": {
+    "status": "READY",
+    "reviewed_commit": "e718b418f52172a6abfd5a0d8efd52cace77ad71",
+    "critical_or_important_findings": 0,
+    "reviewer_minor_observation": "Reviewer questioned merge-tree return-code/conflict handling.",
+    "disposition": "NON_BLOCKING: the shared Git helper uses subprocess.run(check=True), so a non-zero merge-tree exit fails the regression."
+  },
   "verification": {
     "focused_controller_tooling_before_activation": "114 passed",
     "a03_dependency_materialization_git_object_regression": "PASS exact base/candidate trees, merge base/tree, six required paths, and all six dependency/computed blobs match",
