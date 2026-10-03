@@ -1,0 +1,97 @@
+{
+  "schema_version": "remaining-work-contract-delta-adjudication.v1",
+  "task_id": "H3-E01-CD-001-ADJUDICATION",
+  "delta_id": "H3-E01-CD-001",
+  "adjudicated_at": "2026-10-03",
+  "status": "ADJUDICATED_WITH_REQUIRED_REPAIRS",
+  "anchors": {
+    "execution_branch": "execution/h3-e01-batch-001-20261003",
+    "candidate_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+    "final_execution_head": "4c608052e1352f9a9e60a36921c3c630a466993e",
+    "canonical_main_and_origin_main": "28bcbbb81096841dec380027b12299b11d987c0a",
+    "source": "src/gate3/refinement.py::refine"
+  },
+  "recommended_disposition": "ACCEPT_ADDITIVE_CONTRACT_EVOLUTION",
+  "authority_basis": [
+    "H3-E01 Frozen Core h3-e01-core-v1.0.0 requires every emitted MEASURED refinement to bind source revision, source digest, selected stream, exact timebase, evidence artifact/digest, producer attempt, and request identity.",
+    "The same Frozen Core explicitly authorizes the source-native RefinementRequest path and says a material consumed-contract/interface delta must be reconciled, not bypassed.",
+    "The request identity extends the existing named Gate-3 refine contract and is evidence-bearing; no current authority requires a separately named Gate-3 refinement interface."
+  ],
+  "option_assessment": {
+    "ACCEPT_ADDITIVE_CONTRACT_EVOLUTION": "Selected. Request identity is already-required H3-E01 semantics absent from the predecessor interface; the extension is additive in call shape but material to evidence and authority identity.",
+    "REPAIR_CANDIDATE_TO_EXISTING_CONTRACT": "Rejected as a disposition of this delta: removing request identity would fail the Frozen Core. A narrow implementation repair is still required so omission cannot emit authoritative evidence.",
+    "SPLIT_INTERFACE": "Not required by the current authority. The existing named refine contract should advance in place; no evidence requires a parallel truth model or immutable predecessor API."
+  },
+  "request_identity_requirement": {
+    "required_by_frozen_core": true,
+    "candidate_behavior": "The primary refine_requested_candidate path supplies canonical request identity, including request_id, candidate_assertion_ref, producer_attempt_id, idempotency_key, and request_digest. Gate-3 validates it, stores it in the C2 binding entry, includes that entry in the refinement evidence digest, and includes canonical request identity in refinement_id derivation.",
+    "determinism_and_non_aliasing": "For identical request/evidence/attempt inputs, the current derivation is deterministic. Changed request identity changes the request digest and refinement identity; changed source digest is already an independent identity input. Cross-attempt retry identity remains distinct as required by producer-attempt binding and existing Gate-3 semantics.",
+    "optionality_compatible": false,
+    "optionality_reason": "request_identity=None currently proceeds through refine() and can emit an authoritative MEASURED record without a request identity. The Python argument may remain syntactically optional only if absence refuses or yields strictly non-binding output; it must never produce MEASURED binding-eligible evidence."
+  },
+  "contract_id_disposition": {
+    "id": "gate3_refinement",
+    "new_id_required": false,
+    "action": "Advance the existing contract fingerprint because the public refine surface and evidence-binding semantics of the same contract changed materially.",
+    "old_fingerprint": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4",
+    "candidate_source_blob_fingerprint": "bc33d3687e4f247679c3b35274f186a51f85e445",
+    "proposed_fingerprint_method": "Use the Git blob fingerprint of src/gate3/refinement.py at the final repaired implementation. The candidate blob fingerprint above is provisional; recompute after making request_identity omission fail closed."
+  },
+  "affected_nodes": {
+    "direct_gate3_refinement_consumers": ["H3-E01"],
+    "repository_call_sites": [
+      "src/vip_fvs/refinement_adapter.py::refine_requested_candidate passes request_identity",
+      "src/gate3/functional_prototype.py has two direct refine() calls that omit request_identity and must be given an explicit disposition if the contract makes omission fail closed"
+    ],
+    "downstream_nodes": {
+      "H3-E02": "HARD_BUILD_DEPENDENCY on H3-E01; must reconcile the revised E01 request/refinement identity in its overlay and sealed ReviewBundle/dependency digest before launch.",
+      "H3-E03": "HARD_BUILD_DEPENDENCIES on H3-E01 and H3-E02; must bind the reconciled refinement identity through E02's sealed bundle/decision lineage and remain blocked until both dependencies are reconciled."
+    }
+  },
+  "problem_001_classification": {
+    "classification": "TEST_FIXTURE_MAINTENANCE_ISSUE",
+    "production_defect": false,
+    "separate_contract_problem": false,
+    "evidence": "The two legacy adapter fakes omit measured stream_index, while the primary adapter now requires parser-measured stream identity and refuses mismatch. The final H3-E01 review confirms two failures in tests/vip_fvs/unit/test_refinement_adapter.py; production fail-closed behavior is required.",
+    "required_disposition": "Under explicit test-path scope reconciliation, update the fake parser to include the selected measured stream_index (and source digest where the seam asserts it), then rerun the compatibility tests. Do not relax production checks."
+  },
+  "required_shared_state_changes_if_selected": [
+    ".orchestration/remaining-work/atlas/contract-registry.json: update entries[id=gate3_refinement].fingerprint to the repaired refinement.py blob fingerprint.",
+    ".orchestration/remaining-work/atlas/atlas.json: update contract_registry.gate3_refinement and nodes[id=H3-E01].consumed_contracts[id=gate3_refinement].fingerprint.",
+    "Keep the frozen H3-E01 core unchanged; record the old-to-new contract reconciliation and exact candidate/dependency heads in controller-generated successor Launch Overlays.",
+    "Generate/reconcile H3-E01, H3-E02, and H3-E03 overlays before resuming dependent work. H3-E01's existing prompt overlay blob is 31c9fcaced61afbf6bbbc4cec960dae0930a26ff and has no delta; H3-E02 and H3-E03 currently have overlay_ref=null and no overlay fingerprints. Do not overwrite the existing frozen overlay in this adjudication session.",
+    "Update H3-E01 contract-delta/problem state through the authorized shared-state reconciliation workflow; do not treat this analysis record as the shared Atlas/registry update."
+  ],
+  "required_test_changes": [
+    "Add Gate-3 tests proving valid request identity appears in the C2 entry and is covered by evidence_digest and refinement_id.",
+    "Add tests proving identical request/evidence/attempt repeats deterministically and changed request identity or source identity does not alias.",
+    "Add a fail-closed test proving omitted request_identity cannot emit MEASURED binding-eligible evidence; cover malformed identity, producer-attempt mismatch, and malformed request_digest.",
+    "Repair the two legacy fake-parser cases in tests/vip_fvs/unit/test_refinement_adapter.py to return exact measured stream_index and appropriate digest data; retain production stream checks.",
+    "Run tests/vip_fvs/adversarial/test_temporal_authority.py, tests/vip_fvs/unit/test_real_source_temporal_authority.py, tests/vip_fvs/unit/test_refinement_adapter.py, tests/gate3/test_fvs_synthetic.py, and focused Gate-3 refinement/PTS/container regressions."
+  ],
+  "required_product_changes": [
+    "Change refine() so a missing request identity cannot yield authoritative MEASURED binding output; preserve syntactic compatibility only if the missing-identity result is non-binding/refused.",
+    "Give the two src/gate3/functional_prototype.py direct callers explicit request identities or an explicitly non-authoritative legacy disposition.",
+    "No production change is indicated for H3-E01-PROBLEM-001."
+  ],
+  "related_unresolved_issue": {
+    "id": "H3-E01-REQUEST-TYPE-COLLISION",
+    "status": "NOT_ADJUDICATED_BY_CD_001",
+    "summary": "The H4 request-schema lane records that the pre-existing RefinementRequest represented human/policy authority-resolution intent, while H3-E01 repurposes the same class name for byte-bound measurement requests. No in-repository source/test consumer of the old type was found at the H3-E01 base, and the Frozen Core explicitly authorizes the new closed request shape; external consumers are NOT_OBSERVED. Resolve compatibility/versioning explicitly before claiming complete API compatibility."
+  },
+  "e02_e03_disposition": "Do not launch either node in this session. E02's exact overlay must reconcile the new request/refinement identity for bundle and decision lineage. E03's overlay must bind the exact reconciled E01 and E02 heads; its direct consumed-contract list does not include gate3_refinement.",
+  "evidence_refs": [
+    ".orchestration/remaining-work/prompts/H3-E01/core.md",
+    ".orchestration/remaining-work/prompts/H3-E01/overlay.json",
+    ".orchestration/remaining-work/prompts/H3-E02/core.md",
+    ".orchestration/remaining-work/prompts/H3-E03/core.md",
+    ".orchestration/remaining-work/runs/H3-E01/verification/contract-deltas.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/problems.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/verification.json",
+    ".orchestration/remaining-work/runs/H3-E01/lanes/REVIEW-FINAL-20261003.json",
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-REQUEST-SCHEMA.json"
+  ],
+  "canonical_main_mutated": false,
+  "atlas_or_registry_mutated": false,
+  "shared_launch_overlays_mutated": false
+}
