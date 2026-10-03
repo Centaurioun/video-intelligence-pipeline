@@ -204,6 +204,14 @@ def test_e02_product_test_materialization_requires_exact_auto_merge_blobs():
     ) == "reconciliation_product_test_bytes_mismatch"
 
 
+def test_e02_reconciliation_pins_auto_and_materialized_tree_ids():
+    m = load_mod()
+    record = {"auto_merge_tree": "a" * 40, "materialization_merge_tree": "b" * 40}
+    assert m.validate_e02_reconciliation_trees(record, "a" * 40, "b" * 40) is None
+    assert m.validate_e02_reconciliation_trees(record, "c" * 40, "b" * 40) == "reconciliation_auto_merge_tree_mismatch"
+    assert m.validate_e02_reconciliation_trees(record, "a" * 40, "c" * 40) == "reconciliation_materialization_tree_mismatch"
+
+
 def test_e02_reconciliation_binding_rejects_non_object_json_record(tmp_path):
     m = load_mod()
     record_path = tmp_path / m.E02_RECONCILIATION_RECORD_REF

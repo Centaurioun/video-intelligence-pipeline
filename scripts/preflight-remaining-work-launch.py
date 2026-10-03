@@ -179,6 +179,16 @@ def validate_e02_product_test_materialization(
     return None
 
 
+def validate_e02_reconciliation_trees(
+    record: dict, auto_merge_tree: str, materialized_tree: str
+) -> str | None:
+    if record.get("auto_merge_tree") != auto_merge_tree:
+        return "reconciliation_auto_merge_tree_mismatch"
+    if record.get("materialization_merge_tree") != materialized_tree:
+        return "reconciliation_materialization_tree_mismatch"
+    return None
+
+
 def validate_e02_reconciliation_binding(root: Path, overlay: dict) -> str | None:
     """Verify E02's immutable reconciliation record, conflict simulation and ancestry."""
     ref = overlay.get("dependency_materialization_reconciliation_ref")
@@ -240,14 +250,16 @@ def validate_e02_reconciliation_binding(root: Path, overlay: dict) -> str | None
     if parent_ids != [E02_RECONCILIATION_CONTROLLER_BASE_SHA, E02_RECONCILIATION_DEPENDENCY_SHA]:
         return "reconciliation_materialization_parents_mismatch"
     merge_tree = _git(root, "rev-parse", f"{merge_sha}^{{tree}}", check=False)
-    if (
-        merge_tree.returncode
-        or merge_tree.stdout.strip() != record.get("materialization_merge_tree")
-    ):
+    if merge_tree.returncode:
         return "reconciliation_materialization_tree_mismatch"
     auto_merge_tree = next((line.strip() for line in simulation.stdout.splitlines() if line.strip()), "")
     if not auto_merge_tree or len(auto_merge_tree) not in (40, 64):
         return "reconciliation_auto_merge_tree_missing"
+    tree_problem = validate_e02_reconciliation_trees(
+        record, auto_merge_tree, merge_tree.stdout.strip()
+    )
+    if tree_problem:
+        return tree_problem
     dependency_source_test_paths = _git(
         root,
         "diff",
