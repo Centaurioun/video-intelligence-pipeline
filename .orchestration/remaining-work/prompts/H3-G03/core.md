@@ -1,4 +1,4 @@
-# H3-G03 — Frozen Core h3-g03-core-v1.0.0
+# H3-G03 — Frozen Core h3-g03-core-v1.0.1
 
 This is the launch-stable H1-G task contract. It is **not launch-complete by itself**. A controller-generated Launch Overlay supplies exact current BASE SHA, dependency heads, branch/worktree, open Problems, contract deltas, current resource leases, resolved model identity where applicable, and reconciliation head.
 
@@ -46,6 +46,7 @@ Every dependency identity is resolved at launch. If a consumed contract or candi
 
 - AGENTS.md
 - .orchestration/remaining-work/CONTROLLER_START_HERE.md
+- .orchestration/remaining-work/atlas/atlas.json
 - H3-G02 exact BUILD_GREEN candidate and cross-system receipt
 - accepted feature-review records for H3-A07, H3-B05, H3-C05, H3-D05, H3-E05, H3-F03
 - .orchestration/remaining-work/problems/

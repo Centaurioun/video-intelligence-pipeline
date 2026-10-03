@@ -358,8 +358,8 @@
     {
       "task_id": "H3-G02",
       "chapter_id": "H1-G",
-      "version": "h3-g02-core-v1.0.0",
-      "sha256": "4558e637018a01854ab18cea5e0fa500a1419783dc669c1ba9b0c06144e39377",
+      "version": "h3-g02-core-v1.0.1",
+      "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
       "core_ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-G02/core.json",
       "atlas_state": "PLANNED",
@@ -369,8 +369,8 @@
     {
       "task_id": "H3-G03",
       "chapter_id": "H1-G",
-      "version": "h3-g03-core-v1.0.0",
-      "sha256": "42aee483f7c1bc6773e1fcbc1dc5c6535bf0e2e506e517468642b1979f8beebc",
+      "version": "h3-g03-core-v1.0.1",
+      "sha256": "da812bd7d354a0b323fde1e7446ea1742e396b195c2f8cf3b9e2f0e28740abfe",
       "core_ref": ".orchestration/remaining-work/prompts/H3-G03/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-G03/core.json",
       "atlas_state": "PLANNED",

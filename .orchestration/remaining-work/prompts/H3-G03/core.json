@@ -2,8 +2,8 @@
   "schema_version": "remaining-work-frozen-core.v1",
   "task_id": "H3-G03",
   "prompt_core": {
-    "version": "h3-g03-core-v1.0.0",
-    "sha256": "42aee483f7c1bc6773e1fcbc1dc5c6535bf0e2e506e517468642b1979f8beebc",
+    "version": "h3-g03-core-v1.0.1",
+    "sha256": "da812bd7d354a0b323fde1e7446ea1742e396b195c2f8cf3b9e2f0e28740abfe",
     "goal": "Close all required feature-review/verification debt against the exact G02 integration candidate and issue the final current-authorized local-first readiness receipt without upgrading excluded real-world authority.",
     "dependencies": [
       {
@@ -46,6 +46,7 @@
     "read_scope": [
       "AGENTS.md",
       ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
       "H3-G02 exact BUILD_GREEN candidate and cross-system receipt",
       "accepted feature-review records for H3-A07, H3-B05, H3-C05, H3-D05, H3-E05, H3-F03",
       ".orchestration/remaining-work/problems/",

@@ -63,6 +63,8 @@ DIRTY_STATES = {
 HEX40_64 = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 FROZEN_CORE_SCHEMA = "remaining-work-frozen-core.v1"
+LAUNCH_BOOTSTRAP_SCHEMA = "remaining-work-launch-bootstrap.v2"
+COMMON_AUTHORITY_READ_SCOPE = {"AGENTS.md", ".orchestration/remaining-work/CONTROLLER_START_HERE.md", ".orchestration/remaining-work/atlas/atlas.json"}
 MANDATORY_PARALLELISM_HOOKS = {
     "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
     "ROOT_IS_CONTROL_PLANE",
@@ -445,6 +447,12 @@ def verify_prompt_metadata(
         if not isinstance(deliverables, list) or not deliverables:
             problems.add(f"prompt expected_deliverables missing for {task_id}")
 
+        read_scope = core.get("read_scope")
+        if not isinstance(read_scope, list):
+            read_scope = []
+        for required_ref in sorted(COMMON_AUTHORITY_READ_SCOPE - set(read_scope)):
+            problems.add(f"prompt common authority read_scope missing for {task_id}: {required_ref}")
+
         hooks = core.get("parallelism_contract")
         if not isinstance(hooks, list):
             hooks = []
@@ -493,6 +501,55 @@ def verify_launch_pack(
         problems.add(
             f"unsupported launch pack schema: {pack.get('schema_version')!r}"
         )
+
+    bootstrap = pack.get("launch_bootstrap")
+    bootstrap_text = None
+    if not isinstance(bootstrap, dict):
+        problems.add("launch bootstrap binding missing")
+    else:
+        for key in ("version", "sha256", "ref", "metadata_ref", "preflight_script_ref"):
+            if not isinstance(bootstrap.get(key), str) or not bootstrap.get(key):
+                problems.add(f"launch bootstrap binding missing {key}")
+        meta_ref = bootstrap.get("metadata_ref")
+        if isinstance(meta_ref, str) and meta_ref:
+            meta_path = (root / meta_ref).resolve()
+            try:
+                meta_path.relative_to(root.resolve())
+            except ValueError:
+                problems.add("launch bootstrap metadata_ref escapes repository root")
+            else:
+                meta = load_json(meta_path, problems, "launch bootstrap metadata")
+                if isinstance(meta, dict):
+                    if meta.get("schema_version") != LAUNCH_BOOTSTRAP_SCHEMA:
+                        problems.add("unsupported launch bootstrap schema")
+                    for key in ("version", "sha256", "ref", "preflight_script_ref"):
+                        if bootstrap.get(key) != meta.get(key):
+                            problems.add(f"launch bootstrap {key} mismatch")
+                    text_ref = meta.get("ref")
+                    if isinstance(text_ref, str) and text_ref:
+                        text_path = (root / text_ref).resolve()
+                        try:
+                            text_path.relative_to(root.resolve())
+                        except ValueError:
+                            problems.add("launch bootstrap ref escapes repository root")
+                        else:
+                            if text_path.exists():
+                                actual = sha256_file(text_path)
+                                if actual != meta.get("sha256"):
+                                    problems.add("launch bootstrap hash mismatch")
+                                bootstrap_text = text_path.read_text(encoding="utf-8")
+                            else:
+                                problems.add("missing launch bootstrap text")
+                    script_ref = meta.get("preflight_script_ref")
+                    if isinstance(script_ref, str) and script_ref:
+                        script_path = (root / script_ref).resolve()
+                        try:
+                            script_path.relative_to(root.resolve())
+                        except ValueError:
+                            problems.add("launch bootstrap preflight script escapes repository root")
+                        else:
+                            if not script_path.exists():
+                                problems.add("missing launch bootstrap preflight script")
 
     entries = pack.get("entries")
     if not isinstance(entries, list):
@@ -557,6 +614,89 @@ def verify_launch_pack(
             problems.add(
                 f"launch resource mismatch for {task_id}: {resource!r} != {expected_resource!r}"
             )
+
+        prompt_ref = entry.get("prompt_ref")
+        core_ref = entry.get("core_ref")
+        overlay_ref = entry.get("overlay_ref")
+        for ref_name, ref_value in (
+            ("prompt_ref", prompt_ref),
+            ("core_ref", core_ref),
+            ("overlay_ref", overlay_ref),
+        ):
+            if not isinstance(ref_value, str) or not ref_value:
+                problems.add(f"launch {ref_name} missing for {task_id}")
+        expected_core_ref = by_id[task_id].get("prompt_core_ref")
+        expected_overlay_ref = by_id[task_id].get("overlay_ref")
+        if core_ref != expected_core_ref:
+            problems.add(f"launch core_ref mismatch for {task_id}")
+        if overlay_ref != expected_overlay_ref:
+            problems.add(f"launch overlay_ref mismatch for {task_id}")
+
+        if bootstrap_text is not None and isinstance(prompt_ref, str) and prompt_ref:
+            prompt_path = (launch_path.parent / prompt_ref).resolve()
+            try:
+                prompt_path.relative_to(root.resolve())
+            except ValueError:
+                problems.add(f"launch prompt_ref escapes repository root for {task_id}")
+            else:
+                if not prompt_path.exists():
+                    problems.add(f"missing launch prompt for {task_id}")
+                else:
+                    prompt_text = prompt_path.read_text(encoding="utf-8")
+                    marker = "## Launch Bootstrap v2"
+                    overlay_marker = "## Launch Overlay"
+                    core_marker = "## Frozen Core" if lane == "BUILD" else "## Governing Frozen Core"
+                    if marker not in prompt_text or bootstrap_text not in prompt_text:
+                        problems.add(f"launch bootstrap missing from prompt for {task_id}")
+                    elif overlay_marker not in prompt_text or prompt_text.index(marker) > prompt_text.index(overlay_marker):
+                        problems.add(f"launch bootstrap order invalid for {task_id}")
+
+                    if overlay_marker not in prompt_text or core_marker not in prompt_text:
+                        problems.add(f"launch prompt overlay/core markers missing for {task_id}")
+                    else:
+                        overlay_section = prompt_text.split(overlay_marker, 1)[1].split(core_marker, 1)[0].strip()
+                        if overlay_section.startswith("```json"):
+                            overlay_section = overlay_section[len("```json"):].lstrip("\n")
+                        if overlay_section.endswith("```"):
+                            overlay_section = overlay_section[:-3].rstrip()
+                        try:
+                            embedded_overlay = json.loads(overlay_section)
+                        except json.JSONDecodeError:
+                            problems.add(f"launch prompt overlay invalid JSON for {task_id}")
+                        else:
+                            if isinstance(overlay_ref, str) and overlay_ref:
+                                overlay_path = (root / overlay_ref).resolve()
+                                try:
+                                    overlay_path.relative_to(root.resolve())
+                                except ValueError:
+                                    problems.add(f"launch overlay_ref escapes repository root for {task_id}")
+                                else:
+                                    exact_overlay = load_json(overlay_path, problems, f"launch overlay for {task_id}")
+                                    if isinstance(exact_overlay, dict) and embedded_overlay != exact_overlay:
+                                        problems.add(f"launch prompt overlay mismatch for {task_id}")
+                                    if isinstance(exact_overlay, dict):
+                                        generated_at_head = pack.get("generated_at_head")
+                                        if exact_overlay.get("base_sha") != generated_at_head:
+                                            problems.add(f"launch overlay base/generation mismatch for {task_id}")
+
+                        core_section = prompt_text.split(core_marker, 1)[1]
+                        if core_section.startswith("\n\n"):
+                            core_section = core_section[2:]
+                        elif core_section.startswith("\n"):
+                            core_section = core_section[1:]
+                        if isinstance(core_ref, str) and core_ref:
+                            core_path = (root / core_ref).resolve()
+                            try:
+                                core_path.relative_to(root.resolve())
+                            except ValueError:
+                                problems.add(f"launch core_ref escapes repository root for {task_id}")
+                            else:
+                                if not core_path.exists():
+                                    problems.add(f"missing launch core for {task_id}")
+                                else:
+                                    exact_core = core_path.read_text(encoding="utf-8")
+                                    if core_section != exact_core:
+                                        problems.add(f"launch prompt core mismatch for {task_id}")
 
         normalized.append((task_id, lane, write_mode, resource))
 

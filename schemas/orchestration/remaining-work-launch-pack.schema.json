@@ -8,6 +8,7 @@
     "schema_version",
     "batch_id",
     "generated_at_head",
+    "launch_bootstrap",
     "entries"
   ],
   "properties": {
@@ -28,7 +29,14 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "task_id"
+          "task_id",
+          "prompt_ref",
+          "core_ref",
+          "overlay_ref",
+          "lane",
+          "write_mode",
+          "executor_mode",
+          "resource_class"
         ],
         "properties": {
           "task_id": {
@@ -90,6 +98,39 @@
     },
     "instruction": {
       "type": "string"
+    },
+    "launch_bootstrap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "sha256",
+        "ref",
+        "metadata_ref",
+        "preflight_script_ref"
+      ],
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metadata_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "preflight_script_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   }
 }

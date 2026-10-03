@@ -201,7 +201,36 @@ def test_contract_fingerprint_mismatch_requires_dirty_state(tmp_path):
     assert "contract fingerprint mismatch" in p.stderr
 
 
+def write_test_launch_bootstrap(root: Path):
+    ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md"
+    text = "# Launch Bootstrap v2\n"
+    p = root / ref
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    meta_ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json"
+    write_json(root, meta_ref, {
+        "schema_version": "remaining-work-launch-bootstrap.v2",
+        "version": "launch-bootstrap-v2.0.2",
+        "sha256": digest,
+        "ref": ref,
+        "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+        "verified_superpowers_skills": ["using-superpowers"],
+    })
+    script = root / "scripts/preflight-remaining-work-launch.py"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("#!/usr/bin/env python3\n")
+    return {
+        "version": "launch-bootstrap-v2.0.2",
+        "sha256": digest,
+        "ref": ref,
+        "metadata_ref": meta_ref,
+        "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+    }
+
+
 def write_launch_pack(root: Path, tasks):
+    bootstrap = write_test_launch_bootstrap(root)
     return write_json(
         root,
         ".orchestration/remaining-work/launch-packs/batch-001/manifest.json",
@@ -209,6 +238,7 @@ def write_launch_pack(root: Path, tasks):
             "schema_version": "remaining-work-launch-pack.v1",
             "batch_id": "batch-001",
             "generated_at_head": "c" * 40,
+            "launch_bootstrap": bootstrap,
             "entries": [{"task_id": t} for t in tasks],
         },
     )
@@ -312,11 +342,11 @@ def test_controller_bootstrap_state_is_self_locating():
         state["active_finish_line"]
         == "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE"
     )
-    assert state["stage"] == "FIRST_LAUNCH_PACK_READY_NOT_DISPATCHED"
+    assert state["stage"] == "PROMPTS_READY_FOR_DISPATCH"
     assert state["atlas_ref"] == ".orchestration/remaining-work/atlas/atlas.json"
     assert state["current_launch_pack_ref"] == ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
     assert state["prompt_library_state"] == "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
-    assert state["next_chunk"] == "F"
+    assert state["next_chunk"] == "EXECUTION_BATCH_001"
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
 
@@ -365,7 +395,11 @@ def write_frozen_core_metadata(root: Path, task_id: str, atlas_node: dict, *, mu
             "goal": f"Complete {task_id}",
             "dependencies": atlas_node["dependencies"],
             "expected_deliverables": ["verified implementation candidate"],
-            "read_scope": ["AGENTS.md"],
+            "read_scope": [
+                "AGENTS.md",
+                ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+                ".orchestration/remaining-work/atlas/atlas.json",
+            ],
             "write_domain": atlas_node["write_domain"],
             "consumed_contracts": atlas_node["consumed_contracts"],
             "prohibited_scope": ["canonical main integration"],
@@ -574,6 +608,39 @@ def test_launch_pack_verify_lane_is_read_only_and_can_overlap_build(tmp_path):
     a["nodes"][1]["state"] = "VERIFY_READY"
     a["nodes"][1]["candidate_generation"] = _valid_candidate_generation_for_launch_test()
     a["nodes"][2]["write_domain"] = ["src/a.py"]
+    bootstrap = write_test_launch_bootstrap(tmp_path)
+    bootstrap_text = (tmp_path / bootstrap["ref"]).read_text()
+    entries = []
+    for node, lane, mode, executor in [
+        (a["nodes"][1], "VERIFY", "READ_ONLY", "VERIFY_ONLY"),
+        (a["nodes"][2], "BUILD", "WRITE", "PARALLEL_PORTFOLIO"),
+    ]:
+        task_id = node["id"]
+        overlay_ref, overlay = _write_exact_overlay_for_launch_prompt(tmp_path, task_id, "c" * 40)
+        node["overlay_ref"] = overlay_ref
+        prompt_rel = f"prompts/{task_id}.md"
+        core_text = (tmp_path / node["prompt_core_ref"]).read_text()
+        core_marker = "## Governing Frozen Core" if lane == "VERIFY" else "## Frozen Core"
+        prompt_path = tmp_path / ".orchestration/remaining-work/launch-packs/batch-verify" / prompt_rel
+        prompt_path.parent.mkdir(parents=True, exist_ok=True)
+        prompt_path.write_text(
+            f"# {task_id}\n\n## Launch Bootstrap v2\n\n"
+            + bootstrap_text.rstrip()
+            + "\n\n## Launch Overlay\n\n"
+            + json.dumps(overlay, indent=2, sort_keys=True)
+            + f"\n\n{core_marker}\n\n"
+            + core_text
+        )
+        entries.append({
+            "task_id": task_id,
+            "lane": lane,
+            "write_mode": mode,
+            "prompt_ref": prompt_rel,
+            "core_ref": node["prompt_core_ref"],
+            "overlay_ref": overlay_ref,
+            "executor_mode": executor,
+            "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        })
     write_json(tmp_path, ATLAS_REL, a)
     lp = write_json(
         tmp_path,
@@ -582,16 +649,8 @@ def test_launch_pack_verify_lane_is_read_only_and_can_overlap_build(tmp_path):
             "schema_version": "remaining-work-launch-pack.v1",
             "batch_id": "batch-verify",
             "generated_at_head": "c" * 40,
-            "entries": [
-                {
-                    "task_id": "H3-A",
-                    "lane": "VERIFY",
-                    "write_mode": "READ_ONLY",
-                    "executor_mode": "VERIFY_ONLY",
-                    "resource_class": "LIGHTWEIGHT_CPU_TEST",
-                },
-                {"task_id": "H3-B"},
-            ],
+            "launch_bootstrap": bootstrap,
+            "entries": entries,
         },
     )
     p = run_verify(tmp_path, "--launch-pack", str(lp))
@@ -611,6 +670,7 @@ def test_launch_pack_repair_lane_still_owns_writer_paths(tmp_path):
             "schema_version": "remaining-work-launch-pack.v1",
             "batch_id": "batch-repair",
             "generated_at_head": "c" * 40,
+            "launch_bootstrap": write_test_launch_bootstrap(tmp_path),
             "entries": [
                 {
                     "task_id": "H3-A",
@@ -636,6 +696,8 @@ def test_launch_pack_schema_allows_lane_and_copy_ready_metadata():
     entry_props = props["entries"]["items"]["properties"]
     assert {"fresh_codex_default", "instruction"} <= set(props)
     assert {"lane", "state", "write_mode", "core_ref", "overlay_ref"} <= set(entry_props)
+    required_entry = set(schema["properties"]["entries"]["items"]["required"])
+    assert {"task_id", "prompt_ref", "core_ref", "overlay_ref", "lane", "write_mode", "executor_mode", "resource_class"} <= required_entry
     assert set(entry_props["lane"]["enum"]) == {"BUILD", "VERIFY", "REPAIR"}
 
 
@@ -698,3 +760,169 @@ def test_first_real_launch_pack_binds_the_six_root_ready_frontier():
         counts[entry["resource_class"]] = counts.get(entry["resource_class"], 0) + 1
     for resource_class, count in counts.items():
         assert count <= atlas["resource_leases"][resource_class]
+
+
+def test_real_frozen_core_structured_read_scope_contains_common_authority_files():
+    atlas = json.loads(
+        (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
+    )
+    required = {
+        "AGENTS.md",
+        ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+        ".orchestration/remaining-work/atlas/atlas.json",
+    }
+    for node in atlas["nodes"]:
+        if node.get("level") != "H3" or not node.get("prompt_core_ref"):
+            continue
+        meta_path = (ROOT / node["prompt_core_ref"]).with_name("core.json")
+        meta = json.loads(meta_path.read_text())["prompt_core"]
+        assert required <= set(meta["read_scope"]), node["id"]
+
+
+def test_launch_pack_schema_requires_bootstrap_binding():
+    schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-launch-pack.schema.json").read_text()
+    )
+    assert "launch_bootstrap" in schema["required"]
+    props = schema["properties"]["launch_bootstrap"]["properties"]
+    assert {"version", "sha256", "ref", "metadata_ref", "preflight_script_ref"} <= set(props)
+
+
+def test_first_real_launch_pack_binds_bootstrap_v2_and_copy_ready_prompts():
+    pack_path = ROOT / ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
+    pack = json.loads(pack_path.read_text())
+    bootstrap = pack["launch_bootstrap"]
+    assert bootstrap["version"] == "launch-bootstrap-v2.0.2"
+    bootstrap_text = (ROOT / bootstrap["ref"]).read_text()
+    assert hashlib.sha256((ROOT / bootstrap["ref"]).read_bytes()).hexdigest() == bootstrap["sha256"]
+    for entry in pack["entries"]:
+        prompt = (pack_path.parent / entry["prompt_ref"]).read_text()
+        assert "## Launch Bootstrap v2" in prompt
+        assert bootstrap_text in prompt
+        assert prompt.index("## Launch Bootstrap v2") < prompt.index("## Launch Overlay")
+
+
+def test_launch_pack_verifier_rejects_bootstrap_hash_mismatch(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    template = tmp_path / ".orchestration/remaining-work/prompts/_template"
+    template.mkdir(parents=True)
+    bootstrap_text = "# Launch Bootstrap v2\n"
+    bootstrap_ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md"
+    (tmp_path / bootstrap_ref).write_text(bootstrap_text)
+    meta_ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json"
+    write_json(tmp_path, meta_ref, {
+        "schema_version": "remaining-work-launch-bootstrap.v2",
+        "version": "launch-bootstrap-v2.0.2",
+        "sha256": "0" * 64,
+        "ref": bootstrap_ref,
+        "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+        "verified_superpowers_skills": ["using-superpowers"],
+    })
+    lp = write_json(
+        tmp_path,
+        ".orchestration/remaining-work/launch-packs/batch-bootstrap/manifest.json",
+        {
+            "schema_version": "remaining-work-launch-pack.v1",
+            "batch_id": "batch-bootstrap",
+            "generated_at_head": "c" * 40,
+            "launch_bootstrap": {
+                "version": "launch-bootstrap-v2.0.2",
+                "sha256": "0" * 64,
+                "ref": bootstrap_ref,
+                "metadata_ref": meta_ref,
+                "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+            },
+            "entries": [{"task_id": "H3-A"}],
+        },
+    )
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "launch bootstrap hash mismatch" in p.stderr
+
+
+def _write_exact_overlay_for_launch_prompt(root: Path, task_id: str, base_sha: str):
+    ref = f".orchestration/remaining-work/prompts/{task_id}/overlay.json"
+    payload = {
+        "schema_version": "remaining-work-launch-overlay.v1",
+        "task_id": task_id,
+        "version": f"{task_id.lower()}-overlay-v1",
+        "base_sha": base_sha,
+        "dependency_heads": {},
+        "branch": f"execution/{task_id.lower()}",
+        "worktree": None,
+        "open_problem_ids": [],
+        "contract_deltas": [],
+        "resource_leases": {"LIGHTWEIGHT_CPU_TEST": 16},
+        "resolved_model_identity": "gpt-5.6-luna | reasoning=medium | family=LUNA",
+        "reconciled_at_head": base_sha,
+    }
+    write_json(root, ref, payload)
+    return ref, payload
+
+
+def _write_launch_prompt_fixture(root: Path, *, stale_core=False, stale_overlay=False):
+    a = valid_atlas(root)
+    write_json(root, ATLAS_REL, a)
+    bootstrap = write_test_launch_bootstrap(root)
+    node_a = a["nodes"][1]
+    core_ref = node_a["prompt_core_ref"]
+    core_text = (root / core_ref).read_text()
+    overlay_ref, overlay = _write_exact_overlay_for_launch_prompt(root, "H3-A", "c" * 40)
+    node_a["overlay_ref"] = overlay_ref
+    write_json(root, ATLAS_REL, a)
+    embedded_core = core_text + ("STALE\n" if stale_core else "")
+    embedded_overlay = dict(overlay)
+    if stale_overlay:
+        embedded_overlay["branch"] = "execution/stale"
+    prompt_rel = "prompts/01-H3-A.md"
+    pack_dir = root / ".orchestration/remaining-work/launch-packs/batch-exact"
+    prompt_path = pack_dir / prompt_rel
+    prompt_path.parent.mkdir(parents=True, exist_ok=True)
+    bootstrap_text = (root / bootstrap["ref"]).read_text()
+    prompt_path.write_text(
+        "# H3-A\n\n"
+        "## Launch Bootstrap v2\n\n"
+        + bootstrap_text.rstrip()
+        + "\n\n## Launch Overlay\n\n"
+        + json.dumps(embedded_overlay, indent=2, sort_keys=True)
+        + "\n\n## Frozen Core\n\n"
+        + embedded_core
+    )
+    pack = write_json(
+        root,
+        ".orchestration/remaining-work/launch-packs/batch-exact/manifest.json",
+        {
+            "schema_version": "remaining-work-launch-pack.v1",
+            "batch_id": "batch-exact",
+            "generated_at_head": "c" * 40,
+            "launch_bootstrap": bootstrap,
+            "entries": [{
+                "task_id": "H3-A",
+                "label": "H3-A",
+                "lane": "BUILD",
+                "state": "READY",
+                "write_mode": "WRITE",
+                "prompt_ref": prompt_rel,
+                "core_ref": core_ref,
+                "overlay_ref": overlay_ref,
+                "executor_mode": "PARALLEL_PORTFOLIO",
+                "resource_class": "LIGHTWEIGHT_CPU_TEST",
+            }],
+        },
+    )
+    return pack
+
+
+def test_launch_pack_verifier_rejects_stale_embedded_core(tmp_path):
+    lp = _write_launch_prompt_fixture(tmp_path, stale_core=True)
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "launch prompt core mismatch for H3-A" in p.stderr
+
+
+def test_launch_pack_verifier_rejects_stale_embedded_overlay(tmp_path):
+    lp = _write_launch_prompt_fixture(tmp_path, stale_overlay=True)
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "launch prompt overlay mismatch for H3-A" in p.stderr

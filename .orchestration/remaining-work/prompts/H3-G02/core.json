@@ -2,8 +2,8 @@
   "schema_version": "remaining-work-frozen-core.v1",
   "task_id": "H3-G02",
   "prompt_core": {
-    "version": "h3-g02-core-v1.0.0",
-    "sha256": "4558e637018a01854ab18cea5e0fa500a1419783dc669c1ba9b0c06144e39377",
+    "version": "h3-g02-core-v1.0.1",
+    "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
     "goal": "Assemble the exact G01-authorized root candidates on one isolated integration branch, resolve only enumerated convergence actions, and establish cross-system regression evidence without touching canonical main.",
     "dependencies": [
       {
@@ -22,6 +22,7 @@
     "read_scope": [
       "AGENTS.md",
       ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
       "H3-G01 exact BUILD_GREEN head, convergence matrix, resolution plan, and terminal receipt",
       "the six immutable root candidate heads named by G01",
       "docs/portfolio/portfolio-v1/resource-policy-v5.yaml#blob=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",

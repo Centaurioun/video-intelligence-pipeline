@@ -77,5 +77,12 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST"
     }
-  ]
+  ],
+  "launch_bootstrap": {
+    "version": "launch-bootstrap-v2.0.2",
+    "sha256": "7bf3a3947f79ac8726d4357245c7fc107bb1700445395f35c2c4e445b674c512",
+    "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md",
+    "metadata_ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json",
+    "preflight_script_ref": "scripts/preflight-remaining-work-launch.py"
+  }
 }
