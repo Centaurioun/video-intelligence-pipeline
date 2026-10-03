@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-launch-overlay.v1",
   "task_id": "H3-F01",
   "version": "h3-f01-overlay-v1.0.0",
-  "base_sha": "dbc9fd46c7a9711bbfbdf054f1ecffc990ed2ba7",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
   "dependency_heads": {},
   "branch": "execution/h3-f01-batch-001-20261003",
   "worktree": null,
@@ -17,5 +17,5 @@
     "ENV_ADMIN": 1
   },
   "resolved_model_identity": "gpt-5.6-luna | reasoning=medium | family=LUNA",
-  "reconciled_at_head": "dbc9fd46c7a9711bbfbdf054f1ecffc990ed2ba7"
+  "reconciled_at_head": "ee376e50936be6859b4b08dbbf57dbd8642f36fd"
 }
