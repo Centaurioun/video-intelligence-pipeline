@@ -750,7 +750,10 @@ def verify_launch_pack(
                             problems.add(f"launch prompt overlay invalid JSON for {task_id}")
                         else:
                             generated_at_head = pack.get("generated_at_head")
-                            materialized_metadata = "dependency_materialization_reconciliation_ref" in embedded_overlay
+                            materialized_metadata = (
+                                not historical
+                                and "dependency_materialization_reconciliation_ref" in embedded_overlay
+                            )
                             if embedded_overlay.get("base_sha") != generated_at_head and not materialized_metadata:
                                 problems.add(f"launch overlay base/generation mismatch for {task_id}")
                             if historical:
