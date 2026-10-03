@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+
+BUILD_STATES = {"BUILD_GREEN", "VERIFY_READY", "VERIFYING", "VERIFIED"}
+SOFT_BUILD_STATES = BUILD_STATES | {"REPAIRING"}
+LANE_FOR_STATE = {"READY": "BUILD", "VERIFY_READY": "VERIFY", "REPAIRING": "REPAIR"}
+ALLOWED_CONTROL_PREFIXES = (
+    ".orchestration/remaining-work/prompts/",
+    ".orchestration/remaining-work/launch-packs/",
+    ".orchestration/remaining-work/verification/",
+    ".orchestration/remaining-work/bootstrap/",
+    ".orchestration/remaining-work/reconciliation/",
+    "docs/project/",
+)
+ALLOWED_CONTROL_EXACT = {".orchestration/remaining-work/controller-state.json"}
+
+
+def _load(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _git(root: Path, *args: str, check: bool = True):
+    return subprocess.run(
+        ["git", "-C", str(root), *args],
+        text=True,
+        capture_output=True,
+        check=check,
+    )
+
+
+def _result(task_id: str, status: str, *, recommended_state=None, checks=None, problems=None, **extra):
+    out = {
+        "task_id": task_id,
+        "status": status,
+        "recommended_state": recommended_state,
+        "checks": checks or {},
+        "problems": problems or [],
+    }
+    out.update(extra)
+    return out
+
+
+def _dependency_satisfied(state: str, kind: str) -> bool:
+    if kind == "INDEPENDENT":
+        return True
+    if kind == "SOFT_BUILD_DEPENDENCY":
+        return state in SOFT_BUILD_STATES
+    if kind == "HARD_BUILD_DEPENDENCY":
+        return state in BUILD_STATES
+    if kind == "HARD_VERIFY_DEPENDENCY":
+        return state == "VERIFIED"
+    return False
+
+
+def _repo_path(value: str) -> str | None:
+    if not isinstance(value, str):
+        return None
+    raw = value.split("#", 1)[0]
+    if "@" in raw and raw.startswith(("docs/", "src/", "tests/", "experiments/", "schemas/", "scripts/", ".orchestration/")):
+        raw = raw.split("@", 1)[0]
+    if raw == "AGENTS.md" or raw.startswith(("docs/", "src/", "tests/", "experiments/", "schemas/", "scripts/", ".orchestration/")):
+        return raw.rstrip("/")
+    return None
+
+
+def _paths_overlap(a: str, b: str) -> bool:
+    aa, bb = a.rstrip("/"), b.rstrip("/")
+    return aa == bb or aa.startswith(bb + "/") or bb.startswith(aa + "/")
+
+
+def _resolve_current_main(root: Path) -> tuple[str, str]:
+    for ref in ("origin/main", "main"):
+        proc = _git(root, "rev-parse", "--verify", ref, check=False)
+        if proc.returncode == 0:
+            return ref, proc.stdout.strip()
+    raise RuntimeError("cannot resolve canonical main ref (origin/main or main)")
+
+
+def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
+    root = Path(root).resolve()
+    overlay_path = Path(overlay_path)
+    if not overlay_path.is_absolute():
+        overlay_path = root / overlay_path
+    checks = {}
+
+    try:
+        atlas = _load(root / ".orchestration/remaining-work/atlas/atlas.json")
+        index = _load(root / ".orchestration/remaining-work/prompts/index.json")
+        registry = _load(root / ".orchestration/remaining-work/atlas/contract-registry.json")
+        overlay = _load(overlay_path)
+    except Exception as exc:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"load_error:{exc}"])
+
+    by_id = {n.get("id"): n for n in atlas.get("nodes", []) if isinstance(n, dict)}
+    node = by_id.get(task_id)
+    if node is None:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["task_missing_from_atlas"])
+    if overlay.get("task_id") != task_id:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_task_mismatch"])
+
+    lane = LANE_FOR_STATE.get(node.get("state"))
+    if lane is None:
+        state = node.get("state")
+        recommendation = "STALE_IN_FLIGHT" if state == "STALE_IN_FLIGHT" else "BLOCKED"
+        return _result(task_id, "FAIL", recommended_state=recommendation, problems=[f"task_not_launchable:{state}"])
+    checks["lane"] = lane
+
+    core_ref = node.get("prompt_core_ref")
+    core_path = root / core_ref
+    try:
+        core_bytes = core_path.read_bytes()
+        meta = _load(core_path.with_name("core.json"))["prompt_core"]
+    except Exception as exc:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"core_load_error:{exc}"])
+
+    digest = hashlib.sha256(core_bytes).hexdigest()
+    idx = next((e for e in index.get("entries", []) if e.get("task_id") == task_id), None)
+    declared = {
+        node.get("prompt_core_sha256"),
+        meta.get("sha256"),
+        idx.get("sha256") if idx else None,
+    }
+    checks["core_hash"] = digest
+    if declared != {digest}:
+        return _result(task_id, "FAIL", recommended_state="DIRTY_BY_CONTRACT_DELTA", checks=checks, problems=["core_hash_mismatch"])
+
+    for field in ("dependencies", "write_domain", "consumed_contracts"):
+        if meta.get(field) != node.get(field):
+            return _result(task_id, "FAIL", recommended_state="DIRTY_BY_CONTRACT_DELTA", checks=checks, problems=[f"core_atlas_{field}_mismatch"])
+    if meta.get("executor_mode") != node.get("executor_mode") or meta.get("resource_class") != node.get("resource_class"):
+        return _result(task_id, "FAIL", recommended_state="DIRTY_BY_CONTRACT_DELTA", checks=checks, problems=["executor_or_resource_mismatch"])
+
+    registry_by_id = {e.get("id"): e for e in registry.get("entries", []) if isinstance(e, dict)}
+    for contract in node.get("consumed_contracts") or []:
+        current = registry_by_id.get(contract.get("id"))
+        if current is None or current.get("fingerprint") != contract.get("fingerprint"):
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="DIRTY_BY_CONTRACT_DELTA",
+                checks=checks,
+                problems=[f"contract_fingerprint_mismatch:{contract.get('id')}"],
+            )
+    checks["contract_fingerprints"] = "MATCH"
+
+    dependency_heads = overlay.get("dependency_heads") or {}
+    expected_dependency_ids = set()
+    for dep in node.get("dependencies") or []:
+        dep_id, kind = dep.get("node_id"), dep.get("kind")
+        if kind == "INDEPENDENT":
+            continue
+        expected_dependency_ids.add(dep_id)
+        upstream = by_id.get(dep_id)
+        if upstream is None or not _dependency_satisfied(upstream.get("state"), kind):
+            return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=[f"dependency_not_ready:{dep_id}:{kind}"])
+        candidate_sha = (upstream.get("candidate_generation") or {}).get("sha")
+        if not candidate_sha or dependency_heads.get(dep_id) != candidate_sha:
+            return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=[f"dependency_head_mismatch:{dep_id}"])
+    if set(dependency_heads) != expected_dependency_ids:
+        return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=["dependency_head_set_mismatch"])
+    checks["dependencies"] = "MATCH"
+
+    if lane in {"BUILD", "VERIFY"} and (overlay.get("open_problem_ids") or []):
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["open_problems_present"])
+    if lane in {"BUILD", "VERIFY"} and (overlay.get("contract_deltas") or []):
+        return _result(task_id, "FAIL", recommended_state="DIRTY_BY_CONTRACT_DELTA", checks=checks, problems=["contract_deltas_present"])
+    checks["problems_and_deltas"] = "CLEAR_OR_LANE_APPROPRIATE"
+
+    resource_class = node.get("resource_class")
+    leases = overlay.get("resource_leases") or {}
+    lease = leases.get(resource_class)
+    if not isinstance(lease, int) or lease <= 0:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=[f"resource_lease_unavailable:{resource_class}"])
+    checks["resource_lease"] = lease
+
+    base_sha = overlay.get("base_sha")
+    if not isinstance(base_sha, str) or not base_sha:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["missing_base_sha"])
+    if _git(root, "cat-file", "-e", f"{base_sha}^{{commit}}", check=False).returncode != 0:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["base_commit_missing"])
+
+    try:
+        current_main_ref, current_main_sha = _resolve_current_main(root)
+    except RuntimeError as exc:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=[str(exc)])
+    checks["current_main_ref"] = current_main_ref
+    checks["current_main_sha"] = current_main_sha
+
+    if _git(root, "merge-base", "--is-ancestor", base_sha, current_main_sha, check=False).returncode != 0:
+        return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=["base_not_ancestor_of_current_main"])
+
+    if base_sha != current_main_sha:
+        diff = _git(root, "diff", "--name-only", f"{base_sha}..{current_main_sha}", check=False)
+        if diff.returncode != 0:
+            return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["cannot_diff_base_to_main"])
+        changed = [line for line in diff.stdout.splitlines() if line]
+        scopes = [p.rstrip("/") for p in node.get("write_domain") or []]
+        for item in meta.get("read_scope") or []:
+            repo_path = _repo_path(item)
+            if repo_path and repo_path not in {
+                ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+                ".orchestration/remaining-work/atlas/atlas.json",
+            }:
+                scopes.append(repo_path)
+        relevant = []
+        for path in changed:
+            if path in ALLOWED_CONTROL_EXACT or path.startswith(ALLOWED_CONTROL_PREFIXES):
+                continue
+            if any(_paths_overlap(path, scope) for scope in scopes):
+                relevant.append(path)
+        if relevant:
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="STALE_IN_FLIGHT",
+                checks=checks,
+                problems=["task_relevant_main_delta:" + ",".join(sorted(relevant))],
+            )
+    checks["base_to_main_relevant_delta"] = "NONE"
+
+    return _result(
+        task_id,
+        "PASS",
+        checks=checks,
+        lane=lane,
+        base_sha=base_sha,
+        current_main_sha=current_main_sha,
+        branch=overlay.get("branch"),
+        workspace_action="CREATE_ISOLATED_WORKTREE" if overlay.get("worktree") is None else "VERIFY_DECLARED_WORKTREE",
+    )
+
+
+def workspace_preflight(root: Path, task_id: str, overlay_path: Path, worktree: Path) -> dict:
+    root = Path(root).resolve()
+    worktree = Path(worktree).resolve()
+    overlay_path = Path(overlay_path)
+    if not overlay_path.is_absolute():
+        overlay_path = root / overlay_path
+    try:
+        overlay = _load(overlay_path)
+        atlas = _load(root / ".orchestration/remaining-work/atlas/atlas.json")
+    except Exception as exc:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"load_error:{exc}"])
+
+    node = next((n for n in atlas.get("nodes", []) if n.get("id") == task_id), None)
+    if node is None:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["task_missing_from_atlas"])
+    lane = LANE_FOR_STATE.get(node.get("state"))
+
+    if not worktree.exists():
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["worktree_missing"])
+    if _git(worktree, "rev-parse", "--is-inside-work-tree", check=False).returncode != 0:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["not_a_git_worktree"])
+
+    status = _git(worktree, "status", "--porcelain", check=False)
+    if status.returncode != 0 or status.stdout.strip():
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["worktree_not_clean"])
+
+    branch = _git(worktree, "branch", "--show-current", check=False).stdout.strip()
+    expected_branch = overlay.get("branch")
+    if not branch or branch != expected_branch:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"branch_mismatch:{branch}:{expected_branch}"])
+    if lane in {"BUILD", "REPAIR"} and worktree == root:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["write_lane_requires_isolated_worktree"])
+
+    head_sha = _git(worktree, "rev-parse", "HEAD", check=False).stdout.strip()
+    base_sha = overlay.get("base_sha")
+    if _git(worktree, "merge-base", "--is-ancestor", base_sha, head_sha, check=False).returncode != 0:
+        return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", problems=["workspace_head_not_descendant_of_base"])
+
+    return _result(
+        task_id,
+        "PASS",
+        lane=lane,
+        base_sha=base_sha,
+        head_sha=head_sha,
+        branch=branch,
+        worktree=str(worktree),
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Fail-closed Remaining Work launch preflight")
+    parser.add_argument("phase", choices=["packet", "workspace"])
+    parser.add_argument("--root", default=None)
+    parser.add_argument("--task-id", required=True)
+    parser.add_argument("--overlay", required=True)
+    parser.add_argument("--worktree")
+    args = parser.parse_args()
+    root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[1]
+    if args.phase == "packet":
+        result = packet_preflight(root, args.task_id, Path(args.overlay))
+    else:
+        if not args.worktree:
+            parser.error("--worktree is required for workspace phase")
+        result = workspace_preflight(root, args.task_id, Path(args.overlay), Path(args.worktree))
+    print(json.dumps(result, sort_keys=True))
+    return 0 if result["status"] == "PASS" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

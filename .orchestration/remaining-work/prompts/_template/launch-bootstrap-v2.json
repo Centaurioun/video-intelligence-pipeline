@@ -1,0 +1,18 @@
+{
+  "schema_version": "remaining-work-launch-bootstrap.v2",
+  "version": "launch-bootstrap-v2.0.0",
+  "sha256": "731ffa38718fe1c11d937df2e1f2bfb7707a0eddf73233cb8ba87a4fc3f29808",
+  "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md",
+  "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+  "verified_superpowers_skills": [
+    "using-superpowers",
+    "using-git-worktrees",
+    "dispatching-parallel-agents",
+    "test-driven-development",
+    "systematic-debugging",
+    "verification-before-completion",
+    "requesting-code-review",
+    "receiving-code-review"
+  ],
+  "forbidden_default_skill": "subagent-driven-development"
+}

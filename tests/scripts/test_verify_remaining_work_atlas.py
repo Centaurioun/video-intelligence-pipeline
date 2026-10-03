@@ -201,7 +201,36 @@ def test_contract_fingerprint_mismatch_requires_dirty_state(tmp_path):
     assert "contract fingerprint mismatch" in p.stderr
 
 
+def write_test_launch_bootstrap(root: Path):
+    ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md"
+    text = "# Launch Bootstrap v2\n"
+    p = root / ref
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    meta_ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json"
+    write_json(root, meta_ref, {
+        "schema_version": "remaining-work-launch-bootstrap.v2",
+        "version": "launch-bootstrap-v2.0.0",
+        "sha256": digest,
+        "ref": ref,
+        "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+        "verified_superpowers_skills": ["using-superpowers"],
+    })
+    script = root / "scripts/preflight-remaining-work-launch.py"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("#!/usr/bin/env python3\n")
+    return {
+        "version": "launch-bootstrap-v2.0.0",
+        "sha256": digest,
+        "ref": ref,
+        "metadata_ref": meta_ref,
+        "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+    }
+
+
 def write_launch_pack(root: Path, tasks):
+    bootstrap = write_test_launch_bootstrap(root)
     return write_json(
         root,
         ".orchestration/remaining-work/launch-packs/batch-001/manifest.json",
@@ -209,6 +238,7 @@ def write_launch_pack(root: Path, tasks):
             "schema_version": "remaining-work-launch-pack.v1",
             "batch_id": "batch-001",
             "generated_at_head": "c" * 40,
+            "launch_bootstrap": bootstrap,
             "entries": [{"task_id": t} for t in tasks],
         },
     )
@@ -582,6 +612,7 @@ def test_launch_pack_verify_lane_is_read_only_and_can_overlap_build(tmp_path):
             "schema_version": "remaining-work-launch-pack.v1",
             "batch_id": "batch-verify",
             "generated_at_head": "c" * 40,
+            "launch_bootstrap": write_test_launch_bootstrap(tmp_path),
             "entries": [
                 {
                     "task_id": "H3-A",

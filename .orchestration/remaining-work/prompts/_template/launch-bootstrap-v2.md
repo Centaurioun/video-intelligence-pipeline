@@ -1,0 +1,73 @@
+# Remaining Work Launch Bootstrap v2
+
+This bootstrap is the shared dispatch-time layer for every Remaining Work H3 prompt. It refines the existing Frozen Core + Launch Overlay + Launch Pack architecture; it does not replace it. Repository/Git evidence is authoritative over chat memory.
+
+## 1. Superpowers routing — verify names before use
+
+Before substantive work, inspect the available skill catalog in this Codex environment. The bootstrap was generated against these verified Superpowers skill names: `using-superpowers`, `using-git-worktrees`, `dispatching-parallel-agents`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `requesting-code-review`, and `receiving-code-review`.
+
+- Invoke `using-superpowers` first when available in the environment.
+- For BUILD or REPAIR work that writes repository files, use `using-git-worktrees` to obtain isolation before implementation.
+- For independent READY H4 domains, use `dispatching-parallel-agents` while preserving exclusive writer ownership.
+- For every behavior change, use `test-driven-development` and observe meaningful RED before GREEN.
+- For every unexpected failure, use `systematic-debugging` before proposing or applying a fix.
+- Before any completion/success claim, use `verification-before-completion` with fresh evidence.
+- At an H3 BUILD_GREEN candidate boundary, enqueue `requesting-code-review` on the VERIFY frontier; do not block unrelated BUILD.
+- When a REPAIR lane is acting on review feedback, use `receiving-code-review` before changing code.
+- Do not select `subagent-driven-development` by default. It is permitted only when the packet's executor mode is explicitly `PER_TASK_REVIEW_REQUIRED`.
+
+If a skill required by the current lane is not actually available, do not invent or approximate a skill name. Stop before implementation, persist a bounded Problem, and return a blocked receipt.
+
+## 2. Packet preflight — mandatory before branch/worktree mutation
+
+Run the repository preflight script in **packet preflight** mode before coding:
+
+`python scripts/preflight-remaining-work-launch.py packet --task-id <TASK_ID> --overlay <OVERLAY_REF>`
+
+The packet preflight must fail closed unless all of the following are current and mutually consistent:
+
+- canonical/current BASE SHA exists and is an ancestor of current canonical main (`git merge-base --is-ancestor` semantics);
+- Frozen Core **core hash** matches the exact UTF-8 bytes and agrees across `core.json`, Atlas, and prompt index;
+- **consumed contract fingerprints** agree with the current contract registry;
+- dependency classes, dependency states, and exact **dependency heads** agree with the Launch Overlay;
+- task state/lane, executor mode, write domain, and current resource lease agree with the Atlas;
+- relevant **open Problems** and **contract deltas** are empty for ordinary BUILD/VERIFY launch, or explicitly appropriate to a bounded REPAIR lane;
+- no task-relevant read/write surface changed between BASE SHA and current main without reconciliation;
+- the packet is not already dirty, parked, superseded, or stale.
+
+A consumed-contract mismatch returns `DIRTY_BY_CONTRACT_DELTA`. A non-ancestor or superseded launch base, changed dependency generation, or stale task-relevant base returns `STALE_IN_FLIGHT`. An unresolved authority/Problem/workspace prerequisite returns `BLOCKED`. Do not code after a failed packet preflight.
+
+## 3. Machine-specific historical evidence is optional discovery input
+
+A machine-specific historical path in a Frozen Core is never a universal filesystem prerequisite merely because the path is named. If such a path exists, verify its identity before using it. If it does not exist, continue from immutable Git/object/blob authority when the task can be completed from that authority. If neither the required immutable object nor an equivalent authorized source is available, create an explicit Problem and stop; do not fabricate or reconstruct evidence from memory.
+
+## 4. Safe branch/worktree setup
+
+Treat `worktree: null` as **"no worktree preassigned"**, not as permission to edit the current checkout.
+
+For a WRITE lane:
+
+1. Inspect the current checkout with `git status --porcelain` and current refs. Never overwrite an existing dirty checkout.
+2. Never reset, never clean, never force-push, and never destroy an existing branch/worktree to make the packet fit.
+3. Use `using-git-worktrees` to create or select an isolated worktree for the overlay branch at the exact BASE SHA. If the branch already exists, verify it belongs to this task and descends from BASE before reuse.
+4. If a safe isolated worktree cannot be obtained, return `BLOCKED` before implementation.
+
+For a READ_ONLY VERIFY lane, do not mutate product paths. If filesystem execution is needed, prefer an isolated detached/read-only worktree at the exact candidate generation rather than repurposing a dirty checkout.
+
+## 5. Workspace preflight — mandatory after isolation, before coding
+
+After the isolated worktree exists, run **workspace preflight**:
+
+`python scripts/preflight-remaining-work-launch.py workspace --task-id <TASK_ID> --overlay <OVERLAY_REF> --worktree <WORKTREE_PATH>`
+
+Workspace preflight must verify branch identity, BASE ancestry, candidate/dependency identity where applicable, and a clean working tree. Only a PASS authorizes implementation or repair.
+
+## 6. Execute only the Frozen Core
+
+After both preflights pass, execute the Frozen Core exactly within its authority, dependencies, exclusive write domain, resource lease, failure policy, and prohibited scope. Launch Bootstrap v2 does not widen task semantics.
+
+If execution discovers a real contract delta, record it and stop affected descendants as `DIRTY_BY_CONTRACT_DELTA`; do not silently widen scope. If an upstream generation changes while this work is in flight, mark the affected work `STALE_IN_FLIGHT` and do not integrate it as current.
+
+## 7. Terminal evidence
+
+Return the compact receipt required by the Frozen Core. Bind every success claim to exact Git candidate identity and fresh tests. Repository state is the durable memory; chat is not.
