@@ -1,0 +1,30 @@
+{
+  "schema_version": "h3-b05-contract-review.v1",
+  "task": "H3-B05-V1.0.2-QUERY-PROVENANCE-CONTRACT-DESIGN",
+  "base_sha": "ee9584ab2cd5b14d681e39d3632f6b9791555801",
+  "candidate_sha": "3827f63cbdd1d43997c11f71df1704ddbc6e0813",
+  "disposition": "ACCEPTED",
+  "verifications": {
+    "no_invented_trust_mechanism": {
+      "status": "CONFIRMED",
+      "evidence": "No key, secret, signature protocol, authenticated issuer, trust registry, or new owner-approval record format is invented or introduced in h3-b05-core-v1.0.2, design-decision-record-v1.0.2.md, or the problem record. Authority-source selection is explicitly declared UNRESOLVED and tracked under blocking problem H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED."
+    },
+    "no_product_source_changes": {
+      "status": "CONFIRMED",
+      "evidence": "git diff --stat HEAD -- src/ produces empty output. Zero product source files were touched in this contract milestone."
+    },
+    "fail_closed_behavior_preserved": {
+      "status": "CONFIRMED",
+      "evidence": "Real query-local continues returning QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE; revoked index authorization fails closed with PILOT_AUTHORIZATION_REVOKED before runtime; malformed engine output fails closed before response construction. All 71 regression tests pass."
+    },
+    "v1_0_1_immutable": {
+      "status": "CONFIRMED",
+      "evidence": "v1.0.1/core.md sha256 is 2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63 (matches prior commit); v1.0.1/core.json sha256 is 4552c9d5ae1b9bf7e2c8472f1987cce0fd662f1b040b1c91e604f7a77b1ef7d6 (matches prior commit). Neither file was modified."
+    },
+    "contract_requirements_cover_replay_substitution_boundaries": {
+      "status": "CONFIRMED",
+      "evidence": "All 12 minimum contract requirements are enumerated and specified in h3-b05-core-v1.0.2 core.md, core.json, and design-decision-record-v1.0.2.md, explicitly requiring refusal of replay/substitution across: (1) query digest, (2) operation class, (3) index/generation, (4) model/space, (5) candidate git commit, and (6) policy/scope modification."
+    }
+  },
+  "review_summary": "Contract amendment h3-b05-core-v1.0.2 is forward-only, strictly bounded, preserves all fail-closed protections, avoids inventing any trust mechanism, leaves authority-source selection properly unresolved as a blocking problem, and sets B05 state to PARKED."
+}

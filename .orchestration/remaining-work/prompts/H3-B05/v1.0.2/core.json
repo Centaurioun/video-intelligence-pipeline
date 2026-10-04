@@ -1,0 +1,143 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-B05",
+  "prompt_core": {
+    "version": "h3-b05-core-v1.0.2",
+    "sha256": "230fdba65ab206c2cdcd20e57be4d9e5efa0334e302c6a0af83c33d201f5570d",
+    "goal": "Complete product-facing single-source local index/query orchestration and CLI surfaces through the B04 semantic-index seam, specifying the required query-local policy/scope provenance contract and authority-source selection/binding rules, without introducing a daemon, remote service, multi-source behavior, or invented trust mechanism.",
+    "dependencies": [
+      {
+        "node_id": "H3-B04",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Add coordinator-level single-source operations that separate indexing from querying: index_local_source(...) and query_local_index(...), both consuming the B04 SemanticIndexEngine seam and explicit checked runtime/semantic-space inputs.",
+      "Add CLI subcommands index-local and query-local while preserving existing run/prepare-real/resume-real/preview-real commands and their authority semantics.",
+      "Real-mode arguments remain explicit and fail closed; tests may inject/fake the engine/runtime so no real model/media execution is required. There is no implicit fake fallback.",
+      "query-local operates read-only on an existing generation and does not require or open a source path; index-local performs indexing only and does not run editorial/refinement/render/QC stages.",
+      "Enforce the 12 minimum query-local authority provenance contract requirements: (1) immutable exact authority-source identity; (2) proven policy_digest and scope_digest; (3) binding to QUERY_LOCAL; (4) query digest binding; (5) exact index/generation identity; (6) semantic-space/model identity; (7) authorized run/output boundary where applicable; (8) source revision membership where exposed; (9) current validity, expiry, revocation and local-only checks; (10) pre-runtime authority verification; (11) runtime-derived semantic-space comparison; (12) replay/substitution refusal across query, operation, generation/index, model/space, candidate and policy/scope.",
+      "Preserve existing repairs: revoked authorization fails before runtime (PILOT_AUTHORIZATION_REVOKED) and malformed engine results fail closed (ENGINE_RESULT_MALFORMED). Real query-local continues returning QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE until an authority source is authorized.",
+      "Return compact deterministic JSON summaries with generation/space identity and counts/hits/provenance sufficient for later H1-C composition."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md#blob=3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md#blob=279c585d62becee5d369077c063d634fe54524a5",
+      "docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+      ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-policy-scope-provenance-v1/owner-decision-proposal.md",
+      ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-policy-scope-provenance-v1/design-decision-record-v1.0.2.md",
+      ".orchestration/remaining-work/runs/H3-B05/problems/H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED.json",
+      "src/vip_fvs/semantic_index.py",
+      "src/vip_fvs/retrieval_adapter.py",
+      "src/vip_fvs/coordinator.py",
+      "src/vip_fvs/cli.py",
+      "tests/vip_fvs/integration/test_cli_acceptance.py",
+      "tests/vip_fvs/unit/test_coordinator.py",
+      "tests/vip_fvs/integration/test_product_index_query.py"
+    ],
+    "write_domain": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py",
+      "tests/vip_fvs/integration/test_product_index_query.py",
+      ".orchestration/remaining-work/runs/H3-B05/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "vip_fvs_coordinator",
+        "fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e"
+      },
+      {
+        "id": "vip_fvs_retrieval_adapter",
+        "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      {
+        "id": "resource_policy_v5",
+        "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+      },
+      {
+        "id": "vip_fvs_cli",
+        "fingerprint": "821bcd239baa60d5feae77bf55db2aa8489a07c3"
+      },
+      {
+        "id": "vip_fvs_semantic_index",
+        "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+      }
+    ],
+    "prohibited_scope": [
+      "product implementation or source changes in this contract milestone",
+      "runtime query enablement for real mode",
+      "inventing a new trust registry, key, secret, signature protocol, or authenticated issuer",
+      "inventing an unapproved owner-approval record format",
+      "canonical-main integration or merge",
+      "protected/archive-media traversal or execution",
+      "new real-media indexing/semantic execution unless an exact current source authorization is separately supplied",
+      "provider/cloud inference or transport",
+      "model/checkpoint download or silent model-family/runtime substitution",
+      "production render/export/publication/distribution",
+      "Gate promotion or benchmark-winner claims",
+      "ANN/vector database, Redis/Kafka, durable queue, distributed writer, model daemon, or local service introduced without measured need and a separately approved design",
+      "wholesale relocation/rename of experiments/persistent_local_index merely to make it look product-owned",
+      "semantic timestamp promotion to exact edit boundary",
+      "destructive Git operations"
+    ],
+    "focused_tests": [
+      "RED/GREEN coordinator tests for index_local_source and query_local_index with injected SemanticIndexEngine; assert indexing and querying are independently callable.",
+      "CLI parser/dispatch tests for index-local and query-local, including missing required real-mode inputs, explicit fake/test mode, deterministic JSON output, and no regression of existing commands.",
+      "tests/vip_fvs/integration/test_product_index_query.py: index once through injected/synthetic seam, then issue repeated query calls without re-index/media work and verify stable generation/space/hit provenance.",
+      "Assert query-local has no source-path requirement and does not call index/decode/image-embed path; assert index-local does not call refinement/editorial/render/QC.",
+      "Adversarial regressions proving fail-closed rejection for revoked authorization, caller-recomputed unkeyed digests, and replay across query, operation, index generation, model/space, and candidate boundaries.",
+      "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/unit/test_pilot_authorization.py tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py tests/vip_fvs/adversarial/test_v5_semantic_identity.py tests/vip_fvs/adversarial/test_real_cli_isolation.py",
+      "python -m compileall -q src/vip_fvs",
+      "git diff --check",
+      "python3 scripts/verify-remaining-work-atlas.py"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "When an owner-approved authority source is established by a future authorized task, dispatch independent lanes: coordinator query-auth binding, CLI argument/envelope parsing, and adversarial regression tests across replay/substitution boundaries.",
+      "Give coordinator.py, cli.py, and test_product_index_query.py exclusive writers. Cross-file signature reconciliation is root-owned after those lanes return.",
+      "Use a read-only authority lane to verify that no caller-asserted envelope, unkeyed hash, or mismatched scope can bypass pre-runtime authorization rules.",
+      "Do not extend to directory/multi-source manifests; H1-C owns that."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}

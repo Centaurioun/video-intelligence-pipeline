@@ -138,11 +138,11 @@
     {
       "task_id": "H3-B05",
       "chapter_id": "H1-B",
-      "version": "h3-b05-core-v1.0.1",
-      "sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
-      "core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
-      "metadata_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.json",
-      "atlas_state": "READY",
+      "version": "h3-b05-core-v1.0.2",
+      "sha256": "230fdba65ab206c2cdcd20e57be4d9e5efa0334e302c6a0af83c33d201f5570d",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.2/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.2/core.json",
+      "atlas_state": "PARKED",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST"
     },

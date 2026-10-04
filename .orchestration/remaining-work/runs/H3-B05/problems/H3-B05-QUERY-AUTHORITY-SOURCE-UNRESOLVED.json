@@ -1,0 +1,27 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED",
+  "task_id": "H3-B05",
+  "status": "OPEN",
+  "classification": "UNRESOLVED_AUTHORITY_SOURCE_SELECTION",
+  "severity": "BLOCKER_FOR_REAL_QUERY_LOCAL",
+  "base_sha": "ee9584ab2cd5b14d681e39d3632f6b9791555801",
+  "summary": "No repository authority currently establishes a trustworthy authority source for QUERY_LOCAL policy_digest and scope_digest provenance.",
+  "root_cause": "Caller-controlled JSON envelope digests are unkeyed and self-computable. Historical prepare authorization is expired, review-only, and scoped to prepare acceptance rather than query. The repository contains no existing trust anchor, signature protocol, key registry, or authenticated issuer for query-local decisions.",
+  "contract_state": "Contract amendment h3-b05-core-v1.0.2 defines the required query-local provenance interface and binding rules, but explicitly leaves authority-source selection unresolved pending separate owner decision.",
+  "safe_current_behavior": "Real query-local remains strictly fail-closed, returning QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE before runtime or engine dispatch.",
+  "resolution_requirement": "The owner must review and authorize a concrete trustworthy authority source design in a separate task. No implementation or runtime query enablement is permitted until that selection is authorized.",
+  "forbidden_actions": [
+    "Inventing keys, secrets, signature protocols, authenticated issuers, or trust registries inside B05",
+    "Treating caller-provided digests, paths, or Git metadata as authority",
+    "Enabling real query-local before authority source selection is approved"
+  ],
+  "evidence_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-policy-scope-provenance-v1/owner-decision-proposal.md",
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-policy-scope-provenance-v1/design-decision-record-v1.0.2.md",
+    ".orchestration/remaining-work/prompts/H3-B05/v1.0.2/core.md",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ]
+}

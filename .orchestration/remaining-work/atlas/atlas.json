@@ -1276,7 +1276,7 @@
       "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "READY",
+      "state": "PARKED",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1315,11 +1315,13 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
-      "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-001.json",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.2/core.md",
+      "prompt_core_sha256": "230fdba65ab206c2cdcd20e57be4d9e5efa0334e302c6a0af83c33d201f5570d",
+      "overlay_ref": null,
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED"
+      ],
       "unlocks": [
         "H3-C05",
         "H3-G01",
