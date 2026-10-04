@@ -39,7 +39,16 @@ def _digest_string(value: object) -> bool:
     return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
 
 
-@dataclass(frozen=True)
+def _mint_record(record_type: type, values: Mapping[str, Any], marker: str) -> Any:
+    """Create immutable evidence without exposing a caller-facing constructor."""
+    value = object.__new__(record_type)
+    for name, item in values.items():
+        object.__setattr__(value, name, item)
+    object.__setattr__(value, marker, True)
+    return value
+
+
+@dataclass(frozen=True, init=False)
 class ToolInvocationEvidence:
     source_occurrence: str
     attempt_id: str
@@ -58,6 +67,11 @@ class ToolInvocationEvidence:
     exit_code: int
     stdout: bytes
     stderr: bytes
+    stdout_sha256: str
+    _runner_minted: bool
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        raise TypeError("ToolInvocationEvidence is runner-minted")
 
     def to_record(self) -> dict[str, Any]:
         """Return descriptive provenance without the ephemeral snapshot path."""
@@ -77,13 +91,18 @@ class ToolInvocationEvidence:
             "configuration_sha256": self.configuration_sha256,
             "actual_invocation_sha256": self.actual_invocation_sha256,
             "exit_code": self.exit_code,
+            "tool_stdout_sha256": self.stdout_sha256,
         }
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class ParserBoundEvidence:
     invocation: ToolInvocationEvidence
     parser_evidence: Mapping[str, Any]
+    _binder_minted: bool
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        raise TypeError("ParserBoundEvidence is binder-minted")
 
     def to_record(self) -> dict[str, Any]:
         return {"tool_invocation": self.invocation.to_record(), "parser_evidence": dict(self.parser_evidence)}
@@ -217,31 +236,36 @@ def run_tool(capability: MediaSourceCapability, *, executable: str | os.PathLike
     except MediaSourceError as exc:
         raise ToolInputError(exc.code) from exc
 
-    return ToolInvocationEvidence(
-        source_occurrence=capability.source_occurrence,
-        attempt_id=capability.attempt_id,
-        acquisition_id=capability.acquisition_id,
-        expected_sha256=capability.expected_sha256,
-        verified_sha256=capability.verified_sha256,
-        byte_count=capability.byte_count,
-        input_role=_INPUT_ROLE,
-        input_slot=_INPUT_SLOT,
-        executable_identity=MappingProxyType(dict(executable_identity)),
-        operation=operation,
-        normalized_config=MappingProxyType(dict(normalized_config)),
-        argv_recipe=normalized_recipe,
-        configuration_sha256=config_digest,
-        actual_invocation_sha256=actual_digest,
-        exit_code=completed.returncode,
-        stdout=completed.stdout,
-        stderr=completed.stderr,
-    )
+    return _mint_record(ToolInvocationEvidence, {
+        "source_occurrence": capability.source_occurrence,
+        "attempt_id": capability.attempt_id,
+        "acquisition_id": capability.acquisition_id,
+        "expected_sha256": capability.expected_sha256,
+        "verified_sha256": capability.verified_sha256,
+        "byte_count": capability.byte_count,
+        "input_role": _INPUT_ROLE,
+        "input_slot": _INPUT_SLOT,
+        "executable_identity": MappingProxyType(dict(executable_identity)),
+        "operation": operation,
+        "normalized_config": MappingProxyType(dict(normalized_config)),
+        "argv_recipe": normalized_recipe,
+        "configuration_sha256": config_digest,
+        "actual_invocation_sha256": actual_digest,
+        "exit_code": completed.returncode,
+        "stdout": completed.stdout,
+        "stderr": completed.stderr,
+        "stdout_sha256": hashlib.sha256(completed.stdout).hexdigest(),
+    }, "_runner_minted")
 
 
 def bind_parser_evidence(invocation: ToolInvocationEvidence,
                          parser_evidence: Mapping[str, Any]) -> ParserBoundEvidence:
     """Bind parser output to the invocation's acquisition and byte identity."""
-    if not isinstance(invocation, ToolInvocationEvidence) or not isinstance(parser_evidence, Mapping):
+    if (type(invocation) is not ToolInvocationEvidence
+            or getattr(invocation, "_runner_minted", False) is not True
+            or not isinstance(parser_evidence, Mapping)):
+        raise ToolInputError("PARSER_EVIDENCE_MISMATCH")
+    if invocation.exit_code != 0 or not isinstance(invocation.stdout, bytes):
         raise ToolInputError("PARSER_EVIDENCE_MISMATCH")
     required = {
         "source_occurrence": invocation.source_occurrence,
@@ -253,6 +277,7 @@ def bind_parser_evidence(invocation: ToolInvocationEvidence,
         "verified_sha256": invocation.verified_sha256,
         "byte_count": invocation.byte_count,
         "actual_invocation_sha256": invocation.actual_invocation_sha256,
+        "tool_stdout_sha256": invocation.stdout_sha256,
         "parser_digest": invocation.verified_sha256,
     }
     for field, expected in required.items():
@@ -264,4 +289,7 @@ def bind_parser_evidence(invocation: ToolInvocationEvidence,
         detached = json.loads(json.dumps(dict(parser_evidence), sort_keys=True, separators=(",", ":")))
     except (TypeError, ValueError) as exc:
         raise ToolInputError("PARSER_EVIDENCE_MISMATCH") from exc
-    return ParserBoundEvidence(invocation=invocation, parser_evidence=MappingProxyType(detached))
+    return _mint_record(ParserBoundEvidence, {
+        "invocation": invocation,
+        "parser_evidence": MappingProxyType(detached),
+    }, "_binder_minted")
