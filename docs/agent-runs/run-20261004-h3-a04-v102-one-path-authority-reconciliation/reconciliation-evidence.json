@@ -87,8 +87,7 @@
   "product_code_changed": false,
   "contract_deltas": [],
   "problems": [],
-  "final_head": null,
-  "push_status": "PENDING_NON_FORCE_PUSH",
+  "push_status": "READY_FOR_AUTHORIZED_NON_FORCE_PUSH",
   "candidate_generation": null,
   "dispatch_performed": false
 }
