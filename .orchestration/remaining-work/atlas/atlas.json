@@ -859,7 +859,7 @@
       "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -899,7 +899,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A05/core.md",
       "prompt_core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-after-controller-convergence-20261004.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1817,7 +1817,7 @@
       "title": "Generalize explicit human decision, revision binding, and editorial resume semantics",
       "parent_id": "H2-E1",
       "weight": 3,
-      "state": "STALE_IN_FLIGHT",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1861,7 +1861,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E02/core.md",
       "prompt_core_sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+      "overlay_ref": null,
       "verification_ref": null,
       "problem_ids": [
         "H3-E02-BOOTSTRAP-001"

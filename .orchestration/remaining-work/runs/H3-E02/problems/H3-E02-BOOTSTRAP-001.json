@@ -3,7 +3,7 @@
   "problem_id": "H3-E02-BOOTSTRAP-001",
   "task_id": "H3-E02",
   "status": "OPEN",
-  "classification": "STALE_DEPENDENCY_MATERIALIZATION",
+  "classification": "STALE_DEPENDENCY_MATERIALIZATION_AND_CONTRACT_COMPATIBILITY_DELTA",
   "source_batch": "H3-E01 repaired-generation reconciliation",
   "candidate_generation": null,
   "stale_binding": {
@@ -27,6 +27,22 @@
   "affected_dependencies": [
     "H3-E01"
   ],
-  "next_action": "Reconcile/materialize exact E01 candidate 98eb560b41c7c79fae7dc5b15e5cedb3072af6a0 in a separate authorized E02 reconciliation task.",
-  "product_candidate_imported": false
+  "next_action": "Reconcile H3-E02 Frozen Core and ReviewBundle validation against final H3-E01 canonical measured-timebase semantics; create a fresh overlay only after that contract delta is resolved.",
+  "product_candidate_imported": false,
+  "latest_dependency_generation": {
+    "task_id": "H3-E01",
+    "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+  },
+  "reconciliation_disposition": {
+    "status": "OPEN_REQUIRES_CORE_RECONCILIATION",
+    "compatibility_assessment_ref": ".orchestration/remaining-work/reconciliation/h3-frontier-a05-e02-ready-20261004/e02-compatibility-assessment.json",
+    "compatibility_assessment_sha256": "656c01457b63a5ef5bc376352c41ba77228da2046eb392f28ddb7f0c109e55d4",
+    "exact_contract_delta_id": "H3-E01-CD-NUMERATOR-BOUND-001",
+    "summary": "E02 Frozen Core accepts any positive integer timebase numerator; final E01 requires canonical numerator 1 for byte-backed binding eligibility.",
+    "forward_only": true,
+    "historical_stale_binding_preserved": true,
+    "old_overlay_not_reused": true,
+    "bootstrap_problem_closed": false
+  }
 }

@@ -34,9 +34,9 @@
   "phase9_status": "BATCH_008_GENERATED_NOT_DISPATCHED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
   "current_launch_pack_dispatched": false,
-  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/controller-convergence-ledger-a03-a04-e01-20261004/reconciliation.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/h3-frontier-a05-e02-ready-20261004/reconciliation.json",
   "active_recovery_prompt_refs": [],
-  "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/controller-convergence-ledger-a03-a04-e01-20261004/reconciliation.json",
+  "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/h3-frontier-a05-e02-ready-20261004/reconciliation.json",
   "current_launch_pack_state": "GENERATED_NOT_DISPATCHED",
   "successor_launch_pack_state": "PENDING_OTHER_TASK_OUTCOME_RECONCILIATION"
 }

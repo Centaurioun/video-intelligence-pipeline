@@ -1,0 +1,59 @@
+{
+  "schema_version": "h3-frontier-e02-compatibility-assessment.v1",
+  "task": "H3-FRONTIER-RECONCILIATION-A05-E02-AFTER-CONTROLLER-CONVERGENCE",
+  "controller_base_head": "940ac4ec3f2404b0b999688a3ce12c1724382d40",
+  "dependency": {
+    "task_id": "H3-E01",
+    "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+  },
+  "comparison": {
+    "prior_repaired_candidate": {
+      "sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+      "tree": "82028e54a1d681e90764f636262934f14846a021"
+    },
+    "changed_paths": [
+      "src/gate3/refinement.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+    ],
+    "public_function_signature_delta": [],
+    "adapter_or_record_shape_expansion": false,
+    "verified_change": "Final E01 requires a valid exact-integer measured time_base numerator of 1 and denominator equal to byte-measured media_timescale at byte admission and post-hoc binding; request expected_timebase still allows mathematically equivalent unreduced rationals."
+  },
+  "e02_surfaces_inspected": {
+    "frozen_core_sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
+    "read_scope": [
+      "src/vip_fvs/review_bundle.py",
+      "src/vip_fvs/human_decision.py",
+      "src/gate3/editorial.py",
+      "src/vip_fvs/editorial_plan.py"
+    ],
+    "write_scope": [
+      "src/gate3/editorial.py",
+      "src/vip_fvs/review_bundle.py",
+      "src/vip_fvs/human_decision.py",
+      "tests/vip_fvs/unit/test_human_decision.py",
+      "tests/vip_fvs/integration/test_editorial_resume.py",
+      "tests/vip_fvs/unit/test_review_bundle.py",
+      ".orchestration/remaining-work/runs/H3-E02/"
+    ],
+    "timebase_consumption": "ReviewBundle validates refinement.timebase as positive integer num/den, requires it equal source.timebase, and includes it in dependency_digest; validation permits num > 1.",
+    "final_e01_requirement": "Byte-backed, binding-eligible refinement records use exactly num=1 and den=measured media_timescale; e.g. 2/50 is not a valid persisted E01 record even though it is rationally equivalent to 1/25.",
+    "impact": "E02 Frozen Core preserves and seals refinement timebase in immutable bundle identity. Its frozen validator accepts positive noncanonical values that final E01 rejects, so E02 could seal a refinement outside the exact final producer contract."
+  },
+  "disposition": "DIRTY_BY_CONTRACT_DELTA",
+  "delta_id": "H3-E01-CD-NUMERATOR-BOUND-001",
+  "delta": {
+    "contract_id": "gate3_refinement",
+    "producer_path": "src/gate3/refinement.py",
+    "producer_fingerprint": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+    "producer_candidate_sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "e02_consumer_surface": "vip_fvs_review_bundle refinement.timebase validation and dependency digest",
+    "exact_mismatch": "E02 Frozen Core accepts any positive integer timebase numerator; final E01 requires canonical numerator 1 for byte-backed binding eligibility.",
+    "required_follow_up": "Revise/reconcile E02 frozen contract and validator semantics before creating a READY launch overlay."
+  },
+  "compatible": false,
+  "product_candidate_imported": false,
+  "e03_modified": false,
+  "registry_transition_expected": false
+}

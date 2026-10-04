@@ -1,0 +1,66 @@
+{
+  "schema_version": "h3-frontier-a05-e02-reconciliation.v1",
+  "task": "H3-FRONTIER-RECONCILIATION-A05-E02-AFTER-CONTROLLER-CONVERGENCE",
+  "base": {
+    "ref": "integration/h3-controller-convergence-ledger-a03-a04-e01-20261004",
+    "head": "940ac4ec3f2404b0b999688a3ce12c1724382d40",
+    "tree": "69cb202b99d3a2b3c886a157de628d308b6ea1fc"
+  },
+  "canonical_main": {
+    "ref": "origin/main",
+    "sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "local_main_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "status": "SYNCHRONIZED"
+  },
+  "active_execution_branch": "integration/h3-frontier-a05-e02-ready-20261004",
+  "a05": {
+    "state": "READY",
+    "candidate_generation": null,
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-after-controller-convergence-20261004.json",
+    "overlay_sha256": "81fa39777aef8f43b4d6bbef96ef9be43227fcc9bf891286540c33eada4d4cbd",
+    "dependency": {
+      "task_id": "H3-A04",
+      "sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+      "tree": "ec8b12370f72d1dce351860e612614304987fb50"
+    },
+    "dependency_materialization": "DEFERRED_TO_FUTURE_BUILD_WORKTREE",
+    "implementation_authorization_ref": {
+      "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+      "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+    }
+  },
+  "e02": {
+    "state": "DIRTY_BY_CONTRACT_DELTA",
+    "candidate_generation": null,
+    "overlay_ref": null,
+    "dependency": {
+      "task_id": "H3-E01",
+      "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+    },
+    "compatibility_assessment_ref": ".orchestration/remaining-work/reconciliation/h3-frontier-a05-e02-ready-20261004/e02-compatibility-assessment.json",
+    "compatibility_assessment_sha256": "656c01457b63a5ef5bc376352c41ba77228da2046eb392f28ddb7f0c109e55d4",
+    "problem_id": "H3-E02-BOOTSTRAP-001",
+    "problem_disposition": "OPEN; stale dependency reconciliation is not enough because a Frozen Core consumer accepts a timebase shape final E01 rejects."
+  },
+  "e03": {
+    "state": "DIRTY_BY_CONTRACT_DELTA",
+    "modified": false
+  },
+  "preservation": {
+    "A03_VERIFIED": true,
+    "A04_VERIFIED": true,
+    "E01_VERIFIED": true,
+    "C03_DIRTY_BY_CONTRACT_DELTA": true,
+    "persistent_index_indexer": "V3",
+    "gate3_refinement": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+    "ordered_transition_ledger_bytes_unchanged": true,
+    "a04_e01_verification_evidence_unchanged": true,
+    "unrelated_atlas_nodes_unchanged": true,
+    "registry_mutation": false,
+    "prompt_index_mutation": false
+  },
+  "product_candidate_imported": false,
+  "canonical_main_integration": false,
+  "next_action": "Dispatch H3-A05 BUILD from its fresh overlay. Reconcile H3-E02 Frozen Core contract delta in a separately bounded task before issuing an E02 READY overlay."
+}

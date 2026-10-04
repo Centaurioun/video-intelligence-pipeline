@@ -1,0 +1,62 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A05",
+  "version": "h3-a05-overlay-after-controller-convergence-v1.0.0-20261004",
+  "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "branch": "execution/h3-a05-after-controller-convergence-20261004",
+  "worktree": null,
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "940ac4ec3f2404b0b999688a3ce12c1724382d40",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "prompt_core": {
+    "version": "h3-a05-core-v1.0.0",
+    "sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+    "metadata_sha256": "1d2b77d3fe5fa304d65053d0416797f29d103d85bde780e006bfec0903331bbb"
+  },
+  "dependency_heads": {
+    "H3-A04": "56e6b975840a067c9ee66e15086d24d1a660d78e"
+  },
+  "dependency_candidate_trees": {
+    "H3-A04": "ec8b12370f72d1dce351860e612614304987fb50"
+  },
+  "dependency_materialization": {
+    "mode": "DEFERRED_TO_FUTURE_BUILD_WORKTREE",
+    "dependency_task_id": "H3-A04",
+    "dependency_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+    "dependency_tree": "ec8b12370f72d1dce351860e612614304987fb50",
+    "instruction": "Materialize the exact A04 candidate as an ancestor in the disposable H3-A05 BUILD worktree after launching from base_sha; do not import an A04 product candidate into this controller snapshot."
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "current_consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "contract_deltas": [],
+  "reconciled_contract_deltas": [],
+  "open_problem_ids": [],
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "implementation_authorization_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "core_ref": ".orchestration/remaining-work/prompts/H3-A05/core.md",
+  "metadata_ref": ".orchestration/remaining-work/prompts/H3-A05/core.json"
+}
