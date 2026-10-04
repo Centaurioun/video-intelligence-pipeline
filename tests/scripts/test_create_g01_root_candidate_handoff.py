@@ -25,6 +25,7 @@ def init_repo(repo: Path, content: str = "base\n") -> str:
     git(repo, "init", "-q")
     git(repo, "config", "user.name", "Synthetic Publisher")
     git(repo, "config", "user.email", "publisher@example.invalid")
+    git(repo, "config", "commit.gpgsign", "false")
     (repo / "candidate.txt").write_text(content)
     git(repo, "add", "candidate.txt")
     git(repo, "commit", "-qm", "candidate")
@@ -38,6 +39,7 @@ def verified_genesis(tmp_path: Path):
     git(repo, "init", "-q")
     git(repo, "config", "user.name", "Synthetic Publisher")
     git(repo, "config", "user.email", "publisher@example.invalid")
+    git(repo, "config", "commit.gpgsign", "false")
     (repo / "src").mkdir()
     (repo / "src/example.py").write_text("base\n")
     git(repo, "add", "src/example.py")
@@ -776,6 +778,40 @@ def test_recovery_reuses_one_exact_uncheckpointed_handoff_without_advancing_ordi
     assert recovered["handoff_commit_sha"] == publication["handoff_commit_sha"]
     assert recovered["durability"] == ("REMOTE_DURABLE" if bare else "LOCAL_ONLY_NOT_REMOTE_DURABLE")
     assert len(git(repo, "ls-tree", "-r", "--name-only", "HEAD", "--", "g01-root-generation/H3-A07").splitlines()) == 1
+
+
+def test_recovery_rechecks_locked_target_before_remote_push_or_checkpoint(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    remote = tmp_path / "assigned-root.git"
+    remote.mkdir()
+    git(remote, "init", "--bare", "-q")
+    git(repo, "remote", "add", "assigned", str(remote))
+    git(repo, "push", "-q", "assigned", f"{doc['candidate_sha']}:refs/heads/root")
+    handoff_path = "g01-root-generation/H3-A07/00000001/handoff.json"
+    binding = core().remote_binding_digest(str(remote.resolve()), "refs/heads/root")
+    publication = core().commit_handoff_artifact(
+        repo, handoff_path, core().canonical_json_bytes(doc),
+        expected_candidate_sha=git(repo, "rev-parse", "HEAD"),
+        expected_candidate_branch=git(repo, "symbolic-ref", "HEAD"),
+        remote_binding_sha256=binding,
+    )
+    target = doc["stale_base"]["compared_integration_head_sha"]
+    target_calls = []
+
+    def move_after_preflight():
+        target_calls.append(True)
+        return target if len(target_calls) == 1 else "f" * 40
+
+    with pytest.raises(core().HandoffPublicationError, match="immediately before publication"):
+        publish_genesis(
+            doc, record, checkpoints, repositories, repo, controller,
+            push_authorized=True, remote="assigned", remote_ref="refs/heads/root",
+            expected_remote_tip=doc["candidate_sha"], resolve_target=move_after_preflight,
+        )
+    assert len(target_calls) == 2
+    assert git(remote, "rev-parse", "refs/heads/root") == doc["candidate_sha"]
+    assert git(repo, "rev-parse", "HEAD") == publication["handoff_commit_sha"]
+    assert not (controller / ".orchestration/goals/synthetic-goal/publication-checkpoints/H3-A07/00000001.json").exists()
 
 
 def test_recovery_rejects_changed_push_endpoint_even_when_fetch_remote_has_handoff(tmp_path: Path):
