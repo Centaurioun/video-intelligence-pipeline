@@ -459,6 +459,42 @@ def test_remote_durable_idempotent_retry_rechecks_exact_accepted_remote_tip(tmp_
         )
 
 
+def test_remote_durable_idempotent_retry_rejects_replaced_endpoint_with_copied_tip(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    first_remote = tmp_path / "assigned.git"
+    replacement_remote = tmp_path / "replacement.git"
+    for bare in (first_remote, replacement_remote):
+        bare.mkdir()
+        git(bare, "init", "--bare", "-q")
+    git(repo, "remote", "add", "assigned", str(first_remote))
+    git(repo, "push", "-q", "assigned", f"{doc['candidate_sha']}:refs/heads/root")
+    first = publish_genesis(
+        doc, record, checkpoints, repositories, repo, controller,
+        push_authorized=True, remote="assigned", remote_ref="refs/heads/root",
+        expected_remote_tip=doc["candidate_sha"],
+    )
+    accepted_record = {
+        "handoff": doc, "bytes": core().canonical_json_bytes(doc),
+        "ledger_head_sha": first["handoff_commit_sha"],
+        "handoff_ref": {"locator": {"type": "GIT_BLOB", "object_id": first["handoff_blob_sha"], "path": "g01-root-generation/H3-A07/00000001/handoff.json"}, "source_identity": "synthetic-repository", "source_revision": first["handoff_commit_sha"], "sha256": first["handoff_digest"]},
+    }
+    checkpoint_record = {"checkpoint": first["checkpoint"], "ref": first["checkpoint_ref"]}
+    retry_repositories = {**repositories, first["checkpoint_ref"]["source_identity"]: controller}
+    git(repo, "remote", "set-url", "assigned", str(replacement_remote))
+    git(repo, "push", "-q", "assigned", f"{first['handoff_commit_sha']}:refs/heads/root")
+
+    with pytest.raises(core().HandoffPublicationError, match="binding"):
+        publish_genesis(
+            doc, record, [*checkpoints[:1], checkpoint_record], retry_repositories,
+            repo, controller, history=[accepted_record],
+            accepted_checkpoint=first["checkpoint"],
+            checkpoint_chain=[*checkpoints[:1], checkpoint_record],
+            pinned_checkpoint_ref=first["checkpoint_ref"],
+            push_authorized=True, remote="assigned", remote_ref="refs/heads/root",
+            expected_remote_tip=doc["candidate_sha"],
+        )
+
+
 def test_target_movement_at_immediate_prepublication_resolution_leaves_repo_unchanged(tmp_path: Path):
     doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
     expected = doc["stale_base"]["compared_integration_head_sha"]
@@ -723,7 +759,13 @@ def test_recovery_reuses_one_exact_uncheckpointed_handoff_without_advancing_ordi
         candidate = doc["candidate_sha"]
         git(repo, "push", "-q", "assigned", f"{candidate}:refs/heads/root")
     handoff_path = "g01-root-generation/H3-A07/00000001/handoff.json"
-    publication = core().commit_handoff_artifact(repo, handoff_path, core().canonical_json_bytes(doc), expected_candidate_sha=git(repo, "rev-parse", "HEAD"), expected_candidate_branch=git(repo, "symbolic-ref", "HEAD"))
+    remote_binding = core().remote_binding_digest(str(remote.resolve()), "refs/heads/root") if bare else None
+    publication = core().commit_handoff_artifact(
+        repo, handoff_path, core().canonical_json_bytes(doc),
+        expected_candidate_sha=git(repo, "rev-parse", "HEAD"),
+        expected_candidate_branch=git(repo, "symbolic-ref", "HEAD"),
+        remote_binding_sha256=remote_binding,
+    )
     if crash_window == "after_push_before_checkpoint":
         git(repo, "push", "-q", "assigned", f"{publication['handoff_commit_sha']}:refs/heads/root")
     options = {}
@@ -755,6 +797,36 @@ def test_recovery_rejects_changed_push_endpoint_even_when_fetch_remote_has_hando
     git(repo, "config", "remote.assigned.pushurl", str(push_remote))
 
     with pytest.raises(core().HandoffPublicationError, match="fetch and push endpoints"):
+        publish_genesis(
+            doc, record, checkpoints, repositories, repo, controller,
+            push_authorized=True, remote="assigned", remote_ref="refs/heads/root",
+            expected_remote_tip=doc["candidate_sha"],
+        )
+    assert not (controller / ".orchestration/goals/synthetic-goal/publication-checkpoints/H3-A07/00000001.json").exists()
+
+
+def test_recovery_rejects_replaced_endpoint_even_when_it_contains_pending_handoff(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    original_remote = tmp_path / "assigned-root.git"
+    replacement_remote = tmp_path / "replacement-root.git"
+    for bare in (original_remote, replacement_remote):
+        bare.mkdir()
+        git(bare, "init", "--bare", "-q")
+    git(repo, "remote", "add", "assigned", str(original_remote))
+    git(repo, "push", "-q", "assigned", f"{doc['candidate_sha']}:refs/heads/root")
+    binding = core().remote_binding_digest(str(original_remote.resolve()), "refs/heads/root")
+    handoff_path = "g01-root-generation/H3-A07/00000001/handoff.json"
+    publication = core().commit_handoff_artifact(
+        repo, handoff_path, core().canonical_json_bytes(doc),
+        expected_candidate_sha=git(repo, "rev-parse", "HEAD"),
+        expected_candidate_branch=git(repo, "symbolic-ref", "HEAD"),
+        remote_binding_sha256=binding,
+    )
+    git(repo, "push", "-q", "assigned", f"{publication['handoff_commit_sha']}:refs/heads/root")
+    git(repo, "remote", "set-url", "assigned", str(replacement_remote))
+    git(repo, "push", "-q", "assigned", f"{publication['handoff_commit_sha']}:refs/heads/root")
+
+    with pytest.raises(core().HandoffPublicationError, match="binding"):
         publish_genesis(
             doc, record, checkpoints, repositories, repo, controller,
             push_authorized=True, remote="assigned", remote_ref="refs/heads/root",

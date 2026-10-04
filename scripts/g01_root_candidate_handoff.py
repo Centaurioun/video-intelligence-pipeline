@@ -899,6 +899,19 @@ def _resolve_remote_endpoint(repo: str | Path, remote: str) -> str:
     return fetch_endpoint
 
 
+def remote_binding_digest(endpoint: str, remote_ref: str) -> str:
+    """Hash the assigned endpoint and branch without persisting URL credentials."""
+    return hashlib.sha256(canonical_json_bytes([endpoint, remote_ref])).hexdigest()
+
+
+def _commit_remote_binding_digest(repo: str | Path, commit: str) -> str | None:
+    message = _git(repo, "show", "-s", "--format=%B", commit)
+    matches = re.findall(r"^G01-Remote-Binding-SHA256: ([0-9a-f]{64})$", message, flags=re.MULTILINE)
+    if len(matches) > 1:
+        raise HandoffPublicationError("publication commit contains ambiguous remote binding metadata")
+    return matches[0] if matches else None
+
+
 def _read_remote_tip(repo: str | Path, endpoint: str, remote_ref: str) -> str:
     fetched = subprocess.run(["git", "-C", str(repo), "fetch", "--no-tags", endpoint, remote_ref], capture_output=True, text=True)
     if fetched.returncode:
@@ -972,7 +985,7 @@ def validate_approved_target_ref(repo: str | Path, ref: str, *, expected_identit
     return ref
 
 
-def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes: bytes, *, expected_candidate_sha: str, expected_candidate_branch: str) -> dict[str, str]:
+def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes: bytes, *, expected_candidate_sha: str, expected_candidate_branch: str, remote_binding_sha256: str | None = None) -> dict[str, str]:
     """Commit one new blob atop the exact candidate without touching its files/index."""
     path = Path(relative_path)
     if path.is_absolute() or ".." in path.parts or not relative_path.startswith("g01-root-generation/"):
@@ -996,7 +1009,12 @@ def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes:
         subprocess.run(["git", "-C", str(repo), "read-tree", candidate], env=env, check=True, capture_output=True)
         subprocess.run(["git", "-C", str(repo), "update-index", "--add", "--cacheinfo", f"100644,{blob},{relative_path}"], env=env, check=True, capture_output=True)
         tree = subprocess.run(["git", "-C", str(repo), "write-tree"], env=env, check=True, capture_output=True, text=True).stdout.strip()
-        commit = subprocess.run(["git", "-C", str(repo), "commit-tree", tree, "-p", candidate, "-m", f"Publish G01 root handoff {path}"], input="", check=True, capture_output=True, text=True).stdout.strip()
+        if remote_binding_sha256 is not None and not re.fullmatch(r"[0-9a-f]{64}", remote_binding_sha256):
+            raise HandoffPublicationError("remote binding digest must be a lowercase SHA-256")
+        message = f"Publish G01 root handoff {path}"
+        if remote_binding_sha256 is not None:
+            message += f"\n\nG01-Remote-Binding-SHA256: {remote_binding_sha256}"
+        commit = subprocess.run(["git", "-C", str(repo), "commit-tree", tree, "-p", candidate, "-m", message], input="", check=True, capture_output=True, text=True).stdout.strip()
         branch = _git(repo, "symbolic-ref", "HEAD")
         if branch != expected_candidate_branch:
             raise HandoffPublicationError("candidate branch changed during handoff commit creation")
@@ -1174,6 +1192,7 @@ def publish_handoff(
         raise HandoffPublicationError("approved integration-target identity differs from the verified handoff")
     validate_approved_target_ref(repo, approved_target_ref, expected_identity=approved_target_identity)
     remote_endpoint = None
+    remote_binding = None
     if push_authorized:
         if not remote or not remote_ref or not expected_remote_tip or not remote_ref.startswith("refs/heads/"):
             raise HandoffPublicationError("assigned push authority requires designated remote, branch, and expected prior tip")
@@ -1182,6 +1201,7 @@ def publish_handoff(
         # Bind all preflight, push, recovery and verification commands to this
         # resolved endpoint; never consult the mutable remote name again.
         remote_endpoint = _resolve_remote_endpoint(repo, remote)
+        remote_binding = remote_binding_digest(remote_endpoint, remote_ref)
     root_common, controller_common = _git_common_dir(repo), _git_common_dir(controller_repo)
     root_branch = _git(repo, "symbolic-ref", "HEAD")
     controller_branch = _git(controller_repo, "symbolic-ref", "HEAD")
@@ -1211,6 +1231,8 @@ def publish_handoff(
             if accepted_bytes != proposal_bytes:
                 raise HandoffPublicationError("accepted idempotency tuple does not resolve to exact handoff bytes")
             if push_authorized:
+                if accepted_checkpoint.get("remote_binding_sha256") != remote_binding:
+                    raise HandoffPublicationError("accepted checkpoint remote binding differs from the designated endpoint")
                 _check_remote_tip_endpoint(repo, remote_endpoint, remote_ref, accepted_head)
             return {
                 "status": "IDEMPOTENT_RETRY", "generation_id": generation_id,
@@ -1254,6 +1276,8 @@ def publish_handoff(
             )
             published = {"candidate_sha": handoff["candidate_sha"], "candidate_tree_sha": handoff["tree_sha"], "handoff_commit_sha": current_head, "handoff_blob_sha": _git(repo, "rev-parse", f"{current_head}:{name}")}
             if push_authorized:
+                if _commit_remote_binding_digest(repo, current_head) != remote_binding:
+                    raise HandoffPublicationError("pending handoff remote binding differs from the designated endpoint")
                 remote_tip = _read_remote_tip(repo, remote_endpoint, remote_ref)
                 if remote_tip == expected_remote_tip:
                     _push_and_verify_endpoint(repo, remote_endpoint, remote_ref, expected_prior_tip=expected_remote_tip, resulting_tip=current_head)
@@ -1271,6 +1295,7 @@ def publish_handoff(
                     repo, generation_path, proposal_bytes,
                     expected_candidate_sha=handoff["candidate_sha"],
                     expected_candidate_branch=root_branch,
+                    remote_binding_sha256=remote_binding,
                 )
             if published["candidate_sha"] != handoff["candidate_sha"] or published["candidate_tree_sha"] != handoff["tree_sha"]:
                 raise HandoffPublicationError("publication commit changed the candidate identity described by the handoff")
@@ -1286,6 +1311,7 @@ def publish_handoff(
             "prior_checkpoint_identity": canonical_json_digest(pinned_checkpoint_ref),
             "prior_history_head_sha": expected_prior,
             "handoff_digest": handoff_digest,
+            "remote_binding_sha256": remote_binding,
             "durability": durability,
         }
         checkpoint_path = f".orchestration/goals/{goal_id}/publication-checkpoints/{task}/{ordinal:08d}.json"
