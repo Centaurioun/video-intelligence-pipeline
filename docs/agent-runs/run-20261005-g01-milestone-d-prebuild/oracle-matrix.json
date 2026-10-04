@@ -1,0 +1,133 @@
+{
+  "artifact_kind": "G01_MILESTONE_D_SELECTION_VALIDATOR_ORACLE_MATRIX",
+  "artifact_status": "PREBUILD_TEST_DESIGN_ONLY",
+  "task": "G01-MILESTONE-D-SELECTION-PREBUILD-AUDIT",
+  "authority": {
+    "implementation_plan_commit": "e3385f99571590fe72319524775781e3df68c192",
+    "accepted_milestone_b_final_commit": "9a6923ee95ea9a455552108c6092a72d0529ef94",
+    "milestone_c": "NOT_CONSUMED; NO C CANDIDATE OR RESULT ASSUMED"
+  },
+  "frozen_roots": ["H3-A07", "H3-B05", "H3-C05", "H3-D05", "H3-E05", "H3-F03"],
+  "fixture_policy": {
+    "synthetic_only": true,
+    "materialize_in_temporary_git_repositories": true,
+    "compute_object_ids_and_sha256_from_fixture_bytes": true,
+    "runtime_manifest_created": false,
+    "real_root_handoff_created": false,
+    "runtime_publication_path_created": false
+  },
+  "positive_oracles": [
+    {
+      "id": "POS-EXACT-SIX-ORDERED-ROOTS",
+      "setup": "Use the six root histories in synthetic-history-model.json, each with one valid generation-1 handoff, a matching independent publication checkpoint, and a pinned immutable ledger-head commit.",
+      "input_rule": "Supply exactly one immutable selection descriptor for each frozen root, in Frozen-Core order.",
+      "expected": "Accept selection validation; preserve the six exact task IDs, handoff refs/digests, ledger-head SHAs, checkpoint refs/digests, and artifact revisions in order. No fixture is written to a runtime path."
+    },
+    {
+      "id": "POS-APPEND-ONLY-SUPERSESSION-LEAF",
+      "setup": "For one synthetic root, include ordinal 1 and ordinal 2; ordinal 2 links to the prior ledger head, explicitly supersedes ordinal 1, and matches the later independent checkpoint.",
+      "input_rule": "Pin the complete two-record history and select its sole unsuperseded leaf.",
+      "expected": "Accept the later leaf only; retain both records as history and reject any attempt to select the superseded predecessor."
+    },
+    {
+      "id": "POS-RECORDED-STALE-BASE",
+      "setup": "In one synthetic handoff set base_sha to TARGET_HEAD_OLD and compared_integration_head_sha to TARGET_HEAD_A, with comparison_procedure EXACT_SHA_EQUALITY and status STALE; keep the approved target identity common across all six roots.",
+      "input_rule": "Select that exact immutable handoff from its complete pinned history.",
+      "expected": "Accept the internally consistent historical STALE value for analysis where the approved G01 contract permits it; preserve the recorded head/status exactly. This does not authorize integration, and Milestone D does not recalculate against a mutable current target."
+    }
+  ],
+  "negative_oracles": [
+    {
+      "id": "NEG-MISSING-ROOT",
+      "mutation": "Remove one frozen task entry from the six selections.",
+      "expected": "Reject before manifest materialization; identify the missing task; do not infer an empty or placeholder closure."
+    },
+    {
+      "id": "NEG-EXTRA-ROOT",
+      "mutation": "Append an unknown seventh task entry.",
+      "expected": "Reject; the frozen set is closed and exactly six roots."
+    },
+    {
+      "id": "NEG-DUPLICATE-ROOT",
+      "mutation": "Replace a required task entry with a duplicate of another task so one root occurs twice and another is absent.",
+      "expected": "Reject duplicate and missing-root conditions; do not deduplicate or repair input implicitly."
+    },
+    {
+      "id": "NEG-WRONG-ROOT",
+      "mutation": "Keep six positions but bind one selection to a handoff whose embedded task_id differs from that position/task.",
+      "expected": "Reject selection/handoff task mismatch even if all object refs and digests resolve."
+    },
+    {
+      "id": "NEG-WRONG-ORDER",
+      "mutation": "Swap two otherwise valid selection entries.",
+      "expected": "Reject; order must equal H3-A07, H3-B05, H3-C05, H3-D05, H3-E05, H3-F03 exactly."
+    },
+    {
+      "id": "NEG-SUPERSEDED-SELECTION",
+      "mutation": "Select ordinal 1 from a pinned complete history whose ordinal 2 names ordinal 1 in supersedes.",
+      "expected": "Reject selected handoff as not the unique unsuperseded leaf; do not silently substitute ordinal 2."
+    },
+    {
+      "id": "NEG-AMBIGUOUS-HISTORY",
+      "mutation": "Construct a pinned root history with two competing unsuperseded leaves, a supersession cycle, or a forked prior-ledger-head link.",
+      "expected": "Reject the entire selection as ambiguous or invalid history; never choose by order, timestamp, filename, or branch tip."
+    },
+    {
+      "id": "NEG-CHECKPOINT-MISMATCH",
+      "mutation": "Pin a checkpoint whose accepted handoff generation, resulting ledger head, candidate identity, or checkpoint digest disagrees with the handoff/history it is meant to independently attest.",
+      "expected": "Reject checkpoint continuity/content mismatch; no fallback to a neighboring checkpoint."
+    },
+    {
+      "id": "NEG-LEDGER-MISMATCH",
+      "mutation": "Provide a selection ledger-head SHA that differs from the source revision containing the referenced handoff or that omits a predecessor from the claimed complete history cut.",
+      "expected": "Reject ledger-head/revision/continuity mismatch; a branch name or shorter history cannot stand in for the pinned SHA."
+    },
+    {
+      "id": "NEG-GENERATION-ID-COLLISION",
+      "mutation": "Give two distinct handoffs in the complete six-root snapshot the same generation_id, including a cross-root collision or reused ID at a later ordinal.",
+      "expected": "Reject global generation-ID non-uniqueness, even where each handoff separately passes its root-local shape checks."
+    },
+    {
+      "id": "NEG-TARGET-IDENTITY-MISMATCH",
+      "mutation": "Change one root's approved integration-target identity while leaving the other five histories unchanged.",
+      "expected": "Reject; all six selected records must name the same approved target identity. Do not infer the target from the current branch."
+    },
+    {
+      "id": "NEG-STALE-BASE-EQUALITY-MISMATCH",
+      "mutation": "Set stale_base.status to CURRENT when base_sha differs from compared_integration_head_sha, or set it to STALE when those full commit IDs are equal; also reject a comparison_procedure other than EXACT_SHA_EQUALITY.",
+      "expected": "Reject unless status is exactly CURRENT iff base_sha equals compared_integration_head_sha, otherwise STALE. Do not repair or refresh the historical value."
+    },
+    {
+      "id": "NEG-FEATURE-REVIEW-BINDING-MISMATCH",
+      "mutation": "Change feature_review candidate_sha, tree_sha, or generation_id to a different value from the selected handoff, or substitute a digest-valid review blob for another candidate.",
+      "expected": "Reject candidate/tree/generation or exact review-evidence binding mismatch; absence or unrelated review evidence cannot imply approval."
+    },
+    {
+      "id": "INV-POST-SELECTION-HISTORY-ADVANCEMENT",
+      "mutation": "After validating/committing a synthetic selection snapshot, append a valid superseding closure to one root's later history.",
+      "expected": "The original selection bytes/digest and selected refs remain unchanged; selector/validator does not refresh or replace them. A request for the newer closure requires a new selection snapshot. A later integration-currentness check may report supersession, but that is outside Milestone D and never mutates this selection."
+    },
+    {
+      "id": "NEG-MUTABLE-LATEST-DISCOVERY",
+      "mutation": "Invoke an input mode that asks the selector to discover the newest handoff from a mutable Atlas field, directory glob, or latest pointer instead of six explicit immutable refs and pinned history heads.",
+      "expected": "Refuse the discovery mode before selection; no manifest is emitted."
+    },
+    {
+      "id": "NEG-BRANCH-NAME-HISTORY-BOUNDARY",
+      "mutation": "Supply only a branch name as the root-history boundary, or advance that branch between discovery and validation while omitting the original pinned commit SHA.",
+      "expected": "Refuse as unpinned/incomplete history input. Branch names may only help locate a candidate snapshot; full immutable commit IDs define history boundaries."
+    },
+    {
+      "id": "NEG-HANDOFF-DIGEST-SUBSTITUTION",
+      "mutation": "Change exact handoff bytes while preserving its stable ID/locator label, or provide a digest that does not match the pinned blob bytes.",
+      "expected": "Reject immutable object/digest mismatch; stable IDs and mutable paths do not authenticate bytes."
+    }
+  ],
+  "non_goals": [
+    "Do not run a selector implementation or modify production code/tests/schemas in this prebuild task.",
+    "Do not produce a real root handoff or selection-manifest instance.",
+    "Do not write to .orchestration/remaining-work/convergence/H3-G01/.",
+    "Do not modify the matrix writer, verifier, G02 preflight, matrix schema, generic receipt, Atlas, Frozen Cores, or root task definitions.",
+    "Do not interpret test fixtures as real evidence that a root has closed."
+  ]
+}

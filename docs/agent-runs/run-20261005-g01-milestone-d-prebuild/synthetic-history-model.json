@@ -1,0 +1,53 @@
+{
+  "artifact_kind": "G01_MILESTONE_D_SYNTHETIC_HISTORY_MODEL",
+  "artifact_status": "ABSTRACT_TEST_FIXTURE_RECIPE_NOT_RUNTIME_EVIDENCE",
+  "task": "G01-MILESTONE-D-SELECTION-PREBUILD-AUDIT",
+  "frozen_root_order": ["H3-A07", "H3-B05", "H3-C05", "H3-D05", "H3-E05", "H3-F03"],
+  "materialization_rules": [
+    "Every history below is synthetic and must be built inside a fresh temporary Git repository by the future test harness.",
+    "Treat the listed token values as fixture labels only; generate actual commits, blobs, canonical bytes, full object IDs, and SHA-256 values from the materialized test data.",
+    "Each controller checkpoint is a separate immutable fixture object that independently pins the accepted generation and resulting ledger-head commit.",
+    "Pin each history by a full commit object ID and enumerate every record reachable in that exact snapshot; never ask Git for a mutable branch tip during validator assertions.",
+    "Do not serialize these recipes as g01-root-selection-manifest.v1 or place generated fixtures under a runtime convergence path."
+  ],
+  "approved_target_fixture": {
+    "target_identity": "fixture://approved-integration-target/target-A",
+    "resolved_head_token": "TARGET_HEAD_A",
+    "rule": "Every positive-case root handoff uses this identical target_identity and records base_sha equal to compared_integration_head_sha equal to TARGET_HEAD_A, yielding CURRENT by exact equality."
+  },
+  "positive_six_root_history_cut": [
+    {"task_id": "H3-A07", "ledger_head_token": "LEDGER_A07_G1", "checkpoint_token": "CHECKPOINT_A07_G1", "records": [{"generation_id": "g01-root-generation/H3-A07/00000001", "generation_ordinal": 1, "handoff_token": "HANDOFF_A07_G1", "candidate_sha_token": "CANDIDATE_A07_G1", "tree_token": "TREE_A07_G1", "base_sha_token": "TARGET_HEAD_A", "compared_head_token": "TARGET_HEAD_A", "target_identity": "fixture://approved-integration-target/target-A", "prior_ledger_head_token": null, "supersedes_generation_id": null}]},
+    {"task_id": "H3-B05", "ledger_head_token": "LEDGER_B05_G1", "checkpoint_token": "CHECKPOINT_B05_G1", "records": [{"generation_id": "g01-root-generation/H3-B05/00000001", "generation_ordinal": 1, "handoff_token": "HANDOFF_B05_G1", "candidate_sha_token": "CANDIDATE_B05_G1", "tree_token": "TREE_B05_G1", "base_sha_token": "TARGET_HEAD_A", "compared_head_token": "TARGET_HEAD_A", "target_identity": "fixture://approved-integration-target/target-A", "prior_ledger_head_token": null, "supersedes_generation_id": null}]},
+    {"task_id": "H3-C05", "ledger_head_token": "LEDGER_C05_G1", "checkpoint_token": "CHECKPOINT_C05_G1", "records": [{"generation_id": "g01-root-generation/H3-C05/00000001", "generation_ordinal": 1, "handoff_token": "HANDOFF_C05_G1", "candidate_sha_token": "CANDIDATE_C05_G1", "tree_token": "TREE_C05_G1", "base_sha_token": "TARGET_HEAD_A", "compared_head_token": "TARGET_HEAD_A", "target_identity": "fixture://approved-integration-target/target-A", "prior_ledger_head_token": null, "supersedes_generation_id": null}]},
+    {"task_id": "H3-D05", "ledger_head_token": "LEDGER_D05_G1", "checkpoint_token": "CHECKPOINT_D05_G1", "records": [{"generation_id": "g01-root-generation/H3-D05/00000001", "generation_ordinal": 1, "handoff_token": "HANDOFF_D05_G1", "candidate_sha_token": "CANDIDATE_D05_G1", "tree_token": "TREE_D05_G1", "base_sha_token": "TARGET_HEAD_A", "compared_head_token": "TARGET_HEAD_A", "target_identity": "fixture://approved-integration-target/target-A", "prior_ledger_head_token": null, "supersedes_generation_id": null}]},
+    {"task_id": "H3-E05", "ledger_head_token": "LEDGER_E05_G1", "checkpoint_token": "CHECKPOINT_E05_G1", "records": [{"generation_id": "g01-root-generation/H3-E05/00000001", "generation_ordinal": 1, "handoff_token": "HANDOFF_E05_G1", "candidate_sha_token": "CANDIDATE_E05_G1", "tree_token": "TREE_E05_G1", "base_sha_token": "TARGET_HEAD_A", "compared_head_token": "TARGET_HEAD_A", "target_identity": "fixture://approved-integration-target/target-A", "prior_ledger_head_token": null, "supersedes_generation_id": null}]},
+    {"task_id": "H3-F03", "ledger_head_token": "LEDGER_F03_G1", "checkpoint_token": "CHECKPOINT_F03_G1", "records": [{"generation_id": "g01-root-generation/H3-F03/00000001", "generation_ordinal": 1, "handoff_token": "HANDOFF_F03_G1", "candidate_sha_token": "CANDIDATE_F03_G1", "tree_token": "TREE_F03_G1", "base_sha_token": "TARGET_HEAD_A", "compared_head_token": "TARGET_HEAD_A", "target_identity": "fixture://approved-integration-target/target-A", "prior_ledger_head_token": null, "supersedes_generation_id": null}]}
+  ],
+  "history_mutations": [
+    {"case_id": "NEG-MISSING-ROOT", "mutation": "Omit one root history from the explicit six-history input.", "expected": "Fail closed; name the absent frozen root."},
+    {"case_id": "NEG-EXTRA-ROOT", "mutation": "Add a seventh history whose task_id is not in frozen_root_order.", "expected": "Fail closed; no extension or ignore-unknown behavior."},
+    {"case_id": "NEG-DUPLICATE-ROOT", "mutation": "Supply two histories for one task and omit another task.", "expected": "Fail closed on duplicate and absent task identities."},
+    {"case_id": "NEG-WRONG-ROOT", "mutation": "Place HANDOFF_B05_G1 under the H3-C05 ledger or change its embedded task_id to disagree with its root ledger.", "expected": "Fail closed on path/history/handoff root disagreement."},
+    {"case_id": "NEG-WRONG-ORDER", "mutation": "Swap the H3-C05 and H3-D05 history positions.", "expected": "Fail closed on root order."},
+    {"case_id": "NEG-SUPERSEDED-SELECTION", "mutation": "For H3-A07 append g01-root-generation/H3-A07/00000002 with prior_ledger_head_token LEDGER_A07_G1 and supersedes_generation_id g01-root-generation/H3-A07/00000001; select ordinal 1.", "expected": "Reject ordinal 1 as superseded; valid input must explicitly select ordinal 2 from the complete pinned history."},
+    {"case_id": "NEG-AMBIGUOUS-HISTORY", "mutation": "Fork H3-A07 from its generation-1 ledger head into two generation-2 children, each claiming a different unsuperseded handoff; alternatively create a supersedes cycle.", "expected": "Fail closed; exactly one acyclic unsuperseded leaf and predecessor path are required."},
+    {"case_id": "NEG-CHECKPOINT-MISMATCH", "mutation": "Change CHECKPOINT_A07_G1 to pin another handoff token, generation ID, or ledger head while keeping the selection's original checkpoint digest.", "expected": "Fail closed on checkpoint object/digest/content-to-ledger mismatch."},
+    {"case_id": "NEG-LEDGER-MISMATCH", "mutation": "Set the selected H3-A07 ledger head to a commit that does not contain HANDOFF_A07_G1, or omit the predecessor record while claiming the later head is complete.", "expected": "Fail closed on immutable locator/revision, ancestry, enumeration, or prior-head continuity mismatch."},
+    {"case_id": "NEG-GENERATION-ID-COLLISION", "mutation": "Change the H3-F03 handoff generation ID to an ID already used by another record, or duplicate an ID at a later ordinal in the same history.", "expected": "Fail closed on global collision across all records in the six histories."},
+    {"case_id": "NEG-TARGET-IDENTITY-MISMATCH", "mutation": "Set H3-E05 target_identity to fixture://approved-integration-target/target-B while all other roots name target-A.", "expected": "Fail closed on non-common approved target identity."},
+    {"case_id": "POS-RECORDED-STALE-BASE", "mutation": "For one selected leaf, set base_sha token TARGET_HEAD_OLD, compared-head token TARGET_HEAD_A, comparison procedure EXACT_SHA_EQUALITY, and status STALE; retain common target identity.", "expected": "Accept the self-consistent historical STALE record for analysis where allowed, preserving exact recorded values; do not interpret it as integration authority."},
+    {"case_id": "NEG-STALE-BASE-EQUALITY-MISMATCH", "mutation": "Set status CURRENT while base/head differ, or STALE while the full base/head IDs are equal; vary comparison procedure from EXACT_SHA_EQUALITY.", "expected": "Fail closed; stale status must be derived from exact full-ID equality and must not be repaired from a mutable target."},
+    {"case_id": "NEG-FEATURE-REVIEW-BINDING-MISMATCH", "mutation": "Change the review's candidate SHA, tree SHA, or generation ID, or point to a digest-valid review artifact for a different candidate.", "expected": "Fail closed on candidate/tree/generation or immutable review-evidence binding mismatch."},
+    {"case_id": "INV-POST-SELECTION-HISTORY-ADVANCEMENT", "mutation": "After freezing the six ledger head tokens and validating the selection, append H3-D05 generation 2 superseding generation 1 in a later repository commit.", "expected": "The original snapshot and manifest digest stay fixed. A new selection can choose generation 2; an old selection is never refreshed. D does not perform G02 currentness/integration checks."},
+    {"case_id": "NEG-MUTABLE-LATEST-DISCOVERY", "mutation": "Replace explicit H3-D05 handoff/checkpoint/ledger inputs with latest=true, a directory glob, or a mutable Atlas candidate_generation pointer.", "expected": "Reject unsupported discovery mode; require explicit immutable selection inputs."},
+    {"case_id": "NEG-BRANCH-NAME-HISTORY-BOUNDARY", "mutation": "Provide refs/heads/root-D05 only, then advance the branch to another commit before verification; do not pass the resolved full ledger-head SHA.", "expected": "Reject because a mutable branch name does not pin complete history."},
+    {"case_id": "NEG-HANDOFF-DIGEST-SUBSTITUTION", "mutation": "Alter handoff bytes but reuse the prior blob/ref digest label, or use a locator whose path at artifact_revision resolves to a different blob.", "expected": "Fail closed on immutable object ID, source revision, canonical bytes, or SHA-256 mismatch."}
+  ],
+  "expected_test_isolation": {
+    "temporary_repository_per_case": true,
+    "read_only_source_fixtures": true,
+    "no_network_or_remote_ref_lookup": true,
+    "no_product_or_runtime_paths": true,
+    "test_result_is_not_root_completion_evidence": true
+  }
+}
