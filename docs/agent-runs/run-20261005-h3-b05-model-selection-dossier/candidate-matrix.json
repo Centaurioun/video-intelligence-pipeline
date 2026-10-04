@@ -1,0 +1,173 @@
+{
+  "schema": "h3-b05-model-selection-candidate-matrix.v1",
+  "task": "H3-B05-T1-EXACT-MODEL-SELECTION-DECISION-DOSSIER",
+  "base_head": "88b412d8a3dfcf3fff78eb3c29ea916bd216ce79",
+  "status": "B05_MODEL_SELECTION_DECISION_PACKET_READY",
+  "current_authority": {
+    "model_family_constraint": "SigLIP-compatible local artifact",
+    "exact_model_identity": "UNRESOLVED",
+    "exact_immutable_revision": "UNRESOLVED",
+    "unique_exact_candidate_mandated": false,
+    "source_refs": [
+      "2d138a1a19bd3ae68d0d7183294d6a3458143e8f:docs/superpowers/specs/2026-10-04-h3-b05-t1-protected-host-design.md#4.8",
+      "88b412d8a3dfcf3fff78eb3c29ea916bd216ce79:docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/authority-inventory.md",
+      "88b412d8a3dfcf3fff78eb3c29ea916bd216ce79:docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/decision.json"
+    ]
+  },
+  "semantic_space_requirements": {
+    "text_preprocessing_contract": "padding=max_length",
+    "embedding_dim": 768,
+    "dtype": "float32",
+    "normalization": "l2",
+    "source_ref": "experiments/persistent_local_index/model_space.py"
+  },
+  "candidates": [
+    {
+      "candidate_id": "google/siglip-base-patch16-224",
+      "classification": "HISTORICAL_PILOT_ONLY",
+      "current_b05_authority": "NOT_AUTHORIZED_AS_EXACT_SELECTION; historical Gate-0 preference/acquisition and one-source pilot are not current B05 selection authority",
+      "exact_identity": {
+        "status": "OBSERVED_HISTORICALLY",
+        "value": "google/siglip-base-patch16-224"
+      },
+      "exact_immutable_revision": {
+        "status": "OBSERVED_HISTORICALLY",
+        "value": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed"
+      },
+      "checkpoint": {
+        "file": "model.safetensors",
+        "size_bytes": 812672320,
+        "sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+        "status": "HISTORICAL_DIGEST_RECORDED; NOT_REHASHED_IN_THIS_TASK"
+      },
+      "processor_tokenizer": {
+        "revision": "same immutable repository revision recorded above; separate processor/tokenizer version NOT_OBSERVED",
+        "aggregate_processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+        "assets": [
+          {"path": "config.json", "size_bytes": 432, "sha256": "cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688"},
+          {"path": "preprocessor_config.json", "size_bytes": 368, "sha256": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a"},
+          {"path": "tokenizer.json", "size_bytes": 2399357, "sha256": "c6e405cb7c670d56636a9402c81023a55bc6c3c53d89cf02b92f5c5005bfe920"},
+          {"path": "tokenizer_config.json", "size_bytes": 711, "sha256": "d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb"},
+          {"path": "special_tokens_map.json", "size_bytes": 409, "sha256": "2b6a1ff67a27e0df9ac0c7d93250fc0d87431c7b366b3d5669217104f9088a26"},
+          {"path": "spiece.model", "size_bytes": 798330, "sha256": "1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec"}
+        ],
+        "status": "HISTORICAL_PER_FILE_DIGESTS_AND_AGGREGATE_RECORDED; NOT_REVERIFIED_FROM_CURRENT_LOCAL_ARTIFACT"
+      },
+      "closed_file_set": {
+        "status": "HISTORICAL_SOURCE_TREE_AND_ACQUISITION_ALLOWLIST_RECORDED; B05_PROTECTED_RELEASE_MANIFEST_NOT_OBSERVED",
+        "historical_source_tree_file_count": 10,
+        "historically_acquired_repository_files": 8,
+        "historical_exclusions": [".gitattributes", "pytorch_model.bin"],
+        "model_weights_plus_six_b05_processor_assets_have_recorded_digests": true,
+        "note": "Legacy Gate-0 manifest/receipt are available locally as Git blobs referenced by the current audit; this evidence is not a B05 selection authorization or a present-byte verification."
+      },
+      "semantic_space_compatibility": {
+        "status": "HISTORICAL_COMPATIBILITY_CONFIRMED_BY_DETERMINISTIC_RECOMPUTATION",
+        "text_preprocessing_contract": "padding=max_length",
+        "embedding_dim": 768,
+        "dtype": "float32",
+        "normalization": "l2",
+        "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+        "recomputed_space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+        "recorded_pilot_space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+        "match": true,
+        "basis": "Historical per-file manifest digest for preprocessor_config.json plus recorded pilot identity/digests, hashed with current model_space.py canonical semantic_space_id rule; no model bytes were opened or loaded."
+      },
+      "pilot_benchmark": {
+        "status": "HISTORICAL_ONE_SOURCE_PILOT_PASS",
+        "source_count": 1,
+        "quality_counts": {"STRONG": 7, "USEFUL": 0, "WEAK": 0, "MISS": 0},
+        "scope_limit": "Not a B05 benchmark, not archive generalization, not Gate promotion."
+      },
+      "license_use_evidence": {
+        "status": "LICENSE_AUDIT_CONDITIONAL",
+        "locally_referenced_evidence": "Historical model card states apache-2.0; external Google Big Vision Apache-2.0 text was retained and SHA-256 recorded as 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+        "limitations": [
+          "Does not certify runtime dependency licenses.",
+          "Does not establish training-data or acceptable-use terms beyond captured model-card statements.",
+          "License text was not re-read from artifact bytes in this task."
+        ]
+      },
+      "local_artifact_status": {
+        "authorized_roots": [
+          {"path": "/Users/yusuf/.cache/huggingface/hub", "status": "ABSENT_IN_BOUNDED_METADATA_SEARCH", "observed_model_entries": 14, "small_snapshot_configs": 7, "siglip_config_matches": 0},
+          {"path": "/Users/yusuf/.lmstudio/models", "status": "ABSENT_BY_NAME_IN_BOUNDED_SEARCH", "siglip_named_candidates": 0},
+          {"path": "/Users/yusuf/Repos/video-intelligence-pipeline", "status": "NO_COMPLETE_ARTIFACT_IN_BOUNDED_NAME_SEARCH", "matches": ["docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/A-siglip.md", "src/gate0/adapters/siglip_local.py", ".git/worktrees/A-siglip"]}
+        ],
+        "outside_roots": "NOT_OBSERVED",
+        "current_artifact_path": "NOT_OBSERVED_IN_AUTHORIZED_ROOTS",
+        "current_file_set_completeness": "NOT_OBSERVED; no local candidate artifact",
+        "current_metadata_revision": "NOT_OBSERVED_IN_AUTHORIZED_ROOTS",
+        "current_small_config_or_tokenizer_digests": "NOT_OBSERVED_FROM_CURRENT_LOCAL_ARTIFACT",
+        "large_weight_digest": "NOT_REHASHED; historical digest above is recorded evidence only"
+      },
+      "owner_selectability": {
+        "exact_identity": "YES_HISTORICAL",
+        "exact_immutable_revision": "YES_HISTORICAL",
+        "closed_expected_file_set": "HISTORICAL_MANIFEST_EVIDENCE_ONLY; no B05 protected release manifest/current file verification",
+        "processor_tokenizer_identity": "HISTORICAL_REVISION_AND_PER_FILE_DIGESTS; separate software versions NOT_OBSERVED",
+        "semantic_space_compatibility": "YES_HISTORICAL_RECOMPUTATION_MATCH",
+        "licensing_use_evidence": "AVAILABLE_LOCALLY_BUT_CONDITIONAL",
+        "current_b05_exact_authority": "NO"
+      },
+      "evidence_refs": [
+        "docs/experiments/2026-09-21-local-semantic-real-pilot-report.md:13",
+        "docs/agent-runs/run-20260921-local-semantic-real-pilot/normalized-results.json:model,index,result",
+        "docs/audits/2026-09-13-gate0-model-acquisition-reconciliation.md",
+        "legacy receipt blob 61723f17a96227a886fe6b5bfe42f1be0c9bf279",
+        "legacy manifest blob f801383f406fae7aa6a9b4916ad16df4bc245f8c",
+        "88b412d8a3dfcf3fff78eb3c29ea916bd216ce79:docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/decision.json"
+      ]
+    },
+    {
+      "candidate_id": "SigLIP-compatible local artifact (unnamed exact identity)",
+      "classification": "INSUFFICIENT_EVIDENCE",
+      "exact_identity": "NOT_OBSERVED",
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "current_authority": "Family compatibility only; no exact model/revision selected."
+    },
+    {
+      "candidate_id": "vip-fvs-fake-embedder",
+      "classification": "TEST_FIXTURE_ONLY",
+      "exact_identity": "Fixture label in synthetic retrieval adapter; no production artifact."
+    },
+    {
+      "candidate_id": "vip-fvs-test-embedder",
+      "classification": "TEST_FIXTURE_ONLY",
+      "exact_identity": "Synthetic helper/test identity; no production artifact."
+    },
+    {
+      "candidate_id": "local-test-model / model-1 / model-v4 / local",
+      "classification": "TEST_FIXTURE_ONLY",
+      "exact_identity": "Test labels only; no production artifact."
+    },
+    {
+      "candidate_id": "other/model",
+      "classification": "INCOMPATIBLE",
+      "exact_identity": "Negative compatibility-test value used to prove semantic-space mismatch rejection; not a selectable model."
+    }
+  ],
+  "classification_counts": {
+    "CURRENTLY_MANDATED": 0,
+    "CURRENTLY_PERMITTED": 0,
+    "HISTORICAL_PILOT_ONLY": 1,
+    "TEST_FIXTURE_ONLY": 3,
+    "INCOMPATIBLE": 1,
+    "INSUFFICIENT_EVIDENCE": 1
+  },
+  "exact_revisions_observed": [
+    {
+      "model_identity": "google/siglip-base-patch16-224",
+      "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "classification": "HISTORICAL_PILOT_ONLY"
+    }
+  ],
+  "prohibitions": {
+    "model_downloaded": false,
+    "model_loaded": false,
+    "provider_or_cloud_used": false,
+    "network_model_lookup_used": false,
+    "host_provisioning_performed": false,
+    "weight_file_hashed_in_this_task": false
+  }
+}

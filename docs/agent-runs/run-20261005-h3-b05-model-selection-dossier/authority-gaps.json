@@ -1,0 +1,83 @@
+{
+  "schema": "h3-b05-model-selection-authority-gaps.v1",
+  "task": "H3-B05-T1-EXACT-MODEL-SELECTION-DECISION-DOSSIER",
+  "status": "MODEL_SELECTION_AUTHORITY_UNRESOLVED",
+  "phase_a_evidence": "2d138a1a19bd3ae68d0d7183294d6a3458143e8f",
+  "model_admission_audit_head": "88b412d8a3dfcf3fff78eb3c29ea916bd216ce79",
+  "gaps": [
+    {
+      "id": "B05_EXACT_MODEL_SELECTION_AUTHORITY",
+      "severity": "DECISION_REQUIRED",
+      "status": "OPEN",
+      "description": "Current B05 authority requires a SigLIP-compatible local artifact and exact admission identity but does not name one model_identity and immutable revision as the B05 selection.",
+      "owner_action": "Select one exact identity and 40-hex immutable revision, or explicitly require a new selection benchmark before provisioning."
+    },
+    {
+      "id": "B05_SELECTION_AUTHORITY_BINDING",
+      "severity": "ADMISSION_PREREQUISITE",
+      "status": "OPEN",
+      "description": "No current B05 authority source binds the selected identity/revision to expected weights_sha256, processor_digest, image_preprocessing_digest, and semantic_space_id.",
+      "owner_action": "After selection, issue a separately verifiable exact authority record binding all expected semantic identity values; do not treat a hash as authority by itself."
+    },
+    {
+      "id": "CURRENT_LOCAL_ARTIFACT_NOT_OBSERVED",
+      "severity": "ADMISSION_PREREQUISITE",
+      "status": "OPEN",
+      "description": "No complete candidate artifact was found in the three Phase-A-authorized roots. The previously recorded run-scoped acquisition path is outside this task's allowed roots and was not inspected.",
+      "owner_action": "If the selected candidate is absent after a separately authorized bounded inventory, decide whether approved bytes will be supplied offline or acquired under separate authorization."
+    },
+    {
+      "id": "B05_PROTECTED_RELEASE_MANIFEST_AND_REVERIFICATION",
+      "severity": "ADMISSION_PREREQUISITE",
+      "status": "OPEN",
+      "description": "Historical SigLIP acquisition evidence has per-file digests and a closed historical source-tree manifest, but there is no B05 protected release manifest or present-byte/source-path/protected-copy verification.",
+      "owner_action": "After selection and byte availability, produce and independently verify the B05 closed file set, digests, source identity, protected release path, and publication generation under the existing manifest contract."
+    },
+    {
+      "id": "LICENSE_AUDIT_CONDITIONAL",
+      "severity": "REVIEW_REQUIRED",
+      "status": "OPEN",
+      "description": "Historical local evidence records the model card's Apache-2.0 declaration and retained Google Big Vision Apache-2.0 license text, but marks the license audit conditional and does not settle training/acceptable-use terms or runtime dependency licenses.",
+      "owner_action": "Review applicable model use terms and, after runtime selection, dependency licenses as separate scoped evidence."
+    },
+    {
+      "id": "PROCESSOR_TOKENIZER_VERSION_METADATA",
+      "severity": "EVIDENCE_GAP",
+      "status": "OPEN",
+      "description": "Historical processor/tokenizer bytes are pinned to the same immutable model repository revision and per-file digests are recorded, but separate processor/tokenizer software-version metadata is not observed.",
+      "owner_action": "Record explicit processor/tokenizer implementation/version and relevant runtime identity during later admission if those affect semantic-space behavior."
+    }
+  ],
+  "non_gaps": [
+    {
+      "id": "HISTORICAL_SIGLIP_IMMUTABLE_REVISION",
+      "status": "OBSERVED_HISTORICALLY",
+      "value": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "note": "Exact revision exists in historical acquisition and pilot evidence. It is not current B05 authority."
+    },
+    {
+      "id": "HISTORICAL_SEMANTIC_SPACE_COMPATIBILITY",
+      "status": "RECOMPUTED_MATCH",
+      "space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+      "note": "Historical evidence plus the local manifest's preprocessor digest reproduces the recorded pilot space ID using the current repository canonicalization rule."
+    }
+  ],
+  "bounded_search": {
+    "roots": [
+      "/Users/yusuf/.cache/huggingface/hub",
+      "/Users/yusuf/.lmstudio/models",
+      "/Users/yusuf/Repos/video-intelligence-pipeline"
+    ],
+    "outside_roots": "NOT_OBSERVED",
+    "home_recursive_scan": false,
+    "model_or_provider_network": false,
+    "large_weight_hash": false
+  },
+  "acquisition_boundary": {
+    "model_acquisition_authorized": false,
+    "network_authorized": false,
+    "acquisition_required_if_absent": true,
+    "offline_supply_may_avoid_network": true,
+    "separate_network_authorization_required_for_remote_acquisition": true
+  }
+}
