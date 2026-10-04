@@ -737,6 +737,16 @@ def test_unapproved_target_identity_is_rejected_before_publication(tmp_path: Pat
     assert not (repo / "g01-root-generation").exists()
 
 
+def test_unsafe_goal_id_is_rejected_before_root_publication(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+
+    with pytest.raises(core().HandoffPublicationError):
+        publish_genesis(doc, record, checkpoints, repositories, repo, controller, goal_id="../escape")
+    assert git(repo, "rev-parse", "HEAD") == doc["candidate_sha"]
+    assert not (repo / "g01-root-generation").exists()
+    assert not (controller.parent / "publication-checkpoints").exists()
+
+
 def test_multiple_uncheckpointed_successors_are_left_untouched_for_controller_disposition(tmp_path: Path):
     doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
     first = core().commit_handoff_artifact(repo, "g01-root-generation/H3-A07/00000001/handoff.json", core().canonical_json_bytes(doc), expected_candidate_sha=git(repo, "rev-parse", "HEAD"), expected_candidate_branch=git(repo, "symbolic-ref", "HEAD"))

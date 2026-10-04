@@ -1188,6 +1188,12 @@ def publish_handoff(
     task = handoff.get("task_id")
     if task not in ROOT_TASK_IDS:
         raise HandoffPublicationError("publisher task is outside the frozen root set")
+    if (
+        not isinstance(goal_id, str) or not goal_id or goal_id in {".", ".."}
+        or Path(goal_id).is_absolute() or Path(goal_id).name != goal_id
+        or "/" in goal_id or "\\" in goal_id
+    ):
+        raise HandoffPublicationError("controller goal ID must be one safe path component")
     if approved_target_identity != handoff.get("stale_base", {}).get("target_identity"):
         raise HandoffPublicationError("approved integration-target identity differs from the verified handoff")
     validate_approved_target_ref(repo, approved_target_ref, expected_identity=approved_target_identity)
