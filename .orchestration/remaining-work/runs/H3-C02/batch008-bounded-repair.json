@@ -3,7 +3,7 @@
   "task": "H3-C02-BATCH008-VERIFICATION-FINDINGS-BOUNDED-REPAIR",
   "run_id": "H3-C02-BATCH008-20261004",
   "lane_id": "ROOT-REPAIR-001",
-  "status": "FINAL_REVIEW_PENDING",
+  "status": "IMPLEMENTED_WITH_REVIEW_RISK_OPEN",
   "base_candidate": "33cfc22825970c1839e118a6f5769b593587245c",
   "base_tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed",
   "branch": "repair/h3-c02-batch008-findings-20261004",
@@ -81,11 +81,24 @@
     "status": "TERMINAL_INACTIVE"
   },
   "review": {
-    "status": "REPAIRED_PENDING_FINAL_INDEPENDENT_REVIEW",
+    "status": "HOLD_WITH_RESIDUAL_LOCATOR_ASSOCIATION_RACE",
     "first_reviewer_lane": "LUNA-C02-BATCH008-REVIEW-001",
     "first_finding": "Reopening the mutable source path after its digest precheck left a gap before generation creation and sampling.",
-    "repair": "Added pre-mutation validation of the original manifest-bound locator after private snapshot processing; the stricter no-row race regression now passes. Final independent review pending."
+    "repair": "Index from the private digest-verified source snapshot and revalidate the original manifest-bound locator before source persistence.",
+    "final_reviewer_lane": "LUNA-C02-BATCH008-REVIEW-FINAL-002",
+    "reviewed_candidate": "3a562bd6953cfa552a9f40f6fab1f59b4e49018a",
+    "reviewed_tree": "6660fe341f934649fafb6e807df2bdddee22bc3e",
+    "final_finding": "The original locator can change in the narrow interval after its final digest check and before its path-to-digest association is committed. The committed media rows still derive from the digest-verified snapshot, but the location association may become stale.",
+    "disposition": "HOLD; do not claim C02 VERIFIED. The two requested blockers have implementation and regression coverage; the reviewer identified a residual mutable-locator association risk."
   },
-  "problems": [],
-  "push_status": "NOT_PUSHED"
+  "problems": [
+    {
+      "problem_id": "H3-C02-P008-LOCATOR-ASSOCIATION-RACE",
+      "status": "OPEN_REVIEW_RISK",
+      "evidence": "Final independent review of 3a562bd6953cfa552a9f40f6fab1f59b4e49018a found the original locator may change after validation and before location association commit.",
+      "impact": "Snapshot-derived object and sample content remains manifest-authorized; source_locations may refer to the authorized digest after the locator has changed.",
+      "next_action": "Resolve the locator association transaction boundary under a separately bounded repair, then verify that exact candidate."
+    }
+  ],
+  "push_status": "PENDING_NON_FORCE_PUSH_AFTER_FINAL_FETCH"
 }
