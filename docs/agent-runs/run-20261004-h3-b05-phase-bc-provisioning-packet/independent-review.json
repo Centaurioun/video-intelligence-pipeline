@@ -1,0 +1,68 @@
+{
+  "schema": "h3-b05-phase-bc-independent-review.v1",
+  "task": "H3-B05-T1-PHASE-BC-PROVISIONING-PACKET-PREPARATION",
+  "reviewer_role": "Code Reviewer",
+  "reviewer_model_requested": "gpt-6-luna",
+  "reasoning_requested": "medium",
+  "effective_model_metadata": "NOT_OBSERVED",
+  "review_scope": "Exact candidate packet, provisioning plan, and Phase-A evidence; read-only review; no host commands or mutation.",
+  "input_heads": {
+    "provisioning_plan": "d97ed96078ea5a9ff3f0bb2095be5227594b0b1c",
+    "phase_a": "2d138a1a19bd3ae68d0d7183294d6a3458143e8f"
+  },
+  "reviews": [
+    {
+      "reviewed_head": "5911be480acabb4505c204a51be00ef86fab0059",
+      "disposition": "NEEDS_REVISION",
+      "findings": [
+        {
+          "severity": "IMPORTANT",
+          "finding": "Environment clearing at the application entry was too late to rule out loader, interpreter, or import behavior that could process environment-controlled paths first.",
+          "resolution": "Updated launchd-design.json so a proposed root-owned native b05-envexec is first in ProgramArguments, protects its loader boundary, discards inherited environment, execves only the fixed service path with the fixed allowlist, and is a hard staging/admission gate under a deliberately contaminated environment.",
+          "verification": "Resolution was reviewed at the exact follow-up candidate HEAD. Launcher implementation, signing policy, and staging behavior remain unimplemented and unverified."
+        },
+        {
+          "severity": "MINOR",
+          "finding": "Readiness wording could be confused with the Phase-A model blocker.",
+          "resolution": "Added readiness_scope clarifying that packet preparation does not establish model availability, query admission, Phase-I readiness, runtime correctness, or host-mutation authorization."
+        }
+      ]
+    },
+    {
+      "reviewed_head": "52eef8b6a091efb0c174fa33094dad308b897433",
+      "disposition": "PASS",
+      "critical_findings": [],
+      "important_findings": [],
+      "minor_findings": [],
+      "environment_boundary": "PASS_AS_DESIGN_REQUIREMENT; operational proof is deferred to separately authorized staging and remains NOT_OBSERVED.",
+      "challenge_dispositions": {
+        "identifier_collisions": "PASS_WITH_LIMITS: exact read-only probes and recheck gate; no exhaustive global Mach namespace claim.",
+        "caller_write_leakage": "PASS_AS_PROPOSED_POLICY: metadata-only current evidence is disclosed; effective ACL/access and disposable sibling checks are deferred.",
+        "service_write_to_authority": "PASS: only run/ is service-writable and is restricted to non-authoritative replay/cache state.",
+        "unsafe_group_membership": "PASS_WITH_STAGING_CONDITION: managed allocation, no admin/caller-specific supplementary groups, InitGroups=false, and runtime credential validation are specified.",
+        "interactive_login": "PASS_AS_REQUIREMENT_WITH_IMPLEMENTATION_UNRESOLVED: no-login, no usable interactive password, no SecureToken requirement, and no caller-owned home are specified; exact supported workflow is not verified.",
+        "macos_26_6_2_assumptions": "PASS_WITH_LIMITS: local manuals and SDK declarations support capability statements only; runtime semantics remain for authorized validation.",
+        "symlink_acl_blind_spots": "PASS_WITH_LIMITS: observed ancestor metadata is bounded and no-follow/ACL/effective-access rechecks are required before mutation.",
+        "daemon_privilege_restart_resources": "PASS_AS_PROPOSAL: dedicated non-root identity, demand-start intent, no automatic restart, no invented resource limits; staging required.",
+        "irreversible_rollback": "PASS: disablement, plist removal, tree cleanup, group removal, and account removal are separated; identity/ownership and revocation checks are required.",
+        "readiness_vs_model_blocker": "PASS: packet readiness is explicitly preparation-only; Phase-A bounded-root model blocker is retained."
+      },
+      "declined_to_judge": [
+        "Accuracy of raw host transcripts; reviewer assessed the committed evidence framing, not the host session.",
+        "Whether the service account can be provisioned with the required login and credential properties on this host.",
+        "Runtime behavior of the native launcher, code-signing/loader protection, staging environment scrub, ACLs, XPC peer checks, launchd activation, and rollback.",
+        "Whether a suitable model artifact exists outside the bounded Phase-A search roots."
+      ],
+      "acceptance_conditions_before_installation_or_admission": [
+        "Separate explicit owner authorization bound to plan, packet, host/build, operator, operations, window, and recovery contact.",
+        "Resolve the supported account-management workflow and demonstrate properties/effective groups on a disposable staging identity.",
+        "Implement and test the native launcher's loader protection and environment scrub with a deliberately contaminated staging environment.",
+        "Validate effective ACL/access behavior, path ancestry, peer authentication, launchd behavior, and rollback on the exact target release.",
+        "Keep query admission blocked while the Phase-A model artifact blocker remains unresolved."
+      ]
+    }
+  ],
+  "final_disposition": "PASS_FOR_PACKET_PREPARATION_ONLY",
+  "host_mutation_performed": false,
+  "tests_performed_by_reviewer": false
+}
