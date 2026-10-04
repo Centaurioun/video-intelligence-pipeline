@@ -8,9 +8,9 @@ is processed, and every expensive step (decode, thumbnail, embedding) is serial.
 
 Per-source ordering (design section 8) is preserved exactly:
 
-1. compute source SHA-256 read-only;
-2. probe stream metadata without full-frame enumeration;
-3. one-pass measured-PTS sampling into source staging;
+1. copy the locator into a private source snapshot and compute its SHA-256;
+2. probe stream metadata without full-frame enumeration from that snapshot;
+3. one-pass measured-PTS sampling into source staging from that snapshot;
 4. thumbnails in source staging;
 5. local image embeddings, L2-normalized;
 6. append staged vector bytes to ``vectors.f32`` and fsync;
@@ -88,6 +88,17 @@ class LocationRemovalResult:
     object_superseded: bool
 
 
+@dataclass(frozen=True)
+class _LocatorObservation:
+    """Captured last-observed locator occurrence, separate from snapshot bytes."""
+
+    source_path: Path
+    source_sha256: str
+    last_observed_size: int
+    last_observed_mtime_ns: int
+    last_observed_at: str
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -161,6 +172,46 @@ def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
     )
 
 
+def _copy_source_snapshot(
+    locator: Path, snapshot: Path
+) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
+    """Capture bytes privately and record metadata observed around that copy."""
+    locator = Path(locator)
+    snapshot = Path(snapshot)
+    before = _source_stat_fingerprint(locator)
+    snapshot.parent.mkdir(parents=True, exist_ok=True)
+    with locator.open("rb") as source, snapshot.open("wb") as destination:
+        shutil.copyfileobj(source, destination, length=1024 * 1024)
+        destination.flush()
+        os.fsync(destination.fileno())
+    after = _source_stat_fingerprint(locator)
+    if after != before:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+
+    source_sha256 = sha256_file(snapshot)
+    observation = _LocatorObservation(
+        source_path=locator,
+        source_sha256=source_sha256,
+        last_observed_size=after[2],
+        last_observed_mtime_ns=after[3],
+        last_observed_at=_utc_now(),
+    )
+    return observation, before
+
+
+def _check_locator_for_change_detection(
+    observation: _LocatorObservation,
+    initial_fingerprint: tuple[int, int, int, int, int],
+) -> None:
+    """Best-effort change detection only; it does not make SQLite atomic."""
+    locator = observation.source_path
+    if (
+        _source_stat_fingerprint(locator) != initial_fingerprint
+        or sha256_file(locator) != observation.source_sha256
+    ):
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
@@ -170,37 +221,43 @@ def index_one_source(
     """Index one source, or explain why it was skipped/reused/failed."""
     video = Path(video)
     display_path = str(video)
-    try:
-        initial_fingerprint = _source_stat_fingerprint(video)
-        source_sha256 = sha256_file(video)
-        if _source_stat_fingerprint(video) != initial_fingerprint:
-            raise ValueError("SOURCE_CHANGED_DURING_HASH")
-    except (ValueError, OSError) as exc:
-        return SourceIndexResult(display_path, "", "FAILED", None, None, f"SOURCE_UNREADABLE:{exc}")
-
-    conn = connect_db(generation)
-    try:
-        reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
-        existing = conn.execute(
-            "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
-            (source_sha256,),
-        ).fetchone()
-        if existing is not None and existing["state"] == "COMPLETE":
-            disposition = "REUSED_DUPLICATE" if _is_new_location(conn, video, source_sha256) else "SKIPPED_UNCHANGED"
-            with conn:
-                _upsert_location(conn, video, source_sha256)
-            return SourceIndexResult(
-                display_path, source_sha256, disposition,
-                int(existing["row_start"]), int(existing["row_end"]), None,
-            )
-    finally:
-        conn.close()
-
-    staging = generation.staging / f"{source_sha256[:16]}-{uuid.uuid4().hex[:8]}"
+    source_sha256 = ""
+    staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
     staging.mkdir(parents=True, exist_ok=True)
     try:
-        stream = probe_stream(video)
-        frames = sample_one_pass(video, spec.sampling_interval_seconds, staging / "frames")
+        observation, initial_fingerprint = _copy_source_snapshot(
+            video, staging / "source.snapshot"
+        )
+        source_sha256 = observation.source_sha256
+        snapshot = staging / "source.snapshot"
+
+        conn = connect_db(generation)
+        try:
+            reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
+            existing = conn.execute(
+                "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
+                (source_sha256,),
+            ).fetchone()
+            if existing is not None and existing["state"] == "COMPLETE":
+                disposition = (
+                    "REUSED_DUPLICATE"
+                    if _is_new_location(conn, video, source_sha256)
+                    else "SKIPPED_UNCHANGED"
+                )
+                # This bounded recheck detects changes observed before association.
+                # A change after it and before SQLite commit remains possible.
+                _check_locator_for_change_detection(observation, initial_fingerprint)
+                with conn:
+                    _upsert_location(conn, observation)
+                return SourceIndexResult(
+                    display_path, source_sha256, disposition,
+                    int(existing["row_start"]), int(existing["row_end"]), None,
+                )
+        finally:
+            conn.close()
+
+        stream = probe_stream(snapshot)
+        frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
         if not frames:
             raise ValueError("NO_SAMPLES")
 
@@ -225,28 +282,22 @@ def index_one_source(
 
         conn = connect_db(generation)
         try:
-            # Sampling and embedding can take long enough for the input to be
-            # replaced or transiently rewritten. Compare filesystem identity
-            # metadata as well as bytes: a change-and-restore can preserve the
-            # digest and mtime while ctime changes.
-            if (
-                _source_stat_fingerprint(video) != initial_fingerprint
-                or sha256_file(video) != source_sha256
-            ):
-                raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
-            _mark_in_progress(conn, video, source_sha256, stream)
+            # The external recheck is change detection only, not an atomic
+            # binding between the locator and the SQLite commit.
+            _check_locator_for_change_detection(observation, initial_fingerprint)
+            _mark_in_progress(conn, snapshot, source_sha256, stream)
             reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
             row_start, row_end = append_source_segment(
                 generation,
                 conn,
                 source_sha256=source_sha256,
-                source_metadata=_source_metadata(video, stream),
+                source_metadata=_source_metadata(snapshot, stream),
                 samples=samples,
                 normalized_vectors=vectors,
                 stream_index=stream.stream_index,
             )
             with conn:
-                _upsert_location(conn, video, source_sha256)
+                _upsert_location(conn, observation)
                 _supersede_unreferenced_objects(conn, source_sha256)
         finally:
             conn.close()
@@ -269,8 +320,7 @@ def _is_new_location(conn, video: Path, source_sha256: str) -> bool:
     return row is None or row[0] != source_sha256
 
 
-def _upsert_location(conn, video: Path, source_sha256: str) -> None:
-    stat = video.stat()
+def _upsert_location(conn, observation: _LocatorObservation) -> None:
     conn.execute(
         "INSERT INTO source_locations (path, source_sha256, last_observed_size,"
         " last_observed_mtime_ns, last_observed_at) VALUES (?,?,?,?,?)"
@@ -278,7 +328,13 @@ def _upsert_location(conn, video: Path, source_sha256: str) -> None:
         " last_observed_size=excluded.last_observed_size,"
         " last_observed_mtime_ns=excluded.last_observed_mtime_ns,"
         " last_observed_at=excluded.last_observed_at",
-        (str(video), source_sha256, stat.st_size, stat.st_mtime_ns, _utc_now()),
+        (
+            str(observation.source_path),
+            observation.source_sha256,
+            observation.last_observed_size,
+            observation.last_observed_mtime_ns,
+            observation.last_observed_at,
+        ),
     )
 
 
