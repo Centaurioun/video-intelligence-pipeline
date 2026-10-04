@@ -94,7 +94,7 @@ Every item below is a hard precondition. None authorizes an operation by itself.
 | `UNRESOLVED_ITEMS` | Account provisioner/credential disablement, dynamic UID/GID allocator, SecureToken state, no-home behavior for chosen provisioner, effective membership and `InitGroups=false` runtime result, launcher/loader scrub proof, service process identity, Mach listener/peer checks |
 | `PRIVILEGED_OPERATIONS_EXECUTED` | `false` |
 | `CODE_REVIEW` | `PASS` (independent read-only review; memo in `code-review.json`) |
-| `PROBLEMS` | `B05-PROVISIONING-ACCOUNT-MECHANISM`; `B05-PROVISIONING-UID-GID-ALLOCATION`; `B05-PROVISIONING-LOGIN-SECURETOKEN`; `B05-PROVISIONING-ENVIRONMENT-SCRUB`; `B05-PROVISIONING-STAGING-IDENTITY` |
+| `PROBLEMS` | No formal Problem IDs opened; unresolved platform items are enumerated above. |
 | `PUSH_STATUS` | `SUCCESS`; execution branch was pushed non-force; final receipt commit is included in the verified branch push. |
 | `NEXT_ACTION` | Resolve the listed platform-specific Problems under a separately authorized staging plan before any host provisioning or service registration. |
 
