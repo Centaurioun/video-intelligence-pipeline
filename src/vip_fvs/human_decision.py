@@ -16,6 +16,9 @@ from pathlib import Path
 import tempfile
 from typing import Any, Mapping
 
+from gate3.authority import RECORD_KIND_REFINEMENT, assert_evidence_digest
+from gate3.refinement import is_binding_eligible
+
 from .review_bundle import ReviewBundle, load_review_bundle
 
 RECORD_TYPE = "vip_fvs.human_decision"
@@ -98,6 +101,59 @@ def _validate_payload(payload: Mapping[str, Any], *, reviewed_refinement_id: str
         raise ValueError("supersedes must be a decision digest or null")
 
 
+def _validate_historical_v1_current_e01(bundle: ReviewBundle) -> None:
+    """Revalidate a historical v1 refinement against current byte-bound E01 authority.
+
+    ReviewBundle v1 remains a readable historical/display record. Its own hashes and
+    MATCHED locator cannot grant a new decision. The stored full refinement artifact is
+    re-read, its evidence projection is checked, and Gate-3's current predicate remeasures
+    the byte source named by that refinement. No caller-supplied verdict is consulted.
+    """
+    payload = bundle.payload
+    source = payload["source"]
+    refinement_summary = payload["refinement"]
+    try:
+        artifact_path = Path(refinement_summary["evidence_artifact_ref"])
+        artifact = json.loads(artifact_path.read_bytes())
+    except (OSError, TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("historical ReviewBundle v1 lacks a readable current E01 refinement artifact") from exc
+    if not isinstance(artifact, dict):
+        raise ValueError("current E01 refinement artifact must be an object")
+
+    evidence_digest = assert_evidence_digest(RECORD_KIND_REFINEMENT, artifact)
+    if not isinstance(evidence_digest, str) or evidence_digest != refinement_summary["evidence_digest"]:
+        raise ValueError("current E01 refinement evidence digest does not match historical ReviewBundle v1")
+    if not is_binding_eligible(artifact):
+        raise ValueError("historical ReviewBundle v1 refinement fails current E01 byte-binding validation")
+
+    interval = refinement_summary["source_pts_interval"]
+    exact_identity = (
+        type(artifact.get("refinement_id")) is str
+        and artifact["refinement_id"] == refinement_summary["refinement_id"]
+        and artifact.get("evidence_class") == "MEASURED"
+        and artifact.get("time_domain") == "source_pts"
+        and type(artifact.get("source_revision_id")) is str
+        and artifact["source_revision_id"] == source["source_revision_id"]
+        and artifact["source_revision_id"] == refinement_summary["source_revision_id"]
+        and type(artifact.get("source_content_digest")) is str
+        and artifact["source_content_digest"] == source["source_sha256"]
+        and type(artifact.get("stream_index")) is int
+        and artifact["stream_index"] == source["selected_stream_index"]
+        and artifact["stream_index"] == refinement_summary["selected_stream_index"]
+        and type(artifact.get("start_ticks")) is int
+        and artifact["start_ticks"] == interval["start"]
+        and type(artifact.get("end_ticks")) is int
+        and artifact["end_ticks"] == interval["end"]
+        and artifact.get("time_base") == source["timebase"]
+        and artifact["time_base"] == refinement_summary["timebase"]
+        and type(artifact.get("attempt_id")) is str
+        and artifact["attempt_id"] == refinement_summary["attempt_id"]
+        and artifact["attempt_id"] == payload["generation"]["attempt_id"]
+    )
+    if not exact_identity:
+        raise ValueError("historical ReviewBundle v1 source/refinement identity does not match current E01 evidence")
+
+
 @dataclass(frozen=True)
 class HumanDecisionArtifact:
     _payload: dict[str, Any]
@@ -134,6 +190,8 @@ def create_human_decision(*, bundle: ReviewBundle, decision_id: str, principal_k
                           supersedes: str | None = None) -> HumanDecisionArtifact:
     if not isinstance(bundle, ReviewBundle):
         raise TypeError("bundle must be a ReviewBundle")
+    if bundle.to_record()["record_schema_version"] == "vip_fvs.review_bundle.v1":
+        _validate_historical_v1_current_e01(bundle)
     bp = bundle.payload
     payload = {
         "decision_id": decision_id, "bundle_record_digest": bundle.record_digest,
