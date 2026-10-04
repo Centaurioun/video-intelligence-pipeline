@@ -208,15 +208,15 @@ def _request_identity_matches_c2(request_identity,*,source_revision_id,source_di
             or request.get("requested_end_pts")!=end):
         return False
     if container_path is not None and request.get("source_locator")!=str(container_path):return False
+    if not isinstance(time_base,Mapping):return False
+    actual_num=time_base.get("num");actual_den=time_base.get("den")
+    if (not _exact_int(actual_num) or not _exact_int(actual_den)
+            or actual_num<=0 or actual_den<=0):return False
     expected=request.get("expected_timebase")
     if expected is not None:
         if (not isinstance(expected,(list,tuple)) or len(expected)!=2
                 or not _exact_int(expected[0]) or not _exact_int(expected[1])
                 or expected[0]<=0 or expected[1]<=0):return False
-        if not isinstance(time_base,Mapping):return False
-        actual_num=time_base.get("num");actual_den=time_base.get("den")
-        if (not _exact_int(actual_num) or not _exact_int(actual_den)
-                or actual_num<=0 or actual_den<=0):return False
         if expected[0]*actual_den!=actual_num*expected[1]:return False
     return True
 
@@ -229,7 +229,7 @@ def _binding_covers(record):
                                         source_digest=entry.get("source_bytes_sha256"),
                                         stream_index=entry.get("measured_stream_index"),
                                         start=record.get("start_ticks"),end=record.get("end_ticks"),
-                                        time_base=record.get("time_base",{}),
+                                        time_base=record.get("time_base"),
                                         time_domain=record.get("time_domain"),
                                         container_path=(_named_byte_source(entry) or {}).get("container_path")):
         return False
@@ -404,10 +404,10 @@ def _byte_authority_covers(record,entry)->bool:
         if not _exact_int(declared_timescale):return False
         if declared_timescale!=facts["media_timescale"]:return False
     time_base=record.get("time_base")
-    if isinstance(time_base,Mapping):
-        num=time_base.get("num");den=time_base.get("den")
-        if not _exact_int(num) or not _exact_int(den):return False
-        if den!=facts["media_timescale"]:return False
+    if not isinstance(time_base,Mapping):return False
+    num=time_base.get("num");den=time_base.get("den")
+    if not _exact_int(num) or not _exact_int(den) or num<=0 or den<=0:return False
+    if den!=facts["media_timescale"]:return False
     # BLOCKER-2 / frozen T8: re-derive the DTS requirement from the MEASURED bytes, never from
     # the record's or the entry's own `dts_evidence_required` declaration.  A record may not mask
     # a requirement the bytes establish, and decode timestamps are exact integers.

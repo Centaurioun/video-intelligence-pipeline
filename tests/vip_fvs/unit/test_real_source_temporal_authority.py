@@ -306,6 +306,70 @@ def test_binding_predicate_rejects_invalid_measured_time_base_without_raising(
     assert not is_binding_eligible(changed)
 
 
+@pytest.mark.parametrize(
+    ("invalid_time_base", "label"),
+    [
+        (None, "null_timebase"),
+        ("1/25", "string_non_mapping"),
+        ([1, 25], "list_non_mapping"),
+        (25, "int_non_mapping"),
+        ({}, "empty_mapping"),
+        ({"num": 1}, "missing_den"),
+        ({"den": 25}, "missing_num"),
+        ({"num": 0, "den": 25}, "zero_num"),
+        ({"num": -1, "den": 25}, "negative_num"),
+        ({"num": 1, "den": 0}, "zero_den"),
+        ({"num": 1, "den": -25}, "negative_den"),
+        ({"num": True, "den": 25}, "bool_num"),
+        ({"num": 1, "den": False}, "bool_den"),
+        ({"num": 1.0, "den": 25}, "float_num"),
+        ({"num": "1", "den": 25}, "str_num"),
+        ({"other": 123}, "unrelated_keys_only"),
+    ],
+)
+def test_binding_predicate_rejects_unconditional_invalid_measured_time_base_fail_closed(
+    tmp_path: Path, invalid_time_base, label: str,
+) -> None:
+    from gate3.refinement import is_binding_eligible, is_structurally_eligible
+
+    identity = _valid_refinement_request_identity(expected_timebase=None)
+    record, _ = _refine_named_source(tmp_path, identity)
+    assert is_binding_eligible(record), "baseline valid record must be binding eligible"
+
+    changed = json.loads(json.dumps(record))
+    changed["time_base"] = invalid_time_base
+    changed["evidence_digest"] = _gate3_authority.evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, changed
+    )
+
+    assert not is_binding_eligible(changed)
+    assert not is_structurally_eligible(changed)
+
+
+def test_binding_predicate_unconditional_valid_timebase_and_rational_equivalence(
+    tmp_path: Path,
+) -> None:
+    from gate3.refinement import is_binding_eligible, is_structurally_eligible
+
+    # Case 6: valid measured timebase + expected_timebase absent/null -> remains eligible
+    identity_no_expected = _valid_refinement_request_identity(expected_timebase=None)
+    record, _ = _refine_named_source(tmp_path, identity_no_expected)
+    assert is_binding_eligible(record)
+    assert is_structurally_eligible(record)
+
+    # Case 7a: valid equivalent rational comparison (e.g. 2/50 == 1/25) -> eligible
+    identity_equiv = _valid_refinement_request_identity(expected_timebase=(2, 50))
+    record_equiv, _ = _refine_named_source(tmp_path, identity_equiv)
+    assert is_binding_eligible(record_equiv)
+    assert is_structurally_eligible(record_equiv)
+
+    # Case 7b: non-equivalent rational comparison (e.g. 1/30 != 1/25) -> ineligible
+    identity_mismatch = _valid_refinement_request_identity(expected_timebase=(1, 30))
+    record_mismatch, _ = _refine_named_source(tmp_path, identity_mismatch)
+    assert not is_binding_eligible(record_mismatch)
+    assert not is_structurally_eligible(record_mismatch)
+
+
 def test_identical_refinement_request_is_deterministic(tmp_path: Path) -> None:
     identity = _valid_refinement_request_identity()
     first, _ = _refine_named_source(tmp_path, identity)
