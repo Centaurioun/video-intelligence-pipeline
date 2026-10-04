@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import copy
+import subprocess
 from itertools import combinations
+from pathlib import Path
 
 import pytest
 from test_remaining_work_convergence import matrix_fixture, seal
@@ -156,6 +158,13 @@ def test_duplicate_adjudication_id_is_refused():
     assert_code(lambda: validate_pairs(document), "ADJUDICATION_ID_INVALID")
 
 
+def test_reordered_adjudications_are_refused_with_stable_boundary():
+    document = pair_document()
+    document["adjudications"].reverse()
+
+    assert_code(lambda: validate_pairs(document), "ADJUDICATION_ID_INVALID")
+
+
 def test_unsupported_disposition_is_refused():
     document = pair_document()
     document["adjudications"][0]["disposition"] = "AUTO_MERGE"
@@ -243,6 +252,86 @@ def test_no_overlap_is_refused_when_pair_records_shared_contract_overlap():
         {"contract_id": "contract-shared", "fingerprint": "d" * 40}
     ]
     assert_code(lambda: validate_pairs(document), "NO_OVERLAP_CONTRADICTED")
+
+
+def _git(repo: Path, *args: str, check: bool = True):
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=check,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def _commit_branch(repo: Path, branch: str, base: str, path: str, content: str) -> None:
+    _git(repo, "switch", "-q", "-c", branch, base)
+    target = repo / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    _git(repo, "add", "--", path)
+    _git(repo, "commit", "-q", "-m", branch)
+
+
+def _synthetic_repo(path: Path) -> str:
+    _git(path, "init", "-q")
+    _git(path, "config", "user.name", "Synthetic G01 test")
+    _git(path, "config", "user.email", "g01-test@example.invalid")
+    (path / "shared.txt").write_text("base\n", encoding="utf-8")
+    _git(path, "add", "--", "shared.txt")
+    _git(path, "commit", "-q", "-m", "base")
+    return _git(path, "rev-parse", "HEAD").stdout.strip()
+
+
+def test_clean_merge_does_not_make_recorded_contract_overlap_no_overlap(tmp_path):
+    repo = tmp_path / "clean-merge"
+    repo.mkdir()
+    base = _synthetic_repo(repo)
+    _commit_branch(repo, "candidate-a", base, "a.txt", "A\n")
+    _commit_branch(repo, "candidate-b", base, "b.txt", "B\n")
+    merge = _git(repo, "merge-tree", "--write-tree", "candidate-a", "candidate-b", check=False)
+    assert merge.returncode == 0
+
+    document = pair_document()
+    row = document["pairwise"][0]
+    row["git_conflict_status"] = {
+        "status": "CLEAN_MERGE",
+        "reason": f"synthetic merge-tree produced {merge.stdout.splitlines()[0]}",
+    }
+    row["semantic_contract_conflict_status"] = {
+        "status": "NOT_OBSERVED",
+        "reason": "synthetic semantic comparison intentionally omitted",
+    }
+    document["candidates"][0]["consumed_contracts"][0]["fingerprint"] = "e" * 40
+    document["candidates"][1]["consumed_contracts"][0]["fingerprint"] = "f" * 40
+    row["shared_contract_overlap"] = [{"contract_id": "contract-shared", "fingerprint": "d" * 40}]
+
+    # The clean merge-tree result cannot clear the independently recorded overlap.
+    assert_code(lambda: validate_pairs(document), "NO_OVERLAP_CONTRADICTED")
+
+
+def test_pair_validation_preserves_explicit_semantic_status_when_git_conflicts(tmp_path):
+    repo = tmp_path / "text-conflict"
+    repo.mkdir()
+    base = _synthetic_repo(repo)
+    _commit_branch(repo, "candidate-a", base, "shared.txt", "from A\n")
+    _commit_branch(repo, "candidate-b", base, "shared.txt", "from B\n")
+    merge = _git(repo, "merge-tree", "--write-tree", "candidate-a", "candidate-b", check=False)
+    assert merge.returncode != 0
+    assert "shared.txt" in merge.stdout
+
+    document = pair_document()
+    row = document["pairwise"][0]
+    row["path_overlap"] = ["shared.txt"]
+    row["git_conflict_status"] = {"status": "TEXTUAL_CONFLICT", "reason": "synthetic merge-tree conflict"}
+    row["semantic_contract_conflict_status"] = {
+        "status": "NOT_OBSERVED",
+        "reason": "textual conflict is not semantic contract evidence",
+    }
+    document["adjudications"][0]["disposition"] = "REPAIR_BLOCKED"
+
+    assert validate_pairs(document) is None
+    assert row["semantic_contract_conflict_status"]["status"] == "NOT_OBSERVED"
 
 
 def test_mutable_path_only_evidence_is_refused():

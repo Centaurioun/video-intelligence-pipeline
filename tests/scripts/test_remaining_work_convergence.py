@@ -172,6 +172,9 @@ def matrix_fixture(tmp_path_factory):
         delta_payload = {"delta_id": delta_id, "task_id": task_id, "candidate_generation": generation, "contract_id": "contract-shared", "summary": "synthetic"}
         delta_ref, _ = evidence(repo, f"evidence/{task_id}/delta.json", delta_payload, f"delta {task_id}")
 
+        problem_item = {"problem_id": problem_id, "ref": problem_ref, "sha256": problem_ref["sha256"]}
+        delta_item = {"delta_id": delta_id, "ref": delta_ref, "sha256": delta_ref["sha256"]}
+
         receipt_payload = {
             "artifact_kind": "TERMINAL_RECEIPT",
             "task_id": task_id,
@@ -183,6 +186,8 @@ def matrix_fixture(tmp_path_factory):
             "changed_paths": changed_paths,
             "consumed_contracts": contracts,
             "produced_contracts": [],
+            "problems": [problem_item],
+            "deltas": [delta_item],
             "problem_ids": [problem_id],
             "delta_ids": [delta_id],
         }
@@ -295,6 +300,8 @@ def test_candidate_task_must_match_its_receipt_task(matrix_fixture):
         "changed_paths": candidate["changed_paths"],
         "consumed_contracts": candidate["consumed_contracts"],
         "produced_contracts": candidate["produced_contracts"],
+        "problems": list(candidate["problems"]),
+        "deltas": list(candidate["deltas"]),
         "problem_ids": [item["problem_id"] for item in candidate["problems"]],
         "delta_ids": [item["delta_id"] for item in candidate["deltas"]],
     }
@@ -327,6 +334,15 @@ def test_branch_only_candidate_identity_is_refused_by_git_object_resolution(matr
     document["candidates"][0]["candidate_sha"] = branch_only
     document["candidates"][0]["tree_sha"] = document["candidates"][0]["tree_sha"]
     assert_refused(matrix_fixture, "CANDIDATE_IDENTITY_INVALID", document=document)
+
+
+def test_named_mutable_branch_ref_is_not_an_immutable_candidate_identity(matrix_fixture):
+    from scripts.remaining_work_convergence_git import GitEvidenceError, require_commit
+
+    git(matrix_fixture["repo"], "branch", "task09-mutable-ref", matrix_fixture["document"]["candidates"][0]["candidate_sha"])
+
+    with pytest.raises(GitEvidenceError, match="full 40- or 64-character lowercase Git object ID"):
+        require_commit(matrix_fixture["repo"], "refs/heads/task09-mutable-ref", "candidate_sha")
 
 
 def test_forged_candidate_commit_is_refused(matrix_fixture):
@@ -413,6 +429,24 @@ def test_review_changed_after_matrix_creation_is_refused(matrix_fixture):
     assert_refused(matrix_fixture, "REVIEW_GENERATION_MISMATCH", document=document)
 
 
+def test_review_status_changed_after_matrix_creation_is_refused(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    task_id = ROOT_TASK_IDS[0]
+    payload = {
+        "artifact_kind": "FEATURE_REVIEW",
+        "task_id": task_id,
+        "candidate_sha": document["candidates"][0]["candidate_sha"],
+        "tree_sha": document["candidates"][0]["tree_sha"],
+        "candidate_generation": document["candidates"][0]["candidate_generation"],
+        "status": "FAIL",
+    }
+    new_ref, _ = evidence(matrix_fixture["repo"], f"evidence/{task_id}/feature-review-status-v2.json", payload, "changed review status")
+    document["candidates"][0]["feature_review"]["ref"] = new_ref
+    document["candidates"][0]["feature_review"]["sha256"] = new_ref["sha256"]
+
+    assert_refused(matrix_fixture, "REVIEW_EVIDENCE_MISMATCH", document=document)
+
+
 def test_problem_evidence_changed_after_matrix_creation_is_refused(matrix_fixture):
     document = _copy_document(matrix_fixture)
     task_id = ROOT_TASK_IDS[0]
@@ -429,6 +463,160 @@ def test_contract_delta_evidence_changed_after_matrix_creation_is_refused(matrix
     new_ref, _ = evidence(matrix_fixture["repo"], f"evidence/{task_id}/delta-v2.json", payload, "changed delta")
     document["candidates"][0]["deltas"][0] = {"delta_id": "different-delta", "ref": new_ref, "sha256": new_ref["sha256"]}
     assert_refused(matrix_fixture, "DELTA_EVIDENCE_MISMATCH", document=document)
+
+
+def test_same_identity_problem_state_substitution_is_refused_by_receipt_binding(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    task_id = ROOT_TASK_IDS[0]
+    candidate = document["candidates"][0]
+    original_problem = candidate["problems"][0]
+    problem_id = original_problem["problem_id"]
+    generation = candidate["candidate_generation"]
+
+    mutated_payload = {
+        "problem_id": problem_id,
+        "task_id": task_id,
+        "candidate_generation": generation,
+        "summary": "tampered problem state with identical identity fields",
+        "status": "MUTATED_STATE",
+        "classification": "ADVERSARIAL_SUBSTITUTION",
+        "closure_status": "TAMPERED",
+    }
+    substituted_ref, _ = evidence(
+        matrix_fixture["repo"],
+        f"evidence/{task_id}/problem-substituted.json",
+        mutated_payload,
+        "substituted problem with same identity but changed state",
+    )
+    candidate["problems"][0] = {
+        "problem_id": problem_id,
+        "ref": substituted_ref,
+        "sha256": substituted_ref["sha256"],
+    }
+    assert_refused(matrix_fixture, "PROBLEM_EVIDENCE_MISMATCH", document=document)
+
+
+def test_same_identity_contract_delta_state_substitution_is_refused_by_receipt_binding(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    task_id = ROOT_TASK_IDS[0]
+    candidate = document["candidates"][0]
+    original_delta = candidate["deltas"][0]
+    delta_id = original_delta["delta_id"]
+    generation = candidate["candidate_generation"]
+
+    mutated_payload = {
+        "delta_id": delta_id,
+        "task_id": task_id,
+        "candidate_generation": generation,
+        "contract_id": "contract-shared-tampered",
+        "summary": "tampered contract delta with identical identity fields",
+        "status": "MUTATED_DELTA_STATUS",
+        "disposition": "CONFIRMED_OUT_OF_SCOPE",
+    }
+    substituted_ref, _ = evidence(
+        matrix_fixture["repo"],
+        f"evidence/{task_id}/delta-substituted.json",
+        mutated_payload,
+        "substituted delta with same identity but changed state",
+    )
+    candidate["deltas"][0] = {
+        "delta_id": delta_id,
+        "ref": substituted_ref,
+        "sha256": substituted_ref["sha256"],
+    }
+    assert_refused(matrix_fixture, "DELTA_EVIDENCE_MISMATCH", document=document)
+
+
+def test_receipt_missing_problem_evidence_collection_is_refused_when_problems_present(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    task_id = ROOT_TASK_IDS[0]
+    candidate = document["candidates"][0]
+
+    # Receipt only carries problem_ids but omits immutable evidence collections
+    receipt = {
+        "artifact_kind": "TERMINAL_RECEIPT",
+        "task_id": task_id,
+        "candidate_sha": candidate["candidate_sha"],
+        "tree_sha": candidate["tree_sha"],
+        "candidate_generation": candidate["candidate_generation"],
+        "base_sha": candidate["base_sha"],
+        "compared_integration_head_sha": candidate["compared_integration_head_sha"],
+        "changed_paths": candidate["changed_paths"],
+        "consumed_contracts": candidate["consumed_contracts"],
+        "produced_contracts": candidate["produced_contracts"],
+        "problem_ids": [item["problem_id"] for item in candidate["problems"]],
+        "delta_ids": [item["delta_id"] for item in candidate["deltas"]],
+        "deltas": list(candidate["deltas"]),
+    }
+    receipt_ref, _ = evidence(
+        matrix_fixture["repo"],
+        f"evidence/{task_id}/no-problem-evidence/terminal-receipt.json",
+        receipt,
+        "receipt missing problem evidence",
+    )
+    candidate["evidence_refs"] = [receipt_ref]
+    assert_refused(matrix_fixture, "PROBLEM_EVIDENCE_MISMATCH", document=document)
+
+
+def test_receipt_missing_delta_evidence_collection_is_refused_when_deltas_present(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    task_id = ROOT_TASK_IDS[0]
+    candidate = document["candidates"][0]
+
+    # Receipt only carries delta_ids but omits immutable evidence collections
+    receipt = {
+        "artifact_kind": "TERMINAL_RECEIPT",
+        "task_id": task_id,
+        "candidate_sha": candidate["candidate_sha"],
+        "tree_sha": candidate["tree_sha"],
+        "candidate_generation": candidate["candidate_generation"],
+        "base_sha": candidate["base_sha"],
+        "compared_integration_head_sha": candidate["compared_integration_head_sha"],
+        "changed_paths": candidate["changed_paths"],
+        "consumed_contracts": candidate["consumed_contracts"],
+        "produced_contracts": candidate["produced_contracts"],
+        "problem_ids": [item["problem_id"] for item in candidate["problems"]],
+        "delta_ids": [item["delta_id"] for item in candidate["deltas"]],
+        "problems": list(candidate["problems"]),
+    }
+    receipt_ref, _ = evidence(
+        matrix_fixture["repo"],
+        f"evidence/{task_id}/no-delta-evidence/terminal-receipt.json",
+        receipt,
+        "receipt missing delta evidence",
+    )
+    candidate["evidence_refs"] = [receipt_ref]
+    assert_refused(matrix_fixture, "DELTA_EVIDENCE_MISMATCH", document=document)
+
+
+def test_receipt_problem_entry_without_ref_or_sha_is_refused(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    task_id = ROOT_TASK_IDS[0]
+    candidate = document["candidates"][0]
+
+    # Receipt contains problem entry without ref or sha256 (cannot anchor bytes)
+    receipt = {
+        "artifact_kind": "TERMINAL_RECEIPT",
+        "task_id": task_id,
+        "candidate_sha": candidate["candidate_sha"],
+        "tree_sha": candidate["tree_sha"],
+        "candidate_generation": candidate["candidate_generation"],
+        "base_sha": candidate["base_sha"],
+        "compared_integration_head_sha": candidate["compared_integration_head_sha"],
+        "changed_paths": candidate["changed_paths"],
+        "consumed_contracts": candidate["consumed_contracts"],
+        "produced_contracts": candidate["produced_contracts"],
+        "problems": [{"problem_id": candidate["problems"][0]["problem_id"]}],
+        "deltas": list(candidate["deltas"]),
+    }
+    receipt_ref, _ = evidence(
+        matrix_fixture["repo"],
+        f"evidence/{task_id}/unanchored-problem/terminal-receipt.json",
+        receipt,
+        "receipt unanchored problem entry",
+    )
+    candidate["evidence_refs"] = [receipt_ref]
+    assert_refused(matrix_fixture, "PROBLEM_EVIDENCE_MISMATCH", document=document)
 
 
 def test_contract_fingerprint_must_match_receipt_evidence(matrix_fixture):

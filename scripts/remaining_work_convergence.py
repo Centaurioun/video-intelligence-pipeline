@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -192,6 +192,54 @@ def _binding_json(
         _refuse("EVIDENCE_INVALID", str(exc))
 
 
+def _verify_receipt_evidence_collection(
+    task_id: str,
+    candidate_items: Sequence[Mapping[str, object]],
+    receipt: Mapping[str, object],
+    keys: tuple[str, ...],
+    id_field: str,
+    ids_key: str,
+    code: str,
+    label: str,
+) -> None:
+    receipt_ids = receipt.get(ids_key)
+    candidate_ids = [item[id_field] for item in candidate_items]
+    if receipt_ids is not None:
+        _check_equal(receipt_ids, candidate_ids, code, f"{task_id} {label} IDs")
+
+    receipt_items = None
+    for key in keys:
+        if key in receipt:
+            receipt_items = receipt[key]
+            break
+
+    if not candidate_items:
+        if receipt_items is not None:
+            _check_equal(receipt_items, [], code, f"{task_id} {label} evidence")
+        return
+
+    if not isinstance(receipt_items, Sequence) or isinstance(receipt_items, (str, bytes, bytearray)):
+        _refuse(code, f"{task_id} receipt must bind {label} immutable evidence references/digests")
+
+    if len(receipt_items) != len(candidate_items):
+        _refuse(code, f"{task_id} receipt {label} count does not match candidate {label} count")
+
+    for cand_item, rec_item in zip(candidate_items, receipt_items):
+        if not isinstance(rec_item, Mapping):
+            _refuse(code, f"{task_id} receipt {label} entry must be an object")
+        _check_equal(rec_item.get(id_field), cand_item[id_field], code, f"{task_id} {label} identity")
+
+        rec_sha = rec_item.get("sha256")
+        rec_ref = rec_item.get("ref")
+        if rec_sha is None and rec_ref is None:
+            _refuse(code, f"{task_id} receipt {label} entry must bind an immutable ref or sha256")
+
+        if rec_sha is not None:
+            _check_equal(rec_sha, cand_item["sha256"], code, f"{task_id} {label} digest binding")
+        if rec_ref is not None:
+            _check_equal(rec_ref, cand_item["ref"], code, f"{task_id} {label} reference binding")
+
+
 def _verify_candidate_bindings(
     repo_root: Path,
     candidate: Mapping[str, object],
@@ -220,17 +268,25 @@ def _verify_candidate_bindings(
     _check_equal(receipt.get("changed_paths"), candidate["changed_paths"], "CANDIDATE_EVIDENCE_MISMATCH", f"{task_id} changed_paths")
     _check_equal(receipt.get("consumed_contracts"), candidate["consumed_contracts"], "CONTRACT_FINGERPRINT_MISMATCH", f"{task_id} consumed contract fingerprints")
     _check_equal(receipt.get("produced_contracts"), candidate["produced_contracts"], "CONTRACT_FINGERPRINT_MISMATCH", f"{task_id} produced contract fingerprints")
-    _check_equal(
-        receipt.get("problem_ids"),
-        [item["problem_id"] for item in candidate["problems"]],  # type: ignore[index]
-        "PROBLEM_EVIDENCE_MISMATCH",
-        f"{task_id} Problem IDs",
+    _verify_receipt_evidence_collection(
+        task_id=task_id,
+        candidate_items=candidate["problems"],  # type: ignore[arg-type]
+        receipt=receipt,
+        keys=("problems", "PROBLEMS"),
+        id_field="problem_id",
+        ids_key="problem_ids",
+        code="PROBLEM_EVIDENCE_MISMATCH",
+        label="Problem",
     )
-    _check_equal(
-        receipt.get("delta_ids"),
-        [item["delta_id"] for item in candidate["deltas"]],  # type: ignore[index]
-        "DELTA_EVIDENCE_MISMATCH",
-        f"{task_id} contract-delta IDs",
+    _verify_receipt_evidence_collection(
+        task_id=task_id,
+        candidate_items=candidate["deltas"],  # type: ignore[arg-type]
+        receipt=receipt,
+        keys=("deltas", "contract_deltas", "CONTRACT_DELTAS"),
+        id_field="delta_id",
+        ids_key="delta_ids",
+        code="DELTA_EVIDENCE_MISMATCH",
+        label="contract delta",
     )
 
     feature_review = candidate["feature_review"]

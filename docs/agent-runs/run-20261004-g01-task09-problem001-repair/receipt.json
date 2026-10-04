@@ -1,0 +1,38 @@
+{
+  "schema_version": "g01-task09-problem001-repair-receipt.v1",
+  "task": "G01-TASK09-PROBLEM-001-EVIDENCE-BINDING-BOUNDED-REPAIR",
+  "status": "BOUNDED_REPAIR_GREEN",
+  "base_head": "cd3f5febff3bfaf2cb0aefe58bd13aa77710c3d9",
+  "base_tree": "247f0291895955aa2d54d8409dc7b47be09303f1",
+  "root_cause": "scripts/remaining_work_convergence.py::_verify_candidate_bindings only verified that receipt problem_ids/delta_ids matched candidate IDs, while candidate problem/delta evidence blobs were verified only for digest self-consistency and matching ID/task_id/generation. A substituted blob with identical identity fields and modified payload/summary was accepted when updated in the matrix reference.",
+  "authority_chain_used": "Candidate terminal receipt (immutable evidence_ref in candidate) as authorized evidence witness. Receipt must bind problem/delta entries with sha256 and/or ref matching the candidate evidence entries.",
+  "red_problem_substitution": "CONFIRMED_RED; test_same_identity_problem_state_substitution_is_refused_by_receipt_binding failed before fix (ConvergenceMatrixError not raised on substituted problem blob)",
+  "red_delta_substitution": "CONFIRMED_RED; test_same_identity_contract_delta_state_substitution_is_refused_by_receipt_binding failed before fix (ConvergenceMatrixError not raised on substituted contract delta blob)",
+  "repair": "Implemented _verify_receipt_evidence_collection in scripts/remaining_work_convergence.py. Enforced receipt problems and deltas/contract_deltas collections matching candidate items by count, identity, sha256, and ref. Updated matrix fixture and test_remaining_work_convergence_consumer.py generation-002 test to include bound collections.",
+  "changed_paths": [
+    "docs/agent-runs/run-20261004-g01-task09-problem001-repair/receipt.json",
+    "docs/agent-runs/run-20261004-g01-task09-problem001-repair/review.md",
+    "scripts/remaining_work_convergence.py",
+    "tests/scripts/test_remaining_work_convergence.py",
+    "tests/scripts/test_remaining_work_convergence_consumer.py"
+  ],
+  "task8_paths_touched": [],
+  "real_g01_matrix_generated": false,
+  "focused_tests": "PASS (5 targeted regression tests in tests/scripts/test_remaining_work_convergence.py)",
+  "full_convergence_tests": "PASS (168 passed in 214.48s)",
+  "real_jsonschema_validation": "CONFIRMED_ACTIVE; executed via PYTHONPATH=/private/tmp/vip-ledger-task01-jsonschema-venv/lib/python3.14/site-packages",
+  "atlas_regression": "PASS (50 passed in 5.10s, CLI status=PASS)",
+  "code_review": {
+    "status": "PASS_NO_REMAINING_FINDINGS",
+    "review_memo": "docs/agent-runs/run-20261004-g01-task09-problem001-repair/review.md"
+  },
+  "contract_deltas": [],
+  "problems": [
+    "G01-TASK09-PROBLEM-001 (RESOLVED_BOUNDED_REPAIR)"
+  ],
+  "remaining_task9_work": [
+    "Wait for exact Task8 candidate.",
+    "Integrate Task8 and finalize Task9 (parallel adversarial coverage & G02 preflight-specific verification)."
+  ],
+  "next_action": "wait for exact Task8 candidate, then Task9 finalization"
+}
