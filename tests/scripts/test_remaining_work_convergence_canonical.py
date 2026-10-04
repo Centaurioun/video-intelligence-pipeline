@@ -48,6 +48,14 @@ def test_canonical_json_bytes_matches_known_byte_vector():
     assert canonical_json_bytes({"b": 2, "a": 1}) == b'{"a":1,"b":2}'
 
 
+def test_canonical_json_bytes_preserves_semantically_ordered_arrays():
+    ordered = {"root_task_ids": ["H3-A07", "H3-B05"]}
+    reversed_order = {"root_task_ids": ["H3-B05", "H3-A07"]}
+
+    assert canonical_json_bytes(ordered) == b'{"root_task_ids":["H3-A07","H3-B05"]}'
+    assert canonical_json_bytes(ordered) != canonical_json_bytes(reversed_order)
+
+
 def test_compute_matrix_digest_removes_only_the_top_level_digest_without_mutation():
     document = {"matrix_digest": "old", "nested": {"matrix_digest": "keep"}, "version": 1}
     original = {"matrix_digest": "old", "nested": {"matrix_digest": "keep"}, "version": 1}

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from test_remaining_work_convergence import matrix_fixture as source_matrix_fixture
+from test_remaining_work_convergence import evidence, matrix_fixture as source_matrix_fixture
 from test_remaining_work_convergence import seal
 
 
@@ -183,6 +183,87 @@ def test_newer_candidate_generation_with_same_task_id_fails(matrix_fixture, monk
     binding = requested_binding(matrix_fixture["document"])
     binding[ROOT_TASK_IDS[0]]["candidate_generation"] = "generation-H3-A07-002"
     assert_rejected_without_mutation(matrix_fixture, monkeypatch, requested=binding)
+
+
+def test_valid_matrix_for_another_generation_is_rejected_against_requested_generation(matrix_fixture, monkeypatch):
+    from scripts.remaining_work_convergence import ConvergenceMatrixError
+    from scripts.remaining_work_convergence_pairs import verify_complete_matrix
+    from scripts import remaining_work_convergence_consumer as consumer
+
+    original = matrix_fixture["document"]
+    document = copy.deepcopy(original)
+    candidate = document["candidates"][0]
+    generation = "generation-H3-A07-002"
+
+    def read_json(ref):
+        blob = ref["locator"]["object_id"]
+        data = subprocess.run(
+            ["git", "-C", str(matrix_fixture["repo"]), "cat-file", "blob", blob],
+            check=True,
+            capture_output=True,
+        ).stdout
+        return json.loads(data.decode("utf-8"))
+
+    receipt = read_json(candidate["evidence_refs"][0])
+    receipt["candidate_generation"] = generation
+    receipt_ref, _ = evidence(
+        matrix_fixture["repo"],
+        "evidence/H3-A07/generation-002/terminal-receipt.json",
+        receipt,
+        "alternate candidate generation receipt",
+    )
+    candidate["evidence_refs"] = [receipt_ref]
+
+    review = read_json(candidate["feature_review"]["ref"])
+    review["candidate_generation"] = generation
+    review_ref, _ = evidence(
+        matrix_fixture["repo"],
+        "evidence/H3-A07/feature-review-generation-002.json",
+        review,
+        "alternate candidate generation review",
+    )
+    candidate["candidate_generation"] = generation
+    candidate["feature_review"]["ref"] = review_ref
+    candidate["feature_review"]["sha256"] = review_ref["sha256"]
+
+    stale_base = read_json(candidate["stale_base"]["evidence_ref"])
+    stale_base["candidate_generation"] = generation
+    stale_ref, _ = evidence(
+        matrix_fixture["repo"],
+        "evidence/H3-A07/generation-002/stale-base.json",
+        stale_base,
+        "alternate candidate generation stale-base evidence",
+    )
+    candidate["stale_base"]["evidence_ref"] = stale_ref
+
+    for collection, identifier, filename in (
+        ("problems", "problem_id", "problem.json"),
+        ("deltas", "delta_id", "delta.json"),
+    ):
+        item = candidate[collection][0]
+        artifact = read_json(item["ref"])
+        artifact["candidate_generation"] = generation
+        updated_ref, _ = evidence(
+            matrix_fixture["repo"],
+            f"evidence/H3-A07/generation-002/{filename}",
+            artifact,
+            f"alternate candidate generation {identifier}",
+        )
+        item["ref"] = updated_ref
+        item["sha256"] = updated_ref["sha256"]
+
+    raw = seal(document)
+    verify_complete_matrix(document, raw, matrix_fixture["repo"])
+    matrix_fixture["path"].write_bytes(raw)
+
+    binding = requested_binding(document)
+    binding[ROOT_TASK_IDS[0]]["candidate_generation"] = original["candidates"][0]["candidate_generation"]
+    calls = []
+    monkeypatch.setattr(consumer, "_apply_integration", lambda *args, **kwargs: calls.append(args), raising=False)
+    with pytest.raises(ConvergenceMatrixError) as caught:
+        consumer.validate_g02_candidate_binding(matrix_fixture["path"], binding, matrix_fixture["repo"])
+    assert caught.value.code == "CANDIDATE_GENERATION_MISMATCH"
+    assert calls == []
 
 
 def test_changed_candidate_git_object_fails_even_when_tree_is_equivalent(matrix_fixture, monkeypatch):

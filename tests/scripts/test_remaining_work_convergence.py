@@ -329,6 +329,15 @@ def test_branch_only_candidate_identity_is_refused_by_git_object_resolution(matr
     assert_refused(matrix_fixture, "CANDIDATE_IDENTITY_INVALID", document=document)
 
 
+def test_named_mutable_branch_ref_is_not_an_immutable_candidate_identity(matrix_fixture):
+    from scripts.remaining_work_convergence_git import GitEvidenceError, require_commit
+
+    git(matrix_fixture["repo"], "branch", "task09-mutable-ref", matrix_fixture["document"]["candidates"][0]["candidate_sha"])
+
+    with pytest.raises(GitEvidenceError, match="full 40- or 64-character lowercase Git object ID"):
+        require_commit(matrix_fixture["repo"], "refs/heads/task09-mutable-ref", "candidate_sha")
+
+
 def test_forged_candidate_commit_is_refused(matrix_fixture):
     document = _copy_document(matrix_fixture)
     document["candidates"][0]["candidate_sha"] = "f" * 40
@@ -411,6 +420,24 @@ def test_review_changed_after_matrix_creation_is_refused(matrix_fixture):
     new_ref, _ = evidence(matrix_fixture["repo"], f"evidence/{task_id}/feature-review-v2.json", payload, "changed review")
     document["candidates"][0]["feature_review"] = {"status": "PASS", "ref": new_ref, "sha256": new_ref["sha256"]}
     assert_refused(matrix_fixture, "REVIEW_GENERATION_MISMATCH", document=document)
+
+
+def test_review_status_changed_after_matrix_creation_is_refused(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    task_id = ROOT_TASK_IDS[0]
+    payload = {
+        "artifact_kind": "FEATURE_REVIEW",
+        "task_id": task_id,
+        "candidate_sha": document["candidates"][0]["candidate_sha"],
+        "tree_sha": document["candidates"][0]["tree_sha"],
+        "candidate_generation": document["candidates"][0]["candidate_generation"],
+        "status": "FAIL",
+    }
+    new_ref, _ = evidence(matrix_fixture["repo"], f"evidence/{task_id}/feature-review-status-v2.json", payload, "changed review status")
+    document["candidates"][0]["feature_review"]["ref"] = new_ref
+    document["candidates"][0]["feature_review"]["sha256"] = new_ref["sha256"]
+
+    assert_refused(matrix_fixture, "REVIEW_EVIDENCE_MISMATCH", document=document)
 
 
 def test_problem_evidence_changed_after_matrix_creation_is_refused(matrix_fixture):
