@@ -83,6 +83,9 @@ def build_matrix_document(
     if len(candidates) != len(ROOT_TASK_IDS) or [row.get("task_id") for row in candidates] != list(ROOT_TASK_IDS):
         _fail("CANDIDATE_ROOT_SET_MISMATCH", "candidate evidence must provide the exact six roots once and in frozen order")
     pairs = _load_records(root, pair_records, "pair_records")
+    expected_pair_count = len(ROOT_TASK_IDS) * (len(ROOT_TASK_IDS) - 1) // 2
+    if len(pairs) != expected_pair_count:
+        _fail("PAIR_VECTOR_MISMATCH", "pair evidence must contain the exact 15-root-pair vector")
     adjudication_rows = _load_records(root, adjudications, "adjudications")
     constraint_rows = _load_records(root, constraints, "constraints")
     if not isinstance(frozen_core_ref, Mapping):

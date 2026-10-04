@@ -38,15 +38,42 @@ def _committed_ref(repo: Path, path: str, value: object) -> dict:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(payload)
     _git(repo, "add", "--", path)
-    _git(repo, "commit", "-q", "-m", f"synthetic evidence {Path(path).name}")
+    staged_diff = subprocess.run(
+        ["git", "-C", str(repo), "diff", "--cached", "--quiet", "--", path],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if staged_diff.returncode == 1:
+        _git(repo, "commit", "-q", "-m", f"synthetic evidence {Path(path).name}")
+    else:
+        assert staged_diff.returncode == 0, staged_diff.stderr
+        assert _git(repo, "cat-file", "-e", f"HEAD:{path}") == ""
     revision = _git(repo, "rev-parse", "HEAD")
     blob = _git(repo, "rev-parse", f"{revision}:{path}")
+    assert _git(repo, "cat-file", "blob", blob) == payload.decode("utf-8")
     return {
         "locator": {"type": "GIT_BLOB", "object_id": blob, "path": path},
         "source_identity": f"synthetic:{path}",
         "source_revision": revision,
         "sha256": hashlib.sha256(payload).hexdigest(),
     }
+
+
+def test_committed_ref_reuses_unchanged_committed_blob(matrix_fixture):
+    repo = matrix_fixture["repo"]
+    path = "writer-input/repeated.json"
+    value = {"synthetic": "evidence"}
+
+    first = _committed_ref(repo, path, value)
+    committed = _git(repo, "rev-parse", "HEAD")
+    second = _committed_ref(repo, path, value)
+
+    assert first == second
+    assert first["source_revision"] == committed
+    assert _git(repo, "rev-parse", "HEAD") == committed
+    assert _git(repo, "cat-file", "blob", second["locator"]["object_id"]) == '{"synthetic":"evidence"}'
 
 
 def _inputs(matrix_fixture, *, candidates=None, pairs=None, adjudications=None, constraints=None):
