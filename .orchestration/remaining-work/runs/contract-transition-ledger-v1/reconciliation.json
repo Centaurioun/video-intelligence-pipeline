@@ -72,5 +72,128 @@
     "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_remaining_work_contracts.py",
     "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_verify_remaining_work_atlas.py",
     "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_preflight_remaining_work_launch.py"
-  ]
+  ],
+  "task15_final_verification": {
+    "task": "PERSISTENT-INDEXER-LEDGER-V1-TASK15-FINAL-VERIFICATION",
+    "result": "NEEDS_WORK",
+    "completion_status": "TASK15_FINAL_VERIFICATION_INCOMPLETE",
+    "candidate_sha": "9a325bc8bee2ff164eb10583dc31e05ddcc73056",
+    "candidate_tree": "3431b8d8cc0dc1e5d294484e4040281dec02b45e",
+    "verification_worktree": "task15-ledger-verification; candidate checkout clean and detached during verification",
+    "focused_tests": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/vip-ledger-task01-jsonschema-venv/lib/python3.14/site-packages /Users/yusuf/.venvs/video-intelligence-pipeline-gate1-pytest833/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py",
+      "result": "PASS: 75 passed in 56.76s"
+    },
+    "atlas_tests": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/vip-ledger-task01-jsonschema-venv/lib/python3.14/site-packages /Users/yusuf/.venvs/video-intelligence-pipeline-gate1-pytest833/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "PASS: 65 passed in 14.78s"
+    },
+    "preflight_tests": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/vip-ledger-task01-jsonschema-venv/lib/python3.14/site-packages /Users/yusuf/.venvs/video-intelligence-pipeline-gate1-pytest833/bin/python -m pytest -q tests/scripts/test_preflight_remaining_work_launch.py",
+      "result": "PASS: 58 passed in 34.63s"
+    },
+    "historical_batch001": {
+      "command": "python3 scripts/verify-remaining-work-atlas.py --launch-pack .orchestration/remaining-work/launch-packs/batch-001/manifest.json --historical-launch-pack --require-prompt-metadata",
+      "result": "PASS: ATLAS-VERIFY status=PASS; rerun with supplied existing interpreter and PYTHONPATH after the literal command lacked gate0/jsonschema imports"
+    },
+    "historical_batch002": {
+      "command": "python3 scripts/verify-remaining-work-atlas.py --launch-pack .orchestration/remaining-work/launch-packs/batch-002/manifest.json --historical-launch-pack --require-prompt-metadata",
+      "result": "PASS: ATLAS-VERIFY status=PASS; historical launch evidence unchanged"
+    },
+    "current_batch006": {
+      "command": "python3 scripts/verify-remaining-work-atlas.py --launch-pack .orchestration/remaining-work/launch-packs/batch-006/manifest.json --require-prompt-metadata",
+      "result": "FAIL_CLOSED (exit 2); H3-B04 lane/state mismatch (VERIFY/VERIFIED); H3-A03, H3-C02, H3-B05 not READY and overlay_ref mismatches; H3-E02 materialized_base_metadata_missing",
+      "rerun_environment": "Supplied existing pytest interpreter and jsonschema site-packages with PYTHONPATH=src:scripts:."
+    },
+    "packet_preflights": [
+      {
+        "task_id": "H3-B04",
+        "overlay": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+        "result": "FAIL_CLOSED exit 2: task_not_launchable:VERIFIED"
+      },
+      {
+        "task_id": "H3-A03",
+        "overlay": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+        "result": "FAIL_CLOSED exit 2: overlay_ref_mismatch"
+      },
+      {
+        "task_id": "H3-C02",
+        "overlay": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+        "result": "FAIL_CLOSED exit 2: overlay_ref_mismatch"
+      },
+      {
+        "task_id": "H3-B05",
+        "overlay": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+        "result": "FAIL_CLOSED exit 2: overlay_ref_mismatch"
+      },
+      {
+        "task_id": "H3-E02",
+        "overlay": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+        "result": "FAIL_CLOSED exit 2: materialized_base_manifest_binding_mismatch; recommended state STALE_IN_FLIGHT"
+      }
+    ],
+    "compileall": {
+      "command": "PYTHONPATH=src:scripts:. python3 -m compileall -q scripts tests/scripts",
+      "result": "PASS exit 0"
+    },
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "result": "FAIL with exactly two repository-wide findings; verifier internal high-confidence secret subcheck PASS",
+      "environment_findings": [
+        "local branch is not main (verification used an isolated candidate worktree)",
+        "reference-pack source/map integrity status INPUT_NOT_AVAILABLE; not verified as match"
+      ],
+      "product_defect": false
+    },
+    "secret_audit": {
+      "scope": "high-confidence tracked-file secret patterns from scripts/verify-workspace.sh, against candidate Git index",
+      "result": "PASS: no matches (git grep exit 1 means no matching tracked files)"
+    },
+    "diff_check": "PASS: git diff --check exit 0 before receipt update",
+    "final_code_review": {
+      "disposition": "NEEDS_WORK",
+      "reviewed_sha": "9a325bc8bee2ff164eb10583dc31e05ddcc73056",
+      "reviewed_tree": "3431b8d8cc0dc1e5d294484e4040281dec02b45e",
+      "reviewer_model": "gpt-6-luna",
+      "reviewer_reasoning": "medium",
+      "effective_runtime_values": "NOT_OBSERVABLE",
+      "finding": "Boolean ordinal accepted by runtime ledger validator: scripts/remaining_work_contracts.py:424-430 compares ordinals to integer sequence and bool is an int; reviewer recomputed canonical digest after ordinal=true and validate_transition_ledger returned no errors. Schema requires integer at schemas/orchestration/remaining-work-contract-transition-ledger.schema.json:238-242 and JSON Schema rejects boolean. Suggestion-level; no V1/V2/V3 blob-chain alteration.",
+      "non_findings": [
+        "V1 genesis and B01/B02 commit/tree/blob bindings",
+        "ordered predecessor/dependency checks and registry tip",
+        "C03 remains DIRTY with V3 consumption and no candidate generation",
+        "Task12 authority cleanup preserved",
+        "Task13 exact C03 fingerprint reconciliation",
+        "Task14 adversarial coverage for re-digested forgeries, coordinated rewrites, historical controls, and registry-tip mismatch"
+      ],
+      "review_worktree": "/Users/yusuf/.codex/worktrees/task15-ledger-review/video-intelligence-pipeline",
+      "files_edited": []
+    },
+    "ledger_immutability": {
+      "result": "PASS",
+      "sha256": "93c8742f25feb93df391ca2620f5168cb330334245d9179f4f061ce75dc8f463",
+      "matches_task14_and_task12_receipts": true
+    },
+    "registry_tip": {
+      "contract_id": "persistent_index_indexer",
+      "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "source": "experiments/persistent_local_index/indexer.py@f7f415648e4e7521502efe8da7fd0f352d8fc7bc"
+    },
+    "c03_binding": {
+      "result": "V3 fingerprint bound in H3-C03 v1.0.1 core; node remains DIRTY_BY_CONTRACT_DELTA; candidate_generation null",
+      "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40"
+    },
+    "problems": [
+      {
+        "id": "TASK15-REVIEW-BOOLEAN-ORDINAL",
+        "severity": "suggestion-level",
+        "status": "OPEN_UNDER_NO_IMPLEMENTATION_AUTHORITY",
+        "summary": "Runtime validator accepts JSON boolean true as ledger ordinal 1 although schema rejects booleans; no implementation edits authorized in Task15."
+      }
+    ],
+    "current_batch_findings": "Recorded separately from implementation defects; no Atlas/registry/prompt/ledger changes made and no packets dispatched.",
+    "durable_handoff": "This reconciliation object records all Task15 commands and dispositions against the exact frozen candidate; current-batch fail-closed results and reviewer finding remain open.",
+    "push_status": "PENDING_FINAL_RECEIPT_COMMIT_AND_FAST_FORWARD_CHECK",
+    "next_action": "ledger implementation complete"
+  }
 }
