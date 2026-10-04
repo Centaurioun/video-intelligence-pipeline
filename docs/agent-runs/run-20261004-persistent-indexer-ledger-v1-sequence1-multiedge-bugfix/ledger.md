@@ -1,7 +1,7 @@
 # Persistent Indexer Ledger v1 Sequence/Edge Coupling Bugfix
 
 TASK: `TASK: PERSISTENT-INDEXER-LEDGER-V1-SEQUENCE1-MULTIEDGE-CONTRACT-BUGFIX`
-STATUS: `IMPLEMENTED; INDEPENDENT_REVIEW_ACCEPTED; PUSH_PENDING`
+STATUS: `IMPLEMENTED; INDEPENDENT_REVIEW_ACCEPTED; NON_FORCE_PUSHED`
 BASE_HEAD: `afdced28b96844150d19bfb832f73f98ef09f0c0`
 IMPLEMENTATION_HEAD: `0f09d20f015e31b3a2933bb978b4bb7671a5a9e2`
 
@@ -78,6 +78,16 @@ packages were available from cache.
   findings: local branch is not `main`, and reference-pack source/map integrity
   is `INPUT_NOT_AVAILABLE`. The verifier's tracked-secret scan passed.
 - Staged high-confidence secret scan: no tracked-file matches.
-- Final tree/head, contract delta, and non-force push status: pending.
+- Contract delta: sequence 1 still requires a null prior snapshot and accepts
+  its approved one- or two-edge prefix; later snapshots require an exact prior
+  commit/digest and preserve the prior edge prefix without inferring edge count
+  from sequence. All approved B01/B02 evidence checks and the two-edge maximum
+  remain. No other contract changed.
+- Execution branch `codex/persistent-indexer-ledger-seq1-multiedge-20261004`
+  was pushed non-force. Post-push fetch confirmed local execution HEAD equals
+  its origin tracking HEAD at `92d940f4e729807fa450686cfe31af359235af38`;
+  canonical `main` equals `origin/main` at
+  `0f5b2c22965870578a4f57bd5fdcf84569c07a89`. The final response records the
+  final closeout commit and tree after this receipt update.
 - Next authorized action after this prerequisite repair: rerun Task 11
   separately.
