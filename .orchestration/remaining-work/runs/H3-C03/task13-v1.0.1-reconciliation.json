@@ -1,0 +1,92 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-V1-TASK13-C03-ATLAS-CONSUMED-CONTRACT-RECONCILIATION",
+  "status": "TASK13_C03_V101_PREPARED_DIRTY",
+  "base_head": "319b6a94dfcd42db2dd8b88a8c2d883aa34b7727",
+  "base_tree": "7ea8f642bc9aebefd2d10fc7e418980633129d04",
+  "task12_cleanup_predecessor": "49276fec3cbbec238c3b1dc3ca38ccb32cccb0ae",
+  "atlas_reconciliation_commit": "cafd5f67e79f4392784dbe3751e13459dbffab9a",
+  "atlas_reconciliation_tree": "f3169372fc43eb0dc2a7ab3f216f8c743cdbbe20",
+  "atlas_delta": {
+    "node": "H3-C03",
+    "field": "consumed_contracts[id=persistent_index_indexer].fingerprint",
+    "old": "b61db24259cf53f76b687ea572c24bee0037295b",
+    "new": "8400a3fb52945a539995b041f72f1c1370f64d40",
+    "semantic_delta_only": true,
+    "verifier_modified": false
+  },
+  "c03_state": "DIRTY_BY_CONTRACT_DELTA",
+  "candidate_generation": null,
+  "core_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+  "core_sha256": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+  "immutability": {
+    "v1_0_0_core_json_sha256": "59924210bcd5ab2c5931d5a8fa11fb4893119e2bbf032376f975215d9a451daf",
+    "v1_0_0_core_md_sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+    "v1_0_1_core_json_sha256": "ed056478c18ba7f53d30b2ebd2b22128a8b53868bee864aed2043dc4dab15bb4",
+    "v1_0_1_core_md_sha256": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+    "old_core_immutable_from_blocked_candidate": true,
+    "prepared_core_immutable_from_blocked_candidate": true,
+    "prompt_index_immutable": true
+  },
+  "task11_ledger_immutable": {
+    "path": ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+    "git_blob": "690077202446e48170b4bd6a92c296bd2e15952a",
+    "pass": true
+  },
+  "task12_registry_immutable": {
+    "path": ".orchestration/remaining-work/atlas/contract-registry.json",
+    "git_blob": "fed3cc1068d223999cca34ce2bc161675930ccb5",
+    "pass": true
+  },
+  "historical_b01_b02_immutable": true,
+  "preserved_byte_count_checked": 13,
+  "tdd": {
+    "red": "ATLAS-VERIFY error=prompt consumed_contracts mismatch for H3-C03",
+    "green": "ATLAS-VERIFY status=PASS"
+  },
+  "tests": {
+    "focused": "8 passed, 56 deselected",
+    "test_verify_remaining_work_atlas": "64 passed",
+    "test_remaining_work_contracts": "59 passed",
+    "test_preflight_remaining_work_launch": "57 passed",
+    "compileall": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "workspace_verifier": {
+    "exit_code": 1,
+    "expected_context_failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+    ],
+    "secret_scan": "PASS: high-confidence secret scan has no tracked-file matches"
+  },
+  "problems": {
+    "T13-001": {
+      "status": "CLOSED",
+      "resolution": "Atlas H3-C03 consumed-contract snapshot reconciled to the immutable V3 core fingerprint."
+    },
+    "T13-002": {
+      "status": "NOT_OPENED",
+      "reason": "The specified existing pytest and jsonschema environments were usable; no dependency installation was needed."
+    }
+  },
+  "code_review": {
+    "status": "PASS",
+    "lane_id": "review-001",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "reviewed_candidate_head": "cafd5f67e79f4392784dbe3751e13459dbffab9a",
+    "reviewed_candidate_tree": "f3169372fc43eb0dc2a7ab3f216f8c743cdbbe20",
+    "reviewer_conclusion": "Exact one-line H3-C03 fingerprint delta; verifier and protected core/history files unchanged; state and metadata bindings preserved.",
+    "verification_output_recorded_in_this_receipt_after_review": true
+  },
+  "scope": {
+    "changed_source_paths": [
+      ".orchestration/remaining-work/atlas/atlas.json"
+    ],
+    "receipt_path": ".orchestration/remaining-work/runs/H3-C03/task13-v1.0.1-reconciliation.json",
+    "readiness_reconciliation": false,
+    "dispatch": false,
+    "candidate_generation_created": false
+  },
+  "push_target": "implementation/persistent-indexer-ledger-v1-task13-c03-v101-reconciled-20261004"
+}
