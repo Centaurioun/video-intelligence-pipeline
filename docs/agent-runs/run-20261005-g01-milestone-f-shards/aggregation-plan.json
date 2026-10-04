@@ -1,0 +1,42 @@
+{
+  "artifact_kind": "G01_MILESTONE_F_AGGREGATION_PLAN_V1",
+  "authority_commit": "e3385f99571590fe72319524775781e3df68c192",
+  "task": "G01-MF-AGGREGATOR-REGRESSION",
+  "classification": "one final regression integration task after exactly four independent shards; not a fifth adversarial shard",
+  "activation": {
+    "requires": [
+      "F1, F2, F3, and F4 report terminal handoffs",
+      "parent verifies each changed-path list against writer-ownership.json",
+      "all accepted shard commits are reconciled to one exact base and unchanged interface fingerprint, or explicitly rebased/reconciled under authority",
+      "all F1-F4 oracle IDs have a concrete test name and expected failure/pass outcome"
+    ],
+    "stale_work": "Any shard whose consumed contract/interface or exact test target changed is STALE_IN_FLIGHT until reconciled; its earlier success is not integrable."
+  },
+  "owned_paths": [
+    "tests/scripts/test_g01_milestone_f_aggregate_regression.py",
+    "tests/fixtures/g01_milestone_f/aggregate_regression/**"
+  ],
+  "must_not_edit": [
+    "tests/scripts/test_g01_milestone_f1_publication_history_races.py",
+    "tests/scripts/test_g01_milestone_f2_candidate_contract_integrity.py",
+    "tests/scripts/test_g01_milestone_f3_six_root_selection_integrity.py",
+    "tests/scripts/test_g01_milestone_f4_convergence_g02_boundary.py",
+    "tests/fixtures/g01_milestone_f/f1_publication_history_races/**",
+    "tests/fixtures/g01_milestone_f/f2_candidate_contract_integrity/**",
+    "tests/fixtures/g01_milestone_f/f3_six_root_selection_integrity/**",
+    "tests/fixtures/g01_milestone_f/f4_convergence_g02_boundary/**",
+    "implementation, schemas, runtime evidence, root handoffs, selection manifests, Atlas or matrix inputs"
+  ],
+  "regression_commands": [
+    "pytest -q tests/scripts/test_g01_milestone_f1_publication_history_races.py tests/scripts/test_g01_milestone_f2_candidate_contract_integrity.py tests/scripts/test_g01_milestone_f3_six_root_selection_integrity.py tests/scripts/test_g01_milestone_f4_convergence_g02_boundary.py tests/scripts/test_g01_milestone_f_aggregate_regression.py",
+    "pytest -q tests/scripts/test_convergence_matrix_schema.py tests/scripts/test_remaining_work_convergence_canonical.py tests/scripts/test_remaining_work_convergence_git.py tests/scripts/test_remaining_work_convergence.py tests/scripts/test_remaining_work_convergence_pairs.py tests/scripts/test_create_remaining_work_convergence.py tests/scripts/test_verify_remaining_work_convergence_cli.py tests/scripts/test_remaining_work_convergence_consumer.py tests/scripts/test_preflight_remaining_work_launch.py"
+  ],
+  "acceptance": [
+    "All shard and aggregator regressions pass together against one exact candidate head.",
+    "Every case ID in shard-oracles.json is linked to an executed test and observed assertion outcome.",
+    "Existing matrix-v1 and Task8/G02 regression modules pass without modifying implementation or runtime evidence.",
+    "Mutation-boundary oracles prove refusal occurs before output creation/change or other mutation.",
+    "The aggregator records exact base/head, changed paths, commands, exit codes, and any unresolved Problem IDs in its future task receipt.",
+    "No overlapping writes or hidden interface changes are accepted; interface change routes to separately authorized repair and invalidates affected shard results."
+  ]
+}

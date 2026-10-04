@@ -1,0 +1,62 @@
+{
+  "artifact_kind": "G01_MILESTONE_F_WRITER_OWNERSHIP_V1",
+  "authority_commit": "e3385f99571590fe72319524775781e3df68c192",
+  "write_policy": "Each future shard writer may create or edit only its listed paths. Read-only access to approved implementation and existing regression modules is permitted. No shared fixture module is writable by shards.",
+  "shards": [
+    {
+      "id": "F1",
+      "future_task": "G01-MF-F1-PUBLICATION-HISTORY-RACE",
+      "read_scope": ["approved Milestone A-E interfaces and implementation", "approved G01 plan", "existing convergence regression modules"],
+      "write_paths": [
+        "tests/scripts/test_g01_milestone_f1_publication_history_races.py",
+        "tests/fixtures/g01_milestone_f/f1_publication_history_races/**"
+      ],
+      "forbidden_writes": ["implementation", "schemas", "shared test helpers", "other shard modules/fixtures", "real evidence", "runtime handoff or selection paths"]
+    },
+    {
+      "id": "F2",
+      "future_task": "G01-MF-F2-CANDIDATE-CONTRACT-INTEGRITY",
+      "read_scope": ["approved Milestone A-E interfaces and implementation", "approved G01 plan", "existing convergence regression modules"],
+      "write_paths": [
+        "tests/scripts/test_g01_milestone_f2_candidate_contract_integrity.py",
+        "tests/fixtures/g01_milestone_f/f2_candidate_contract_integrity/**"
+      ],
+      "forbidden_writes": ["implementation", "schemas", "shared test helpers", "other shard modules/fixtures", "real evidence", "runtime handoff or selection paths"]
+    },
+    {
+      "id": "F3",
+      "future_task": "G01-MF-F3-SIX-ROOT-SELECTION-INTEGRITY",
+      "read_scope": ["approved Milestone A-E interfaces and implementation", "approved G01 plan", "existing convergence regression modules"],
+      "write_paths": [
+        "tests/scripts/test_g01_milestone_f3_six_root_selection_integrity.py",
+        "tests/fixtures/g01_milestone_f/f3_six_root_selection_integrity/**"
+      ],
+      "forbidden_writes": ["implementation", "schemas", "shared test helpers", "other shard modules/fixtures", "real evidence", "runtime handoff or selection paths"]
+    },
+    {
+      "id": "F4",
+      "future_task": "G01-MF-F4-CONVERGENCE-G02-BOUNDARY",
+      "read_scope": ["approved Milestone A-E interfaces and implementation", "approved G01 plan", "existing convergence regression modules"],
+      "write_paths": [
+        "tests/scripts/test_g01_milestone_f4_convergence_g02_boundary.py",
+        "tests/fixtures/g01_milestone_f/f4_convergence_g02_boundary/**"
+      ],
+      "forbidden_writes": ["implementation", "schemas", "shared test helpers", "other shard modules/fixtures", "real evidence", "runtime handoff or selection paths"]
+    },
+    {
+      "id": "AGGREGATOR",
+      "future_task": "G01-MF-AGGREGATOR-REGRESSION",
+      "activation_condition": "all four shard handoffs are accepted at one reconciled base/interface fingerprint",
+      "write_paths": [
+        "tests/scripts/test_g01_milestone_f_aggregate_regression.py",
+        "tests/fixtures/g01_milestone_f/aggregate_regression/**"
+      ],
+      "forbidden_writes": ["F1-F4 module/fixture paths", "implementation", "schemas", "shared test helpers", "real evidence", "runtime handoff or selection paths"]
+    }
+  ],
+  "overlap_check": {
+    "method": "exact module ownership plus disjoint shard-specific fixture directory prefixes",
+    "result": "PASS",
+    "shared_helpers": "read-only; any required common helper change is separately assigned before shard launch and is not owned by any of F1-F4"
+  }
+}
