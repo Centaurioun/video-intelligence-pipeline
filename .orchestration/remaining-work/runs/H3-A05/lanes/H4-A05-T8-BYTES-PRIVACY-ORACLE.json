@@ -4,7 +4,8 @@
   "lane_id": "H4-A05-T8-BYTES-PRIVACY-ORACLE",
   "status": "READ_ONLY_TEST_DESIGN_COMPLETE",
   "base_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
-  "head_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+  "head_sha": "33da1ab83c8fb04df88fe8147769655bfdde2ee5",
+  "changed_paths": [".orchestration/remaining-work/runs/H3-A05/lanes/H4-A05-T8-BYTES-PRIVACY-ORACLE.json"],
   "scope": "Independent Task-8 byte/path, Git-object reread, privacy/self-reference and refusal oracle design; no product/test edits and no tests run.",
   "authority": {
     "frozen_core": ".orchestration/remaining-work/prompts/H3-A05/core.md",

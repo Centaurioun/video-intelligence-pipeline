@@ -1,0 +1,71 @@
+{
+  "TASK": "H3-A05-TASK7-8-BUILD-AFTER-A04-VERIFIED",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "DEPENDENCY_SHA": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+  "DEPENDENCY_TREE": "ec8b12370f72d1dce351860e612614304987fb50",
+  "MATERIALIZATION_HEAD": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+  "A04_ANCESTOR_PROOF": "git merge-base --is-ancestor 56e6b975840a067c9ee66e15086d24d1a660d78e <A05-worktree-HEAD> passed before behavior implementation",
+  "TASK7_RED": {
+    "command": "PYTHONPATH=.:src existing-.venv-gate0-pytest tests/gate0/unit/test_evidence_seal.py -k 'not task8'",
+    "result": "9 failed, 1 deselected; expected missing seal behavior assertions. Initial environment-only failure was excluded and not counted as RED."
+  },
+  "TASK7_GREEN": {
+    "focused": "9 passed, 135 deselected",
+    "regression": "tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py: 144 passed in 28.90s",
+    "checkpoint_sha": "cdb66c4a09f8526f6dc174c51fbb8ae61c5163ed",
+    "checkpoint_tree": "1aee313f2f89a95e48530756346a71966545d019"
+  },
+  "TASK7_CHANGED_PATHS": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "TASK8_RED": "6 failed, 11 deselected; exact-parent, path-set, inherited-entry, projection-byte, no-self-reference, and no-partial-publication oracles exposed missing behavior.",
+  "TASK8_GREEN": "Task-8 focused oracle suite: 8 passed, 10 deselected; final frozen-candidate suite passed all 300 tests.",
+  "PRODUCT_CANDIDATE_SHA": "484de9f0f5a57985fbe54bc88050eb0fd9d3a748",
+  "PRODUCT_CANDIDATE_TREE": "c6dbaff64dbb6d1e94032a109e2f3da069a31e5c",
+  "PRODUCT_CANDIDATE_PARENT": "cdb66c4a09f8526f6dc174c51fbb8ae61c5163ed",
+  "TASK8_CHANGED_PATHS": [
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "PRODUCT_CANDIDATE_CHANGED_PATHS_FROM_A04": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "FOCUSED_TESTS": "Against exact PRODUCT_CANDIDATE_SHA 484de9f0f5a57985fbe54bc88050eb0fd9d3a748: tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py: 300 passed in 170.77s. Post-freeze exact interface-manifest checks: 2 passed.",
+  "REGRESSION_TESTS": "Task7 checkpoint regression before Task8: 144 passed. Exact final candidate regression: 300 passed, including evidence-seal, evidence-boundary, and evidence-projection suites.",
+  "CLAIM_RACE_AUDIT": "One existing _REGISTRY/_REGISTRY_LOCK and _claim_n4a_lifecycle claim bit. Legacy and N4B use the same atomic transition. Tests cover legacy-first, N4B-first, and synchronized race with at most one success. Claim precedes content validation; malformed claimed content remains consumed.",
+  "SLOT5_AUDIT": "seal_n4b resolves exact registered N4ASealHandoff through private boundary authority/context helper; it does not accept caller context, read primitive slot 5, or recompute primitive members. N4B claim clears slot 5 by reconstructing from slots 0-4, 6, 7. Tests cover direct-read trap and successful seal after slot 5 is cleared.",
+  "B_TREE_AUDIT": "Exact S7 parent; exact eight fixed generation-scoped S9 projection paths; inherited mode/type/object IDs unchanged; committed blob bytes reread from Git and compared with handoff projection bytes; no B commit/tree self-reference; refusal paths do not publish/return partial B. Task8 oracles and exact-candidate 300-test run pass.",
+  "CODE_REVIEW": {
+    "review_lane": "H4-A05-CODE-REVIEW-01",
+    "review_commit": "00e6f45e4aa268764dcf512bd9a29d764bc7a795",
+    "reviewer_status": "NEEDS_WORK only because isolated review worktree lacked the approved existing pytest environment; static review listed no findings and attacked all requested areas.",
+    "reconciliation": "Root reran the requested focused suites on the exact frozen candidate SHA; 300 passed. Static review findings list is empty. Separate exact-candidate VERIFY disposition remains required."
+  },
+  "CONTRACT_DELTAS": "None. The existing interface manifest was corrected to reflect the Frozen-Core exact seal_n4b(s7, handoff) API; no public API/context widening and no authority change.",
+  "PROBLEMS": [
+    "The required workspace verifier scripts/verify-workspace.sh exited 1 on pre-existing scope/environment conditions: non-main execution branch expectation, reference-pack source/map integrity, absent ignored prototype .env.local, seven A04/G0 paths classified unauthorized by its stale verifier rules, and current source authorization/root identity NOT_OBSERVED. High-confidence secret scan within that verifier passed. No unrelated verifier/config changes were made.",
+    "The independent reviewer lane could not run pytest because its isolated worktree had no existing environment. Exact-candidate root verification resolved the test evidence gap; reviewer memo remains unchanged as historical lane evidence."
+  ],
+  "DURABLE_HANDOFF": {
+    "product_checkpoint": "cdb66c4a09f8526f6dc174c51fbb8ae61c5163ed",
+    "product_candidate": "484de9f0f5a57985fbe54bc88050eb0fd9d3a748",
+    "lane_records": [
+      {"lane": "H4-A05-T8-TREE-ORACLE", "commit": "bad5ffebb2a9bb2f2ab9b7955a691032d6a53485", "path": ".orchestration/remaining-work/runs/H3-A05/lanes/H4-A05-T8-TREE-ORACLE.json"},
+      {"lane": "H4-A05-T8-BYTES-PRIVACY-ORACLE", "commit": "33da1ab83c8fb04df88fe8147769655bfdde2ee5", "path": ".orchestration/remaining-work/runs/H3-A05/lanes/H4-A05-T8-BYTES-PRIVACY-ORACLE.json"},
+      {"lane": "H4-A05-CODE-REVIEW-01", "commit": "00e6f45e4aa268764dcf512bd9a29d764bc7a795", "path": ".orchestration/remaining-work/runs/H3-A05/lanes/H4-A05-CODE-REVIEW-01.json"}
+    ],
+    "receipt_path": ".orchestration/remaining-work/runs/H3-A05/BUILD-RECEIPT.json"
+  },
+  "PUSH_STATUS": "Pending final fetch, workspace verifier/secret audit, and non-force push to execution/h3-a05-after-controller-convergence-20261004.",
+  "UNLOCKS": "None; do not launch A06. A05 remains BUILD_GREEN pending separate exact-candidate VERIFY disposition.",
+  "NEXT_ACTION": "separate exact-candidate verification"
+}
