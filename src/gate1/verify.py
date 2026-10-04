@@ -465,6 +465,10 @@ def verify_artifact_set(candidate: Mapping[str, Any], *, mode: str = "SYNTHETIC"
     _check_schemas(candidate, schema_root)
     _verify_digests(candidate)
     _verify_records(candidate)
+    _need(
+        candidate["failure_ledger.json"]["occurred_at"] == "SYNTHETIC_FIXED",
+        "failure ledger occurred_at must equal 'SYNTHETIC_FIXED' in SYNTHETIC mode",
+    )
     _need(candidate["run_manifest.json"]["execution_mode"] == "SYNTHETIC", REAL_REFUSAL)
     _need(candidate["run_manifest.json"]["status"] in {"PLANNED", "VALID", "INVALID_PROTOCOL", "NOT_RUN"},
           "synthetic run status cannot claim an execution outcome")

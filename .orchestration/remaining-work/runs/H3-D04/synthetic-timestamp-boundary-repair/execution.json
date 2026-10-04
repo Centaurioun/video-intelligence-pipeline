@@ -1,0 +1,50 @@
+{
+  "task": "H3-D04-SYNTHETIC-TIMESTAMP-BOUNDARY-REPAIR",
+  "status": "BUILD_GREEN_PENDING_REVIEW",
+  "branch": "repair/h3-d04-synthetic-timestamp-boundary-20261005",
+  "base_sha": "e50f00ece3e2a0bd5611d952e16f96864fac5082",
+  "failed_candidate": {
+    "sha": "e50f00ece3e2a0bd5611d952e16f96864fac5082",
+    "tree": "b78f1b44785372c625e84fa1d52b5200399ed008",
+    "parent": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
+  },
+  "root_cause": "The identity-only test also asserted that SYNTHETIC verification accepted ISO timestamps. Volatile identity projection and synthetic fixture admissibility were conflated.",
+  "red": {
+    "baseline_command": "PYTHONPATH=src:. /Users/yusuf/.venvs/video-intelligence-pipeline-gate1-pytest833/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py::test_failure_ledger_occurred_at_is_excluded_from_artifact_identity",
+    "baseline_result": "PASS: the failed candidate accepted both ISO timestamp values in SYNTHETIC mode.",
+    "regression_command": "PYTHONPATH=src:. /Users/yusuf/.venvs/video-intelligence-pipeline-gate1-pytest833/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py::test_real_failure_ledger_timestamp_is_refused_in_synthetic_mode",
+    "regression_result": "EXPECTED RED: DID NOT RAISE VerificationError for 2026-10-04T00:00:00Z."
+  },
+  "synthetic_sentinel_rule": {
+    "required_value": "SYNTHETIC_FIXED",
+    "real_timestamp_refused": "2026-10-04T00:00:00Z",
+    "contract_review": "H3-D05 Frozen Core requires deterministic generated fixtures and has no conflicting timestamp allowance."
+  },
+  "identity_normalization_preservation": [
+    "failure_ledger.json.occurred_at remains excluded only from deterministic identity projection",
+    "wall_time_ms normalization remains path-specific",
+    "canonical serialization and stored artifact bytes are not rewritten",
+    "scientific and provenance fields remain identity-relevant"
+  ],
+  "resource_field_disposition": {
+    "identity_relevant": ["cpu_time_ms", "peak_memory_bytes", "bytes_read"],
+    "wall_time_ms": "volatile identity-only normalization remains unchanged"
+  },
+  "verification": {
+    "focused_tests": "tests/gate1/unit/test_artifacts_verifier.py: 44 passed",
+    "d01_d03_related_regressions": "tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py tests/gate1/unit/test_canonical_json.py: 43 passed",
+    "compileall": "python3 -m compileall -q src/gate1: PASS",
+    "schema_cli": "scripts/verify-gate1.py --schemas: PASS",
+    "diff_check": "git diff --check: PASS",
+    "workspace_verifier": "PASS on a clean main checkout was not obtainable: available canonical main worktrees contain unrelated staged/deleted state; direct run reported reference-pack source/map integrity and prototype .env.local findings. High-confidence secret scan passed."
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "environment": {
+    "preferred_worktree_venv": "ABSENT",
+    "used_runtime": "/Users/yusuf/.venvs/video-intelligence-pipeline-gate1-pytest833/bin/python",
+    "python": "3.14.7",
+    "pytest": "8.3.3",
+    "network_or_install": false
+  }
+}

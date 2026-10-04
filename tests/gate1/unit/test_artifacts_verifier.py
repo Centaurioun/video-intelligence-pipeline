@@ -178,27 +178,21 @@ def _valid_synthetic_candidate():
             "gate0_terminal_sha": None, "gate_promotion": False}}
 
 
-def test_current_synthetic_candidate_passes_independent_verifier():
+def test_synthetic_fixed_failure_ledger_timestamp_passes_independent_verifier():
     from gate1.verify import verify_artifact_set
 
-    verify_artifact_set(_valid_synthetic_candidate(), mode="SYNTHETIC")
+    candidate = _valid_synthetic_candidate()
+    assert candidate["failure_ledger.json"]["occurred_at"] == "SYNTHETIC_FIXED"
+    verify_artifact_set(candidate, mode="SYNTHETIC")
 
 
 def test_failure_ledger_occurred_at_is_excluded_from_artifact_identity(tmp_path):
-    from gate1.artifacts import derived_run_id, identity_digest_map
-    from gate1.verify import verify_artifact_set
+    from gate1.artifacts import identity_digest_map
 
     first = _valid_synthetic_candidate()
     second = _valid_synthetic_candidate()
     first["failure_ledger.json"]["occurred_at"] = "2026-10-04T00:00:00Z"
     second["failure_ledger.json"]["occurred_at"] = "2026-10-04T00:00:01Z"
-
-    verify_artifact_set(first, mode="SYNTHETIC")
-    verify_artifact_set(second, mode="SYNTHETIC")
-    assert first["run_manifest.json"]["frozen_protocol_digest"] == second["run_manifest.json"]["frozen_protocol_digest"]
-    assert derived_run_id(first["run_manifest.json"]["frozen_protocol_digest"]) == derived_run_id(
-        second["run_manifest.json"]["frozen_protocol_digest"]
-    )
 
     first_root, second_root = tmp_path / "first", tmp_path / "second"
     write_artifact_root(first_root, first)
@@ -208,10 +202,40 @@ def test_failure_ledger_occurred_at_is_excluded_from_artifact_identity(tmp_path)
     assert first_identity["failure_ledger.json"] == second_identity["failure_ledger.json"]
 
     # Identity normalization is a read-only projection; canonical bytes retain
-    # the original observation for audit and replay.
-    stored = (first_root / "failure_ledger.json").read_bytes()
-    assert b'"occurred_at":"2026-10-04T00:00:00Z"' in stored
-    assert (first_root / "failure_ledger.json").read_bytes() == stored
+    # distinct observations for audit and replay. Verifier admissibility is tested
+    # separately; these roots are identity inputs only.
+    first_stored = (first_root / "failure_ledger.json").read_bytes()
+    second_stored = (second_root / "failure_ledger.json").read_bytes()
+    assert b'"occurred_at":"2026-10-04T00:00:00Z"' in first_stored
+    assert b'"occurred_at":"2026-10-04T00:00:01Z"' in second_stored
+    assert first_stored != second_stored
+    assert (first_root / "failure_ledger.json").read_bytes() == first_stored
+    assert (second_root / "failure_ledger.json").read_bytes() == second_stored
+
+
+def test_real_failure_ledger_timestamp_is_refused_in_synthetic_mode():
+    from gate1.verify import VerificationError, verify_artifact_set
+
+    candidate = _valid_synthetic_candidate()
+    candidate["failure_ledger.json"]["occurred_at"] = "2026-10-04T00:00:00Z"
+
+    with pytest.raises(VerificationError, match="failure ledger occurred_at must equal 'SYNTHETIC_FIXED'"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_nested_unrelated_occurred_at_remains_identity_relevant(tmp_path):
+    from gate1.artifacts import identity_digest_map
+
+    first = _valid_synthetic_candidate()
+    second = _valid_synthetic_candidate()
+    first["failure_ledger.json"]["metadata"] = {"occurred_at": "first"}
+    second["failure_ledger.json"]["metadata"] = {"occurred_at": "second"}
+    roots = [tmp_path / "first", tmp_path / "second"]
+    for root, candidate in zip(roots, (first, second)):
+        write_artifact_root(root, candidate)
+
+    first_identity, second_identity = map(identity_digest_map, roots)
+    assert first_identity["failure_ledger.json"] != second_identity["failure_ledger.json"]
 
 
 @pytest.mark.parametrize("field_path", ["wall_time_ms", "resource_observations.wall_time_ms"])
@@ -287,6 +311,22 @@ def test_scientific_result_and_provenance_mutations_remain_identity_relevant(
         write_artifact_root(root, candidate)
     original_identity, mutated_identity = map(identity_digest_map, roots)
     assert original_identity[artifact] != mutated_identity[artifact]
+
+
+@pytest.mark.parametrize("resource_field", ["cpu_time_ms", "peak_memory_bytes", "bytes_read"])
+def test_non_wall_time_resource_observations_remain_identity_relevant(tmp_path, resource_field):
+    from gate1.artifacts import identity_digest_map
+
+    original = _valid_synthetic_candidate()
+    mutated = _valid_synthetic_candidate()
+    original["embedding_results.jsonl"][0]["envelope"]["resource_observations"][resource_field] = 1
+    mutated["embedding_results.jsonl"][0]["envelope"]["resource_observations"][resource_field] = 2
+    roots = [tmp_path / "original", tmp_path / "mutated"]
+    for root, candidate in zip(roots, (original, mutated)):
+        write_artifact_root(root, candidate)
+
+    original_identity, mutated_identity = map(identity_digest_map, roots)
+    assert original_identity["embedding_results.jsonl"] != mutated_identity["embedding_results.jsonl"]
 
 
 def test_removing_a_required_artifact_still_refuses(tmp_path):
