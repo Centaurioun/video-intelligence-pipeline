@@ -117,20 +117,21 @@ sudo /bin/ls -ldeO@ <each-protected-path>
 
 ## Phase D — Root/Admin-Owned Publisher for Current Snapshot, Revocations, and Releases
 
-**Purpose:** Define one authorized root/admin publisher that validates and atomically publishes the current snapshot, revocation generations, and approved candidate/runtime/model release selectors. The query daemon is read-only for all authoritative selectors and releases.
+**Purpose:** Define one accountable root/admin publication role that validates and atomically publishes a single versioned authority bundle containing current selection and revocations, plus approved candidate/runtime/model release selectors. The query daemon is read-only for all authoritative selectors and releases. The accountable principal must be named in the later authorization packet (for example, the designated host administrator or managed-device deployment operator); this plan does not name a person or grant that role.
 
 The publisher must:
 
-1. Accept only reviewed, signed/authorized manifests with monotonic local generation and complete digest bindings.
-2. Write a new versioned snapshot/revocation/release record into protected staging; validate schema, ownership, complete bytes, referenced releases, generation relationships, and revocations.
-3. Flush file data and directory metadata using a target-OS-supported durability sequence; publish using an atomic same-filesystem replacement; preserve the previous valid generation until the new selector is committed.
-4. Fail closed on malformed, missing, partial, stale, contradictory, or digest-mismatched input. Never accept a selector or generation from the caller or query daemon.
-5. Keep the selector and revocation data root/admin-owned and readable, not writable, by the service. Limit daemon-owned writable state to consumed one-use invocation IDs, expiry cleanup, and non-authoritative operational telemetry.
-6. Provide a dry-run verifier and an explicit publisher rollback to the previous fully verified generation, still subject to T1's exclusion of hostile admin/root and T2 rollback.
+1. Accept only a generation-specific owner/deployment authorization record plus reviewed, signed/authorized manifests, with a strictly increasing generation and complete digest bindings. Log the authorization reference, accountable operator identity, approved change, and resulting bundle digest; protect that record with the deployment evidence.
+2. Put current selection and the complete revocation set in the same immutable generation bundle and advance one protected selector atomically. Do not publish current selection separately from the revocation generation. Validate schema, ownership, complete bytes, referenced releases, generation relationships, and revocations before advancing the selector.
+3. Revocations are retained across ordinary release rollback. A rollback is a new higher generation that may select a previous still-valid candidate/runtime/model release but carries forward the union of all currently published revocations. It must never lower the generation or silently restore a revoked authority. Removing a revocation requires an explicit, generation-specific owner reauthorization and a recorded reason; it is not an effect of rollback. This application rule reduces operator error but does not claim protection from a hostile administrator/root or T2 filesystem rollback.
+4. Flush file data and directory metadata using a target-OS-supported durability sequence; publish using an atomic same-filesystem replacement; preserve the previous valid generation until the new selector is committed.
+5. Fail closed on malformed, missing, partial, stale, contradictory, unauthorized, non-increasing, or digest-mismatched input. Never accept a selector or generation from the caller or query daemon.
+6. Keep the selector and revocation data root/admin-owned and readable, not writable, by the service. Limit daemon-owned writable state to consumed one-use invocation IDs, expiry cleanup, and non-authoritative operational telemetry.
+7. Provide a dry-run verifier and a rollback operation that applies the revocation-preserving rule above. Rollback remains subject to T1's exclusion of hostile admin/root and T2 rollback.
 
 **Future operation:** Publisher design/implementation, authority sources, signing keys, schema, and recovery command must be separately reviewed before installation. Any privileged invocation is **FUTURE / REQUIRES EXPLICIT OWNER AUTHORITY**. Do not improvise `mv`/rename/fsync behavior without checking the chosen filesystem and macOS APIs.
 
-**Gate D:** Verify an attempted unprivileged update is denied; a deliberately malformed staged generation is rejected without changing current selection; a complete valid generation is atomically selected; crash injection at each publication boundary leaves either old-valid or new-valid state, never partial current state. Do not use real authority data until separately authorized.
+**Gate D:** Verify an attempted unprivileged update is denied; an absent/invalid authorization record is rejected; a deliberately malformed staged generation is rejected without changing current selection; a complete valid current+revocation bundle is atomically selected; crash injection at each publication boundary leaves either old-valid or new-valid state, never partial current state. Revoke a synthetic authority in generation N, perform an authorized release rollback to an older candidate in generation N+1, and verify the synthetic revocation remains active and generation does not decrease. Verify revocation removal fails without explicit generation-specific owner reauthorization. Do not use real authority data until separately authorized.
 
 ## Phase E — System launchd Service Installation
 
@@ -256,6 +257,7 @@ Run only after separate authorization and only against a staging/deployment expl
 | Runtime substitution detected | Change interpreter/library/package/import/loader config bytes | Service rejects image before runtime construction |
 | Model substitution detected | Change weight shard/tokenizer/config/processor or redirect a path | Service rejects before model load; no fallback/download |
 | Restart reloads current and revocations | Stop service; publish newer valid generation and revoke a test context; restart | Fresh generation/revocation takes effect; old context rejects |
+| Publisher rollback cannot restore revoked authority | Revoke a synthetic context, then roll the candidate/release selection back to a prior still-valid release | Rollback uses a greater generation and carries the revocation forward; old context remains rejected |
 | Direct query-local CLI remains fail-closed | Run documented real-mode CLI entrypoint without service/private channel | Returns fail-closed; no local workaround or runtime setup |
 | Caller cannot read/duplicate authority handle | Inspect caller FDs, process-visible files, IPC payloads and responses during a test invocation | No authority handle/token/context/path appears in caller domain |
 | Proxy/reassignment/replay rejected | Attempt to use another child PID/channel, relay a consumed capability, replay same invocation, reconnect after restart | Every attempt rejects; invocation consumed once |
@@ -279,9 +281,10 @@ Run only after separate authorization and only against a staging/deployment expl
 
 Rollback order is fail-closed and evidence-preserving:
 
-1. **Disable admission first.** Publish an authorized protected disabled/revoked state or use a separately validated admission-disable control. Confirm new caller requests receive a stable fail-closed result.
-2. **Stop the service and supervised children.** Drain/cancel in-flight invocations; invalidate instance nonce/capabilities; verify all children exit.
-3. **Unregister the launchd unit.** Use the target release's documented `launchctl bootout` form only after confirming system domain and exact label/path. Verify the unit and Mach/XPC endpoint are absent and no respawn occurs.
+1. **Block new admission first.** Use the separately validated admission-disable control or publish an authorized disabled state. Confirm new requests fail closed. If this mechanism or its publisher is unavailable, use the pre-authorized emergency containment procedure to remove the system service from admission (for example, target-release-verified `launchctl bootout`); do not wait for a new state publication while requests can still be admitted. If no verified containment path works, escalate immediately and preserve the host; do not proceed as if rollback succeeded.
+2. **Capture volatile evidence before terminating processes.** While admission is blocked, record service/child PIDs, effective UID/GID, start identity, open protected-path descriptors, working directories, endpoint/listener state, active invocation identifiers and generations (never capability bytes), process/signature identity, current logs, and any failure state. Record tool versions/times. Do not copy secret capability material. If there is a risk the running service is compromised and continued execution is unsafe, prioritize verified process termination and record which volatile evidence could not be captured.
+3. **Stop the service and supervised children.** Drain/cancel in-flight invocations when safe; invalidate instance nonce/capabilities; terminate remaining children under the approved operator procedure; verify all children exit.
+4. **Unregister the launchd unit.** Use the target release's documented `launchctl bootout` form only after confirming system domain and exact label/path. Verify the unit and Mach/XPC endpoint are absent and no respawn occurs.
 
    ```sh
    # FUTURE / REQUIRES EXPLICIT OWNER AUTHORITY; verify target release and exact service target first.
@@ -289,13 +292,15 @@ Rollback order is fail-closed and evidence-preserving:
    sudo /bin/launchctl print system/<service-label>
    ```
 
-4. **Preserve forensic/state evidence initially.** Snapshot current/revocation generations, manifests, logs, ownership/ACL listings, installer record, and verification output into a root/admin-controlled retention location. Do not delete or edit evidence as part of rollback.
-5. **Verify no process holds protected paths.** Inspect service and child process identities and open files/working directories with target-OS tools. If any handle remains or ownership is unclear, stop and preserve the tree.
-6. **Remove binaries/releases only under separate explicit cleanup authority.** Keep releases, state, revocations, and model artifact intact until retention and forensic disposition are separately approved.
-7. **Remove service account/groups only under separate explicit cleanup authority.** First enumerate every owned file, launchd reference, group membership, and recovery dependency. Do not remove a UID/GID that now owns unrelated content.
-8. Confirm no stale plist, launchd registration, endpoint, active query child, or executable path remains, and confirm direct query-local CLI still fails closed.
+5. **Preserve durable evidence.** Snapshot current/revocation generations, manifests, authorization references, logs, ownership/ACL listings, installer record, and verification output into a root/admin-controlled retention location. Do not delete or edit evidence as part of rollback.
+6. **Verify no process holds protected paths.** Recheck service and child process identities and open files/working directories with target-OS tools. If any handle remains or ownership is unclear, stop and preserve the tree.
+7. **Remove binaries/releases only under separate explicit cleanup authority.** Keep releases, state, revocations, and model artifact intact until retention and forensic disposition are separately approved.
+8. **Remove service account/groups only under separate explicit cleanup authority.** First enumerate every owned file, launchd reference, group membership, and recovery dependency. Do not remove a UID/GID that now owns unrelated content.
+9. Confirm no stale plist, launchd registration, endpoint, active query child, or executable path remains, and confirm direct query-local CLI still fails closed.
 
-**Rollback completion gate:** Admission is disabled; service is stopped/unregistered; no process holds the protected paths; evidence is preserved; direct CLI is fail-closed. Account and data removal are separate tasks with explicit owner authority.
+**Rollback test gate:** In staging, test both (a) disable-state publication unavailable and (b) publisher unavailable. The pre-authorized emergency containment path must still prevent new admission; capture volatile evidence before termination when safe; preserve protected state and release evidence. Test a stuck child and prove the plan does not remove its image while it retains a handle.
+
+**Rollback completion gate:** Admission is disabled; service is stopped/unregistered; no process holds the protected paths; volatile and durable evidence are preserved or explicitly marked unavailable; direct CLI is fail-closed. Account and data removal are separate tasks with explicit owner authority.
 
 ## Platform References to Revalidate at Execution Time
 
