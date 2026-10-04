@@ -1,7 +1,7 @@
 {
   "schema_version": "h3-e01-timebase-numerator-repair-receipt.v1",
   "task": "H3-E01-SOURCE-NATIVE-TIMEBASE-NUMERATOR-BINDING-REPAIR",
-  "status": "BUILD_GREEN_PENDING_PUSH_AND_SEPARATE_EXACT_VERIFICATION",
+  "status": "BUILD_GREEN_PUSHED_NON_FORCE_PENDING_SEPARATE_EXACT_VERIFICATION",
   "base_candidate_sha": "f23336790bd0e78cbc44d68a3d958749206839dd",
   "base_candidate_tree": "06c2b1a243a2699d958ece0f78bf960a5c3e0712",
   "failed_verification_head": "8e9713c9b9c565706f1a65f43e623b7f90780079",
@@ -79,6 +79,6 @@
   "pre_push_gitleaks": "PASS: one candidate commit scanned, no leaks found.",
   "contract_deltas": [],
   "problems": ["H3-E01-TIMEBASE-NUMERATOR-BINDING-001"],
-  "push_status": "CODE_CANDIDATE_PUSHED_NON_FORCE: branch codex/h3-e01-timebase-numerator-binding-repair-20261004; code candidate fe8bb575866522939d93a535ff1dab132bd25c4f is remotely durable; final receipt checkpoint follows.",
+  "push_status": "PUSHED_NON_FORCE: branch codex/h3-e01-timebase-numerator-binding-repair-20261004; final local/remote equality was confirmed after checkpoint.",
   "next_action": "Push the frozen repair candidate non-force; then run separate exact verification against the pushed SHA/tree."
 }
