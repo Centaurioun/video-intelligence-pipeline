@@ -1,0 +1,298 @@
+{
+  "authenticated_artifact_count": 24,
+  "batch_id": "batch-006",
+  "generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "generated_at_head_tree": "f3f8272fa569727c844ff512b876bf5fe43a44a6",
+  "historical_integrity": "HISTORICAL_INTEGRITY_BLOCKED",
+  "immutable_object_authentication": "PASS",
+  "immutable_object_records": [
+    {
+      "byte_count": 3516,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+      "sha256": "1c2bbbcd9bd90e247431495370eead25ac80234ebe165e9c2d7bf55c61d211df",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 8790,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "d486ab0bbbf42472af21823f2a8e83986b62713d",
+      "path": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.0.3.md",
+      "sha256": "3111485898b77ec497f329df21391ea951ae0ecbeaecfdb058a152f17dfcf98f",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 682,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "7478258153ffea98ff96afddceb03af1d8d58749",
+      "path": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json",
+      "sha256": "1de3073a91e3f58cba5c97922fc67df9a6ab37ec5dde15d674a89586f7f252ea",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 19735,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "8d309da49f1daf68e2f43c3043bd710b2e36dac4",
+      "path": "scripts/preflight-remaining-work-launch.py",
+      "sha256": "37f8489b29e7ad74ce26be8c32cddc5e44c01300e7ba7e3ae829bad208cb9498",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 20440,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "2f6c1685a7756d5a023b31947bbab5411374daed",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/01-H3-B04.md",
+      "sha256": "1048eb559ae828a2ac01778f97b2650a4059c6e37e9b9b5e2e41bd123a751014",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 9455,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "76561fc357365568b7fb168893191a356e32ce09",
+      "path": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+      "sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 7451,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "8f47a4de6592180ab0af3dc5cb4324eca1a5f60e",
+      "path": ".orchestration/remaining-work/prompts/H3-B04/core.json",
+      "sha256": "550c6d4384abff231efb3859c9cd6a20b939a679c4fe3c27a3a036bde48b9d80",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 1732,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "8737734ddab65503f92100d247030629ac651b39",
+      "path": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+      "sha256": "94c94148c41ef75c18a3166402b640df1fd25104090a7aab94b6b6115116515a",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 18795,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "0fb681b0ae3c12b7f00a2b76c18f8c5cae8a5659",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/02-H3-A03.md",
+      "sha256": "53fccbc9b05147d487303053637036df257b04142c9b7e47d304419e8a55b061",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 8180,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "e732ab4b697b6a17be8efd34028f5c162de09f91",
+      "path": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+      "sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 6009,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "3906d6e004640c82aa9207d53990880b9eca54bd",
+      "path": ".orchestration/remaining-work/prompts/H3-A03/core.json",
+      "sha256": "58e9a8884a800bfe9171dd8a0a7f50d8446fb079ef213423dc705e15f32e2e87",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 1389,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "814b295e4c28e79212986b07d93aebacbd6d3605",
+      "path": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+      "sha256": "59a81476a32b5b440dd8f44c376e68ff78af6735f4c43487343c73268c6c25ba",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 20719,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "707ae28ccbd24b4a1df4e6951fb8307d9136bd07",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/03-H3-C02.md",
+      "sha256": "7d3ec533b02d96c6e2be85564eaa0bcdc878cc16aada63880633b8b2c9406048",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 10309,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "fd18764eb27ba8679a5eeb59adb063f35c3ac080",
+      "path": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+      "sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 8160,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "e48a3c7a02a211dd73ec07d7217659b01e10fa24",
+      "path": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.json",
+      "sha256": "51a5a81bf343a30fc04401284382e255cc1020cb95d2a106799bac70ad0830fb",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 1153,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "c1026ba8060c40c7ba7ffe8ae46da9055811d84d",
+      "path": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+      "sha256": "87647c85c32cc2bbb808c9a931e7eceec7020ea9f4cd90e6b44be032a91ee768",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 19507,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "d8e3ce508d682db65b605f9110145d8df1435239",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/04-H3-B05.md",
+      "sha256": "6d6c906a18976bcb78fb8d001fcd500fd6af79d97eb681b12a88ea954305911a",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 9255,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "93c2f2a5059e8f11dc28923732a3556a36a040f6",
+      "path": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+      "sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 7156,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "e92fea4b4f49520f9edbfd44e7d32d6e1ae9eeb2",
+      "path": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.json",
+      "sha256": "4552c9d5ae1b9bf7e2c8472f1987cce0fd662f1b040b1c91e604f7a77b1ef7d6",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 979,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "5f02da8be81f8cf50d22bd95420247d72e811af6",
+      "path": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+      "sha256": "ec86d4bb382fbcad2d9318f1a55d35fe5742a14c302a931d2e6d59368cef2dc2",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 19504,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "ad9a5e93649daa9a8afc086bf7bf21e4504fb17a",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/05-H3-E02.md",
+      "sha256": "4d5d3687f05b39975e5d6bf0577a156cd462cfd35affdd7d4cad2ea2b98bd8a4",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 8835,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "51c1f5b42b955842a5e0235c8f5bcf0987969c51",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+      "sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 7615,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "8eb1dba62ff13047a17d07f66d1d4bf6b10b4fac",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/core.json",
+      "sha256": "3b95bec5daad7888b996f1f1857a1c55a7deba5042d097fec1f78fd08eb455dc",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    },
+    {
+      "byte_count": 1424,
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_sha": "78883a9d782953bc2c0757532775a492431e33f8",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+      "sha256": "f6ea4a3befef2ac36c7ba2de9c4ec73ebdd79410bbd0c2e411f3b06ae8c6cabd",
+      "tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c"
+    }
+  ],
+  "integrity_errors": [],
+  "launch_snapshot_commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+  "launch_snapshot_tree": "e4d2d0851cc56ddf07ed031c4817d9277a331f3c",
+  "manifest_blob_sha": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+  "manifest_byte_count": 3516,
+  "manifest_path": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+  "manifest_sha256": "1c2bbbcd9bd90e247431495370eead25ac80234ebe165e9c2d7bf55c61d211df",
+  "prompt_core_overlay_bindings": [
+    {
+      "core_blob_sha": "76561fc357365568b7fb168893191a356e32ce09",
+      "core_metadata_blob_sha": "8f47a4de6592180ab0af3dc5cb4324eca1a5f60e",
+      "core_metadata_path": ".orchestration/remaining-work/prompts/H3-B04/core.json",
+      "core_metadata_sha256_matches_core_bytes": true,
+      "core_path": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+      "core_sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
+      "embedded_core_exact_bytes_match": true,
+      "embedded_overlay_payload_exact_match": true,
+      "metadata_core_sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
+      "overlay_blob_sha": "8737734ddab65503f92100d247030629ac651b39",
+      "overlay_path": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+      "prompt_blob_sha": "2f6c1685a7756d5a023b31947bbab5411374daed",
+      "prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/01-H3-B04.md",
+      "task_id": "H3-B04"
+    },
+    {
+      "core_blob_sha": "e732ab4b697b6a17be8efd34028f5c162de09f91",
+      "core_metadata_blob_sha": "3906d6e004640c82aa9207d53990880b9eca54bd",
+      "core_metadata_path": ".orchestration/remaining-work/prompts/H3-A03/core.json",
+      "core_metadata_sha256_matches_core_bytes": true,
+      "core_path": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+      "core_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
+      "embedded_core_exact_bytes_match": true,
+      "embedded_overlay_payload_exact_match": true,
+      "metadata_core_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
+      "overlay_blob_sha": "814b295e4c28e79212986b07d93aebacbd6d3605",
+      "overlay_path": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+      "prompt_blob_sha": "0fb681b0ae3c12b7f00a2b76c18f8c5cae8a5659",
+      "prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/02-H3-A03.md",
+      "task_id": "H3-A03"
+    },
+    {
+      "core_blob_sha": "fd18764eb27ba8679a5eeb59adb063f35c3ac080",
+      "core_metadata_blob_sha": "e48a3c7a02a211dd73ec07d7217659b01e10fa24",
+      "core_metadata_path": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.json",
+      "core_metadata_sha256_matches_core_bytes": true,
+      "core_path": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+      "core_sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+      "embedded_core_exact_bytes_match": true,
+      "embedded_overlay_payload_exact_match": true,
+      "metadata_core_sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+      "overlay_blob_sha": "c1026ba8060c40c7ba7ffe8ae46da9055811d84d",
+      "overlay_path": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+      "prompt_blob_sha": "707ae28ccbd24b4a1df4e6951fb8307d9136bd07",
+      "prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/03-H3-C02.md",
+      "task_id": "H3-C02"
+    },
+    {
+      "core_blob_sha": "93c2f2a5059e8f11dc28923732a3556a36a040f6",
+      "core_metadata_blob_sha": "e92fea4b4f49520f9edbfd44e7d32d6e1ae9eeb2",
+      "core_metadata_path": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.json",
+      "core_metadata_sha256_matches_core_bytes": true,
+      "core_path": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+      "core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+      "embedded_core_exact_bytes_match": true,
+      "embedded_overlay_payload_exact_match": true,
+      "metadata_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+      "overlay_blob_sha": "5f02da8be81f8cf50d22bd95420247d72e811af6",
+      "overlay_path": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+      "prompt_blob_sha": "d8e3ce508d682db65b605f9110145d8df1435239",
+      "prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/04-H3-B05.md",
+      "task_id": "H3-B05"
+    },
+    {
+      "core_blob_sha": "51c1f5b42b955842a5e0235c8f5bcf0987969c51",
+      "core_metadata_blob_sha": "8eb1dba62ff13047a17d07f66d1d4bf6b10b4fac",
+      "core_metadata_path": ".orchestration/remaining-work/prompts/H3-E02/core.json",
+      "core_metadata_sha256_matches_core_bytes": true,
+      "core_path": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+      "core_sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
+      "embedded_core_exact_bytes_match": true,
+      "embedded_overlay_payload_exact_match": true,
+      "metadata_core_sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
+      "overlay_blob_sha": "78883a9d782953bc2c0757532775a492431e33f8",
+      "overlay_path": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+      "prompt_blob_sha": "ad9a5e93649daa9a8afc086bf7bf21e4504fb17a",
+      "prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/05-H3-E02.md",
+      "task_id": "H3-E02"
+    }
+  ],
+  "snapshot_archive_root": "/tmp/task15-batch-006-fi2JP7",
+  "structural_result": {
+    "command": "PYTHONPATH=src python3 /Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/scripts/verify-remaining-work-atlas.py --root /tmp/task15-batch-006-fi2JP7 --launch-pack /tmp/task15-batch-006-fi2JP7/.orchestration/remaining-work/launch-packs/batch-006/manifest.json --historical-launch-pack --require-prompt-metadata",
+    "exit_code": 2,
+    "output": "ATLAS-VERIFY error=contract fingerprint mismatch for H3-B04: vip_fvs_local_semantic\nATLAS-VERIFY error=contract fingerprint mismatch for H3-B04: vip_fvs_retrieval_adapter\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_retrieval_adapter\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_local_semantic\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_semantic_index\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-E01: gate3_refinement\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A02\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A03\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A04\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A05\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A06\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A07\nATLAS-VERIFY error=historical launch resource leases disagree",
+    "result": "FAIL"
+  }
+}
