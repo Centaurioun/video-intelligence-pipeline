@@ -1,0 +1,48 @@
+{
+  "schema": "h3-b05-protected-host-provisioning-security-plan-review.v1",
+  "task": "H3-B05-T1-PROTECTED-HOST-OWNER-APPROVAL-AND-PROVISIONING-PLAN",
+  "lane_id": "SECURITY-PLAN-REVIEW-INDEPENDENT",
+  "branch": "execution/h3-b05-t1-provisioning-plan-20261004",
+  "reviewed_head": "cebf0ea0fa0b3cf3a9f473bc915dbe64d3f5dc59",
+  "approved_design_head": "4b1c418a5378cd27597a057abafdfa1188e74963",
+  "reviewed_artifact": "docs/superpowers/plans/2026-10-04-h3-b05-t1-protected-host-provisioning-plan.md",
+  "review_method": "Independent read-only security-plan review followed by re-review of the exact revised candidate.",
+  "reviewer_model_requested": "gpt-6-luna",
+  "reasoning_requested": "medium",
+  "effective_model_metadata": "NOT_OBSERVED",
+  "initial_disposition": "NEEDS_REVISION",
+  "initial_findings": [
+    {
+      "severity": "MAJOR",
+      "sections": ["Phase D — Root/Admin-Owned Publisher", "Phase N — Rollback and Uninstall"],
+      "finding": "The first candidate did not clearly bind current selection and revocation publication to an accountable, generation-authorized publisher, and rollback could silently restore previously revoked authority.",
+      "resolution": "The revised plan requires a later named publisher role, generation-specific owner/deployment authorization evidence, atomic current-plus-revocation bundles, monotonically increasing generation, revocation-preserving release rollback, and explicit owner reauthorization to remove a revocation. Gate D tests these properties."
+    },
+    {
+      "severity": "MAJOR",
+      "sections": ["Phase N — Rollback and Uninstall"],
+      "finding": "The first rollback order could stop the service before capturing volatile process and descriptor evidence, and did not define behavior if admission-disable publication or its publisher was unavailable.",
+      "resolution": "The revised order blocks admission, captures volatile evidence before process termination when safe, defines pre-authorized emergency containment when the disable control/publisher is unavailable, and adds staging failure-path tests."
+    }
+  ],
+  "re_review": {
+    "reviewed_head": "cebf0ea0fa0b3cf3a9f473bc915dbe64d3f5dc59",
+    "disposition": "PASS",
+    "new_material_findings": [],
+    "coverage_confirmed": [
+      "All fourteen requested phases A-N are present.",
+      "Required UID, impersonation, environment/CWD/runtime, candidate, runtime, model, restart, direct CLI, authority-handle, proxy/reassignment/replay, and expiry/revocation/query/generation acceptance tests are explicit.",
+      "Current selection and revocations advance in one protected generation bundle; rollback cannot lower generation or silently remove revocations.",
+      "Rollback preserves volatile evidence when safe and defines containment when the publisher or disable mechanism is unavailable.",
+      "No suitable already-present model artifact remains BLOCKED_TRUST_BOUNDARY; no download/substitution path is permitted.",
+      "The T1 administrator/root exclusion and possible independently administered host/VM/hardware reconsideration are explicit.",
+      "State-changing command examples are marked FUTURE / REQUIRES EXPLICIT OWNER AUTHORITY and target-macOS behavior must be verified before use."
+    ],
+    "review_limits": [
+      "Read-only document review; no host inspection, provisioning, privilege changes, service installation/start, model load/download, or acceptance test execution.",
+      "PASS is a plan review disposition and does not show that any host control is installed or validated."
+    ]
+  },
+  "reviewed_at": "2026-10-04",
+  "reviewer_report": "NEEDS_REVISION findings were resolved and the exact revised candidate received PASS."
+}
