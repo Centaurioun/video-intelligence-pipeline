@@ -52,6 +52,13 @@
       "oracle":"Connection-derived EUID policy mismatch; no downstream side effect."
     },
     {
+      "id":"wrong-egid",
+      "stage":"S10",
+      "setup":"Correctly signed client has an EGID different from the frozen permitted caller EGID while EUID and code requirement otherwise match.",
+      "expected":"Reject if EGID is part of the frozen caller authorization policy; no downstream side effect.",
+      "oracle":"Connection-derived EGID mismatch is rejected. If final policy records EGID as evidence only, the implementation decision and its rationale must be frozen before tests and this case must be explicitly reclassified, not silently omitted."
+    },
+    {
       "id":"same-user-untrusted-executable",
       "stage":"S10",
       "setup":"Unsigned or differently signed executable runs under same UID/GID as approved client.",
