@@ -356,6 +356,44 @@ def test_packet_preflight_accepts_exact_producer_self_transition(tmp_path):
     assert got["checks"]["contract_fingerprints"] == "MATCH"
 
 
+def test_packet_preflight_accepts_no_ledger_self_transition_for_generic_undeclared_contract(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    candidate_blob = git(repo, "rev-parse", f"{base}:src/task.py").stdout.strip()
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    node = atlas["nodes"][0]
+    generic_id = "generic_undeclared_contract"
+    node["consumed_contracts"] = [{"id": generic_id, "fingerprint": "d" * 40}]
+    node["candidate_generation"] = {
+        "sha": base,
+        "tree": git(repo, "rev-parse", f"{base}^{{tree}}").stdout.strip(),
+        "prompt_core_version": "h3-x01-core-v1.0.0",
+        "overlay_version": "x-overlay-v1",
+        "contract_fingerprints": {generic_id: "d" * 40},
+    }
+    node["produced_contracts"] = [{"id": generic_id, "fingerprint": candidate_blob}]
+    atlas_path.write_text(json.dumps(atlas))
+    core_path = repo / node["prompt_core_ref"]
+    core_json_path = core_path.with_name("core.json")
+    core_json = json.loads(core_json_path.read_text())
+    core_json["prompt_core"]["consumed_contracts"] = node["consumed_contracts"]
+    core_json_path.write_text(json.dumps(core_json))
+    registry_path = repo / ".orchestration/remaining-work/atlas/contract-registry.json"
+    registry_path.write_text(json.dumps({"entries": [{
+        "id": generic_id,
+        "fingerprint": candidate_blob,
+        "kind": "GIT_BLOB",
+        "source": f"src/task.py@{base}",
+    }]}))
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+
+    assert got["status"] == "PASS", got
+    assert got["checks"]["contract_fingerprints"] == "MATCH"
+    assert "contract_transition_ledger" not in got["checks"]
+
+
 def test_packet_preflight_rejects_producer_claim_not_matching_candidate_blob(tmp_path):
     m = load_mod()
     repo, overlay, base = make_packet_repo(tmp_path)
@@ -796,6 +834,88 @@ def test_packet_preflight_historical_ledger_does_not_authorize_unrelated_consume
     got = m.packet_preflight(repo, "H3-ORDINARY-CONSUMER", overlay)
     assert got["status"] == "FAIL"
     assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+
+
+def test_packet_preflight_does_not_apply_ledger_to_other_declared_contract(tmp_path):
+    m = load_mod()
+    repo, overlay, _, history = make_ledger_packet(
+        tmp_path, task_id="H3-OTHER-CONSUMER"
+    )
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    node = atlas["nodes"][0]
+    contract_id = "another_declared_contract"
+    node["consumed_contracts"] = [{"id": contract_id, "fingerprint": "d" * 40}]
+    node["produced_contracts"] = []
+    atlas_path.write_text(json.dumps(atlas))
+    core_path = repo / node["prompt_core_ref"]
+    core_json_path = core_path.with_name("core.json")
+    core_json = json.loads(core_json_path.read_text())
+    core_json["prompt_core"]["consumed_contracts"] = node["consumed_contracts"]
+    core_json_path.write_text(json.dumps(core_json))
+    registry_path = repo / ".orchestration/remaining-work/atlas/contract-registry.json"
+    registry = json.loads(registry_path.read_text())
+    registry["entries"].append({
+        "id": contract_id,
+        "fingerprint": history["v3_blob"],
+        "kind": "GIT_BLOB",
+        "source": "unrelated.py@fixture",
+    })
+    registry_path.write_text(json.dumps(registry))
+
+    got = m.packet_preflight(repo, "H3-OTHER-CONSUMER", overlay)
+
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert f"contract_fingerprint_mismatch:{contract_id}" in got["problems"]
+
+
+def _git_blob_sha(repo: Path, commit: str, path: str) -> str:
+    payload = git(repo, "show", f"{commit}:{path}").stdout.encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
+@pytest.mark.parametrize(
+    ("commit", "path", "expected"),
+    [
+        ("7b840ae7f1194106ff8abc1878698ce64b0b3f95", ".orchestration/remaining-work/prompts/H3-B01/core.json", "6396f880adbe145b52f80861100137a55da21eb77b3215a24c58e6e57d6e746c"),
+        ("39c19905eef4f6856faa765bab15d9f4366e14a4", ".orchestration/remaining-work/prompts/H3-B01/core.md", "b3edce675ab69373cee9b994f5e8c54ce402c8baaa6b46128b6619b8e03dcc32"),
+        ("7b840ae7f1194106ff8abc1878698ce64b0b3f95", ".orchestration/remaining-work/prompts/H3-B02/core.json", "f7d9ef48c6dfda3ce6418033b06a93fe1c1cff5c615095c649e4a97c01cd2f5a"),
+        ("dcfec68a392e5f5d24468c78d1f7f3c095a90c2e", ".orchestration/remaining-work/prompts/H3-B02/core.md", "7e532821f894e1355ec476e9b5c8b45b1bc8d4e9bae5dc34990b813c990c93ae"),
+        ("f3d6968592278b84d2b8b82fe331a3e3d2ccc8a4", ".orchestration/remaining-work/prompts/H3-B02/overlay.json", "8f2450269563cd29e5dca9146847b450b5eb9fc92afab18d37465266b4be25b3"),
+        ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/runs/H3-B01/evidence.json", "0183d6fe8866e9bf57032c438f7d263b5b7634358c00039458d7ee76355cba2f"),
+        ("a0936efd6a53cbca230ba45f68f720f8e05457e3", ".orchestration/remaining-work/runs/H3-B02/run.json", "2295961ec709ef87270ddb107e19d2b125336386acd29b0933e067e6d6921ba7"),
+        ("45b22d6a17f41cd1683dd20b2a2a4d344986ed55", ".orchestration/remaining-work/prompts/H3-C03/core.json", "59924210bcd5ab2c5931d5a8fa11fb4893119e2bbf032376f975215d9a451daf"),
+        ("423607f4022fdfb2df2cf576352b18fb01ad548d", ".orchestration/remaining-work/prompts/H3-C03/core.md", "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02"),
+    ],
+)
+def test_historical_frozen_artifact_sha256_is_unchanged(commit, path, expected):
+    assert _git_blob_sha(ROOT, commit, path) == expected
+
+
+def test_packet_preflight_keeps_historical_projection_inputs_at_v1(tmp_path):
+    m = load_mod()
+    repo, overlay, _, history = make_ledger_packet(
+        tmp_path, task_id="H3-B02", consumer_fingerprint="V1"
+    )
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    before = json.loads(atlas_path.read_text())
+    node_before = before["nodes"][0]
+    consumed_before = node_before["consumed_contracts"]
+    candidate_fingerprints_before = node_before["candidate_generation"]["contract_fingerprints"]
+
+    got = m.packet_preflight(repo, "H3-B02", overlay)
+
+    after_node = json.loads(atlas_path.read_text())["nodes"][0]
+    assert got["status"] == "PASS", got
+    assert history["registry_by_id"][CONTRACT_ID]["fingerprint"] == history["v3_blob"]
+    assert after_node["consumed_contracts"] == consumed_before
+    assert after_node["consumed_contracts"] == [{
+        "id": CONTRACT_ID,
+        "fingerprint": history["v1_blob"],
+    }]
+    assert after_node["candidate_generation"]["contract_fingerprints"] == candidate_fingerprints_before
+    assert candidate_fingerprints_before[CONTRACT_ID] == history["v1_blob"]
 
 
 def test_packet_preflight_historical_ledger_does_not_authorize_unrelated_producer(tmp_path):
