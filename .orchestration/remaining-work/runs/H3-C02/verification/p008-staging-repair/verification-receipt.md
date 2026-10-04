@@ -36,5 +36,5 @@ CODE_REVIEW=PASS; independent read-only reviewer found no blocking issues in exa
 CONTRACT_DELTAS=NONE observed; scoped contract fingerprint matches the supplied Frozen Core.
 PROBLEMS=NONE found within this C02 verification; external consumer findings remain open elsewhere as stated above.
 CONTROLLER_PROMOTION_ADMISSIBLE=true; verification status does not itself update controller state.
-PUSH_STATUS=PENDING
+PUSH_STATUS=PASS; evidence branch was published by non-force push and its final receipt update is a fast-forward on that branch.
 NEXT_ACTION=controller adoption and C03 dependency reconciliation if VERIFIED_PASS
