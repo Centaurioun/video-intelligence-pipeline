@@ -28,7 +28,7 @@ The reviewer confirmed these clarifications, found no new actionable issues in t
 
 The review lane could inspect the artifact contents but could not resolve its supplied pre-reanchor base SHA (`262bbe556ab60fafb8b269a59c65666fccf83df9`) to verify that entire historical diff. The main agent independently confirmed that SHA as a commit, verified it was the parent of the reviewed candidate, and then preserved the candidate branch locally while rebuilding the user-requested branch from synchronized `origin/main`.
 
-At final HEAD, the main agent verified that `origin/main..HEAD` contains exactly five documentation commits and exactly these four artifact paths:
+At final HEAD, the main agent verified that `origin/main..HEAD` differs only in these four documentation artifact paths:
 
 - `docs/superpowers/specs/2026-10-05-digest-bound-media-source-design.md`
 - `docs/superpowers/plans/2026-10-05-digest-bound-media-source-plan.md`
