@@ -1,0 +1,57 @@
+{
+  "schema_version": "h3-g02-prebuild-ownership-map.v1",
+  "task": "H3-G02-PREBUILD-CONFLICT-AND-REGRESSION-MAP",
+  "status": "G02_PREBUILD_MAP_READY",
+  "base_sha": "4b00d687042961729fe8f8360a0fb52c35875dd0",
+  "branch": "codex/h3-g02-prebuild-conflict-map-20261005",
+  "write_mode": "ONLY_THE_FIVE_REQUESTED_PREBUILD_ARTIFACTS; NO_PRODUCT_INTEGRATION",
+  "artifact_owner": {
+    "role": "top-level-controller",
+    "exclusive_paths": [
+      "docs/agent-runs/run-20261005-h3-g02-prebuild/conflict-graph.json",
+      "docs/agent-runs/run-20261005-h3-g02-prebuild/integration-order.md",
+      "docs/agent-runs/run-20261005-h3-g02-prebuild/regression-shards.json",
+      "docs/agent-runs/run-20261005-h3-g02-prebuild/ownership-map.json",
+      "docs/agent-runs/run-20261005-h3-g02-prebuild/independent-review.md"
+    ]
+  },
+  "root_write_domains": [
+    {"root":"A07","paths":["src/gate0/feasibility/","tests/gate0/unit/","scripts/verify-gate0.py",".orchestration/remaining-work/runs/H3-A07/"]},
+    {"root":"B05","paths":["src/vip_fvs/cli.py","src/vip_fvs/coordinator.py","tests/vip_fvs/integration/test_product_index_query.py",".orchestration/remaining-work/runs/H3-B05/"]},
+    {"root":"C05","paths":["src/vip_fvs/multi_source_retrieval.py","src/vip_fvs/real_source_service.py","src/vip_fvs/cli.py","tests/vip_fvs/integration/test_multi_source_retrieval.py",".orchestration/remaining-work/runs/H3-C05/"]},
+    {"root":"D05","paths":["src/gate1/cli.py","src/gate1/harness.py","tests/gate1/fixtures/","tests/gate1/integration/",".orchestration/remaining-work/runs/H3-D05/"]},
+    {"root":"E05","paths":["src/gate3/qc.py","src/gate3/verify.py","src/gate3/receipt.py","src/vip_fvs/real_preview_verifier.py","src/vip_fvs/real_preview_qc.py","src/vip_fvs/real_preview_receipt.py","tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",".orchestration/remaining-work/runs/H3-E05/","tests/vip_fvs/unit/test_real_preview_qc.py"]},
+    {"root":"F03","paths":["src/gate2/decision.py","src/gate2/verify.py","src/gate2/cli.py","schemas/gate2/disposition.json","tests/gate2/unit/test_decision.py","tests/gate2/unit/test_verify.py","tests/gate2/integration/test_cli.py","tests/gate2/integration/test_scale_restart_decision.py",".orchestration/remaining-work/runs/H3-F03/"]}
+  ],
+  "future_g02_mutation_owner": {
+    "count": 1,
+    "mode": "SERIAL_TIGHT_COUPLING",
+    "allowed_product_surface_from_h3_g02_core": ["src/","tests/","schemas/",".orchestration/remaining-work/convergence/"],
+    "gates": ["validated G01 matrix digest","six exact root candidate generations/trees/handoffs","overlay-supplied integration base","G01 deterministic order","single writer","per-root revalidation"],
+    "read_only_regression_children_may_not_write_product_paths": true
+  },
+  "future_read_only_shards": [
+    {"id":"RO-SOURCE-AUTHORITY-01","write_paths":[]},
+    {"id":"RO-INDEX-RECOVERY-02","write_paths":[]},
+    {"id":"RO-TEMPORAL-PTS-03","write_paths":[]},
+    {"id":"RO-EDITORIAL-QC-04","write_paths":[]},
+    {"id":"RO-GATE-SYNTHETIC-05","write_paths":[]},
+    {"id":"RO-ATLAS-CONTRACTS-06","write_paths":[]},
+    {"id":"RO-STATIC-SOURCE-AUTH-07","write_paths":[]}
+  ],
+  "prebuild_child_execution": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium",
+    "mode": "read-only analysis in a pinned-base worktree",
+    "candidate_shas_read": false,
+    "g01_matrix_read": false,
+    "tests_run": false,
+    "product_files_written": false
+  },
+  "boundaries": [
+    "No H3 root candidate is represented by a base SHA or branch name.",
+    "No child or controller resolves B05/C05 semantic ownership here.",
+    "Future regression shards bind to one exact immutable G02 candidate; each has zero write paths.",
+    "No canonical-main integration is authorized."
+  ]
+}

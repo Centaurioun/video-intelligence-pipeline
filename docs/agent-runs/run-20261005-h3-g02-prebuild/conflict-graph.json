@@ -1,0 +1,51 @@
+{
+  "schema_version": "h3-g02-prebuild-conflict-graph.v1",
+  "task": "H3-G02-PREBUILD-CONFLICT-AND-REGRESSION-MAP",
+  "status": "G02_PREBUILD_MAP_READY",
+  "scope": "PREBUILD_ONLY; NO_CANDIDATE_SELECTION_OR_INTEGRATION",
+  "authority": {
+    "core_id": "h3-g02-core-v1.0.1",
+    "core_path": ".orchestration/remaining-work/prompts/H3-G02/core.md",
+    "core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+    "base_sha": "4b00d687042961729fe8f8360a0fb52c35875dd0",
+    "g01_matrix": "NOT_YET_EXISTS_PER_TASK_AUTHORITY",
+    "candidate_identities": "NOT_OBSERVED; NONE FABRICATED"
+  },
+  "classification_semantics": {
+    "LIKELY_MECHANICAL": "Declared write-domain paths overlap, so textual merge interference is plausible; no candidate diff was inspected.",
+    "CONTRACT_SENSITIVE": "The shared path or contract area can alter a consumer-facing interface or meaning; actual semantic conflict is unassessed.",
+    "SERIAL_ONLY": "A single integration writer must sequence mutation for this edge; this is an execution constraint, not a conflict resolution.",
+    "NO_OVERLAP": "No intersection between the two declared frozen-core write-domain path sets at this prebuild snapshot.",
+    "UNKNOWN_UNTIL_CANDIDATE": "Actual changed paths, hunks, contract deltas, and merge outcome require the G01-selected immutable candidate generations."
+  },
+  "roots": [
+    {"id":"A07","task_id":"H3-A07","core":"h3-a07-core-v1.0.0","core_json_path":".orchestration/remaining-work/prompts/H3-A07/core.json","core_json_sha256":"6b903487c2e9b9efd941ac67e574f5a001ed75b8203de85be961d6df9c0dd423","write_domain":["src/gate0/feasibility/","tests/gate0/unit/","scripts/verify-gate0.py",".orchestration/remaining-work/runs/H3-A07/"]},
+    {"id":"B05","task_id":"H3-B05","core":"h3-b05-core-v1.0.1","core_json_path":".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.json","core_json_sha256":"4552c9d5ae1b9bf7e2c8472f1987cce0fd662f1b040b1c91e604f7a77b1ef7d6","write_domain":["src/vip_fvs/cli.py","src/vip_fvs/coordinator.py","tests/vip_fvs/integration/test_product_index_query.py",".orchestration/remaining-work/runs/H3-B05/"]},
+    {"id":"C05","task_id":"H3-C05","core":"h3-c05-core-v1.0.1","core_json_path":".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.json","core_json_sha256":"7a0076076d2426ace9a27d2f66cd17a3fe554fa040041d8516241e796e5ca752","write_domain":["src/vip_fvs/multi_source_retrieval.py","src/vip_fvs/real_source_service.py","src/vip_fvs/cli.py","tests/vip_fvs/integration/test_multi_source_retrieval.py",".orchestration/remaining-work/runs/H3-C05/"]},
+    {"id":"D05","task_id":"H3-D05","core":"h3-d05-core-v1.0.1","core_json_path":".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.json","core_json_sha256":"164422108b6f3e83bda5ab503885951f3b66deac1df13dc14f1052e1a1a420de","write_domain":["src/gate1/cli.py","src/gate1/harness.py","tests/gate1/fixtures/","tests/gate1/integration/",".orchestration/remaining-work/runs/H3-D05/"]},
+    {"id":"E05","task_id":"H3-E05","core":"h3-e05-core-v1.0.0","core_json_path":".orchestration/remaining-work/prompts/H3-E05/core.json","core_json_sha256":"e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc","write_domain":["src/gate3/qc.py","src/gate3/verify.py","src/gate3/receipt.py","src/vip_fvs/real_preview_verifier.py","src/vip_fvs/real_preview_qc.py","src/vip_fvs/real_preview_receipt.py","tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",".orchestration/remaining-work/runs/H3-E05/","tests/vip_fvs/unit/test_real_preview_qc.py"]},
+    {"id":"F03","task_id":"H3-F03","core":"h3-f03-core-v1.0.0","core_json_path":".orchestration/remaining-work/prompts/H3-F03/core.json","core_json_sha256":"f915a1844f0ffb24a9e990aa2c1fab629a399f3fa0568b35f0f14614352c5712","write_domain":["src/gate2/decision.py","src/gate2/verify.py","src/gate2/cli.py","schemas/gate2/disposition.json","tests/gate2/unit/test_decision.py","tests/gate2/unit/test_verify.py","tests/gate2/integration/test_cli.py","tests/gate2/integration/test_scale_restart_decision.py",".orchestration/remaining-work/runs/H3-F03/"]}
+  ],
+  "pairwise_edges": [
+    {"roots":["A07","B05"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["A07","C05"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["A07","D05"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["A07","E05"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["A07","F03"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["B05","C05"],"shared_declared_paths":["src/vip_fvs/cli.py"],"classification":["LIKELY_MECHANICAL","CONTRACT_SENSITIVE","SERIAL_ONLY"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE","basis":"Both frozen write domains own the CLI file; B05 covers product-index query and C05 covers multi-source retrieval CLI behavior. This establishes potential text and interface coupling, not an actual conflict or authorized resolution."},
+    {"roots":["B05","D05"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["B05","E05"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["B05","F03"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["C05","D05"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["C05","E05"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["C05","F03"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["D05","E05"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["D05","F03"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"},
+    {"roots":["E05","F03"],"shared_declared_paths":[],"classification":["NO_OVERLAP"],"candidate_level_status":"UNKNOWN_UNTIL_CANDIDATE"}
+  ],
+  "limitations": [
+    "Declared write-domain overlap only; actual changed-path and hunk overlap remains UNKNOWN_UNTIL_CANDIDATE.",
+    "Path-disjoint edges do not establish contract independence; produced contract deltas and dependency fingerprints must be inspected after exact G01 selection.",
+    "The B05-C05 overlap is not a resolution instruction. No side is preferred and no conflict is adjudicated here."
+  ]
+}

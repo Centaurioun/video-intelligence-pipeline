@@ -1,0 +1,64 @@
+{
+  "schema_version": "h3-g02-prebuild-regression-shards.v1",
+  "task": "H3-G02-PREBUILD-CONFLICT-AND-REGRESSION-MAP",
+  "status": "G02_PREBUILD_MAP_READY",
+  "execution_contract": {
+    "mode": "READ_ONLY_AFTER_EXACT_G02_CANDIDATE_IS_FROZEN",
+    "candidate_binding": ["integration_candidate_sha", "integration_tree", "G01_matrix_digest", "six_root_generation_vector"],
+    "parallelism": "independent shards may run concurrently only on the same immutable candidate and when fixtures/resources are isolated",
+    "mutation": "none; failures route to separately authorized repair",
+    "current_run": "shards designed only; no tests executed"
+  },
+  "shards": [
+    {
+      "id":"RO-SOURCE-AUTHORITY-01","domain":"source/authority",
+      "read_scope":["src/gate3/","src/vip_fvs/","docs/architecture/CANONICAL_CONTRACTS.md","tests/vip_fvs/","tests/gate3/"],
+      "existing_entrypoints":["tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py","tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py","tests/vip_fvs/adversarial/test_provenance_authority.py","tests/vip_fvs/adversarial/test_temporal_authority.py","tests/vip_fvs/unit/test_real_source_service.py","tests/vip_fvs/unit/test_real_source_probe.py","tests/vip_fvs/unit/test_real_source_temporal_authority.py","tests/vip_fvs/unit/test_source_adapter.py","tests/vip_fvs/integration/test_real_source_prepare.py","tests/gate3/test_fvs_synthetic.py"],
+      "assertions":["source bytes remain unchanged; locator/path is not content identity","derived claims bind source revision, full digest, selected stream and attempt/run provenance","mismatch or mutation fails closed","evidence classes are not promoted; synthetic/local-only scope remains"]
+    },
+    {
+      "id":"RO-INDEX-RECOVERY-02","domain":"index/recovery",
+      "read_scope":["experiments/persistent_local_index/","experiments/persistent_local_index/tests/test_storage.py","experiments/persistent_local_index/tests/test_source_lifecycle.py","experiments/persistent_local_index/tests/test_cli_e2e.py"],
+      "existing_entrypoints":["experiments/persistent_local_index/tests/test_storage.py::test_vector_tail_beyond_sqlite_commit_is_truncated_on_writer_resume","experiments/persistent_local_index/tests/test_storage.py::test_reader_memmaps_only_sqlite_committed_prefix","experiments/persistent_local_index/tests/test_storage.py::test_manifest_mirror_larger_than_sqlite_fails_closed","experiments/persistent_local_index/tests/test_storage.py::test_vector_file_shorter_than_committed_length_fails_closed","experiments/persistent_local_index/tests/test_storage.py::test_db_commit_failure_leaves_uncommitted_tail","experiments/persistent_local_index/tests/test_source_lifecycle.py::test_stale_in_progress_source_is_redone_with_no_partial_rows","experiments/persistent_local_index/tests/test_source_lifecycle.py::test_interrupted_append_leaves_no_searchable_rows_until_commit","experiments/persistent_local_index/tests/test_source_lifecycle.py::test_per_source_failure_does_not_invalidate_complete_sources","experiments/persistent_local_index/tests/test_cli_e2e.py"],
+      "assertions":["SQLite committed prefix is the only searchable vector extent","writer recovery truncates only uncommitted physical excess; short/misaligned/corrupt state fails closed","read-only query does not repair","failed/interrupted sources do not publish partial searchable rows or displace prior COMPLETE state","path remains location metadata and digest remains source identity"]
+    },
+    {
+      "id":"RO-TEMPORAL-PTS-03","domain":"temporal/PTS",
+      "read_scope":["src/gate3/pts.py","src/gate3/temporal.py","src/gate3/AGENTS.md","tests/vip_fvs/","tests/gate3/"],
+      "existing_entrypoints":["tests/vip_fvs/adversarial/test_temporal_authority.py","tests/vip_fvs/integration/test_vertical_slice.py::test_vfr_vertical_slice_uses_measured_nonuniform_pts_and_never_nominal_fps","tests/vip_fvs/unit/test_refinement_adapter.py","tests/vip_fvs/unit/test_real_source_temporal_authority.py","tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py","tests/vip_fvs/fixtures/vfr_nonuniform.json"],
+      "assertions":["exact frame positions use measured source-native integer PTS plus validated timebase and selected stream","semantic/matched time never authorizes exact source-frame work","no seconds-times-nominal-FPS inference for VFR","typed coordinate domains and evidence classes remain distinct"]
+    },
+    {
+      "id":"RO-EDITORIAL-QC-04","domain":"editorial/QC",
+      "read_scope":["src/vip_fvs/review_bundle.py","src/vip_fvs/human_decision.py","src/vip_fvs/editorial_plan.py","src/vip_fvs/real_plan.py","src/vip_fvs/real_preview_verifier.py","src/vip_fvs/real_preview_qc.py","src/vip_fvs/real_preview_receipt.py","src/gate3/qc.py","src/gate3/verify.py","src/gate3/receipt.py","schemas/vip_fvs/","tests/vip_fvs/","tests/gate3/"],
+      "existing_entrypoints":["tests/vip_fvs/unit/test_review_bundle.py","tests/vip_fvs/unit/test_human_decision.py","tests/vip_fvs/unit/test_editorial_plan.py","tests/vip_fvs/unit/test_real_plan_revision_binding.py","tests/vip_fvs/unit/test_real_preview_receipt.py","tests/vip_fvs/adversarial/test_editorial_authority.py","tests/vip_fvs/adversarial/test_real_plan_authority.py","tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py","tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py","tests/vip_fvs/integration/test_editorial_resume.py","tests/vip_fvs/integration/test_review_bundle_persistence.py","tests/vip_fvs/integration/test_real_preview_cli.py","tests/vip_fvs/integration/test_vertical_slice.py","tests/gate3/test_fvs_synthetic.py"],
+      "planned_or_absent_at_base":["tests/vip_fvs/unit/test_real_preview_qc.py"],
+      "assertions":["human ACCEPT remains EDITORIAL_INFERENCE; technical QC/verifier evidence remains MEASURED; visual/audio observations remain NOT_OBSERVED unless separately observed","independent verifier rebinds source, plan, authorization, attempt, output, and lineage evidence","receipt SUCCEEDED requires same-attempt verifier and QC PASS, output digest/bytes and sealed lineage; nonproduction/export eligibility stays false","source-native PTS/timebase authority and explicit NOT_OBSERVED remain intact"]
+    },
+    {
+      "id":"RO-GATE-SYNTHETIC-05","domain":"Gate1/Gate2 synthetic boundaries",
+      "read_scope":["src/gate1/","src/gate2/","tests/gate1/","tests/gate2/","docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md"],
+      "existing_entrypoints":[],
+      "planned_or_absent_at_base":["tests/gate1/unit/test_canonical_json.py","tests/gate1/unit/test_schemas.py","tests/gate1/unit/test_contract_validator.py","tests/gate1/unit/test_ranking.py","tests/gate1/unit/test_evaluation.py","tests/gate1/unit/test_artifacts_verifier.py","tests/gate1/integration/","tests/gate2/unit/test_measure.py","tests/gate2/unit/test_preregistration.py","tests/gate2/unit/test_workload.py","tests/gate2/unit/test_faults.py","tests/gate2/unit/test_decision.py","tests/gate2/unit/test_verify.py","tests/gate2/integration/test_preregistration_contract.py","tests/gate2/integration/test_recovery_apparatus.py","tests/gate2/integration/test_cli.py","tests/gate2/integration/test_scale_restart_decision.py"],
+      "assertions":["when the exact candidate contains these suites, use generated/synthetic fixtures only","no provider/cloud/model download/protected archive execution, real benchmark/winner claim, real Gate-2 M4 or mechanism promotion","missing-at-base suites remain planned, not claimed as run or present"]
+    },
+    {
+      "id":"RO-ATLAS-CONTRACTS-06","domain":"Atlas/contracts",
+      "read_scope":[".orchestration/remaining-work/atlas/atlas.json",".orchestration/remaining-work/atlas/contract-registry.json",".orchestration/remaining-work/atlas/derivation-evidence.json",".orchestration/remaining-work/prompts/H3-G01/",".orchestration/remaining-work/prompts/H3-G02/","scripts/verify-remaining-work-atlas.py","scripts/preflight-remaining-work-launch.py","tests/scripts/"],
+      "existing_entrypoints":["tests/scripts/test_verify_remaining_work_atlas.py::test_build_green_requires_candidate_generation","tests/scripts/test_verify_remaining_work_atlas.py::test_verifying_requires_exact_candidate_generation","tests/scripts/test_verify_remaining_work_atlas.py::test_contract_fingerprint_mismatch_requires_dirty_state","tests/scripts/test_verify_remaining_work_atlas.py::test_contract_transition_verification_does_not_mutate_historical_receipt","tests/scripts/test_verify_remaining_work_atlas.py::test_stale_in_flight_cannot_launch","tests/scripts/test_verify_remaining_work_atlas.py::test_prompt_metadata_receipt_contract_is_exact","tests/scripts/test_preflight_remaining_work_launch.py::test_packet_preflight_rejects_contract_fingerprint_drift","tests/scripts/test_preflight_remaining_work_launch.py::test_packet_preflight_rejects_dependency_head_mismatch_as_stale","tests/scripts/test_preflight_remaining_work_launch.py::test_workspace_preflight_verify_rejects_noncandidate_head"],
+      "assertions":["bind regression evidence to exact G02 candidate tree, matrix digest, root generations and consumed contract fingerprints","stale or mismatched handoff/dependency/fingerprint fails closed","historical receipts remain immutable","do not claim absent G01 matrix or candidate evidence"]
+    },
+    {
+      "id":"RO-STATIC-SOURCE-AUTH-07","domain":"static/source authorization",
+      "read_scope":["scripts/","src/vip_fvs/","src/gate3/","docs/architecture/CANONICAL_CONTRACTS.md",".orchestration/remaining-work/prompts/H3-G02/core.md"],
+      "existing_entrypoints":["python3 tests/scripts/test_verify_workspace_source_authorization.py","python3 scripts/verify-gate0.py --deny-network --no-provider --secrets --redaction --prohibited-artifacts","git diff --check"],
+      "conditional_or_network_sensitive_checks":["bash scripts/verify-workspace.sh (inspect exact invocation first; current script includes a gh repository-view/privacy check, so do not treat it as a purely local static command)","python3 -m pytest tests/gate0/integration/test_preflight_egress.py -q (runtime/sandbox behavior only when exact G01 suite/authority includes this check)"],
+      "assertions":["source authorization and local-only egress boundaries remain fail-closed","no newly introduced provider/network/model-download/protected-source/export path is authorized by G02","source identity, revision, attempt, provenance and evidence state remain materialized","distinguish static source inspection from runtime egress proof","run authorized checks against the exact integration candidate and record commands/outputs/exit status"]
+    }
+  ],
+  "notes": [
+    "The regression names are a prebuild menu, not a claim that every test remains unchanged or belongs in the final exact G01-named suite.",
+    "The final shard/command set is rebound to the exact G01 matrix, merged-root surfaces, and candidate tree before execution.",
+    "Gate1/Gate2 test paths listed above are Atlas-planned surfaces absent from the base snapshot, not verified existing tests."
+  ]
+}
