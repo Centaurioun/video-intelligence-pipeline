@@ -1,0 +1,981 @@
+{
+  "base_head": "d888ddbed37eada58bfdf041295f02afdef4d9fd",
+  "canonical_consumer_count": 23,
+  "scope": "All H3 nodes; classifications completed in proposal",
+  "nodes": [
+    {
+      "id": "H3-A01",
+      "title": "Reconcile accepted Task-3 and local Task-4 successor lineage into an executable Gate-0 base",
+      "state": "VERIFIED",
+      "canonical_consumer": true,
+      "candidate_sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A01/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_rev18_plan_v7",
+          "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6"
+        },
+        {
+          "id": "gate0_task3_frozen_candidate",
+          "fingerprint": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9"
+        },
+        {
+          "id": "gate0_task3_frozen_tree",
+          "fingerprint": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      ]
+    },
+    {
+      "id": "H3-A02",
+      "title": "Implement amended Task-4 parsed projection handoff over accepted Task-3 source",
+      "state": "VERIFIED",
+      "canonical_consumer": true,
+      "candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A02/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_task3_frozen_candidate",
+          "fingerprint": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      ]
+    },
+    {
+      "id": "H3-A03",
+      "title": "Implement Task-5 byte-exact SignedImageProjection materialization",
+      "state": "VERIFY_READY",
+      "canonical_consumer": true,
+      "candidate_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      ]
+    },
+    {
+      "id": "H3-A04",
+      "title": "Implement Task-6 verifier-controlled same-flow association and N4A handoff wiring",
+      "state": "READY",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      ]
+    },
+    {
+      "id": "H3-A05",
+      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A05/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_rev18_plan_v7",
+          "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      ]
+    },
+    {
+      "id": "H3-A06",
+      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_rev18_plan_v7",
+          "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      ]
+    },
+    {
+      "id": "H3-A07",
+      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A07/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_rev18_plan_v7",
+          "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      ]
+    },
+    {
+      "id": "H3-B01",
+      "title": "Stabilize product-owned semantic-space, generation, persistence, and index lifecycle contracts",
+      "state": "VERIFIED",
+      "canonical_consumer": true,
+      "candidate_sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B01/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "persistent_index_terminal",
+          "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+        },
+        {
+          "id": "persistent_index_indexer",
+          "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b"
+        },
+        {
+          "id": "persistent_index_storage",
+          "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        },
+        {
+          "id": "persistent_index_model_space",
+          "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
+        }
+      ]
+    },
+    {
+      "id": "H3-B02",
+      "title": "Close retained last-location removal / old-digest activity lifecycle gap",
+      "state": "VERIFIED",
+      "canonical_consumer": false,
+      "candidate_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B02/core.md",
+      "consumed_contracts": [
+        {
+          "id": "persistent_index_terminal",
+          "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+        },
+        {
+          "id": "persistent_index_indexer",
+          "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b"
+        },
+        {
+          "id": "persistent_index_storage",
+          "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        }
+      ]
+    },
+    {
+      "id": "H3-B03",
+      "title": "Preserve Attempt-4 exact Top-K/materialization behavior behind a stable search contract",
+      "state": "VERIFIED",
+      "canonical_consumer": false,
+      "candidate_sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B03/core.md",
+      "consumed_contracts": [
+        {
+          "id": "persistent_index_attempt4",
+          "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+        },
+        {
+          "id": "persistent_index_search",
+          "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+        },
+        {
+          "id": "persistent_index_storage",
+          "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        }
+      ]
+    },
+    {
+      "id": "H3-B04",
+      "title": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
+      "state": "VERIFIED",
+      "canonical_consumer": false,
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+      "consumed_contracts": [
+        {
+          "id": "vip_fvs_local_semantic",
+          "fingerprint": "851b18616d0b2e338e8221728bcfa5b423462156"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+        },
+        {
+          "id": "persistent_index_attempt4",
+          "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+        },
+        {
+          "id": "persistent_index_model_space",
+          "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
+        },
+        {
+          "id": "persistent_index_search",
+          "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+        }
+      ]
+    },
+    {
+      "id": "H3-B05",
+      "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
+      "state": "VERIFY_READY",
+      "canonical_consumer": false,
+      "candidate_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+      "consumed_contracts": [
+        {
+          "id": "vip_fvs_coordinator",
+          "fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        },
+        {
+          "id": "vip_fvs_cli",
+          "fingerprint": "821bcd239baa60d5feae77bf55db2aa8489a07c3"
+        },
+        {
+          "id": "vip_fvs_semantic_index",
+          "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        }
+      ]
+    },
+    {
+      "id": "H3-C01",
+      "title": "Generalize deterministic source inventory/provenance from one source to a multi-source manifest",
+      "state": "VERIFIED",
+      "canonical_consumer": true,
+      "candidate_sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C01/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "vip_fvs_real_source_service",
+          "fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_source_adapter",
+          "fingerprint": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"
+        }
+      ]
+    },
+    {
+      "id": "H3-C02",
+      "title": "Implement multi-source indexing orchestration with duplicate-byte reuse and per-source isolation",
+      "state": "VERIFY_READY",
+      "canonical_consumer": false,
+      "candidate_sha": "33cfc22825970c1839e118a6f5769b593587245c",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+      "consumed_contracts": [
+        {
+          "id": "persistent_index_terminal",
+          "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "vip_fvs_real_source_service",
+          "fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+        },
+        {
+          "id": "vip_fvs_semantic_index",
+          "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        }
+      ]
+    },
+    {
+      "id": "H3-C03",
+      "title": "Complete incremental add/change/remove and last-location reconciliation across multi-source runs",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "canonical_consumer": false,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+      "consumed_contracts": [
+        {
+          "id": "persistent_index_terminal",
+          "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+        },
+        {
+          "id": "persistent_index_indexer",
+          "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40"
+        },
+        {
+          "id": "persistent_index_storage",
+          "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        }
+      ]
+    },
+    {
+      "id": "H3-C04",
+      "title": "Add deterministic restart/resume and crash-recovery behavior for multi-source indexing runs",
+      "state": "PLANNED",
+      "canonical_consumer": false,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+      "consumed_contracts": [
+        {
+          "id": "persistent_index_terminal",
+          "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+        },
+        {
+          "id": "persistent_index_storage",
+          "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        }
+      ]
+    },
+    {
+      "id": "H3-C05",
+      "title": "Complete product-facing natural-language retrieval across the multi-source index with provenance-rich non-binding candidates",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.md",
+      "consumed_contracts": [
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "vip_fvs_coordinator",
+          "fingerprint": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "vip_fvs_semantic_index",
+          "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        }
+      ]
+    },
+    {
+      "id": "H3-D01",
+      "title": "Reimplement Gate-1-compatible capability descriptors, common envelope, pinned controls, disjointness, and label firewall",
+      "state": "VERIFIED",
+      "canonical_consumer": true,
+      "candidate_sha": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D01/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "execution_portfolio_design",
+          "fingerprint": "ab92ab94584978e4c5d71450724b5b932ac80188"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      ]
+    },
+    {
+      "id": "H3-E01",
+      "title": "Generalize source-native measured refinement request/authority from the accepted FVS path",
+      "state": "VERIFY_READY",
+      "canonical_consumer": true,
+      "candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate3_refinement",
+          "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_refinement_adapter",
+          "fingerprint": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
+        }
+      ]
+    },
+    {
+      "id": "H3-E02",
+      "title": "Generalize explicit human decision, revision binding, and editorial resume semantics",
+      "state": "READY",
+      "canonical_consumer": false,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+      "consumed_contracts": [
+        {
+          "id": "vip_fvs_editorial_plan",
+          "fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1"
+        },
+        {
+          "id": "gate3_functional_candidate",
+          "fingerprint": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab"
+        },
+        {
+          "id": "gate3_reconciliation",
+          "fingerprint": "a2e524da259598a8252185df41ea94e023947f80"
+        },
+        {
+          "id": "vip_fvs_review_bundle",
+          "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+        },
+        {
+          "id": "vip_fvs_human_decision",
+          "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+        }
+      ]
+    },
+    {
+      "id": "H3-E03",
+      "title": "Generalize versioned edit-plan assembly with source revisions, measured refinement attribution, and decision provenance",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E03/core.md",
+      "consumed_contracts": [
+        {
+          "id": "gate3_plan",
+          "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f"
+        },
+        {
+          "id": "vip_fvs_editorial_plan",
+          "fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "vip_fvs_review_bundle",
+          "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+        },
+        {
+          "id": "vip_fvs_human_decision",
+          "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+        },
+        {
+          "id": "vip_fvs_real_plan",
+          "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+        }
+      ]
+    },
+    {
+      "id": "H3-E04",
+      "title": "Generalize safe non-production render and exact output verification on generated/synthetic fixtures",
+      "state": "PLANNED",
+      "canonical_consumer": false,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      "consumed_contracts": [
+        {
+          "id": "gate3_functional_candidate",
+          "fingerprint": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_real_plan",
+          "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+        },
+        {
+          "id": "vip_fvs_local_preview",
+          "fingerprint": "65b99260c220ff9f0b8de132b1a104589572a43c"
+        }
+      ]
+    },
+    {
+      "id": "H3-E05",
+      "title": "Close technical/editorial QC, verifier, and digest-bound receipt flow across the generalized local-first pipeline",
+      "state": "PLANNED",
+      "canonical_consumer": false,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E05/core.md",
+      "consumed_contracts": [
+        {
+          "id": "gate3_qc",
+          "fingerprint": "e9161a659625dea00fb2b2cb5d269c2cc56de5af"
+        },
+        {
+          "id": "gate3_reconciliation",
+          "fingerprint": "a2e524da259598a8252185df41ea94e023947f80"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_preview_verifier",
+          "fingerprint": "da5145cc94ccc7186978151113680b210d1a0e67"
+        },
+        {
+          "id": "vip_fvs_preview_qc",
+          "fingerprint": "9b42e82439318fbbe1a0372eba8d1793d33a5442"
+        },
+        {
+          "id": "vip_fvs_preview_receipt",
+          "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260"
+        }
+      ]
+    },
+    {
+      "id": "H3-F01",
+      "title": "Port Gate-2 measurement, preregistration, and evidence-to-mechanism contracts onto the current pipeline",
+      "state": "VERIFIED",
+      "canonical_consumer": true,
+      "candidate_sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
+      "consumed_contracts": [
+        {
+          "id": "gate2_synthetic_candidate",
+          "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+        },
+        {
+          "id": "gate2_reconciliation",
+          "fingerprint": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        },
+        {
+          "id": "gate2_protocol_candidate",
+          "fingerprint": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7"
+        },
+        {
+          "id": "gate2_measure_candidate",
+          "fingerprint": "07588fc7c721068b678f41023f7358b53c275c0b"
+        },
+        {
+          "id": "gate2_preregistration_schema_candidate",
+          "fingerprint": "3530190eabd6efccfae0cb090423c310c6e12c02"
+        },
+        {
+          "id": "gate2_measurement_schema_candidate",
+          "fingerprint": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+        }
+      ]
+    },
+    {
+      "id": "H3-F02",
+      "title": "Build bounded synthetic/generated workload, fault, restart, and recovery apparatus against current index/FVS surfaces",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-F02/core.md",
+      "consumed_contracts": [
+        {
+          "id": "gate2_synthetic_candidate",
+          "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+        },
+        {
+          "id": "persistent_index_attempt4",
+          "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        },
+        {
+          "id": "gate2_faults_candidate",
+          "fingerprint": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1"
+        },
+        {
+          "id": "gate2_workload_candidate",
+          "fingerprint": "07a009b09890f7bede1087874e9242e064d8aacb"
+        },
+        {
+          "id": "gate2_model_candidate",
+          "fingerprint": "b3808a664c4e78a504d642c734277bbf833bdb3d"
+        },
+        {
+          "id": "gate2_experiments_candidate",
+          "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+        }
+      ]
+    },
+    {
+      "id": "H3-F03",
+      "title": "Produce bounded scale/restart/performance evidence and mechanism decision without preselecting ANN/queue/cache services",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-F03/core.md",
+      "consumed_contracts": [
+        {
+          "id": "gate2_synthetic_candidate",
+          "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+        },
+        {
+          "id": "persistent_index_attempt4",
+          "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate2_reconciliation",
+          "fingerprint": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e"
+        },
+        {
+          "id": "gate2_decision_candidate",
+          "fingerprint": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e"
+        },
+        {
+          "id": "gate2_verify_candidate",
+          "fingerprint": "a692e5036a8d5c75251b1c2416bbafda5ead2368"
+        },
+        {
+          "id": "gate2_cli_candidate",
+          "fingerprint": "ce1004bca5a5912dc08abc29f2ea4609fda58d87"
+        },
+        {
+          "id": "gate2_experiments_candidate",
+          "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+        },
+        {
+          "id": "gate2_discrimination_candidate",
+          "fingerprint": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3"
+        },
+        {
+          "id": "gate2_disposition_schema_candidate",
+          "fingerprint": "c2052f28b8bd6e9e12eae0903269cc095d264e9e"
+        }
+      ]
+    },
+    {
+      "id": "H3-G01",
+      "title": "Analyze actual completed-root overlap and contract deltas; produce convergence/resolution matrix",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "execution_portfolio_design",
+          "fingerprint": "ab92ab94584978e4c5d71450724b5b932ac80188"
+        },
+        {
+          "id": "atlas_design",
+          "fingerprint": "164b8ebaa19beac8301be2f56fe2b66858722644"
+        }
+      ]
+    },
+    {
+      "id": "H3-G02",
+      "title": "Assemble reconciled integration candidate and run cross-system regression on an isolated integration branch",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        }
+      ]
+    },
+    {
+      "id": "H3-G03",
+      "title": "Close parallel verification/review debt and issue final current-scope local-first readiness receipt",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-G03/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "atlas_design",
+          "fingerprint": "164b8ebaa19beac8301be2f56fe2b66858722644"
+        }
+      ]
+    },
+    {
+      "id": "H3-D02",
+      "title": "Add an explicit retrieval query-modality envelope and future image/video-reference seams without provider/model expansion",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md",
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      ]
+    },
+    {
+      "id": "H3-D03",
+      "title": "Reimplement controlled one-axis comparison, validity/outcome separation, and omission/failure accounting",
+      "state": "VERIFIED",
+      "canonical_consumer": true,
+      "candidate_sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D03/core.md",
+      "consumed_contracts": [
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      ]
+    },
+    {
+      "id": "H3-D04",
+      "title": "Reimplement Gate-1 artifact/control/verifier layer against current contracts without importing stale controller eligibility",
+      "state": "VERIFIED",
+      "canonical_consumer": true,
+      "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D04/core.md",
+      "consumed_contracts": [
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      ]
+    },
+    {
+      "id": "H3-D05",
+      "title": "Build benchmark-ready local harness on synthetic/generated fixtures only; no real benchmark or winner claim",
+      "state": "PLANNED",
+      "canonical_consumer": true,
+      "candidate_sha": null,
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
+      "consumed_contracts": [
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      ]
+    }
+  ]
+}

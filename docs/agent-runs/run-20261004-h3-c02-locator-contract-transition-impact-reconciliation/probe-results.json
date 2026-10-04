@@ -1,0 +1,34 @@
+{
+  "baseline": [],
+  "A_global_registry_only": [
+    "contract fingerprint mismatch for H3-A01: canonical_contracts",
+    "contract fingerprint mismatch for H3-A02: canonical_contracts",
+    "contract fingerprint mismatch for H3-A03: canonical_contracts",
+    "contract fingerprint mismatch for H3-A04: canonical_contracts",
+    "contract fingerprint mismatch for H3-A05: canonical_contracts",
+    "contract fingerprint mismatch for H3-A06: canonical_contracts",
+    "contract fingerprint mismatch for H3-A07: canonical_contracts",
+    "contract fingerprint mismatch for H3-B01: canonical_contracts",
+    "contract fingerprint mismatch for H3-C01: canonical_contracts",
+    "contract fingerprint mismatch for H3-C05: canonical_contracts",
+    "contract fingerprint mismatch for H3-D01: canonical_contracts",
+    "contract fingerprint mismatch for H3-E01: canonical_contracts",
+    "contract fingerprint mismatch for H3-F01: canonical_contracts",
+    "contract fingerprint mismatch for H3-F02: canonical_contracts",
+    "contract fingerprint mismatch for H3-F03: canonical_contracts",
+    "contract fingerprint mismatch for H3-G01: canonical_contracts",
+    "contract fingerprint mismatch for H3-G02: canonical_contracts",
+    "contract fingerprint mismatch for H3-G03: canonical_contracts",
+    "contract fingerprint mismatch for H3-D02: canonical_contracts",
+    "contract fingerprint mismatch for H3-D03: canonical_contracts",
+    "contract fingerprint mismatch for H3-D04: canonical_contracts",
+    "contract fingerprint mismatch for H3-D05: canonical_contracts"
+  ],
+  "B_additive_registry_only": [],
+  "D_core_only_new_canonical": [
+    "prompt consumed_contracts mismatch for H3-C05"
+  ],
+  "D_core_and_node_new_canonical": [
+    "contract fingerprint mismatch for H3-C05: canonical_contracts"
+  ]
+}
