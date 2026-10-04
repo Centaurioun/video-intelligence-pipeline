@@ -1,0 +1,56 @@
+{
+  "task": "H3-A05-REFUSAL-SAFE-GIT-PUBLICATION-BOUNDED-REPAIR",
+  "lane_id": "H3-A05-REPAIR-REVIEW-GEN3",
+  "review_base_sha": "484de9f0f5a57985fbe54bc88050eb0fd9d3a748",
+  "product_candidate_sha": "bcbbb3b7e6c57e8e516c986bbdd2ede01d81835d",
+  "product_candidate_tree": "3501f62250f0b56d9d4a7eb153cadece501ab6a4",
+  "contract": "h3-a05-core-v1.0.0",
+  "review_disposition": "NEEDS_WORK",
+  "blocker_state": "ONE_HIGH_FINDING",
+  "findings": [
+    {
+      "id": "H3-A05-REVIEW-GEN3-P001",
+      "severity": "HIGH",
+      "title": "Success is returned without reopening the published pack in the real object database",
+      "location": "src/gate0/feasibility/macos_stage_b_evidence_seal.py:351-352",
+      "evidence": "_pack_payload indexes and validates the pack while GIT_OBJECT_DIRECTORY points at the temporary object store. _publish_object_pack then hard-links the temporary pack/index into the real object directory and _write_b immediately returns the preconstructed SealResult. No Git lookup or blob byte reread is performed against the real repository ODB after publication.",
+      "why": "The critical SUCCESS invariant requires the exact validated projection objects/tree/commit to be durably present in the actual repository and reread byte-exactly. Existing success test lines 457-470 does independently read through real-repository Git helpers, which is useful test evidence, but the production API can still return success without checking that actual-ODB lookup succeeds after publication. Temporary-store validation alone does not establish the stated real-ODB postcondition.",
+      "suggestion": "After the pack becomes visible, verify the result via Git with the temporary object-directory override absent: resolve the returned commit/tree and reread each of the eight projection blobs from the real ODB, comparing exact bytes. Ensure this post-publication path cannot return a refusal after objects are published; structure publication/validation so any failure handling preserves REFUSAL => zero newly visible real objects. Also clarify and enforce the intended crash-durability boundary for the final pack/index directory entries if ‘durably present’ includes process/host crash persistence.",
+      "scope": "Authorized source path; no scope expansion appears necessary."
+    },
+    {
+      "id": "H3-A05-REVIEW-GEN3-P002",
+      "severity": "LOW",
+      "title": "Publication-failure test does not lock in index-before-pack ordering",
+      "location": "tests/gate0/unit/test_evidence_seal.py:428-454",
+      "evidence": "The injection fails the second os.link call without checking its destination suffix. The assertions only require refusal, unchanged enumerated object IDs, and absence of that second destination. If implementation regresses to pack-first ordering, the second operation is index publication; its failure can clean up the first pack successfully and still satisfy these assertions.",
+      "why": "The test no longer guards the failure mode that motivated the generation-3 ordering change (cleanup failure leaving a final unindexed .pack file).",
+      "suggestion": "Assert the exact publication order (.idx destination first, .pack second), or inject a failure specifically when linking the final .pack after a successful index link, then verify the real ODB object set is unchanged and no final .pack exists. Separately report any harmless orphan .idx residue as filesystem residue, not as an ODB object.",
+      "scope": "Authorized test path."
+    }
+  ],
+  "attacked_invariants": {
+    "refusal_real_odb_leakage": "Implementation uses isolated temporary object_directory for hash-object, write-tree, commit-tree, pack-objects, and index-pack; the added exact path-set refusal test enumerates complete repository object IDs before/after. Partial publication failure test also enumerates complete object IDs. Static review finds real publication only after staged-tree, parent/tree, and temp blob byte validation.",
+    "publication_order": "Current code links the .idx first and .pack second, which avoids leaving a final unindexed pack on second-link failure even if .idx cleanup fails. However the test does not enforce that order (P002). A failed second link with failing .idx unlink can leave an orphan .idx filesystem file; it is not a Git-visible object and the object-set assertion remains valid.",
+    "temporary_odb_final_authority": "Temporary ODB is used to construct/validate candidates and pack, but candidate is copied as a strict indexed pack into actual ODB. Production does not verify actual-ODB lookups after publication (P001).",
+    "successful_real_odb_objects": "Success test independently rereads commit parent, tree, inherited entries, and exact projection blob bytes through the real repository helpers at tests/gate0/unit/test_evidence_seal.py:457-470; production method itself does not perform the post-publication reread (P001).",
+    "independent_path_oracle": "PASS: tests/gate0/unit/test_evidence_seal.py:30-39 hard-codes the exact eight S9 paths and their handoff byte fields, and success oracle at lines 464-468 uses only this tuple, not production _MEMBER_FIELDS.",
+    "path_set_drift": "PASS by static review: _validate_staged_tree compares actual additions to the member paths; independent success test asserts exact added path set.",
+    "claim_lifecycle": "PASS by static review: seal_n4b first calls boundary_mod._claim_n4a_handoff(handoff) at source line 357; content and S7 validation follow. No second lifecycle registry/claim is introduced here; boundary module retains shared claim implementation.",
+    "self_reference": "PASS by static review: staged tree SHA is rejected if present in identity bytes at source lines 198-200; contract also excludes commit/tree/post-B identity from B.",
+    "exact_s7_parent_and_inherited_entries": "PASS by static review and success test: commit-tree receives s7.commit_sha; candidate parent is checked in temporary ODB; test checks returned parent and unchanged inherited entries.",
+    "exact_handoff_bytes": "PASS by static review and success test: staged blobs compare to handoff projection bytes; independent success test rereads each blob and compares exact handoff fields. Production post-publication actual ODB reread remains P001.",
+    "slot_5_firewall_and_no_primitive_recomputation": "PASS by static review: seal only receives explicit handoff, reads handoff.measured_primitive/projection, and does not access compatibility storage or recompute primitive members; claim call delegates to shared boundary lifecycle."
+  },
+  "verification": {
+    "diff_review": "git diff 484de9f0f5a57985fbe54bc88050eb0fd9d3a748 bcbbb3b7e6c57e8e516c986bbdd2ede01d81835d",
+    "diff_check": "PASS",
+    "focused_tests": "NOT_RUN: repository-prescribed .venv-gate0/bin/pytest is absent in this review worktree; system pytest command also unavailable. Root build evidence should be used for executed test results.",
+    "changed_product_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ]
+  },
+  "contract_deltas": [],
+  "reviewed_at": "2026-10-05"
+}

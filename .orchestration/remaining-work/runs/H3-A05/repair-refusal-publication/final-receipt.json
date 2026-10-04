@@ -1,0 +1,59 @@
+{
+  "TASK": "H3-A05-REFUSAL-SAFE-GIT-PUBLICATION-BOUNDED-REPAIR",
+  "STATUS": "BUILD_GREEN",
+  "VERIFICATION_STATUS": "NOT_VERIFIED",
+  "FAILED_CANDIDATE": {
+    "SHA": "484de9f0f5a57985fbe54bc88050eb0fd9d3a748",
+    "TREE": "c6dbaff64dbb6d1e94032a109e2f3da069a31e5c"
+  },
+  "ROOT_CAUSE": "_write_b wrote projection blobs with hash-object -w and wrote a tree in the real ODB before all staged-tree validation completed.",
+  "RED_OBJECT_DELTA": {
+    "reproduction": "Fresh synthetic Git repository; complete object IDs enumerated with git cat-file --batch-all-objects --batch-check=%(objectname).",
+    "before_to_after": 11,
+    "new_real_objects": 11,
+    "evidence": "red-real-odb-reproduction.json"
+  },
+  "REPAIR_STRATEGY": "Construct and validate in a temporary Git object store with the repository ODB as an alternate; build and index a strict pack there; stage pack and index under temporary names in the real pack directory; publish .idx first and .pack last as the final visibility point.",
+  "REFUSAL_REAL_ODB_DELTA": {
+    "path_set_refusal": 0,
+    "injected_final_publication_failure": 0,
+    "verification": "Complete real object-id set equality before and after refusal.",
+    "evidence": [
+      "test_refused_seal_leaves_real_object_database_unchanged",
+      "test_failed_object_index_publication_leaves_real_object_database_unchanged"
+    ]
+  },
+  "SUCCESS_PUBLICATION": "Focused success test observed the commit parent, tree, unchanged inherited entries, and all eight blobs through the actual repository ODB and compared blob bytes exactly with the handoff. Independent review found the production success path does not itself reopen the published objects after linking; see open review Problem H3-A05-REVIEW-GEN3-P001.",
+  "INDEPENDENT_PATH_ORACLE": [
+    "S9/executable-code-region.bin",
+    "S9/Info.plist",
+    "S9/CodeResources",
+    "S9/superblob-index.bin",
+    "S9/CodeDirectory",
+    "S9/Entitlements.blob",
+    "S9/DER-Entitlements.blob",
+    "S9/identity.json"
+  ],
+  "PRODUCT_CANDIDATE_SHA": "bcbbb3b7e6c57e8e516c986bbdd2ede01d81835d",
+  "PRODUCT_CANDIDATE_TREE": "3501f62250f0b56d9d4a7eb153cadece501ab6a4",
+  "FOCUSED_TESTS": "3 passed, 17 deselected in 4.35s; complete seal module was included in full regression.",
+  "FULL_REGRESSION": "302 passed in 174.42s across test_evidence_seal.py, test_evidence_boundary.py, test_evidence_projection.py.",
+  "INTERFACE_TESTS": "2 passed in 0.04s.",
+  "CODE_REVIEW": {
+    "disposition": "NEEDS_WORK",
+    "memo": "independent-review-gen3.json",
+    "findings": [
+      "H3-A05-REVIEW-GEN3-P001 HIGH: production does not reread published commit/tree/blobs from the real ODB after publication.",
+      "H3-A05-REVIEW-GEN3-P002 LOW: test does not assert the .idx-before-.pack link order."
+    ],
+    "bounded_repair_disposition": "No fourth repair generation attempted; repository guidance requires architecture reconsideration after three generations in this load-bearing area."
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    "Original real-ODB refusal leak: addressed and regression passes.",
+    "Original production-derived success oracle: addressed with the independent hard-coded eight-path oracle.",
+    "Review P001 and P002 remain open."
+  ],
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "exact-candidate verification"
+}

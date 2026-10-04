@@ -1,0 +1,55 @@
+{
+  "TASK": "H3-A05-REFUSAL-SAFE-GIT-PUBLICATION-BOUNDED-REPAIR",
+  "STATUS": "BUILD_GREEN",
+  "PRODUCT_CANDIDATE_SHA": "bcbbb3b7e6c57e8e516c986bbdd2ede01d81835d",
+  "PRODUCT_CANDIDATE_TREE": "3501f62250f0b56d9d4a7eb153cadece501ab6a4",
+  "BASE_SHA": "484de9f0f5a57985fbe54bc88050eb0fd9d3a748",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-A05/repair-refusal-publication/red-partial-index-publication-reproduction.json",
+    ".orchestration/remaining-work/runs/H3-A05/repair-refusal-publication/red-real-odb-reproduction.json",
+    ".orchestration/remaining-work/runs/H3-A05/repair-refusal-publication/red-orphan-pack-residue-reproduction.json",
+    ".orchestration/remaining-work/runs/H3-A05/repair-refusal-publication/tdd-repair-evidence.json",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "FOCUSED_TESTS": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py",
+    "result": "3 passed, 17 deselected in 4.35s (ODB refusal equality, failed final publication, real-ODB success readback)"
+  },
+  "FULL_REGRESSION": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py",
+    "result": "302 passed in 174.42s"
+  },
+  "INTERFACE_TESTS": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete",
+    "result": "2 passed in 0.04s"
+  },
+  "COMPILEALL": "PASS: PYTHONPATH=.:src existing .venv-gate0 Python compileall over src/gate0/feasibility and tests/gate0/unit.",
+  "DIFF_CHECK": "PASS: git diff --check 484de9f0f5a57985fbe54bc88050eb0fd9d3a748 (candidate bcbbb3b7e6c57e8e516c986bbdd2ede01d81835d).",
+  "SECRET_REDACTION": "PASS: scripts/verify-gate0.py --secrets --redaction; secrets=PASS, redaction=PASS.",
+  "WORKSPACE_VERIFIER": {
+    "status": "FAIL_4_PREEXISTING_OR_WORKFLOW_CONDITIONS",
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "workspace source-authorization resolver classified seven existing Gate-0 evidence paths as unauthorized; remote freshness and current root identity were NOT_OBSERVED"
+    ],
+    "secret_scan": "PASS: no tracked high-confidence secret patterns"
+  },
+  "CODE_REVIEW": {
+    "disposition": "NEEDS_WORK",
+    "memo": ".orchestration/remaining-work/runs/H3-A05/repair-refusal-publication/independent-review-gen3.json",
+    "memo_commit": "c7cfdb01",
+    "findings": [
+      "H3-A05-REVIEW-GEN3-P001 HIGH: production does not reopen commit/tree/projection blobs via the real ODB after publication, although the success test performs exact real-ODB reread.",
+      "H3-A05-REVIEW-GEN3-P002 LOW: publication failure test does not explicitly assert .idx-before-.pack ordering."
+    ],
+    "review_tests": "NOT_RUN in isolated review worktree; root ran focused and full suites successfully."
+  },
+  "PROBLEMS": [
+    "Original refusal-leakage and production-derived-oracle problems have focused regressions and pass.",
+    "Review P001/P002 remain open; repository bounded-repair policy requires architecture reconsideration before any fourth repair generation in this load-bearing area."
+  ],
+  "VERIFICATION_STATUS": "NOT_VERIFIED; exact-candidate verification remains the next action"
+}
