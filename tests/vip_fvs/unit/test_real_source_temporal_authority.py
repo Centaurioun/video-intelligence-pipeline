@@ -265,6 +265,10 @@ def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict, output_root:
     from vip_fvs.real_source_service import RealSourceRequest, prepare_real_source
 
     runtime = _runtime()
+    # These cases isolate the producer's timebase/digest serialization gates.
+    # The generated-byte binding oracle is exercised without this seam by the
+    # C2 integration tests in test_real_source_prepare.py.
+    monkeypatch.setattr("vip_fvs.real_source_service._gate3_refinement.is_binding_eligible", lambda record: True)
     index = tmp_path / "index"
     output = output_root if output_root is not None else tmp_path / "out"
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
