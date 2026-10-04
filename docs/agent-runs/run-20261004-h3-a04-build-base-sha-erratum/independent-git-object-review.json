@@ -1,0 +1,53 @@
+{
+  "schema_version": "h3-a04-build-base-sha-independent-review.v1",
+  "review_type": "INDEPENDENT_GIT_OBJECT_EVIDENCE_CONFIRMATION",
+  "status": "PASS",
+  "verdict": "CONFIRMED_TRUE_PARENT_AND_ERRATUM_ACCURATE",
+  "checked_at": "2026-10-04T07:11:30+03:00",
+  "object_checks": {
+    "candidate_commit": {
+      "sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+      "command": "git cat-file -p 56e6b975840a067c9ee66e15086d24d1a660d78e",
+      "observed_tree": "ec8b12370f72d1dce351860e612614304987fb50",
+      "observed_parent": "f688cd74a6a2614dcac4d3199ad70c5586618155",
+      "parent_matches_stated_correct_parent": true
+    },
+    "erroneous_object": {
+      "sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+      "command": "git cat-file -t f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+      "exit_code": 128,
+      "output": "fatal: git cat-file: could not get object info",
+      "object_exists": false
+    },
+    "true_parent_commit": {
+      "sha": "f688cd74a6a2614dcac4d3199ad70c5586618155",
+      "command": "git cat-file -p f688cd74a6a2614dcac4d3199ad70c5586618155",
+      "observed_tree": "0852d51ced8c7876a88425c1cbbbb131e21c26b3",
+      "parents": [
+        "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+        "e37cdf509823add860fa2eb0d64b68a94ee1fba1"
+      ],
+      "message": "Merge commit 'e37cdf509823add860fa2eb0d64b68a94ee1fba1' into codex/h3-a04-v102-build-resume-20261004",
+      "is_valid_merge_of_canonical_main_and_a03_dependency": true
+    },
+    "branch_head_relationship": {
+      "head_sha": "191af2aa963686e26b12ebf624493e002e8ab6be",
+      "command": "git cat-file -p 191af2aa963686e26b12ebf624493e002e8ab6be",
+      "observed_parent": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+      "observed_tree": "00a8c92dd24674482ef287926ee573b8ed3f9143",
+      "commit_distance_from_candidate": 1
+    },
+    "source_invariance": {
+      "command": "git diff 56e6b975840a067c9ee66e15086d24d1a660d78e 191af2aa963686e26b12ebf624493e002e8ab6be -- ':!.orchestration/remaining-work/runs/H3-A04'",
+      "output_empty": true,
+      "product_source_bytes_identical": true
+    },
+    "historical_evidence_files_blob_ids": {
+      ".orchestration/remaining-work/runs/H3-A04/build-evidence.json": "c25cbfc0ae7cfd377683cf9786689664e3f7a2f7",
+      ".orchestration/remaining-work/runs/H3-A04/handoff.json": "701d249799929b2d10a4adc3afad3f46aedc3938",
+      ".orchestration/remaining-work/runs/H3-A04/feature-review.json": "a16648db290c463cce330539b53640c4f9584800",
+      ".orchestration/remaining-work/runs/H3-A04/h4-evidence.json": "d2749fcc73c16eaaf7b6ffe28a1b807cbed0a328"
+    }
+  },
+  "review_summary": "Git object inspection conclusively proves that product candidate 56e6b975840a067c9ee66e15086d24d1a660d78e has exact Git parent f688cd74a6a2614dcac4d3199ad70c5586618155. The recorded base_sha f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b is a nonexistent Git object. Branch HEAD 191af2aa963686e26b12ebf624493e002e8ab6be is exactly one evidence-only commit after candidate with zero source modifications. Erratum record is verified accurate and durable."
+}
