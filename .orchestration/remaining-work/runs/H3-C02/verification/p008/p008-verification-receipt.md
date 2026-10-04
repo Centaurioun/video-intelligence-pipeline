@@ -29,5 +29,5 @@ CODE_REVIEW: `NEEDS_WORK`; independent review memo: `p008-independent-code-revie
 CONTRACT_DELTAS: None in the immutable product candidate. Verification authority gap: requested v1.0.2 core bytes/hash not available in this checkout.
 PROBLEMS: `P008-VERIFY-STAGING-FAILURE` — source-local staging creation error escapes and halts remaining entries; `P008-VERIFY-CORE-ARTIFACT` — exact requested v1.0.2 authority unavailable, preventing the mandated external-consumer closure disposition; existing `P008-SEPARATE-AT-USE-REPAIR` remains open and was not silently closed.
 CONTROLLER_PROMOTION_ADMISSIBLE: NO.
-PUSH_STATUS: Pending evidence-branch checks and push.
+PUSH_STATUS: Non-force push completed. Initial remote/local equality was confirmed at `26fd38b39406c9f56b68977edf9ad963eb7fe27f`; this receipt update will be pushed as a fast-forward evidence-only follow-up and final equality rechecked.
 NEXT_ACTION: Keep this exact candidate unpromoted. Repair the source-local error boundary in a separately authorized candidate, provide the exact v1.0.2 core artifact, then rerun exact-candidate verification and make the external-consumer disposition against that core.
