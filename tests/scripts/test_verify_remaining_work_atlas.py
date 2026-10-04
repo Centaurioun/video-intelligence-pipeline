@@ -187,7 +187,7 @@ def test_projected_v3_registry_preserves_b01_b02_v1_consumption_and_generation(t
         }
 
 
-def test_historical_atlas_inputs_have_pinned_sha256(tmp_path):
+def test_historical_atlas_inputs_keep_pinned_sha256_through_verification(tmp_path):
     expected = {
         ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/prompts/H3-B01/core.json"): "6396f880adbe145b52f80861100137a55da21eb77b3215a24c58e6e57d6e746c",
         ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/prompts/H3-B01/core.md"): "b3edce675ab69373cee9b994f5e8c54ce402c8baaa6b46128b6619b8e03dcc32",
@@ -199,46 +199,25 @@ def test_historical_atlas_inputs_have_pinned_sha256(tmp_path):
         ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/prompts/H3-C03/core.json"): "59924210bcd5ab2c5931d5a8fa11fb4893119e2bbf032376f975215d9a451daf",
         ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/prompts/H3-C03/core.md"): "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
     }
-    source_candidates = [ROOT]
-    worktrees = subprocess.run(
-        ["git", "-C", str(ROOT), "worktree", "list", "--porcelain"],
-        check=True, capture_output=True, text=True,
-    ).stdout
-    source_candidates.extend(
-        Path(line.removeprefix("worktree "))
-        for line in worktrees.splitlines()
-        if line.startswith("worktree ") and Path(line.removeprefix("worktree ")).exists()
-    )
-    commit_sources = {}
-    for commit in {commit for commit, _ in expected}:
-        commit_sources[commit] = next(
-            (candidate for candidate in source_candidates if subprocess.run(
-                ["git", "-C", str(candidate), "cat-file", "-e", f"{commit}^{{commit}}"],
-                capture_output=True,
-            ).returncode == 0),
-            None,
-        )
-    repo = tmp_path / "historical-oracle"
-    repo.mkdir()
-    subprocess.run(["git", "-C", str(repo), "init", "--quiet"], check=True)
-    for commit, source_root in sorted(commit_sources.items()):
-        if source_root is None:
-            continue
-        subprocess.run(
-            ["git", "-C", str(repo), "fetch", "--quiet", "--no-tags", str(source_root), commit],
-            check=True,
-        )
-    verified = 0
+    root, _, _, _, _ = _candidate_contract_repo(tmp_path)
+    snapshots = {}
     for (commit, path), digest in expected.items():
-        if commit_sources[commit] is None:
-            continue
         blob = subprocess.run(
-            ["git", "-C", str(repo), "show", f"{commit}:{path}"],
+            ["git", "-C", str(ROOT), "show", f"{commit}:{path}"],
             check=True, capture_output=True,
         ).stdout
         assert hashlib.sha256(blob).hexdigest() == digest, f"{commit}:{path}"
-        verified += 1
-    assert verified >= 8, f"only {verified} historical inputs were available locally"
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(blob)
+        snapshots[path] = digest
+
+    result = run_verify(root)
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert {
+        path: hashlib.sha256((root / path).read_bytes()).hexdigest()
+        for path in snapshots
+    } == snapshots
 
 
 def test_duplicate_ids_refuse(tmp_path):
@@ -503,6 +482,17 @@ def test_authenticated_historical_b01_b02_inputs_pass_and_stale_consumer_fails(t
     assert "contract transition ledger invalid" not in result.stderr
     assert "contract fingerprint mismatch for H3-B01" not in result.stderr
     assert "contract fingerprint mismatch for H3-B02" not in result.stderr
+    verified_atlas = json.loads((root / ATLAS_REL).read_text(encoding="utf-8"))
+    assert verified_atlas["contract_registry"][contract_id] == ledger["edges"][-1]["result_fingerprint"]
+    for task_id in ("H3-B01", "H3-B02"):
+        historical_node = next(item for item in verified_atlas["nodes"] if item["id"] == task_id)
+        assert historical_node["consumed_contracts"] == [{
+            "id": contract_id,
+            "fingerprint": ledger["baseline"]["fingerprint"],
+        }]
+        assert historical_node["candidate_generation"]["contract_fingerprints"] == {
+            contract_id: ledger["baseline"]["fingerprint"]
+        }
 
 
 def test_persistent_contract_without_ledger_fails_closed(tmp_path):

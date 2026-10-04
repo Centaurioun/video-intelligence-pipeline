@@ -363,6 +363,7 @@ def test_packet_preflight_accepts_no_ledger_self_transition_for_generic_undeclar
     atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
     atlas = json.loads(atlas_path.read_text())
     node = atlas["nodes"][0]
+    node["state"] = "VERIFY_READY"
     generic_id = "generic_undeclared_contract"
     node["consumed_contracts"] = [{"id": generic_id, "fingerprint": "d" * 40}]
     node["candidate_generation"] = {
@@ -893,10 +894,11 @@ def test_historical_frozen_artifact_sha256_is_unchanged(commit, path, expected):
     assert _git_blob_sha(ROOT, commit, path) == expected
 
 
-def test_packet_preflight_keeps_historical_projection_inputs_at_v1(tmp_path):
+@pytest.mark.parametrize("task_id", ["H3-B01", "H3-B02"])
+def test_packet_preflight_keeps_historical_projection_inputs_at_v1(tmp_path, task_id):
     m = load_mod()
     repo, overlay, _, history = make_ledger_packet(
-        tmp_path, task_id="H3-B02", consumer_fingerprint="V1"
+        tmp_path, task_id=task_id, consumer_fingerprint="V1"
     )
     atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
     before = json.loads(atlas_path.read_text())
@@ -904,7 +906,7 @@ def test_packet_preflight_keeps_historical_projection_inputs_at_v1(tmp_path):
     consumed_before = node_before["consumed_contracts"]
     candidate_fingerprints_before = node_before["candidate_generation"]["contract_fingerprints"]
 
-    got = m.packet_preflight(repo, "H3-B02", overlay)
+    got = m.packet_preflight(repo, task_id, overlay)
 
     after_node = json.loads(atlas_path.read_text())["nodes"][0]
     assert got["status"] == "PASS", got
@@ -916,6 +918,42 @@ def test_packet_preflight_keeps_historical_projection_inputs_at_v1(tmp_path):
     }]
     assert after_node["candidate_generation"]["contract_fingerprints"] == candidate_fingerprints_before
     assert candidate_fingerprints_before[CONTRACT_ID] == history["v1_blob"]
+
+
+def test_packet_preflight_keeps_historical_artifact_bytes_unchanged(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    historical = {
+        ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/prompts/H3-B01/core.json"): "6396f880adbe145b52f80861100137a55da21eb77b3215a24c58e6e57d6e746c",
+        ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/prompts/H3-B01/core.md"): "b3edce675ab69373cee9b994f5e8c54ce402c8baaa6b46128b6619b8e03dcc32",
+        ("a0936efd6a53cbca230ba45f68f720f8e05457e3", ".orchestration/remaining-work/prompts/H3-B02/core.json"): "f7d9ef48c6dfda3ce6418033b06a93fe1c1cff5c615095c649e4a97c01cd2f5a",
+        ("a0936efd6a53cbca230ba45f68f720f8e05457e3", ".orchestration/remaining-work/prompts/H3-B02/core.md"): "7e532821f894e1355ec476e9b5c8b45b1bc8d4e9bae5dc34990b813c990c93ae",
+        ("f3d6968592278b84d2b8b82fe331a3e3d2ccc8a4", ".orchestration/remaining-work/prompts/H3-B02/overlay.json"): "8f2450269563cd29e5dca9146847b450b5eb9fc92afab18d37465266b4be25b3",
+        ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/runs/H3-B01/evidence.json"): "0183d6fe8866e9bf57032c438f7d263b5b7634358c00039458d7ee76355cba2f",
+        ("a0936efd6a53cbca230ba45f68f720f8e05457e3", ".orchestration/remaining-work/runs/H3-B02/run.json"): "2295961ec709ef87270ddb107e19d2b125336386acd29b0933e067e6d6921ba7",
+        ("45b22d6a17f41cd1683dd20b2a2a4d344986ed55", ".orchestration/remaining-work/prompts/H3-C03/core.json"): "59924210bcd5ab2c5931d5a8fa11fb4893119e2bbf032376f975215d9a451daf",
+        ("423607f4022fdfb2df2cf576352b18fb01ad548d", ".orchestration/remaining-work/prompts/H3-C03/core.md"): "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+    }
+    before = {}
+    for (commit, path), expected in historical.items():
+        payload = subprocess.run(
+            ["git", "-C", str(ROOT), "show", f"{commit}:{path}"],
+            check=True,
+            capture_output=True,
+        ).stdout
+        assert hashlib.sha256(payload).hexdigest() == expected, f"{commit}:{path}"
+        target = repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(payload)
+        before[path] = hashlib.sha256(payload).hexdigest()
+
+    result = m.packet_preflight(repo, "H3-X01", overlay)
+
+    assert result["status"] == "PASS", result
+    assert {
+        path: hashlib.sha256((repo / path).read_bytes()).hexdigest()
+        for path in before
+    } == before
 
 
 def test_packet_preflight_historical_ledger_does_not_authorize_unrelated_producer(tmp_path):
