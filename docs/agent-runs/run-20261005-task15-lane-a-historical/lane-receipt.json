@@ -1029,7 +1029,7 @@
     "batch006: structural verifier failed: ATLAS-VERIFY error=contract fingerprint mismatch for H3-B04: vip_fvs_local_semantic\nATLAS-VERIFY error=contract fingerprint mismatch for H3-B04: vip_fvs_retrieval_adapter\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_retrieval_adapter\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_local_semantic\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_semantic_index\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-E01: gate3_refinement\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A02\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A03\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A04\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A05\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A06\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A07\nATLAS-VERIFY error=historical launch resource leases disagree"
   ],
   "protocol_amendment": "cd774f142b61fd066f037cb944540ec1b5b1aedd",
-  "push_status": "PENDING",
+  "push_status": "PUSHED_NON_FORCE: initial receipt commit 5c50bdc3; final receipt checkpoint follows as fast-forward",
   "status": "HISTORICAL_INTEGRITY_BLOCKED",
   "structural_results": {
     "batch001": "PASS",
