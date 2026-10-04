@@ -1,0 +1,209 @@
+{
+  "schema_version": "h3-b05-c05-query-compatibility-matrix.v1",
+  "task": "H3-B05-C05-QUERY-INTERFACE-HANDOFF-AUDIT",
+  "status": "B05_C05_INTERFACE_HANDOFF_READY",
+  "mode": "FUTURE_EXECUTABLE_TEST_ORACLES_ONLY",
+  "implementation_performed": false,
+  "authority": {
+    "b05_core": {
+      "version": "h3-b05-core-v1.0.1",
+      "sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63"
+    },
+    "c05_core_declared_by_task": {
+      "version": "h3-c05-core-v1.0.3",
+      "sha256": "d9444931fe54abda8827b1a7b470d70d38ce214a5217fba46af28dc53ef3f511",
+      "local_bytes_revalidated": false
+    },
+    "c05_prebuild_audit_commit": "2478576969bff8330a0afe20dd95fae298bdeed3"
+  },
+  "candidate_gate": {
+    "required": true,
+    "required_evidence": [
+      "accepted exact B05 candidate commit/head",
+      "candidate implementation and produced contract fingerprints",
+      "B05 query coordinator signature and documented input/result types",
+      "B04 SemanticIndexEngine query seam and generation/space selection contract",
+      "explicit runtime/semantic-space validation contract"
+    ],
+    "rule": "Before writing executable test code, bind tests to the accepted candidate's actual signature and schema. Do not infer positional/keyword parameters, wrapper classes, or field names from the ellipses in the frozen core."
+  },
+  "harness_constraints": [
+    "Use an injected synthetic/fake engine/runtime accepted by B05; never invoke real media or a model.",
+    "Instrument engine/runtime operations and persistent generation state with spies/snapshots.",
+    "Call the actual accepted query_local_index API discovered from B05; this matrix deliberately specifies no future function signature.",
+    "Every query case supplies no source path and asserts no source-path open, inventory, hash, probe, or decode.",
+    "Do not call index_local_source from any query case; reserve it for the isolated indexing-boundary case.",
+    "Keep locator comparisons byte-for-byte/string-exact according to the accepted C05 locator contract; do not normalize paths.",
+    "Compare persistent before/after state without treating filesystem access-time changes as writes where the platform updates atime."
+  ],
+  "cases": [
+    {
+      "id": "B05C05-01-index-query-separation",
+      "purpose": "Prove the two B05 operations are independently callable and query does not invoke indexing.",
+      "setup": "Use injected synthetic engine/runtime and an accepted candidate generation fixture.",
+      "actions": [
+        "Invoke B05 index_local_source using only the candidate's documented API to create the synthetic generation.",
+        "Reset operation spies after indexing.",
+        "Invoke the accepted query_local_index API repeatedly against that existing generation without a source path."
+      ],
+      "assertions": [
+        "Index invocation occurs only in the indexing setup call.",
+        "Query calls do not invoke index_source, index_inputs, source decode, or image embedding.",
+        "Query calls do not enter editorial, refinement, render, or QC stages."
+      ],
+      "gate": "B05 candidate exists; no signature assumptions"
+    },
+    {
+      "id": "B05C05-02-query-local-no-source-path",
+      "purpose": "Prove source media path is not a query-local requirement or read target.",
+      "setup": "Existing valid synthetic generation and checked query runtime/space; expose source-path access spies.",
+      "actions": [
+        "Invoke the actual candidate query API using only its documented query/generation/runtime/space inputs; provide no source path.",
+        "Inspect all source filesystem and inventory spies."
+      ],
+      "assertions": [
+        "Call succeeds for the valid generation without a source-path argument.",
+        "No source is opened, inventoried, hashed, probed, or decoded.",
+        "No indexing or image-embedding operation occurs."
+      ],
+      "gate": "B05 candidate exists; read-only test"
+    },
+    {
+      "id": "B05C05-03-generation-space-identity-repeatability",
+      "purpose": "Prove stable generation/semantic-space identity and deterministic repeated query summaries.",
+      "setup": "One immutable synthetic generation, one checked semantic space, fixed query and fixture rows.",
+      "actions": [
+        "Run the same query at least twice against the same existing generation and semantic space.",
+        "Serialize each returned summary using the candidate's documented serialization boundary."
+      ],
+      "assertions": [
+        "Both results identify the same generation and semantic space.",
+        "Ordered hits and deterministic summary values are equal for identical inputs/state.",
+        "The persistent generation state is unchanged by both queries."
+      ],
+      "gate": "B05 candidate exists; use documented identity keys and serializer"
+    },
+    {
+      "id": "B05C05-04-hit-order-score-and-identity",
+      "purpose": "Determine whether candidate hits provide the ordered values needed by C05.",
+      "setup": "Synthetic rows with known distinct and tied similarity outcomes, stable row/sample identities, and expected order derived independently from fixture data and accepted ranking semantics.",
+      "actions": [
+        "Query the fixture through the actual B05 API.",
+        "Inspect the documented result schema and returned sequence without re-sorting in the test adapter."
+      ],
+      "assertions": [
+        "Each hit exposes query association, rank/order, score, and stable row/sample identity as required by the reconciled C05 schema.",
+        "Ordering and ties follow a deterministic candidate-documented rule across repeated calls.",
+        "If any required value is absent or unstable, mark the B05/C05 handoff incompatible and record a contract delta; do not synthesize fields."
+      ],
+      "gate": "B05 candidate exists; exact field names/types read from candidate"
+    },
+    {
+      "id": "B05C05-05-exact-locator-digest-provenance",
+      "purpose": "Prove every C05-bindable hit preserves exact source occurrence identity.",
+      "setup": "Manifest fixture with two different exact locators sharing one digest, plus a second locator/digest pair; use the exact locator contract and pinned manifest digest.",
+      "actions": [
+        "Query rows representing the fixture occurrences through the actual B05 query path.",
+        "For each returned hit, bind by exact locator string plus source_sha256 against the pinned manifest snapshot."
+      ],
+      "assertions": [
+        "Each hit preserves the exact locator and source_sha256 pair without normalization or digest-only deduplication.",
+        "Each accepted pair resolves to exactly one manifest occurrence and projects that entry's revision/content identity.",
+        "Equal digests at different locators remain distinct ordered hits/occurrences.",
+        "Missing locator/digest or non-unique binding fails closed; no guessed revision/provenance is emitted."
+      ],
+      "gate": "B05 candidate and accepted C05 locator contract available"
+    },
+    {
+      "id": "B05C05-06-optional-retrieval-metadata",
+      "purpose": "Check optional locator metadata survives without fabricated values.",
+      "setup": "Synthetic query results containing both populated and absent PTS/timebase/timestamp/thumbnail metadata according to the candidate schema.",
+      "actions": [
+        "Query each fixture and serialize its documented hit representation."
+      ],
+      "assertions": [
+        "Present metadata is preserved with its original value and type.",
+        "Absent metadata remains null/not observed according to the accepted schema; no value is synthesized.",
+        "These fields are treated only as retrieval locator/candidate metadata, never source-native measured evidence or a frame-accurate cut."
+      ],
+      "gate": "B05 candidate exists; exact metadata schema read from candidate"
+    },
+    {
+      "id": "B05C05-07-missing-generation-refusal",
+      "purpose": "Require refusal when the requested generation does not exist.",
+      "setup": "A query selection identifying a generation that is absent under the candidate's documented generation-selection contract; snapshot all relevant index-root state.",
+      "actions": [
+        "Invoke the actual query API against the absent generation.",
+        "Recheck operation spies and state snapshots."
+      ],
+      "assertions": [
+        "Query returns the candidate-documented refusal/error rather than creating an empty generation or falling back to indexing.",
+        "No index, source, decode, embed, repair, manifest-write, or generation-create operation occurs.",
+        "Persistent state is byte/entry equivalent before and after, excluding platform atime changes."
+      ],
+      "gate": "B05 candidate defines generation selection; no invented error type"
+    },
+    {
+      "id": "B05C05-08-stale-generation-refusal",
+      "purpose": "Require fail-closed behavior for candidate-defined stale generation state.",
+      "setup": "Construct a stale/misaligned generation only using the accepted B04/B05 candidate's documented generation/spec/revision rules; snapshot persistent state.",
+      "actions": [
+        "Invoke the actual query API against the stale fixture.",
+        "Recheck all read-only operation spies and state snapshots."
+      ],
+      "assertions": [
+        "Query refuses the stale generation according to its documented contract.",
+        "Query does not refresh, rewrite, repair, truncate, rebuild, or otherwise mutate persistent state.",
+        "No source-path operation, indexing, decode, or embedding occurs."
+      ],
+      "gate": "B05 candidate defines stale condition; do not invent a stale schema"
+    },
+    {
+      "id": "B05C05-09-semantic-space-mismatch-refusal",
+      "purpose": "Require refusal when explicit checked query space differs from the existing generation's space.",
+      "setup": "Valid generation in space A and a separately valid explicit checked runtime/space B; snapshot persistent state.",
+      "actions": [
+        "Invoke the actual query API for the generation using the mismatched explicit space/runtime.",
+        "Recheck operation spies and state snapshots."
+      ],
+      "assertions": [
+        "Query refuses rather than silently substituting the generation's space or rebuilding/re-embedding it.",
+        "No index, decode, embedding, repair, or persistent write occurs.",
+        "Any surfaced generation/space identity is not presented as a successful matched query."
+      ],
+      "gate": "B05 candidate defines checked-space identity; no invented error type"
+    },
+    {
+      "id": "B05C05-10-deterministic-json-summary",
+      "purpose": "Verify the compact result is deterministic and sufficient for later C05 composition.",
+      "setup": "Fixed synthetic query, generation, space, ordered hits, and provenance fixture.",
+      "actions": [
+        "Serialize repeated successful results through the actual candidate JSON/output path.",
+        "Parse output and inspect identity, counts, ordered hits, and provenance required by C05."
+      ],
+      "assertions": [
+        "Equivalent input/state produces byte-identical or candidate-contractually canonical JSON.",
+        "Summary carries generation/space identity, counts, ordered hits, and documented provenance.",
+        "C05-required exact locator/digest/revision binding values are present or the handoff is marked incompatible; no adapter fabricates them."
+      ],
+      "gate": "B05 candidate exists; exact serializer and field names read from candidate"
+    },
+    {
+      "id": "B05C05-11-query-local-cli-boundary",
+      "purpose": "Verify additive query-local CLI surface and source-path-free dispatch.",
+      "setup": "Candidate CLI parser/dispatch with injected synthetic runtime/engine and existing-generation fixture.",
+      "actions": [
+        "Invoke the documented query-local command form without a source path.",
+        "Inspect dispatched coordinator call and JSON output; separately check existing command parser registrations."
+      ],
+      "assertions": [
+        "query-local dispatches only to the accepted query coordinator operation.",
+        "No source path is required or opened; no indexing/decode/embed or editorial-stage operation occurs.",
+        "Existing run, prepare-real, resume-real, and preview-real command meanings remain intact.",
+        "Runtime/model inputs remain explicit and fail closed as required by B05 core."
+      ],
+      "gate": "B05 candidate exists; use its actual CLI flags"
+    }
+  ],
+  "acceptance_rule": "C05 may consume the B05 interface only after candidate-gated cases establish the C05-required fields and refusal/read-only behavior. A missing field, ambiguous occurrence, unsupported refusal oracle, or side effect is a compatibility failure/contract delta, not permission to add a parallel query path or infer an API."
+}

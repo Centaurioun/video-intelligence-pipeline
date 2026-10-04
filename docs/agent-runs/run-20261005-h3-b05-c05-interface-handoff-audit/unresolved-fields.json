@@ -1,0 +1,127 @@
+{
+  "schema_version": "h3-b05-c05-unresolved-interface-fields.v1",
+  "task": "H3-B05-C05-QUERY-INTERFACE-HANDOFF-AUDIT",
+  "status": "B05_C05_INTERFACE_HANDOFF_READY",
+  "b05_verified": false,
+  "c05_implementation_authorized": false,
+  "items": [
+    {
+      "id": "api-signature",
+      "field_or_behavior": "index_local_source(...) and query_local_index(...) signatures, argument names/order, defaults, types, and return types",
+      "status": "NOT_OBSERVED",
+      "why": "Frozen B05 core names the operations with ellipses and gives roles, not signatures.",
+      "resolve_when": "Inspect the exact accepted B05 candidate and consume its documented API verbatim."
+    },
+    {
+      "id": "generation-selection-input",
+      "field_or_behavior": "How query_local_index selects and opens an existing generation",
+      "status": "NOT_OBSERVED",
+      "why": "Core requires querying an existing generation but does not define generation locator/selector inputs or open behavior.",
+      "resolve_when": "Read the accepted B04/B05 candidate contract; preserve refusal on absent generation."
+    },
+    {
+      "id": "identity-key-schema",
+      "field_or_behavior": "Exact output key names/types for generation and semantic-space identity (including whether named generation_id/space_id)",
+      "status": "NOT_OBSERVED",
+      "why": "Core guarantees generation/space identity semantically, but does not freeze key spellings, types, or provenance.",
+      "resolve_when": "Use the candidate result schema and verify repeated-query stability."
+    },
+    {
+      "id": "hit-order-and-ties",
+      "field_or_behavior": "Ordered hit sequence, rank semantics, score type, and deterministic tie-break rule",
+      "status": "NOT_OBSERVED",
+      "why": "Core promises hits in a deterministic summary but does not explicitly define hit ordering or ranking fields/tie behavior.",
+      "resolve_when": "Candidate test with controlled scores/ties; document its stable order or record incompatibility."
+    },
+    {
+      "id": "hit-query-rank-score-row-sample",
+      "field_or_behavior": "Per-hit query, rank, score, row identity, and sample identity representation",
+      "status": "NOT_OBSERVED",
+      "why": "The core's generic hit requirement does not enumerate these C05 fields.",
+      "resolve_when": "Check candidate result contract and exact fixtures; do not synthesize missing fields."
+    },
+    {
+      "id": "exact-locator",
+      "field_or_behavior": "Exact source locator string on each hit and whether any normalization occurs upstream",
+      "status": "NOT_OBSERVED",
+      "why": "B05 core does not require or define a per-hit locator field or its comparison semantics.",
+      "resolve_when": "Inspect accepted candidate against the exact C05 locator contract; preserve string exactly."
+    },
+    {
+      "id": "source-digest",
+      "field_or_behavior": "Per-hit source_sha256 and its binding to the exact locator occurrence",
+      "status": "NOT_OBSERVED",
+      "why": "No source digest field is named in B05 core.",
+      "resolve_when": "Verify candidate exposes locator and source_sha256 together for exact manifest matching."
+    },
+    {
+      "id": "revision-provenance",
+      "field_or_behavior": "Revision/content identity and provenance at hit or summary level sufficient to bind a manifest occurrence",
+      "status": "NOT_OBSERVED",
+      "why": "Core requires generic provenance sufficient for later H1-C composition but does not specify revision/content or exact occurrence fields.",
+      "resolve_when": "Use the accepted C04 manifest API and candidate hit fields; require exactly one locator+digest match."
+    },
+    {
+      "id": "optional-hit-metadata",
+      "field_or_behavior": "PTS, timebase numerator/denominator, timestamp, thumbnail path/status, and missing-value representation",
+      "status": "NOT_OBSERVED",
+      "why": "These C05 audit fields are not enumerated in B05 core.",
+      "resolve_when": "Inspect candidate schema. Preserve optional values as present/null; never synthesize them."
+    },
+    {
+      "id": "summary-json-schema",
+      "field_or_behavior": "Exact deterministic JSON summary schema, canonical serialization, count keys, and serialization entry point",
+      "status": "NOT_OBSERVED",
+      "why": "Core gives broad deterministic compact JSON content requirements but no schema or serializer contract.",
+      "resolve_when": "Read candidate summary contract and assert deterministic repeat output."
+    },
+    {
+      "id": "missing-generation-refusal",
+      "field_or_behavior": "Error/result contract for a missing generation and proof no create/index fallback occurs",
+      "status": "NOT_OBSERVED",
+      "why": "Read-only querying of an existing generation implies refusal when absent, but core does not specify the refusal signal or candidate behavior.",
+      "resolve_when": "Candidate test absent generation; assert refusal and no persistent mutation."
+    },
+    {
+      "id": "stale-generation-definition-and-refusal",
+      "field_or_behavior": "What makes a generation stale and the exact no-repair refusal behavior",
+      "status": "NOT_OBSERVED",
+      "why": "Neither stale definition nor refusal semantics appear in B05 core; C05 prebuild audit requires fail-closed behavior.",
+      "resolve_when": "Derive stale fixture only from accepted B04/B05 generation/spec rules, then assert refusal without repair/write."
+    },
+    {
+      "id": "semantic-space-mismatch-refusal",
+      "field_or_behavior": "Mismatch detection and refusal behavior when query space/runtime differs from the generation",
+      "status": "NOT_OBSERVED",
+      "why": "Core requires checked explicit runtime/semantic-space inputs but does not define mismatch validation outcome.",
+      "resolve_when": "Candidate test with two valid spaces; assert fail-closed behavior and unchanged generation."
+    },
+    {
+      "id": "side-effect-boundary-details",
+      "field_or_behavior": "Complete persistent-state/no-repair guarantees for corrupt or stale index state beyond the stated no-index/decode/embed query boundary",
+      "status": "NOT_OBSERVED",
+      "why": "The core says read-only on existing generation and forbids indexing/decode/embed but does not enumerate open/repair/tail-reconciliation behaviors.",
+      "resolve_when": "Candidate operation spies plus before/after snapshots for the actual generation state."
+    },
+    {
+      "id": "query-local-cli-surface",
+      "field_or_behavior": "Exact query-local flags, parser/dispatch seam, serialization output, and no-source-path invocation form",
+      "status": "NOT_OBSERVED",
+      "why": "Core names the additive command and source-path-free behavior but does not freeze flags or dispatch API.",
+      "resolve_when": "Use actual accepted B05 CLI/parser implementation and test additive compatibility."
+    },
+    {
+      "id": "accepted-candidate-identity",
+      "field_or_behavior": "B05 accepted candidate commit/head, changed contract fingerprints, and independent acceptance status",
+      "status": "NOT_OBSERVED",
+      "why": "No exact accepted B05 candidate handoff was supplied to this audit; core is not candidate evidence.",
+      "resolve_when": "Consume candidate handoff and verify its exact Git identity, tests, and produced fingerprints before C05 use."
+    }
+  ],
+  "interpretation": {
+    "generic_provenance_is_not_field_guarantee": true,
+    "semantic_identity_requirement_does_not_freeze_key_names": true,
+    "read_only_existing_generation_does_not_document_error_types": true,
+    "no_api_or_error_signature_is_invented": true
+  }
+}
