@@ -172,8 +172,10 @@
     "problems": [
       {
         "problem_id": "H3-C02-P008-LOCATOR-ASSOCIATION-RACE",
-        "status": "OPEN_NEEDS_CONTRACT_RECONCILIATION",
-        "next_action": "Resolve whether source_locations must bind the mutable original locator, or authorize an immutable durable locator representation and required provenance/authorization joins; then resume repair and exact-candidate verification."
+        "status": "RECONCILIATION_DESIGN_PRODUCED_AWAITING_OWNER_DECISION",
+        "design_reconciliation_ref": ".orchestration/remaining-work/runs/H3-C02/locator-provenance-design-reconciliation.md",
+        "recommended_design": "Family D: Manifest-Anchored Inode/Stat-Verified Observation Binding with Fail-Closed At-Association Transaction Gate",
+        "next_action": "Awaiting owner decision on Family D recommendation before resuming bounded implementation in indexer.py."
       }
     ],
     "final_head": null,
