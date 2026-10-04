@@ -64,6 +64,6 @@
   ],
   "CONTROLLER_PROMOTION_ADMISSIBLE": false,
   "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-A05/verification/verification-receipt.json and test_refused_seal_object_publication.py on verification/h3-a05-task7-8-exact-candidate-20261004",
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": "PASS: pushed non-force to verification/h3-a05-task7-8-exact-candidate-20261004; final local/remote equality checked after final fetch.",
   "NEXT_ACTION": "A05 repair for refusal-safe Git object publication, then rerun exact-candidate verification. Only after a passing receipt should controller adoption and H3-A06 READY reconciliation proceed."
 }
