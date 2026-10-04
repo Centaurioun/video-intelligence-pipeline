@@ -1,0 +1,42 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-V1-BOOLEAN-INTEGER-SCHEMA-PARITY-BOUNDED-REPAIR",
+  "status": "BOUNDED_REPAIR_GREEN",
+  "base_head": "f764ff39d7df1d4c6239fb730239fcda375364ba",
+  "final_head": "e841275ed236604273793321c042ac859cc3aed0",
+  "final_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+  "root_cause": "Python bool subclasses int and compares equal to integers. Current sequence/ordinal checks and historical snapshot sequence/prefix equality therefore admitted booleans that Draft 2020-12 integer validation rejects.",
+  "integer_fields_audited": [
+    "current ledger sequence",
+    "current edge.ordinal",
+    "persisted snapshot sequence",
+    "persisted old-edge ordinal before prefix equality"
+  ],
+  "red_ordinal_true": "RED observed: schema rejected ordinal=true while runtime returned no error before repair; canonical digest recomputed after mutation. Final focused test asserts ledger_ordinal_invalid.",
+  "red_sequence_true": "RED observed: schema rejected sequence=true while runtime returned no error through the sequence == 1 branch before repair; previous_snapshot set to null and canonical digest recomputed. Final focused test asserts ledger_history_rewrite.",
+  "repair": "Added one JSON-integer predicate (int excluding bool) and used it for current sequence/ordinals and persisted snapshot sequence/old-edge ordinals. No ledger identity, digest, edge-count, provenance, dependency, registry-tip, or prefix semantics changed.",
+  "focused_tests": "7 passed, 63 deselected: four current boolean field/value cases, one valid integer control, and two persisted snapshot boolean cases. The initial five-case parity suite also passed before historical coverage was added.",
+  "full_contract_tests": "70 passed in tests/scripts/test_remaining_work_contracts.py",
+  "schema_tests": "12 passed in tests/scripts/test_contract_transition_ledger_schema.py",
+  "atlas_regression": "65 passed in tests/scripts/test_verify_remaining_work_atlas.py",
+  "preflight_regression": "58 passed in tests/scripts/test_preflight_remaining_work_launch.py",
+  "compileall": "PASS for scripts/remaining_work_contracts.py and tests/scripts/test_remaining_work_contracts.py",
+  "git_diff_check": "PASS",
+  "code_review": {
+    "status": "ACCEPT",
+    "reviewed_head": "e841275ed236604273793321c042ac859cc3aed0",
+    "reviewer_findings": [],
+    "reviewer_test_limitation": "Reviewer environment lacked pytest; parent independently ran all requested suites successfully on the reviewed head."
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "changed_paths": [
+    "scripts/remaining_work_contracts.py",
+    "tests/scripts/test_remaining_work_contracts.py",
+    "docs/agent-runs/run-20261004-persistent-ledger-boolean-integer-parity-repair/receipt.json"
+  ],
+  "push_status": "Implementation commits pushed non-force to repair/persistent-indexer-ledger-v1-boolean-integer-parity-20261004; final receipt commit is pushed and local/origin branch equality was verified.",
+  "secret_audit": "PASS: workspace verifier high-confidence tracked-file secret scan had no matches.",
+  "workspace_verifier": "Ran; two baseline failures remain: local branch is not main, and reference-pack source/map integrity is INPUT_NOT_AVAILABLE. All other reported checks passed.",
+  "canonical_main_observation": "main == origin/main == 0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "next_action": "Task15 final verification rerun after verification-protocol reconciliation"
+}
