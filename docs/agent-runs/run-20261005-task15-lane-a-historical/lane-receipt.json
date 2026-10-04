@@ -9,6 +9,7 @@
       "generated_at_head": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
       "generated_at_head_tree": "95c3efaa772e186b7aff9186616b8077b6e70c99",
       "historical_integrity": "PASS",
+      "immutable_object_authentication": "PASS",
       "immutable_object_records": [
         {
           "byte_count": 3894,
@@ -342,7 +343,7 @@
       ],
       "snapshot_archive_root": "/tmp/task15-batch-001-pwltwB",
       "structural_result": {
-        "command": "PYTHONPATH=src python3 /Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/scripts/verify-remaining-work-atlas.py --root /tmp/task15-batch-001-pwltwB --launch-pack /tmp/task15-batch-001-pwltwB/.orchestration/remaining-work/launch-packs/batch-001/manifest.json --historical-launch-pack --require-prompt-metadata",
+        "command": "PYTHONPATH=/Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/src python3 /Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/scripts/verify-remaining-work-atlas.py --root /tmp/task15-batch-001-pwltwB --launch-pack /tmp/task15-batch-001-pwltwB/.orchestration/remaining-work/launch-packs/batch-001/manifest.json --historical-launch-pack --require-prompt-metadata",
         "exit_code": 0,
         "output": "ATLAS-VERIFY status=PASS atlas=/private/tmp/task15-batch-001-pwltwB/.orchestration/remaining-work/atlas/atlas.json",
         "result": "PASS"
@@ -354,6 +355,7 @@
       "generated_at_head": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
       "generated_at_head_tree": "550e9bfb169c5eb6bdb6bf7b1e138cc0a85abc9f",
       "historical_integrity": "PASS",
+      "immutable_object_authentication": "PASS",
       "immutable_object_records": [
         {
           "byte_count": 3870,
@@ -687,7 +689,7 @@
       ],
       "snapshot_archive_root": "/tmp/task15-batch-002-gP1KT5",
       "structural_result": {
-        "command": "PYTHONPATH=src python3 /Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/scripts/verify-remaining-work-atlas.py --root /tmp/task15-batch-002-gP1KT5 --launch-pack /tmp/task15-batch-002-gP1KT5/.orchestration/remaining-work/launch-packs/batch-002/manifest.json --historical-launch-pack --require-prompt-metadata",
+        "command": "PYTHONPATH=/Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/src python3 /Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/scripts/verify-remaining-work-atlas.py --root /tmp/task15-batch-002-gP1KT5 --launch-pack /tmp/task15-batch-002-gP1KT5/.orchestration/remaining-work/launch-packs/batch-002/manifest.json --historical-launch-pack --require-prompt-metadata",
         "exit_code": 0,
         "output": "ATLAS-VERIFY status=PASS atlas=/private/tmp/task15-batch-002-gP1KT5/.orchestration/remaining-work/atlas/atlas.json",
         "result": "PASS"
@@ -699,6 +701,7 @@
       "generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
       "generated_at_head_tree": "f3f8272fa569727c844ff512b876bf5fe43a44a6",
       "historical_integrity": "HISTORICAL_INTEGRITY_BLOCKED",
+      "immutable_object_authentication": "PASS",
       "immutable_object_records": [
         {
           "byte_count": 3516,
@@ -984,7 +987,7 @@
       ],
       "snapshot_archive_root": "/tmp/task15-batch-006-fi2JP7",
       "structural_result": {
-        "command": "PYTHONPATH=src python3 /Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/scripts/verify-remaining-work-atlas.py --root /tmp/task15-batch-006-fi2JP7 --launch-pack /tmp/task15-batch-006-fi2JP7/.orchestration/remaining-work/launch-packs/batch-006/manifest.json --historical-launch-pack --require-prompt-metadata",
+        "command": "PYTHONPATH=/Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/src python3 /Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/scripts/verify-remaining-work-atlas.py --root /tmp/task15-batch-006-fi2JP7 --launch-pack /tmp/task15-batch-006-fi2JP7/.orchestration/remaining-work/launch-packs/batch-006/manifest.json --historical-launch-pack --require-prompt-metadata",
         "exit_code": 2,
         "output": "ATLAS-VERIFY error=contract fingerprint mismatch for H3-B04: vip_fvs_local_semantic\nATLAS-VERIFY error=contract fingerprint mismatch for H3-B04: vip_fvs_retrieval_adapter\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_retrieval_adapter\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_local_semantic\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_semantic_index\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-E01: gate3_refinement\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A02\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A03\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A04\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A05\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A06\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A07\nATLAS-VERIFY error=historical launch resource leases disagree",
         "result": "FAIL"
@@ -1009,7 +1012,7 @@
   "original_plan": {
     "path": "docs/superpowers/plans/2026-10-03-persistent-indexer-ordered-transition-ledger-v1-implementation-plan.md",
     "sha256": "374fa6eb4bcd456a5954a39f0f56968ff3452c38a714434da25682435bdddc06",
-    "source_commit": "d0693c89"
+    "source_commit": "d0693c8906b28213e9adff6028dc3ec59791df28"
   },
   "pre_push_checks": {
     "git_diff_check": "PASS: git diff --cached --check exit 0",
@@ -1029,7 +1032,7 @@
     "batch006: structural verifier failed: ATLAS-VERIFY error=contract fingerprint mismatch for H3-B04: vip_fvs_local_semantic\nATLAS-VERIFY error=contract fingerprint mismatch for H3-B04: vip_fvs_retrieval_adapter\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_retrieval_adapter\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_local_semantic\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-B04: vip_fvs_semantic_index\nATLAS-VERIFY error=produced contract fingerprint does not match candidate blob for H3-E01: gate3_refinement\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A02\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A03\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A04\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A05\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A06\nATLAS-VERIFY error=implementation_authorization_governing_blob_missing for H3-A07\nATLAS-VERIFY error=historical launch resource leases disagree"
   ],
   "protocol_amendment": "cd774f142b61fd066f037cb944540ec1b5b1aedd",
-  "push_status": "PUSHED_NON_FORCE: initial receipt commit 5c50bdc3; final receipt checkpoint follows as fast-forward",
+  "push_status": "PUSHED_NON_FORCE",
   "status": "HISTORICAL_INTEGRITY_BLOCKED",
   "structural_results": {
     "batch001": "PASS",

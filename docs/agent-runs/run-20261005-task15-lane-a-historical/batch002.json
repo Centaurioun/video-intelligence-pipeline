@@ -338,7 +338,7 @@
   ],
   "snapshot_archive_root": "/tmp/task15-batch-002-gP1KT5",
   "structural_result": {
-    "command": "PYTHONPATH=src python3 /Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/scripts/verify-remaining-work-atlas.py --root /tmp/task15-batch-002-gP1KT5 --launch-pack /tmp/task15-batch-002-gP1KT5/.orchestration/remaining-work/launch-packs/batch-002/manifest.json --historical-launch-pack --require-prompt-metadata",
+    "command": "PYTHONPATH=/Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/src python3 /Users/yusuf/.codex/worktrees/task15-lane-a-historical/video-intelligence-pipeline/scripts/verify-remaining-work-atlas.py --root /tmp/task15-batch-002-gP1KT5 --launch-pack /tmp/task15-batch-002-gP1KT5/.orchestration/remaining-work/launch-packs/batch-002/manifest.json --historical-launch-pack --require-prompt-metadata",
     "exit_code": 0,
     "output": "ATLAS-VERIFY status=PASS atlas=/private/tmp/task15-batch-002-gP1KT5/.orchestration/remaining-work/atlas/atlas.json",
     "result": "PASS"
