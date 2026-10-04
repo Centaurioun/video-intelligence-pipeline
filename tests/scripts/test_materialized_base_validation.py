@@ -162,7 +162,11 @@ def test_fresh_deferred_e02_overlay_is_not_a_historical_materialized_base():
     )
     assert fresh["dependency_materialization"] == "DEFERRED_TO_FUTURE_BUILD_WORKTREE"
     assert "dependency_materialization_reconciliation_ref" not in fresh
-    assert module.is_materialized_base_candidate("H3-E02", fresh) is False
+    assert module.is_materialized_base_candidate(
+        "H3-E02",
+        fresh,
+        overlay_ref=".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
+    ) is False
 
 
 def test_future_e02_materialization_ref_is_not_a_pinned_legacy_marker():
@@ -178,7 +182,11 @@ def test_future_e02_materialization_ref_is_not_a_pinned_legacy_marker():
             "sha256": "3" * 64,
         },
     }
-    assert module.is_materialized_base_candidate("H3-E02", future) is False
+    assert module.is_materialized_base_candidate(
+        "H3-E02",
+        future,
+        overlay_ref=".orchestration/remaining-work/prompts/H3-E02/overlay-future.json",
+    ) is False
 
 
 def test_exact_historical_e02_materialization_still_authenticates_all_pinned_checks(tmp_path):
@@ -213,6 +221,22 @@ def test_partially_stripped_historical_metadata_fails_closed(tmp_path, strip, ex
         overlay.pop("candidate_sha")
     assert module.is_materialized_base_candidate("H3-E02", overlay) is True
     assert validate(module, tmp_path, overlay, node) == expected
+
+
+def test_historical_overlay_identity_refuses_when_all_content_markers_are_stripped(tmp_path):
+    module, _record_path, _record, overlay, node = fixture(tmp_path)
+    overlay.update({
+        "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+        "candidate_sha": None,
+        "candidate_tree": None,
+        "dependency_heads": {"H3-E01": "fe8bb575866522939d93a535ff1dab132bd25c4f"},
+        "reconciled_at_head": "86db9937312135cdc9c6eed760814d60368077c5",
+    })
+    overlay.pop("dependency_materialization_reconciliation_ref")
+    assert module.is_materialized_base_candidate(
+        "H3-E02", overlay, overlay_ref=module.EXPECTED_OVERLAY
+    ) is True
+    assert validate(module, tmp_path, overlay, node) == "materialized_base_metadata_missing"
 
 
 def test_non_e02_task_with_exact_e02_materialization_markers_is_refused(tmp_path):

@@ -17,8 +17,15 @@ RECONCILIATION_SHA256 = "d06b605fa8fdfb1d432d1b8777fc23b6126d82c893d5bba90f8c9ca
 EXPECTED_OVERLAY = ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-004.json"
 
 
-def is_materialized_base_candidate(_task_id: str, overlay: dict) -> bool:
+def is_materialized_base_candidate(
+    task_id: str,
+    overlay: dict,
+    *,
+    overlay_ref: str | None = None,
+) -> bool:
     """Identify records carrying a pinned marker for the one historical E02 exception."""
+    if task_id == TASK_ID and overlay_ref == EXPECTED_OVERLAY:
+        return True
     refs = overlay.get("dependency_materialization_reconciliation_ref")
     return any((
         overlay.get("base_sha") == EXECUTION_BASE,
@@ -51,7 +58,7 @@ def validate_materialized_base(
     overlay_ref: str | None = None,
 ) -> str | None:
     """Return a stable failure code, or None when the exact pinned topology matches."""
-    if not is_materialized_base_candidate(task_id, overlay):
+    if not is_materialized_base_candidate(task_id, overlay, overlay_ref=overlay_ref):
         return None
     if "dependency_materialization_reconciliation_ref" not in overlay:
         return "materialized_base_metadata_missing"

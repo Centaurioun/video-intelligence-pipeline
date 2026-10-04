@@ -154,7 +154,11 @@ def packet_preflight(
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_task_mismatch"])
     from remaining_work_materialized_base import is_materialized_base_candidate
     materialized_generation_head = None
-    materialized_candidate = is_materialized_base_candidate(task_id, overlay)
+    materialized_candidate = is_materialized_base_candidate(
+        task_id,
+        overlay,
+        overlay_ref=node.get("overlay_ref"),
+    )
     if materialized_candidate:
         try:
             controller_state = _load(root / ".orchestration/remaining-work/controller-state.json")
