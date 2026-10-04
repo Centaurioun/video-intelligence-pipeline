@@ -1,7 +1,7 @@
 # H3-D05 prebuild audit: independent review
 
-**Run:** `run-20261004-h3-d05-gate1-harness-prebuild-audit`  
-**Reviewed candidate:** `ba7d01b8910cc612504d3304942d4bf81f8102e9`  
+**Run:** `run-20261004-h3-d05-gate1-harness-prebuild-audit`
+**Reviewed candidate:** `ba7d01b8910cc612504d3304942d4bf81f8102e9`
 **Bound base:** `0f5b2c22965870578a4f57bd5fdcf84569c07a89`
 
 ## Summary
