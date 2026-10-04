@@ -1,0 +1,67 @@
+{
+  "baseline_two_run_reconstruction": {
+    "artifact_report_identity": "a5a21859e9d55fb040aefda546991496a54fe221faf250eddc27a487dda36ffa",
+    "derived_run_id": "syn-cd8566744be556f9",
+    "frozen_protocol_digest": "cd8566744be556f93d6f5138a6ad7941d0d7107536575fd86ea2e6c7230998bf",
+    "identity_map": {
+      "benchmark_report.json": "a5a21859e9d55fb040aefda546991496a54fe221faf250eddc27a487dda36ffa",
+      "capability_descriptors.jsonl": "c499657c803a7887ab752b8a4e174ed5144e346374bafb1c500632d610ae5d80",
+      "comparison_contract.json": "6c1e7e21f450b817bb1dd5da1f619bdacea8a7ecf94503bb1ee36c27209872e2",
+      "embedding_results.jsonl": "bc0bfc1de895c2c0050c43304b85e54e2339f9db6562ba7046a8808e9064090a",
+      "failure_ledger.json": "f79140dfd4992535178b5f61310eb56778f2638ceb1950cd2409d781c7b73080",
+      "judgments.jsonl": "9af791373ae0d890d6871971e1a7ae8a72a4c4fc37d582a2e29806a436966c4b",
+      "policy_decisions.jsonl": "02b6000ebbd32bfc012d35779376488ecead4eea187ae7cf8ed1bf90cc00577e",
+      "ranked_candidates.jsonl": "d87539b92c65e7a90e4cd37295c363b3b5f61457aa35143006b4e5489204ab51",
+      "run_manifest.json": "36bec246e7776de580753ca01ae5f54939be613574c1d777b7ea35add1735e58",
+      "synthetic_receipt.json": "df9da2e3349cd4ab721335951f730dbf0014931dcde7b7c17579e103e068c6fe"
+    },
+    "identity_maps_equal": true,
+    "verification": "Both independently constructed closures passed verify_artifact_set(mode='SYNTHETIC')."
+  },
+  "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+  "candidate_tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+  "environment_note": "The first invocation using `python` failed because no python executable is on PATH. `python3` ran the reconstruction. Importing the test file normally was unavailable because pytest is not installed; the existing helper was AST-extracted without executing test imports. No package was installed.",
+  "execution_scope": "Local checked-in synthetic fixture only; no provider, model, network, protected media, or source edits.",
+  "method": "Extracted the existing _valid_synthetic_candidate fixture function from tests/gate1/unit/test_artifacts_verifier.py via Python AST to avoid importing pytest; verified closure in memory with gate1.verify.verify_artifact_set; wrote canonical artifact roots to temporary directories and computed gate1.artifacts.identity_digest_map.",
+  "resource_observation_probe": {
+    "conclusion": "D05 must keep generated resource measurements NOT_OBSERVED; this isolated probe is supporting evidence, not the valid-closure counterexample.",
+    "field": "embedding_results.jsonl[].envelope.resource_observations.cpu_time_ms",
+    "frozen_protocol_digest_changes": false,
+    "identity_digest_map_changes": true,
+    "measured_value_verification": "Rejected as required for current synthetic mode: synthetic candidate record cannot claim measured runtime/resource observations.",
+    "values": [
+      "NOT_OBSERVED",
+      7
+    ]
+  },
+  "task": "H3-D04-VOLATILE-IDENTITY-NORMALIZATION-FALSIFIER-AUDIT",
+  "timestamp_falsifier": {
+    "artifact_report_identity_changes": false,
+    "changed_artifact_names": [
+      "failure_ledger.json"
+    ],
+    "conclusion": "Confirmed counterexample: an unfrozen, non-scientific timestamp changes identity_digest_map while scientific protocol identity and report identity remain unchanged.",
+    "derived_run_id_changes": false,
+    "failure_ledger_identity_digest": [
+      "343943aa21bdebf100cbbf7605517ec5d8c3aa33a15e23c867c45fe44cf0defb",
+      "5c6f12333ca32e1d76a1345283a7edf6805b8c8c0a89fc80ead9e7433dc228cc"
+    ],
+    "field": "failure_ledger.json.occurred_at",
+    "frozen_protocol_digest_changes": false,
+    "identity_maps_equal": false,
+    "values": [
+      "2026-10-04T00:00:00Z",
+      "2026-10-04T00:00:01Z"
+    ],
+    "verification": "Both closures passed verify_artifact_set(mode='SYNTHETIC')."
+  },
+  "wall_time_probe": {
+    "field": "embedding_results.jsonl[].envelope.wall_time_ms",
+    "identity_digest_map_changes": false,
+    "measured_value_verification": "Rejected as required for current synthetic mode.",
+    "values": [
+      null,
+      123.0
+    ]
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "task": "H3-D04-VOLATILE-IDENTITY-NORMALIZATION-FALSIFIER-AUDIT",
+  "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+  "candidate_tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+  "classification_vocabulary": [
+    "IDENTITY_RELEVANT",
+    "LEGITIMATELY_VOLATILE",
+    "SYNTHETIC_FIXED_BY_D05",
+    "NOT_IN_IDENTITY",
+    "NOT_OBSERVED"
+  ],
+  "identity_mechanisms": {
+    "frozen_protocol_digest": "Hashes comparison_contract, ordered capability_descriptors, ordered policy_decisions, source_partitions, candidate_production_inputs, tie_rule, retry_policy, resource_budget, and synthetic_fault.",
+    "derived_run_id": "syn- plus the first 16 hex characters of frozen_protocol_digest.",
+    "identity_digest_map": "Per-present-file digest of each artifact payload after recursive removal of object keys named in VOLATILE_FIELDS. At D04, that set is only wall_time_ms.",
+    "artifact_report_identity": "identity_digest_map[benchmark_report.json], covering report contents only."
+  },
+  "fields": [
+    {
+      "path": "comparison_contract.json (entire object, including comparison_id, controls, tie_rule, retry_policy, resource_budget)",
+      "class": "IDENTITY_RELEVANT",
+      "frozen_protocol_digest": true,
+      "derived_run_id": true,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 fixes the complete contract fixture."
+    },
+    {
+      "path": "capability_descriptors.jsonl (ordered rows; includes runtime_revision, resolved_backend, config_digest, space_id)",
+      "class": "IDENTITY_RELEVANT",
+      "frozen_protocol_digest": true,
+      "derived_run_id": true,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 fixes descriptor values/order; synthetic validation requires runtime_revision and resolved_backend to be NOT_OBSERVED."
+    },
+    {
+      "path": "policy_decisions.jsonl (ordered rows)",
+      "class": "IDENTITY_RELEVANT",
+      "frozen_protocol_digest": true,
+      "derived_run_id": true,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 fixes policy rows/order and avoids wall-clock expiry variation."
+    },
+    {
+      "path": "run_manifest.json.source_partitions",
+      "class": "IDENTITY_RELEVANT",
+      "frozen_protocol_digest": true,
+      "derived_run_id": true,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 fixes generated source partition IDs and order."
+    },
+    {
+      "path": "run_manifest.json.candidate_production_inputs",
+      "class": "IDENTITY_RELEVANT",
+      "frozen_protocol_digest": true,
+      "derived_run_id": true,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 fixes generated query/candidate/representation declarations and order."
+    },
+    {
+      "path": "run_manifest.json.synthetic_fault",
+      "class": "IDENTITY_RELEVANT",
+      "frozen_protocol_digest": true,
+      "derived_run_id": true,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 fixes the selected fault case per fixture."
+    },
+    {
+      "path": "run_manifest.json.provenance.attempt_id; failure_ledger.json.attempt_id; embedding_results.jsonl[].envelope.attempt_id",
+      "class": "IDENTITY_RELEVANT",
+      "frozen_protocol_digest": false,
+      "derived_run_id": false,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 fixes an attempt ID for each deterministic generated case; real retry attempts remain distinct provenance."
+    },
+    {
+      "path": "run_manifest.json.backend_observation; capability_descriptors.jsonl[].runtime_revision and resolved_backend",
+      "class": "NOT_OBSERVED",
+      "frozen_protocol_digest": "descriptor fields participate; run backend_observation does not",
+      "derived_run_id": "descriptor fields participate",
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 must write NOT_OBSERVED as required by the synthetic contract."
+    },
+    {
+      "path": "embedding_results.jsonl[].envelope.wall_time_ms and resource_observations.wall_time_ms",
+      "class": "LEGITIMATELY_VOLATILE",
+      "frozen_protocol_digest": false,
+      "derived_run_id": false,
+      "identity_digest_map": false,
+      "synthetic_value_rule": "D05 must set wall_time_ms to null and omit/mark resource observations NOT_OBSERVED; measured synthetic runtime is refused."
+    },
+    {
+      "path": "embedding_results.jsonl[].envelope.resource_observations.cpu_time_ms",
+      "class": "LEGITIMATELY_VOLATILE",
+      "frozen_protocol_digest": false,
+      "derived_run_id": false,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 must omit it or set NOT_OBSERVED. Current identity inclusion is a D04 defect if a measurement is present."
+    },
+    {
+      "path": "embedding_results.jsonl[].envelope.resource_observations.peak_memory_bytes",
+      "class": "LEGITIMATELY_VOLATILE",
+      "frozen_protocol_digest": false,
+      "derived_run_id": false,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 must omit it or set NOT_OBSERVED. Current identity inclusion is a D04 defect if a measurement is present."
+    },
+    {
+      "path": "embedding_results.jsonl[].envelope.resource_observations.bytes_read",
+      "class": "LEGITIMATELY_VOLATILE",
+      "frozen_protocol_digest": false,
+      "derived_run_id": false,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 must omit it or set NOT_OBSERVED. Current identity inclusion is a D04 defect if a measurement is present."
+    },
+    {
+      "path": "failure_ledger.json.occurred_at",
+      "class": "LEGITIMATELY_VOLATILE",
+      "frozen_protocol_digest": false,
+      "derived_run_id": false,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "The D04 helper defaults this to SYNTHETIC_FIXED and D05 should preserve that deterministic fixture value; D04 verifier nevertheless accepts varying timestamps, whose inclusion changes identity."
+    },
+    {
+      "path": "run_manifest.json.spec_sha, execution_authority_sha, canonical_contract_blob, provenance.config_digest, and status",
+      "class": "NOT_IN_IDENTITY",
+      "frozen_protocol_digest": false,
+      "derived_run_id": false,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "Outside scientific frozen protocol identity, but retained in full artifact identity/provenance; D05 fixes fixture values."
+    },
+    {
+      "path": "failure_ledger.json.record_id/event_type/reason/affected_refs; embedding envelope coverage/provider_status/per_item_errors; embedding payload vectors/IDs; ranked candidates; judgments; benchmark report; synthetic receipt claims",
+      "class": "IDENTITY_RELEVANT",
+      "frozen_protocol_digest": false,
+      "derived_run_id": false,
+      "identity_digest_map": true,
+      "synthetic_value_rule": "D05 fixes deterministic outputs and generated evidence; report identity is stable when the evaluation result is unchanged."
+    },
+    {
+      "path": "execution filesystem path, mtime, PID, host/runtime clock, CPU/memory/bytes measurements as identity inputs to frozen protocol",
+      "class": "NOT_IN_IDENTITY",
+      "frozen_protocol_digest": false,
+      "derived_run_id": false,
+      "identity_digest_map": "No dedicated path/mtime/PID fields exist in the ten-file schemas; measurements appear only in resource_observations."
+    }
+  ],
+  "classification_note": "Class is assigned per field family; identity participation is separately stated for each mechanism. The core falsifier is failure_ledger.occurred_at: it is not a frozen protocol input, is accepted with changing values by the synthetic verifier, and is included by identity_digest_map."
+}
