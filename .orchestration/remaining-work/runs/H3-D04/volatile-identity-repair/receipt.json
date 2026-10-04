@@ -1,6 +1,7 @@
 {
   "TASK": "H3-D04-VOLATILE-IDENTITY-NORMALIZATION-BOUNDED-REPAIR",
   "STATUS": "BUILD_GREEN",
+  "D04_REVERIFICATION": "NOT_CLAIMED",
   "FAILED/PRIOR_CANDIDATE": {
     "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
     "tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
@@ -34,6 +35,6 @@
       "details": "scripts/verify-workspace.sh ran. High-confidence secret scan passed. The broader verifier exited 1 for its main-branch-only check, reference-pack source/map integrity, absent prototype .env.local, and pre-existing source-authorization classification of src/gate1/canonical_json.py plus contracts/{__init__,types,validator}.py. These files/state are outside this repair write domain and were not changed."
     }
   ],
-  "PUSH_STATUS": "NON_FORCE_PUSH_CONFIRMED for the product candidate; final evidence checkpoint is being pushed to the same authorized branch, followed by a fresh equality check.",
+  "PUSH_STATUS": "NON_FORCE_PUSH; final published checkpoint fetched after push and verified equal to the local execution branch.",
   "NEXT_ACTION": "exact-candidate verification"
 }
