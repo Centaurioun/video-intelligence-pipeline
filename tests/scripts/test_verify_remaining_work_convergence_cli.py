@@ -45,7 +45,9 @@ def _run(matrix_path: Path, repo_root: Path) -> subprocess.CompletedProcess:
 def _failure_code(result: subprocess.CompletedProcess, expected: str) -> None:
     assert result.returncode == 2
     receipt = json.loads(result.stderr)
-    assert receipt == {"error_code": expected, "status": "BLOCKED"}
+    assert receipt["error_code"] == expected
+    assert receipt["status"] == "BLOCKED"
+    assert isinstance(receipt["message"], str) and receipt["message"]
     assert result.stdout == ""
 
 

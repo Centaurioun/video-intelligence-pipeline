@@ -227,10 +227,22 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
     except ConvergenceMatrixError as exc:
-        print(json.dumps({"error_code": exc.code, "status": "BLOCKED"}, separators=(",", ":")), file=sys.stderr)
+        print(
+            json.dumps(
+                {"error_code": exc.code, "message": exc.message, "status": "BLOCKED"},
+                separators=(",", ":"),
+            ),
+            file=sys.stderr,
+        )
         return 2
     except (KeyError, TypeError, ValueError, OSError) as exc:
-        print(json.dumps({"error_code": "WRITER_INPUT_INVALID", "status": "BLOCKED"}, separators=(",", ":")), file=sys.stderr)
+        print(
+            json.dumps(
+                {"error_code": "WRITER_INPUT_INVALID", "message": str(exc), "status": "BLOCKED"},
+                separators=(",", ":"),
+            ),
+            file=sys.stderr,
+        )
         return 2
 
 

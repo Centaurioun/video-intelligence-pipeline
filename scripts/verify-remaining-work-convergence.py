@@ -70,7 +70,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = verify_matrix_path(args.matrix, args.repo_root)
     except ConvergenceMatrixError as exc:
-        print(json.dumps({"error_code": exc.code, "status": "BLOCKED"}, separators=(",", ":")), file=sys.stderr)
+        print(
+            json.dumps(
+                {"error_code": exc.code, "message": exc.message, "status": "BLOCKED"},
+                separators=(",", ":"),
+            ),
+            file=sys.stderr,
+        )
         return 2
     print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
     return 0
