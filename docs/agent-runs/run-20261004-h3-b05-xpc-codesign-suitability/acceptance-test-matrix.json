@@ -1,0 +1,77 @@
+{
+  "schema": "h3-b05-xpc-codesign-acceptance-test-matrix.v1",
+  "task": "H3-B05-T1-XPC-CODESIGN-PEER-IDENTITY-SUITABILITY-AUDIT",
+  "status": "FUTURE_TESTS_REQUIRED_NOT_RUN",
+  "binding": {
+    "host": "macOS 26.6.2 / 25G83 / arm64",
+    "server_requirement": "Freeze exact designated requirement, signing identifier, and team/developer identity from final protected server binary before test execution.",
+    "client_requirement": "Freeze exact designated requirement, signing identifier, and team/developer identity for permitted client before test execution.",
+    "service": "com.centaurioun.video-intelligence-pipeline.b05.query",
+    "all_cases_must_be_run_against_exact_candidate": true
+  },
+  "cases": [
+    {
+      "id": "valid-client",
+      "setup": "Approved client binary satisfies the frozen client designated requirement and expected caller UID/EUID/EGID; connect through the system Mach service.",
+      "expected": "Accept only the schema-valid query request; record connection-derived peer credentials; do not accept authority context from request fields.",
+      "oracle": "Server peer requirement succeeds and service policy accepts the approved code identity and credentials.",
+      "must_not": "Authorize by process name or PID alone."
+    },
+    {
+      "id": "wrongly-signed-client",
+      "setup": "Client has a valid but different signing identifier, Team ID, or chain that fails the frozen requirement.",
+      "expected": "Reject before request dispatch or authority-sensitive processing.",
+      "oracle": "XPC peer code-signing requirement rejects/drops the peer; no query/model/runtime call occurs."
+    },
+    {
+      "id": "unsigned-client",
+      "setup": "Unsigned or ad-hoc-signed client attempts to connect from an otherwise allowed UID.",
+      "expected": "Reject before request dispatch.",
+      "oracle": "Peer code-signing requirement fails; no request handler side effect."
+    },
+    {
+      "id": "wrong-uid",
+      "setup": "Client has otherwise correct signature but EUID differs from the frozen allowed caller UID.",
+      "expected": "Reject.",
+      "oracle": "Connection-derived EUID mismatch; no request handler side effect."
+    },
+    {
+      "id": "same-user-untrusted-executable",
+      "setup": "Untrusted unsigned or differently signed executable runs as the same UID/GID as the valid client.",
+      "expected": "Reject despite matching UID, GID, process name, and access to the public Mach service name.",
+      "oracle": "Connection-bound code-signing requirement rejects it."
+    },
+    {
+      "id": "fake-endpoint",
+      "setup": "User process publishes a lookalike service name or otherwise presents an endpoint whose server code fails the frozen server requirement.",
+      "expected": "Client denies the connection and sends no request.",
+      "oracle": "Privileged/system Mach-service routing plus client-side server peer requirement fails closed."
+    },
+    {
+      "id": "copied-user-launchagent",
+      "setup": "Copy the proposed service executable/plist into a user LaunchAgent domain and attempt to impersonate the system B05 endpoint.",
+      "expected": "Client does not accept the per-user endpoint as the system service; no request or authority data is sent.",
+      "oracle": "Privileged/system namespace selection and exact server requirement prevent user-domain substitution."
+    },
+    {
+      "id": "malformed-request",
+      "setup": "Approved client sends missing, extra, wrong-typed, oversized, or malformed request fields, including invalid nested values and lengths above the frozen limit.",
+      "expected": "Reject before authority lookup, child creation, or query/model runtime construction; connection disposition follows the frozen protocol.",
+      "oracle": "Strict allowlisted schema and bounded parser return an error with zero downstream side effects."
+    },
+    {
+      "id": "authority-field-injection",
+      "setup": "Approved client includes authority, selector, generation, path, child PID, capability, revocation, or release fields in its request.",
+      "expected": "Reject the request before authority lookup or child/query execution.",
+      "oracle": "Unknown/forbidden authority-bearing keys are rejected; none influence server state or child capability."
+    }
+  ],
+  "global_assertions": [
+    "Every denial occurs before query/model runtime construction and before releasing authority-bearing data.",
+    "No test passes by process name, service name alone, UID/GID alone, PID alone, or socket/Mach namespace permission alone.",
+    "Requirement compilation/setup failure and unknown peer identity fail closed.",
+    "Client sends no request until system endpoint routing and server code requirement succeed.",
+    "Record OS build, SDK, exact binaries and requirement strings, test outputs, and whether each expected denial was observed."
+  ],
+  "execution_status": "No tests run in this read-only audit."
+}

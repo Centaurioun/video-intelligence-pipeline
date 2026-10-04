@@ -1,0 +1,98 @@
+{
+  "schema": "h3-b05-xpc-codesign-peer-policy.v1",
+  "task": "H3-B05-T1-XPC-CODESIGN-PEER-IDENTITY-SUITABILITY-AUDIT",
+  "status": "B05_XPC_IDENTITY_POLICY_FEASIBLE",
+  "inputs": {
+    "phase_a_head": "2d138a1a19bd3ae68d0d7183294d6a3458143e8f",
+    "phase_bc_packet_head": "bee6a8dae9dfd7080a24696fe80f772b3677e382"
+  },
+  "host": {
+    "product": "macOS 26.6.2",
+    "build": "25G83",
+    "kernel": "Darwin 25.6.0",
+    "architecture": "arm64",
+    "sdk": "Xcode 27.0 MacOSX SDK",
+    "sdk_os_version_mismatch": true
+  },
+  "policy_basis": "Use system launchd MachServices relationship and an XPC peer code-signing requirement tied to the exact expected signing identifier and team/developer identity; additionally validate connection-supplied PID/EUID/EGID against policy. A service name, process name, PID, UID/GID, or socket permission alone is insufficient.",
+  "server_side": {
+    "peer_pid": {
+      "capability": "AVAILABLE",
+      "api": "xpc_connection_get_pid",
+      "minimum_declared_macos": "10.7",
+      "use": "Connection-derived process correlation only; PID alone is not authentication and can become stale or be reused."
+    },
+    "peer_euid_egid": {
+      "capability": "AVAILABLE",
+      "apis": ["xpc_connection_get_euid", "xpc_connection_get_egid"],
+      "minimum_declared_macos": "10.7",
+      "use": "Compare against frozen peer policy; credentials alone do not distinguish untrusted same-user processes."
+    },
+    "peer_code_signing_requirement": {
+      "capability": "AVAILABLE_IN_LOCAL_SDK",
+      "api": "xpc_connection_set_peer_code_signing_requirement",
+      "minimum_declared_macos": "12.0",
+      "scope": "Per XPC connection; listener connection can drop messages from peers not satisfying requirement.",
+      "required_predicates": ["exact approved signing identifier", "exact approved developer/team identity", "appropriate Apple trust anchor"],
+      "deployment_requirement_text": "NOT_OBSERVED; freeze from the actual signed release binary and reviewed policy.",
+      "fail_closed": true
+    },
+    "designated_requirement": {
+      "capability": "AVAILABLE_IN_SECURITY_FRAMEWORK",
+      "apis": ["SecRequirementCreateWithString", "SecCodeCopyDesignatedRequirement", "SecCodeCheckValidity"],
+      "actual_b05_designated_requirement": "NOT_OBSERVED"
+    },
+    "team_developer_identity": {
+      "capability": "AVAILABLE_IN_LOCAL_SDK",
+      "evidence": "Code requirement certificate/team predicates; SDK 27.0 also declares xpc_peer_requirement team identity constructors with macOS 26.0 availability.",
+      "exact_deployment_team_identifier": "NOT_OBSERVED"
+    },
+    "protected_executable_identity": {
+      "capability": "AVAILABLE_WITH_CODE_REQUIREMENT",
+      "primary_mechanism": "Connection-bound peer code-signing requirement",
+      "secondary_mechanism": "Security.framework guest-code validity by process identity, with PID/start identity race handling required",
+      "runtime_validation": "NOT_OBSERVED"
+    },
+    "audit_token_derived_identity": {
+      "capability": "MESSAGE_BOUND_CODE_IDENTITY_AVAILABLE_RAW_TOKEN_NOT_OBSERVED",
+      "api": "SecCodeCreateWithXPCMessage",
+      "detail": "Security.framework creates a SecCode reference for the process that sent a received XPC message using the message's associated audit token. Public XPC connection headers expose no raw audit-token getter.",
+      "policy_effect": "Validate message sender code identity through SecCode against the frozen requirement; use XPC connection PID/EUID/EGID/ASID for exposed peer credentials. Do not claim raw-token PID-version or SecTask audit-token field access.",
+      "stop_condition": "If implementation requires raw audit-token fields not exposed by the message-bound SecCode API or connection accessors, stop until a supported exact-host accessor is established."
+    }
+  },
+  "client_side": {
+    "endpoint": {
+      "capability": "AVAILABLE_IN_LOCAL_SDK",
+      "api": "xpc_connection_create_mach_service",
+      "service_name": "com.centaurioun.video-intelligence-pipeline.b05.query",
+      "required_flag": "XPC_CONNECTION_MACH_SERVICE_PRIVILEGED",
+      "interpretation": "Select the privileged/system service namespace in combination with launchd system MachServices registration; do not infer the real endpoint from the name alone."
+    },
+    "server_identity": {
+      "capability": "AVAILABLE_IN_LOCAL_SDK",
+      "api": "xpc_connection_set_peer_code_signing_requirement",
+      "required_policy": "Frozen B05 server designated requirement, exact signing identifier and team/developer identity before resume/send.",
+      "failure_behavior": "Do not send request; deny on missing endpoint, setter failure, peer rejection, or invalid connection."
+    },
+    "relationship": {
+      "capability": "AVAILABLE_BY_SYSTEM_MACH_SERVICE_PLUS_PEER_REQUIREMENT",
+      "runtime_fake_endpoint_proof": "NOT_OBSERVED"
+    }
+  },
+  "observed_identity_suitability": {
+    "valid_identity_count_in_active_search_scope": 1,
+    "certificate_class": "Apple Development",
+    "team_identifier": "67CW4SFWPM",
+    "development_signing_suitability": "Observed as a valid Apple Development code-signing identity; no signing performed.",
+    "deployment_approval": "NOT_APPROVED",
+    "final_publisher_match": "NOT_OBSERVED",
+    "key_custody_policy": "NOT_OBSERVED",
+    "production_distribution_identity": "NOT_OBSERVED",
+    "private_key_material_read_or_copied": false
+  },
+  "runtime_validation": "NOT_PERFORMED",
+  "privileged_operations_executed": false,
+  "forbidden_fallbacks": ["process-name checks", "Mach-name-only trust", "socket-permission-only trust", "UID/GID-only trust", "PID-only trust"],
+  "acceptance_gate": "The finalized implementation must pass every case in acceptance-test-matrix.json. If the XPC requirement cannot reject an unsigned, wrongly signed, or same-user untrusted client, or if the client cannot reject fake/user-domain endpoints, deployment is blocked; do not weaken the policy."
+}
