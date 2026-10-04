@@ -1,0 +1,122 @@
+{
+  "schema_version": "h3-e01-exact-candidate-verification-receipt.v1",
+  "task": "H3-E01-NUMERATOR-BINDING-REPAIR-EXACT-CANDIDATE-VERIFICATION",
+  "status": "VERIFIED_PASS",
+  "candidate_sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+  "candidate_tree": "63688e31fb063509ad23c64551dee519e2997b14",
+  "candidate_parent": "f23336790bd0e78cbc44d68a3d958749206839dd",
+  "evidence_head": "17c67062f97e11473e0b0ee03cf6d3948024e24c",
+  "object_chain": {
+    "product_commit_changed_only": [
+      "src/gate3/refinement.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+    ],
+    "evidence_commits": [
+      {
+        "sha": "ed8e1899c2f05f33e107fd36f256b41a09cd0e72",
+        "parent": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+        "changed_only": [
+          ".orchestration/remaining-work/runs/H3-E01/problems/H3-E01-TIMEBASE-NUMERATOR-BINDING-001.json",
+          ".orchestration/remaining-work/runs/H3-E01/verification/numerator-binding-repair-20261004.json"
+        ]
+      },
+      {
+        "sha": "906cc63e2992f90c1c7193784c299c2e377f8628",
+        "parent": "ed8e1899c2f05f33e107fd36f256b41a09cd0e72",
+        "changed_only": [
+          ".orchestration/remaining-work/runs/H3-E01/verification/numerator-binding-repair-20261004.json"
+        ]
+      },
+      {
+        "sha": "17c67062f97e11473e0b0ee03cf6d3948024e24c",
+        "parent": "906cc63e2992f90c1c7193784c299c2e377f8628",
+        "changed_only": [
+          ".orchestration/remaining-work/runs/H3-E01/verification/numerator-binding-repair-20261004.json"
+        ]
+      }
+    ],
+    "candidate_is_ancestor_of_evidence_head": true,
+    "exact_detached_worktree": "/tmp/h3-e01-numerator-binding-exact-20261004",
+    "exact_worktree_clean": true
+  },
+  "byte_derived_rational": {
+    "rule": "1 / media_timescale",
+    "media_timescale_25": "1/25",
+    "basis": "Gate-3 ISO BMFF measurement reads selected video trak mdhd.timescale and retained source PTS ticks from container timing tables; no nominal FPS multiplication is used."
+  },
+  "focused_tests": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_real_source_temporal_authority.py -k 'unconditional_invalid_measured_time_base or unconditional_valid_timebase or rejects_invalid_measured_time_base or malformed_request_identity or canonical_source_native or noncanonical_record_timebase or equivalent_unreduced_request_timebase'",
+    "result": "PASS: 31 passed, 104 deselected"
+  },
+  "post_hoc_2_over_25": {
+    "mutation": "Produce a binding-eligible record, mutate stored time_base to 2/25, recompute the Gate-3 evidence digest, then call is_binding_eligible.",
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_real_source_temporal_authority.py -k 'recomputed_digest'",
+    "result": "PASS: 7 passed, 128 deselected; mutated stored timebases including 2/25, 2/50, and 1/50 are ineligible after digest recomputation. Independent reviewer reran this command with the same result."
+  },
+  "production_2_over_25": {
+    "result": "PASS: test_refine_requires_canonical_source_native_timebase_at_byte_admission confirms byte-measured table TimeBase(2,25) is refused with TIME_BASE_DOES_NOT_MATCH_NAMED_BYTES. Included in the focused tests."
+  },
+  "equivalent_request_rational": {
+    "result": "PASS: stored canonical record time_base 1/25 remains binding-eligible when expected_timebase is [2,50]."
+  },
+  "null_malformed_matrix": {
+    "result": "PASS: focused suite covers null, non-mapping, missing num/den, bool, zero, negative, wrong denominator, and malformed request values; post-hoc timebase mutations remain ineligible after evidence digest recomputation."
+  },
+  "regression_suites": [
+    {
+      "suite": "repair-reported seven-file regression selection",
+      "result": "PASS: 142 passed, 17 deselected"
+    },
+    {
+      "suite": "repair-reported temporal-authority selection",
+      "result": "PASS: 125 passed, 17 deselected"
+    },
+    {
+      "suite": "full relevant seven-file suite",
+      "result": "PASS: 159 passed"
+    }
+  ],
+  "locator_regression": {
+    "result": "PASS: 144 passed, 15 deselected across the relevant seven files for locator/source/measurement-artifact cases; locator-to-source mismatch and altered persisted measurement artifact remain rejected."
+  },
+  "vfr_authority_audit": {
+    "result": "PASS: VFR source retains measured PTS ticks (0,40,80,160,280) at TimeBase(1,1000).",
+    "nominal_fps_regressions": "PASS: 2 passed, 8 deselected; nonuniform source PTS are not rewritten using nominal FPS."
+  },
+  "code_review": {
+    "status": "APPROVE",
+    "reviewer": "GPT-6 Luna Medium Code Reviewer",
+    "head": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "findings": [],
+    "independent_mutation_oracle": "PASS: 7 passed, 128 deselected"
+  },
+  "static_checks": {
+    "compileall": "PASS",
+    "git_diff_check": "PASS",
+    "high_confidence_tracked_secret_scan": "PASS: no candidate-tree matches",
+    "gitleaks_candidate_commit": "PASS: one commit scanned, no leaks found"
+  },
+  "repository_workspace_verifier": {
+    "result": "FAIL: three workspace/lineage checks; all other reported checks passed.",
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "scope_note": "The verifier failures concern current checkout branch/environment/reference-pack state and do not alter the exact candidate test, diff, or tracked-secret results. No remediation was authorized in this task."
+  },
+  "contract_deltas": "NONE; the candidate enforces the existing source-native byte-derived timebase contract at both production admission and post-hoc binding verification.",
+  "problems": [
+    {
+      "problem_id": "H3-E01-TIMEBASE-NUMERATOR-BINDING-001",
+      "disposition": "EXACT CANDIDATE VERIFIED; evidence is ready for controller reconciliation. Historical Problem record was not modified."
+    }
+  ],
+  "controller_promotion_admissible": true,
+  "durable_handoff": {
+    "path": ".orchestration/remaining-work/runs/H3-E01/verification/numerator-binding-exact-candidate-verification-20261004.json",
+    "branch": "verification/h3-e01-numerator-binding-exact-20261004"
+  },
+  "push_status": "PUSHED_NON_FORCE to origin/verification/h3-e01-numerator-binding-exact-20261004; local and remote branch equality verified after push.",
+  "next_action": "Controller may consume this durable exact-candidate verification receipt for H3-E01 reconciliation; this task made no controller or Atlas update."
+}

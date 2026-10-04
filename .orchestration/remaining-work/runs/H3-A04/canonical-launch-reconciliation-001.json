@@ -1,0 +1,71 @@
+{
+  "schema_version": "remaining-work-launch-reconciliation.v1",
+  "task_id": "H3-A04",
+  "status": "LAUNCH_PREFLIGHTS_PASS_STOPPED_BEFORE_IMPLEMENTATION",
+  "old_overlay": ".orchestration/remaining-work/prompts/H3-A04/overlay-controller-wave008-tooling-a04-v101.json",
+  "old_base_sha": "d5914643b9a4057f02a47564a7ac25d39f2debef",
+  "root_cause": "The old base is a descendant of canonical origin/main, while packet preflight requires the execution base to be an ancestor of current canonical main; A04 has no authenticated materialized-base exception.",
+  "new_overlay": ".orchestration/remaining-work/prompts/H3-A04/overlay-controller-wave008-tooling-a04-v101-canonical-main-001.json",
+  "new_base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "a04_core": {
+    "version": "h3-a04-core-v1.0.1",
+    "sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463"
+  },
+  "a03_dependency": {
+    "candidate_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+    "candidate_tree": "01a17a500283c5f50f3545aba02ff3df49a064f2",
+    "merge_base": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+    "computed_merge_tree": "0852d51ced8c7876a88425c1cbbbb131e21c26b3",
+    "reconciliation_ref": ".orchestration/remaining-work/runs/H3-A04/canonical-main-dependency-materialization-reconciliation-001.json",
+    "reconciliation_sha256": "4ed4aad328d7f82428685681924db1b807b2b5d6583240a4db9dbeeec1a25501"
+  },
+  "authority_ref": {
+    "path": "docs/agent-runs/run-20261004-h3-a04-v101-owner-authority/owner-implementation-authorization.json",
+    "sha256": "41ae7aec4ed690b060479c345a4c137d3074052f92b4300c6725311150b34bdb"
+  },
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "packet_preflight": {
+    "status": "PASS",
+    "command": "python3 scripts/preflight-remaining-work-launch.py packet --root . --task-id H3-A04 --overlay .orchestration/remaining-work/prompts/H3-A04/overlay-controller-wave008-tooling-a04-v101-canonical-main-001.json",
+    "current_main_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "checks": [
+      "core_hash=MATCH",
+      "implementation_authority=MATCH",
+      "dependencies=MATCH",
+      "contract_fingerprints=MATCH",
+      "problems_and_deltas=CLEAR_OR_LANE_APPROPRIATE",
+      "base_to_main_relevant_delta=NONE"
+    ]
+  },
+  "dependency_materialization": {
+    "status": "PASS",
+    "mode": "NORMAL_TWO_PARENT_GIT_MERGE_IN_DISPOSABLE_TASK_WORKTREE",
+    "task_branch": "codex/h3-a04-v101-canonical-main-launch-20261004",
+    "worktree_head": "761fbb1b3bbc1eefc13221dd0935a83c93c7654d",
+    "merge_tree": "0852d51ced8c7876a88425c1cbbbb131e21c26b3",
+    "product_implementation_performed": false
+  },
+  "workspace_preflight": {
+    "status": "PASS",
+    "head_sha": "761fbb1b3bbc1eefc13221dd0935a83c93c7654d",
+    "dependency_materialization": {
+      "H3-A03": "e37cdf509823add860fa2eb0d64b68a94ee1fba1"
+    }
+  },
+  "preflight_rules_changed": false,
+  "atlas_changed": true,
+  "atlas_change_scope": "H3-A04 overlay_ref successor pointer only",
+  "a04_product_code_changed": false,
+  "pre_push_workspace_verifier": {
+    "status": "FAIL_WITH_EXISTING_ENVIRONMENTAL_LIMITATIONS",
+    "command": "bash scripts/verify-workspace.sh",
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+    ],
+    "high_confidence_tracked_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES"
+  },
+  "controller_source_base_sha": "12e9a14c02e024dd3b651d67aa6f091bfbbcf040"
+}

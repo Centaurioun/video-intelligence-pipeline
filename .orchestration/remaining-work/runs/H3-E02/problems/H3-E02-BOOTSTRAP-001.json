@@ -1,0 +1,32 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-E02-BOOTSTRAP-001",
+  "task_id": "H3-E02",
+  "status": "OPEN",
+  "classification": "STALE_DEPENDENCY_MATERIALIZATION",
+  "source_batch": "H3-E01 repaired-generation reconciliation",
+  "candidate_generation": null,
+  "stale_binding": {
+    "dependency_task_id": "H3-E01",
+    "materialized_candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+    "materialized_candidate_tree": "994030816eca9db050a3ba53945baeb31b6c11a3",
+    "required_candidate_sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+    "required_candidate_tree": "82028e54a1d681e90764f636262934f14846a021"
+  },
+  "evidence": {
+    "attempt_id": "H3-E02-BOOTSTRAP-001",
+    "attempt_record_source": "Owner task instruction; exact attempt artifact is not present in controller base c5b9cf3fe410e66309a14a7b26b279da61c0700c.",
+    "old_materialization_refs": [
+      ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+      ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-002.json",
+      ".orchestration/remaining-work/launch-packs/batch-006/prompts/05-H3-E02.md"
+    ],
+    "new_candidate_identity": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0 tree 82028e54a1d681e90764f636262934f14846a021; exact E01 dependency generation has advanced."
+  },
+  "reason": "The existing E02 launch materialization and prior bootstrap attempt bind the old E01 candidate. The changed E01 candidate generation makes that dependency materialization stale; E02 is not READY for dispatch until a later task reconciles exact E01 ancestry and generates a successor overlay.",
+  "affected_dependencies": [
+    "H3-E01"
+  ],
+  "next_action": "Reconcile/materialize exact E01 candidate 98eb560b41c7c79fae7dc5b15e5cedb3072af6a0 in a separate authorized E02 reconciliation task.",
+  "product_candidate_imported": false
+}

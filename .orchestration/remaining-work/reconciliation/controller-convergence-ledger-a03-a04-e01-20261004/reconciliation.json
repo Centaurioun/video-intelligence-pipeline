@@ -1,0 +1,78 @@
+{
+  "schema_version": "h3-controller-convergence-reconciliation.v1",
+  "task": "H3-PORTFOLIO-CONTROLLER-CONVERGENCE-A03-A04-E01-LEDGER-20261004",
+  "base_ledger_head": "d888ddbed37eada58bfdf041295f02afdef4d9fd",
+  "merged_authority_head": "53bea4feb3b64ab009b1ccfce5ad8167ff838018",
+  "divergence_base": "12e9a14c02e024dd3b651d67aa6f091bfbbcf040",
+  "merge_resolution": "FIELD_BY_FIELD_THREE_WAY_JSON_ASSERTED; no textual conflicts",
+  "historical_transition_ref": ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation-repaired-001.json",
+  "forward_transition": {
+    "contract_id": "gate3_refinement",
+    "predecessor_fingerprint": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6",
+    "result_fingerprint": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+    "source": "src/gate3/refinement.py@fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "candidate_sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "candidate_tree": "63688e31fb063509ad23c64551dee519e2997b14",
+    "candidate_parent": "f23336790bd0e78cbc44d68a3d958749206839dd",
+    "verification_ref": ".orchestration/remaining-work/runs/H3-E01/verification/numerator-binding-exact-candidate-verification-20261004.json",
+    "historical_consumed_snapshot_preserved": true
+  },
+  "a04_actual_parent": "f688cd74a6a2614dcac4d3199ad70c5586618155",
+  "verification_evidence": [
+    {
+      "source_commit": "2253ce910e69cd5aefc1dc3629f9a8a90df61889",
+      "path": ".orchestration/remaining-work/runs/H3-A03/verification-batch008.json",
+      "git_blob": "a8125c6ea8d49050d9f031c14fe9cbc71fd82c23",
+      "sha256": "caa8bf7f69cc186a6b3001f4e4bba6e3e738512dea8ae5177ecd506af3b1d89f"
+    },
+    {
+      "source_commit": "2253ce910e69cd5aefc1dc3629f9a8a90df61889",
+      "path": ".orchestration/remaining-work/runs/H3-A03/review/H3-A03-BATCH008-CODE-REVIEW.md",
+      "git_blob": "3f0faee76855d0bd7ca3ae120aca5fbbb037c094",
+      "sha256": "700608cbfc156516464cf4a77895f438bfc187c515350fcb958b57ae9b4e5bea"
+    },
+    {
+      "source_commit": "b0efacbaa5bb134bc5830b14e3498e8413574c8c",
+      "path": ".orchestration/remaining-work/runs/H3-A04/verification/receipt.json",
+      "git_blob": "c58fcefae325ef2cb02cb6497de513bd3be031a1",
+      "sha256": "923c1a2f4393764b65440364ee366745558b78273c5e004428bb0489a75feb4d"
+    },
+    {
+      "source_commit": "b0efacbaa5bb134bc5830b14e3498e8413574c8c",
+      "path": "docs/agent-runs/run-20261004-h3-a04-build-base-sha-erratum/erratum-record.md",
+      "git_blob": "06d9f42ef857be7325bc96a82df92956863d465d",
+      "sha256": "6a561faf3dc6092a738c24e0da1a4f1628823a18cc6abd78370077ce88772f3e"
+    },
+    {
+      "source_commit": "b0efacbaa5bb134bc5830b14e3498e8413574c8c",
+      "path": "docs/agent-runs/run-20261004-h3-a04-build-base-sha-erratum/erratum.json",
+      "git_blob": "f76a3fca7a9c484a68b2a6e3a28aa47b8891ccee",
+      "sha256": "bc526a3a739c4dd9c0c2b3bd21284915d6f82af62ad3948a129ca5bdc2997cd2"
+    },
+    {
+      "source_commit": "b0efacbaa5bb134bc5830b14e3498e8413574c8c",
+      "path": "docs/agent-runs/run-20261004-h3-a04-build-base-sha-erratum/independent-git-object-review.json",
+      "git_blob": "82ac50adabef78a60ae4aad05cfd8c8010895e7e",
+      "sha256": "6e9c7cb48a30fa4ce9b7278ddc767a2e5bb00b06609e0672b9df35772267439e"
+    },
+    {
+      "source_commit": "e405552f5e773f403da951efa2eaa81a30304857",
+      "path": ".orchestration/remaining-work/runs/H3-E01/verification/numerator-binding-exact-candidate-verification-20261004.json",
+      "git_blob": "33e0618a976d124641b2c6412526a252def96914",
+      "sha256": "11eb4018f9454d603485c8f81fcc4f6bebcfbe5a804f01d9511a3e03897c1d14"
+    },
+    {
+      "source_commit": "e405552f5e773f403da951efa2eaa81a30304857",
+      "path": ".orchestration/remaining-work/runs/H3-E01/verification/numerator-binding-repair-20261004.json",
+      "git_blob": "4d922064e4ee0044d542f1c23c3da91ce5cefc1f",
+      "sha256": "debc3216233835df7613839a76b0d699ae2e8800aa4f219596e35575633e8c42"
+    }
+  ],
+  "current_open_problems": [
+    "H3-E02-BOOTSTRAP-001"
+  ],
+  "e01_open_repair_problems": [],
+  "historical_problems_immutable": true,
+  "product_candidates_imported": false,
+  "next_action": "Separate fresh E02 reconciliation; A05 separate task; E03 remains dirty."
+}

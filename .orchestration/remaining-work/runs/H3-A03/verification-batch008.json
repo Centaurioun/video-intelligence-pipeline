@@ -1,0 +1,97 @@
+{
+  "schema_version": "h3-a03-verification-receipt.v1",
+  "task": "H3-A03-BATCH008-VERIFICATION-ENVIRONMENT-CLOSURE",
+  "status": "VERIFIED_PASS",
+  "controller_head": "12e9a14c02e024dd3b651d67aa6f091bfbbcf040",
+  "candidate_generation": {
+    "execution_branch": "execution/h3-a03-batch-006-20261003",
+    "sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+    "tree": "01a17a500283c5f50f3545aba02ff3df49a064f2",
+    "base_dependency": {
+      "task": "H3-A02",
+      "sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+      "ancestor_verified": true
+    }
+  },
+  "preflight": {
+    "packet": "PASS",
+    "workspace": "PASS",
+    "candidate_worktree": "/private/tmp/h3-a03-batch008-verify-20261004",
+    "candidate_head": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+    "candidate_tree": "01a17a500283c5f50f3545aba02ff3df49a064f2"
+  },
+  "test_environment": {
+    "python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "pytest": "8.3.3",
+    "installation_or_download": false,
+    "candidate_first_pythonpath": ".:src",
+    "bytecode_disabled": true,
+    "pytest_cache_provider_disabled": true,
+    "basetemp_outside_candidate": true
+  },
+  "focused_tests": {
+    "command": "env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider --basetemp=/private/tmp/h3-a03-batch008-focused-pytest -q tests/gate0/unit/test_evidence_projection.py -k 'identity_json_ or projected_members or projected_requirements_and_cms_preimages'",
+    "result": "7 passed, 141 deselected",
+    "candidate_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1"
+  },
+  "regression_tests": {
+    "command": "env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider --basetemp=/private/tmp/h3-a03-batch008-full-pytest -q tests/gate0/unit/test_evidence_projection.py",
+    "result": "148 passed in 162.16s",
+    "candidate_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1"
+  },
+  "identity_oracle": {
+    "source": "git blob d3d7a4611e375317e651049bceb345fe0d879744, raw fenced JSON under Canonical fixture vector",
+    "method": "Extracted the literal UTF-8 line from immutable spec blob and computed bytes/hash directly without production serializer",
+    "bytes": 2110,
+    "sha256": "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310",
+    "bom": false,
+    "final_lf": false,
+    "single_line": true
+  },
+  "adversarial_privacy_review": {
+    "disposition": "NO_FINDINGS",
+    "reviewed": [
+      "seven retained source byte members",
+      "Requirements and CMS preimage byte elision with lawful digests retained",
+      "closed-schema missing/extra/duplicate/wrong-type rejection",
+      "prohibited personal and post-B identity exclusions",
+      "structural zero slots -4 and -6",
+      "no standalone team identifier",
+      "deterministic compact UTF-8-byte-sorted serialization"
+    ],
+    "reviewer_lane": "H3-A03-VERIFY-PRIVACY-CLOSED-SCHEMA"
+  },
+  "code_review": {
+    "disposition": "NO_FINDINGS",
+    "assessment": "Meets reviewed Frozen Core criteria; no merge or promotion authority granted",
+    "reviewer_lane": "H3-A03-VERIFY",
+    "reviewed_head": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+    "memo": ".orchestration/remaining-work/runs/H3-A03/review/H3-A03-BATCH008-CODE-REVIEW.md"
+  },
+  "repository_verifier": {
+    "command": "scripts/verify-workspace.sh",
+    "result": "FAIL: 2 repository-wide checks unrelated to this candidate",
+    "details": [
+      "local branch is not main; this receipt is on its authorized verification branch",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE in this historical controller-snapshot worktree"
+    ],
+    "embedded_secret_check": "PASS: high-confidence tracked-file scan had no matches"
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "controller_promotion_admissible": true,
+  "promotion_performed": false,
+  "durable_handoff": {
+    "receipt": ".orchestration/remaining-work/runs/H3-A03/verification-batch008.json",
+    "review": ".orchestration/remaining-work/runs/H3-A03/review/H3-A03-BATCH008-CODE-REVIEW.md"
+  },
+  "verification_branch": "verification/h3-a03-batch-008-20261004",
+  "push_status": "SUCCESS_NON_FORCE",
+  "push_evidence": {
+    "remote": "origin",
+    "branch": "verification/h3-a03-batch-008-20261004",
+    "initial_receipt_commit": "a8234929f4b2487f86e2620cc0c76e8b6beeccf3",
+    "method": "new branch pushed fast-forward without force",
+    "result": "SUCCESS"
+  }
+}

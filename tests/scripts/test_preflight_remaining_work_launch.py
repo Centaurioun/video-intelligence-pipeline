@@ -23,7 +23,7 @@ def load_mod():
     return mod
 
 
-def test_a04_v101_owner_authority_binds_the_exact_activated_core():
+def test_a04_active_owner_authority_binds_the_exact_activated_core():
     spec = importlib.util.spec_from_file_location(
         "remaining_work_authority",
         ROOT / "scripts" / "remaining_work_authority.py",
@@ -49,6 +49,46 @@ def test_a04_v101_owner_authority_binds_the_exact_activated_core():
 
     assert problem is None
     assert digest == node["implementation_authorization_ref"]["sha256"]
+
+
+def test_a04_v102_authority_addendum_binds_only_constants_path():
+    spec = importlib.util.spec_from_file_location(
+        "remaining_work_authority",
+        ROOT / "scripts" / "remaining_work_authority.py",
+    )
+    authority = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(authority)
+
+    atlas = json.loads(
+        (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
+    )
+    node = next(item for item in atlas["nodes"] if item["id"] == "H3-A04")
+    core_path = ROOT / node["prompt_core_ref"]
+    core = json.loads(core_path.with_name("core.json").read_text())["prompt_core"]
+    core_digest = hashlib.sha256(core_path.read_bytes()).hexdigest()
+
+    problem, digest = authority.validate_implementation_authority(
+        ROOT,
+        node,
+        core,
+        core_digest,
+        "IMPLEMENTATION_AND_TEST_EXECUTION",
+    )
+    assert problem is None
+    assert digest == node["implementation_authorization_ref"]["sha256"]
+
+    core["write_domain"] = [
+        *core["write_domain"],
+        "src/gate0/feasibility/unauthorized.py",
+    ]
+    problem, _ = authority.validate_implementation_authority(
+        ROOT,
+        node,
+        core,
+        core_digest,
+        "IMPLEMENTATION_AND_TEST_EXECUTION",
+    )
+    assert problem == "implementation_authorization_core_mismatch"
 
 
 def git(repo: Path, *args: str, check=True):

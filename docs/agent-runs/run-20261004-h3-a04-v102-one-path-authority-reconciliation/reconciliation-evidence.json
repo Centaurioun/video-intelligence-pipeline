@@ -1,0 +1,98 @@
+{
+  "schema_version": "h3-a04-authority-reconciliation-evidence.v1",
+  "task": "H3-A04-V1.0.2-ONE-PATH-WRITE-DOMAIN-AUTHORITY-RECONCILIATION",
+  "status": "AUTHORITY_RECONCILIATION_COMPLETE",
+  "controller_base": {
+    "branch": "codex/h3-e01-repaired-generation-reconciliation-20261004",
+    "head": "a3fab5abc3ecdda40c2238626d6141e6518d6775"
+  },
+  "canonical_main": {
+    "sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "matches_origin_main": true
+  },
+  "dependency": {
+    "task_id": "H3-A03",
+    "candidate_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+    "candidate_tree": "01a17a500283c5f50f3545aba02ff3df49a064f2",
+    "state_modified": false
+  },
+  "old_core": {
+    "version": "h3-a04-core-v1.0.1",
+    "path": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
+    "sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
+    "metadata_sha256": "a2d7626337ead46ad09e7abeb01d181f16e5a3710a8f1443bf2ea75e268e0a73"
+  },
+  "new_core": {
+    "version": "h3-a04-core-v1.0.2",
+    "path": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.md",
+    "sha256": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973",
+    "metadata_sha256": "47d3b04ed29fc869a7e78c9e501b3d8ba3ba7cde68c91f2cffd0799647638244"
+  },
+  "authorized_path_delta": {
+    "added": [
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+    ],
+    "removed": [],
+    "directories_or_globs": [],
+    "behavior_change": false,
+    "contract_change": false,
+    "no_broader_expansion": true
+  },
+  "core_equivalence_checks": {
+    "all_non_version_hash_write_domain_metadata_equal": true,
+    "markdown_equal_after_normalizing_version_and_removing_one_added_write_path": true,
+    "v1_0_1_core_and_owner_record_unchanged": true
+  },
+  "atlas_checks": {
+    "only_H3_A04_updated": true,
+    "updated_A04_fields": [
+      "prompt_core_ref",
+      "prompt_core_sha256",
+      "write_domain",
+      "overlay_ref",
+      "implementation_authorization_ref"
+    ],
+    "state": "READY",
+    "candidate_generation": null,
+    "A03_state_changed": false
+  },
+  "verification": {
+    "atlas_verifier": "PASS",
+    "focused_tests": {
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_render_remaining_work_launch_pack.py",
+      "status": "PASS",
+      "passed": 99
+    },
+    "git_diff_check": "PASS",
+    "packet_preflight": {
+      "status": "PASS",
+      "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+      "a03_dependency_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+      "authority_sha256": "d384980d26a7d521a049578dbbf48a575bae702594a2a2a795f6122662a15e27"
+    },
+    "independent_review": {
+      "status": "PASS",
+      "ref": "docs/agent-runs/run-20261004-h3-a04-v102-one-path-authority-reconciliation/independent-review.json",
+      "candidate_head_reviewed": "6e28e54a7ca3d47131d20d8081caf1be28718056"
+    },
+    "workspace_verifier": {
+      "status": "FAIL_WITH_EXISTING_ENVIRONMENTAL_LIMITATIONS",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ],
+      "high_confidence_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES"
+    }
+  },
+  "product_code_changed": false,
+  "contract_deltas": [],
+  "problems": [],
+  "push_status": "NON_FORCE_PUSH_CONFIRMED",
+  "candidate_generation": null,
+  "dispatch_performed": false,
+  "push_evidence": {
+    "branch": "codex/h3-a04-v102-one-path-authority-reconciliation-20261004",
+    "observed_remote_head": "7c83ca04938d8dd24aacc3be22e5e431cdffc0ca",
+    "remote_ref": "origin/codex/h3-a04-v102-one-path-authority-reconciliation-20261004"
+  }
+}

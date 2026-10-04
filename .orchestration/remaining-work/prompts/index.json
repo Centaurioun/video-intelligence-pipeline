@@ -43,18 +43,18 @@
       "sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
       "core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-A03/core.json",
-      "atlas_state": "READY",
+      "atlas_state": "VERIFIED",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST"
     },
     {
       "task_id": "H3-A04",
       "chapter_id": "H1-A",
-      "version": "h3-a04-core-v1.0.1",
-      "sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
-      "core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
-      "metadata_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.json",
-      "atlas_state": "READY",
+      "version": "h3-a04-core-v1.0.2",
+      "sha256": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.json",
+      "atlas_state": "VERIFIED",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST"
     },
@@ -263,7 +263,7 @@
       "sha256": "1e35e72f5854b3d51f74c495f671c925207953c514f9c196fab992986fcc7ecc",
       "core_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/core.json",
-      "atlas_state": "VERIFY_READY",
+      "atlas_state": "VERIFIED",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST"
     },

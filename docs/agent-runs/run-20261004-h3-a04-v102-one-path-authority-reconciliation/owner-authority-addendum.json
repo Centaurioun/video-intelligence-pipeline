@@ -1,0 +1,55 @@
+{
+  "schema_version": "owner-implementation-authorization-addendum.v1",
+  "record_id": "OWNER-AUTHORITY-ADDENDUM-H3-A04-V1.0.2-2026-10-04",
+  "effective_date": "2026-10-04",
+  "status": "AUTHORIZED_FOR_EXACT_H3_A04_V1.0.2_PATH_DELTA",
+  "task_id": "H3-A04",
+  "authorization_source": "owner act of launching H3-A04 v1.0.2 authority reconciliation",
+  "prior_owner_authority": {
+    "path": "docs/agent-runs/run-20261004-h3-a04-v101-owner-authority/owner-implementation-authorization.json",
+    "sha256": "41ae7aec4ed690b060479c345a4c137d3074052f92b4300c6725311150b34bdb"
+  },
+  "prior_core": {
+    "version": "h3-a04-core-v1.0.1",
+    "core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
+    "metadata_sha256": "a2d7626337ead46ad09e7abeb01d181f16e5a3710a8f1443bf2ea75e268e0a73"
+  },
+  "successor_core": {
+    "version": "h3-a04-core-v1.0.2",
+    "core_sha256": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973",
+    "metadata_sha256": "47d3b04ed29fc869a7e78c9e501b3d8ba3ba7cde68c91f2cffd0799647638244"
+  },
+  "write_domain_delta": {
+    "added": [
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+    ],
+    "removed": [],
+    "directories_or_globs": [],
+    "behavior_change": false,
+    "contract_change": false,
+    "no_other_write_domain_expansion": true
+  },
+  "preservation": {
+    "goal_unchanged": true,
+    "dependencies_unchanged": true,
+    "expected_deliverables_unchanged": true,
+    "consumed_contracts_unchanged": true,
+    "prohibited_scope_unchanged": true,
+    "test_requirements_unchanged": true,
+    "no_package_install_rule_unchanged": true,
+    "behavioral_semantics_unchanged": true,
+    "v1_0_1_core_unchanged": true,
+    "v1_0_1_owner_record_unchanged": true
+  },
+  "authorization": {
+    "implementation_authority_continues": true,
+    "verification_authority_continues": true,
+    "dispatch_authorized": false,
+    "canonical_main_integration_authorized": false,
+    "protected_archive_execution_authorized": false,
+    "provider_cloud_authorized": false,
+    "model_download_authorized": false,
+    "gate_promotion_authorized": false,
+    "no_broader_expansion": true
+  }
+}

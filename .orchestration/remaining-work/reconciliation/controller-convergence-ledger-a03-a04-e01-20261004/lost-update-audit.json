@@ -1,0 +1,513 @@
+{
+  "status": "PASS",
+  "base_ledger": "d888ddbed37eada58bfdf041295f02afdef4d9fd",
+  "merged_authority": "53bea4feb3b64ab009b1ccfce5ad8167ff838018",
+  "authoritative_field_checks": "FULL_NODE_AND_REGISTRY_EQUALITY; PROMPT_INDEX_AND_CONTROLLER_FIELD_EQUALITY",
+  "immutable_paths": [
+    ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.json",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md"
+  ],
+  "exact_evidence_files": 8,
+  "product_diff": "EMPTY",
+  "fields": [
+    {
+      "file": "atlas/atlas.json",
+      "field": "/contract_registry/gate3_refinement",
+      "ledger": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "authority": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6",
+      "converged": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/contract_registry/persistent_index_indexer",
+      "ledger": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "authority": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "converged": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A03/state",
+      "ledger": "VERIFY_READY",
+      "authority": "VERIFY_READY",
+      "converged": "VERIFIED",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A03/verification_ref",
+      "ledger": null,
+      "authority": null,
+      "converged": ".orchestration/remaining-work/runs/H3-A03/verification-batch008.json",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/candidate_generation/contract_fingerprints/canonical_contracts",
+      "ledger": null,
+      "authority": null,
+      "converged": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/candidate_generation/contract_fingerprints/gate0_projection_successor_plan",
+      "ledger": null,
+      "authority": null,
+      "converged": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/candidate_generation/contract_fingerprints/gate0_projection_successor_spec",
+      "ledger": null,
+      "authority": null,
+      "converged": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/candidate_generation/contract_fingerprints/gate0_task4_successor_amendment",
+      "ledger": null,
+      "authority": null,
+      "converged": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/candidate_generation/overlay_version",
+      "ledger": null,
+      "authority": null,
+      "converged": "h3-a04-build-overlay-v1.0.2-canonical-main-a03-20261004",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/candidate_generation/prompt_core_version",
+      "ledger": null,
+      "authority": null,
+      "converged": "h3-a04-core-v1.0.2",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/candidate_generation/sha",
+      "ledger": null,
+      "authority": null,
+      "converged": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/candidate_generation/tree",
+      "ledger": null,
+      "authority": null,
+      "converged": "ec8b12370f72d1dce351860e612614304987fb50",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/implementation_authorization_ref/path",
+      "ledger": "docs/agent-runs/run-20261004-h3-a04-v101-owner-authority/owner-implementation-authorization.json",
+      "authority": "docs/agent-runs/run-20261004-h3-a04-v102-one-path-authority-reconciliation/owner-authority-addendum.json",
+      "converged": "docs/agent-runs/run-20261004-h3-a04-v102-one-path-authority-reconciliation/owner-authority-addendum.json",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/implementation_authorization_ref/sha256",
+      "ledger": "41ae7aec4ed690b060479c345a4c137d3074052f92b4300c6725311150b34bdb",
+      "authority": "d384980d26a7d521a049578dbbf48a575bae702594a2a2a795f6122662a15e27",
+      "converged": "d384980d26a7d521a049578dbbf48a575bae702594a2a2a795f6122662a15e27",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/overlay_ref",
+      "ledger": ".orchestration/remaining-work/prompts/H3-A04/overlay-controller-wave008-tooling-a04-v101.json",
+      "authority": ".orchestration/remaining-work/prompts/H3-A04/overlay-v1.0.2-canonical-main-a03-20261004.json",
+      "converged": ".orchestration/remaining-work/prompts/H3-A04/overlay-v1.0.2-canonical-main-a03-20261004.json",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/prompt_core_ref",
+      "ledger": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
+      "authority": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.md",
+      "converged": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.md",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/prompt_core_sha256",
+      "ledger": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
+      "authority": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973",
+      "converged": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/state",
+      "ledger": "READY",
+      "authority": "READY",
+      "converged": "VERIFIED",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/verification_ref",
+      "ledger": null,
+      "authority": null,
+      "converged": ".orchestration/remaining-work/runs/H3-A04/verification/receipt.json",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-A04/write_domain",
+      "ledger": [
+        "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/evidence_dag_fixtures.py",
+        "tests/gate0/unit/evidence_dag_interface_manifest.py",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_projection.py",
+        ".orchestration/remaining-work/runs/H3-A04/"
+      ],
+      "authority": [
+        "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/evidence_dag_fixtures.py",
+        "tests/gate0/unit/evidence_dag_interface_manifest.py",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_projection.py",
+        ".orchestration/remaining-work/runs/H3-A04/",
+        "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+      ],
+      "converged": [
+        "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/evidence_dag_fixtures.py",
+        "tests/gate0/unit/evidence_dag_interface_manifest.py",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_projection.py",
+        ".orchestration/remaining-work/runs/H3-A04/",
+        "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+      ],
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-B01/produced_contracts",
+      "ledger": null,
+      "authority": [],
+      "converged": null,
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-B01/produced_contracts/persistent_index_indexer/fingerprint",
+      "ledger": "f5c936dc039890ad6411cde7218a82e0a2879dd7",
+      "authority": null,
+      "converged": "f5c936dc039890ad6411cde7218a82e0a2879dd7",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-B01/produced_contracts/persistent_index_indexer/id",
+      "ledger": "persistent_index_indexer",
+      "authority": null,
+      "converged": "persistent_index_indexer",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-B02/produced_contracts",
+      "ledger": null,
+      "authority": [],
+      "converged": null,
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-B02/produced_contracts/persistent_index_indexer/fingerprint",
+      "ledger": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "authority": null,
+      "converged": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-B02/produced_contracts/persistent_index_indexer/id",
+      "ledger": "persistent_index_indexer",
+      "authority": null,
+      "converged": "persistent_index_indexer",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-C03/consumed_contracts/persistent_index_indexer/fingerprint",
+      "ledger": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "authority": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "converged": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-C03/prompt_core_ref",
+      "ledger": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+      "authority": ".orchestration/remaining-work/prompts/H3-C03/core.md",
+      "converged": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-C03/prompt_core_sha256",
+      "ledger": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+      "authority": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+      "converged": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-C03/state",
+      "ledger": "DIRTY_BY_CONTRACT_DELTA",
+      "authority": "PLANNED",
+      "converged": "DIRTY_BY_CONTRACT_DELTA",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-E01/candidate_generation/overlay_version",
+      "ledger": "h3-e01-overlay-v1.1.1",
+      "authority": "h3-e01-verify-repaired-v1.0.0",
+      "converged": "h3-e01-verify-repaired-v1.0.0",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-E01/candidate_generation/sha",
+      "ledger": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+      "authority": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+      "converged": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-E01/candidate_generation/tree",
+      "ledger": "994030816eca9db050a3ba53945baeb31b6c11a3",
+      "authority": "82028e54a1d681e90764f636262934f14846a021",
+      "converged": "63688e31fb063509ad23c64551dee519e2997b14",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-E01/overlay_ref",
+      "ledger": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/overlay.json",
+      "authority": ".orchestration/remaining-work/prompts/H3-E01/overlay-verify-repaired-001.json",
+      "converged": ".orchestration/remaining-work/prompts/H3-E01/overlay-verify-repaired-001.json",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-E01/produced_contracts/gate3_refinement/fingerprint",
+      "ledger": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "authority": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6",
+      "converged": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-E01/state",
+      "ledger": "VERIFY_READY",
+      "authority": "VERIFY_READY",
+      "converged": "VERIFIED",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-E01/verification_ref",
+      "ledger": ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json",
+      "authority": ".orchestration/remaining-work/runs/H3-E01/verification/repaired-candidate-verification-001.json",
+      "converged": ".orchestration/remaining-work/runs/H3-E01/verification/numerator-binding-exact-candidate-verification-20261004.json",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-E02/problem_ids",
+      "ledger": [],
+      "authority": [
+        "H3-E02-BOOTSTRAP-001"
+      ],
+      "converged": [
+        "H3-E02-BOOTSTRAP-001"
+      ],
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "atlas/atlas.json",
+      "field": "/nodes/H3-E02/state",
+      "ledger": "READY",
+      "authority": "STALE_IN_FLIGHT",
+      "converged": "STALE_IN_FLIGHT",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "atlas/contract-registry.json",
+      "field": "/entries/gate3_refinement/fingerprint",
+      "ledger": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "authority": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6",
+      "converged": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/contract-registry.json",
+      "field": "/entries/gate3_refinement/source",
+      "ledger": "src/gate3/refinement.py@5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+      "authority": "src/gate3/refinement.py@98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+      "converged": "src/gate3/refinement.py@fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "atlas/contract-registry.json",
+      "field": "/entries/persistent_index_indexer/fingerprint",
+      "ledger": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "authority": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "converged": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "atlas/contract-registry.json",
+      "field": "/entries/persistent_index_indexer/source",
+      "ledger": "experiments/persistent_local_index/indexer.py@f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "authority": "experiments/persistent_local_index/indexer.py@main",
+      "converged": "experiments/persistent_local_index/indexer.py@f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "controller-state.json",
+      "field": "/last_reconciliation_ref",
+      "ledger": ".orchestration/remaining-work/reconciliation/batch-008-frontier-reconciliation-20261004.json",
+      "authority": ".orchestration/remaining-work/reconciliation/batch-008-frontier-reconciliation-20261004.json",
+      "converged": ".orchestration/remaining-work/reconciliation/controller-convergence-ledger-a03-a04-e01-20261004/reconciliation.json",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "controller-state.json",
+      "field": "/open_problem_refs",
+      "ledger": [],
+      "authority": [
+        ".orchestration/remaining-work/runs/H3-E02/problems/H3-E02-BOOTSTRAP-001.json"
+      ],
+      "converged": [
+        ".orchestration/remaining-work/runs/H3-E02/problems/H3-E02-BOOTSTRAP-001.json"
+      ],
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "controller-state.json",
+      "field": "/reconciliation_verification_ref",
+      "ledger": ".orchestration/remaining-work/reconciliation/batch-008-frontier-reconciliation-20261004.json",
+      "authority": ".orchestration/remaining-work/reconciliation/batch-008-frontier-reconciliation-20261004.json",
+      "converged": ".orchestration/remaining-work/reconciliation/controller-convergence-ledger-a03-a04-e01-20261004/reconciliation.json",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-A03/atlas_state",
+      "ledger": "READY",
+      "authority": "READY",
+      "converged": "VERIFIED",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-A04/atlas_state",
+      "ledger": "READY",
+      "authority": "READY",
+      "converged": "VERIFIED",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-A04/core_ref",
+      "ledger": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
+      "authority": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.md",
+      "converged": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.md",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-A04/metadata_ref",
+      "ledger": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.json",
+      "authority": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.json",
+      "converged": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.json",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-A04/sha256",
+      "ledger": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
+      "authority": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973",
+      "converged": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-A04/version",
+      "ledger": "h3-a04-core-v1.0.1",
+      "authority": "h3-a04-core-v1.0.2",
+      "converged": "h3-a04-core-v1.0.2",
+      "disposition": "IMPORT_AUTHORITY"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-C03/atlas_state",
+      "ledger": "DIRTY_BY_CONTRACT_DELTA",
+      "authority": "PLANNED",
+      "converged": "DIRTY_BY_CONTRACT_DELTA",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-C03/core_ref",
+      "ledger": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+      "authority": ".orchestration/remaining-work/prompts/H3-C03/core.md",
+      "converged": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-C03/metadata_ref",
+      "ledger": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.json",
+      "authority": ".orchestration/remaining-work/prompts/H3-C03/core.json",
+      "converged": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.json",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-C03/sha256",
+      "ledger": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+      "authority": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+      "converged": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-C03/version",
+      "ledger": "h3-c03-core-v1.0.1",
+      "authority": "h3-c03-core-v1.0.0",
+      "converged": "h3-c03-core-v1.0.1",
+      "disposition": "PRESERVE_LEDGER"
+    },
+    {
+      "file": "prompts/index.json",
+      "field": "/entries/H3-E01/atlas_state",
+      "ledger": "VERIFY_READY",
+      "authority": "VERIFY_READY",
+      "converged": "VERIFIED",
+      "disposition": "OWNER_REQUESTED_EXACT_VERIFICATION_ADOPTION"
+    }
+  ]
+}
