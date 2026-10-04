@@ -1,0 +1,104 @@
+{
+  "task": "H3-D04-VOLATILE-IDENTITY-NORMALIZATION-BOUNDED-REPAIR",
+  "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+  "candidate_tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+  "frozen_core": "h3-d04-core-v1.0.0",
+  "frozen_core_sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
+  "classes": [
+    "VOLATILE_IDENTITY_EXCLUDED",
+    "IDENTITY_RELEVANT",
+    "SYNTHETIC_FIXED",
+    "NOT_PRESENT",
+    "AMBIGUOUS_CONTRACT"
+  ],
+  "fields": [
+    {
+      "path": "failure_ledger.json.occurred_at",
+      "class": "VOLATILE_IDENTITY_EXCLUDED",
+      "basis": "Confirmed D04 falsifier: verifier accepts two valid closures differing only here; it is not in frozen protocol identity or derived run ID. Exclusion is limited to this exact artifact path.",
+      "synthetic_value_rule": "D05 must emit SYNTHETIC_FIXED."
+    },
+    {
+      "path": "embedding_results.jsonl[].envelope.wall_time_ms",
+      "class": "VOLATILE_IDENTITY_EXCLUDED",
+      "basis": "Frozen Core excludes volatile execution time observations; current recursive normalizer already excludes this field and D05 continues to require null."
+    },
+    {
+      "path": "embedding_results.jsonl[].envelope.resource_observations.wall_time_ms",
+      "class": "VOLATILE_IDENTITY_EXCLUDED",
+      "basis": "Same wall-clock observation represented in the resource-observations object; D05 continues to require NOT_OBSERVED."
+    },
+    {
+      "path": "embedding_results.jsonl[].envelope.resource_observations.cpu_time_ms",
+      "class": "AMBIGUOUS_CONTRACT",
+      "disposition": "NEEDS_CONTRACT_RECONCILIATION",
+      "basis": "Potential resource observation. Schema permits numeric/null/NOT_OBSERVED and current synthetic verification requires NOT_OBSERVED, but exact identity-ownership authority for measurements is not proven in this bounded repair. Kept identity-relevant by current behavior."
+    },
+    {
+      "path": "embedding_results.jsonl[].envelope.resource_observations.peak_memory_bytes",
+      "class": "AMBIGUOUS_CONTRACT",
+      "disposition": "NEEDS_CONTRACT_RECONCILIATION",
+      "basis": "Potential resource observation. Schema permits numeric/null/NOT_OBSERVED and current synthetic verification requires NOT_OBSERVED, but exact identity-ownership authority for measurements is not proven in this bounded repair. Kept identity-relevant by current behavior."
+    },
+    {
+      "path": "embedding_results.jsonl[].envelope.resource_observations.bytes_read",
+      "class": "AMBIGUOUS_CONTRACT",
+      "disposition": "NEEDS_CONTRACT_RECONCILIATION",
+      "basis": "Potential resource observation. Schema permits numeric/null/NOT_OBSERVED and current synthetic verification requires NOT_OBSERVED, but exact identity-ownership authority for measurements is not proven in this bounded repair. Kept identity-relevant by current behavior."
+    },
+    {
+      "path": "comparison_contract.resource_budget.max_wall_time_ms; comparison_contract.resource_budget.max_cpu_time_ms; comparison_contract.resource_budget.max_memory_bytes",
+      "class": "IDENTITY_RELEVANT",
+      "basis": "Declared resource limits are frozen contract controls, not observed execution measurements."
+    },
+    {
+      "path": "policy_decisions.jsonl[].expires_at",
+      "class": "IDENTITY_RELEVANT",
+      "basis": "Policy expiry is policy evidence that can affect authorization validity; no volatile exclusion is applied.",
+      "synthetic_value_rule": "Use a deterministic fixed fixture value."
+    },
+    {
+      "path": "capability_descriptors.jsonl[].runtime_revision; capability_descriptors.jsonl[].resolved_backend; run_manifest.json.backend_observation",
+      "class": "SYNTHETIC_FIXED",
+      "identity_disposition": "IDENTITY_RELEVANT",
+      "basis": "Runtime/backend provenance remains part of artifact identity; D05 fixes these synthetic observations to NOT_OBSERVED."
+    },
+    {
+      "path": "comparison_contract.json (entire object)",
+      "class": "IDENTITY_RELEVANT",
+      "basis": "Scientific and policy controls, estimand, ranking rules, coverage rules, and declared resource limits remain identity relevant."
+    },
+    {
+      "path": "run_manifest.json.source_partitions; run_manifest.json.candidate_production_inputs",
+      "class": "IDENTITY_RELEVANT",
+      "basis": "Source partition and generated input declarations define the scientific input set."
+    },
+    {
+      "path": "embedding_results.jsonl[].payload (vectors and representation/input identifiers); ranked_candidates.jsonl[]; judgments.jsonl[]; benchmark_report.json",
+      "class": "IDENTITY_RELEVANT",
+      "basis": "Generated evidence, ranking outputs, labels/judgments, coverage, and independently recomputed report claims remain tamper-detectable."
+    },
+    {
+      "path": "failure_ledger.json.record_id; run_id; comparison_id; event_type; attempt_id; affected_refs; reason; tombstones[]",
+      "class": "IDENTITY_RELEVANT",
+      "basis": "Failure semantics, affected evidence references, attempt provenance, and retention/rebuildability evidence remain identity relevant. Only root-level occurred_at is excluded."
+    },
+    {
+      "path": "run_manifest.json.spec_sha; execution_authority_sha; canonical_contract_blob; provenance; digest fields; synthetic_receipt.json claims; embedding envelope references and policy identifiers",
+      "class": "IDENTITY_RELEVANT",
+      "basis": "Source authority, contract provenance, run/attempt identity, digests, and linked evidence references remain covered by artifact identity."
+    },
+    {
+      "path": "schema-declared PID/process identity fields",
+      "class": "NOT_PRESENT",
+      "basis": "The current ten-artifact schema closure declares no PID or process identity field."
+    },
+    {
+      "path": "schema-declared execution filesystem path fields",
+      "class": "NOT_PRESENT",
+      "basis": "The current ten-artifact schema closure declares no execution-path field. Reference-valued fields remain identity relevant and are not treated as filesystem paths."
+    }
+  ],
+  "resource_field_disposition": "NEEDS_CONTRACT_RECONCILIATION for cpu_time_ms, peak_memory_bytes, and bytes_read; no identity normalization change is made for these fields.",
+  "normalization_scope": "Identity comparison projection only. Artifact serialization and stored bytes remain unchanged."
+}

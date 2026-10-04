@@ -1,0 +1,39 @@
+{
+  "TASK": "H3-D04-VOLATILE-IDENTITY-NORMALIZATION-BOUNDED-REPAIR",
+  "STATUS": "BUILD_GREEN",
+  "FAILED/PRIOR_CANDIDATE": {
+    "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+    "tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+    "audit_head": "4c4fe9d0f95e55141759a9891e74dd330b5bc068",
+    "disposition": "DEFECT_CONFIRMED"
+  },
+  "ROOT_CAUSE": "Recursive name-only normalization removed wall_time_ms but retained accepted failure_ledger.json.occurred_at variations in artifact identity.",
+  "FIELD_CLASSIFICATION": ".orchestration/remaining-work/runs/H3-D04/volatile-identity-repair/field-classification.json",
+  "RED_REPRODUCER": ".orchestration/remaining-work/runs/H3-D04/volatile-identity-repair/reproducer.json: red command failed as expected before implementation; both closures verified, protocol digest and run ID matched, failure-ledger identity digests differed.",
+  "NORMALIZATION_STRATEGY": "Artifact-relative JSON path allowlist for volatile identity exclusions, used only to compute identity_digest_map; canonical stored artifacts are not rewritten.",
+  "OCCURRED_AT_RESULT": "Two independently generated semantically identical closures differing only in failure_ledger.json.occurred_at have equal full identity maps after repair; stored timestamps remain present in canonical bytes.",
+  "WALL_TIME_RESULT": "Direct envelope and nested resource wall_time_ms variations have equal identity maps. Measurement-bearing synthetic closures remain rejected; D05 fixture constraints remain unchanged.",
+  "RESOURCE_FIELD_DISPOSITION": "NEEDS_CONTRACT_RECONCILIATION for cpu_time_ms, peak_memory_bytes, and bytes_read. No stripping change was made; these fields remain identity-relevant under current behavior.",
+  "SCIENTIFIC_MUTATION_SENTINELS": "Contract, source partition, ranking, judgment, failure event type/reason, affected_refs, provenance reference, resource observation, and policy expiry timestamp mutations change identity. Post-freeze source partition mutation changes identity and is refused by verification.",
+  "PRODUCT_CANDIDATE_SHA": "e50f00ece3e2a0bd5611d952e16f96864fac5082",
+  "PRODUCT_CANDIDATE_TREE": "b78f1b44785372c625e84fa1d52b5200399ed008",
+  "FOCUSED_TESTS": "39 passed: PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py (equivalent interpreter path used from isolated worktree).",
+  "REGRESSION_TESTS": "43 passed: test_contract_validator.py, test_canonical_json.py, test_schemas.py; compileall passed for src and tests/gate1/unit; git diff --check passed.",
+  "TWO_RUN_RECONSTRUCTION": "Both generated closures passed verification; frozen_protocol_digest=cd8566744be556f93d6f5138a6ad7941d0d7107536575fd86ea2e6c7230998bf; run_id=syn-cd8566744be556f9; identity maps equal after permitted occurred_at variation. Changed source partition changed identity and failed verification.",
+  "CODE_REVIEW": "PASS, no actionable findings or blockers. Independent review memo: .orchestration/remaining-work/runs/H3-D04/volatile-identity-repair/independent-review.md.",
+  "CONTRACT_DELTAS": "None. No schema or verifier changes. Resource field ownership remains an explicit reconciliation item.",
+  "PROBLEMS": [
+    {
+      "id": "D04-VOLATILE-RESOURCE-FIELD-OWNERSHIP",
+      "status": "NEEDS_CONTRACT_RECONCILIATION",
+      "fields": ["cpu_time_ms", "peak_memory_bytes", "bytes_read"]
+    },
+    {
+      "id": "PREEXISTING-WORKSPACE-VERIFIER-BASELINE",
+      "status": "OBSERVED_NON_TASK_FAILURES",
+      "details": "scripts/verify-workspace.sh ran. High-confidence secret scan passed. The broader verifier exited 1 for its main-branch-only check, reference-pack source/map integrity, absent prototype .env.local, and pre-existing source-authorization classification of src/gate1/canonical_json.py plus contracts/{__init__,types,validator}.py. These files/state are outside this repair write domain and were not changed."
+    }
+  ],
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "exact-candidate verification"
+}

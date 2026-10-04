@@ -1,0 +1,39 @@
+{
+  "task": "H3-D04-VOLATILE-IDENTITY-NORMALIZATION-BOUNDED-REPAIR",
+  "prior_candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+  "prior_candidate_tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+  "confirmed_audit_head": "4c4fe9d0f95e55141759a9891e74dd330b5bc068",
+  "root_cause": "identity_digest_map recursively removed only the key wall_time_ms. failure_ledger.json.occurred_at was accepted by the verifier but remained in that artifact's identity digest.",
+  "red_reproducer": {
+    "method": "Called _valid_synthetic_candidate independently twice, changed only failure_ledger.json.occurred_at, verified both closures, serialized each with write_artifact_root, then compared identity_digest_map and frozen protocol/run identity.",
+    "command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py::test_failure_ledger_occurred_at_is_excluded_from_artifact_identity",
+    "result_before_fix": "RED: 1 failed; both synthetic verifications passed; frozen protocol digest and derived run ID matched; failure-ledger identity digests differed.",
+    "frozen_protocol_digest": "cd8566744be556f93d6f5138a6ad7941d0d7107536575fd86ea2e6c7230998bf",
+    "derived_run_id": "syn-cd8566744be556f9",
+    "failure_ledger_identity_digests_before_fix": [
+      "343943aa21bdebf100cbbf7605517ec5d8c3aa33a15e23c867c45fe44cf0defb",
+      "5c6f12333ca32e1d76a1345283a7edf6805b8c8c0a89fc80ead9e7433dc228cc"
+    ]
+  },
+  "green_reconstruction": {
+    "method": "Fresh process called the same fixture builder twice, changed only occurred_at, independently verified and serialized both closures, then compared full identity maps.",
+    "verification": "both passed",
+    "frozen_protocol_digest": "cd8566744be556f93d6f5138a6ad7941d0d7107536575fd86ea2e6c7230998bf",
+    "derived_run_id": "syn-cd8566744be556f9",
+    "identity_maps_equal": true,
+    "failure_ledger_identity_digest_after_fix": "219491f4305b8b12ade587fd0a2f166500cb881de682bf38f434cfe5b64036a6",
+    "scientific_source_partition_mutation_changes_identity": true,
+    "scientific_source_partition_mutation_refused": true
+  },
+  "normalization_strategy": "Artifact-relative JSON paths used only while computing identity digests: exclude embedding_results.jsonl envelope.wall_time_ms, embedding_results.jsonl envelope.resource_observations.wall_time_ms, and root-level failure_ledger.json.occurred_at. No stored payload is rewritten.",
+  "wall_time_result": "Direct envelope and nested resource-observation wall_time variations produce identical identity maps. Measurement-bearing synthetic closures remain refused by the verifier, preserving D05's requirement for wall_time_ms=null and resource observations NOT_OBSERVED.",
+  "resource_field_disposition": "NEEDS_CONTRACT_RECONCILIATION for cpu_time_ms, peak_memory_bytes, and bytes_read. These ambiguous fields remain included in identity digests.",
+  "product_candidate_sha": "e50f00ece3e2a0bd5611d952e16f96864fac5082",
+  "product_candidate_tree": "b78f1b44785372c625e84fa1d52b5200399ed008",
+  "focused_tests": "39 passed in test_artifacts_verifier.py; 43 passed across test_contract_validator.py, test_canonical_json.py, and test_schemas.py.",
+  "compileall": "passed for src and tests/gate1/unit",
+  "git_diff_check": "passed",
+  "canonical_serialization": "Existing writer assertions plus regression checks confirm canonical JSON serialization remains unchanged and identity normalization does not alter stored artifact bytes.",
+  "code_review": "PASS: independent reviewer inspected exact candidate e50f00ece3e2a0bd5611d952e16f96864fac5082; no actionable findings or blockers.",
+  "status": "BUILD_GREEN"
+}
