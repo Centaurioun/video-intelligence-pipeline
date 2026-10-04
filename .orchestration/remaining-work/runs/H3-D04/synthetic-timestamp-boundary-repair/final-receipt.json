@@ -56,6 +56,6 @@
   "PROBLEMS": [
     "The repository workspace verifier did not pass against available canonical-main worktrees: unrelated pre-existing staged/deleted state caused reference-pack integrity and prototype .env.local findings. Its high-confidence secret scan passed. No unrelated workspace state was modified."
   ],
-  "PUSH_STATUS": "NON_FORCE_PUSH_SUCCEEDED; this receipt update will be pushed as a fast-forward and checked for local/remote equality.",
+  "PUSH_STATUS": "NON_FORCE_PUSH_SUCCEEDED; the receipt is included in the pushed branch, and a post-push fetch confirmed local/remote equality.",
   "NEXT_ACTION": "exact-candidate verification"
 }
