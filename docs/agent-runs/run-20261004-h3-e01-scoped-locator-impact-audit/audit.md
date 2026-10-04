@@ -44,6 +44,8 @@ An independent read-only review is recorded in [`independent-review.md`](indepen
 
 The repository-wide `scripts/verify-workspace.sh` was run before push. Its high-confidence staged secret scan passed. The full verifier exited 1 on three checks outside this audit: this execution branch is not `main`, the reference-pack `--check` failed, and the isolated worktree does not contain the ignored local `prototypes/google-video-analyzer/.env.local`. The other listed verifier checks passed. These results do not alter the read-only source/contract finding; the verifier failures are reported as repository-level limitations, not E01 Problems.
 
+The requested local branch name was concurrently advanced by a separate H3-E05 docs commit while this audit was in progress. That commit was preserved and excluded. The audit was finalized on isolated local branch `codex/h3-e01-scoped-locator-impact-audit-20261004-work` and pushed non-force to the exact requested remote branch `codex/h3-e01-scoped-locator-impact-audit-20261004`.
+
 ## Final receipt
 
 ```text
@@ -61,6 +63,6 @@ MINIMUM_FUTURE_REPAIR=NONE
 CODE_REVIEW=ACCEPTED_NO_FINDINGS; NO_PRODUCT_CHANGE_REVIEWED
 PROBLEMS=NONE
 PROBLEMS=NONE; REPOSITORY_VERIFIER=FAILED_3_UNRELATED_CHECKS; STAGED_SECRET_SCAN=PASS
-PUSH_STATUS=PENDING
-NEXT_ACTION=FETCH_CHECK_AND_PUSH_REQUESTED_REMOTE_BRANCH
+PUSH_STATUS=NONFORCE_PUSHED_TO_REQUESTED_REMOTE_BRANCH
+NEXT_ACTION=VERIFY_FINAL_REMOTE_HEAD_AND_REPORT
 ```
