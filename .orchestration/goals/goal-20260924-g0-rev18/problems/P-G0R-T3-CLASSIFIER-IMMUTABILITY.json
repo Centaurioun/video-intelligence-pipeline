@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "problem_id": "P-G0R-T3-CLASSIFIER-IMMUTABILITY",
+  "goal_id": "goal-20260924-g0-rev18",
+  "status": "RESOLVED",
+  "root_cause_family": "M1R_MUTABLE_BYTES_SUBCLASS",
+  "severity": "LOAD_BEARING",
+  "evidence": {
+    "frozen_contract": "Task 3 classifier takes one immutable bytes image; mutable-observation paths must fail before parser entry.",
+    "finding": "isinstance(data, bytes) accepted a malicious bytes subclass overriding __len__ and slicing.",
+    "candidate_commit": "69639b68b0c02e3c23fb8dc4bce127c3f60027fd",
+    "integrated_commit": "edcc2d3b226e093de89399966e287f8d1c8ea78e",
+    "review_memo": "docs/agent-runs/run-20260927-g0r/lanes/task3-classifier-review.md",
+    "review_status": "PASS",
+    "root_verification": {
+      "focused": "48 passed",
+      "full_gate0_unit": "1341 passed",
+      "exact_inventory": "48 collected",
+      "diff_check": "PASS"
+    }
+  },
+  "impact": "Classifier could inspect a caller-overridden byte view despite a bytes annotation and isinstance guard.",
+  "remediation": "Require exact bytes concrete type; regression added within an existing frozen test node.",
+  "attempts": 1,
+  "resolution": "Candidate reviewed and integrated; exact Task3 node inventory preserved.",
+  "reconsideration_trigger": "Reopen only if a supported caller requires bytes subclasses; current contract does not.",
+  "boundary": "No API/schema changes, provider/model calls, protected media, live build/sign, Gate promotion, or canonical-main integration."
+}

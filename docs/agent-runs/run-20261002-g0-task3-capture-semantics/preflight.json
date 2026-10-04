@@ -1,0 +1,57 @@
+{
+  "run_id": "run-20261002-g0-task3-capture-semantics",
+  "owner_authority": "Current user message authorizes G0 Task-3 implementation, exact plan blob, five product/test paths, and one execution-evidence directory.",
+  "document_status_note": "Approved spec and plan contain historical planning-only status text. The current owner ruling supplies the later execution authority required by plan preflight; neither document was edited.",
+  "spec": {
+    "branch": "codex/g0-task3-capture-semantics-spec-20261002",
+    "head": "503add9cd5071e262ba05a1030c18d85c64f52cd",
+    "path": "docs/superpowers/specs/2026-10-02-g0-task3-capture-semantics-successor-spec.md",
+    "blob": "fe4024aba0c9428aa2e69d070ab1c906fae99fc9",
+    "sha256": "3dccaf1118fbf382bc23802afda019aa0c66aa27d2cd3ff11452a84ecd489c73",
+    "verified": true
+  },
+  "plan": {
+    "branch": "codex/g0-task3-capture-semantics-plan-20261002",
+    "head": "6413a17a605c320c2499266abf1ce15a9c127404",
+    "path": "docs/superpowers/plans/2026-10-02-g0-task3-capture-semantics-successor-implementation-plan.md",
+    "blob": "1c75dcc613ac23d7db1a0873cb8731a92f2a0db2",
+    "verified": true
+  },
+  "ancestry": {
+    "underlying_base": "3683eaf259aa8974a3e0d8666a9c196754bb503e",
+    "task1": "0b6440ac02383f45cc437783e88576f559d8dfe9",
+    "task2_start": "0fcf55ce31a7e32f3d8b20cfd3db0b4114e2ac3e",
+    "underlying_is_task1_ancestor": true,
+    "task1_is_task2_ancestor": true
+  },
+  "canonical_main_observation": {
+    "local_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "equal": true,
+    "mutated": false
+  },
+  "execution": {
+    "worktree": "/Users/yusuf/.codex/worktrees/g0-task3-capture-semantics-execution-20261002/video-intelligence-pipeline",
+    "branch": "codex/g0-task3-capture-semantics-execution-20261002",
+    "starting_sha": "0fcf55ce31a7e32f3d8b20cfd3db0b4114e2ac3e",
+    "clean": true,
+    "pytest_runtime": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest",
+    "pytest_version": "8.3.3",
+    "network_scope": "git fetch origin only; no package or provider activity"
+  },
+  "baseline": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py",
+    "result": "118 passed in 4.56s",
+    "collection": "118 tests collected in 0.06s"
+  },
+  "write_set": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "rejected_candidates_used_as_code_or_template": false,
+  "task4_12": "PARKED",
+  "problem": "P-G0R-T9-PROJECTION-DATAFLOW=OPEN"
+}

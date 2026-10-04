@@ -1,0 +1,63 @@
+{
+  "increment": "3.3",
+  "base_sha": "78f45af625723f5183a7d4c1b147844a32391a0b",
+  "nodes": [
+    {
+      "node": "P07 test_capture_origin_lifetime_cannot_be_reconstructed",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_origin_lifetime_cannot_be_reconstructed",
+      "red": "Focused RED: after private graph release, binding.state remained ELIGIBLE.",
+      "green": "1 passed after release now invalidates the exact capture binding before descriptor close; replacement does not heal and capture refuses."
+    },
+    {
+      "node": "P08 test_capture_byte_identical_replacement_refuses",
+      "result": "GREEN regression: all 9 byte-identical build/generation/application/Contents/MacOS/_CodeSignature/executable/plist/resources replacements refuse and drain."
+    },
+    {
+      "node": "P11 test_capture_generation3_contents_swap_refuses",
+      "result": "GREEN regression: both after-executable and after-plist Contents swaps refuse; only registered physical descriptors were read."
+    },
+    {
+      "node": "P12 test_capture_full_namespace_boundary_refuses",
+      "result": "GREEN regression: all 10 namespace edges detached before reads and after extraction refuse; all origin FDs close."
+    },
+    {
+      "node": "P13 test_capture_descriptor_cleanup_all_terminal_paths",
+      "result": "GREEN regression after test harness correction: read, extraction, premature-release, and each of 10 close ordinals refuse; all acquired FDs are EBADF."
+    },
+    {
+      "node": "P14 test_capture_retained_values_and_privacy_closed",
+      "result": "GREEN regression: source dataclass remains exact; edits to executable/plist/resources do not mutate returned bytes/tuples; Requirements/CMS sentinels are absent."
+    },
+    {
+      "node": "P15 test_capture_frozen_fixture_and_guarantee_limits",
+      "result": "GREEN regression: predecessor vector exactly 2,110 bytes/hash 44391c8f...ec310; 8 members; no broad surveillance/hostile-writer architecture."
+    },
+    {
+      "node": "B04 test_capture_lifecycle_loss_and_cleanup_attempt_refuse",
+      "result": "GREEN regression: invalidation during read and immediately before publication refuses, repeated invalidation is idempotent, registry lock remains available, app registration remains valid."
+    }
+  ],
+  "test_harness_debugging": [
+    {
+      "observation": "P13 close_error body behavior refused and drained descriptors, but fixture teardown retried an already-attempted uncertain close and raised.",
+      "root_cause": "Shared test finalizer did not recognize release_attempted terminal cleanup.",
+      "disposition": "Finalizer now preserves the uncertain cleanup state and does not retry; P13 passes 13 cases."
+    },
+    {
+      "observation": "P15 static contract guard matched the required stat_snapshot metadata field.",
+      "root_cause": "Substring guard conflated per-descriptor metadata snapshot with prohibited snapshot architecture.",
+      "disposition": "Guard now checks only privileged_snapshot and architectural API terms; P15 passes."
+    }
+  ],
+  "targeted_regressions": {
+    "3.2": "P04 1; P05 7; P06 1; P09 1; P10 24 passed",
+    "3.1": "B01 1; B02 1; B03 1; P01 1; P02 10; P03 7 passed",
+    "existing_boundary": "123 passed in 6.98s"
+  },
+  "verification_scope": "Only the five authorized product/test paths changed. Tasks 4-12 remain parked; Problem P-G0R-T9-PROJECTION-DATAFLOW remains open.",
+  "independent_review": {
+    "head": "fb74c1b62e7c5af028e883bcbc51a9f0a6d28a04",
+    "result": "No blocking findings; full-candidate review later identified FINAL-REVIEW-IMPORTANT-001, recorded and fixed before freeze.",
+    "reviewer_tests": "NOT_OBSERVED: isolated reviewer worktree lacked pytest runtime."
+  }
+}

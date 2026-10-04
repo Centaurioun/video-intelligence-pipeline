@@ -1,0 +1,54 @@
+{
+  "schema_version": "h3-a03-lane-memo.v1",
+  "run_id": "H3-A03-BUILD-20261003",
+  "lane_id": "H4-A03-PRIVACY-01",
+  "status": "READ_ONLY_REVIEW_COMPLETE",
+  "base_sha": "26766b139725491a5b3cf2ef905fea9d873f9334",
+  "scope": "Task-5 retained-member/privacy-elision contract; no production or test edits",
+  "authority": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+    "spec_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "plan_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "current_projection_source": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "current_projection_tests": "tests/gate0/unit/test_evidence_projection.py",
+    "fixture_support": "tests/gate0/unit/evidence_dag_fixtures.py"
+  },
+  "allowed_projection_members": {
+    "source_byte_exact_seven": ["executable_code_region_bytes", "info_plist_bytes", "code_resources_bytes", "superblob_index_bytes", "code_directory_bytes", "entitlements_blob_bytes", "der_entitlements_blob_bytes"],
+    "digest_only": ["requirements_blob_sha256", "cms_signature_blob_sha256"],
+    "validated_identity_state": ["special_slot_state: exactly slots -1..-7 in order, each value 32 bytes; -4 and -6 are zero structural state", "signing_time_stable_code_directory_identity: digest, code limit, page size, ordered code-slot digests, ordered special-slot digests; -4/-6 digest values null"],
+    "canonical_generated_member": "canonical_identity_json_bytes; exact identity.json bytes described by spec fixture"
+  },
+  "required_byte_identity_assertions": [
+    "For each seven retained byte members, projection member equals the corresponding parsed Task-4 source member byte-for-byte; no reparse, recapture, normalization, or regenerated replacement.",
+    "Identity JSON is exact compact UTF-8 canonical bytes: bytewise UTF-8 key sorting, exact array order, no BOM, no final LF; exactly 2110 bytes and SHA-256 44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310.",
+    "Repeated serialization yields identical bytes; the literal expected fixture and hash are independent of production serialization."
+  ],
+  "digest_only_values": {
+    "requirements_blob_sha256": "lowercase 64-hex SHA-256 of Requirements preimage; equals special slot -2 digest",
+    "cms_signature_blob_sha256": "lowercase 64-hex SHA-256 of CMS-Signature preimage",
+    "code_directory_identity": "SHA-256 values and structural numeric metadata only; no extra textual identity extraction"
+  },
+  "prohibited_retention_or_serialization": [
+    "Requirements preimage bytes",
+    "CMS-Signature preimage bytes",
+    "source paths, app paths, filesystem paths, or caller-selected path/member values",
+    "standalone team-identifier field or claim that embedded team identifier is absent",
+    "declared/textual team identifier, certificate common name, email, personal name, designated-requirement expression",
+    "post-B identity values or other non-fixture fields; primitive exactly once and no duplicate primitive representation"
+  ],
+  "meaningful_adversarial_tests": [
+    "Compare all seven public byte fields directly to exact retained source bytes; mutate source files after capture and prove projected values remain original bytes.",
+    "Search every projected byte field and canonical JSON for synthetic Requirements/CMS preimage markers; confirm only their approved digests remain.",
+    "Assert primitive appears exactly once; reject added post-B/personal/team/certificate/path fields and unknown schema keys.",
+    "For closed serialization reject missing fields, extra fields, duplicate JSON keys, wrong types (including bool-as-int), malformed digest text, reordered/duplicated arrays or slot labels, and nonzero structural slots.",
+    "Assert literal fixture raw bytes, exact length/hash, compact formatting, no BOM/LF, and repeated deterministic output."
+  ],
+  "observations": [
+    "Frozen Core focused hooks cover projected members, Requirements/CMS elision, literal fixture/hash, repeat serialization, closed-schema rejection, primitive exactly once, and prohibited/post-B exclusion.",
+    "Current source at this base contains Task-3 capture and Task-4 parser, but no project_signed_image public materializer yet.",
+    "Current capture tests already assert source-side preimage markers absent from retained *_bytes members; this is not yet a Task-5 projection assertion."
+  ],
+  "open_issues": [],
+  "changed_paths": [".orchestration/remaining-work/runs/H3-A03/lanes/H4-A03-PRIVACY-01.json"]
+}

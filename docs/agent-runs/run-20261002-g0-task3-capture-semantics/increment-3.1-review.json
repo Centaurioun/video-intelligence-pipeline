@@ -1,0 +1,27 @@
+{
+  "increment": "3.1",
+  "base_sha": "0fcf55ce31a7e32f3d8b20cfd3db0b4114e2ac3e",
+  "initial_review_head": "ca51d5c4fa39b429a08addfdf711f3af1c6f4c1e",
+  "initial_assessment": "One Important finding; no Critical findings.",
+  "finding": {
+    "severity": "Important",
+    "summary": "Descriptor cleanup cleared session ownership even when close reported an error; partial graph acquisition had no boundary-visible session to retain.",
+    "verified": true,
+    "disposition": "Fixed before advancing increment 3.1.",
+    "tests": {
+      "node": "P03 test_capture_required_platform_semantics_fail_closed[close_error_after_real_close]",
+      "red": "The new case failed because the acquisition session entries were empty after a close error.",
+      "green": "All 7 parameter cases pass; injected close reports an error after real close, every acquired fd is EBADF, and the refused binding retains unresolved session ownership."
+    },
+    "fix_commits": [
+      "5b25df97969cc23fa5c436e8f58c3e43b3b50db1",
+      "f7a0f4e2dd1ebc79c7f94adcc06d9eecdb75103d"
+    ]
+  },
+  "followup_review": {
+    "head": "f7a0f4e2dd1ebc79c7f94adcc06d9eecdb75103d",
+    "severity_findings": [],
+    "disposition": "No in-scope defects; prior Important cleanup finding confirmed resolved. Review excludes 3.2+ behavior."
+  },
+  "write_mode": "read-only reviewer; implementation remained with primary writer"
+}

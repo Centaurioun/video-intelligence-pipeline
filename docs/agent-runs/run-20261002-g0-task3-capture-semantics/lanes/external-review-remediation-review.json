@@ -1,0 +1,50 @@
+{
+  "goal_id": "G0-T3-EXTERNAL-REVIEW-REMEDIATION-20261002",
+  "lane_id": "REVIEW-TASK3-REMEDIATION-01",
+  "base_sha": "a4d8387ede30c158426dfb16ec84e3dd85f254ac",
+  "head_sha": "97955d6b898a7012893a462104d16d0ca4efd864",
+  "review_mode": "READ_ONLY_PRODUCT_TEST",
+  "disposition": "NEEDS WORK",
+  "summary": "One blocking lifecycle gap remains in the application-registration-to-measure-return window. Other requested findings were inspected and appear addressed by the candidate code/tests, subject to the stated test-run limitation.",
+  "findings": [
+    {
+      "id": "REVIEW-ARCH-001-RACE-002-REMAINS-OPEN",
+      "severity": "BLOCKER",
+      "location": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py:508-510,565-572",
+      "evidence": "invoke_stage_b_build_app registers the transient application at line 508, then calls _establish_capture_binding at 509, and only then returns at 510. measure_and_handoff_n4a enters its try/except abandonment guard only after that call returns (lines 571-572). _establish_capture_binding reserves the ACQUIRING binding before importing/acquiring the descriptor graph (lines 87-95), but exceptions escaping that call are not terminalized there. Therefore an exception during graph establishment (for example an unexpected exception from the projection import/acquisition path after reservation, including an acquisition exception after partial opens outside the currently caught exception set) bypasses _abandon_registered_application_capture. The binding can remain ACQUIRING and partial acquired descriptors may remain unowned by a returned session. This leaves a supported post-registration/pre-return failure class uncovered despite signer-invalid, signer-raises, and post-signer tests at tests/gate0/unit/test_evidence_boundary.py:846-923.",
+      "required_disposition": "NEEDS FIX: cover exceptions escaping application/binding establishment itself, retaining enough session ownership to terminally REFUSE and release every acquired descriptor outside locks, while re-raising the original failure. Add deterministic focused coverage for an establishment exception after binding reservation and, where useful, after one or more graph opens.",
+      "test_evidence": "NOT_OBSERVED in this review; no tests were run."
+    }
+  ],
+  "finding_dispositions": {
+    "ARCH-001_RACE-002": "NEEDS WORK: signer and post-signer paths are covered, but exceptions escaping invoke_stage_b_build_app after application registration and before measure_and_handoff_n4a receives its return still bypass the new cleanup guard.",
+    "RACE-001": "PASS BY INSPECTION: binding is reserved ACQUIRING before graph acquisition; invalidation changes it to REFUSED; establishment checks state before ELIGIBLE publication and drains the acquired session outside the lifecycle lock. Deterministic regression is present at tests/gate0/unit/test_evidence_boundary.py:926-987 and checks lock-nested filesystem work.",
+    "P02_ACQUISITION_SEMANTICS": "PASS BY INSPECTION: actual _acquire_origin_graph opens descendants by single child name and parent fd with O_NOFOLLOW, plus O_DIRECTORY for directories (src/gate0/feasibility/macos_stage_b_evidence_projection.py:116-132). Instrumented assertions pin parent fd identity and flags (tests/gate0/unit/test_evidence_projection.py:257-309); deterministic substitution at the Contents open boundary checks the actual O_NOFOLLOW|O_DIRECTORY attempt and refusal/drain (lines 312-357). No absolute descendant fallback is accepted by the instrumented graph-call assertions. No product mutation needed to obtain these observations.",
+    "P13_UNRESOLVED_CLOSE": "PASS BY INSPECTION: the selected close raises without closing; assertions require terminal refusal, unreleased session, attempted cleanup, retained sole descriptor ownership, no retry, other descriptors closed, and no success claim; test teardown closes the intentionally open fd with saved real close (tests/gate0/unit/test_evidence_projection.py:686-723). Product release code retains unresolved entries and does not retry after release_attempted (src/gate0/feasibility/macos_stage_b_evidence_projection.py:181-209).",
+    "SCOPE": "PASS: range changes only boundary.py and two authorized test files among product/test paths, plus execution evidence JSON records. No path outside the five authorized product/test paths was changed. No architecture or Task 4-12 work observed.",
+    "TASK1_TASK2_CONTRACT": "PASS BY DIFF INSPECTION: the range changes only the Task-3 boundary and Task-3 tests; Task-1/Task-2 implementation/interface files are unchanged. The supplied verification record reports 7 relevant interface regressions passed, but this review did not rerun them."
+  },
+  "candidate_range": {
+    "changed_paths": [
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/candidate-finding-register.json",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/capture-red-green.json",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/execution-ledger.json",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/increment-3.1-review.json",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/preflight.json",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/refusal-red-green.json",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/registration-red-green.json",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/verification.json",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py"
+    ],
+    "product_test_scope": "Within exact five-path authority; no scope expansion observed.",
+    "diff_check": "PASS: git diff --check a4d8387ede30c158426dfb16ec84e3dd85f254ac..97955d6b898a7012893a462104d16d0ca4efd864 produced no output.",
+    "test_execution": "NOT_RUN by this review lane. Existing docs/agent-runs/.../verification.json reports focused, interface, projection/boundary, and full Gate-0 runs passing; treated as supplied evidence, not independently rerun evidence."
+  },
+  "declined_to_judge": [
+    "Runtime test outcomes and skip/xfail inventory: not rerun in the review lane.",
+    "Whether a new candidate after remediation is ready for owner disposition: not judged because the blocking finding remains open.",
+    "Real-archive, live Stage-B, provider, model, cloud, or Task-4–12 behavior: outside review scope and not executed."
+  ]
+}
