@@ -1,0 +1,81 @@
+{
+  "TASK": "H3-C02-LOCATOR-SEMANTICS-CANONICAL-CONTRACT-TRANSITION-IMPACT-RECONCILIATION",
+  "STATUS": "CONTRACT_TRANSITION_DESIGN_AWAITING_OWNER_APPROVAL",
+  "BASE_HEAD": "d888ddbed37eada58bfdf041295f02afdef4d9fd",
+  "AMENDMENT_HEAD": "a676167720d670dcf1f8c3b6cd890ec0d65cf21f",
+  "OLD_CANONICAL_FINGERPRINT": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+  "NEW_CANONICAL_BLOB": "5d1baccec2576cce0a79b3fe3d94eda22f2dc4b6",
+  "CONSUMER_INVENTORY": {
+    "count": 23,
+    "ref": "inventory.json",
+    "classification_ref": "proposal.md"
+  },
+  "DIRECTLY_AFFECTED": {
+    "immediate_proposed_set": [
+      "H3-C02",
+      "H3-C03",
+      "H3-C04",
+      "H3-C05"
+    ],
+    "deferred_separate_authority": [
+      "H3-E01",
+      "H3-E04",
+      "H3-E05"
+    ]
+  },
+  "HISTORICAL_CONSUMERS": [
+    "H3-A01",
+    "H3-A02",
+    "H3-B01",
+    "H3-C01",
+    "H3-D01",
+    "H3-D03",
+    "H3-D04",
+    "H3-F01"
+  ],
+  "ALTERNATIVES": {
+    "A": "Reject global pointer: 22 mismatches, E03 already dirty exempt; eight historical nodes invalidated by current tooling",
+    "B": "Recommend additive scoped immutable contract",
+    "C": "Defer general/versioned canonical ledger; existing ledger is indexer-specific",
+    "D": "Reject for launch; all four core-only mismatches, dirty C03 tolerance does not grant READY"
+  },
+  "RECOMMENDED_TRANSITION": {
+    "id": "locator_source_observation_semantics_v1",
+    "old_fingerprint": "ABSENT",
+    "proposed_blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "future_source_path": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md",
+    "source_commit": "Must resolve from future source commit after owner approval",
+    "specimen_ref": "scoped-contract-specimen.md"
+  },
+  "REGISTRY_IMPACT": "None executed; later add scoped ID in both embedded registry and provenance, retain old canonical ID/pin",
+  "ATLAS_IMPACT": "None executed; later C02 dirty, C03 remains dirty, C04/C05 dirty; running affected packets stale; other nodes untouched immediately",
+  "FROZEN_CORE_IMPACT": "None executed; proposed C02 v1.0.2, C03 v1.0.2, C04 v1.0.1, C05 v1.0.3; reserve unused successors at execution",
+  "C03_V101_INTERACTION": "Preserve prepared v1.0.1 and V3 indexer 8400a3fb52945a539995b041f72f1c1370f64d40; derive locator successor, no readiness/dispatch",
+  "SHARED_WRITER_SEQUENCE": "Owner approval -> fresh controller delta check -> single shared writer -> scoped source commit/blob -> coherent registry/node/successor/index transition -> verifier/preflight -> exact DAG Milestone2 C02/C03/C04/C05 -> separate E reconciliation -> checkpoint",
+  "RECONSIDERATION_TRIGGERS": "Global canonical promotion requested; additional direct consumers; source/blob drift; C02 indexer changes; new controller/core versions; unverifiable history; three confirmed failed remediation generations",
+  "OWNER_DECISION_REQUIRED": "Approve Option B scoped activation, exact specimen/precedence, C02-C05 successor authority, and separate E01/E04/E05 review boundary. No shared mutations authorized by this receipt.",
+  "CODE_REVIEW": {
+    "reviewed_head": "644486a949e133e6852d9262e1ffef6fb5055cc8",
+    "reviewer": "/root/independent_review",
+    "model_requested": "gpt-6-luna",
+    "reasoning_requested": "medium",
+    "status": "APPROVE_WITH_QUALIFIER; ROOT_RESOLVED_BY_EXTENDED_PROBES",
+    "ref": "review.md",
+    "laya_advisory": "RESOLVED_EVIDENCE_QUALIFIER; low confidence; not activation authority"
+  },
+  "PUSH_STATUS": {
+    "branch": "codex/h3-c02-contract-transition-impact-design-20261004",
+    "non_force_checkpoint_pushed": "d1b63a5bebf101ba95dfa10b5458f446dcb1b803",
+    "receipt_commit_push": "Final remote equality is verified after this receipt commit"
+  },
+  "VERIFICATION": {
+    "atlas_with_metadata": "PASS",
+    "design_probes": "PASS including all four D core probes and C03 DIRTY/READY",
+    "git_diff_check": "PASS",
+    "shared_path_diff": "ZERO",
+    "gitleaks": "PASS no leaks",
+    "workspace_verifier": "FAIL expected context: branch not main; reference-pack INPUT_NOT_AVAILABLE",
+    "canonical_main_observation": "local main = origin/main = 0f5b2c22965870578a4f57bd5fdcf84569c07a89"
+  },
+  "LANES": "inventory/verifier/reviewer TERMINAL_INACTIVE; no reuse; close API unavailable"
+}
