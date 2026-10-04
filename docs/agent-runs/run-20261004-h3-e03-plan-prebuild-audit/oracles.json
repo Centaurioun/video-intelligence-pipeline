@@ -1,0 +1,85 @@
+{
+  "schema_version": "h3-e03-prebuild-oracles.v1",
+  "task": "H3-E03-VERSIONED-EDIT-PLAN-PREBUILD-AUDIT",
+  "status": "E03_PREBUILD_ORACLES_READY",
+  "audit_base_sha": "9095573c3090700859a8c7f445b545f2daa9a358",
+  "frozen_core": {
+    "version": "h3-e03-core-v1.0.0",
+    "path": ".orchestration/remaining-work/prompts/H3-E03/core.md",
+    "sha256": "fe93a32a7e4eb7b97cae2f79ae631324c85a8f841667a0240629a7af7b6c0a2f"
+  },
+  "dependencies": {
+    "H3-E01": {"type": "HARD_BUILD", "candidate_head": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24", "future_launch_reconciliation_required": true},
+    "H3-E02": {"type": "HARD_BUILD", "candidate_head": "NOT_OBSERVED", "future_v2_review_bundle_fingerprint": "NOT_OBSERVED", "future_launch_reconciliation_required": true}
+  },
+  "historical_frozen_contract_fingerprints": {
+    "gate3_plan": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+    "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "vip_fvs_review_bundle_v1": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+    "vip_fvs_human_decision": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+    "vip_fvs_real_plan": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+  },
+  "current_behavior": {
+    "selection_assembly": "single bundle + single decision + single refinement + single mapping + single placement",
+    "current_bundle_schema": "vip_fvs.review_bundle.v1",
+    "current_bundle_loader": "closed-version v1 loader; no v2 dispatch",
+    "current_export_authority": "export_plan_structurally_valid and export_eligible are separate; current principal authority evidence is NOT_OBSERVED",
+    "future_write_paths": [
+      "src/gate3/plan.py",
+      "src/vip_fvs/editorial_plan.py",
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_editorial_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py",
+      ".orchestration/remaining-work/runs/H3-E03/"
+    ]
+  },
+  "bundle_transition": {
+    "future_e02_v2": {
+      "consumption": "Only after exact E02 candidate SHA/tree, durable receipt, final dependency disposition, and refreshed E03 overlay. Route by explicit schema/version; validate full envelope and all pins; require E02-resolved current ACCEPT lineage head; revalidate measured refinement artifact before placement.",
+      "fingerprint": "NOT_OBSERVED",
+      "status": "FUTURE_REQUIREMENT_NOT_IMPLEMENTED"
+    },
+    "historical_revalidated_v1": {
+      "consumption": "Read with frozen v1 validator; preserve canonical bytes, original digests, pins, and explicit historical-v1 provenance. Do not rewrite/reseal as v2. Use v1-specific adapter; still require exact target plan revision and current placement rules.",
+      "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d (historical frozen fingerprint only)",
+      "status": "CONSUMPTION_POLICY_INFERRED_FROM_FROZEN_COMPATIBILITY_REQUIREMENT; REVALIDATION_ARTIFACT_NOT_OBSERVED"
+    }
+  },
+  "oracles": [
+    {"id":"E03-OR-001","name":"legacy_one_selection_deterministic_compatibility","expected":"Legacy build_real_edit_plan(bundle, decision, ...) remains callable; identical one-selection inputs produce the same canonical plan/mapping/placement digests; sealed v1 real-plan readback remains unchanged.","existing_coverage":"PARTIAL: tests/vip_fvs/unit/test_real_plan.py::test_accept_builds_one_v1_order_zero_half_open_real_plan_and_exact_pins and ::test_real_plan_retains_digests_and_canonical_readback","required_delta":"Add explicit repeated-build digest equality and v1 compatibility regression if not already covered; do not change v1 record semantics.","evidence":"src/vip_fvs/real_plan.py:200-282,285-397"},
+    {"id":"E03-OR-002","name":"two_accepted_selections_distinct_source_revisions","expected":"Two accepted selections from distinct source_revision_id values assemble into one plan revision with two distinct pinned refinements, decisions, mappings, and placements.","existing_coverage":"MISSING","required_delta":"Add deterministic multi-selection assembly fixture; assert both source revision IDs and all per-selection pins survive serialization/readback.","evidence":"src/vip_fvs/real_plan.py:200-282 currently assembles singleton; E03 core focused TDD hooks"},
+    {"id":"E03-OR-003","name":"exact_placement_source_refinement_decision_provenance","expected":"For each placement: source_interval_ref equals its exact refinement_id; editorial_decision_ref equals paired decision_id; mapping_artifact_ref resolves the mapping whose source_refinement_id, source PTS interval, and timebase match the validated refinement. Transitively, the bundle/refinement/decision chain must bind the exact source revision/content digest and selected stream/timebase.","existing_coverage":"PARTIAL: single-placement readback links mapping/refinement/decision; no multi-selection cross-pair falsifier","required_delta":"Add per-selection cross-link assertions and swap-source/refinement/decision/mapping mutations; each mutation refuses.","evidence":"src/vip_fvs/real_plan.py:119-197,258-260,368-397"},
+    {"id":"E03-OR-004","name":"non_measured_or_nonbinding_refinement_refuses","expected":"Any refinement that is not both MEASURED and authoritatively binding-eligible with byte-bound evidence refuses; structural-only or MATCHED evidence cannot authorize a placement.","existing_coverage":"PRESENT at validation layer for one selection","required_delta":"Parameterize over each collection item and prove invalid item prevents whole plan assembly.","evidence":"src/vip_fvs/real_plan.py:168-197; src/gate3/plan.py:71-74"},
+    {"id":"E03-OR-005","name":"non_accept_decision_refuses","expected":"REJECT and MODIFY, including artifacts whose plan_action is NONE, refuse plan assembly; only current ACCEPT / ACCEPTED_FOR_PLAN / BUILD_REAL_PLAN can be pinned.","existing_coverage":"PRESENT at one-selection pin validator","required_delta":"Run for each selection in aggregate input; one non-ACCEPT item rejects atomically.","evidence":"src/vip_fvs/real_plan.py:123-126; src/vip_fvs/human_decision.py:69-90"},
+    {"id":"E03-OR-006","name":"source_refinement_decision_mismatch_refuses","expected":"Mismatched bundle, decision, refinement, source revision/content digest, source probe, stream, or interval cross-links refuse; values cannot be substituted across selections.","existing_coverage":"PARTIAL: singleton bundle/decision and refinement/source checks","required_delta":"Add multi-selection mismatched-pair / swapped-decision / swapped-refinement cases for every identity edge.","evidence":"src/vip_fvs/real_plan.py:127-138,178-197"},
+    {"id":"E03-OR-007","name":"evidence_digest_mismatch_refuses","expected":"Any disagreement among bundle refinement evidence digest, HumanDecisionArtifact refinement_evidence_digest, authoritative evidence artifact recomputation, and plan pinned_evidence_digests refuses.","existing_coverage":"PRESENT at each current single-selection boundary","required_delta":"Assert aggregate assembler cannot accidentally key an evidence pin to a different refinement or accept one bad item among valid items.","evidence":"src/vip_fvs/real_plan.py:127-134,178-180,228-229; src/gate3/plan.py:101-108"},
+    {"id":"E03-OR-008","name":"wrong_target_plan_revision_refuses","expected":"Every newly supplied ACCEPT decision has target_plan_revision exactly equal to the plan_revision being assembled; a prior revision's decision is history only and cannot authorize a changed/new selection.","existing_coverage":"PRESENT: current builder exact equality check","required_delta":"Apply exact equality independently to every selection, including revision N.","evidence":"src/vip_fvs/real_plan.py:250-257; tests/vip_fvs/unit/test_real_plan_revision_binding.py:43-75"},
+    {"id":"E03-OR-009","name":"same_track_overlap_refuses","expected":"Overlapping half-open timeline intervals on the same track in the same comparable domain reject construction; adjacency at end==next_start succeeds.","existing_coverage":"PRESENT at Gate-3 plan construction for full placements","required_delta":"Exercise aggregate placement set; include cross-domain same-track refusal.","evidence":"src/gate3/placement.py:23-46; src/gate3/plan.py:62-65"},
+    {"id":"E03-OR-010","name":"valid_nonoverlap_and_multitrack_success","expected":"Compatible same-track non-overlapping/adjacent placements and overlapping placements on distinct tracks succeed when every other provenance and domain check passes.","existing_coverage":"PARTIAL: low-level Gate-3 validation exists; no real-plan multi-selection assembler","required_delta":"Test deterministic placement order/index and compatible shared timeline domain across selections; multi-track success must not weaken domain validation.","evidence":"src/gate3/placement.py:33-46; src/vip_fvs/real_plan.py:247-260 currently emits one placement"},
+    {"id":"E03-OR-011","name":"revision_1_cannot_supersede","expected":"Revision 1 has no prior_revision, supersedes, or derived_from_refs lineage.","existing_coverage":"PRESENT","required_delta":"Preserve on generalized builder and v1 readback.","evidence":"src/vip_fvs/real_plan.py:211-213; tests/vip_fvs/unit/test_real_plan_revision_binding.py:25-41"},
+    {"id":"E03-OR-012","name":"revision_n_exact_immediate_prior_lineage","expected":"Revision N>1 requires exact N-1 prior plan with same plan_id and REAL scope; output supersedes equals prior.digest and derived_from_refs exactly [prior.digest]. Reject skipped revision, foreign plan/scope, missing prior, and wrong lineage.","existing_coverage":"PRESENT for current singleton builder and loader","required_delta":"Preserve through multi-selection revision construction/readback; assert no inherited old decision silently authorizes newly changed selection.","evidence":"src/vip_fvs/real_plan.py:209-222,268-281; src/gate3/plan.py:68-70,170; tests/vip_fvs/unit/test_real_plan_revision_binding.py:50-120"},
+    {"id":"E03-OR-013","name":"source_revision_ids_exactly_match_pinned_placement_sources","expected":"source_revision_ids equals the distinct set of source_revision_id values on all pinned placement selections; reject missing, extra, duplicate, and substituted IDs; do not substitute source path or content digest for revision ID.","existing_coverage":"MISSING as exact-set rule: Gate-3 checks every refinement source is included but allows extras/duplicates","required_delta":"Add an aggregate invariant and positive/negative set-equality tests before Gate-3 plan construction.","evidence":"src/gate3/plan.py:75-90; src/vip_fvs/real_plan.py:261-280"},
+    {"id":"E03-OR-014","name":"structural_validity_does_not_grant_export_authority","expected":"A structurally valid REAL plan may report export_plan_structurally_valid=true and export_eligible=false absent evidence-backed principal/policy authority; no policy_decision_ref or principal authority is fabricated.","existing_coverage":"PRESENT for one-selection real plan","required_delta":"Assert multi-selection aggregate plan retains the same split and refuses fabricated authority inputs.","evidence":"src/gate3/plan.py:112-160; tests/vip_fvs/unit/test_real_plan.py:108-127"},
+    {"id":"E03-OR-015","name":"future_v2_and_historical_revalidated_v1_dispatch","expected":"Explicit schema-version dispatch selects exact E02 v2 validator only after candidate/fingerprint reconciliation, while historical v1 goes through unchanged frozen-v1 validation and retains original digests and historical provenance.","existing_coverage":"MISSING: current ReviewBundle loader is v1-only","required_delta":"Wait for E02 exact v2 schema and revalidation evidence. Do not implement a speculative parser or treat v1 as v2.","evidence":"src/vip_fvs/review_bundle.py:21-23,247-279,330+; E02 core and E03 core"}
+  ],
+  "future_core_delta": [
+    "Replace singleton assembly wording with version-aware selection collection and deterministic ordering.",
+    "Bind each accepted item to exact bundle, decision, refinement/evidence, source revision/digest, stream/timebase, mapping, and placement.",
+    "Make source_revision_ids exactly equal the distinct pinned placement source revision set.",
+    "Preserve legacy one-selection build/readback and sealed v1 artifact compatibility.",
+    "Specify E02 v2 schema dispatch and historical revalidated v1 adapter only after E02 contract is known.",
+    "Retain revision, overlap, evidence-class, and export-authority refusal rules without rendering scope."
+  ],
+  "problems": [
+    {"id":"H3-E03-CD-001","severity":"BLOCKS_BUILD_READINESS","status":"OPEN","description":"Future H3-E02 v2 ReviewBundle schema/fingerprint and candidate SHA are NOT_OBSERVED; E03 remains DIRTY_BY_CONTRACT_DELTA until exact dependency reconciliation."},
+    {"id":"H3-E03-ORACLE-001","severity":"REQUIRED_BEHAVIOR_GAP","status":"OPEN","description":"Current Gate-3 source revision rule is membership, not exact source_revision_ids set equality."},
+    {"id":"H3-E03-MODEL-001","severity":"REQUIRED_BEHAVIOR_GAP","status":"OPEN","description":"Current product plan assembler and persisted RealPlanArtifacts shape are single-selection."},
+    {"id":"H3-E03-V1V2-001","severity":"DEPENDENCY_CONTRACT_GAP","status":"OPEN","description":"No version-aware ReviewBundle dispatch exists; wait for exact E02 v2 schema and historical-v1 revalidation contract."}
+  ],
+  "verification_scope": {
+    "tests_run": false,
+    "reason": "Read-only prebuild audit; no product changes or behavioral execution authorized.",
+    "performed": ["frozen core SHA-256 check", "targeted source/test/contract inspection", "independent read-only code-path and lineage audits"]
+  }
+}
