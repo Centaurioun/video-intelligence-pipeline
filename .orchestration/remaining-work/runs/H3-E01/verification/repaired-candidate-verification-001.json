@@ -102,7 +102,14 @@
       "H3-E03": "DIRTY_BY_CONTRACT_DELTA"
     }
   },
-  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH",
+  "PUSH_STATUS": {
+    "status": "NON_FORCE_PUSHED",
+    "branch": "verification/h3-e01-repaired-candidate-20261004",
+    "initial_evidence_commit": "88239b76478d5861d04714b02893c10064d59776",
+    "method": "git push -u origin <branch>; no force option",
+    "remote_equality_at_initial_push": true,
+    "final_receipt_commit": "pending"
+  },
   "NEXT_ACTION": "Run a separate authorized H3-E01 repair task for H3-E01-REPAIRED-CANDIDATE-001, then repeat exact-candidate verification. Do not launch or implement H3-E02 or H3-E03.",
   "WORKSPACE_VERIFIER": {
     "status": "NOT_PASS",
