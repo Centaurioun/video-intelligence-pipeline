@@ -1,0 +1,23 @@
+{
+  "schema_version": "h3-e04-pre-push-checks.v1",
+  "candidate_reviewed_sha": "f0f9998b9ce2fcb861458e39362a888c47d4eac8",
+  "execution_branch": "codex/h3-e04-scoped-locator-successor-core-v101-20261004",
+  "checks": {
+    "git_diff_check": "PASS",
+    "secret_audit": "PASS_NO_MATCHES",
+    "workspace_verifier": {
+      "status": "FAIL_WITH_ENVIRONMENT_AND_BASELINE_CONDITIONS",
+      "exit_code": 1,
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "authorized_source_paths_unauthorized_count": 0,
+      "tracked_credential_environment_files": 0,
+      "high_confidence_secret_matches": 0
+    },
+    "changed_paths_authorized_only": "PASS"
+  },
+  "push_status": "PENDING_FETCH_AND_NON_FORCE_PUSH"
+}
