@@ -1,0 +1,71 @@
+{
+  "schema_version": "remaining-work-problem-closure-evidence.v1",
+  "problem_id": "H3-E02-BOOTSTRAP-001",
+  "task_id": "H3-E02",
+  "closure_disposition": "CLOSED_IN_EXACT_PREFLIGHT_CANDIDATE",
+  "publication_condition": "Candidate is accepted as controller state only if exact-HEAD launch preflight passes; on failure, this commit remains an unpromoted validation candidate.",
+  "historical_problem": {
+    "ref": ".orchestration/remaining-work/runs/H3-E02/problems/H3-E02-BOOTSTRAP-001.json",
+    "sha256": "430a6e762774d8e7210ee154305269e0663589fc2a2fbc79d9145200a5af200c",
+    "status_at_candidate_base": "OPEN",
+    "preserved_unchanged": true
+  },
+  "final_e01_binding": {
+    "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14",
+    "dependency_kind": "HARD_BUILD_DEPENDENCY"
+  },
+  "e02_successor_core": {
+    "version": "h3-e02-core-v1.0.1",
+    "path": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+    "sha256": "014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585",
+    "metadata_sha256": "fe4f55bdafe4edfa37aa5506a52aab93410c9eb683ae48ff048f8fe6087c8787",
+    "gate3_refinement_fingerprint": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044"
+  },
+  "fresh_routing_repair": {
+    "candidate_sha": "cfce6ae0d10c50fde285cc63ef2189380041c7ca",
+    "candidate_tree": "b28ab0fd5df5f2a23925a2d248b7748e4cceb2cc",
+    "evidence_head": "962fb1d2a6af56cb290cec941b6c96a1215ead1f",
+    "generic_routing": "CURRENT_GENERIC_PACKET_PREFLIGHT"
+  },
+  "previous_failed_milestone_b_receipts": [
+    {
+      "ref": ".orchestration/remaining-work/runs/H3-E02/reconciliation/controller-reconciliation.json",
+      "sha256": "4cd7c2b843c28daadeeaf9ea68f45d6dc837f8844775e3fae4293b851adbf20e"
+    },
+    {
+      "ref": ".orchestration/remaining-work/runs/H3-E02/reconciliation/final-rerun-after-routing-repair-20261005.json",
+      "sha256": "535dfa00bc304d5e1ea9ec974a81470d98d0bc48740fd602e4381b623aa46920"
+    }
+  ],
+  "overlay_transition": {
+    "previous_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
+    "previous_sha256": "88afc8e0ba9166341d03b07f606d1b1ab411fd7ee95c76476b3788f12dfc5031",
+    "successor_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-bootstrap-closure-002.json",
+    "successor_sha256": "394c36d1047251956fe2b38f1c0a3f0765853828ecb3e9a7f9ed61a204a40334",
+    "launch_bindings_identical_except_version_path_and_open_problem_ids": true,
+    "contract_deltas": [],
+    "open_problem_ids": []
+  },
+  "closure_rationale": [
+    "The original blocker records an obsolete E01 materialization and a then-unreconciled E01 timebase contract delta; its historical contents remain preserved as evidence.",
+    "Final E01 generation fe8bb575866522939d93a535ff1dab132bd25c4f with tree 63688e31fb063509ad23c64551dee519e2997b14 is the exact current hard dependency.",
+    "The H3-E02 v1.0.1 core is bound by its immutable digest and consumes the reconciled gate3_refinement fingerprint 78d6c3b26ee877e11cfadc94a4ba0643a4ad8044.",
+    "The fresh overlay passes generic routing; its current consumed contract fingerprints match, contract_deltas is empty, dependency bindings are exact, and the lightweight CPU lease is valid.",
+    "The prior Milestone-B receipts preserve both failed attempts: the earlier manifest/materialized-base mismatch and the later generic preflight blocked solely by the still-open bootstrap Problem. Neither receipt is rewritten or treated as successful closure.",
+    "This evidence closes only the stale/bootstrap launch blocker for H3-E02. It asserts no product implementation, no future ReviewBundle fingerprint, and no Gate promotion."
+  ],
+  "preservation": {
+    "contract_registry_changed": false,
+    "vip_fvs_review_bundle_current_fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+    "future_review_bundle_fingerprint": null,
+    "e03_modified": false,
+    "c02_c05_modified": false,
+    "historical_problem_rewritten": false,
+    "preflight_code_modified": false
+  },
+  "exact_preflight_required": {
+    "candidate_head_must_equal_tested_head": true,
+    "command": "python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-E02 --overlay .orchestration/remaining-work/prompts/H3-E02/overlay-after-bootstrap-closure-002.json"
+  }
+}

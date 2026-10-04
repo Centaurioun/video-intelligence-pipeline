@@ -1823,7 +1823,7 @@
       "title": "Generalize explicit human decision, revision binding, and editorial resume semantics",
       "parent_id": "H2-E1",
       "weight": 3,
-      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1871,11 +1871,9 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
       "prompt_core_sha256": "014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-bootstrap-closure-002.json",
       "verification_ref": null,
-      "problem_ids": [
-        "H3-E02-BOOTSTRAP-001"
-      ],
+      "problem_ids": [],
       "unlocks": [
         "H3-E03"
       ]
