@@ -49,7 +49,7 @@ This creates a replay seam that must be tested: a retried manifest-bound index c
 - Re-indexing a complete digest can return `REUSED_DUPLICATE` or `SKIPPED_UNCHANGED`; location upsert makes the requested path point to that digest (`indexer.py:221-246`).
 - C03’s planned lifecycle API makes add/change operations precede removals, dependency-gates a replacement removal, and treats identical digest at a new path as a new location that may reuse the object. The deterministic planner and executor are not present in this checkout.
 - Removing an absent exact path returns `removed=False`; repeated removals preserve committed counts, rows, and vector bytes (existing test `experiments/persistent_local_index/tests/test_source_lifecycle.py:655-704`). A last-location removal deactivates visibility without deleting append-only vector bytes (`indexer.py:365-390`).
-- File-backed atomic writing exists for generation manifests (`model_space.py:243-272`) and append-only receipt/decision artifacts (`src/vip_fvs/real_receipt.py:203-225`, `src/vip_fvs/human_decision.py:193-227`). No file-backed per-operation restart journal exists. These patterns do not by themselves define journal identity, state transitions, replay, or corruption handling.
+- File-backed atomic writing exists for generation manifests (`model_space.py:243-272`) and append-only receipt/decision artifacts (`src/vip_fvs/real_receipt.py:203-225`, `src/vip_fvs/human_decision.py:193-227`). The coordinator also writes stage/run JSON (`src/vip_fvs/coordinator.py:26-30`), but uses direct `Path.write_text()` with no temp-file replace or fsync, so it is not a crash-safe journal pattern. No file-backed per-operation restart journal exists. These patterns do not by themselves define journal identity, state transitions, replay, or corruption handling.
 
 ## Journal byte and operation-ID oracle
 
@@ -69,6 +69,8 @@ The expected initial one-operation journal bytes are exactly:
 
 The file bytes are that one line plus `0a`; their SHA-256 is `e4fe6cf7563e91136c58366f4ea358e23fdda5ac5bb821436ccb4c4003137650`. Keep a literal golden fixture for each enum transition too; only the designated status/result/error/attempt fields may change, while identity and operation IDs remain byte-identical.
 
+State transitions are `PENDING -> RUNNING -> COMPLETE|FAILED|DEFERRED`. Persist `RUNNING` and increment `attempts` before invoking the operation; `attempts` therefore counts durably started invocations, and a crash after that write but before function entry still consumes one attempt. Restart of `RUNNING` must reconcile SQLite then read back the exact effect: if committed, write COMPLETE without re-invocation; if absent, invoke the same operation ID again and increment attempts in the next durable RUNNING state. Do not manufacture a new operation ID for a retry. On action error, write FAILED or DEFERRED with a bounded stable error code and explicit retry eligibility before moving on.
+
 Oracle: fixed fixture inputs produce checked-in expected preimage bytes, IDs, initial journal bytes, and each transition’s bytes. Permuting input object-construction order without changing canonical C03 plan order yields identical bytes. Changing any one identity input changes the relevant operation ID or fails journal identity validation. Duplicate operation IDs are rejected, not silently deduplicated.
 
 ## Exact replay/crash test oracles
@@ -76,7 +78,7 @@ Oracle: fixed fixture inputs produce checked-in expected preimage bytes, IDs, in
 The machine-readable `crash-matrix.json` lists each test’s injection seam, bytes/state durable before injection, expected restart action, and fail condition. The core crash seams are:
 
 1. after initial journal temp file is flushed/fsynced but before atomic replace;
-2. immediately before action invocation, with operation already PENDING on disk;
+2. after RUNNING and the incremented attempt count are durably published, immediately before action invocation;
 3. after action side effect returns/commits but before COMPLETE journal publication;
 4. after COMPLETE journal publication;
 5. while writing status transition temp bytes, before fsync / replace;

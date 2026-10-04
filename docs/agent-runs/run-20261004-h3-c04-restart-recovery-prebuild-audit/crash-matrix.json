@@ -34,6 +34,7 @@
     "operation_status_enum": ["PENDING", "RUNNING", "COMPLETE", "FAILED", "DEFERRED"],
     "run_status_enum": ["PENDING", "RUNNING", "COMPLETE", "FAILED", "DEFERRED"],
     "action_enum": ["ADDED", "CHANGED", "REMOVED"],
+    "state_transition_oracle": "PENDING->RUNNING(attempts+1 persisted before call)->COMPLETE|FAILED|DEFERRED. Restart of RUNNING performs SQLite tail reconciliation and exact effect readback; present effect becomes COMPLETE without call, absent effect replays the same operation_id with a new durable RUNNING attempt.",
     "encoding": "UTF-8",
     "json_object_keys": "sorted",
     "separators": [",", ":"],
@@ -95,7 +96,7 @@
   },
   "required_crash_points": [
     "after temp-file fsync and before initial journal replace",
-    "after PENDING journal publication and immediately before action invocation",
+    "after RUNNING status and incremented attempts are durably published, immediately before action invocation",
     "after action side effect commits and before COMPLETE journal publication",
     "after COMPLETE journal publication",
     "during status-update temporary write before fsync",
@@ -139,17 +140,17 @@
     {
       "id": "C04-R05",
       "name": "crash before action",
-      "inject_at": "after PENDING journal is durably published, immediately before action call",
-      "persist_before": "complete run identity, plan digest, ordered operation record with PENDING state",
-      "expected_after_restart": "reconcile SQLite vector tail first, then invoke the pending action exactly once; persist COMPLETE only after observing committed effect",
-      "must_refuse_or_fail_if": ["action treated complete from journal intent alone", "action runs before tail reconciliation"]
+      "inject_at": "after PENDING->RUNNING status and attempts increment are durably published, immediately before action call",
+      "persist_before": "complete run identity, plan digest, ordered operation record with RUNNING state and attempts=1",
+      "expected_after_restart": "reconcile SQLite vector tail, then read exact effect; if absent, invoke the same operation ID again with attempts=2; if present, mark COMPLETE without invocation",
+      "must_refuse_or_fail_if": ["RUNNING is treated as proof of completion", "new operation ID is minted for retry", "action runs before tail reconciliation"]
     },
     {
       "id": "C04-R06",
       "name": "crash after side effect before completion record",
-      "inject_at": "after add/change/remove commits in SQLite, before COMPLETE state reaches canonical journal",
-      "persist_before": "PENDING operation with exact action payload and manifest/generation/space/locator identities",
-      "expected_after_restart": "reconcile SQLite tail; read exact committed state; if effect exists, mark COMPLETE without repeating side effect; if absent, replay idempotently and verify effect before COMPLETE",
+      "inject_at": "after add/change/remove commits in SQLite, while canonical journal remains RUNNING and before COMPLETE publication",
+      "persist_before": "RUNNING operation with exact action payload, attempts count, and manifest/generation/space/locator identities",
+      "expected_after_restart": "reconcile SQLite tail; read exact committed state; if effect exists, mark COMPLETE without repeating side effect; if absent, replay same operation ID and verify effect before COMPLETE",
       "must_refuse_or_fail_if": ["journal alone claims the effect happened", "duplicate vectors/rows are appended", "committed location observation fields are refreshed from current external stat"]
     },
     {
@@ -203,10 +204,10 @@
     {
       "id": "C04-R13",
       "name": "locator observation survives restart unchanged",
-      "inject_at": "commit add/reuse and PENDING journal state; mutate current path mtime/size metadata while preserving expected digest; crash before journal COMPLETE",
+      "inject_at": "commit add/reuse and RUNNING journal state; change only current path mtime while preserving file bytes and expected digest; crash before journal COMPLETE",
       "persist_before": "SQLite source_locations locator/digest/last_observed_size/mtime/at captured by original committed side effect and journaled identity",
-      "expected_after_restart": "recognize committed exact locator+digest and mark journal COMPLETE without upsert; all stored observation fields remain byte/value identical",
-      "must_refuse_or_fail_if": ["_upsert_location refreshes observation from current stat", "path normalization changes lookup key", "digest mismatch is accepted as observation continuity"]
+      "expected_after_restart": "recognize committed exact locator+digest and mark journal COMPLETE without upsert; stored size, original mtime, and observation timestamp remain value-identical",
+      "must_refuse_or_fail_if": ["_upsert_location refreshes observation from current stat", "path normalization changes lookup key", "digest mismatch is accepted as observation continuity", "fixture changes file size while claiming identical bytes"]
     },
     {
       "id": "C04-R14",
