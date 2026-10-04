@@ -13,18 +13,13 @@
     ".orchestration/remaining-work/controller-state.json"
   ],
   "code_review": {
-    "required_attacks": [
-      "fresh overlay routed through historical exception",
-      "legacy exception weakened",
-      "READY before preflight",
-      "bootstrap Problem closed prematurely",
-      "future review-bundle fingerprint fabricated",
-      "E03 changed",
-      "C02 activation regressed",
-      "stale controller base",
-      "candidate/evidence-head confusion"
-    ],
-    "status": "PENDING"
+    "finding": "Blocked preflight correctly evidenced; fresh overlay uses generic routing; historical exception remains exact and fail-closed; no READY transition or Problem closure; future bundle fingerprint unresolved; E03 and C02-C05 preserved; routing candidate/evidence head distinguished.",
+    "new_critical_or_important_issues": 0,
+    "push_disposition": "No code or receipt finding prevents a non-force push.",
+    "reviewed_base": "cfce6ae0d10c50fde285cc63ef2189380041c7ca",
+    "reviewed_head": "b86cc289b0076669ebdf06f4b52620798395c1d5",
+    "reviewer": "independent Code Reviewer (gpt-6-luna, medium)",
+    "status": "PASS_NO_BLOCKING_FINDINGS"
   },
   "compileall": {
     "command": "python3 -m compileall -q scripts",
@@ -132,6 +127,7 @@
       "local branch is not main",
       "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
     ],
+    "push_gate_adjudication": "Required workspace verifier and secret audit were run. Workspace verifier reports two unrelated prerequisites; tracked-file secret scan passes. Task-specific tests, Atlas verifier, and preservation probes pass. This task requires running the verifier before push and does not require its unrelated workspace checks to pass.",
     "secret_audit": "PASS: high-confidence tracked-file secret scan has no matches",
     "status": "FAIL_UNRELATED_WORKSPACE_PRECONDITIONS"
   }
