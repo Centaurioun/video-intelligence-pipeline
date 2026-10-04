@@ -1,0 +1,145 @@
+{
+  "schema_version": "h3-c03-prebuild-oracle-map.v1",
+  "task": "H3-C03-INCREMENTAL-LIFECYCLE-PREBUILD-ORACLE-AUDIT",
+  "status": "C03_PREBUILD_ORACLES_READY",
+  "audit_base_sha": "9095573c3090700859a8c7f445b545f2daa9a358",
+  "core": {
+    "task_supplied_version": "h3-c03-core-v1.0.2",
+    "task_supplied_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+    "checked_in_version": "h3-c03-core-v1.0.0",
+    "checked_in_sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+    "checked_in_path": ".orchestration/remaining-work/prompts/H3-C03/core.md",
+    "exact_task_core_verified_locally": false,
+    "disposition": "Use task-supplied behavior requirements for this audit; reconcile exact v1.0.2 bytes and contracts before BUILD."
+  },
+  "dependency_requirements": {
+    "hard_build": ["H3-C02", "H3-B02"],
+    "contracts": {
+      "persistent_index_indexer": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+    },
+    "checked_in_contract_delta": {
+      "core_indexer": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "registry_indexer": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "core_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "registry_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "locator_semantics_in_checked_core": false,
+      "required_action": "Bind exact accepted C02/B02 candidate commits and reconcile consumed contracts before coding."
+    }
+  },
+  "current_interface_map": {
+    "manifest": {
+      "entry_type": "SourceManifestEntry",
+      "fields": ["revision_id", "content_id", "source_path", "source_sha256", "selected_stream_index", "selection_source", "inventory_digest", "policy_decision_ref", "custody_state", "inventory_artifact_id?", "inventory_payload_digest?"],
+      "constraints": ["frozen entry", "non-empty manifest", "unique revision_id", "unique exact str(Path) locator", "canonical UTF-8 revision/locator ordering", "find_entry exact locator and digest; no resolution/canonicalization"],
+      "evidence": ["src/vip_fvs/source_adapter.py:61-124", "src/vip_fvs/source_adapter.py:162-239", "src/vip_fvs/source_adapter.py:263-309"]
+    },
+    "index_multi_source_manifest": {
+      "behavior": ["manifest-order iteration", "authorization before path inspection/read", "per-entry refusal/failure isolation", "expected digest passed with _ManifestBoundSource", "returned digest/path checked", "no removal or cross-entry transaction"],
+      "evidence": ["src/vip_fvs/multi_source_index.py:96-206"]
+    },
+    "indexer": {
+      "object_identity": "source_sha256",
+      "location_identity": "exact str(Path) source_locations key",
+      "complete_digest_dispositions": ["SKIPPED_UNCHANGED for same path+digest", "REUSED_DUPLICATE for new path+complete digest"],
+      "cautions": ["current _upsert_location stats Path at write time; this conflicts with approved captured T_obs semantics", "duplicate branch upserts a changed path but does not visibly supersede the unreferenced old digest"],
+      "evidence": ["experiments/persistent_local_index/indexer.py:208-246", "experiments/persistent_local_index/indexer.py:277-303", "experiments/persistent_local_index/indexer.py:322-340", "experiments/persistent_local_index/indexer.py:425-440"]
+    },
+    "remove_source_location": {
+      "api": "remove_source_location(index_root, spec, source_path)",
+      "behavior": ["exact str(Path) lookup", "WriterLock plus SQLite transaction", "no source file I/O", "missing key gives removed=false", "last COMPLETE reference => SUPERSEDED/active=0 and inactive samples", "non-last reference remains active"],
+      "evidence": ["experiments/persistent_local_index/indexer.py:342-393"]
+    },
+    "restart": {
+      "behavior": ["reopen same generation/space from manifest", "SQLite WAL and committed vector prefix", "stale IN_PROGRESS and interrupted append recovery covered", "full manifest reconciliation replay across restart not covered"],
+      "evidence": ["experiments/persistent_local_index/storage.py:154-274", "experiments/persistent_local_index/tests/test_source_lifecycle.py:343-430"]
+    }
+  },
+  "delta_classification_oracles": {
+    "test_id": "test_manifest_delta_classifies_unchanged_added_changed_removed_deterministically",
+    "previous": ["U:dU", "C:dOld", "R:dR", "A:dMove"],
+    "current": ["U:dU", "C:dNew", "N:dMove", "X:dX"],
+    "expected": [
+      {"locator": "U", "classification": "UNCHANGED", "rule": "same exact locator and digest; preserve identity evidence"},
+      {"locator": "N", "classification": "ADDED", "rule": "new locator remains distinct despite duplicate digest"},
+      {"locator": "X", "classification": "ADDED", "rule": "new locator and digest"},
+      {"locator": "C", "classification": "CHANGED", "rule": "same locator, new digest; preserve old and current entry"},
+      {"locator": "A", "classification": "REMOVED", "rule": "exact locator absent from current"},
+      {"locator": "R", "classification": "REMOVED", "rule": "exact locator absent from current"}
+    ],
+    "additional_assertions": ["same pair yields byte-identical immutable plan and order", "input order does not change result", "revision/content/digest/inventory metadata is not collapsed", "same locator+digest with revision change stays operationally UNCHANGED but exposes both identity records", "planning mutates no database/vector state"],
+    "boundary": "MultiSourceManifest rejects empty entries, so full removal to an empty snapshot is unrepresentable and requires explicit contract treatment.",
+    "evidence": [".orchestration/remaining-work/prompts/H3-C03/core.md:21-26", "src/vip_fvs/source_adapter.py:102-124,162-166"]
+  },
+  "move_oracles": {
+    "test_id": "test_same_digest_move_adds_new_location_before_removing_old_location",
+    "arrangement": "previous A:d; current B:d",
+    "sequence": ["ADDED B", "successful C02 index/reuse B", "confirm B:d association", "REMOVED A"],
+    "assertions": ["index(B) precedes remove(A)", "B association durable before remove begins", "one object/vector segment", "no transient supersession", "final association B exists and A is absent"],
+    "evidence": [".orchestration/remaining-work/prompts/H3-C03/core.md:22-25", "experiments/persistent_local_index/indexer.py:342-391"]
+  },
+  "failed_replacement_oracles": {
+    "test_ids": ["test_failed_same_digest_replacement_defers_old_location_removal", "test_unrelated_removal_can_complete_when_another_addition_fails"],
+    "arrangement": "A:d -> B:d move; independent C:e is removed",
+    "inject": "B fails/refuses before desired association is successfully committed",
+    "assertions": ["defer removal of A with dependency/reason", "A:d stays active/searchable", "do not assert false B:d association", "remove C independently", "result contains failure, deferred removal, and completed C removal"],
+    "evidence": [".orchestration/remaining-work/prompts/H3-C03/core.md:23-26", "src/vip_fvs/multi_source_index.py:120-199"]
+  },
+  "changed_path_oracles": {
+    "test_id": "test_changed_path_indexes_new_digest_without_pre_removing_old_location",
+    "arrangement": "previous p:dOld; current p:dNew",
+    "assertions": ["CHANGED classification", "index p:dNew before any old-digest retirement", "never remove p before replacement", "failure retains p:dOld and active old samples", "success commits p:dNew", "dOld remains active if another locator references it", "last old reference makes old samples inactive/unsearchable", "exercise new digest already COMPLETE"],
+    "candidate_check": "Current duplicate fast path upserts the new location but does not visibly run _supersede_unreferenced_objects; require exact C02 candidate evidence.",
+    "evidence": [".orchestration/remaining-work/prompts/H3-C03/core.md:22-25", "experiments/persistent_local_index/indexer.py:229-246,277-303,425-440"]
+  },
+  "removal_oracles": {
+    "last_location": ["exact location absent", "object SUPERSEDED/active=0", "all digest samples inactive", "query hides digest", "historical rows/vector bytes/committed prefix retained", "generation identity unchanged"],
+    "nonlast_duplicate": ["with p:d and q:d, remove p only", "q:d remains", "object COMPLETE/active=1", "samples active", "query returns digest", "remove q afterward to exercise last-location case"],
+    "unknown_or_repeated": ["removed=false", "locations, objects, samples, vector state and generation unchanged"],
+    "evidence": ["experiments/persistent_local_index/indexer.py:342-393", "experiments/persistent_local_index/tests/test_source_lifecycle.py:601-779", "experiments/persistent_local_index/search.py:395-420"]
+  },
+  "idempotency_oracles": {
+    "test_id": "test_reconciliation_is_idempotent_when_reapplied_to_same_previous_current_pair",
+    "setup": "Apply exact pair; close handles; reopen same generation; reapply exact pair.",
+    "assertions": ["same previous/current manifest digests", "terminal locations/object/sample rows and query visibility unchanged", "old location still absent and repeated removal is removed=false", "no extra rows, vectors, objects, associations or lifecycle transition", "generation_id, space_id and committed counts/bytes stable"],
+    "success_rule": "SKIPPED_UNCHANGED/REUSED_DUPLICATE counts as success only when exact desired locator:digest association is confirmed.",
+    "evidence": [".orchestration/remaining-work/prompts/H3-C03/core.md:26", "experiments/persistent_local_index/tests/test_source_lifecycle.py:343-430,655-704"]
+  },
+  "locator_observation_semantics": {
+    "contract_fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "rules": ["verified snapshot bytes/source digest are content authority", "source_locations is last-observed occurrence projection", "persist captured T_obs without write-time re-stat", "pre-association checks are non-atomic guards", "later byte access re-verifies expected digest", "stale locator is not MEASURED byte authority", "no schema expansion absent a demonstrated need"],
+    "assumption_change": "Add-before-remove ensures lifecycle continuity only; it does not prove that a mutable locator still contains the indexed digest. Remove recorded exact association without media I/O; later byte consumers verify digest/use verified snapshot.",
+    "evidence": [".orchestration/remaining-work/runs/H3-C02/locator-observation-v2-owner-approval.json:10-24", "docs/superpowers/plans/2026-10-04-h3-c02-locator-observation-semantics-implementation-plan.md:15-31"]
+  },
+  "c02_candidate_requirements": [
+    "Exact accepted C02 candidate HEAD/tree and BUILD_GREEN receipt; no inference from in-flight status or prior test subset.",
+    "Verified snapshot/stable input binds expected manifest digest end-to-end.",
+    "New-object and duplicate-reuse paths both persist captured T_obs values without write-time stat.",
+    "Checks are documented/tested as non-atomic; stale locators are not current-byte evidence; later reads verify digest or use snapshot.",
+    "Failure before association commit retains prior location/digest and active rows; unrelated entries remain isolated.",
+    "Changed-path replacement handles new and already-COMPLETE new digests; old digest deactivates only after last location removal.",
+    "B02 exact-key removal, locking/transaction, last/nonlast state, search, idempotent missing key, vector prefix and generation identity verified across restart.",
+    "All consumed-contract deltas are reconciled before accepting the HARD_BUILD dependency."
+  ],
+  "potential_contract_deltas": [
+    "Task core v1.0.2/SHA differs from checked-in v1.0.0/SHA; exact task core bytes not found locally.",
+    "Task indexer fingerprint 8400… and locator-semantics fingerprint 8dc… are absent from checked-in C03 prompt/registry.",
+    "Empty current snapshot cannot be represented by current manifest type.",
+    "Same locator+same digest with revision/provenance changes stays operationally UNCHANGED but identity evidence must be preserved.",
+    "Changed path to already-COMPLETE digest may not deactivate prior unreferenced digest in current duplicate branch; require C02 proof or dependency Problem."
+  ],
+  "future_exclusive_writers": [
+    {"owner": "single C03 BUILD writer", "paths": ["src/vip_fvs/multi_source_lifecycle.py", "tests/vip_fvs/integration/test_multi_source_lifecycle.py"]},
+    {"owner": "C02/B02 dependency owners", "paths": ["experiments/persistent_local_index/indexer.py", "experiments/persistent_local_index/storage.py", "experiments/persistent_local_index/tests/test_source_lifecycle.py"]},
+    {"owner": "C03 root when BUILD authorized", "paths": [".orchestration/remaining-work/runs/H3-C03/"]}
+  ],
+  "code_review": {"status": "PENDING", "scope": "Audit/oracle design only; not product certification or BUILD authorization."},
+  "problems": [
+    {"id": "H3-C02-P008-LOCATOR-ASSOCIATION-RACE", "status_at_audit_base": "OPEN_REVIEW_RISK", "evidence": ".orchestration/remaining-work/runs/H3-C02/batch008-bounded-repair.json:83-100"},
+    {"id": "H3-C03-CORE-VERSION-MISMATCH", "status_at_audit_base": "UNRESOLVED_LOCAL_INPUT_MISMATCH", "evidence": ".orchestration/remaining-work/prompts/H3-C03/core.md:1; core.json:5"},
+    {"id": "H3-C03-EMPTY-CURRENT-SNAPSHOT", "status_at_audit_base": "CONTRACT_EDGE_UNSPECIFIED", "evidence": "src/vip_fvs/source_adapter.py:109-115,162-166"},
+    {"id": "H3-C02-CHANGED-PATH-DUPLICATE-SUPERSESSION", "status_at_audit_base": "CANDIDATE_ACCEPTANCE_CHECK", "evidence": "experiments/persistent_local_index/indexer.py:229-246,425-440"}
+  ],
+  "verification": {"tests_run": false, "reason": "Read-only/test-design audit; no implementation tests requested or run.", "static_checks": "Pending final JSON parse, required-path inventory, and diff checks."}
+}
