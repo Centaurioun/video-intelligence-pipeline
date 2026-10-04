@@ -223,8 +223,8 @@ def index_one_source(
     display_path = str(video)
     source_sha256 = ""
     staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
-    staging.mkdir(parents=True, exist_ok=True)
     try:
+        staging.mkdir(parents=True, exist_ok=True)
         observation, initial_fingerprint = _copy_source_snapshot(
             video, staging / "source.snapshot"
         )
@@ -305,9 +305,15 @@ def index_one_source(
         _publish_thumbnails(generation, row_start, thumbnail_paths)
         return SourceIndexResult(display_path, source_sha256, "INDEXED", row_start, row_end, None)
     except Exception as exc:  # noqa: BLE001 - a per-source failure must not abort the run
-        _record_failure(generation, video, source_sha256, exc)
+        try:
+            _record_failure(generation, video, source_sha256, exc)
+        except Exception:  # failure recording must not replace the source failure
+            pass
+        error = f"{type(exc).__name__}:{exc}"
+        if len(error) > 500:
+            error = error[:497] + "..."
         return SourceIndexResult(
-            display_path, source_sha256, "FAILED", None, None, f"{type(exc).__name__}:{exc}"
+            display_path, source_sha256, "FAILED", None, None, error
         )
     finally:
         shutil.rmtree(staging, ignore_errors=True)

@@ -246,6 +246,76 @@ def test_failed_source_is_reported_in_summary(index_root: Path, tmp_path: Path):
     assert failures[0].row_start is None
 
 
+def test_staging_creation_failure_isolated_and_later_source_continues(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    media = tmp_path / "media"
+    failed_source = synth_video(media / "a-fails-at-staging.mp4", seconds=5.0)
+    later_source = synth_video(media / "b-indexes.mp4", colour="blue", seconds=5.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    original_mkdir = Path.mkdir
+    injected = []
+
+    def broken_failure_recorder(*_args, **_kwargs):
+        raise RuntimeError("synthetic failure recorder failure")
+
+    def fail_after_partial_staging_creation(
+        path: Path, mode=0o777, parents=False, exist_ok=False
+    ):
+        path = Path(path)
+        if (
+            path.parent == generation.staging
+            and path.name.startswith("source-")
+            and not injected
+        ):
+            original_mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
+            injected.append(path)
+            raise OSError("synthetic staging mkdir failure " + "x" * 600)
+        return original_mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
+
+    monkeypatch.setattr(Path, "mkdir", fail_after_partial_staging_creation)
+    monkeypatch.setattr(indexer_module, "_record_failure", broken_failure_recorder)
+
+    summary = index_inputs(media, index_root, spec, make_image_embedder())
+
+    assert [result.path for result in summary.results] == [
+        str(failed_source), str(later_source)
+    ]
+    assert [result.disposition for result in summary.results] == ["FAILED", "INDEXED"]
+    assert summary.failed == summary.indexed == 1
+    assert len(summary.results[0].error or "") == 500
+    assert (summary.results[0].error or "").startswith(
+        "OSError:synthetic staging mkdir failure"
+    )
+    assert injected and not injected[0].exists()
+
+    failed_digest = sha256_file(failed_source)
+    later_digest = sha256_file(later_source)
+    conn = connect_db(generation)
+    try:
+        assert conn.execute(
+            "SELECT 1 FROM source_locations WHERE path=?", (str(failed_source),)
+        ).fetchone() is None
+        assert conn.execute(
+            "SELECT 1 FROM source_locations WHERE path=?", (str(later_source),)
+        ).fetchone() is not None
+        assert conn.execute(
+            "SELECT 1 FROM source_objects WHERE source_sha256=?", (failed_digest,)
+        ).fetchone() is None
+        assert conn.execute(
+            "SELECT state FROM source_objects WHERE source_sha256=?", (later_digest,)
+        ).fetchone()[0] == "COMPLETE"
+        assert conn.execute(
+            "SELECT COUNT(*) FROM samples WHERE source_sha256=?", (failed_digest,)
+        ).fetchone()[0] == 0
+        assert conn.execute(
+            "SELECT COUNT(*) FROM samples WHERE source_sha256=?", (later_digest,)
+        ).fetchone()[0] > 0
+    finally:
+        conn.close()
+
+
 def test_empty_directory_yields_empty_summary(index_root: Path, tmp_path: Path):
     media = tmp_path / "media"
     media.mkdir(parents=True)
