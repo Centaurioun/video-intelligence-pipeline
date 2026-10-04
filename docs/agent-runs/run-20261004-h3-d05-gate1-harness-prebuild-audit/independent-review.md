@@ -18,6 +18,10 @@ The matrix says no credentials are read, but its listed guards cover provider co
 
 **Disposition:** Non-blocking before implementation planning; close before treating the sentinel as proof of zero credential reads.
 
+## Root disposition
+
+**Accepted and addressed** in follow-up candidate `842e7a2cc2e197be61a6697e35f169395f7f994a`: S01 now includes fail-fast guards and zero-attempt counters for credential-pattern environment reads, keyring/cloud credential-provider lookup, and known credential-file reads. The audit and matrix were rechecked with JSON parsing and `git diff --check`. This follow-up changed only the two audit artifacts; no harness/runtime execution occurred. The independent review above is bound to the earlier reviewed candidate; this disposition records the narrow correction made in response to it.
+
 ## Reviewed bindings
 
 - D03 terminal evidence `40f468214d2c939ab11ead5d9c9d142bd63b2cca` and implementation candidate `11723b7805b93851ae06ae04eaca7cc06a758a80`.
