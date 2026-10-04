@@ -1,0 +1,265 @@
+{
+  "schema_version": "h3-c04-restart-recovery-crash-matrix.v1",
+  "task": "H3-C04-RESTART-RECOVERY-PREBUILD-ORACLE-AUDIT",
+  "status": "C04_PREBUILD_ORACLES_READY",
+  "implementation_status": "NOT_IMPLEMENTED",
+  "core": {
+    "version": "h3-c04-core-v1.0.1",
+    "sha256": "329f8d03235b0c705a7bde4dee0d867cd58a5ac286d071dac1df886c6991bb5f",
+    "materialized_checkout_version": "h3-c04-core-v1.0.0",
+    "materialized_checkout_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+    "provenance_match": false
+  },
+  "dependency": {
+    "node_id": "H3-C03",
+    "kind": "HARD_BUILD",
+    "build_green_observed": false,
+    "required_before_c04_build": [
+      "deterministic operation plan over exact previous/current manifest pair",
+      "exact locator strings with revision, content, and digest identities",
+      "UNCHANGED/ADDED/CHANGED/REMOVED classification",
+      "ADDED/CHANGED before REMOVED ordering",
+      "same-digest move dependency gate",
+      "stable readback seam for committed SQLite effects"
+    ]
+  },
+  "locator_contract": {
+    "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "rule": "Stored locator is an occurrence observation at T_obs, not proof of current bytes; restart must not refresh existing observation fields from a mutable external path."
+  },
+  "canonical_encoding_oracle": {
+    "closed_envelope_fields": ["schema_version", "identity", "run_status", "operations"],
+    "identity_fields": ["previous_manifest_digest", "current_manifest_digest", "generation_id", "space_id", "operation_plan_digest"],
+    "operation_fields": ["operation_id", "action", "locator", "old_revision_id", "new_revision_id", "old_source_sha256", "new_source_sha256", "dependencies", "status", "attempts", "result", "error"],
+    "operation_status_enum": ["PENDING", "RUNNING", "COMPLETE", "FAILED", "DEFERRED"],
+    "run_status_enum": ["PENDING", "RUNNING", "COMPLETE", "FAILED", "DEFERRED"],
+    "encoding": "UTF-8",
+    "json_object_keys": "sorted",
+    "separators": [",", ":"],
+    "ensure_ascii": false,
+    "array_order": "frozen C03 deterministic plan order",
+    "line_ending": "one trailing LF",
+    "forbidden_nondeterminism": [
+      "wall-clock timestamps",
+      "PID or host identity",
+      "temporary filename",
+      "random UUID",
+      "attempt counter",
+      "filesystem stat captured during restart",
+      "Python repr or insertion-order dependence"
+    ],
+    "operation_id_preimage_fields": [
+      "schema/domain version",
+      "previous_manifest_digest",
+      "current_manifest_digest",
+      "generation_id",
+      "space_id",
+      "action",
+      "exact_locator_string",
+      "old_revision_id|null",
+      "new_revision_id|null",
+      "old_source_sha256|null",
+      "new_source_sha256|null"
+    ],
+    "operation_id": "lowercase SHA-256 hex of domain-separated canonical preimage bytes; domain=vip_fvs.multi_source_operation.v1",
+    "golden_fixture": {
+      "inputs": {
+        "previous_manifest_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "current_manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "generation_id": "gen-001",
+        "space_id": "space-001",
+        "action": "ADD",
+        "exact_locator_string": "/media/a.mov",
+        "old_revision_id": null,
+        "new_revision_id": "rev-new",
+        "old_source_sha256": null,
+        "new_source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "preimage_utf8_without_lf": "{\"action\":\"ADD\",\"current_manifest_digest\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"domain\":\"vip_fvs.multi_source_operation.v1\",\"generation_id\":\"gen-001\",\"locator\":\"/media/a.mov\",\"new_revision_id\":\"rev-new\",\"new_source_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"old_revision_id\":null,\"old_source_sha256\":null,\"previous_manifest_digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"space_id\":\"space-001\"}",
+      "operation_id": "82e1b47be40385e41a83639ddc0cd6af424e8d727ca9912f778d6f0f97e1a3c3",
+      "plan_canonical_utf8_without_lf": "{\"operations\":[{\"action\":\"ADD\",\"locator\":\"/media/a.mov\",\"new_revision_id\":\"rev-new\",\"new_source_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"old_revision_id\":null,\"old_source_sha256\":null}]}",
+      "operation_plan_digest": "e6959f8773e064d7939dbfa9f021c5aab93ab3046d9401b193280bd3dc87a130",
+      "journal_canonical_utf8_without_lf": "{\"identity\":{\"current_manifest_digest\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"generation_id\":\"gen-001\",\"operation_plan_digest\":\"e6959f8773e064d7939dbfa9f021c5aab93ab3046d9401b193280bd3dc87a130\",\"previous_manifest_digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"space_id\":\"space-001\"},\"operations\":[{\"action\":\"ADD\",\"attempts\":0,\"dependencies\":[],\"error\":null,\"locator\":\"/media/a.mov\",\"new_revision_id\":\"rev-new\",\"new_source_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"old_revision_id\":null,\"old_source_sha256\":null,\"operation_id\":\"82e1b47be40385e41a83639ddc0cd6af424e8d727ca9912f778d6f0f97e1a3c3\",\"result\":null,\"status\":\"PENDING\"}],\"run_status\":\"PENDING\",\"schema_version\":\"vip_fvs.multi_source_run_journal.v1\"}",
+      "journal_file_ends_with_lf": true,
+      "journal_sha256_including_lf": "ee2e149db1df4bf6257c1040368a9cd943f17519789f0674e3ce844424fa5993"
+    },
+    "atomic_publish_order": [
+      "create same-directory temporary file",
+      "write complete canonical bytes",
+      "flush userspace buffers",
+      "fsync temporary file",
+      "os.replace temporary file onto canonical journal path",
+      "fsync parent directory"
+    ]
+  },
+  "required_crash_points": [
+    "after temp-file fsync and before initial journal replace",
+    "after PENDING journal publication and immediately before action invocation",
+    "after action side effect commits and before COMPLETE journal publication",
+    "after COMPLETE journal publication",
+    "during status-update temporary write before fsync",
+    "after status-update replace and before parent-directory fsync",
+    "after FAILED or DEFERRED state publication and before retry",
+    "before replay action when SQLite tail reconciliation is configured to fail"
+  ],
+  "cases": [
+    {
+      "id": "C04-R01",
+      "name": "deterministic operation IDs and journal bytes",
+      "inject_at": "construction and publication with identical fixture inputs",
+      "persist_before": "two canonical manifests, generation/space IDs, C03 plan, schema version",
+      "expected_after_restart": "identical operation IDs, initial journal bytes, and journal digest across independent constructions; one-field identity change changes the ID or is rejected",
+      "must_refuse_or_fail_if": ["duplicate operation ID", "noncanonical ordering", "implicit null/absence ambiguity", "restart-derived path normalization"]
+    },
+    {
+      "id": "C04-R02",
+      "name": "manifest pair mismatch refusal",
+      "inject_at": "resume with previous or current manifest digest changed, swapped, or omitted",
+      "persist_before": "journal bound to ordered previous_digest/current_digest pair and plan digest",
+      "expected_after_restart": "refuse before any action; preserve journal bytes and SQLite state",
+      "must_refuse_or_fail_if": ["matching current digest alone is accepted", "manifest bytes are reloaded and silently used to retarget journal"]
+    },
+    {
+      "id": "C04-R03",
+      "name": "generation mismatch refusal",
+      "inject_at": "resume with a different generation_id and otherwise identical manifests",
+      "persist_before": "journal identity includes generation_id",
+      "expected_after_restart": "refuse before action and before journal mutation",
+      "must_refuse_or_fail_if": ["operation runs against sibling generation", "journal identity is rewritten"]
+    },
+    {
+      "id": "C04-R04",
+      "name": "semantic-space mismatch refusal",
+      "inject_at": "resume with different space_id under same generation label",
+      "persist_before": "journal and generation_state bind space_id",
+      "expected_after_restart": "refuse before action; SQLite and journal remain unchanged",
+      "must_refuse_or_fail_if": ["space inferred from present runtime and journal silently rebound", "manifest mirror overrides DB identity"]
+    },
+    {
+      "id": "C04-R05",
+      "name": "crash before action",
+      "inject_at": "after PENDING journal is durably published, immediately before action call",
+      "persist_before": "complete run identity, plan digest, ordered operation record with PENDING state",
+      "expected_after_restart": "reconcile SQLite vector tail first, then invoke the pending action exactly once; persist COMPLETE only after observing committed effect",
+      "must_refuse_or_fail_if": ["action treated complete from journal intent alone", "action runs before tail reconciliation"]
+    },
+    {
+      "id": "C04-R06",
+      "name": "crash after side effect before completion record",
+      "inject_at": "after add/change/remove commits in SQLite, before COMPLETE state reaches canonical journal",
+      "persist_before": "PENDING operation with exact action payload and manifest/generation/space/locator identities",
+      "expected_after_restart": "reconcile SQLite tail; read exact committed state; if effect exists, mark COMPLETE without repeating side effect; if absent, replay idempotently and verify effect before COMPLETE",
+      "must_refuse_or_fail_if": ["journal alone claims the effect happened", "duplicate vectors/rows are appended", "committed location observation fields are refreshed from current external stat"]
+    },
+    {
+      "id": "C04-R07",
+      "name": "completed operation is not rerun",
+      "inject_at": "restart with a valid COMPLETE operation record",
+      "persist_before": "canonical COMPLETE record and committed SQLite state",
+      "expected_after_restart": "zero action invocations for that operation; later pending operations may proceed",
+      "must_refuse_or_fail_if": ["completion status is inferred from a missing row without reconciling journal identity", "completed add refreshes source_locations observation"]
+    },
+    {
+      "id": "C04-R08",
+      "name": "corrupt journal refusal",
+      "inject_at": "invalid UTF-8, invalid JSON, duplicate keys, wrong digest, unknown field, invalid status enum, or noncanonical bytes",
+      "persist_before": "a previously valid journal fixture",
+      "expected_after_restart": "fail closed before action; preserve corrupt bytes as evidence; no best-effort repair or reconstruction over the target",
+      "must_refuse_or_fail_if": ["unknown fields ignored", "journal is rewritten from current inputs", "SQLite is modified"]
+    },
+    {
+      "id": "C04-R09",
+      "name": "partial or truncated journal refusal",
+      "inject_at": "truncate canonical journal at every byte boundary and simulate temp-file leftovers",
+      "persist_before": "full canonical journal and, separately, an un-replaced temp file",
+      "expected_after_restart": "truncated target refuses; orphan temp is ignored and never promoted; no action executes",
+      "must_refuse_or_fail_if": ["partial JSON is treated as current state", "largest/newest temp is selected by guess"]
+    },
+    {
+      "id": "C04-R10",
+      "name": "failed operation resume",
+      "inject_at": "action raises before any committed side effect and FAILED record is durably published",
+      "persist_before": "operation ID, attempt state, bounded error code/class, retry/resume state, SQLite unchanged",
+      "expected_after_restart": "failure remains explicit; only eligible failed operation can be retried under same immutable identity; siblings retain their state",
+      "must_refuse_or_fail_if": ["failure is converted to COMPLETE", "whole run is silently restarted with new IDs", "error text captures mutable path contents or secrets"]
+    },
+    {
+      "id": "C04-R11",
+      "name": "deferred operation resume and dependency gate",
+      "inject_at": "replacement add fails/deferred while dependent same-digest old-location removal remains pending",
+      "persist_before": "replacement DEFERRED/FAILED; dependency edge; old removal PENDING; any unrelated operation independent state",
+      "expected_after_restart": "dependent removal stays deferred until replacement commits/reuses; unrelated safe removals may continue; resume preserves IDs and ordering constraints",
+      "must_refuse_or_fail_if": ["last old location is removed before replacement is verified", "deferred operation is dropped", "all independent work is globally blocked"]
+    },
+    {
+      "id": "C04-R12",
+      "name": "SQLite authority before replay",
+      "inject_at": "leave a vector tail beyond SQLite committed bytes, then resume pending operation",
+      "persist_before": "SQLite committed counts, valid manifest mirror, longer physical vector file, pending journal entry",
+      "expected_after_restart": "under writer lock, truncate/fsync tail to SQLite committed bytes and repair only stale-lower manifest mirror before action; committed prefix and row count unchanged",
+      "must_refuse_or_fail_if": ["journal row count overrides SQLite", "physical length advances committed count", "short vector file, misaligned bytes, mirror-ahead, or SQLite mismatch permits action"]
+    },
+    {
+      "id": "C04-R13",
+      "name": "locator observation survives restart unchanged",
+      "inject_at": "commit add/reuse and PENDING journal state; mutate current path mtime/size metadata while preserving expected digest; crash before journal COMPLETE",
+      "persist_before": "SQLite source_locations locator/digest/last_observed_size/mtime/at captured by original committed side effect and journaled identity",
+      "expected_after_restart": "recognize committed exact locator+digest and mark journal COMPLETE without upsert; all stored observation fields remain byte/value identical",
+      "must_refuse_or_fail_if": ["_upsert_location refreshes observation from current stat", "path normalization changes lookup key", "digest mismatch is accepted as observation continuity"]
+    },
+    {
+      "id": "C04-R14",
+      "name": "locator path changed or unavailable before uncommitted add replay",
+      "inject_at": "PENDING add with no committed DB effect; external path now missing, unreadable, or has a different digest",
+      "persist_before": "frozen exact locator/revision/digest in operation record; no source_locations effect for this operation",
+      "expected_after_restart": "fail/defer use under exact expected digest; preserve prior observation rows; record failure/defer; do not rewrite locator observation from current path",
+      "must_refuse_or_fail_if": ["journal rebinds to another path with matching digest", "changed bytes are indexed", "missing path deletes old observation"]
+    },
+    {
+      "id": "C04-R15",
+      "name": "last-location removal crash and idempotent replay",
+      "inject_at": "after removal transaction commits last-location deactivation but before journal COMPLETE",
+      "persist_before": "PENDING remove operation; committed absence from source_locations; source object SUPERSEDED and samples inactive",
+      "expected_after_restart": "read SQLite and mark COMPLETE without rerunning destructive logic; vector bytes and historical sample rows remain intact",
+      "must_refuse_or_fail_if": ["location is reconstructed from current external path", "vectors or sample rows are deleted", "another alias is incorrectly deactivated"]
+    },
+    {
+      "id": "C04-R16",
+      "name": "journal write crash before replace",
+      "inject_at": "after temporary journal bytes are fsynced, before os.replace",
+      "persist_before": "old canonical journal (if any) remains intact; complete new temp file may remain",
+      "expected_after_restart": "load old canonical state; ignore orphan temp; pending operation is replayed or transition retried from old state",
+      "must_refuse_or_fail_if": ["temp file alone advances operation status", "old target is truncated"]
+    },
+    {
+      "id": "C04-R17",
+      "name": "journal write crash after replace",
+      "inject_at": "after os.replace and before directory fsync",
+      "persist_before": "new canonical file bytes fully written and file-fsynced; publication may have uncertain power-loss durability",
+      "expected_after_restart": "whichever canonical complete version survived is validated by schema/digest; no temp promotion; replay is safe from SQLite state",
+      "must_refuse_or_fail_if": ["torn target accepted", "operation duplicated without SQLite readback", "platform durability is claimed without supported fsync semantics"]
+    },
+    {
+      "id": "C04-R18",
+      "name": "tail reconciliation failure blocks replay",
+      "inject_at": "configure SQLite/vector invariant failure before replay dispatch",
+      "persist_before": "pending operation plus one of: vector shorter than committed bytes, committed rows/bytes disagreement, manifest mirror ahead of SQLite",
+      "expected_after_restart": "exact recovery refusal; zero action calls and zero journal completion transitions",
+      "must_refuse_or_fail_if": ["tail repair is guessed from journal", "any add/remove side effect runs"]
+    }
+  ],
+  "global_invariants": [
+    "journal is control state and never scientific evidence or vector authority",
+    "only canonical journal target is current; temporary files are never recovery candidates",
+    "validate journal identity and exact manifest pair before execution",
+    "acquire existing single-writer lock and reconcile SQLite-authoritative vector tail before replay effects",
+    "completed operation IDs are skipped; ambiguous uncompleted operations are resolved by SQLite readback and idempotent replay",
+    "no restart-time rewrite of locator observation from current external path",
+    "journal corrupt/truncated/mismatched state fails closed without mutating SQLite or replacing evidence"
+  ],
+  "known_prebuild_gates": [
+    "verify user-supplied C04 v1.0.1 core bytes and reconcile mismatch with locally materialized v1.0.0 core",
+    "observe H3-C03 HARD_BUILD candidate and deterministic operation plan before C04 build",
+    "resolve or explicitly disposition restart-time source_locations observation-refresh seam"
+  ]
+}
