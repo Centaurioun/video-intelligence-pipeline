@@ -1,0 +1,95 @@
+{
+  "schema": "h3-b05-model-artifact-admission-decision.v1",
+  "task": "H3-B05-T1-MODEL-ARTIFACT-ADMISSION-REQUIREMENTS",
+  "status": "MODEL_SELECTION_AUTHORITY_UNRESOLVED",
+  "phase_a_head": "2d138a1a19bd3ae68d0d7183294d6a3458143e8f",
+  "repository_base_head": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "model_authority": {
+    "family_constraint": "SigLIP-compatible local artifact",
+    "family_authority": "Phase-A approved B05 design and inventory",
+    "exact_model_identity": "UNRESOLVED",
+    "exact_frozen_revision": "UNRESOLVED",
+    "exact_checkpoint_identity": "UNRESOLVED",
+    "processor_tokenizer_revision": "UNRESOLVED",
+    "approved_weights_digest": "UNRESOLVED",
+    "approved_processor_digest": "UNRESOLVED",
+    "approved_semantic_space_id": "UNRESOLVED",
+    "classification": "Family-only constraint is verified; exact artifact identity is not frozen by current B05 authority."
+  },
+  "historical_candidate_not_authorized_for_admission": {
+    "classification": "HISTORICAL_EXPERIMENT_EVIDENCE",
+    "model_identity": "google/siglip-base-patch16-224",
+    "frozen_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+    "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+    "space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+    "image_preprocessing_digest": "NOT_OBSERVED_IN_HISTORICAL_GENERATION_RECORD",
+    "why_not_promoted": "One-source pilot values are not B05 protected-release approval and lack the complete current semantic identity and protected byte manifest."
+  },
+  "required_files": [
+    "config.json",
+    "preprocessor_config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "spiece.model",
+    "all model weight shards explicitly listed in the release manifest"
+  ],
+  "semantic_space_requirements": {
+    "text_preprocessing_contract": "padding=max_length",
+    "embedding_dim": 768,
+    "dtype": "float32",
+    "normalization": "l2",
+    "identity_fields": [
+      "model_identity",
+      "frozen_revision",
+      "weights_sha256",
+      "processor_digest",
+      "image_preprocessing_digest",
+      "text_preprocessing_contract",
+      "embedding_dim",
+      "dtype",
+      "normalization"
+    ],
+    "space_id_rule": "SHA-256(UTF-8 canonical JSON of exact SemanticSpace fields; sorted keys, compact separators, ensure_ascii=false)"
+  },
+  "local_artifact_status": "NO_SIGLIP_COMPATIBLE_ARTIFACT_OBSERVED_IN_PHASE_A_BOUNDED_ROOTS",
+  "local_artifact_path": "NOT_OBSERVED",
+  "admission_manifest": "model-admission-manifest-schema.json",
+  "weights_digest_status": "WEIGHTS_DIGEST_NOT_OBSERVED_PENDING_ADMISSION",
+  "processor_digest_status": "PROCESSOR_DIGEST_NOT_OBSERVED_PENDING_ADMISSION",
+  "space_id_status": "NOT_COMPUTABLE_WITHOUT_AUTHORIZED_EXACT_IDENTITY_AND_COMPLETE_PROTECTED_BYTES",
+  "acceptance_rule": [
+    "The repository authority must permit the exact model_identity and frozen_revision.",
+    "All required bytes must already exist locally; no file may be fetched or synthesized.",
+    "The closed expected file set must be complete and all listed file digests must verify.",
+    "Only exact bytes may be copied into a fresh protected release path.",
+    "Protected bytes must be independently reverified after copy and before publication.",
+    "SemanticSpace and space_id recomputed from protected bytes must equal the independently approved exact expected identity.",
+    "No caller cache/path/environment override may participate in resolution or load.",
+    "No network/download fallback may occur."
+  ],
+  "network_used": false,
+  "repository_sync_git_fetch_used": true,
+  "downloads_performed": false,
+  "model_load_performed": false,
+  "provider_call_performed": false,
+  "acquisition_authorization_required": true,
+  "acquisition_authorization_must_specify": [
+    "exact model family, model_identity and frozen_revision",
+    "trusted source and immutable source release identity",
+    "expected closed file set and byte verification method",
+    "independent verification and exact expected digest/space comparison procedure",
+    "bounded network endpoints/scope or offline byte-supply method",
+    "protected storage destination and publication generation",
+    "license and applicable use/redistribution restriction review",
+    "explicit no-substitution and no-fallback conditions"
+  ],
+  "problems": [
+    {
+      "id": "MODEL_SELECTION_AUTHORITY_UNRESOLVED",
+      "impact": "Exact artifact cannot be admitted until owner/repository authority names one exact model and revision."
+    }
+  ],
+  "next_action": "Obtain a separately authorized exact model/revision selection or authoritative update; then perform a bounded existing-bytes inventory and protected admission under the manifest schema."
+}

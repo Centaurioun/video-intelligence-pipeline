@@ -1,0 +1,86 @@
+{
+  "schema": "h3-b05-local-model-artifact-inventory.v1",
+  "task": "H3-B05-T1-MODEL-ARTIFACT-ADMISSION-REQUIREMENTS",
+  "phase_a_head": "2d138a1a19bd3ae68d0d7183294d6a3458143e8f",
+  "phase_a_inventory_commit": "32fc29365d77d4d526f21f301f7818c8c6fe91bb",
+  "observed_at_local": "2026-10-04",
+  "search_scope": {
+    "authorized_roots": [
+      {
+        "path": "/Users/yusuf/.cache/huggingface/hub",
+        "method": "enumerate immediate models--* entries; inspect only small snapshots/*/config.json metadata",
+        "max_config_bytes": 1048576
+      },
+      {
+        "path": "/Users/yusuf/.lmstudio/models",
+        "method": "name-only search to maxdepth 5; .gguf names inventoried but file contents not read",
+        "max_depth": 5
+      },
+      {
+        "path": "/Users/yusuf/Repos/video-intelligence-pipeline",
+        "method": "SigLIP name match only",
+        "max_depth": 5
+      }
+    ],
+    "outside_authorized_roots": "NOT_OBSERVED",
+    "home_recursive_scan": false,
+    "arbitrary_user_documents_scanned": false
+  },
+  "fresh_bounded_observations": {
+    "huggingface_root": {
+      "path": "/Users/yusuf/.cache/huggingface/hub",
+      "directory_observed": true,
+      "top_level_entry_count": 17,
+      "small_snapshot_config_count": 6,
+      "siglip_config_match_count": 0,
+      "config_metadata_fields_only": ["model_type", "architectures", "vision_config_present", "text_config_present", "byte_size"]
+    },
+    "lmstudio_root": {
+      "path": "/Users/yusuf/.lmstudio/models",
+      "directory_observed": true,
+      "siglip_named_candidate_count": 0,
+      "gguf_paths_observed": [
+        "/Users/yusuf/.lmstudio/models/Qwen/Qwen3-Embedding-0.6B-GGUF/Qwen3-Embedding-0.6B-Q8_0.gguf",
+        "/Users/yusuf/.lmstudio/models/unsloth/Muse-Glimmer-30B-GGUF/Muse-Glimmer-30B-UD-Q4_K_XL.gguf",
+        "/Users/yusuf/.lmstudio/models/unsloth/Muse-Glimmer-30B-GGUF/mmproj-kquant.gguf"
+      ],
+      "candidate_decision": "NONMATCHING_FAMILY; NOT A SUBSTITUTE"
+    },
+    "repository_root": {
+      "path": "/Users/yusuf/Repos/video-intelligence-pipeline",
+      "name_matches": [
+        "docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/A-siglip.md",
+        "src/gate0/adapters/siglip_local.py",
+        ".git/worktrees/A-siglip"
+      ],
+      "candidate_decision": "SOURCE_OR_GIT_METADATA_ONLY; NO COMPLETE MODEL RELEASE"
+    }
+  },
+  "candidate_artifacts": [],
+  "artifact_inventory": {
+    "path": "NOT_OBSERVED",
+    "required_files": "NOT_OBSERVED",
+    "weight_shards": "NOT_OBSERVED",
+    "tokenizer_files": "NOT_OBSERVED",
+    "processor_files": "NOT_OBSERVED",
+    "config": "NOT_OBSERVED_FOR_CANDIDATE",
+    "revision_metadata": "NOT_OBSERVED_FOR_CANDIDATE",
+    "owner_mode": "NOT_OBSERVED_FOR_CANDIDATE",
+    "total_size_bytes": "NOT_OBSERVED",
+    "weights_digest": "WEIGHTS_DIGEST_NOT_OBSERVED_PENDING_ADMISSION",
+    "processor_digest": "PROCESSOR_DIGEST_NOT_OBSERVED_PENDING_ADMISSION",
+    "image_preprocessing_digest": "NOT_OBSERVED",
+    "space_id": "NOT_OBSERVED"
+  },
+  "prohibitions_observed": {
+    "weights_opened": false,
+    "model_loaded": false,
+    "model_hashed": false,
+    "provider_called": false,
+    "model_downloaded": false,
+    "artifact_network_used": false,
+    "installation_performed": false,
+    "multi_gigabyte_hash_performed": false
+  },
+  "scope_conclusion": "No suitable SigLIP-compatible model artifact was observed in the Phase-A-authorized roots. This is not a host-wide absence claim. Exact approved model identity/revision remains unresolved; therefore APPROVED_MODEL_ARTIFACT_NOT_PRESENT is not asserted."
+}

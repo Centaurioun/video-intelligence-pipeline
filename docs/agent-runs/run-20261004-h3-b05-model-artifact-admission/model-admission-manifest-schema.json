@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.invalid/schemas/protected-model-release-manifest-v1.json",
+  "title": "Protected local model release manifest",
+  "description": "Closed, deterministic manifest for admitting already-present model bytes into an immutable protected release. This schema does not select or authorize a model. Cross-field path-set and digest rules in x-admission-rules are mandatory verifier requirements.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "model_identity",
+    "frozen_revision",
+    "model_family",
+    "weight_shards",
+    "weights_sha256",
+    "processor_tokenizer_assets",
+    "processor_digest",
+    "image_preprocessing_digest",
+    "text_preprocessing_contract",
+    "embedding_dim",
+    "dtype",
+    "normalization",
+    "space_id",
+    "artifact_source_provenance",
+    "source_path_identity",
+    "protected_release_path",
+    "publication_generation",
+    "network_policy"
+  ],
+  "properties": {
+    "schema_version": {"const": "protected-model-release-manifest.v1"},
+    "model_identity": {"type": "string", "minLength": 1, "maxLength": 512},
+    "frozen_revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "model_family": {"const": "SigLIP"},
+    "weight_shards": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/file_record"},
+      "description": "Every checkpoint/weight file, in strict ascending UTF-8 bytewise relative-path order. No glob, wildcard, alias, or unlisted weight file is permitted."
+    },
+    "weights_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Aggregate digest computed exactly by x-admission-rules.weights_sha256_rule."
+    },
+    "processor_tokenizer_assets": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {"$ref": "#/$defs/processor_asset_record"},
+      "description": "Exactly one record for each required path in x-admission-rules.required_processor_assets, ordered by relative_path."
+    },
+    "processor_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "image_preprocessing_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text_preprocessing_contract": {"const": "padding=max_length"},
+    "embedding_dim": {"const": 768},
+    "dtype": {"const": "float32"},
+    "normalization": {"const": "l2"},
+    "space_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Existing SemanticSpace algorithm applied to exactly the nine semantic identity fields and values."
+    },
+    "artifact_source_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_kind", "provenance_ref", "approved_by", "approved_at_utc", "source_revision"],
+      "properties": {
+        "source_kind": {"const": "already_present_local_bytes"},
+        "provenance_ref": {"type": "string", "minLength": 1},
+        "approved_by": {"type": "string", "minLength": 1},
+        "approved_at_utc": {"type": "string", "format": "date-time"},
+        "source_revision": {"type": "string", "minLength": 1}
+      }
+    },
+    "source_path_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonical_absolute_path", "device_id", "inode", "owner_uid", "owner_gid", "mode_octal", "symlink_free"],
+      "properties": {
+        "canonical_absolute_path": {"type": "string", "pattern": "^/"},
+        "device_id": {"type": "integer", "minimum": 0},
+        "inode": {"type": "integer", "minimum": 0},
+        "owner_uid": {"type": "integer", "minimum": 0},
+        "owner_gid": {"type": "integer", "minimum": 0},
+        "mode_octal": {"type": "string", "pattern": "^0[0-7]{3,4}$"},
+        "symlink_free": {"const": true}
+      }
+    },
+    "protected_release_path": {"type": "string", "pattern": "^/"},
+    "publication_generation": {"type": "integer", "minimum": 1},
+    "network_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["offline_required", "downloads_allowed", "network_fallback_allowed", "caller_cache_or_path_override_allowed"],
+      "properties": {
+        "offline_required": {"const": true},
+        "downloads_allowed": {"const": false},
+        "network_fallback_allowed": {"const": false},
+        "caller_cache_or_path_override_allowed": {"const": false}
+      }
+    }
+  },
+  "$defs": {
+    "file_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relative_path", "byte_size", "sha256"],
+      "properties": {
+        "relative_path": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)(?!.*//)[^\\u0000]+$"},
+        "byte_size": {"type": "integer", "minimum": 0},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "processor_asset_record": {
+      "allOf": [
+        {"$ref": "#/$defs/file_record"},
+        {
+          "properties": {
+            "relative_path": {
+              "enum": ["config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model"]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "x-admission-rules": {
+    "closed_manifest": {
+      "canonical_json": "UTF-8 JSON with recursively sorted object keys, no insignificant whitespace, ensure_ascii=false; arrays preserve the explicitly required order.",
+      "path_rules": "All relative paths are normalized POSIX paths beneath the source root; reject absolute paths, dot/dot-dot components, backslashes, duplicate paths, case-fold collisions, symlinks, hard-link aliases, special files, and paths not explicitly listed. The published regular-file path set must equal the manifest path set exactly.",
+      "file_roles": "Each listed path belongs to exactly one of weight_shards or processor_tokenizer_assets; if runtime metadata affects this semantic space, it must be added by a new schema version before admission, not silently omitted."
+    },
+    "required_processor_assets": [
+      "config.json",
+      "preprocessor_config.json",
+      "tokenizer.json",
+      "tokenizer_config.json",
+      "special_tokens_map.json",
+      "spiece.model"
+    ],
+    "weights_sha256_rule": "SHA-256 of UTF-8 canonical JSON for weight_shards sorted by relative_path, where each element is exactly {relative_path, byte_size, sha256}. This aggregate binds the closed shard path set, sizes, and individual full-file SHA-256 digests.",
+    "processor_digest_rule": "SHA-256 over each required processor asset in lexical relative_path order: UTF-8 path bytes, NUL byte, ASCII lowercase per-file SHA-256 hex, LF byte. This matches experiments/persistent_local_index/model_space.py:digest_processor_assets.",
+    "image_preprocessing_digest_rule": "SHA-256 of the exact bytes of processor_tokenizer_assets entry preprocessor_config.json; this matches digest_image_preprocessing_assets.",
+    "space_id_rule": "SHA-256 of UTF-8 canonical JSON for exactly {model_identity, frozen_revision, weights_sha256, processor_digest, image_preprocessing_digest, text_preprocessing_contract, embedding_dim, dtype, normalization}; matches semantic_space_id(SemanticSpace) in model_space.py.",
+    "verification_order": [
+      "validate manifest schema and authority binding before touching artifact bytes",
+      "verify exact source path identity and complete closed relative path set",
+      "independently hash each complete source file and compare each byte_size and sha256",
+      "copy exact listed bytes into a fresh protected staging release without executing code",
+      "verify exact protected path set and independently rehash every protected file",
+      "recompute weights_sha256, processor_digest, image_preprocessing_digest, and space_id only from protected bytes",
+      "require the protected SemanticSpace and space_id to equal the independently approved expected values",
+      "atomically publish under protected_release_path and publication_generation, then reverify the published bytes",
+      "keep all network/download/cache fallback disabled throughout"
+    ],
+    "identity_compatibility_note": "The aggregate multi-shard weights_sha256 rule is a proposed release-manifest rule. Existing repository code stores weights_sha256 but does not define a multi-shard aggregation algorithm; this schema version makes that rule explicit for future admission and does not reinterpret historical digests."
+  }
+}
