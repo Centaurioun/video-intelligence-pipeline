@@ -144,12 +144,12 @@ def two_generation_history(tmp_path: Path):
     checkpoint2_ref, _ = put_json(controller, "checkpoints/000002.json", checkpoint2, identity="synthetic-controller")
     checkpoints = [{"checkpoint": checkpoint0, "ref": checkpoint0_ref}, {"checkpoint": checkpoint1, "ref": checkpoint1_ref}, {"checkpoint": checkpoint2, "ref": checkpoint2_ref}]
     records = [record1, record2]
-    _HISTORY_CONTEXT[id(records)] = ({"synthetic-repository": repo, "synthetic-controller": controller}, repo)
+    _HISTORY_CONTEXT[id(records)] = ({"synthetic-repository": repo, "synthetic-controller": controller}, repo, checkpoints[-1]["ref"])
     return records, checkpoints
 
 
 def history_context(records):
-    return {"repositories": _HISTORY_CONTEXT[id(records)][0], "candidate_repository": _HISTORY_CONTEXT[id(records)][1]}
+    return {"repositories": _HISTORY_CONTEXT[id(records)][0], "candidate_repository": _HISTORY_CONTEXT[id(records)][1], "pinned_checkpoint_ref": _HISTORY_CONTEXT[id(records)][2]}
 
 
 def fully_resolvable_genesis(repo: Path):
@@ -341,7 +341,7 @@ def test_immutable_git_blob_ref_resolves_exact_bytes_and_digest(synthetic_repo: 
 def test_full_validator_checks_canonical_handoff_and_explicit_empty_snapshots(synthetic_repo: Path):
     core = _core()
     doc, record, checkpoints, repositories = fully_resolvable_genesis(synthetic_repo)
-    core.validate_handoff(doc, record["bytes"], repositories, history=[record], checkpoint_chain=checkpoints, candidate_repository=synthetic_repo)
+    core.validate_handoff(doc, record["bytes"], repositories, history=[record], checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"], candidate_repository=synthetic_repo)
     assert doc["problems"] == [] and doc["deltas"] == []
     assert doc["contract_snapshot_refs"]["produced"]["contracts"] == []
 
@@ -351,7 +351,7 @@ def test_full_validator_rejects_evidence_and_snapshot_substitution(synthetic_rep
     doc, record, checkpoints, repositories = fully_resolvable_genesis(synthetic_repo)
     bad_bytes = record["bytes"] + b"\n"
     with pytest.raises(ValueError):
-        core.validate_handoff(doc, bad_bytes, repositories, history=[record], checkpoint_chain=checkpoints, candidate_repository=synthetic_repo)
+        core.validate_handoff(doc, bad_bytes, repositories, history=[record], checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"], candidate_repository=synthetic_repo)
     for field in ("stale_base", "feature_review", "problem_delta_inventory_ref"):
         changed = copy.deepcopy(doc)
         if field == "stale_base":
@@ -362,18 +362,18 @@ def test_full_validator_rejects_evidence_and_snapshot_substitution(synthetic_rep
             changed[field]["sha256"] = "8" * 64
         raw = core.canonical_json_bytes(changed)
         with pytest.raises(ValueError):
-            core.validate_handoff(changed, raw, repositories, history=[{**record, "handoff": changed, "bytes": raw}], checkpoint_chain=checkpoints, candidate_repository=synthetic_repo)
+            core.validate_handoff(changed, raw, repositories, history=[{**record, "handoff": changed, "bytes": raw}], checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"], candidate_repository=synthetic_repo)
     changed = copy.deepcopy(doc)
     changed["contract_snapshot_refs"]["produced"]["snapshot_ref"]["sha256"] = "a" * 64
     raw = core.canonical_json_bytes(changed)
     with pytest.raises(ValueError):
-        core.validate_handoff(changed, raw, repositories, history=[{**record, "handoff": changed, "bytes": raw}], checkpoint_chain=checkpoints, candidate_repository=synthetic_repo)
+        core.validate_handoff(changed, raw, repositories, history=[{**record, "handoff": changed, "bytes": raw}], checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"], candidate_repository=synthetic_repo)
     changed = copy.deepcopy(doc)
     changed["stale_base"]["compared_integration_head_sha"] = "4" * 40
     changed["stale_base"]["status"] = "STALE"
     raw = core.canonical_json_bytes(changed)
     with pytest.raises(ValueError):
-        core.validate_handoff(changed, raw, repositories, history=[{**record, "handoff": changed, "bytes": raw}], checkpoint_chain=checkpoints, candidate_repository=synthetic_repo)
+        core.validate_handoff(changed, raw, repositories, history=[{**record, "handoff": changed, "bytes": raw}], checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"], candidate_repository=synthetic_repo)
 
 
 def test_full_problem_delta_inventory_binds_exact_bytes_scope_and_explicit_empty_state(synthetic_repo: Path):
@@ -394,7 +394,7 @@ def test_full_problem_delta_inventory_binds_exact_bytes_scope_and_explicit_empty
     checkpoint_ref, _ = put_json(synthetic_repo, "evidence/checkpoint-accepted-full-inventory.json", checkpoint)
     record = {"handoff": doc, "bytes": raw, "ledger_head_sha": ledger_head, "handoff_ref": handoff_ref}
     checkpoints = [checkpoints[0], {"checkpoint": checkpoint, "ref": checkpoint_ref}]
-    core.validate_handoff(doc, raw, repositories, history=[record], checkpoint_chain=checkpoints, candidate_repository=synthetic_repo)
+    core.validate_handoff(doc, raw, repositories, history=[record], checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"], candidate_repository=synthetic_repo)
 
     substituted = copy.deepcopy(doc)
     alternate_problem = {**problem, "detail": "changed exact bytes, stable ID reused"}
@@ -402,7 +402,7 @@ def test_full_problem_delta_inventory_binds_exact_bytes_scope_and_explicit_empty
     substituted["problems"][0]["ref"] = alternate_ref
     subraw = core.canonical_json_bytes(substituted)
     with pytest.raises(ValueError):
-        core.validate_handoff(substituted, subraw, repositories, history=[{**record, "handoff": substituted, "bytes": subraw}], checkpoint_chain=checkpoints, candidate_repository=synthetic_repo)
+        core.validate_handoff(substituted, subraw, repositories, history=[{**record, "handoff": substituted, "bytes": subraw}], checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"], candidate_repository=synthetic_repo)
 
     substituted_delta = copy.deepcopy(doc)
     alternate_delta = {**delta, "detail": "changed exact bytes, stable ID reused"}
@@ -410,7 +410,7 @@ def test_full_problem_delta_inventory_binds_exact_bytes_scope_and_explicit_empty
     substituted_delta["deltas"][0]["ref"] = alternate_delta_ref
     subraw = core.canonical_json_bytes(substituted_delta)
     with pytest.raises(ValueError):
-        core.validate_handoff(substituted_delta, subraw, repositories, history=[{**record, "handoff": substituted_delta, "bytes": subraw}], checkpoint_chain=checkpoints, candidate_repository=synthetic_repo)
+        core.validate_handoff(substituted_delta, subraw, repositories, history=[{**record, "handoff": substituted_delta, "bytes": subraw}], checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"], candidate_repository=synthetic_repo)
 
     wrong_scope = copy.deepcopy(doc)
     wrong_delta = {**delta, "task_id": "H3-B05"}
@@ -420,7 +420,7 @@ def test_full_problem_delta_inventory_binds_exact_bytes_scope_and_explicit_empty
     wrong_scope["problem_delta_inventory_ref"] = wrong_inv
     wrong_raw = core.canonical_json_bytes(wrong_scope)
     with pytest.raises(ValueError):
-        core.validate_handoff(wrong_scope, wrong_raw, repositories, history=[{**record, "handoff": wrong_scope, "bytes": wrong_raw}], checkpoint_chain=checkpoints, candidate_repository=synthetic_repo)
+        core.validate_handoff(wrong_scope, wrong_raw, repositories, history=[{**record, "handoff": wrong_scope, "bytes": wrong_raw}], checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"], candidate_repository=synthetic_repo)
 def test_candidate_sha_tree_and_changed_paths_reject_all_substitutions(synthetic_repo: Path):
     core = _core()
     candidate, base = git(synthetic_repo, "rev-list", "--parents", "-n", "1", "HEAD").split()
@@ -621,18 +621,17 @@ def test_competing_closures_cannot_claim_same_next_ordinal_but_exact_retry_is_id
     assert core.validate_competing_closures([record], [first, copy.deepcopy(first)]) == "IDEMPOTENT_RETRY"
 
 
-def test_changed_same_sha_closure_requires_next_ordinal_after_accepted_history(tmp_path: Path):
+def test_changed_same_sha_closure_is_not_collapsed_as_an_idempotent_retry(tmp_path: Path):
     core = _core()
     records, checkpoints = two_generation_history(tmp_path)
-    first = records[0]["handoff"]
     record = records[0]
     accepted = checkpoints[1]["checkpoint"]
     changed = copy.deepcopy(records[1]["handoff"])
     changed["disposition_ref"] = evidence_ref("new-disposition")
-    assert core.validate_next_generation([record], changed, accepted, checkpoints[:2], proposal_bytes=core.canonical_json_bytes(changed), **history_context(records)) == changed["generation_id"]
-    changed["generation_ordinal"] = 1
+    context = history_context(records)
+    context["pinned_checkpoint_ref"] = checkpoints[1]["ref"]
     with pytest.raises(ValueError):
-        core.validate_next_generation([record], changed, accepted, checkpoints[:2], proposal_bytes=core.canonical_json_bytes(changed), **history_context(records))
+        core.validate_next_generation([record], changed, accepted, checkpoints[:2], proposal_bytes=core.canonical_json_bytes(changed), **context)
 
 
 @pytest.mark.parametrize("history", [[], [valid_handoff(), valid_handoff()]])
@@ -652,9 +651,67 @@ def test_explicit_empty_history_checkpoint_is_a_valid_genesis_state(tmp_path: Pa
     git(repo, "config", "user.email", "controller@example.invalid")
     empty = core.empty_checkpoint("H3-A07")
     ref, _ = put_json(repo, "checkpoints/empty.json", empty, identity="synthetic-controller")
-    core.validate_history("H3-A07", [], accepted_checkpoint=empty, checkpoint_chain=[{"checkpoint": empty, "ref": ref}], repositories={"synthetic-controller": repo}, candidate_repository=repo)
+    core.validate_history("H3-A07", [], accepted_checkpoint=empty, checkpoint_chain=[{"checkpoint": empty, "ref": ref}], pinned_checkpoint_ref=ref, repositories={"synthetic-controller": repo}, candidate_repository=repo)
 
 
 def test_schema_gate_uses_real_draft_2020_12_validator():
     Draft202012Validator.check_schema(HANDOFF_SCHEMA)
     assert list(Draft202012Validator(HANDOFF_SCHEMA).iter_errors(valid_handoff())) == []
+
+
+def test_accepted_checkpoint_pin_rejects_rollback_to_new_empty_genesis(tmp_path: Path):
+    core = _core()
+    records, checkpoints = two_generation_history(tmp_path)
+    repositories, candidate_repo = history_context(records)["repositories"], history_context(records)["candidate_repository"]
+    empty = core.empty_checkpoint("H3-A07")
+    controller = repositories["synthetic-controller"]
+    empty_ref, _ = put_json(controller, "checkpoints/rollback-empty.json", empty, identity="synthetic-controller")
+    with pytest.raises(ValueError):
+        core.validate_history(
+            "H3-A07", [], accepted_checkpoint=empty,
+            checkpoint_chain=[{"checkpoint": empty, "ref": empty_ref}],
+            repositories=repositories, candidate_repository=candidate_repo,
+            pinned_checkpoint_ref=checkpoints[-1]["ref"],
+        )
+
+
+def test_same_closure_with_altered_generation_is_not_an_idempotent_retry(tmp_path: Path):
+    core = _core()
+    records, _ = two_generation_history(tmp_path)
+    changed_generation = copy.deepcopy(records[-1]["handoff"])
+    changed_generation["generation_id"] = "g01-root-generation/H3-A07/00000003"
+    changed_generation["generation_ordinal"] = 3
+    changed_generation["feature_review"]["generation_id"] = changed_generation["generation_id"]
+    with pytest.raises(ValueError):
+        core.validate_competing_closures(records, [changed_generation, copy.deepcopy(changed_generation)])
+
+
+def test_changed_next_generation_verifies_candidate_and_immutable_evidence(tmp_path: Path):
+    core = _core()
+    records, checkpoints = two_generation_history(tmp_path)
+    proposal = copy.deepcopy(records[-1]["handoff"])
+    proposal["generation_id"] = "g01-root-generation/H3-A07/00000003"
+    proposal["generation_ordinal"] = 3
+    proposal["candidate_sha"] = "0" * 40
+    proposal["feature_review"]["generation_id"] = proposal["generation_id"]
+    proposal["feature_review"]["candidate_sha"] = proposal["candidate_sha"]
+    proposal["history"]["prior_generation_id"] = records[-1]["handoff"]["generation_id"]
+    proposal["history"]["prior_handoff_ref"] = records[-1]["handoff_ref"]
+    proposal["supersedes"] = records[-1]["handoff_ref"]
+    proposal["prior_ledger_head_sha"] = records[-1]["ledger_head_sha"]
+    proposal["prior_publication_checkpoint_ref"] = checkpoints[-1]["ref"]
+    with pytest.raises(ValueError):
+        core.validate_next_generation(
+            records, proposal, checkpoints[-1]["checkpoint"], checkpoints,
+            proposal_bytes=core.canonical_json_bytes(proposal), **history_context(records),
+        )
+
+
+def test_exact_accepted_generation_retry_is_idempotent(synthetic_repo: Path):
+    core = _core()
+    proposal, record, checkpoints, repositories = fully_resolvable_genesis(synthetic_repo)
+    assert core.validate_next_generation(
+        [record], proposal, checkpoints[-1]["checkpoint"], checkpoints,
+        proposal_bytes=record["bytes"], pinned_checkpoint_ref=checkpoints[-1]["ref"],
+        repositories=repositories, candidate_repository=synthetic_repo,
+    ) == "IDEMPOTENT_RETRY"

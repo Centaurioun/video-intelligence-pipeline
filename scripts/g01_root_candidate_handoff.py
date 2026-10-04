@@ -420,6 +420,7 @@ def validate_handoff(
     *,
     history: Sequence[Mapping[str, Any]],
     checkpoint_chain: Sequence[Mapping[str, Any]],
+    pinned_checkpoint_ref: Mapping[str, Any],
     candidate_repository: str | Path,
 ) -> None:
     """Validate canonical handoff bytes, frozen schema, evidence, and full history."""
@@ -437,7 +438,7 @@ def validate_handoff(
             raise HandoffValidationError("referenced source bytes failed digest verification")
     _validate_embedded_evidence(document, repositories)
     accepted = checkpoint_chain[-1].get("checkpoint") if checkpoint_chain else None
-    validate_history(document["task_id"], history, accepted_checkpoint=accepted, checkpoint_chain=checkpoint_chain, repositories=repositories, candidate_repository=candidate_repository)
+    validate_history(document["task_id"], history, accepted_checkpoint=accepted, checkpoint_chain=checkpoint_chain, pinned_checkpoint_ref=pinned_checkpoint_ref, repositories=repositories, candidate_repository=candidate_repository)
 
 
 def empty_checkpoint(task_id: str) -> dict[str, Any]:
@@ -477,15 +478,17 @@ def validate_history(
     *,
     accepted_checkpoint: Mapping[str, Any] | None,
     checkpoint_chain: Sequence[Mapping[str, Any]] | None = None,
+    pinned_checkpoint_ref: Mapping[str, Any] | None = None,
     repositories: Mapping[str, str | Path] | None = None,
     candidate_repository: str | Path | None = None,
 ) -> None:
     """Validate the complete one-based history and independent accepted checkpoint.
 
-    Each record is {handoff, bytes, ledger_head_sha, handoff_ref?}. A checkpoint
-    chain is [empty-checkpoint, checkpoint-after-generation-1, ...]. When refs
-    are supplied, each later handoff's prior_checkpoint ref must name the exact
-    preceding checkpoint entry.
+    Each record is {handoff, bytes, ledger_head_sha, handoff_ref}. A checkpoint
+    chain is [empty-checkpoint, checkpoint-after-generation-1, ...]. The caller
+    must obtain pinned_checkpoint_ref from trusted controller state independently
+    of this proposed chain; the chain tail must match it. Each handoff's prior
+    checkpoint ref must name the exact preceding entry.
     """
     if task_id not in ROOT_TASK_IDS:
         raise HandoffValidationError("history root is outside the frozen G01 set")
@@ -494,6 +497,10 @@ def validate_history(
         raise HandoffValidationError("history validation requires immutable evidence repositories and candidate repository")
     if not chain:
         raise HandoffValidationError("complete immutable controller checkpoint chain is required")
+    if not isinstance(pinned_checkpoint_ref, Mapping):
+        raise HandoffValidationError("an external immutable accepted-checkpoint pin is required")
+    if chain[-1].get("ref") != pinned_checkpoint_ref:
+        raise HandoffValidationError("checkpoint chain tail does not match the externally pinned accepted checkpoint")
     if not records:
         if accepted_checkpoint is None or len(chain) != 1:
             raise HandoffValidationError("empty history requires its exact pinned genesis checkpoint")
@@ -640,9 +647,15 @@ def validate_competing_closures(history: Sequence[Mapping[str, Any]], proposals:
     else:
         task = proposals[0]["task_id"]
         next_ordinal = 1
+    for proposal in proposals:
+        _schema_validate(proposal)
+        validate_handoff_semantics(proposal)
     exact = [idempotency_tuple(item) for item in proposals]
     if len(set(exact)) == 1:
         if history and exact[0] == idempotency_tuple(history[-1]["handoff"]):
+            accepted = history[-1]["handoff"]
+            if any((item["generation_id"], item["generation_ordinal"]) != (accepted["generation_id"], accepted["generation_ordinal"]) for item in proposals):
+                raise HandoffValidationError("an idempotent retry must preserve the accepted generation identity")
             return "IDEMPOTENT_RETRY"
         if not history:
             return "SAME_PROPOSED_CLOSURE"
@@ -655,21 +668,21 @@ def validate_competing_closures(history: Sequence[Mapping[str, Any]], proposals:
     return "SAME_PROPOSED_CLOSURE"
 
 
-def validate_next_generation(history: Sequence[Mapping[str, Any]], proposal: Mapping[str, Any], accepted_checkpoint: Mapping[str, Any], checkpoint_chain: Sequence[Mapping[str, Any]], *, proposal_bytes: bytes | None = None, repositories: Mapping[str, str | Path] | None = None, candidate_repository: str | Path | None = None) -> str:
-    """Return IDempotent for an exact accepted retry; otherwise require next ordinal."""
+def validate_next_generation(history: Sequence[Mapping[str, Any]], proposal: Mapping[str, Any], accepted_checkpoint: Mapping[str, Any], checkpoint_chain: Sequence[Mapping[str, Any]], *, proposal_bytes: bytes | None = None, pinned_checkpoint_ref: Mapping[str, Any] | None = None, repositories: Mapping[str, str | Path] | None = None, candidate_repository: str | Path | None = None) -> str:
+    """Fully validate proposal evidence against accepted state before disposition."""
     _schema_validate(proposal)
     validate_handoff_semantics(proposal)
-    if proposal_bytes is not None and parse_canonical_json(proposal_bytes) != proposal:
-        raise HandoffValidationError("proposed bytes are noncanonical or differ from the proposed handoff")
-    validate_history(proposal["task_id"], history, accepted_checkpoint=accepted_checkpoint, checkpoint_chain=checkpoint_chain, repositories=repositories, candidate_repository=candidate_repository)
+    if proposal_bytes is None:
+        raise HandoffValidationError("canonical source bytes are required for a proposed handoff")
+    if repositories is None or candidate_repository is None or pinned_checkpoint_ref is None:
+        raise HandoffValidationError("proposal validation requires immutable repositories and the external checkpoint pin")
+    validate_handoff(proposal, proposal_bytes, repositories, history=history, checkpoint_chain=checkpoint_chain, pinned_checkpoint_ref=pinned_checkpoint_ref, candidate_repository=candidate_repository)
     if history and idempotency_tuple(history[-1]["handoff"]) == idempotency_tuple(proposal):
+        accepted = history[-1]["handoff"]
+        if (proposal["generation_id"], proposal["generation_ordinal"]) != (accepted["generation_id"], accepted["generation_ordinal"]):
+            raise HandoffValidationError("an idempotent retry must preserve the accepted generation identity")
         if proposal_bytes is None or proposal_bytes != _record_parts(history[-1])[1]:
             raise HandoffValidationError("idempotent retry bytes must exactly match the accepted closure")
-        if repositories is None or candidate_repository is None:
-            raise HandoffValidationError("idempotent retry requires immutable source verification")
-        verify_candidate_identity(proposal, candidate_repository)
-        for ref in _all_refs(proposal):
-            resolve_evidence_ref(ref, repositories)
         return "IDEMPOTENT_RETRY"
     expected = len(history) + 1
     task, ordinal = validate_generation_identity(proposal)
