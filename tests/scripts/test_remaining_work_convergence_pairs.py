@@ -283,7 +283,7 @@ def _synthetic_repo(path: Path) -> str:
     return _git(path, "rev-parse", "HEAD").stdout.strip()
 
 
-def test_clean_synthetic_git_merge_does_not_override_recorded_contract_overlap(tmp_path):
+def test_clean_merge_does_not_make_recorded_contract_overlap_no_overlap(tmp_path):
     repo = tmp_path / "clean-merge"
     repo.mkdir()
     base = _synthetic_repo(repo)
@@ -306,10 +306,11 @@ def test_clean_synthetic_git_merge_does_not_override_recorded_contract_overlap(t
     document["candidates"][1]["consumed_contracts"][0]["fingerprint"] = "f" * 40
     row["shared_contract_overlap"] = [{"contract_id": "contract-shared", "fingerprint": "d" * 40}]
 
+    # The clean merge-tree result cannot clear the independently recorded overlap.
     assert_code(lambda: validate_pairs(document), "NO_OVERLAP_CONTRADICTED")
 
 
-def test_synthetic_text_conflict_does_not_become_semantic_conflict_automatically(tmp_path):
+def test_pair_validation_preserves_explicit_semantic_status_when_git_conflicts(tmp_path):
     repo = tmp_path / "text-conflict"
     repo.mkdir()
     base = _synthetic_repo(repo)
@@ -330,6 +331,7 @@ def test_synthetic_text_conflict_does_not_become_semantic_conflict_automatically
     document["adjudications"][0]["disposition"] = "REPAIR_BLOCKED"
 
     assert validate_pairs(document) is None
+    assert row["semantic_contract_conflict_status"]["status"] == "NOT_OBSERVED"
 
 
 def test_mutable_path_only_evidence_is_refused():
