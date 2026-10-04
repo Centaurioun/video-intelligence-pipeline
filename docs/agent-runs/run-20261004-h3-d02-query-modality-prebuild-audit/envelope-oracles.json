@@ -1,0 +1,468 @@
+{
+  "schema_version": "vip-fvs.query-modality-prebuild-oracles.v1",
+  "task": "H3-D02-QUERY-MODALITY-PREBUILD-AUDIT",
+  "status": "D02_PREBUILD_ORACLES_READY",
+  "core": {
+    "requested_version": "h3-d02-core-v1.0.0",
+    "requested_sha256": "668572e3047f02121ac272251f66e07301ed6e0132d6bffbae0a94ee31e6fd8f",
+    "current_atlas_version": "h3-d02-core-v1.0.1",
+    "current_atlas_sha256": "cc4a963c8c57eb88429be78eaa4b418fd8747682feebde305d62e6e4d3b3baf0",
+    "current_atlas_state": "PLANNED",
+    "audit_base_sha": "9095573c3090700859a8c7f445b545f2daa9a358"
+  },
+  "envelope": {
+    "object_policy": "closed",
+    "additional_properties": false,
+    "common_required_fields": [
+      "schema_version",
+      "modality"
+    ],
+    "common_fields": {
+      "schema_version": "vip-fvs.query-envelope.v1",
+      "modality_enum": [
+        "TEXT",
+        "IMAGE_REFERENCE",
+        "VIDEO_REFERENCE"
+      ]
+    },
+    "variants": {
+      "TEXT": {
+        "required_fields": [
+          "schema_version",
+          "modality",
+          "text"
+        ],
+        "allowed_fields": [
+          "schema_version",
+          "modality",
+          "text"
+        ],
+        "text": {
+          "type": "string",
+          "unicode_normalization": "NFC",
+          "empty_after_validation": "reject",
+          "legacy_adapter_input": "pass the accepted envelope text as the existing query string; do not coerce a reference to text"
+        }
+      },
+      "IMAGE_REFERENCE": {
+        "required_fields": [
+          "schema_version",
+          "modality",
+          "reference_id",
+          "provenance"
+        ],
+        "allowed_fields": [
+          "schema_version",
+          "modality",
+          "reference_id",
+          "provenance"
+        ],
+        "reference_id": "opaque immutable registry ID; path and content digest are not valid substitutes",
+        "provenance": {
+          "object_policy": "closed",
+          "required_fields": [
+            "source_revision_id",
+            "artifact_id",
+            "artifact_sha256",
+            "artifact_byte_count",
+            "provenance_ref"
+          ],
+          "allowed_fields": [
+            "source_revision_id",
+            "artifact_id",
+            "artifact_sha256",
+            "artifact_byte_count",
+            "provenance_ref"
+          ],
+          "source_revision_id": "opaque immutable source revision record ID",
+          "artifact_id": "opaque immutable source/derived artifact record ID",
+          "artifact_sha256": "lowercase 64-hex SHA-256 of the referenced artifact bytes",
+          "artifact_byte_count": "positive integer byte count; booleans rejected",
+          "provenance_ref": "immutable provenance/artifact-envelope record reference linking the artifact to its source revision and, for derived artifacts, producer attempt"
+        },
+        "interval": "not allowed for the single-image reference variant"
+      },
+      "VIDEO_REFERENCE": {
+        "required_fields": [
+          "schema_version",
+          "modality",
+          "reference_id",
+          "provenance"
+        ],
+        "allowed_fields": [
+          "schema_version",
+          "modality",
+          "reference_id",
+          "provenance",
+          "reference_interval"
+        ],
+        "reference_id": "opaque immutable registry ID; path and content digest are not valid substitutes",
+        "provenance": {
+          "object_policy": "closed",
+          "required_fields": [
+            "source_revision_id",
+            "artifact_id",
+            "artifact_sha256",
+            "artifact_byte_count",
+            "provenance_ref"
+          ],
+          "allowed_fields": [
+            "source_revision_id",
+            "artifact_id",
+            "artifact_sha256",
+            "artifact_byte_count",
+            "provenance_ref"
+          ],
+          "source_revision_id": "opaque immutable source revision record ID",
+          "artifact_id": "opaque immutable source/derived artifact record ID",
+          "artifact_sha256": "lowercase 64-hex SHA-256 of the referenced artifact bytes",
+          "artifact_byte_count": "positive integer byte count; booleans rejected",
+          "provenance_ref": "immutable provenance/artifact-envelope record reference linking the artifact to its source revision and, for derived artifacts, producer attempt"
+        },
+        "reference_interval": {
+          "object_policy": "closed",
+          "required_fields": [
+            "time_domain",
+            "start",
+            "end",
+            "endpoint_semantics",
+            "authority"
+          ],
+          "allowed_fields": [
+            "time_domain",
+            "start",
+            "end",
+            "endpoint_semantics",
+            "authority"
+          ],
+          "time_domain_enum": [
+            "semantic_seconds",
+            "technical_window",
+            "matched_offset"
+          ],
+          "rational_endpoint_shape": {
+            "required_fields": [
+              "num",
+              "den"
+            ],
+            "integer_only": true,
+            "denominator_positive": true
+          },
+          "interval_rule": "start < end; half-open [start,end)",
+          "endpoint_semantics": "half_open",
+          "authority": "REFERENCE_HINT_NON_BINDING",
+          "forbidden_fields_and_values": [
+            "source_pts",
+            "source_frame",
+            "MEASURED",
+            "binding_eligible=true",
+            "edit_boundary",
+            "export_instruction"
+          ]
+        }
+      }
+    },
+    "forbidden_identity_shortcuts": [
+      "raw_media_bytes",
+      "bytes_base64",
+      "path",
+      "URI path alone",
+      "content digest alone",
+      "model name",
+      "provider family",
+      "vector dimension"
+    ]
+  },
+  "capability_model": {
+    "object_policy": "closed",
+    "required_fields": [
+      "declaration_ref",
+      "operation",
+      "query_modality",
+      "indexed_representation_modality",
+      "availability",
+      "execution",
+      "space_id",
+      "evidence_ref"
+    ],
+    "allowed_fields": [
+      "declaration_ref",
+      "operation",
+      "query_modality",
+      "indexed_representation_modality",
+      "availability",
+      "execution",
+      "space_id",
+      "evidence_ref"
+    ],
+    "operation": "RETRIEVAL_QUERY",
+    "availability_enum": [
+      "DECLARED",
+      "NOT_DECLARED"
+    ],
+    "execution_enum": [
+      "EXECUTABLE",
+      "UNSUPPORTED",
+      "NOT_OBSERVED"
+    ],
+    "current_evidence_declarations": [
+      {
+        "query_modality": "TEXT",
+        "indexed_representation_modality": "IMAGE",
+        "availability": "DECLARED",
+        "execution": "EXECUTABLE",
+        "evidence_ref": "current text_embedder -> semantic-index query path; audit evidence only, rebind to exact H3-C05 output before D02 launch"
+      },
+      {
+        "query_modality": "IMAGE_REFERENCE",
+        "indexed_representation_modality": "IMAGE",
+        "availability": "DECLARED",
+        "execution": "UNSUPPORTED",
+        "evidence_ref": "D02 typed seam declaration only"
+      },
+      {
+        "query_modality": "VIDEO_REFERENCE",
+        "indexed_representation_modality": "IMAGE",
+        "availability": "DECLARED",
+        "execution": "UNSUPPORTED",
+        "evidence_ref": "D02 typed seam declaration only"
+      }
+    ],
+    "support_must_be_explicit": true,
+    "must_not_infer_from": [
+      "model_identity_or_name",
+      "provider_family",
+      "embedding_dimension",
+      "same_vector_dimension",
+      "same_serialization_shape",
+      "shared_collection",
+      "callable_presence_alone"
+    ],
+    "executable_support_requires": [
+      "exact operation and modality pair",
+      "current implementation/evidence reference",
+      "canonical compatible space_id/representation semantics",
+      "effective applicable policy and local boundary",
+      "capability-specific validation evidence"
+    ]
+  },
+  "unsupported_execution_firewall": {
+    "refusal_code": "UNSUPPORTED_QUERY_MODALITY",
+    "applies_to": [
+      "IMAGE_REFERENCE",
+      "VIDEO_REFERENCE"
+    ],
+    "validation_allowed_before_refusal": [
+      "closed envelope shape",
+      "required opaque identity/provenance fields",
+      "coarse interval structural validity"
+    ],
+    "must_refuse_before": [
+      "runtime/model factory or model load",
+      "any image/text embedder call",
+      "generation spec construction if side-effecting",
+      "index source call or index mutation",
+      "query engine call",
+      "provider request",
+      "network access"
+    ],
+    "expected_side_effect_counts": {
+      "runtime_factory": 0,
+      "image_embedder": 0,
+      "text_embedder": 0,
+      "index_source": 0,
+      "query_engine": 0,
+      "provider": 0,
+      "network": 0
+    },
+    "expected_index_state": "byte-for-byte unchanged",
+    "text_fallback": false
+  },
+  "text_compatibility_oracles": [
+    {
+      "case_id": "text-legacy-string",
+      "input": {
+        "legacy_query": "target phrase"
+      },
+      "expected_envelope": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "TEXT",
+        "text": "target phrase"
+      },
+      "expected_engine_query_values": [
+        "target phrase"
+      ],
+      "expected_result_contract": [
+        "generation_id",
+        "space_id",
+        "hits",
+        "invocation_ref",
+        "fake_embedder_used"
+      ]
+    },
+    {
+      "case_id": "text-legacy-sequence",
+      "input": {
+        "legacy_query": [
+          "target phrase",
+          "second phrase"
+        ]
+      },
+      "expected_engine_query_values": [
+        "target phrase",
+        "second phrase"
+      ],
+      "expected_call_order": [
+        "build_generation_spec",
+        "index_source",
+        "query"
+      ],
+      "expected_text_mode_result_shape": "existing RetrievalResult"
+    }
+  ],
+  "reference_oracles": [
+    {
+      "case_id": "image-reference-valid-envelope",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "IMAGE_REFERENCE",
+        "reference_id": "qref:image:001",
+        "provenance": {
+          "source_revision_id": "rev:synthetic-source-001",
+          "artifact_id": "artifact:synthetic-image-001",
+          "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "artifact_byte_count": 1234,
+          "provenance_ref": "artifact-envelope:synthetic-image-001"
+        }
+      },
+      "expected_parse": "accepted envelope only",
+      "expected_execution": "UNSUPPORTED_QUERY_MODALITY",
+      "expected_side_effect_counts": {
+        "runtime_factory": 0,
+        "image_embedder": 0,
+        "text_embedder": 0,
+        "index_source": 0,
+        "query_engine": 0,
+        "provider": 0,
+        "network": 0
+      }
+    },
+    {
+      "case_id": "video-reference-valid-with-coarse-interval",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "VIDEO_REFERENCE",
+        "reference_id": "qref:video:001",
+        "provenance": {
+          "source_revision_id": "rev:synthetic-source-002",
+          "artifact_id": "artifact:synthetic-video-001",
+          "artifact_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "artifact_byte_count": 98765,
+          "provenance_ref": "artifact-envelope:synthetic-video-001"
+        },
+        "reference_interval": {
+          "time_domain": "semantic_seconds",
+          "start": {
+            "num": 3,
+            "den": 2
+          },
+          "end": {
+            "num": 7,
+            "den": 2
+          },
+          "endpoint_semantics": "half_open",
+          "authority": "REFERENCE_HINT_NON_BINDING"
+        }
+      },
+      "expected_parse": "accepted envelope only",
+      "expected_execution": "UNSUPPORTED_QUERY_MODALITY",
+      "expected_temporal_authority": "candidate/reference hint only; never MEASURED/source_pts/source_frame/edit authority",
+      "expected_side_effect_counts": {
+        "runtime_factory": 0,
+        "image_embedder": 0,
+        "text_embedder": 0,
+        "index_source": 0,
+        "query_engine": 0,
+        "provider": 0,
+        "network": 0
+      }
+    },
+    {
+      "case_id": "path-only-reference-refused",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "IMAGE_REFERENCE",
+        "reference_id": "/Users/example/still.png"
+      },
+      "expected": "reject missing immutable provenance; path is locator only"
+    },
+    {
+      "case_id": "inline-media-bytes-refused",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "IMAGE_REFERENCE",
+        "reference_id": "qref:image:bytes",
+        "raw_media_bytes": "<nonempty sentinel bytes>"
+      },
+      "expected": "reject closed-object violation; raw bytes are never reference identity"
+    },
+    {
+      "case_id": "dimension-inference-refused",
+      "input": {
+        "declared_query_modality": "IMAGE_REFERENCE",
+        "provider_family": "local",
+        "model_name": "vision-model",
+        "embedding_dimension": 768
+      },
+      "expected": "no support declaration; remain UNSUPPORTED/NOT_DECLARED and refuse"
+    }
+  ],
+  "independent_fixture_source": {
+    "future_test_only_path": "tests/vip_fvs/fixtures/query-modality/envelope-cases.v1.json",
+    "source_kind": "hand-authored literal JSON fixture/oracle, created before or independently from product implementation",
+    "semantic_authorities": [
+      "requested H3-D02 frozen core",
+      "docs/architecture/CANONICAL_CONTRACTS.md sections 1 and 4",
+      "pinned Gate-1 design projection rules"
+    ],
+    "must_not_generate_from": [
+      "QueryEnvelope constructors",
+      "production serializers",
+      "production validators",
+      "model/provider SDKs",
+      "runtime embedding output"
+    ],
+    "note": "No current query-modality fixture exists. Existing CFR/VFR fixtures are timing-only and cannot serve as query-modality expectations. This audit JSON is a prebuild oracle plan; future tests must carry separate literal cases and must not ask production code to create its own expected values."
+  },
+  "dependency": {
+    "node_id": "H3-C05",
+    "kind": "HARD_BUILD",
+    "state_at_audit_base": "PLANNED",
+    "required_before_d02_ready": [
+      "C05 exact BUILD_GREEN candidate and accepted disposition",
+      "exact multi_source_retrieval.py/real_source_service.py/CLI surface",
+      "rebound consumed-contract fingerprints",
+      "reconcile D02 v1.0.0 user pin against current Atlas v1.0.1 core"
+    ],
+    "current_multi_source_retrieval_py": "NOT_OBSERVED at audit base"
+  },
+  "problems": [
+    {
+      "id": "D02-AUDIT-P-001",
+      "severity": "READINESS_BLOCKER",
+      "summary": "The requested v1.0.0 core SHA is not the current Atlas prompt pointer; Atlas uses v1.0.1 with a changed adapter fingerprint."
+    },
+    {
+      "id": "D02-AUDIT-P-002",
+      "severity": "HARD_DEPENDENCY_BLOCKER",
+      "summary": "H3-C05 remains PLANNED and its product-facing multi-source query output is not present at the audit base."
+    }
+  ],
+  "source_basis": {
+    "retrieval_adapter_blob_at_audit_base": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "requested_v1_0_0_retrieval_adapter_fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
+    "indexed_v1_0_1_retrieval_adapter_fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "cli_blob_at_audit_base": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+    "canonical_contracts_blob_at_audit_base": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+  }
+}
