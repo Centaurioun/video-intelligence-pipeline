@@ -1,0 +1,44 @@
+{
+  "run_id": "H4-A05-CODE-REVIEW-01",
+  "task": "H3-A05",
+  "review_type": "independent_feature_level_verify",
+  "status": "NEEDS_WORK",
+  "candidate": {
+    "base_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+    "head_sha": "484de9f0f5a57985fbe54bc88050eb0fd9d3a748",
+    "tree_sha": "c6dbaff64dbb6d1e94032a109e2f3da069a31e5c",
+    "changed_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ]
+  },
+  "contract_deltas": [],
+  "findings": [],
+  "strengths": [
+    "N4B and legacy primitive consumers converge on _claim_n4a_lifecycle under one registry lock; the claimed bit changes atomically, and the handoff is identity-checked against its weak registration.",
+    "N4B path accesses capability registry slots 0-4, 6-7 only; the compatibility primitive slot is cleared on N4B claim and its reader is never called.",
+    "seal_n4b accepts the exact registered handoff, validates canonical identity binding against handoff.measured_primitive, and takes all eight member byte strings directly from handoff.projection.",
+    "S7 is verified from committed Git blobs; staged tree comparison enforces unchanged inherited entries and exactly the additive eight S9 paths; blob bytes are compared to handoff bytes and reread after commit.",
+    "Commit parent/tree are checked after commit-tree; all earlier validation failures occur before commit creation. Regression coverage explicitly exercises wrong parent, extra path, inherited mutation, blob mismatch, self-reference, and refusal before commit-tree."
+  ],
+  "declined_to_judge": [
+    "Focused tests could not run: the assigned worktree has no .venv-gate0/bin/pytest (and no .venv* environment). No dependency installation was attempted under the narrower packet authority.",
+    "The consumed successor spec/plan fingerprint objects were not present in this checkout object database, so requirements were cross-checked against the frozen H3-A05 packet and available amendment/plan sources."
+  ],
+  "verification": {
+    "commands": [
+      {"command": "git diff --stat 56e6b975840a067c9ee66e15086d24d1a660d78e..484de9f0f5a57985fbe54bc88050eb0fd9d3a748", "result": "5 expected paths; 643 insertions, 2 deletions"},
+      {"command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py", "result": "NOT_RUN: .venv-gate0/bin/pytest missing"}
+    ]
+  },
+  "assessment": "NEEDS_WORK because automated focused regression verification was unavailable in this review lane. Static review found no implementation defect in the requested threat cases; code-level checks and explicit tests appear aligned with the contract.",
+  "open_problem_ids": [],
+  "blocker": "Focused tests unavailable in assigned isolated worktree due to missing approved existing test environment; parent may rerun in authorized existing environment.",
+  "test_entrypoints": [
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A05/lanes/H4-A05-CODE-REVIEW-01.json"
+}
