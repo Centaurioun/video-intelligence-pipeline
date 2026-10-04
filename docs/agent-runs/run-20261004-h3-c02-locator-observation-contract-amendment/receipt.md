@@ -47,6 +47,10 @@ integration is included.
 
 ## Final Disposition
 
-Contract amendment is ready for commit and non-force push on the specified execution
-branch; the workspace verifier findings above are preserved for visibility. No Milestone 2 work is included or authorized by
+- PUSH_STATUS: pushed non-force to
+  `codex/h3-c02-locator-observation-contract-amendment-20261004`; post-push fetch
+  equality check recorded by the main task.
+
+Contract amendment complete. `NEXT_ACTION=Milestone2 Frozen Core
+successor/reconciliation after owner authorization`. No Milestone 2 work is included or authorized by
 this receipt.
