@@ -1,0 +1,58 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-V1-TASK14-ADVERSARIAL-TRANSITION-COVERAGE",
+  "status": "TASK14_ADVERSARIAL_GREEN",
+  "base_head": "d888ddbed37eada58bfdf041295f02afdef4d9fd",
+  "base_tree": "173b7339662b335b0a2724a36dfbd725276c4207",
+  "tested_head": "dde490c9524706d30286ff7c07b5ae1c17bf72b0",
+  "review_integration_head": "f0a49d1f",
+  "adversarial_cases": "All 13 required attacks covered; exact mapping in review/task14-independent-review.md",
+  "historical_b01": "PASS authenticated V1",
+  "historical_b02": "PASS authenticated V1",
+  "stale_consumer": "PASS V1/V2 refused or DIRTY_BY_CONTRACT_DELTA",
+  "reconciled_v3_consumer": "PASS metadata; C03 remains DIRTY_BY_CONTRACT_DELTA, candidate_generation null, h3-c03-core-v1.0.1",
+  "coordinated_rewrite_attack": "PASS both verifier and launch preflight refuse with ledger_source_blob_mismatch; valid controls PASS; no digest mismatch; pinned candidate/source blob unchanged",
+  "full_tests": {
+    "baseline": "180 passed in 104.20s",
+    "worker": "186 passed in 105.22s",
+    "root": "186 passed in 118.07s",
+    "reviewer": "186 passed in 117.87s",
+    "output": "pytest.txt"
+  },
+  "code_review": {
+    "status": "ACCEPT no findings",
+    "model": "gpt-6-luna",
+    "reasoning": "medium",
+    "reviewed_head": "dde490c9524706d30286ff7c07b5ae1c17bf72b0",
+    "memo": "review/task14-independent-review.md"
+  },
+  "static_checks": {
+    "compileall": "PASS three authorized test files",
+    "git_diff_check": "PASS",
+    "secret_scan": "PASS staged index; exact workspace verifier pattern block",
+    "workspace_verifier": "FAIL two baseline limitations: local branch is not main; reference-pack source/map integrity INPUT_NOT_AVAILABLE"
+  },
+  "preserved": {
+    "product_and_shared_state": "No changes from Task13",
+    "ledger_sha256": "93c8742f25feb93df391ca2620f5168cb330334245d9179f4f061ce75dc8f463",
+    "registry_v3": "8400a3fb52945a539995b041f72f1c1370f64d40"
+  },
+  "children": {
+    "tests": {
+      "candidate_head": "fcf1a92a1f8951afa74b653451a187430f069a9b",
+      "disposition": "INTEGRATED",
+      "lifecycle": "TERMINAL_INACTIVE"
+    },
+    "review": {
+      "head": "423cc24179cdb028227101ab6dd5f0962ab1354b",
+      "disposition": "ACCEPTED_AND_INTEGRATED",
+      "lifecycle": "TERMINAL_INACTIVE"
+    }
+  },
+  "problems": [],
+  "push_branch": "implementation/persistent-indexer-ledger-v1-task14-adversarial-20261004",
+  "canonical_main_observation": "main == origin/main == 0f5b2c22965870578a4f57bd5fdcf84569c07a89 at start and pre-push fetch; no integration",
+  "next_action": "Task15",
+  "task15_executed": false,
+  "environment": "Existing specified pytest interpreter and jsonschema site-packages only; no installs/downloads",
+  "final_identity_note": "Final commit/tree and post-push equality are reported in the chat receipt after this evidence commit."
+}
