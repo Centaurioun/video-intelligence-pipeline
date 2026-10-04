@@ -1,0 +1,64 @@
+{
+  "schema_version": "h3-f02-lane-map.v1",
+  "task": "H3-F02-IMPLEMENTATION-LANE-DECOMPOSITION",
+  "status": "F02_PARALLEL_IMPLEMENTATION_PLAN_READY",
+  "authority": {
+    "core_version": "h3-f02-core-v1.0.0",
+    "core_sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+    "prebuild_audit_review_commit": "58f78abd1a34cef32d22518d639f37dffe60d002",
+    "base_sha": "58f78abd1a34cef32d22518d639f37dffe60d002",
+    "launch_gate": "H3-F01, H3-C04, and H3-E05 exact compatible BUILD_GREEN heads plus reconciled consumed fingerprints",
+    "current_blockers": ["H3-C04 unsatisfied", "H3-E05 unsatisfied"]
+  },
+  "api_freeze_required": true,
+  "lanes": [
+    {
+      "lane_id": "W",
+      "role": "workload generation and identity",
+      "write_paths": ["src/gate2/workload.py", "tests/gate2/unit/test_workload.py"],
+      "owned_contracts": ["WorkloadConfig", "WorkloadIdentity", "WorkloadBundle", "canonical identity bytes", "workload_id", "attempt_id derivation"],
+      "shared_inputs": ["exact dependency heads", "manifest_digest", "generation_id", "space_id", "representation/tool config digest or typed synthetic seam identity from launch overlay", "FaultSchedule"],
+      "focused_test": "tests/gate2/unit/test_workload.py",
+      "may_run_during_lane_tdd": true
+    },
+    {
+      "lane_id": "F",
+      "role": "deterministic fault schedule and dispositions",
+      "write_paths": ["src/gate2/faults.py", "tests/gate2/unit/test_faults.py"],
+      "owned_contracts": ["FaultEvent", "FaultSchedule", "fault case disposition", "schedule generation"],
+      "shared_inputs": ["seed", "frozen WorkloadConfig bounds", "generation_id", "space_id"],
+      "focused_test": "tests/gate2/unit/test_faults.py",
+      "may_run_during_lane_tdd": true
+    },
+    {
+      "lane_id": "R",
+      "role": "recovery/restart apparatus and integration tests",
+      "write_paths": ["src/gate2/recovery.py", "tests/gate2/integration/test_recovery_apparatus.py"],
+      "owned_contracts": ["RecoveryBindings", "RecoveryResult", "replay/restart observations", "pre/post state digests", "harness attempt/checkpoint records"],
+      "shared_inputs": ["WorkloadBundle", "FaultSchedule", "exact C04 journal/SQLite adapter", "exact E05 verifier/QC/receipt evidence"],
+      "focused_test": "tests/gate2/integration/test_recovery_apparatus.py",
+      "may_run_during_lane_tdd": false,
+      "author_test_before_aggregate": true,
+      "first_valid_test_run": "after W/F/R outputs are assembled"
+    }
+  ],
+  "shared_field_ownership": {
+    "seed": "W supplies and owns it in WorkloadIdentity; F consumes it to generate schedule",
+    "dependency_heads": "root launch overlay supplies immutable exact F01/C04/E05 commit heads; W binds them in WorkloadIdentity",
+    "config": "W owns WorkloadConfig and its bounded serialization; F consumes frozen fields",
+    "generation_id": "C04-bound synthetic manifest input supplied at launch; W binds it; R revalidates through exact C04 adapter",
+    "space_id": "C04-bound synthetic manifest input supplied at launch; W binds it; R revalidates through exact C04 adapter",
+    "representation_or_tool_config_identity": "exact dependency-bound digest or explicit synthetic seam identity supplied by the launch/API freeze; W validates and hashes it; R binds the selected adapter identity",
+    "fault_schedule": "F owns event schema, order and cases; W hashes the frozen schedule into WorkloadIdentity; R consumes it unchanged",
+    "workload_id": "W derives SHA-256 of canonical identity payload",
+    "attempt_ordinal": "R supplies a positive ordinal per run",
+    "attempt_id": "W derives SHA-256 from frozen attempt schema, workload_id and ordinal; R records it unchanged",
+    "recovery checkpoints and state digests": "R owns observation records; they do not alter workload or product identity"
+  },
+  "aggregation": {
+    "owner": "root integrator",
+    "gate": "all lanes hand off against frozen API revision; verify exact bases, exclusive changed paths, no contract delta",
+    "rule": "integrate owned files as submitted; no opportunistic rewrite, normalization, refactor or oracle weakening",
+    "repair": "return only affected owned paths to bounded repair; API/shared-contract changes require a new freeze"
+  }
+}

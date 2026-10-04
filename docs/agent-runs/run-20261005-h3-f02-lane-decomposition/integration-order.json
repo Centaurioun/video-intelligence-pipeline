@@ -1,0 +1,68 @@
+{
+  "schema_version": "h3-f02-integration-order.v1",
+  "task": "H3-F02-IMPLEMENTATION-LANE-DECOMPOSITION",
+  "status": "F02_PARALLEL_IMPLEMENTATION_PLAN_READY",
+  "rules": {
+    "dispatch_gate": "Do not dispatch until exact F01/C04/E05 BUILD_GREEN heads and API freeze pass.",
+    "parallel_build": "W, F, and R start from the same frozen base and own disjoint source/test path pairs.",
+    "aggregation": "Root verifies base, ownership and contract fingerprints, then integrates lane files as submitted without opportunistic rewrites.",
+    "focused_tests": "On one immutable assembled candidate, execute the three listed focused commands concurrently with isolated temporary roots.",
+    "final_regression": "Run the core combined three-file pytest command exactly once after all focused invocations pass; also run exact dependency regressions frozen at launch."
+  },
+  "ordered_gates": [
+    {
+      "ordinal": 1,
+      "gate": "DEPENDENCY_RECONCILIATION",
+      "parallel": false,
+      "requires": ["exact F01 BUILD_GREEN head/tree/verification", "exact C04 BUILD_GREEN head/tree/verification", "exact E05 BUILD_GREEN head/tree/verification", "compatible consumed fingerprints"],
+      "on_failure": "BLOCKED; no lane dispatch"
+    },
+    {
+      "ordinal": 2,
+      "gate": "API_FREEZE",
+      "parallel": false,
+      "requires": ["concrete dependency adapter mappings", "shared value types and field owners", "canonical identity algorithm", "test entrypoints", "known-answer identity examples"],
+      "on_contract_delta": "reconcile and freeze a new revision before dispatch; mark affected in-flight lanes STALE_IN_FLIGHT"
+    },
+    {
+      "ordinal": 3,
+      "gate": "BUILD_LANES_W_F_R",
+      "parallel": true,
+      "lanes": ["W", "F", "R"],
+      "write_ownership": {
+        "W": ["src/gate2/workload.py", "tests/gate2/unit/test_workload.py"],
+        "F": ["src/gate2/faults.py", "tests/gate2/unit/test_faults.py"],
+        "R": ["src/gate2/recovery.py", "tests/gate2/integration/test_recovery_apparatus.py"]
+      },
+      "test_rule": "W/F may run local focused tests during TDD; R test is written concurrently but first runs on the assembled W/F/R candidate."
+    },
+    {
+      "ordinal": 4,
+      "gate": "AGGREGATE_LANE_OUTPUTS",
+      "parallel": false,
+      "requires": ["compact handoff from each lane", "exact base check", "exclusive path check", "no API or consumed-contract delta"],
+      "rewrite_policy": "No opportunistic rewrite. Return edits to owning lane as bounded repair; shared contract changes reopen API freeze."
+    },
+    {
+      "ordinal": 5,
+      "gate": "FOCUSED_TESTS_ON_ASSEMBLED_CANDIDATE",
+      "parallel": true,
+      "allocate_temp_root_once": "F02_FOCUSED_ROOT=\"$(mktemp -d \"${TMPDIR:-/tmp}/h3-f02-focused.XXXXXX\")\"",
+      "commands": [
+        "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q -p no:cacheprovider --basetemp=\"$F02_FOCUSED_ROOT/workload\" tests/gate2/unit/test_workload.py",
+        "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q -p no:cacheprovider --basetemp=\"$F02_FOCUSED_ROOT/faults\" tests/gate2/unit/test_faults.py",
+        "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q -p no:cacheprovider --basetemp=\"$F02_FOCUSED_ROOT/recovery\" tests/gate2/integration/test_recovery_apparatus.py"
+      ],
+      "isolation": "Start all three separate processes concurrently against a read-only candidate; each receives a distinct not-yet-existing pytest basetemp child under the allocated F02_FOCUSED_ROOT; no shared mutable fixture files; cache provider disabled."
+    },
+    {
+      "ordinal": 6,
+      "gate": "FINAL_F02_REGRESSION",
+      "parallel": false,
+      "run_count": 1,
+      "command": "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_workload.py tests/gate2/unit/test_faults.py tests/gate2/integration/test_recovery_apparatus.py",
+      "also_once": ["exact C04 recovery regression entrypoint(s) in frozen launch ledger", "exact E05 verifier/receipt regression entrypoint(s) in frozen launch ledger", "git diff --check", "required repository verifier and secret audit before authorized push"],
+      "completion_gate": "all pass on the same candidate/dependency heads; sentinels pass; receipt and candidate generation recorded"
+    }
+  ]
+}
