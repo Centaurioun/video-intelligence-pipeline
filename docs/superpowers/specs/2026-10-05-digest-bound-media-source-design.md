@@ -88,7 +88,7 @@ Public E04/E05 callers may request acquisition using untrusted locator data and 
 
 1. Validate the expected digest as the repository's lowercase SHA-256 form, a nonnegative attempt identity, and a finite configured maximum byte count.
 2. Open the external locator read-only; reject non-regular files and symlink-following according to existing source-open conventions. Any source `stat` fingerprint is diagnostic only. Do not change source bytes or metadata.
-3. Create a unique private attempt directory and exclusive file. Use a fixed-size streaming buffer. Enforce the bound during the copy, count bytes, and hash precisely the bytes written to the private file. Fail on short writes, read errors, size-limit overflow, or disk exhaustion.
+3. Create the attempt directory atomically beneath the configured temp root with owner-only access (`0700`) before writing any media bytes; do not depend on ambient umask. Create the snapshot file exclusively with no-follow semantics (`O_CREAT|O_EXCL|O_NOFOLLOW` where supported), owner read/write only (`0600`), then validate its descriptor is a regular file in the new attempt directory. Use a fixed-size streaming buffer. Enforce the bound during the copy, count bytes, and hash precisely the bytes written to the private file. Fail on short writes, read errors, size-limit overflow, or disk exhaustion.
 4. Flush and close the only writable handle. Require copied count and SHA-256 to match the expected count when one is supplied and the mandatory expected digest. Reopen the private file read-only, confirm it is the same private object and rehash it before publishing the capability. Set restrictive permissions; do not describe permissions as immutable storage.
 5. Return an opaque live capability only after all checks succeed. On failure, return no capability and attempt cleanup of only the directory/file created by this acquisition.
 
@@ -102,7 +102,7 @@ Public E04/E05 callers may request acquisition using untrusted locator data and 
 
 ### Byte-binding proof for a measured result
 
-The primitive supports a `MEASURED` tool-derived claim only when all of these are true:
+These conditions are **necessary input-provenance checks, not sufficient criteria by themselves** for `MEASURED`. The consumer must also satisfy every existing E01/E04/E05 and canonical-contract predicate governing method, tool identity/configuration, parser output, and evidence status. This design adds no shortcut or replacement predicate.
 
 1. The tool-runner accepted a live capability minted only after the private-copy bytes matched `expected_sha256`.
 2. The observed final argv references the private snapshot capability's tool-input slot and contains no external source locator as that media input.
@@ -114,9 +114,9 @@ If any binding is missing, ambiguous, stale, or mismatched, no MEASURED claim is
 
 ## 7. Lifetime, cleanup, and concurrency
 
-The capability is lexical/attempt scoped, preferably a context-managed lease. It remains valid through probe, render/decode, and independent check processes that consume the same snapshot. The runner waits for process termination before releasing the lease. No public caller can extend the lifetime by retaining a stale path string.
+The capability is lexical/attempt scoped, preferably a context-managed lease. It remains valid through probe, render/decode, and independent check processes that consume the same snapshot. The runner supervises each subprocess and its descendants under the attempt identity. On handled timeout, cancellation, or owner failure it terminates the process group, waits/reaps all children, and only then releases the lease. No public caller can extend the lifetime by retaining a stale path string.
 
-Normal and handled-error cleanup closes the read descriptor, then removes only the exact private file and directory created by that lease in `finally`/context exit. Cleanup failure is reported as a cleanup problem and cannot retroactively convert failed verification into success. A process crash may leave an orphan in the private temp root; the initial primitive does not sweep unknown files or claim crash-atomic cleanup. Any later orphan reclamation must be owner-scoped and separately specified; OS-managed temp cleanup behavior is `NOT_OBSERVED` here.
+Normal and handled-error cleanup closes the read descriptor, then removes only the exact private file and directory created by that lease in `finally`/context exit, after the supervisor confirms all child processes have exited. Cleanup failure is reported as a cleanup problem and cannot retroactively convert failed verification into success. On abrupt owner-process death, a child could outlive the owner on some execution paths: its output must be attempt-private staging only, it has no authority to publish final output or seal evidence, and the attempt is never resumable as success. Preserve the input until the child is known exited; if that state cannot be established, leave the attempt-owned files orphaned rather than delete a possibly live input. The initial primitive does not sweep unknown files or claim crash-atomic cleanup. Any later orphan reclamation must verify owner/attempt identity and that no matching child remains, and must be separately specified; OS-managed temp cleanup behavior is `NOT_OBSERVED` here.
 
 Each concurrent E04/E05 attempt uses a unique private directory and lifetime token. There is no shared mutable current-snapshot pointer and no cross-attempt cleanup. One attempt's cleanup cannot delete another attempt's input. Duplicate content is not globally cached in v1; a later same-attempt dedup optimization requires explicit lifetime/refcount semantics and is not needed for E04/E05 correctness.
 
@@ -150,11 +150,11 @@ No B05/indexing/API consumer is added. C02's chunked snapshot implementation is 
 | Snapshot truncated | Copy count/digest mismatch or configured bound/copy error; refuse. If truncation follows publication, post-use digest/count mismatch refuses. |
 | Subprocess opens wrong input | Captured final argv and input-slot mapping must match the live capability. A mismatch or absent input binding invalidates tool output. |
 | Input reference reused after lifetime | Expired capability/token is rejected before spawn; a raw stale path is never accepted by the public runner. |
-| Cleanup before tool completion | Lease owner waits for children; early close invalidates launch/claim. Test a blocked child and assert cleanup does not occur until it exits. |
+| Cleanup before tool completion | Supervisor waits for or terminates/reaps children; early close invalidates launch/claim. Test a blocked child and assert cleanup does not occur until it exits. |
 | Two concurrent preview/verifier users | Unique per-attempt roots/capabilities; independent tools/cleanup. Verify one lease's release cannot unlink the other's input. |
 | Tool output references wrong source digest | Parser output must bind same acquisition ID and digest as invocation; disagreement blocks MEASURED and E05 receipt success. |
 | Symlink, non-regular source, read/copy error, or byte-limit overflow | Fail closed without source writes; remove only the incomplete attempt-owned snapshot. |
-| Crash or forced process termination | No false success claim; an orphan may remain. Do not run a broad cleaner; retain exact attempt identity where available and defer scoped reclamation policy. |
+| Crash or forced process termination | Success publication/evidence sealing belongs to the owner after child completion. A surviving child can write only private staging; preserve its source snapshot until exit is known. No stale attempt becomes successful on restart. Orphans remain without broad cleanup until an owner-scoped reaper can prove the attempt and child are inactive. |
 | Same-UID / privileged mutation | Documented excluded adversary; never represent mode bits, descriptor stability, or before/after hashing as protection against this actor. If included, this design must not be approved without stronger process isolation. |
 
 ## 10. Non-goals and acceptance boundary

@@ -25,9 +25,9 @@
 
 ## Review Focus
 
-- Expected digest mismatch, truncated/over-limit copy, and disk/read failures produce no capability and no media-tool invocation.
+- Expected digest mismatch, truncated/over-limit copy, and disk/read failures produce no capability and no media-tool invocation; private directory/file protections are explicit and set before media bytes are written.
 - A launcher cannot accept or substitute the original locator when constructing media input argv.
-- Snapshot mutation, path reuse after lifetime, cleanup races, and concurrent attempt cleanup fail closed.
+- Snapshot mutation, path reuse after lifetime, owner crash with a surviving child, cleanup races, and concurrent attempt cleanup fail closed without publishing successful evidence.
 - E04 producer evidence and E05 independent verifier evidence bind the same digest and their own tool/config/input acquisition identities.
 - Missing tool/platform compatibility remains `NOT_OBSERVED`; no unsupported `/dev/fd` behavior is assumed.
 
@@ -65,7 +65,7 @@ Path assignment for concurrent implementation lanes must be resolved from the cu
 
 - [ ] Add behavioral RED tests for wrong expected digest, unreadable source, symlink/non-regular source policy, over-limit copy, injected short write, and truncated copy; assert no media tool can be launched because no capability exists.
 - [ ] Run only the focused new unit test and capture the behavioral RED evidence.
-- [ ] Implement exclusive attempt-private directory/file creation, streaming copy and SHA-256 in bounded chunks, byte cap enforcement, output flush/close, read-only reopen and rehash, and opaque capability minting.
+- [ ] Implement an atomically created `0700` attempt-private directory and an exclusive no-follow `0600` snapshot file before media bytes are written; do not rely on ambient umask. Add streaming copy/SHA-256 in bounded chunks, byte cap enforcement, output flush/close, read-only reopen and rehash, and opaque capability minting.
 - [ ] Add behavioral RED/GREEN tests for source replacement after acquisition, source mutation during copy, source mutation after copy, and post-snapshot corruption before tool use. Distinguish expected digest authority from stat diagnostics.
 - [ ] Ensure failure cleans only paths created by the acquisition; ensure normal context exit closes and removes only that lease's file/directory.
 - [ ] Run focused unit tests and inspect filesystem state to prove the original source content, metadata, and permissions are unchanged.
@@ -86,7 +86,7 @@ Path assignment for concurrent implementation lanes must be resolved from the cu
 
 - [ ] Add a failing test in which the external source changes or is replaced after authorization but before source-tool open; the current pathname path must fail the test, demonstrating why a shared capability is needed.
 - [ ] Route source-consuming ffprobe/ffmpeg calls through one verified snapshot capability and reject source-path fallback.
-- [ ] Keep the capability alive until all source-consuming child processes and parser evidence are complete; exercise child wait/timeout/cancellation before cleanup.
+- [ ] Keep the capability alive until all source-consuming child processes and parser evidence are complete; supervise the attempt's process group, terminate and reap on handled timeout/cancellation, and exercise child wait/termination before cleanup.
 - [ ] Add/extend generated-fixture integration coverage for source seeking and multiple tool passes against the named private path.
 - [ ] Bind preview producer/parser evidence to the snapshot acquisition, digest, count, tool identity/config and attempt; retain source locator only as occurrence identity and diagnostic observation.
 - [ ] Run E04 focused tests and its generated-media integration test under the current HEAVY_CPU/FFMPEG lease policy.
@@ -106,6 +106,7 @@ Path assignment for concurrent implementation lanes must be resolved from the cu
 **Files:** the exact unit/adversarial test files assigned by the frozen task packet.
 
 - [ ] Test cleanup does not run before a blocked subprocess completes; test failure/timeout waits or terminates child processes before releasing the lease.
+- [ ] Test owner interruption with a surviving child: the child can write only attempt-private staging, cannot publish final output or seal evidence, and the snapshot is preserved until the child is confirmed exited; an unresolved orphan is never promoted on restart.
 - [ ] Run two independent preview/verifier acquisitions concurrently and assert isolated input bytes, capability identities, and cleanup.
 - [ ] Test premature token expiry and stale path reuse; require refusal without opening the stale path.
 - [ ] Test snapshot mutation and same-UID limitation: detect ordinary pre/post corruption; explicitly keep malicious same-UID mutate-and-restore out of claimed acceptance unless a stronger approved isolation boundary is implemented.
@@ -127,7 +128,7 @@ Path assignment for concurrent implementation lanes must be resolved from the cu
 - **Spec coverage:** acquisition, byte limits, error refusal, API construction boundary, subprocess binding, E04/E05 ownership, evidence classes, seeking/multipass, concurrency, lifetime, cleanup/crash, source immutability, and threat-model caveats each have tasks above.
 - **Placeholder scan:** no `TBD`, `TODO`, or unspecified generic implementation step is used; path names that depend on existing current code are explicitly resolved at Task 1 under exclusive path ownership.
 - **Type consistency:** one live capability is created by the source factory, passed to the restricted runner, retained until child/parser completion, and independently reacquired by E05.
-- **Review focus:** digest/copy failures (Task 2), wrong input/lifetime/evidence (Task 3), E04 source race (Task 4), E05 independent source race (Task 5), cleanup/concurrency/corruption (Task 6), and exact evidence class closure (Task 7) are covered.
+- **Review focus:** digest/copy failures and file visibility (Task 2), wrong input/lifetime/evidence (Task 3), E04 source race (Task 4), E05 independent source race (Task 5), cleanup/concurrency/crash/corruption (Task 6), and exact evidence class closure (Task 7) are covered.
 
 ## Execution boundary
 
