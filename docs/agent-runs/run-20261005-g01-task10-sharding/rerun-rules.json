@@ -1,0 +1,56 @@
+{
+  "schema_version": "g01-task10-rerun-rules.v1",
+  "principle": "Task10 evidence is generation-bound. A lane result never transfers to a different implementation candidate SHA/tree.",
+  "complete_rerun": [
+    {
+      "trigger": "Any implementation source, test, fixture, or schema change creates a new candidate commit or tree after binding.",
+      "action": "Discard all G-A through G-E results for aggregation and rerun every lane against the newly authorized, frozen candidate."
+    },
+    {
+      "trigger": "A separately authorized repair changes candidate content after any verification or review finding.",
+      "action": "Create a new Task10 generation, freeze the new exact SHA/tree, and rerun all five lanes."
+    },
+    {
+      "trigger": "The shared Task10 contract, approved command inventory, protected-path policy, or candidate-selection rule changes after lanes start.",
+      "action": "Invalidate all lanes whose evidence consumed the changed contract; if shared Task10 authority changed, rerun all five lanes under a new generation."
+    },
+    {
+      "trigger": "Two or more lane receipts bind different candidate SHAs or tree SHAs, or no single authorized candidate can be identified.",
+      "action": "Do not aggregate. Select and freeze one authorized candidate; rerun every lane that did not execute against that exact SHA/tree. If the chosen candidate differs from the original binding, rerun all five."
+    },
+    {
+      "trigger": "A lane detects unauthorized candidate-path writes, protected schema changes, changed root evidence, or a failed functional assertion requiring repair.",
+      "action": "Fail the generation. Preserve evidence, route the issue through separately authorized repair, then perform a complete rerun on the repaired candidate."
+    },
+    {
+      "trigger": "G-E returns NEEDS_CHANGES or identifies a material defect that changes the candidate or shared acceptance contract.",
+      "action": "Do not issue PASS. After authorized repair, rerun all five lanes against the new candidate."
+    }
+  ],
+  "one_shard_rerun": [
+    {
+      "trigger": "One lane was interrupted, timed out, lost output, or has an incomplete/corrupt receipt while the frozen candidate and all shared contracts remain unchanged.",
+      "action": "Rerun only that lane against the same SHA/tree and regenerate its complete receipt. Retain other lane results only after rechecking their receipt digests and bindings."
+    },
+    {
+      "trigger": "One lane used an incorrect or incomplete command/coverage partition, isolated to that lane, with no change to candidate content or shared contract.",
+      "action": "Correct that lane's invocation and rerun only it against the same SHA/tree. Record the prior receipt as superseded; never overwrite it."
+    },
+    {
+      "trigger": "A single lane receipt is missing or fails schema/digest validation, but its command execution evidence can be recreated without changing the candidate or other lane contracts.",
+      "action": "Recreate or rerun only the affected lane, then rerun aggregation over all five current receipts."
+    },
+    {
+      "trigger": "One receipt has a binding mismatch because that lane accidentally checked out a different candidate, while the controller binding and all other lane results still match the authorized candidate.",
+      "action": "Reject that receipt and rerun only the mismatched lane on the already frozen candidate. If the controller changes the chosen candidate, use the complete-rerun rule."
+    }
+  ],
+  "not_a_one_shard_retry": [
+    "A test assertion failure caused by candidate behavior.",
+    "Any candidate edit, rebase, cherry-pick, generated schema change, or altered test/fixture content.",
+    "A change to a shared fixture, test environment contract, candidate base, or lane partition that can affect multiple lanes.",
+    "A changed Atlas input or verifier policy that changes shared acceptance conditions.",
+    "An unreviewed candidate or an attempt to carry a passing result forward to a successor SHA/tree."
+  ],
+  "aggregation_after_retry": "Use only the latest valid, digest-checked receipt for each lane within the same run_id and exact candidate binding. Preserve superseded receipts as history; aggregation itself must be rerun after any receipt replacement."
+}

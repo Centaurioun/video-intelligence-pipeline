@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.local/schemas/orchestration/g01-task10-aggregation.v1.schema.json",
+  "title": "G01 Task10 Verification Aggregation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "run_id",
+    "approved_plan",
+    "candidate_binding",
+    "lanes",
+    "aggregation"
+  ],
+  "properties": {
+    "schema_version": { "const": "g01-task10-aggregation.v1" },
+    "task_id": { "const": "G01-MILESTONE-G-TASK10-VERIFICATION-SHARD-PLAN" },
+    "run_id": { "type": "string", "minLength": 1 },
+    "approved_plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit_sha", "path", "sha256"],
+      "properties": {
+        "commit_sha": { "const": "e3385f99571590fe72319524775781e3df68c192" },
+        "path": { "const": "docs/superpowers/plans/2026-10-04-g01-root-candidate-handoff-v1-implementation-plan.md" },
+        "sha256": { "const": "f8ccda1cf0264ed4ed3c7f32e1fc0f60eeec5f82f6c4b3e0b72c5c056a7b313e" }
+      }
+    },
+    "candidate_binding": { "$ref": "#/$defs/binding" },
+    "lanes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["G-A", "G-B", "G-C", "G-D", "G-E"],
+      "properties": {
+        "G-A": { "$ref": "#/$defs/closedLaneReceipt" },
+        "G-B": { "$ref": "#/$defs/closedLaneReceipt" },
+        "G-C": { "$ref": "#/$defs/closedLaneReceipt" },
+        "G-D": { "$ref": "#/$defs/closedLaneReceipt" },
+        "G-E": { "$ref": "#/$defs/reviewReceipt" }
+      }
+    },
+    "aggregation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "lane_count", "binding_check", "coverage_check", "receipt_digest"],
+      "properties": {
+        "status": { "enum": ["NOT_READY", "PASS", "FAIL"] },
+        "lane_count": { "const": 5 },
+        "binding_check": { "enum": ["NOT_RUN", "PASS", "FAIL"] },
+        "coverage_check": { "enum": ["NOT_RUN", "PASS", "FAIL"] },
+        "receipt_digest": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "mismatch_lanes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["G-A", "G-B", "G-C", "G-D", "G-E"] }
+        },
+        "open_problems": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "aggregation": {
+            "properties": { "status": { "const": "PASS" } },
+            "required": ["status"]
+          }
+        },
+        "required": ["aggregation"]
+      },
+      "then": {
+        "properties": {
+          "candidate_binding": {
+            "properties": { "state": { "const": "FROZEN" } },
+            "required": ["state"]
+          },
+          "lanes": {
+            "properties": {
+              "G-A": { "properties": { "status": { "const": "PASS" } }, "required": ["status"] },
+              "G-B": { "properties": { "status": { "const": "PASS" } }, "required": ["status"] },
+              "G-C": { "properties": { "status": { "const": "PASS" } }, "required": ["status"] },
+              "G-D": { "properties": { "status": { "const": "PASS" } }, "required": ["status"] },
+              "G-E": {
+                "properties": {
+                  "status": { "const": "PASS" },
+                  "review_disposition": { "const": "APPROVE" }
+                },
+                "required": ["status", "review_disposition"]
+              }
+            },
+            "required": ["G-A", "G-B", "G-C", "G-D", "G-E"]
+          },
+          "aggregation": {
+            "properties": {
+              "binding_check": { "const": "PASS" },
+              "coverage_check": { "const": "PASS" },
+              "mismatch_lanes": { "maxItems": 0 },
+              "open_problems": { "maxItems": 0 }
+            },
+            "required": ["binding_check", "coverage_check"]
+          }
+        },
+        "required": ["candidate_binding", "lanes"]
+      }
+    }
+  ],
+  "$defs": {
+    "sha1": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "authorized_base_sha", "candidate_sha", "tree_sha"],
+      "properties": {
+        "state": { "const": "FROZEN" },
+        "authorized_base_sha": { "$ref": "#/$defs/sha1" },
+        "candidate_sha": { "$ref": "#/$defs/sha1" },
+        "tree_sha": { "$ref": "#/$defs/sha1" }
+      }
+    },
+    "laneReceipt": {
+      "type": "object",
+      "required": ["status", "run_id", "authorized_base_sha", "candidate_sha", "tree_sha", "commands", "evidence_ref", "evidence_sha256", "changed_candidate_paths"],
+      "properties": {
+        "status": { "enum": ["PENDING", "PASS", "FAIL", "INCOMPLETE"] },
+        "run_id": { "type": "string", "minLength": 1 },
+        "authorized_base_sha": { "$ref": "#/$defs/sha1" },
+        "candidate_sha": { "$ref": "#/$defs/sha1" },
+        "tree_sha": { "$ref": "#/$defs/sha1" },
+        "commands": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["argv", "exit_code", "output_ref", "output_sha256"],
+            "properties": {
+              "argv": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+              "exit_code": { "type": "integer" },
+              "output_ref": { "type": "string", "minLength": 1 },
+              "output_sha256": { "$ref": "#/$defs/digest" }
+            }
+          }
+        },
+        "evidence_ref": { "type": "string", "minLength": 1 },
+        "evidence_sha256": { "$ref": "#/$defs/digest" },
+        "changed_candidate_paths": { "type": "array", "maxItems": 0 }
+      }
+    },
+    "closedLaneReceipt": {
+      "allOf": [
+        { "$ref": "#/$defs/laneReceipt" },
+        { "unevaluatedProperties": false }
+      ]
+    },
+    "reviewReceipt": {
+      "allOf": [
+        { "$ref": "#/$defs/laneReceipt" },
+        {
+          "type": "object",
+          "required": ["review_disposition", "findings"],
+          "properties": {
+            "review_disposition": { "enum": ["APPROVE", "NEEDS_CHANGES", "NOT_REVIEWED"] },
+            "findings": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        { "unevaluatedProperties": false }
+      ]
+    }
+  }
+}

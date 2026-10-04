@@ -1,0 +1,42 @@
+{
+  "schema_version": "g01-task10-exact-candidate-binding.v1",
+  "task_id": "G01-MILESTONE-G-TASK10-VERIFICATION-SHARD-PLAN",
+  "execution_status": "NOT_EXECUTED_PLANNING_ONLY",
+  "approved_plan": {
+    "commit_sha": "e3385f99571590fe72319524775781e3df68c192",
+    "path": "docs/superpowers/plans/2026-10-04-g01-root-candidate-handoff-v1-implementation-plan.md",
+    "sha256": "f8ccda1cf0264ed4ed3c7f32e1fc0f60eeec5f82f6c4b3e0b72c5c056a7b313e"
+  },
+  "future_binding": {
+    "state": "AWAITING_SEPARATE_TASK10_AUTHORIZATION_AND_CANDIDATE",
+    "run_id": null,
+    "authorized_base_sha": null,
+    "implementation_candidate_sha": null,
+    "implementation_tree_sha": null,
+    "frozen_by": null,
+    "frozen_at": null,
+    "resolution_rule": "The separately authorized Task10 controller resolves one eligible candidate commit and its tree after Milestones A-F acceptance. All five lane receipts copy these exact values. No lane may resolve a mutable ref or choose its own candidate.",
+    "candidate_commit_format": "40 lowercase hexadecimal characters",
+    "candidate_tree_format": "40 lowercase hexadecimal characters",
+    "authorized_base_rule": "Record the exact base SHA named by Task10 execution authority; do not substitute the approved-plan commit unless authority explicitly names it as the implementation base."
+  },
+  "lane_bindings": {
+    "required_lanes": ["G-A", "G-B", "G-C", "G-D", "G-E"],
+    "all_must_equal_future_binding": true,
+    "fields_compared_by_aggregator": [
+      "run_id",
+      "authorized_base_sha",
+      "implementation_candidate_sha",
+      "implementation_tree_sha"
+    ],
+    "lane_candidate_writes_allowed": false,
+    "lane_receipt_writes_allowed": true,
+    "aggregator_may_rebind_candidate": false
+  },
+  "aggregation": {
+    "require_one_receipt_per_lane": true,
+    "require_sha_and_tree_equality_across_all_lanes": true,
+    "mismatch_disposition": "FAIL_CLOSED; apply rerun-rules.json",
+    "produce_final_receipt_before_all_bindings_match": false
+  }
+}
