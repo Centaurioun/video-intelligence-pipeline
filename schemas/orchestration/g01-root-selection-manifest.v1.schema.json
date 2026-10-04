@@ -54,6 +54,7 @@
     "selection": {
       "type": "object",
       "additionalProperties": false,
+      "description": "generation_id and generation_ordinal MUST identify the exact selected handoff for task_id; handoff_ref and artifact_revision MUST resolve to that exact immutable handoff revision, while root_ledger_head_sha and controller_checkpoint_ref MUST bind its pinned complete history and checkpoint. Consumers MUST verify these cross-field and cross-artifact bindings semantically.",
       "required": ["task_id", "generation_id", "generation_ordinal", "handoff_ref", "root_ledger_head_sha", "controller_checkpoint_ref", "artifact_revision"],
       "properties": {
         "task_id": {"type": "string", "enum": ["H3-A07", "H3-B05", "H3-C05", "H3-D05", "H3-E05", "H3-F03"]},

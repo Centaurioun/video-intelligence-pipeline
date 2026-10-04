@@ -53,6 +53,7 @@
     "changed_paths": {
       "type": "array",
       "uniqueItems": true,
+      "description": "Paths MUST be sorted in ascending lexical repository-path order. Consumers MUST verify ordering because JSON Schema cannot compare adjacent array values.",
       "items": {"$ref": "#/$defs/repositoryPath"}
     },
     "owner": {"type": "string", "minLength": 1},
@@ -67,26 +68,26 @@
     "consumed_contracts": {
       "type": "array",
       "uniqueItems": true,
-      "description": "Contract IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated contract_id values with different fingerprints.",
+      "description": "Entries MUST be sorted by contract_id. Contract IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated contract_id values with different fingerprints and verify ordering.",
       "items": {"$ref": "#/$defs/contractFingerprint"}
     },
     "produced_contracts": {
       "type": "array",
       "uniqueItems": true,
-      "description": "Contract IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated contract_id values with different fingerprints.",
+      "description": "Entries MUST be sorted by contract_id. Contract IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated contract_id values with different fingerprints and verify ordering.",
       "items": {"$ref": "#/$defs/contractFingerprint"}
     },
     "contract_snapshot_refs": {"$ref": "#/$defs/contractSnapshotRefs"},
     "problems": {
       "type": "array",
       "uniqueItems": true,
-      "description": "Problem IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated problem_id values with different references.",
+      "description": "Entries MUST be sorted by problem_id. Problem IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated problem_id values with different references and verify ordering.",
       "items": {"$ref": "#/$defs/problemRef"}
     },
     "deltas": {
       "type": "array",
       "uniqueItems": true,
-      "description": "Delta IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated delta_id values with different references.",
+      "description": "Entries MUST be sorted by delta_id. Delta IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated delta_id values with different references and verify ordering.",
       "items": {"$ref": "#/$defs/deltaRef"}
     },
     "problem_delta_inventory_ref": {"$ref": "#/$defs/immutableEvidenceRef"},
@@ -94,12 +95,14 @@
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
+      "description": "Refs MUST be sorted by (locator.object_id, locator.path, source_identity, source_revision, sha256). Consumers MUST verify ordering because JSON Schema cannot compare adjacent array values.",
       "items": {"$ref": "#/$defs/immutableEvidenceRef"}
     },
     "evidence_refs": {
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
+      "description": "Refs MUST be sorted by (locator.object_id, locator.path, source_identity, source_revision, sha256). Consumers MUST verify ordering because JSON Schema cannot compare adjacent array values.",
       "items": {"$ref": "#/$defs/immutableEvidenceRef"}
     },
     "supersedes": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/immutableEvidenceRef"}]},
@@ -198,12 +201,13 @@
     "contractSnapshot": {
       "type": "object",
       "additionalProperties": false,
+      "description": "contracts MUST be sorted by contract_id and exactly equal the enclosing consumed_contracts or produced_contracts array, respectively. Consumers MUST verify these cross-object bindings and ordering semantically.",
       "required": ["contracts", "snapshot_ref"],
       "properties": {
         "contracts": {
           "type": "array",
           "uniqueItems": true,
-          "description": "Contract IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated contract_id values with different fingerprints.",
+          "description": "Entries MUST be sorted by contract_id. Contract IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated contract_id values with different fingerprints and verify ordering.",
           "items": {"$ref": "#/$defs/contractFingerprint"}
         },
         "snapshot_ref": {"$ref": "#/$defs/immutableEvidenceRef"}
@@ -221,6 +225,7 @@
     "problemRef": {
       "type": "object",
       "additionalProperties": false,
+      "description": "The problems array MUST be sorted by problem_id; consumers MUST verify ordering because JSON Schema cannot compare adjacent array values.",
       "required": ["problem_id", "ref", "sha256"],
       "properties": {
         "problem_id": {"type": "string", "minLength": 1},
@@ -231,6 +236,7 @@
     "deltaRef": {
       "type": "object",
       "additionalProperties": false,
+      "description": "The deltas array MUST be sorted by delta_id; consumers MUST verify ordering because JSON Schema cannot compare adjacent array values.",
       "required": ["delta_id", "ref", "sha256"],
       "properties": {
         "delta_id": {"type": "string", "minLength": 1},
@@ -241,6 +247,7 @@
     "staleBase": {
       "type": "object",
       "additionalProperties": false,
+      "description": "status MUST be CURRENT iff the enclosing handoff base_sha exactly equals compared_integration_head_sha; every other relation MUST be STALE. Consumers MUST enforce this cross-property equality semantically.",
       "required": ["target_identity", "status", "compared_integration_head_sha", "comparison_procedure", "evidence_ref"],
       "properties": {
         "target_identity": {"type": "string", "minLength": 1},
@@ -253,6 +260,7 @@
     "featureReview": {
       "type": "object",
       "additionalProperties": false,
+      "description": "candidate_sha, tree_sha, and generation_id MUST exactly equal the enclosing handoff identity. Consumers MUST enforce these cross-object bindings semantically.",
       "required": ["status", "candidate_sha", "tree_sha", "generation_id", "ref", "sha256"],
       "properties": {
         "status": {"type": "string", "enum": ["PASS", "NEEDS_WORK", "PENDING", "NOT_OBSERVED"]},
@@ -279,10 +287,10 @@
           "properties": {
             "action_id": {"type": "string", "minLength": 1},
             "operation": {"type": "string", "minLength": 1},
-            "paths": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/repositoryPath"}},
-            "input_refs": {"type": "array", "items": {"$ref": "#/$defs/immutableEvidenceRef"}},
-            "expected_output_digests": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/mechanicalOutputDigest"}},
-            "supporting_evidence_refs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/immutableEvidenceRef"}}
+            "paths": {"type": "array", "uniqueItems": true, "description": "Paths MUST be sorted in ascending lexical repository-path order; consumers MUST verify ordering.", "items": {"$ref": "#/$defs/repositoryPath"}},
+            "input_refs": {"type": "array", "uniqueItems": true, "description": "Refs MUST be sorted by (locator.object_id, locator.path, source_identity, source_revision, sha256); consumers MUST verify ordering.", "items": {"$ref": "#/$defs/immutableEvidenceRef"}},
+            "expected_output_digests": {"type": "array", "uniqueItems": true, "description": "Entries MUST be sorted by path; consumers MUST verify ordering.", "items": {"$ref": "#/$defs/mechanicalOutputDigest"}},
+            "supporting_evidence_refs": {"type": "array", "minItems": 1, "uniqueItems": true, "description": "Refs MUST be sorted by (locator.object_id, locator.path, source_identity, source_revision, sha256); consumers MUST verify ordering.", "items": {"$ref": "#/$defs/immutableEvidenceRef"}}
           }
         }
       ]

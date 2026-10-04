@@ -120,6 +120,7 @@ def test_generation_ordinal_suffix_equality_is_a_declared_semantic_constraint():
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     description = schema["$defs"]["selection"]["properties"]["generation_ordinal"]["description"]
     assert "MUST validate the equality semantically" in description
+    assert "MUST verify these cross-field and cross-artifact bindings semantically" in schema["$defs"]["selection"]["description"]
     mismatch = valid_document()
     mismatch["selections"][0]["generation_id"] = "g01-root-generation/H3-A07/00000099"
     assert errors(mismatch) == []

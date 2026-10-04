@@ -150,9 +150,24 @@ def test_generation_ordinal_binding_and_property_id_uniqueness_are_declared_sema
     assert "consumers MUST also reject repeated delta_id" in schema["properties"]["deltas"]["description"]
     assert "consumers MUST also reject repeated contract_id" in schema["properties"]["consumed_contracts"]["description"]
     assert "consumers MUST also reject repeated contract_id" in schema["$defs"]["contractSnapshot"]["properties"]["contracts"]["description"]
+    assert "MUST be sorted by contract_id" in schema["properties"]["consumed_contracts"]["description"]
+    assert "MUST be sorted by problem_id" in schema["properties"]["problems"]["description"]
+    assert "MUST be sorted by delta_id" in schema["properties"]["deltas"]["description"]
+    assert "exactly equal the enclosing consumed_contracts or produced_contracts" in schema["$defs"]["contractSnapshot"]["description"]
+    assert "MUST be CURRENT iff" in schema["$defs"]["staleBase"]["description"]
+    assert "MUST exactly equal the enclosing handoff identity" in schema["$defs"]["featureReview"]["description"]
     mismatch = valid_document()
     mismatch["generation_id"] = "g01-root-generation/H3-A07/00000002"
     assert errors(mismatch) == []
+    stale_mismatch = valid_document()
+    stale_mismatch["stale_base"]["compared_integration_head_sha"] = "4" * 40
+    assert errors(stale_mismatch) == []
+    review_mismatch = valid_document()
+    review_mismatch["feature_review"]["candidate_sha"] = "5" * 40
+    assert errors(review_mismatch) == []
+    contract_mismatch = valid_document()
+    contract_mismatch["contract_snapshot_refs"]["consumed"]["contracts"][0]["fingerprint"] = "6" * 40
+    assert errors(contract_mismatch) == []
 
 
 @pytest.mark.parametrize("locator", [{"type": "URL", "object_id": "a" * 40, "path": "evidence/a.json"}, {"type": "GIT_BLOB", "object_id": "a" * 40, "path": "../mutable.json"}, {"type": "GIT_BLOB", "object_id": "a" * 40, "path": "/tmp/evidence.json"}, {"type": "GIT_BLOB", "object_id": "a" * 40, "path": "https://example.test/evidence.json"}])
