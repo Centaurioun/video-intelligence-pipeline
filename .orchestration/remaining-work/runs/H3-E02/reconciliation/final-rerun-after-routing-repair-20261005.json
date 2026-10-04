@@ -90,7 +90,14 @@
   "problems": [
     "H3-E02-BOOTSTRAP-001 remains OPEN because launch preflight failed"
   ],
-  "push_status": "PENDING",
+  "push_observation": {
+    "checkpoint_head": "05d25aa0b8262519ae75208fb5635ddb665136ef",
+    "checkpoint_remote_equal": true,
+    "final_receipt_update_commit": "PENDING",
+    "push_mode": "NON_FORCE",
+    "push_target": "integration/h3-e02-timebase-v101-controller-reconciliation-rerun-20261005"
+  },
+  "push_status": "NON_FORCE_PUSHED_CHECKPOINT",
   "push_target": "integration/h3-e02-timebase-v101-controller-reconciliation-rerun-20261005",
   "review_bundle": {
     "current_fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
