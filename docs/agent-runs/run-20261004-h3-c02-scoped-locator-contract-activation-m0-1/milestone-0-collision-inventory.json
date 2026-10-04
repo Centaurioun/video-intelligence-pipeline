@@ -1,0 +1,575 @@
+{
+  "approved_specimen_blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+  "approved_specimen_commit": "f9ef7fba324cd8d86d61bed1224db1d7d0253a0b",
+  "approved_specimen_path": "docs/agent-runs/run-20261004-h3-c02-locator-contract-transition-impact-reconciliation/scoped-contract-specimen.md",
+  "atlas": {
+    "blob": "c40c927a20126480ca72cd83373467b4c62eafd7",
+    "nodes": {
+      "H3-C02": {
+        "candidate_generation": {
+          "contract_fingerprints": {
+            "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+            "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+            "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+            "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+          },
+          "overlay_version": "h3-c02-build-overlay-after-b04-v1.0.0-batch-006-authority-reconciled",
+          "prompt_core_version": "h3-c02-core-v1.0.1",
+          "sha": "33cfc22825970c1839e118a6f5769b593587245c",
+          "tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed"
+        },
+        "consumed_contracts": [
+          {
+            "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+            "id": "persistent_index_terminal"
+          },
+          {
+            "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+            "id": "vip_fvs_retrieval_adapter"
+          },
+          {
+            "fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+            "id": "vip_fvs_real_source_service"
+          },
+          {
+            "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+            "id": "vip_fvs_semantic_index"
+          }
+        ],
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json",
+        "problem_ids": [],
+        "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+        "prompt_core_sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+        "state": "VERIFY_READY"
+      },
+      "H3-C03": {
+        "candidate_generation": null,
+        "consumed_contracts": [
+          {
+            "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+            "id": "persistent_index_terminal"
+          },
+          {
+            "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+            "id": "persistent_index_indexer"
+          },
+          {
+            "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56",
+            "id": "persistent_index_storage"
+          }
+        ],
+        "overlay_ref": null,
+        "problem_ids": [],
+        "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+        "prompt_core_sha256": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+        "state": "DIRTY_BY_CONTRACT_DELTA"
+      },
+      "H3-C04": {
+        "candidate_generation": null,
+        "consumed_contracts": [
+          {
+            "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+            "id": "persistent_index_terminal"
+          },
+          {
+            "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56",
+            "id": "persistent_index_storage"
+          },
+          {
+            "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+            "id": "resource_policy_v5"
+          }
+        ],
+        "overlay_ref": null,
+        "problem_ids": [],
+        "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+        "prompt_core_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+        "state": "PLANNED"
+      },
+      "H3-C05": {
+        "candidate_generation": null,
+        "consumed_contracts": [
+          {
+            "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+            "id": "vip_fvs_retrieval_adapter"
+          },
+          {
+            "fingerprint": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+            "id": "vip_fvs_coordinator"
+          },
+          {
+            "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+            "id": "canonical_contracts"
+          },
+          {
+            "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+            "id": "vip_fvs_semantic_index"
+          }
+        ],
+        "overlay_ref": null,
+        "problem_ids": [],
+        "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.md",
+        "prompt_core_sha256": "71b9a4473b47f166b5574b072b199a7875873c68ae0e1426ee1e6547fff7b670",
+        "state": "PLANNED"
+      }
+    },
+    "unmodified_boundary_and_expected_state_sentinels": {
+      "H3-A05": {
+        "candidate_generation": null,
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-after-controller-convergence-20261004.json",
+        "problem_ids": [],
+        "state": "READY"
+      },
+      "H3-E01": {
+        "candidate_generation": {
+          "contract_fingerprints": {
+            "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+            "gate3_refinement": "a27f0081a94900ad3abc37f09e04d26345428062",
+            "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+            "vip_fvs_refinement_adapter": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
+          },
+          "overlay_version": "h3-e01-verify-repaired-v1.0.0",
+          "prompt_core_version": "h3-e01-core-v1.0.0",
+          "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+          "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+        },
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay-verify-repaired-001.json",
+        "problem_ids": [],
+        "state": "VERIFIED"
+      },
+      "H3-E02": {
+        "candidate_generation": null,
+        "overlay_ref": null,
+        "problem_ids": [
+          "H3-E02-BOOTSTRAP-001"
+        ],
+        "state": "DIRTY_BY_CONTRACT_DELTA"
+      },
+      "H3-E04": {
+        "candidate_generation": null,
+        "overlay_ref": null,
+        "problem_ids": [],
+        "state": "PLANNED"
+      },
+      "H3-E05": {
+        "candidate_generation": null,
+        "overlay_ref": null,
+        "problem_ids": [],
+        "state": "PLANNED"
+      }
+    }
+  },
+  "collision_checks": {
+    "C02_C05_core_versions_and_paths_unique": true,
+    "all_C02_C05_markdown_metadata_hashes_match": true,
+    "contract_id_unique": true,
+    "core_hash_path_issues": [],
+    "global_prompt_index_duplicate_groups": {
+      "core_refs": {},
+      "task_ids": {},
+      "versions": {}
+    },
+    "nonblocking_current_index_atlas_state_mismatch": {
+      "C02": "prompt-index row records READY while Atlas records VERIFY_READY; inventory only, no mutation authorized"
+    },
+    "normative_path_unique": true,
+    "prompt_index_matches_atlas": true,
+    "prompt_index_rows_unique_for_C02_C05": true,
+    "prompt_index_state_matches_atlas": false,
+    "prompt_index_state_mismatches": [
+      {
+        "atlas_state": "VERIFY_READY",
+        "prompt_index_state": "READY",
+        "task_id": "H3-C02"
+      }
+    ]
+  },
+  "controller_advancement_reconciliation": {
+    "current_frontier_remote_head": "6e8f4ce4b51ec7a0ee369126603129f48bf6679",
+    "current_frontier_remote_ref": "origin/integration/h3-frontier-a05-e02-ready-20261004",
+    "current_verified_frontier_head": "6e8f4ce4b51ec7a0ee369126603129f48bf6679",
+    "excluded_non_controller_repair_branch": {
+      "head": "9095573c3090700859a8c7f445b545f2daa9a358",
+      "reason": "plan/design repair branch; not the verified controller frontier and not used for readiness or collision conclusions",
+      "ref": "repair/h3-c02-batch008-findings-20261004"
+    },
+    "fresh_fetch_before_inventory": true,
+    "newer_commit_on_current_frontier_ref_after_frontier": false,
+    "older_plan_snapshot_head_excluded": "940ac4ec3f2404b0b999688a3ce12c1724382d40"
+  },
+  "controller_branch_observed": "integration/h3-frontier-a05-e02-ready-20261004",
+  "controller_commit_subject": "record independent frontier reconciliation review",
+  "controller_head": "6e8f4ce4b51ec7a0ee369126603129f48bf6679",
+  "controller_head_matches_fetched_remote": true,
+  "core_version_hash_path_issues": [],
+  "core_version_inventory": {
+    "H3-C02": {
+      "first_unused_successor_candidate": "h3-c02-core-v1.0.2",
+      "paths_unique": true,
+      "version_labels_unique": true,
+      "versions": [
+        {
+          "actual_markdown_sha256": "ddcbf7dac4450365cee1973a37de2363fe7ac85d2c9c8ee517fa2b3ec7a64f5c",
+          "hash_match": true,
+          "json_blob": "9a762d3ce286e4eecc13c89cf0c9eb59c9434124",
+          "json_path": ".orchestration/remaining-work/prompts/H3-C02/core.json",
+          "markdown_blob": "80f9d93a82f2f62909b70f0bdd4f4f70b0187a3c",
+          "markdown_path": ".orchestration/remaining-work/prompts/H3-C02/core.md",
+          "metadata_declared_markdown_sha256": "ddcbf7dac4450365cee1973a37de2363fe7ac85d2c9c8ee517fa2b3ec7a64f5c",
+          "version": "h3-c02-core-v1.0.0"
+        },
+        {
+          "actual_markdown_sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+          "hash_match": true,
+          "json_blob": "e48a3c7a02a211dd73ec07d7217659b01e10fa24",
+          "json_path": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.json",
+          "markdown_blob": "fd18764eb27ba8679a5eeb59adb063f35c3ac080",
+          "markdown_path": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+          "metadata_declared_markdown_sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+          "version": "h3-c02-core-v1.0.1"
+        }
+      ]
+    },
+    "H3-C03": {
+      "first_unused_successor_candidate": "h3-c03-core-v1.0.2",
+      "paths_unique": true,
+      "version_labels_unique": true,
+      "versions": [
+        {
+          "actual_markdown_sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+          "hash_match": true,
+          "json_blob": "30d911c98036ff26d237cce9fbda688f660f2ab9",
+          "json_path": ".orchestration/remaining-work/prompts/H3-C03/core.json",
+          "markdown_blob": "c1aa574ce717d7b782dde3e192de5aef0b0ef963",
+          "markdown_path": ".orchestration/remaining-work/prompts/H3-C03/core.md",
+          "metadata_declared_markdown_sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+          "version": "h3-c03-core-v1.0.0"
+        },
+        {
+          "actual_markdown_sha256": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+          "hash_match": true,
+          "json_blob": "eae584ad3c1fbd23af31531cbfaee26bbe2e4161",
+          "json_path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.json",
+          "markdown_blob": "dbc1b8349d3ec776d03cc04415954caa21527022",
+          "markdown_path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+          "metadata_declared_markdown_sha256": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+          "version": "h3-c03-core-v1.0.1"
+        }
+      ]
+    },
+    "H3-C04": {
+      "first_unused_successor_candidate": "h3-c04-core-v1.0.1",
+      "paths_unique": true,
+      "version_labels_unique": true,
+      "versions": [
+        {
+          "actual_markdown_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+          "hash_match": true,
+          "json_blob": "608ccd24391d02fcfdd30bed24bcd94f557b592c",
+          "json_path": ".orchestration/remaining-work/prompts/H3-C04/core.json",
+          "markdown_blob": "4f29d1b2b2cf8f56091a0ded50b87146b3c18d2c",
+          "markdown_path": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+          "metadata_declared_markdown_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+          "version": "h3-c04-core-v1.0.0"
+        }
+      ]
+    },
+    "H3-C05": {
+      "first_unused_successor_candidate": "h3-c05-core-v1.0.3",
+      "paths_unique": true,
+      "version_labels_unique": true,
+      "versions": [
+        {
+          "actual_markdown_sha256": "4a95dc87e0093a90f93d01d190666ca95b394d364d84920a8543bdaba2d486eb",
+          "hash_match": true,
+          "json_blob": "c710e4f7446bf562aa34a9506d21d3cf3ba02219",
+          "json_path": ".orchestration/remaining-work/prompts/H3-C05/core.json",
+          "markdown_blob": "3f7baeb9458da46ec68752d19074dad7b2d985b1",
+          "markdown_path": ".orchestration/remaining-work/prompts/H3-C05/core.md",
+          "metadata_declared_markdown_sha256": "4a95dc87e0093a90f93d01d190666ca95b394d364d84920a8543bdaba2d486eb",
+          "version": "h3-c05-core-v1.0.0"
+        },
+        {
+          "actual_markdown_sha256": "f1bf779439bb640a2411e73b11bbd35958371504922b4089e68495e196e38843",
+          "hash_match": true,
+          "json_blob": "567229f5dfd1c70672669d3f17920b1eab855dfb",
+          "json_path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.json",
+          "markdown_blob": "cfca61b9d548fedb292fb69893291543a25938ea",
+          "markdown_path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md",
+          "metadata_declared_markdown_sha256": "f1bf779439bb640a2411e73b11bbd35958371504922b4089e68495e196e38843",
+          "version": "h3-c05-core-v1.0.1"
+        },
+        {
+          "actual_markdown_sha256": "71b9a4473b47f166b5574b072b199a7875873c68ae0e1426ee1e6547fff7b670",
+          "hash_match": true,
+          "json_blob": "5d319be75bd21f6a4955217ff17dae2104cc39a3",
+          "json_path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.json",
+          "markdown_blob": "81047d56cb828e0973a9693b5e06e0e740d90af7",
+          "markdown_path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.md",
+          "metadata_declared_markdown_sha256": "71b9a4473b47f166b5574b072b199a7875873c68ae0e1426ee1e6547fff7b670",
+          "version": "h3-c05-core-v1.0.2"
+        }
+      ]
+    }
+  },
+  "expected_frontier_facts": {
+    "H3-A05": "READY",
+    "H3-E02": "DIRTY_BY_CONTRACT_DELTA"
+  },
+  "expected_specimen_blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+  "inventory_scope": {
+    "contract_id_collision": [],
+    "first_unused_contract_id_available": true,
+    "global_canonical_contracts_fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "global_canonical_file_blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "normative_source_path_collision": false,
+    "registered_contract_count": 59,
+    "registered_contract_ids": [
+      "canonical_main_at_chunk_c",
+      "atlas_tooling_base",
+      "canonical_contracts",
+      "resource_policy_v5",
+      "atlas_design",
+      "execution_portfolio_design",
+      "gate0_rev18_plan_v7",
+      "gate0_task3_frozen_candidate",
+      "gate0_task3_frozen_tree",
+      "gate0_task4_successor_amendment",
+      "persistent_index_terminal",
+      "persistent_index_attempt4",
+      "persistent_index_indexer",
+      "persistent_index_search",
+      "persistent_index_storage",
+      "vip_fvs_local_semantic",
+      "vip_fvs_retrieval_adapter",
+      "vip_fvs_coordinator",
+      "vip_fvs_real_source_service",
+      "vip_fvs_editorial_plan",
+      "gate3_refinement",
+      "gate3_plan",
+      "gate3_qc",
+      "real_source_fvs_reconciliation",
+      "gate1_synthetic_candidate",
+      "gate2_synthetic_candidate",
+      "gate2_reconciliation",
+      "gate3_functional_candidate",
+      "gate3_reconciliation",
+      "gate0_projection_successor_spec",
+      "gate0_projection_successor_plan",
+      "persistent_index_model_space",
+      "vip_fvs_cli",
+      "vip_fvs_source_adapter",
+      "gate1_benchmark_spec",
+      "gate1_synthetic_plan",
+      "execution_bootstrap_handoff",
+      "vip_fvs_refinement_adapter",
+      "vip_fvs_review_bundle",
+      "vip_fvs_human_decision",
+      "vip_fvs_real_plan",
+      "vip_fvs_local_preview",
+      "vip_fvs_preview_verifier",
+      "vip_fvs_preview_qc",
+      "vip_fvs_preview_receipt",
+      "gate2_protocol_candidate",
+      "gate2_measure_candidate",
+      "gate2_preregistration_schema_candidate",
+      "gate2_measurement_schema_candidate",
+      "gate2_faults_candidate",
+      "gate2_workload_candidate",
+      "gate2_model_candidate",
+      "gate2_experiments_candidate",
+      "gate2_decision_candidate",
+      "gate2_verify_candidate",
+      "gate2_cli_candidate",
+      "gate2_discrimination_candidate",
+      "gate2_disposition_schema_candidate",
+      "vip_fvs_semantic_index"
+    ],
+    "registry_blob": "4a298aa0bc8064070cf23904cfcf200ffbc7665c",
+    "registry_path": ".orchestration/remaining-work/atlas/contract-registry.json",
+    "source_path_available": true
+  },
+  "open_problems": [
+    {
+      "disposition": null,
+      "path": ".orchestration/remaining-work/runs/H3-A02/problems/P-H3-A02-DEP-MERGE-001.json",
+      "problem_id": "P-H3-A02-DEP-MERGE-001",
+      "status": "RESOLVED"
+    },
+    {
+      "disposition": "RESOLVED_AUTHORIZED_PRODUCER_TRANSITION",
+      "path": ".orchestration/remaining-work/runs/H3-B04/problems/H3-B04-CD-001.json",
+      "problem_id": "H3-B04-CD-001",
+      "status": "CLOSED"
+    },
+    {
+      "disposition": "RESOLVED_AUTHORIZED_PRODUCER_TRANSITION",
+      "path": ".orchestration/remaining-work/runs/H3-B05/problems/H3-B05-CD-001.json",
+      "problem_id": "H3-B05-CD-001",
+      "status": "CLOSED"
+    },
+    {
+      "disposition": "OPEN_REQUIRES_CORE_RECONCILIATION",
+      "path": ".orchestration/remaining-work/runs/H3-E02/problems/H3-E02-BOOTSTRAP-001.json",
+      "problem_id": "H3-E02-BOOTSTRAP-001",
+      "status": "OPEN"
+    }
+  ],
+  "overlays_and_in_flight": {
+    "active_in_flight_assessment": "The exact controller reports C02 VERIFY_READY with candidate 33cfc228...; its verification overlay names verification/h3-c02-batch-008-20261004, but no such remote branch or explicit in-flight worker record is present. C03 is DIRTY_BY_CONTRACT_DELTA and C04/C05 are PLANNED with no Atlas overlay references. No C02-C05 launch/worker is inferred as currently running.",
+    "assessment": "No separate in-flight worker record is encoded in the exact controller tree; C02 has a recorded VERIFY overlay for candidate generation 33cfc228..., while C03-C05 have no active overlay reference.",
+    "explicit_in_flight_records_present": false,
+    "observed_remote_h3_c02_refs": {
+      "origin/execution/h3-c02-batch-006-20261003": "d8de8d5b6bbadadda4658129c8c0fc4901969483",
+      "origin/implementation/h3-c02-scoped-locator-contract-source-20261004": "ABSENT_BEFORE_THIS_TASK",
+      "origin/verification/h3-c02-batch-008-20261004": "ABSENT"
+    },
+    "records": {
+      "H3-C02": [
+        {
+          "atlas_referenced": false,
+          "base_sha": "a8908a9244da79947354d515a17ba554a7d3f71e",
+          "blob": "d5cf7cf1042ff67cc8ebd7f160d93265a9c92171",
+          "branch": "NOT_LAUNCHED",
+          "candidate_generation": null,
+          "open_problem_ids": [],
+          "path": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-001.json",
+          "reconciled_at_head": "a8908a9244da79947354d515a17ba554a7d3f71e",
+          "version": "h3-c02-build-overlay-after-b04-v1.0.0"
+        },
+        {
+          "atlas_referenced": false,
+          "base_sha": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+          "blob": "c1026ba8060c40c7ba7ffe8ae46da9055811d84d",
+          "branch": "execution/h3-c02-batch-006-20261003",
+          "candidate_generation": null,
+          "open_problem_ids": [],
+          "path": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+          "reconciled_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+          "version": "h3-c02-build-overlay-after-b04-v1.0.0-batch-006-authority-reconciled"
+        },
+        {
+          "atlas_referenced": true,
+          "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+          "blob": "8fbeb4301b9245968108975cc27a7fbb27d863e2",
+          "branch": "verification/h3-c02-batch-008-20261004",
+          "candidate_generation": {
+            "execution_branch": "execution/h3-c02-batch-006-20261003",
+            "sha": "33cfc22825970c1839e118a6f5769b593587245c",
+            "tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed"
+          },
+          "open_problem_ids": [],
+          "path": ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json",
+          "reconciled_at_head": "0f86e18025f8dae2bf1c3ce28f53e4e79bb2d179",
+          "version": "h3-c02-verify-overlay-batch-008-v1.0.0"
+        }
+      ],
+      "H3-C03": [],
+      "H3-C04": [],
+      "H3-C05": []
+    }
+  },
+  "plan_head": "847701da0675a950f93270cfd0c98dd217fafaa0",
+  "plan_head_object_type": "commit",
+  "prompt_index": {
+    "blob": "aa09934ba2ffdaf7a18dc514ef364b8d1128ee03",
+    "global_duplicate_core_ref_rows": {},
+    "global_duplicate_task_id_rows": {},
+    "global_duplicate_version_rows": {},
+    "relevant_rows": {
+      "H3-C02": {
+        "atlas_state_current": "VERIFY_READY",
+        "atlas_state_in_index": "READY",
+        "atlas_state_matches": false,
+        "core_path_hash_version_matches_metadata_and_atlas": true,
+        "duplicate_rows": false,
+        "row_count": 1,
+        "row_matches_current_atlas": false,
+        "rows": [
+          {
+            "atlas_state": "READY",
+            "chapter_id": "H1-C",
+            "core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+            "executor_mode": "PARALLEL_PORTFOLIO",
+            "metadata_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.json",
+            "resource_class": "LIGHTWEIGHT_CPU_TEST",
+            "sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+            "task_id": "H3-C02",
+            "version": "h3-c02-core-v1.0.1"
+          }
+        ]
+      },
+      "H3-C03": {
+        "atlas_state_current": "DIRTY_BY_CONTRACT_DELTA",
+        "atlas_state_in_index": "DIRTY_BY_CONTRACT_DELTA",
+        "atlas_state_matches": true,
+        "core_path_hash_version_matches_metadata_and_atlas": true,
+        "duplicate_rows": false,
+        "row_count": 1,
+        "row_matches_current_atlas": true,
+        "rows": [
+          {
+            "atlas_state": "DIRTY_BY_CONTRACT_DELTA",
+            "chapter_id": "H1-C",
+            "core_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+            "executor_mode": "PARALLEL_PORTFOLIO",
+            "metadata_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.json",
+            "resource_class": "LIGHTWEIGHT_CPU_TEST",
+            "sha256": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+            "task_id": "H3-C03",
+            "version": "h3-c03-core-v1.0.1"
+          }
+        ]
+      },
+      "H3-C04": {
+        "atlas_state_current": "PLANNED",
+        "atlas_state_in_index": "PLANNED",
+        "atlas_state_matches": true,
+        "core_path_hash_version_matches_metadata_and_atlas": true,
+        "duplicate_rows": false,
+        "row_count": 1,
+        "row_matches_current_atlas": true,
+        "rows": [
+          {
+            "atlas_state": "PLANNED",
+            "chapter_id": "H1-C",
+            "core_ref": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+            "executor_mode": "PARALLEL_PORTFOLIO",
+            "metadata_ref": ".orchestration/remaining-work/prompts/H3-C04/core.json",
+            "resource_class": "LIGHTWEIGHT_CPU_TEST",
+            "sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+            "task_id": "H3-C04",
+            "version": "h3-c04-core-v1.0.0"
+          }
+        ]
+      },
+      "H3-C05": {
+        "atlas_state_current": "PLANNED",
+        "atlas_state_in_index": "PLANNED",
+        "atlas_state_matches": true,
+        "core_path_hash_version_matches_metadata_and_atlas": true,
+        "duplicate_rows": false,
+        "row_count": 1,
+        "row_matches_current_atlas": true,
+        "rows": [
+          {
+            "atlas_state": "PLANNED",
+            "chapter_id": "H1-C",
+            "core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.md",
+            "executor_mode": "PARALLEL_PORTFOLIO",
+            "metadata_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.json",
+            "resource_class": "LIGHTWEIGHT_CPU_TEST",
+            "sha256": "71b9a4473b47f166b5574b072b199a7875873c68ae0e1426ee1e6547fff7b670",
+            "task_id": "H3-C05",
+            "version": "h3-c05-core-v1.0.2"
+          }
+        ]
+      }
+    }
+  },
+  "schema_version": "h3-c02-scoped-locator-contract-activation-m0-inventory.v1",
+  "specimen_blob_matches": true,
+  "state_mutations_performed": [],
+  "task": "H3-C02-SCOPED-LOCATOR-CONTRACT-ACTIVATION-MILESTONE0-1",
+  "write_boundary": "Milestone 0 inventory only; Milestone 1 source file is the sole normative architecture write. No registry, Atlas, prompt index, Frozen Core, product, test, global canonical contract, or E01/E04/E05 mutation is authorized."
+}
