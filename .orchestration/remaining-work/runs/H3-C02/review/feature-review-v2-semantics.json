@@ -1,0 +1,21 @@
+{
+  "run_id": "H3-C02-P008-DESIGN-V2-20261004",
+  "lane_id": "VERIFY-DESIGN-REVIEW-V2-001",
+  "base_sha": "a992baeffff615cdb5692e5610416b484649a571",
+  "candidate_sha": "a992baeffff615cdb5692e5610416b484649a571",
+  "status": "APPROVED_DESIGN_PROPOSAL_AWAITING_OWNER_DECISION",
+  "evaluated_document": ".orchestration/remaining-work/runs/H3-C02/locator-provenance-design-reconciliation-v2.md",
+  "findings": [
+    {
+      "severity": "INFORMATIONAL",
+      "path": ".orchestration/remaining-work/runs/H3-C02/locator-provenance-design-reconciliation-v2.md",
+      "finding": "V1 proposal Family D over-claimed cross-system atomicity between POSIX stat and SQLite commit. V2 properly models source_locations as an ingestion occurrence observation projection with fail-closed change detection and mandatory at-use byte verification.",
+      "disposition": "ACCEPTED",
+      "resolution": "V2 formulation eliminates the impossible atomicity claim, models observation time T_obs and at-use verification, enforces the Upsert Metadata Rule to prevent Frankenstein rows, preserves existing storage schema, and establishes sound test oracles A-D."
+    }
+  ],
+  "contract_delta_identified": true,
+  "contract_documents_modified": false,
+  "product_source_modified": false,
+  "persistent_index_contract_registry_modified": false
+}
