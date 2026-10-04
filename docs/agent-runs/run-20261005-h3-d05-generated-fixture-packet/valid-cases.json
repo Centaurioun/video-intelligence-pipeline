@@ -364,6 +364,7 @@
         "recommendation",
         "gate_promotion"
       ],
+      "neutrality_interpretation": "Neutral means equal arm values and no superiority/winner claim; delta 0.0 remains below min_delta 0.5 and is therefore a valid synthetic QUALITY threshold failure.",
       "observations": {
         "backend": "NOT_OBSERVED",
         "resource": "NOT_OBSERVED",
@@ -443,6 +444,7 @@
             {
               "candidate_id": "candidate-b",
               "failure_reason": null,
+              "fixture_outcome_reason": "DECLARED_SYNTHETIC_OMISSION_NO_VECTOR_REQUESTED",
               "representation_id": "rep-v03-b-c",
               "space_id": "space-d05-2d-v1",
               "vector": null

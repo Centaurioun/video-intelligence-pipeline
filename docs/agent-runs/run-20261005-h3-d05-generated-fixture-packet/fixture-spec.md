@@ -25,8 +25,8 @@ No files under `src/` or `tests/` are changed. No fixture is installed under `te
 `valid-cases.json` contains six audit-aligned cases:
 
 1. `V01_ONE_AXIS_POSITIVE` — one declared changed axis, disjoint sources, fixed vectors, literal rankings, and a positive synthetic `macro_hit_at_1` delta of `1.0`.
-2. `V02_TIE_NO_FABRICATED_SUPERIORITY` — each candidate's dot product is `0.8` in both arms; literal tie order is candidate-a then candidate-b by UTF-8 bytes; delta is `0.0` and no superiority claim is allowed.
-3. `V03_PARTIAL_COVERAGE` — one explicit `OMITTED` row and one explicit `FAILED` row retain null score/rank, and the single-query denominator stays fixed.
+2. `V02_TIE_NO_FABRICATED_SUPERIORITY` — each candidate's dot product is `0.8` in both arms; literal tie order is candidate-a then candidate-b by UTF-8 bytes; equal arm values and no superiority claim define “neutral.” The `0.0` delta is still below `min_delta=0.5`, so the valid synthetic disposition is `QUALITY`, not a pass.
+3. `V03_PARTIAL_COVERAGE` — one explicit `OMITTED` row carries fixture-level reason `DECLARED_SYNTHETIC_OMISSION_NO_VECTOR_REQUESTED` (separate from the D03 failure field), and one explicit `FAILED` row retain null score/rank; the single-query denominator stays fixed.
 4. `V04_VALID_QUALITY_FAILURE` — protocol validity stays `VALID`; the literal delta is `-1.0` and outcome class is `QUALITY`.
 5. `V05_VALID_RESOURCE_FAILURE` — one frozen `RESOURCE_OPERABILITY` event has `occurred_at="SYNTHETIC_FIXED"`; resource measurements remain `NOT_OBSERVED`.
 6. `V06_DETERMINISTIC_REBUILD_PAIR` — two independent output roots replay the same frozen fixture identity with literal ranking/report expectations.
