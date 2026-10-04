@@ -7,7 +7,7 @@
 
 ## Authority and method
 
-The audit used `docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md` as the normative rule and the C02 successor `h3-c02-core-v1.0.2`. The contract registry identifies the normative blob with semantic fingerprint `8dcbaaff709457652c9bc46ccf627f3854ae4f66`; the core Markdown raw SHA-256 is `13f0a14c07dc2cfc631ac65f55af22bc365f5ab3fcdefa5c5ac02b5c7c3ca247`. Both authority references match the requested values.
+The audit used `docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md` as the normative rule and the C02 successor `h3-c02-core-v1.0.2`. The contract registry identifies the normative Git blob fingerprint as `8dcbaaff709457652c9bc46ccf627f3854ae4f66`; `git hash-object` reproduced it. The core Markdown raw SHA-256 is `13f0a14c07dc2cfc631ac65f55af22bc365f5ab3fcdefa5c5ac02b5c7c3ca247`. Both authority references match the requested values.
 
 The contract treats a locator row as an observation at `T_obs`. Later use must check the expected digest. A `MEASURED` byte claim requires the bytes actually consumed to remain bound to the verified digest through a private verified snapshot or a suitable stable handle. A digest check before or after a subprocess that reopens a mutable path does not establish which bytes the subprocess consumed.
 
