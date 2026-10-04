@@ -1,0 +1,388 @@
+from __future__ import annotations
+
+import hashlib
+import importlib
+import json
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+
+
+def core():
+    return importlib.import_module("scripts.g01_root_candidate_handoff")
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, text=True, capture_output=True).stdout.strip()
+
+
+def init_repo(repo: Path, content: str = "base\n") -> str:
+    repo.mkdir(parents=True)
+    git(repo, "init", "-q")
+    git(repo, "config", "user.name", "Synthetic Publisher")
+    git(repo, "config", "user.email", "publisher@example.invalid")
+    (repo / "candidate.txt").write_text(content)
+    git(repo, "add", "candidate.txt")
+    git(repo, "commit", "-qm", "candidate")
+    return git(repo, "rev-parse", "HEAD")
+
+
+def verified_genesis(tmp_path: Path):
+    fixtures = importlib.import_module("test_g01_root_candidate_handoff")
+    repo = tmp_path / "root-candidate"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    git(repo, "config", "user.name", "Synthetic Publisher")
+    git(repo, "config", "user.email", "publisher@example.invalid")
+    (repo / "src").mkdir()
+    (repo / "src/example.py").write_text("base\n")
+    git(repo, "add", "src/example.py")
+    git(repo, "commit", "-qm", "base")
+    (repo / "src/example.py").write_text("before\n")
+    git(repo, "commit", "-qam", "candidate base")
+    doc, record, checkpoints, repositories = fixtures.fully_resolvable_genesis(repo)
+    candidate = doc["candidate_sha"]
+    git(repo, "reset", "--hard", candidate)
+    controller = tmp_path / "controller"
+    init_repo(controller)
+    empty_ref, _ = fixtures.put_json(
+        controller, "checkpoints/empty-history.json", checkpoints[0]["checkpoint"],
+        identity=str(controller.resolve()),
+    )
+    checkpoints = [{"checkpoint": checkpoints[0]["checkpoint"], "ref": empty_ref}]
+    doc["prior_publication_checkpoint_ref"] = empty_ref
+    repositories = {**repositories, str(controller.resolve()): controller}
+    return doc, record, checkpoints, repositories, repo, controller
+
+
+def publish_genesis(doc, record, checkpoints, repositories, repo, controller, *, history=None, **overrides):
+    core_mod = core()
+    target = doc["stale_base"]["compared_integration_head_sha"]
+    arguments = {
+        "accepted_checkpoint": checkpoints[0]["checkpoint"],
+        "checkpoint_chain": checkpoints[:1],
+        "pinned_checkpoint_ref": checkpoints[0]["ref"],
+        "repositories": repositories,
+        "candidate_repository": repo,
+        "controller_repo": controller,
+        "goal_id": "synthetic-goal",
+        "run_lane_id": "run-synthetic/lane-publisher",
+        "created_at": "2026-10-05T10:00:00Z",
+        "approved_target_identity": doc["stale_base"]["target_identity"],
+        "resolve_target": lambda: target,
+        "push_authorized": False,
+    }
+    arguments.update(overrides)
+    return core_mod.publish_handoff(repo, doc, history or [], **arguments)
+
+
+def test_lock_is_per_root_under_shared_git_common_dir_and_never_expires(tmp_path: Path):
+    repo = tmp_path / "root"
+    init_repo(repo)
+    common = core()._git_common_dir(repo)
+    lock = core().acquire_publication_lock(
+        repo,
+        "H3-A07",
+        run_lane_id="run-1/lane-1",
+        expected_prior_ledger_head=None,
+        idempotency_tuple_digest="a" * 64,
+        created_at="2026-10-05T10:00:00Z",
+    )
+    lock_path = common / "g01-handoff-locks/H3-A07.lock"
+    assert lock.path == lock_path
+    record = json.loads((lock_path / "lock.json").read_text())
+    assert record == {
+        "task_id": "H3-A07",
+        "run_lane_id": "run-1/lane-1",
+        "expected_prior_ledger_head": None,
+        "idempotency_tuple_digest": "a" * 64,
+        "created_at": "2026-10-05T10:00:00Z",
+    }
+    os.utime(lock_path, (1, 1))
+    with pytest.raises(core().HandoffLockError, match="already exists"):
+        core().acquire_publication_lock(
+            repo, "H3-A07", run_lane_id="run-2/lane-2",
+            expected_prior_ledger_head=None, idempotency_tuple_digest="b" * 64,
+            created_at="2026-10-05T12:00:00Z",
+        )
+    assert lock_path.exists()
+    lock.release()
+    assert not lock_path.exists()
+
+
+def test_lock_is_shared_by_worktrees_and_released_only_by_owner(tmp_path: Path):
+    repo = tmp_path / "root"
+    init_repo(repo)
+    git(repo, "branch", "publisher-two")
+    second = tmp_path / "worktree-two"
+    git(repo, "worktree", "add", "-q", str(second), "publisher-two")
+    first_lock = core().acquire_publication_lock(
+        repo, "H3-C05", run_lane_id="run/a", expected_prior_ledger_head=None,
+        idempotency_tuple_digest="c" * 64, created_at="now",
+    )
+    with pytest.raises(core().HandoffLockError):
+        core().acquire_publication_lock(
+            second, "H3-C05", run_lane_id="run/b", expected_prior_ledger_head=None,
+            idempotency_tuple_digest="d" * 64, created_at="later",
+        )
+    first_lock.release()
+
+
+def test_two_publishers_racing_for_the_same_root_cannot_both_acquire_an_ordinal_lock(tmp_path: Path):
+    repo = tmp_path / "root"
+    init_repo(repo)
+
+    def contend(index):
+        try:
+            lock = core().acquire_publication_lock(
+                repo, "H3-B05", run_lane_id=f"run-{index}/lane-{index}",
+                expected_prior_ledger_head=None,
+                idempotency_tuple_digest=str(index) * 64, created_at=f"t{index}",
+            )
+            return ("ACQUIRED", lock)
+        except core().HandoffLockError:
+            return ("CONTENDED", None)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(contend, (1, 2)))
+    assert sorted(status for status, _ in results) == ["ACQUIRED", "CONTENDED"]
+    for status, lock in results:
+        if status == "ACQUIRED":
+            lock.release()
+
+
+def test_idempotency_uses_all_six_tuple_fields_not_candidate_sha_alone():
+    handoff = {
+        "task_id": "H3-A07", "candidate_sha": "1" * 40,
+        "tree_sha": "2" * 40, "base_sha": "3" * 40,
+        "disposition_ref": {"sha256": "4" * 64},
+        "evidence_refs": [{"locator": {"type": "GIT_BLOB", "object_id": "a" * 40, "path": "evidence/a.json"}, "source_identity": "repo", "source_revision": "b" * 40, "sha256": "5" * 64}],
+    }
+    other_disposition = {**handoff, "disposition_ref": {"sha256": "6" * 64}}
+    other_evidence = {**handoff, "evidence_refs": [{"locator": {"type": "GIT_BLOB", "object_id": "c" * 40, "path": "evidence/c.json"}, "source_identity": "repo", "source_revision": "b" * 40, "sha256": "7" * 64}]}
+    assert core().publisher_idempotency_tuple(handoff) == core().publisher_idempotency_tuple(dict(handoff))
+    assert core().publisher_idempotency_tuple(handoff) != core().publisher_idempotency_tuple(other_disposition)
+    assert core().publisher_idempotency_tuple(handoff) != core().publisher_idempotency_tuple(other_evidence)
+
+
+def test_append_checkpoint_is_created_once_and_binds_published_handoff(tmp_path: Path):
+    controller = tmp_path / "controller"
+    init_repo(controller)
+    checkpoint = {
+        "task_id": "H3-A07", "generation_id": "g01-root-generation/H3-A07/00000001",
+        "candidate_sha": "1" * 40, "tree_sha": "2" * 40,
+        "handoff_commit_sha": "3" * 40, "root_ledger_head_sha": "3" * 40,
+        "prior_checkpoint_identity": None, "handoff_digest": "4" * 64,
+    }
+    path = ".orchestration/goals/goal-1/publication-checkpoints/H3-A07/00000001.json"
+    ref = core().append_controller_checkpoint(controller, path, checkpoint)
+    assert json.loads((controller / path).read_bytes()) == checkpoint
+    assert ref["source_revision"] == git(controller, "rev-parse", "HEAD")
+    assert core().append_controller_checkpoint(controller, path, checkpoint) == ref
+    assert hashlib.sha256((controller / path).read_bytes()).hexdigest() == ref["sha256"]
+
+
+def test_target_movement_aborts_before_handoff_ref_is_created(tmp_path: Path):
+    repo = tmp_path / "root"
+    base = init_repo(repo)
+    calls = []
+
+    def resolve_target():
+        calls.append(len(calls))
+        return "f" * 40
+
+    with pytest.raises(core().HandoffPublicationError, match="target moved"):
+        core().require_target_unchanged_before_publish(resolve_target, base)
+    assert len(calls) == 1
+    assert not (repo / "handoffs").exists()
+
+
+def test_local_only_mode_is_explicit_and_never_claims_remote_durability():
+    result = core().durability_result(push_authorized=False, pushed=False, verified=False)
+    assert result == "LOCAL_ONLY_NOT_REMOTE_DURABLE"
+    with pytest.raises(core().HandoffPublicationError, match="remote durability"):
+        core().durability_result(push_authorized=True, pushed=False, verified=False)
+
+
+def test_remote_compare_and_swap_rejects_advanced_replaced_and_non_fast_forward_tips(tmp_path: Path):
+    bare = tmp_path / "remote.git"
+    bare.mkdir()
+    git(bare, "init", "--bare", "-q")
+    repo = tmp_path / "root"
+    first = init_repo(repo)
+    git(repo, "remote", "add", "origin", str(bare))
+    git(repo, "push", "-q", "-u", "origin", "HEAD:refs/heads/root")
+    git(bare, "update-ref", "refs/heads/root", "0" * 40)
+    with pytest.raises(core().HandoffPublicationError):
+        core().check_remote_tip(repo, "origin", "refs/heads/root", expected_tip=first)
+
+
+@pytest.mark.parametrize("remote_state", ["advanced", "replaced"])
+def test_remote_cas_rejects_advanced_or_replaced_branch_without_reallocating_ordinal(tmp_path: Path, remote_state: str):
+    bare = tmp_path / "remote.git"
+    bare.mkdir()
+    git(bare, "init", "--bare", "-q")
+    repo = tmp_path / "root"
+    first = init_repo(repo)
+    git(repo, "remote", "add", "origin", str(bare))
+    git(repo, "push", "-q", "origin", f"{first}:refs/heads/root")
+    alternate = tmp_path / "alternate"
+    init_repo(alternate, "alternate\n")
+    git(alternate, "remote", "add", "origin", str(bare))
+    alternate_tip = git(alternate, "rev-parse", "HEAD")
+    if remote_state == "advanced":
+        git(alternate, "fetch", "-q", "origin", "refs/heads/root")
+        git(alternate, "reset", "--hard", "FETCH_HEAD")
+        (alternate / "candidate.txt").write_text("advanced\n")
+        git(alternate, "commit", "-qam", "remote advancement")
+        alternate_tip = git(alternate, "rev-parse", "HEAD")
+    git(alternate, "push", "-q", "origin", f"{alternate_tip}:refs/heads/replacement")
+    git(bare, "update-ref", "refs/heads/root", alternate_tip)
+    with pytest.raises(core().HandoffPublicationError, match="tip mismatch"):
+        core().check_remote_tip(repo, "origin", "refs/heads/root", expected_tip=first)
+    assert git(bare, "rev-parse", "refs/heads/root") == alternate_tip
+
+
+def test_unsafe_non_fast_forward_push_is_refused_before_remote_mutation(tmp_path: Path):
+    bare = tmp_path / "remote.git"
+    bare.mkdir()
+    git(bare, "init", "--bare", "-q")
+    repo = tmp_path / "root"
+    first = init_repo(repo)
+    git(repo, "remote", "add", "origin", str(bare))
+    git(repo, "push", "-q", "origin", f"{first}:refs/heads/root")
+    unrelated = tmp_path / "unrelated"
+    other_tip = init_repo(unrelated, "different history\n")
+    with pytest.raises(core().HandoffPublicationError, match="not a fast-forward"):
+        core().push_and_verify(repo, "origin", "refs/heads/root", expected_prior_tip=first, resulting_tip=other_tip)
+    assert git(bare, "rev-parse", "refs/heads/root") == first
+
+
+def test_handoff_commit_preserves_candidate_sha_and_tree(tmp_path: Path):
+    repo = tmp_path / "root"
+    candidate = init_repo(repo)
+    tree = git(repo, "rev-parse", f"{candidate}^{{tree}}")
+    handoff_path = "g01-root-generation/H3-A07/00000001/handoff.json"
+    result = core().commit_handoff_artifact(repo, handoff_path, b'{"synthetic":true}')
+    assert result["candidate_sha"] == candidate
+    assert result["candidate_tree_sha"] == tree
+    assert git(repo, "rev-parse", "HEAD") == result["handoff_commit_sha"]
+    assert git(repo, "show", f"{result['handoff_commit_sha']}^:candidate.txt") == "base"
+
+
+def test_cli_requires_an_explicit_canonical_pinned_publication_envelope(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    cli = root / "scripts/create-g01-root-candidate-handoff.py"
+    help_result = subprocess.run([sys.executable, str(cli), "--help"], capture_output=True, text=True)
+    assert help_result.returncode == 0
+    assert "--input" in help_result.stdout
+    incomplete = tmp_path / "input.json"
+    incomplete.write_text("{}")
+    rejected = subprocess.run([sys.executable, str(cli), "--input", str(incomplete)], capture_output=True, text=True)
+    assert rejected.returncode == 2
+    assert "missing required fields" in rejected.stderr
+
+
+def test_verified_genesis_publication_commits_handoff_then_append_only_checkpoint(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    result = publish_genesis(doc, record, checkpoints, repositories, repo, controller)
+    assert result["status"] == "PUBLISHED"
+    assert result["durability"] == "LOCAL_ONLY_NOT_REMOTE_DURABLE"
+    assert result["generation_id"] == "g01-root-generation/H3-A07/00000001"
+    assert git(repo, "rev-parse", "HEAD") == result["handoff_commit_sha"]
+    assert git(repo, "rev-parse", f"{result['handoff_commit_sha']}^") == doc["candidate_sha"]
+    assert result["checkpoint_ref"]["locator"]["path"].endswith("/H3-A07/00000001.json")
+    assert not (repo / ".orchestration").exists()
+    assert core().append_controller_checkpoint(controller, result["checkpoint_ref"]["locator"]["path"], result["checkpoint"]) == result["checkpoint_ref"]
+
+
+def test_publisher_identical_retry_returns_exact_accepted_handoff_without_new_ordinal(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    first = publish_genesis(doc, record, checkpoints, repositories, repo, controller)
+    accepted_record = {"handoff": doc, "bytes": core().canonical_json_bytes(doc), "ledger_head_sha": first["handoff_commit_sha"], "handoff_ref": {"locator": {"type": "GIT_BLOB", "object_id": first["handoff_blob_sha"], "path": f"g01-root-generation/H3-A07/00000001/handoff.json"}, "source_identity": "synthetic-repository", "source_revision": first["handoff_commit_sha"], "sha256": first["handoff_digest"]}}
+    checkpoint_doc = first["checkpoint"]
+    checkpoint_record = {"checkpoint": checkpoint_doc, "ref": first["checkpoint_ref"]}
+    retry_repositories = {**repositories, first["checkpoint_ref"]["source_identity"]: controller}
+    retries = publish_genesis(
+        doc, record, [*checkpoints[:1], checkpoint_record], retry_repositories, repo, controller,
+        history=[accepted_record],
+        accepted_checkpoint=checkpoint_doc, checkpoint_chain=[*checkpoints[:1], checkpoint_record],
+        pinned_checkpoint_ref=first["checkpoint_ref"],
+    )
+    assert retries["status"] == "IDEMPOTENT_RETRY"
+    assert retries["handoff_commit_sha"] == first["handoff_commit_sha"]
+    assert len(git(repo, "ls-tree", "-r", "--name-only", "HEAD", "--", "g01-root-generation/H3-A07").splitlines()) == 1
+    assert accepted_record["ledger_head_sha"] == first["handoff_commit_sha"]
+
+
+def test_target_movement_at_immediate_prepublication_resolution_leaves_repo_unchanged(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    expected = doc["stale_base"]["compared_integration_head_sha"]
+    calls = []
+
+    def moved_target():
+        calls.append(True)
+        return expected if len(calls) == 1 else "f" * 40
+
+    with pytest.raises(core().HandoffPublicationError, match="immediately before publication"):
+        publish_genesis(doc, record, checkpoints, repositories, repo, controller, resolve_target=moved_target)
+    assert len(calls) == 2
+    assert git(repo, "rev-parse", "HEAD") == doc["candidate_sha"]
+    assert not (repo / "g01-root-generation").exists()
+
+
+def test_controller_checkpoint_cannot_be_written_to_root_execution_branch(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    with pytest.raises(core().HandoffPublicationError, match="outside the root execution branch"):
+        publish_genesis(doc, record, checkpoints, repositories, repo, repo)
+    assert git(repo, "rev-parse", "HEAD") == doc["candidate_sha"]
+    assert not (repo / "g01-root-generation").exists()
+
+
+def test_unapproved_target_identity_is_rejected_before_publication(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    with pytest.raises(core().HandoffPublicationError, match="identity differs"):
+        publish_genesis(doc, record, checkpoints, repositories, repo, controller, approved_target_identity="unapproved-target")
+    assert git(repo, "rev-parse", "HEAD") == doc["candidate_sha"]
+    assert not (repo / "g01-root-generation").exists()
+
+
+def test_multiple_uncheckpointed_successors_are_left_untouched_for_controller_disposition(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    first = core().commit_handoff_artifact(repo, "g01-root-generation/H3-A07/00000001/handoff.json", core().canonical_json_bytes(doc))
+    second_doc = {**doc, "generation_id": "g01-root-generation/H3-A07/00000002", "generation_ordinal": 2}
+    second = core().commit_handoff_artifact(repo, "g01-root-generation/H3-A07/00000002/handoff.json", core().canonical_json_bytes(second_doc))
+    with pytest.raises(core().HandoffPublicationError, match="controller disposition"):
+        publish_genesis(doc, record, checkpoints, repositories, repo, controller)
+    assert git(repo, "rev-parse", "HEAD") == second["handoff_commit_sha"]
+    assert git(repo, "show", f"{first['handoff_commit_sha']}:g01-root-generation/H3-A07/00000001/handoff.json") == core().canonical_json_bytes(doc).decode()
+    assert not (controller / ".orchestration/goals/synthetic-goal/publication-checkpoints/H3-A07/00000001.json").exists()
+
+
+@pytest.mark.parametrize("crash_window", ["after_handoff_before_push", "after_push_before_checkpoint", "after_handoff_before_checkpoint_local_only"])
+def test_recovery_reuses_one_exact_uncheckpointed_handoff_without_advancing_ordinal(tmp_path: Path, crash_window: str):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    remote = tmp_path / "assigned-root.git"
+    bare = crash_window != "after_handoff_before_checkpoint_local_only"
+    if bare:
+        remote.mkdir()
+        git(remote, "init", "--bare", "-q")
+        git(repo, "remote", "add", "assigned", str(remote))
+        candidate = doc["candidate_sha"]
+        git(repo, "push", "-q", "assigned", f"{candidate}:refs/heads/root")
+    handoff_path = "g01-root-generation/H3-A07/00000001/handoff.json"
+    publication = core().commit_handoff_artifact(repo, handoff_path, core().canonical_json_bytes(doc))
+    if crash_window == "after_push_before_checkpoint":
+        git(repo, "push", "-q", "assigned", f"{publication['handoff_commit_sha']}:refs/heads/root")
+    options = {}
+    if bare:
+        options = {"push_authorized": True, "remote": "assigned", "remote_ref": "refs/heads/root", "expected_remote_tip": doc["candidate_sha"]}
+    recovered = publish_genesis(doc, record, checkpoints, repositories, repo, controller, **options)
+    assert recovered["status"] == "PUBLISHED"
+    assert recovered["handoff_commit_sha"] == publication["handoff_commit_sha"]
+    assert recovered["durability"] == ("REMOTE_DURABLE" if bare else "LOCAL_ONLY_NOT_REMOTE_DURABLE")
+    assert len(git(repo, "ls-tree", "-r", "--name-only", "HEAD", "--", "g01-root-generation/H3-A07").splitlines()) == 1

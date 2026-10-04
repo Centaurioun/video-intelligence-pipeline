@@ -10,8 +10,11 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
 import subprocess
+import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -27,6 +30,14 @@ SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schemas/orchestration/g01-r
 
 class HandoffValidationError(ValueError):
     """Raised when an immutable handoff or its history cannot be proven."""
+
+
+class HandoffPublicationError(HandoffValidationError):
+    """Raised when an append-only publication cannot be completed safely."""
+
+
+class HandoffLockError(HandoffPublicationError):
+    """Raised when a per-root publication lock already exists or is malformed."""
 
 
 def _reject_constant(value: str) -> None:
@@ -724,3 +735,390 @@ def validate_next_generation(history: Sequence[Mapping[str, Any]], proposal: Map
     if ordinal != expected:
         raise HandoffValidationError("changed closure must use the next unused ordinal after complete accepted history")
     return proposal["generation_id"]
+
+
+@dataclass
+class PublicationLock:
+    path: Path
+    record_bytes: bytes
+    _released: bool = False
+
+    def release(self) -> None:
+        if self._released:
+            return
+        try:
+            record_path = self.path / "lock.json"
+            if record_path.read_bytes() != self.record_bytes:
+                raise HandoffLockError("publication lock ownership record changed; refusing release")
+            record_path.unlink()
+            self.path.rmdir()
+            self._released = True
+        except FileNotFoundError:
+            raise HandoffLockError("publication lock disappeared before owner release")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.release()
+
+
+def _git_common_dir(repo: str | Path) -> Path:
+    raw = _git(repo, "rev-parse", "--git-common-dir")
+    path = Path(raw)
+    if not path.is_absolute():
+        path = Path(repo).resolve() / path
+    return path.resolve()
+
+
+def acquire_publication_lock(
+    repo: str | Path,
+    task_id: str,
+    *,
+    run_lane_id: str,
+    expected_prior_ledger_head: str | None,
+    idempotency_tuple_digest: str,
+    created_at: str,
+) -> PublicationLock:
+    """Create an owner-released per-root lock shared by every linked worktree.
+
+    Locks have no timeout. A stale-looking directory is still owned until a
+    controller records a recovery disposition and explicitly removes it.
+    """
+    if task_id not in ROOT_TASK_IDS:
+        raise HandoffLockError("publication lock task is outside the frozen G01 root set")
+    if not run_lane_id or not idempotency_tuple_digest or not created_at:
+        raise HandoffLockError("publication lock requires run/lane, tuple digest, and creation time")
+    locks = _git_common_dir(repo) / "g01-handoff-locks"
+    lock_path = locks / f"{task_id}.lock"
+    locks.mkdir(parents=True, exist_ok=True)
+    try:
+        lock_path.mkdir()
+    except FileExistsError as exc:
+        raise HandoffLockError(f"publication lock already exists: {lock_path}") from exc
+    record = {
+        "task_id": task_id,
+        "run_lane_id": run_lane_id,
+        "expected_prior_ledger_head": expected_prior_ledger_head,
+        "idempotency_tuple_digest": idempotency_tuple_digest,
+        "created_at": created_at,
+    }
+    raw = canonical_json_bytes(record)
+    try:
+        fd = os.open(lock_path / "lock.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except Exception:
+        # The directory is deliberately left behind if lock creation is partial:
+        # only explicit controller recovery may remove an abandoned lock.
+        raise
+    return PublicationLock(lock_path, raw)
+
+
+def publisher_idempotency_tuple(handoff: Mapping[str, Any]) -> tuple[Any, ...]:
+    """Return the frozen six-field identity, including supporting evidence bytes."""
+    if not {"task_id", "candidate_sha", "tree_sha", "base_sha", "disposition_ref"}.issubset(handoff):
+        raise HandoffPublicationError("idempotency tuple is missing a required closure field")
+    return (
+        handoff["task_id"], handoff["candidate_sha"], handoff["tree_sha"],
+        handoff["base_sha"], canonical_json_bytes(handoff["disposition_ref"]),
+        closure_evidence_set_digest(handoff),
+    )
+
+
+def publisher_idempotency_digest(handoff: Mapping[str, Any]) -> str:
+    values = publisher_idempotency_tuple(handoff)
+    serializable = [value.decode("utf-8") if isinstance(value, bytes) else value for value in values]
+    return hashlib.sha256(canonical_json_bytes(serializable)).hexdigest()
+
+
+def require_target_unchanged_before_publish(resolve_target, expected_head: str) -> str:
+    """Resolve the governed integration target again at the publication boundary."""
+    current = resolve_target()
+    if current != expected_head:
+        raise HandoffPublicationError(f"approved integration target moved: expected {expected_head}, observed {current}")
+    return current
+
+
+def durability_result(*, push_authorized: bool, pushed: bool, verified: bool) -> str:
+    if not push_authorized:
+        if pushed or verified:
+            raise HandoffPublicationError("remote durability cannot be claimed without assigned-branch push authority")
+        return "LOCAL_ONLY_NOT_REMOTE_DURABLE"
+    if not pushed or not verified:
+        raise HandoffPublicationError("remote durability requires a non-force push and exact post-fetch verification")
+    return "REMOTE_DURABLE"
+
+
+def check_remote_tip(repo: str | Path, remote: str, remote_ref: str, *, expected_tip: str) -> str:
+    """Fetch and require exact remote CAS predecessor; ancestry alone is insufficient."""
+    if not remote_ref.startswith("refs/heads/") or not expected_tip:
+        raise HandoffPublicationError("remote CAS requires an explicit branch ref and expected prior tip")
+    fetched = subprocess.run(["git", "-C", str(repo), "fetch", "--no-tags", remote, remote_ref], capture_output=True, text=True)
+    if fetched.returncode:
+        raise HandoffPublicationError(f"could not fetch designated remote branch {remote_ref}: {fetched.stderr.strip()}")
+    result = subprocess.run(["git", "-C", str(repo), "ls-remote", "--heads", remote, remote_ref], capture_output=True, text=True)
+    if result.returncode:
+        raise HandoffPublicationError("could not resolve designated remote branch")
+    rows = result.stdout.splitlines()
+    if len(rows) != 1:
+        raise HandoffPublicationError("designated remote branch is missing or ambiguous")
+    observed = rows[0].split()[0]
+    if observed != expected_tip:
+        raise HandoffPublicationError(f"remote branch tip mismatch: expected {expected_tip}, observed {observed}")
+    return observed
+
+
+def push_and_verify(repo: str | Path, remote: str, remote_ref: str, *, expected_prior_tip: str, resulting_tip: str) -> str:
+    check_remote_tip(repo, remote, remote_ref, expected_tip=expected_prior_tip)
+    ancestor = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", expected_prior_tip, resulting_tip], capture_output=True)
+    if ancestor.returncode:
+        raise HandoffPublicationError("resulting handoff commit is not a fast-forward descendant of expected remote tip")
+    pushed = subprocess.run(["git", "-C", str(repo), "push", "--porcelain", remote, f"{resulting_tip}:{remote_ref}"], capture_output=True, text=True)
+    if pushed.returncode:
+        raise HandoffPublicationError(f"non-force remote push failed; refetch and reconcile without allocating another ordinal: {pushed.stderr.strip()}")
+    fetched = subprocess.run(["git", "-C", str(repo), "fetch", "--no-tags", remote, remote_ref], capture_output=True, text=True)
+    if fetched.returncode:
+        raise HandoffPublicationError("push completed but resulting remote tip could not be fetched for verification")
+    rows = subprocess.run(["git", "-C", str(repo), "ls-remote", "--heads", remote, remote_ref], capture_output=True, text=True, check=True).stdout.splitlines()
+    if len(rows) != 1 or rows[0].split()[0] != resulting_tip:
+        raise HandoffPublicationError("remote branch advanced, was replaced, or did not retain the exact published handoff tip")
+    return resulting_tip
+
+
+def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes: bytes) -> dict[str, str]:
+    """Commit one new blob atop the exact candidate without touching its files/index."""
+    path = Path(relative_path)
+    if path.is_absolute() or ".." in path.parts or not relative_path.startswith("g01-root-generation/"):
+        raise HandoffPublicationError("handoff artifact path is outside the frozen generation ledger")
+    candidate = _git(repo, "rev-parse", "HEAD")
+    if not re.fullmatch(r"[0-9a-f]{40,64}", candidate):
+        raise HandoffPublicationError("candidate tip is not a full Git object ID")
+    existing = subprocess.run(["git", "-C", str(repo), "cat-file", "-e", f"{candidate}:{relative_path}"], capture_output=True)
+    if existing.returncode == 0:
+        raise HandoffPublicationError("handoff path already exists; ordinal reuse is prohibited")
+    blob = subprocess.run(["git", "-C", str(repo), "hash-object", "-w", "--stdin"], input=handoff_bytes, capture_output=True, check=True).stdout.decode().strip()
+    index_path = Path(tempfile.mkstemp(prefix="g01-handoff-index-")[1])
+    index_path.unlink()
+    env = dict(os.environ, GIT_INDEX_FILE=str(index_path))
+    try:
+        subprocess.run(["git", "-C", str(repo), "read-tree", candidate], env=env, check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "update-index", "--add", "--cacheinfo", f"100644,{blob},{relative_path}"], env=env, check=True, capture_output=True)
+        tree = subprocess.run(["git", "-C", str(repo), "write-tree"], env=env, check=True, capture_output=True, text=True).stdout.strip()
+        commit = subprocess.run(["git", "-C", str(repo), "commit-tree", tree, "-p", candidate, "-m", f"Publish G01 root handoff {path}"], input="", check=True, capture_output=True, text=True).stdout.strip()
+        branch = _git(repo, "symbolic-ref", "HEAD")
+        updated = subprocess.run(["git", "-C", str(repo), "update-ref", branch, commit, candidate], capture_output=True, text=True)
+        if updated.returncode:
+            raise HandoffPublicationError("candidate branch moved during handoff commit creation")
+    finally:
+        index_path.unlink(missing_ok=True)
+    if _git(repo, "rev-parse", f"{commit}^") != candidate:
+        raise HandoffPublicationError("handoff publication commit is not a direct child of the candidate")
+    return {
+        "candidate_sha": candidate,
+        "candidate_tree_sha": _git(repo, "rev-parse", f"{candidate}^{{tree}}"),
+        "handoff_commit_sha": commit,
+        "handoff_tree_sha": tree,
+        "handoff_blob_sha": blob,
+    }
+
+
+def append_controller_checkpoint(controller_repo: str | Path, relative_path: str, checkpoint: Mapping[str, Any]) -> dict[str, Any]:
+    """Append canonical checkpoint bytes to controller history using O_EXCL."""
+    path = Path(relative_path)
+    if path.is_absolute() or ".." in path.parts or len(path.parts) != 6 or path.parts[0:2] != (".orchestration", "goals") or path.parts[3:5] != ("publication-checkpoints", checkpoint.get("task_id")) or path.suffix != ".json":
+        raise HandoffPublicationError("controller checkpoint path does not follow the frozen convention")
+    full = Path(controller_repo) / path
+    full.parent.mkdir(parents=True, exist_ok=True)
+    head_before = _git(controller_repo, "rev-parse", "HEAD")
+    raw = canonical_json_bytes(checkpoint)
+    already_committed = subprocess.run(["git", "-C", str(controller_repo), "cat-file", "-e", f"{head_before}:{path.as_posix()}"], capture_output=True)
+    if already_committed.returncode == 0:
+        existing = subprocess.run(["git", "-C", str(controller_repo), "show", f"{head_before}:{path.as_posix()}"], capture_output=True, check=True).stdout
+        if existing != raw:
+            raise HandoffPublicationError("controller checkpoint ordinal exists with different bytes; controller disposition required")
+        revision = head_before
+        blob = _git(controller_repo, "rev-parse", f"{revision}:{path.as_posix()}")
+        return {"locator": {"type": "GIT_BLOB", "object_id": blob, "path": path.as_posix()}, "source_identity": str(Path(controller_repo).resolve()), "source_revision": revision, "sha256": hashlib.sha256(raw).hexdigest()}
+    if full.exists():
+        if not full.is_file() or full.read_bytes() != raw:
+            raise HandoffPublicationError("uncommitted checkpoint path exists with different bytes; controller disposition required")
+    else:
+        fd = os.open(full, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+    index_path = Path(tempfile.mkstemp(prefix="g01-checkpoint-index-")[1])
+    index_path.unlink()
+    env = dict(os.environ, GIT_INDEX_FILE=str(index_path))
+    try:
+        subprocess.run(["git", "-C", str(controller_repo), "read-tree", head_before], env=env, check=True, capture_output=True)
+        blob_id = subprocess.run(["git", "-C", str(controller_repo), "hash-object", "-w", "--stdin"], input=raw, check=True, capture_output=True).stdout.decode().strip()
+        subprocess.run(["git", "-C", str(controller_repo), "update-index", "--add", "--cacheinfo", f"100644,{blob_id},{path.as_posix()}"], env=env, check=True, capture_output=True)
+        tree_id = subprocess.run(["git", "-C", str(controller_repo), "write-tree"], env=env, check=True, capture_output=True, text=True).stdout.strip()
+        revision = subprocess.run(["git", "-C", str(controller_repo), "commit-tree", tree_id, "-p", head_before, "-m", f"Accept G01 handoff checkpoint {path.parts[-1]}"], check=True, capture_output=True, text=True).stdout.strip()
+        branch = _git(controller_repo, "symbolic-ref", "HEAD")
+        updated = subprocess.run(["git", "-C", str(controller_repo), "update-ref", branch, revision, head_before], capture_output=True, text=True)
+        if updated.returncode:
+            raise HandoffPublicationError("controller history advanced during checkpoint append; file is preserved for recovery")
+    finally:
+        index_path.unlink(missing_ok=True)
+    blob = _git(controller_repo, "rev-parse", f"{revision}:{path.as_posix()}")
+    return {"locator": {"type": "GIT_BLOB", "object_id": blob, "path": path.as_posix()}, "source_identity": str(Path(controller_repo).resolve()), "source_revision": revision, "sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def publish_handoff(
+    repo: str | Path,
+    handoff: Mapping[str, Any],
+    history: Sequence[Mapping[str, Any]],
+    *,
+    accepted_checkpoint: Mapping[str, Any],
+    checkpoint_chain: Sequence[Mapping[str, Any]],
+    pinned_checkpoint_ref: Mapping[str, Any],
+    repositories: Mapping[str, str | Path],
+    candidate_repository: str | Path,
+    controller_repo: str | Path,
+    goal_id: str,
+    run_lane_id: str,
+    created_at: str,
+    approved_target_identity: str,
+    resolve_target,
+    push_authorized: bool = False,
+    remote: str | None = None,
+    remote_ref: str | None = None,
+    expected_remote_tip: str | None = None,
+) -> dict[str, Any]:
+    """Validate, serialize, publish, remotely CAS-check, then checkpoint one closure.
+
+    ``handoff`` is the exact already-verified closure proposal whose ordinal is
+    expected to follow the supplied complete history. Recovery reuses the one
+    exact uncheckpointed record if publication committed before interruption.
+    """
+    task = handoff.get("task_id")
+    if task not in ROOT_TASK_IDS:
+        raise HandoffPublicationError("publisher task is outside the frozen root set")
+    if approved_target_identity != handoff.get("stale_base", {}).get("target_identity"):
+        raise HandoffPublicationError("approved integration-target identity differs from the verified handoff")
+    root_common, controller_common = _git_common_dir(repo), _git_common_dir(controller_repo)
+    root_branch = _git(repo, "symbolic-ref", "HEAD")
+    controller_branch = _git(controller_repo, "symbolic-ref", "HEAD")
+    if root_common == controller_common and root_branch == controller_branch:
+        raise HandoffPublicationError("controller checkpoint must be committed outside the root execution branch")
+    proposal_bytes = canonical_json_bytes(handoff)
+    tuple_digest = publisher_idempotency_digest(handoff)
+    expected_prior = history[-1]["ledger_head_sha"] if history else None
+    lock = acquire_publication_lock(
+        repo, task, run_lane_id=run_lane_id,
+        expected_prior_ledger_head=expected_prior,
+        idempotency_tuple_digest=tuple_digest, created_at=created_at,
+    )
+    try:
+        validate_history(task, history, accepted_checkpoint=accepted_checkpoint, checkpoint_chain=checkpoint_chain, pinned_checkpoint_ref=pinned_checkpoint_ref, repositories=repositories, candidate_repository=candidate_repository)
+        generation_id = validate_next_generation(
+            history, handoff, accepted_checkpoint, checkpoint_chain,
+            proposal_bytes=proposal_bytes, pinned_checkpoint_ref=pinned_checkpoint_ref,
+            repositories=repositories, candidate_repository=candidate_repository,
+        )
+        ordinal = validate_generation_identity(handoff)[1]
+        if history and idempotency_tuple(history[-1]["handoff"]) == idempotency_tuple(handoff):
+            accepted_handoff, accepted_bytes, accepted_head, accepted_ref = _record_parts(history[-1])
+            if accepted_bytes != proposal_bytes:
+                raise HandoffPublicationError("accepted idempotency tuple does not resolve to exact handoff bytes")
+            return {
+                "status": "IDEMPOTENT_RETRY", "generation_id": generation_id,
+                "handoff": accepted_handoff, "handoff_commit_sha": accepted_head,
+                "root_ledger_head_sha": accepted_head,
+                "handoff_digest": hashlib.sha256(accepted_bytes).hexdigest(),
+                "handoff_ref": accepted_ref, "checkpoint": accepted_checkpoint,
+                "checkpoint_ref": pinned_checkpoint_ref,
+                "durability": "ACCEPTED_PRIOR_DURABILITY",
+            }
+        target_head = handoff["stale_base"]["compared_integration_head_sha"]
+        if resolve_target() != target_head:
+            raise HandoffPublicationError("approved integration target moved before publication; restart closure verification")
+        generation_path = f"g01-root-generation/{task}/{ordinal:08d}/handoff.json"
+        handoff_digest = hashlib.sha256(proposal_bytes).hexdigest()
+        current_head = _git(repo, "rev-parse", "HEAD")
+
+        # A crash after the publication commit leaves exactly one candidate-path
+        # successor. Revalidate that exact tuple and checkpoint it in place.
+        if current_head != handoff["candidate_sha"]:
+            paths = _git(repo, "ls-tree", "-r", "--name-only", current_head, "--", f"g01-root-generation/{task}").splitlines()
+            generation_paths = [name for name in paths if name.endswith("/handoff.json") and name.startswith(f"g01-root-generation/{task}/")]
+            records_with_bytes = []
+            for name in generation_paths:
+                raw = subprocess.run(["git", "-C", str(repo), "show", f"{current_head}:{name}"], check=True, capture_output=True).stdout
+                doc = parse_canonical_json(raw)
+                records_with_bytes.append((name, raw, doc))
+            pending = [(name, raw, doc) for name, raw, doc in records_with_bytes if publisher_idempotency_tuple(doc) == publisher_idempotency_tuple(handoff)]
+            expected_paths = len(history) + 1
+            if len(generation_paths) != expected_paths or len(pending) != 1 or pending[0][0] != generation_path:
+                raise HandoffPublicationError("publication history or pending tuple mismatch; controller disposition required")
+            name, raw, recovered = pending[0]
+            if raw != proposal_bytes:
+                raise HandoffPublicationError("pending handoff bytes differ from the exact idempotency tuple proposal")
+            if _git(repo, "rev-parse", f"{current_head}^") != handoff["candidate_sha"]:
+                raise HandoffPublicationError("uncheckpointed handoff is not the direct successor of the exact candidate")
+            validate_next_generation(
+                history, recovered, accepted_checkpoint, checkpoint_chain,
+                proposal_bytes=raw, pinned_checkpoint_ref=pinned_checkpoint_ref,
+                repositories=repositories, candidate_repository=candidate_repository,
+            )
+            published = {"candidate_sha": handoff["candidate_sha"], "candidate_tree_sha": handoff["tree_sha"], "handoff_commit_sha": current_head, "handoff_blob_sha": _git(repo, "rev-parse", f"{current_head}:{name}")}
+            if push_authorized:
+                if not remote or not remote_ref or not expected_remote_tip or expected_remote_tip != handoff["candidate_sha"]:
+                    raise HandoffPublicationError("recovery with push authority requires the exact designated candidate remote tip")
+                fetched = subprocess.run(["git", "-C", str(repo), "fetch", "--no-tags", remote, remote_ref], capture_output=True, text=True)
+                if fetched.returncode:
+                    raise HandoffPublicationError("could not refetch designated remote branch during exact publication recovery")
+                remote_result = subprocess.run(["git", "-C", str(repo), "ls-remote", "--heads", remote, remote_ref], capture_output=True, text=True)
+                if remote_result.returncode:
+                    raise HandoffPublicationError("could not inspect remote tip during exact publication recovery")
+                remote_rows = remote_result.stdout.splitlines()
+                if len(remote_rows) != 1:
+                    raise HandoffPublicationError("remote branch is missing or ambiguous during exact publication recovery")
+                remote_tip = remote_rows[0].split()[0]
+                if remote_tip == expected_remote_tip:
+                    push_and_verify(repo, remote, remote_ref, expected_prior_tip=expected_remote_tip, resulting_tip=current_head)
+                elif remote_tip != current_head:
+                    raise HandoffPublicationError("remote tip mismatch during exact recovery; controller disposition required")
+        else:
+            if push_authorized:
+                if not remote or not remote_ref or not expected_remote_tip:
+                    raise HandoffPublicationError("assigned push authority requires designated remote, branch, and expected prior tip")
+                check_remote_tip(repo, remote, remote_ref, expected_tip=expected_remote_tip)
+                if expected_remote_tip != handoff["candidate_sha"]:
+                    raise HandoffPublicationError("remote tip must equal the exact candidate being closed")
+            if resolve_target() != target_head:
+                raise HandoffPublicationError("approved integration target moved immediately before publication; restart closure verification")
+            published = commit_handoff_artifact(repo, generation_path, proposal_bytes)
+            if published["candidate_sha"] != handoff["candidate_sha"] or published["candidate_tree_sha"] != handoff["tree_sha"]:
+                raise HandoffPublicationError("publication commit changed the candidate identity described by the handoff")
+            if push_authorized:
+                push_and_verify(repo, remote, remote_ref, expected_prior_tip=expected_remote_tip, resulting_tip=published["handoff_commit_sha"])
+
+        durability = durability_result(push_authorized=push_authorized, pushed=push_authorized, verified=push_authorized)
+        checkpoint = {
+            "task_id": task, "generation_id": generation_id,
+            "candidate_sha": handoff["candidate_sha"], "tree_sha": handoff["tree_sha"],
+            "handoff_commit_sha": published["handoff_commit_sha"],
+            "root_ledger_head_sha": published["handoff_commit_sha"],
+            "prior_checkpoint_identity": canonical_json_digest(pinned_checkpoint_ref),
+            "prior_history_head_sha": expected_prior,
+            "handoff_digest": handoff_digest,
+            "durability": durability,
+        }
+        checkpoint_path = f".orchestration/goals/{goal_id}/publication-checkpoints/{task}/{ordinal:08d}.json"
+        checkpoint_ref = append_controller_checkpoint(controller_repo, checkpoint_path, checkpoint)
+        return {
+            "status": "PUBLISHED", "generation_id": generation_id,
+            "handoff": handoff, **published, "handoff_digest": handoff_digest,
+            "root_ledger_head_sha": published["handoff_commit_sha"],
+            "checkpoint": checkpoint, "checkpoint_ref": checkpoint_ref,
+            "durability": durability,
+        }
+    finally:
+        lock.release()
