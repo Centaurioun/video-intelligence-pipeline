@@ -50,6 +50,31 @@ interval_id, window_id, space_id, representation_id, run_id, attempt_id,
 invocation_id, artifact_id, assertion_id, policy_decision_id, and tombstone_id.
 A path is a locator, not identity.
 
+Locator association rows record the digest of bytes read from that locator into
+the verified private snapshot during the ingestion observation window, together
+with metadata captured for that window. `source_sha256` and verified snapshot
+bytes remain content identity and authority. Pre/post stat/fingerprint checks
+may detect observable change but do not prove simultaneous or atomic binding
+between the external path, read bytes, and database commit. Persist captured
+observation metadata; do not re-stat the locator while writing the association.
+Any later external-media read, probe, decode, refinement, preview, or render
+must re-verify the current locator bytes against the exact expected
+`source_sha256` at that use boundary. If the operation makes a `MEASURED` byte
+claim, it must consume those verified bytes through a private snapshot or stable
+file handle whose consumed bytes remain bound to the verified digest; a stable
+descriptor alone does not prevent in-place mutation. A separate path hash
+followed by a tool reopening the mutable path does not prove what the tool
+consumed. A stale/unverified locator cannot support a `MEASURED` byte claim.
+C05 query remains read-only and
+`MATCHED`/`binding_eligible=false`; it does not gain `MEASURED` source-byte
+authority. Keep the storage schema unchanged unless an independently reviewed
+requirement proves a new durable field necessary.
+
+Before implementation, inventory consumers repo-wide and bind each media
+operation to the verified bytes it consumes. An earlier service guard is
+insufficient for a separately callable adapter, and a path hash immediately
+before a separate tool open is not a stable byte binding.
+
 Status namespaces are distinct: stage_status =
 PLANNED|RUNNING|SUCCEEDED|PARTIAL|FAILED|CANCELLED|BLOCKED;
 provider_status = SUCCESS|PARTIAL|FAILED|UNSUPPORTED|ESCALATED;
