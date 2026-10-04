@@ -13,6 +13,24 @@
     "f02_hard_build_receipt": null,
     "f02_dependency_state": "NOT_OBSERVED_UNRESOLVED_HARD_BUILD"
   },
+  "source_contracts": {
+    "current_evidence_taxonomy": "docs/architecture/CANONICAL_CONTRACTS.md",
+    "resource_policy": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+    "historical_gate2_branch_and_class_contract": {
+      "ref": "origin/controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d",
+      "spec_path": "docs/superpowers/specs/2026-09-13-gate2-reliability-measurement-fault-injection-recovery-design.md",
+      "spec_blob": "0fee9ae94c1640e665edd98ac11305838fd099ec",
+      "decision_path": "src/gate2/decision.py",
+      "decision_blob": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e",
+      "authority": "historical oracle reference; reconcile against exact F02 candidate before implementation"
+    }
+  },
+  "resource_policy_v5": {
+    "heavy_cpu_initial_max_concurrent": 2,
+    "heavy_cpu_calibration_target_max_concurrent": 3,
+    "heavy_cpu_fallback_max_concurrent": 1,
+    "effect": "resource lease only; does not select or justify infrastructure"
+  },
   "scope": "generated_synthetic_prebuild_audit",
   "evidence_taxonomy": [
     "MEASURED",
@@ -38,6 +56,34 @@
     "BR-8",
     "BR-1"
   ],
+  "preregistration_inputs_I1_I10": [
+    {"id": "I1", "name": "workload_identity", "required": "exact bounded generated/synthetic workload identity and input population digest"},
+    {"id": "I2", "name": "configuration_identity", "required": "configuration plus tool/runtime/environment digests"},
+    {"id": "I3", "name": "fault_capacity_protocol", "required": "injection points, parameters, seed, and repetition count"},
+    {"id": "I4", "name": "metric_definitions", "required": "metric id, population, numerator/denominator or unit, and calculation version"},
+    {"id": "I5", "name": "numeric_bounds", "required": "numeric threshold, direction, comparator, and bound identity"},
+    {"id": "I6", "name": "classification_rule", "required": "frozen mapping from measured pattern to at most one C1-C7 class"},
+    {"id": "I7", "name": "evidence_class", "required": "one canonical evidence class per assertion; NOT_OBSERVED remains status"},
+    {"id": "I8", "name": "run_attempt_identity", "required": "run id, idempotency key, attempt id, and retry relation"},
+    {"id": "I9", "name": "authority", "required": "effective ALLOW decision for every governed input, checked at dispatch"},
+    {"id": "I10", "name": "freeze_record", "required": "digest over I1-I9 recorded before first attempt"}
+  ],
+  "preconditions_P1_P8": [
+    {"id": "P1", "name": "simplest_admissible_configuration", "predicate": "configuration contains none of the reliability mechanisms under evaluation"},
+    {"id": "P2", "name": "bounded_authorized_synthetic_workload", "predicate": "exact generated/synthetic workload is bounded; protected/archive media excluded"},
+    {"id": "P3", "name": "deterministic_repeatable_protocol", "predicate": "identical I1-I5 produce identical deterministic result digest"},
+    {"id": "P4", "name": "current_input_authority", "predicate": "every governed input has effective ALLOW validated at dispatch"},
+    {"id": "P5", "name": "numeric_frozen_thresholds", "predicate": "all thresholds are numeric, non-placeholder, and frozen before run"},
+    {"id": "P6", "name": "frozen_upstream_dependency_set", "predicate": "exact F02 BUILD_GREEN head/receipt and all consumed upstream contract heads are reconciled and frozen"},
+    {"id": "P7", "name": "deterministic_measurement_producer", "predicate": "measurement path uses deterministic tools, not model or human judgment"},
+    {"id": "P8", "name": "resource_policy_concurrency", "predicate": "execution concurrency is within applicable resource-policy-v5 lease so contention is not silently confounded with latency"}
+  ],
+  "core_crosswalk": {
+    "frozen_core_ref": ".orchestration/remaining-work/prompts/H3-F03/core.md",
+    "interpretation": "The core requires deterministic mapping of every named prebuild case to fail-closed branches but does not renumber them. Preserve the exact historical BR-1..BR-9 meanings as immutable branch IDs; represent missing-carrier and coverage subcases as BR-7 leaves, and keep S0 precondition failure as BR-9.",
+    "br9_scope": "PRE_RUN_S0_ONLY; no measurement or conclusion",
+    "unmet_authority_on_later_execution_request": "A later evaluation request without its own explicit authority and fresh preregistration returns BR-9 before any comparison measurement. A BR-8 eligibility record itself does not authorize execution."
+  },
   "decision_branches": [
     {
       "id": "BR-1",
