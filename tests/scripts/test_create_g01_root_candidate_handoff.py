@@ -425,6 +425,40 @@ def test_publisher_identical_retry_returns_exact_accepted_handoff_without_new_or
     assert accepted_record["ledger_head_sha"] == first["handoff_commit_sha"]
 
 
+def test_remote_durable_idempotent_retry_rechecks_exact_accepted_remote_tip(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    remote = tmp_path / "assigned.git"
+    remote.mkdir()
+    git(remote, "init", "--bare", "-q")
+    git(repo, "remote", "add", "assigned", str(remote))
+    git(repo, "push", "-q", "assigned", f"{doc['candidate_sha']}:refs/heads/root")
+    first = publish_genesis(
+        doc, record, checkpoints, repositories, repo, controller,
+        push_authorized=True, remote="assigned", remote_ref="refs/heads/root",
+        expected_remote_tip=doc["candidate_sha"],
+    )
+    accepted_record = {
+        "handoff": doc, "bytes": core().canonical_json_bytes(doc),
+        "ledger_head_sha": first["handoff_commit_sha"],
+        "handoff_ref": {"locator": {"type": "GIT_BLOB", "object_id": first["handoff_blob_sha"], "path": "g01-root-generation/H3-A07/00000001/handoff.json"}, "source_identity": "synthetic-repository", "source_revision": first["handoff_commit_sha"], "sha256": first["handoff_digest"]},
+    }
+    checkpoint_record = {"checkpoint": first["checkpoint"], "ref": first["checkpoint_ref"]}
+    retry_repositories = {**repositories, first["checkpoint_ref"]["source_identity"]: controller}
+    replacement_tip = git(repo, "rev-parse", f"{doc['candidate_sha']}^")
+    git(remote, "update-ref", "refs/heads/root", replacement_tip)
+
+    with pytest.raises(core().HandoffPublicationError, match="tip mismatch"):
+        publish_genesis(
+            doc, record, [*checkpoints[:1], checkpoint_record], retry_repositories,
+            repo, controller, history=[accepted_record],
+            accepted_checkpoint=first["checkpoint"],
+            checkpoint_chain=[*checkpoints[:1], checkpoint_record],
+            pinned_checkpoint_ref=first["checkpoint_ref"],
+            push_authorized=True, remote="assigned", remote_ref="refs/heads/root",
+            expected_remote_tip=doc["candidate_sha"],
+        )
+
+
 def test_target_movement_at_immediate_prepublication_resolution_leaves_repo_unchanged(tmp_path: Path):
     doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
     expected = doc["stale_base"]["compared_integration_head_sha"]
@@ -488,6 +522,27 @@ def test_target_ref_is_locked_through_root_publication(tmp_path: Path):
     assert result["status"] == "PUBLISHED"
     assert attempts == [None, 128]
     assert git(repo, "rev-parse", "refs/heads/approved-target") == target
+
+
+def test_approved_target_is_revalidated_after_lock_acquisition(tmp_path: Path, monkeypatch):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    git(repo, "branch", "other-target", doc["stale_base"]["compared_integration_head_sha"])
+    original_open = core().os.open
+    switched = []
+
+    def replace_target_before_lock_open(path, flags, mode=0o777, *, dir_fd=None):
+        if str(path).endswith("refs/heads/approved-target.lock") and not switched:
+            (repo / ".git/refs/heads/approved-target").unlink()
+            git(repo, "symbolic-ref", "refs/heads/approved-target", "refs/heads/other-target")
+            switched.append(True)
+        return original_open(path, flags, mode, dir_fd=dir_fd)
+
+    monkeypatch.setattr(core().os, "open", replace_target_before_lock_open)
+    with pytest.raises(core().HandoffPublicationError, match="symbolic"):
+        publish_genesis(doc, record, checkpoints, repositories, repo, controller)
+    assert switched == [True]
+    assert git(repo, "rev-parse", "HEAD") == doc["candidate_sha"]
+    assert not (repo / "g01-root-generation").exists()
 
 
 def test_branch_switch_to_same_candidate_cannot_redirect_handoff_publication(tmp_path: Path):

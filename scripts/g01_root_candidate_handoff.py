@@ -1017,9 +1017,9 @@ def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes:
 
 
 @contextmanager
-def _lock_approved_target_ref(repo: str | Path, ref: str):
+def _lock_approved_target_ref(repo: str | Path, ref: str, *, expected_identity: str | None = None):
     """Hold Git's per-ref lock so cooperating Git ref updates cannot race publication."""
-    validate_approved_target_ref(repo, ref)
+    validate_approved_target_ref(repo, ref, expected_identity=expected_identity)
     lock_ref = Path(_git(repo, "rev-parse", "--git-path", f"{ref}.lock"))
     if not lock_ref.is_absolute():
         lock_ref = Path(repo).resolve() / lock_ref
@@ -1030,6 +1030,9 @@ def _lock_approved_target_ref(repo: str | Path, ref: str):
         raise HandoffPublicationError("approved integration target ref is already locked") from exc
     os.close(fd)
     try:
+        # The ref may have changed between the preflight validation and lock
+        # acquisition. Re-resolve its direct-ref form while the lock is held.
+        validate_approved_target_ref(repo, ref, expected_identity=expected_identity)
         yield
     finally:
         lock_ref.unlink(missing_ok=True)
@@ -1207,6 +1210,8 @@ def publish_handoff(
             accepted_handoff, accepted_bytes, accepted_head, accepted_ref = _record_parts(history[-1])
             if accepted_bytes != proposal_bytes:
                 raise HandoffPublicationError("accepted idempotency tuple does not resolve to exact handoff bytes")
+            if push_authorized:
+                _check_remote_tip_endpoint(repo, remote_endpoint, remote_ref, accepted_head)
             return {
                 "status": "IDEMPOTENT_RETRY", "generation_id": generation_id,
                 "handoff": accepted_handoff, "handoff_commit_sha": accepted_head,
@@ -1257,7 +1262,9 @@ def publish_handoff(
         else:
             if push_authorized:
                 _check_remote_tip_endpoint(repo, remote_endpoint, remote_ref, expected_remote_tip)
-            with _lock_approved_target_ref(repo, approved_target_ref):
+            with _lock_approved_target_ref(
+                repo, approved_target_ref, expected_identity=approved_target_identity,
+            ):
                 if resolve_target() != target_head:
                     raise HandoffPublicationError("approved integration target moved immediately before publication; restart closure verification")
                 published = commit_handoff_artifact(
