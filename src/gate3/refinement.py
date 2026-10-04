@@ -105,11 +105,14 @@ def _resolve_byte_authority(*,table,source_content_digest,stream_index,container
         if ordinal_space or not contiguous:
             return None,{"blocked":"ENUMERATION_DOES_NOT_MATCH_NAMED_BYTES",
                          "declared":tuple(table.ticks),"measured":tuple(facts["pts_ticks"])}
+    declared_num=getattr(table.time_base,"num",None)
     declared_den=getattr(table.time_base,"den",None)
-    if (not _exact_int(declared_den) or not _exact_int(facts["media_timescale"])
+    if (not _exact_int(declared_num) or declared_num!=1
+            or not _exact_int(declared_den) or not _exact_int(facts["media_timescale"])
             or declared_den!=facts["media_timescale"]):
         return None,{"blocked":"TIME_BASE_DOES_NOT_MATCH_NAMED_BYTES",
-                     "declared":declared_den,"measured":facts["media_timescale"]}
+                     "declared_num":declared_num,"declared_den":declared_den,
+                     "measured_num":1,"measured_den":facts["media_timescale"]}
     origin=facts.get("presentation_origin_ticks")
     if origin is not None and (not _exact_int(origin) or origin!=0):
         return None,{"blocked":"EDIT_LIST_ORIGIN_NOT_APPLIED",
@@ -406,8 +409,8 @@ def _byte_authority_covers(record,entry)->bool:
     time_base=record.get("time_base")
     if not isinstance(time_base,Mapping):return False
     num=time_base.get("num");den=time_base.get("den")
-    if not _exact_int(num) or not _exact_int(den) or num<=0 or den<=0:return False
-    if den!=facts["media_timescale"]:return False
+    if not _exact_int(num) or not _exact_int(den):return False
+    if num!=1 or den!=facts["media_timescale"]:return False
     # BLOCKER-2 / frozen T8: re-derive the DTS requirement from the MEASURED bytes, never from
     # the record's or the entry's own `dts_evidence_required` declaration.  A record may not mask
     # a requirement the bytes establish, and decode timestamps are exact integers.

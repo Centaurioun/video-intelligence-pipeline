@@ -23,7 +23,7 @@ _NO_REQUEST = object()
 
 
 def _refine_named_source(tmp_path: Path, request_identity=_NO_REQUEST, *, source_revision_id="rev-refinement-1",
-                         variant_tag=b""):
+                         variant_tag=b"", table_time_base=None):
     """Build a deterministic local container and refine its measured PTS directly."""
     from gate3.container import parse_iso_bmff_timing
     from gate3.fixturegen import build_mp4
@@ -38,7 +38,8 @@ def _refine_named_source(tmp_path: Path, request_identity=_NO_REQUEST, *, source
     measured = parse_iso_bmff_timing(source)
     source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
     record = refine(
-        PtsTable(TimeBase(1, measured["media_timescale"]), tuple(measured["pts_ticks"])),
+        PtsTable(TimeBase(*(table_time_base or (1, measured["media_timescale"]))),
+                 tuple(measured["pts_ticks"])),
         (0, 13),
         attempt_id="attempt-refinement-1",
         tool_identity={"tool": "synthetic-test"},
@@ -60,6 +61,112 @@ def _refine_named_source(tmp_path: Path, request_identity=_NO_REQUEST, *, source
         ),
     )
     return record, source
+
+
+def test_refine_requires_canonical_source_native_timebase_at_byte_admission(tmp_path: Path) -> None:
+    record, _ = _refine_named_source(
+        tmp_path, _valid_refinement_request_identity(), table_time_base=(2, 25)
+    )
+
+    assert record.get("blocked") == "TIME_BASE_DOES_NOT_MATCH_NAMED_BYTES"
+
+
+@pytest.mark.parametrize("time_base", [
+    {"num": 2, "den": 25},
+    {"num": 2, "den": 50},
+    {"num": 1, "den": 50},
+    {"den": 25},
+    {"num": True, "den": 25},
+    {"num": 0, "den": 25},
+    {"num": -1, "den": 25},
+])
+def test_binding_predicate_rejects_noncanonical_record_timebase_even_with_recomputed_digest(
+    tmp_path: Path, time_base
+) -> None:
+    from gate3.refinement import is_binding_eligible
+
+    record, _ = _refine_named_source(tmp_path, _valid_refinement_request_identity())
+    changed = json.loads(json.dumps(record))
+    changed["time_base"] = time_base
+    changed["evidence_digest"] = _gate3_authority.evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, changed
+    )
+
+    assert not is_binding_eligible(changed)
+
+
+def test_equivalent_unreduced_request_timebase_matches_canonical_measured_record(tmp_path: Path) -> None:
+    from gate3.refinement import is_binding_eligible
+
+    record, _ = _refine_named_source(
+        tmp_path,
+        _valid_refinement_request_identity(expected_timebase=[2, 50]),
+    )
+
+    assert record["time_base"] == {"num": 1, "den": 25}
+    assert is_binding_eligible(record)
+
+
+def test_binding_reverification_rejects_altered_persisted_measurement_artifact(tmp_path: Path) -> None:
+    from gate3.container import parse_iso_bmff_timing
+    from gate3.fixturegen import build_mp4
+    from gate3.pts import PtsTable
+    from gate3.rational import TimeBase
+    from gate3.refinement import is_binding_eligible, refine
+
+    source = tmp_path / "artifact-backed-source.mp4"
+    source.write_bytes(build_mp4(media_timescale=25, sample_deltas=(13, 12, 13, 12)))
+    facts = parse_iso_bmff_timing(source)
+    artifact_path = tmp_path / "measurement.json"
+    artifact_path.write_text(json.dumps({**facts, "source_path": str(source.resolve())}))
+    identity = _identity_for_measured_request(
+        _valid_refinement_request_identity(), source_revision_id="rev-refinement-1",
+        source_locator=str(source), source_digest=facts["source_bytes_sha256"],
+        stream_index=facts["stream_index"], start_pts=0, end_pts=13,
+    )
+    record = refine(
+        PtsTable(TimeBase(1, facts["media_timescale"]), tuple(facts["pts_ticks"])), (0, 13),
+        attempt_id="attempt-refinement-1", tool_identity={"tool": "synthetic-test"},
+        time_domain="source_pts", precision="source-pts", source_revision_id="rev-refinement-1",
+        source_content_digest=facts["source_bytes_sha256"], stream_index=facts["stream_index"],
+        measurement_artifact_path=str(artifact_path), request_identity=identity,
+    )
+    assert is_binding_eligible(record)
+
+    artifact = json.loads(artifact_path.read_text())
+    artifact["media_timescale"] = 50
+    artifact_path.write_text(json.dumps(artifact))
+
+    assert not is_binding_eligible(record)
+
+
+def test_vfr_source_pts_keep_measured_timebase_and_ticks(tmp_path: Path) -> None:
+    from gate3.container import parse_iso_bmff_timing
+    from gate3.fixturegen import build_mp4
+    from gate3.pts import PtsTable
+    from gate3.rational import TimeBase
+    from gate3.refinement import BINDING_CHECK, is_binding_eligible, refine
+
+    source = tmp_path / "vfr-source.mp4"
+    source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 80, 120, 40)))
+    facts = parse_iso_bmff_timing(source)
+    identity = _identity_for_measured_request(
+        _valid_refinement_request_identity(), source_revision_id="rev-refinement-1",
+        source_locator=str(source), source_digest=facts["source_bytes_sha256"],
+        stream_index=facts["stream_index"], start_pts=80, end_pts=280,
+    )
+    record = refine(
+        PtsTable(TimeBase(1, facts["media_timescale"]), tuple(facts["pts_ticks"])), (80, 280),
+        attempt_id="attempt-refinement-1", tool_identity={"tool": "synthetic-test"},
+        time_domain="source_pts", precision="source-pts", source_revision_id="rev-refinement-1",
+        source_content_digest=facts["source_bytes_sha256"], stream_index=facts["stream_index"],
+        container_path=str(source), request_identity=identity, declared_rate=25,
+    )
+    binding = next(item for item in record["validation_results"] if item.get("check") == BINDING_CHECK)
+
+    assert record["time_base"] == {"num": 1, "den": 1000}
+    assert tuple(binding["pts_ticks"]) == (0, 40, 80, 160, 280)
+    assert is_binding_eligible(record)
 
 
 def _valid_refinement_request_identity(**overrides):
