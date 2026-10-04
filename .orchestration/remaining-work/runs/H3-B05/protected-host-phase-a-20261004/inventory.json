@@ -42,7 +42,11 @@
         "/usr/bin/dscl . -read /Users/yusuf NFSHomeDirectory PrimaryGroupID UniqueID",
         "/usr/bin/dscl . -read /Groups/admin GroupMembership"
       ],
-      "admin_membership": true
+      "admin_membership": true,
+      "elevation_capability": {
+        "status": "NOT_OBSERVED",
+        "finding": "Membership in the local `admin` group is observed; ability to obtain admin/root elevation under current authorization/credential policy was not tested and is not inferred."
+      }
     },
     "system_account_enumeration": {
       "status": "OBSERVED",
@@ -118,15 +122,23 @@
     "commands": [
       "/usr/bin/find /Users/yusuf/.cache/huggingface/hub -maxdepth 2 -iname '*siglip*' -print",
       "/usr/bin/find /Users/yusuf/.lmstudio/models -maxdepth 5 -iname '*siglip*' -print",
-      "/usr/bin/find /Users/yusuf/Repos/video-intelligence-pipeline -maxdepth 5 -iname '*siglip*' -print"
+      "/usr/bin/find /Users/yusuf/Repos/video-intelligence-pipeline -maxdepth 5 -iname '*siglip*' -print",
+      "/bin/ls -la /Users/yusuf/.cache/huggingface/hub /Users/yusuf/.lmstudio/models",
+      "Read-only Python: enumerate immediate children of the two existing cache roots; inspect only `models--*/snapshots/*/config.json` metadata fields (model_type, architectures, vision_config/text_config presence), without loading weights.",
+      "/usr/bin/find /Users/yusuf/.lmstudio/models -maxdepth 5 -type f \\( -iname '*siglip*' -o -name '*.gguf' \\) -print"
     ],
-    "result": "No matching SigLIP artifact path observed in bounded roots. Existing cache roots are caller-owned, mode 755; not protected B05 release roots.",
+    "result": "No suitable SigLIP-compatible artifact observed in the bounded, project-known and already-present standard model roots after directory/config metadata inventory. This does not establish host-wide absence; artifacts outside the authorized roots remain NOT_OBSERVED.",
     "artifact_path": "NOT_OBSERVED",
     "file_manifest": "NOT_OBSERVED; no candidate artifact found",
     "checkpoint_config_tokenizer_processor_completeness": "NOT_OBSERVED; no candidate artifact found",
     "size": "NOT_OBSERVED; no candidate artifact found",
     "digest": "NOT_OBSERVED; no candidate found; no multi-GB hashing performed",
-    "limitation": "No recursive home scan, model content read, model load, hash, download, or installation occurred. This bounded result is not host-wide absence."
+    "limitation": "No recursive home scan, model content read, model load, hash, download, or installation occurred. This bounded result is not host-wide absence.",
+    "bounded_search_method": {
+      "status": "OBSERVED",
+      "details": "Enumerated top-level entries in the already-present Hugging Face hub and LM Studio model roots. Read only small Hugging Face snapshot config.json metadata (six files, reporting model_type/architectures and whether vision/text configs exist); enumerated LM Studio GGUF filenames to max depth 5. No matching SigLIP architecture/config, directory, or filename observed. Non-SigLIP model families were not treated as substitutes. Hugging Face blob files were not opened; orphan blobs without a model snapshot/config do not establish a complete artifact."
+    },
+    "scope_limit": "BLOCKED_TRUST_BOUNDARY_MODEL_ARTIFACT_NOT_OBSERVED is retained only for the permitted bounded roots: the required-family artifact was not found there. Host-wide artifact presence/suitability outside those roots is NOT_OBSERVED, not asserted absent."
   },
   "direct_query_local": {
     "status": "OBSERVED",
@@ -139,10 +151,24 @@
     "source": ".orchestration/remaining-work/runs/H3-B05/milestone-a-host-trust-20261004/inventory.json and host-observations.json at plan HEAD",
     "status": "OBSERVED_FOR_PRIOR_OBSERVATION; RECONFIRMED_SCOPED_HOST_FACTS",
     "facts": {
-      "ordinary_caller_can_mutate_observed_candidate_runtime_controller_paths": "OBSERVED in prior evidence: caller-owned worktree, controller-state JSON, Homebrew Python/runtime; this Phase A shell remains UID 501 in caller-owned repository worktree.",
+      "ordinary_caller_can_mutate_observed_candidate_runtime_controller_paths": {
+        "status": "OBSERVED_FOR_SCOPED_PATHS",
+        "evidence_command": "/usr/bin/stat -f '%N owner=%Su:%Sg uid=%u gid=%g mode=%Sp flags=%Sf' <path>",
+        "outputs": [
+          "/Users/yusuf/Repos/video-intelligence-pipeline owner=yusuf:staff uid=501 gid=20 mode=drwxr-xr-x flags=-",
+          "/Users/yusuf/Repos/video-intelligence-pipeline/.orchestration/remaining-work/controller-state.json owner=yusuf:staff uid=501 gid=20 mode=-rw-r--r-- flags=-",
+          "/Users/yusuf/.codex/worktrees/b05-t1-milestone-a/video-intelligence-pipeline owner=yusuf:staff uid=501 gid=20 mode=drwxr-xr-x flags=-",
+          "/Users/yusuf/.codex/worktrees/b05-t1-milestone-a/video-intelligence-pipeline/.orchestration/remaining-work/controller-state.json owner=yusuf:staff mode=-rw-r--r-- flags=-",
+          "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/bin/python3.14 owner=yusuf:admin uid=501 gid=80 mode=-rwxr-xr-x flags=-",
+          "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14 owner=yusuf:admin uid=501 gid=80 mode=drwxr-xr-x flags=-",
+          "/opt/homebrew/lib/python3.14/site-packages owner=yusuf:admin uid=501 gid=80 mode=drwxr-xr-x flags=-"
+        ],
+        "limitation": "Ownership/mode plus matching effective UID supports mutability of these observed paths; no write test was attempted. This is not a claim about every runtime path."
+      },
       "protected_b05_supervisor_active": "NOT_OBSERVED; no B05-specific launchd/process match in bounded probes.",
       "protected_current_or_revocation_source": "NOT_OBSERVED; proposed state and revocation directories absent; no selector found in prior inventory.",
-      "private_authority_channel": "NOT_OBSERVED; prior/current evidence shows no B05 private IPC/one-use channel; no exhaustive system IPC audit claimed."
+      "private_authority_channel": "NOT_OBSERVED; prior/current evidence shows no B05 private IPC/one-use channel; no exhaustive system IPC audit claimed.",
+      "administrator_elevation": "NOT_OBSERVED; admin group membership was observed but current elevation/authorization capability was not probed."
     }
   },
   "mutation_audit": {
@@ -211,5 +237,17 @@
       "source": "/usr/bin/security find-identity -v -p codesigning",
       "finding": "One valid Apple Development identity is present, but final designated requirement, publisher identity and key custody are not fixed."
     }
+  },
+  "collision_probe": {
+    "commands": [
+      "/bin/launchctl print system",
+      "/bin/launchctl list",
+      "/usr/bin/dscl . -list /Users UniqueID",
+      "/usr/bin/dscl . -list /Groups PrimaryGroupID",
+      "/bin/ps -axo pid,ppid,uid,gid,comm",
+      "/bin/ls -1 /Library/LaunchDaemons"
+    ],
+    "matching_scope": "b05|video.intelligence|vip.?fvs|protected|supervisor (launchd); b05|vip|video|supervisor|service (Directory Services/LaunchDaemons); b05|vip.fvs|video.intelligence|supervisor (process list)",
+    "notable_unrelated_match": "The broad `protected` pattern returned `com.apple.protectedcloudstorage.protectedcloudkeysyncing`; it is an Apple label, not a B05 label. No B05-specific label/process match observed."
   }
 }
