@@ -95,7 +95,7 @@
   "controller_promotion_admissible": true,
   "controller_state_updated": false,
   "durable_handoff": ".orchestration/remaining-work/runs/H3-A04/verification/receipt.json",
-  "push_status": "PENDING",
+  "push_status": "PUSHED_NON_FORCE",
   "next_action": "Controller may consume this VERIFIED_PASS receipt; do not launch A05 from this verification task.",
   "candidate_core_copy": {
     "path": ".orchestration/remaining-work/prompts/H3-A04/core.md",
@@ -111,5 +111,7 @@
     ],
     "high_confidence_secret_scan": "PASS",
     "scope_note": "Ran on pre-existing canonical-main worktree, which had unrelated staged changes; left that worktree untouched."
-  }
+  },
+  "pushed_initial_evidence_commit": "9f60795ff403fc5ce45c3b446267504a1c39b121",
+  "evidence_branch": "verification/h3-a04-v102-exact-candidate-20261004"
 }
