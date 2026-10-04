@@ -1,0 +1,69 @@
+{
+  "TASK": "H3-A05-TASK7-8-EXACT-CANDIDATE-VERIFICATION",
+  "STATUS": "VERIFIED_FAIL",
+  "RUN_ID": "H3-A05-TASK7-8-EXACT-CANDIDATE-VERIFICATION-20261004",
+  "CANDIDATE_SHA": "484de9f0f5a57985fbe54bc88050eb0fd9d3a748",
+  "CANDIDATE_TREE": "c6dbaff64dbb6d1e94032a109e2f3da069a31e5c",
+  "CANDIDATE_PARENT": "cdb66c4a09f8526f6dc174c51fbb8ae61c5163ed",
+  "DEPENDENCY_SHA": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+  "DEPENDENCY_TREE": "ec8b12370f72d1dce351860e612614304987fb50",
+  "CORE_VERSION": "h3-a05-core-v1.0.0",
+  "CORE_SHA256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+  "CANDIDATE_HYGIENE": {
+    "fresh_fetch": "PASS",
+    "candidate_commit_tree_parent_exact": "PASS",
+    "a04_ancestor": "PASS",
+    "evidence_branch_head": "f50f7b4128ee016e427bd96ff9538e08d645ad00",
+    "candidate_to_evidence_changes": [
+      ".orchestration/remaining-work/runs/H3-A05/BUILD-RECEIPT.json",
+      ".orchestration/remaining-work/runs/H3-A05/lanes/H4-A05-CODE-REVIEW-01.json",
+      ".orchestration/remaining-work/runs/H3-A05/lanes/H4-A05-T8-BYTES-PRIVACY-ORACLE.json",
+      ".orchestration/remaining-work/runs/H3-A05/lanes/H4-A05-T8-TREE-ORACLE.json"
+    ],
+    "later_product_or_test_changes": "NONE"
+  },
+  "CLAIM_LIFECYCLE": "PASS: legacy _consume_n4a_primitive and N4B _claim_n4a_handoff converge on the single _claim_n4a_lifecycle transition under the same _REGISTRY_LOCK and consumed bit.",
+  "CLAIM_RACE": "PASS: explicit legacy-first, N4B-first, and synchronized race cases passed; at most one claimant succeeds.",
+  "HANDOFF_IDENTITY": "PASS: exact registered weak-reference target and lifecycle token required; copied, value-equal, dead/unregistered, and unrelated handoffs rejected.",
+  "SLOT5_AUDIT": "PASS: N4B skips compatibility slot 5; direct slot trap and successful seal after slot 5 is cleared passed.",
+  "PRIMITIVE_RECOMPUTATION": "PASS: handoff.measured_primitive and handoff.projection supply values; N4B has no second primitive constructor, measurement path, compatibility fallback, or projection recomputation.",
+  "CLAIM_ORDER": "PASS: claim occurs first in seal_n4b, before S7/content checks; a later malformed-content refusal leaves the one-shot claim consumed.",
+  "PUBLIC_INTERFACE": "PASS: seal_n4b(s7, handoff), exactly two public parameters; no context parameter. Interface manifest agrees with the frozen interface checks.",
+  "B_PARENT": "PASS: synthetic Git oracle confirms exact S7 parent.",
+  "B_PATH_SET": "PASS: independent fixed-contract oracle confirms exactly S9/{executable-code-region.bin, Info.plist, CodeResources, superblob-index.bin, CodeDirectory, Entitlements.blob, DER-Entitlements.blob, identity.json}, no other additions or removals.",
+  "INHERITED_ENTRY_AUDIT": "PASS: every inherited S7 path retains the identical mode/type/object ID in B.",
+  "PROJECTION_BYTE_AUDIT": "PASS: actual synthetic Git cat-file blob readback equals all eight handoff projection byte fields.",
+  "SELF_REFERENCE_AUDIT": "PASS: identity bytes contain neither B commit nor B tree identifier; rejection case passed.",
+  "PARTIAL_PUBLICATION_AUDIT": {
+    "status": "FAIL",
+    "finding": "A refusal after injected staged-tree path drift returns no SealResult and invokes no commit-tree, but leaves 11 new unreachable Git objects in the synthetic repository object database: 9 blobs and 2 trees.",
+    "mechanism": "_write_b runs hash-object -w for projection blobs and write-tree before _validate_staged_tree rejects the path-set drift.",
+    "evidence": "test_refused_seal_publishes_no_partial_objects in this verification directory; its expected-zero-object assertion failed with the exact object IDs/types in pytest output during this run.",
+    "contract_effect": "The frozen requirement says every refusal leaves no partial B object publication. The no-commit/no-refusal-result behavior alone does not satisfy the explicit object-publication requirement."
+  },
+  "FOCUSED_TESTS": "PASS: exact candidate SHA suites test_evidence_seal.py, test_evidence_boundary.py, and test_evidence_projection.py: 300 passed in 191.05s.",
+  "INTERFACE_TESTS": "PASS: 2 passed in 0.04s.",
+  "NAMED_ADVERSARIAL_CASES": "PASS: 20 passed, including lifecycle order/race, copied/value-equal/unregistered handoff, slot-5, primitive recomputation, claim-before-validation, B parent/path-set/inherited entries/blob bytes/self-reference/refusal/readback.",
+  "INDEPENDENT_FIXED_TREE_ORACLE": "PASS: 1 passed using a hard-coded path-to-field map and actual Git cat-file readback.",
+  "COMPILEALL": "PASS: existing .venv-gate0 Python compileall over src/gate0/feasibility and tests/gate0/unit.",
+  "DIFF_CHECK": "PASS: git diff --check cdb66c4a09f8526f6dc174c51fbb8ae61c5163ed 484de9f0f5a57985fbe54bc88050eb0fd9d3a748.",
+  "SECRET_SCAN": "PASS: high-confidence credential/private-key regex had no tracked candidate matches; verify-workspace secret scan also passed with no tracked-file matches.",
+  "WORKSPACE_VERIFIER": "FAIL with pre-existing verifier-scope/environment conditions: branch is not main; reference-pack source/map integrity; prototype .env.local absent; seven Gate-0 source paths classified unauthorized by its frozen path allowlist; remote freshness/root identity NOT_OBSERVED. It also reported the high-confidence secret scan PASS. No verifier/config changes made.",
+  "CODE_REVIEW": {
+    "lane": "H4-A05-EXACT-CANDIDATE-REVIEW-FRESH-01",
+    "candidate_sha": "484de9f0f5a57985fbe54bc88050eb0fd9d3a748",
+    "assessment": "No product blocker found on static review of lifecycle/race, exact handoff identity, slot-5, primitive/API, and B-tree checks.",
+    "test_oracle_finding": "The existing success test at tests/gate0/unit/test_evidence_seal.py derives expected additions/fields from production _MEMBER_FIELDS. Independent hard-coded verification was added only under this verification directory and passed.",
+    "reviewer_tests": "NOT_RUN; parent ran exact candidate suites independently.",
+    "files_changed_by_reviewer": "NONE"
+  },
+  "CONTRACT_DELTAS": "NONE: public interface matches frozen core; verification found a failure to satisfy the existing refusal-publication clause, not a new contract delta.",
+  "PROBLEMS": [
+    "H3-A05-VERIFY-P001: Refused seal leaves 11 unreachable projection/path-validation Git objects in synthetic object database; frozen no-partial-B publication condition is not met.",
+    "H3-A05-VERIFY-P002: Existing success oracle derives expected fixed member list from implementation; independent verifier oracle mitigated the verification-evidence gap but product test hardening remains recommended."
+  ],
+  "CONTROLLER_PROMOTION_ADMISSIBLE": false,
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-A05/verification/verification-receipt.json and test_refused_seal_object_publication.py on verification/h3-a05-task7-8-exact-candidate-20261004",
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "A05 repair for refusal-safe Git object publication, then rerun exact-candidate verification. Only after a passing receipt should controller adoption and H3-A06 READY reconciliation proceed."
+}
