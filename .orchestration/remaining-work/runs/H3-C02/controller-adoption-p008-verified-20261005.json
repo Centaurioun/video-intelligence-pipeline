@@ -13,7 +13,6 @@
     "status": "VERIFIED_PASS",
     "promotion_admissible": true,
     "branch": "verification/h3-c02-p008-staging-repair-exact-candidate-20261005",
-    "evidence_head": "14f53a3a0ea7ced465826f115af57a513837d0df",
     "evidence_commit_is_after_candidate": true,
     "receipt_ref": ".orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md",
     "receipt_sha256": "ccd14185cde85792a3513539b9e20fb0f4f94c117a89bcbf50866c6f55d3f9ef",
@@ -22,7 +21,21 @@
     "scoped_contract": "locator_source_observation_semantics_v1",
     "scoped_contract_fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
     "candidate_local_open_problems": [],
-    "external_consumer_disposition": "OUTSIDE_C02_PRODUCT_CLOSURE_BUT_REMAINS_OPEN_ELSEWHERE"
+    "external_consumer_disposition": "OUTSIDE_C02_PRODUCT_CLOSURE_BUT_REMAINS_OPEN_ELSEWHERE",
+    "verification_branch_tip": "14f53a3a0ea7ced465826f115af57a513837d0df",
+    "verification_branch_tip_parent": "8b96207be1d1fff4591f0d4c448d80f2ee6c2607",
+    "candidate_hygiene_evidence_head": "5157bd38fb0e8b861421ea6c9bdc4e05a05a6522",
+    "candidate_hygiene_evidence_paths": [
+      ".orchestration/remaining-work/runs/H3-C02/p008-staging-repair/build-green-receipt.md"
+    ],
+    "verification_receipt_initial_commit": "8b96207be1d1fff4591f0d4c448d80f2ee6c2607",
+    "verification_receipt_tip_delta_paths": [
+      ".orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md"
+    ],
+    "candidate_to_verification_tip_paths": [
+      ".orchestration/remaining-work/runs/H3-C02/p008-staging-repair/build-green-receipt.md",
+      ".orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md"
+    ]
   },
   "consumed_contract_fingerprints": {
     "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
