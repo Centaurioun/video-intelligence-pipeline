@@ -1,0 +1,41 @@
+{
+  "task": "H3-A04-SAME-INVOCATION-BINDING-FOCUSED-FALSIFIER-AUDIT",
+  "candidate_commit": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+  "candidate_tree": "ec8b12370f72d1dce351860e612614304987fb50",
+  "disposition": "UNREACHABLE_BY_PUBLIC_API",
+  "valid_reproducer": null,
+  "attempted_case": {
+    "description": "Pair invocation A's exact N4A capability and primitive with invocation B's exact application and projection under the same exact VerifiedRepositoryContext.",
+    "status": "UNREACHABLE_WITH_VALID_PUBLIC_FIXTURE",
+    "reason": "A successful ordinary measure_and_handoff_n4a call consumes its exact repository context, anchored S1, build context, destination, and signing identity. Repeating it is replay and fails before another app/capability is produced. A fresh verified context has a different object identity and registration token, and cross-context binding is rejected. Constructing another registered app/capability by editing private registry/lifecycle state is excluded.",
+    "would_change_only_one_association_edge_if_constructible": true,
+    "private_state_forgery_used": false,
+    "invalid_fixture_state_used": false,
+    "consumed_handle_reuse_used": false,
+    "invariant_monkeypatching_used": false
+  },
+  "lifecycle": {
+    "context": "First successful N4A registers and then consumes the exact context. Later boundary calls reject its used registry record.",
+    "s1_handle": "Exact handle is registered to exact context; successful N4A consumes it.",
+    "build_context": "Public builder validates and consumes build context, destination, and signing identity before registering the one transient application.",
+    "n4a_capability": "Created and registered by measure_and_handoff_n4a for the measured primitive; lifecycle claim is single-use.",
+    "handoff": "Bound to exact capability and exact same-context registered application; registry stores weakref to exact handoff object with capability lifecycle token.",
+    "invocation_identity": "No explicit shared invocation ID is stored across capability and app. The normal public producer builds and binds these values sequentially in one call; API lifecycle prevents a second valid same-context participant pair."
+  },
+  "evidence": {
+    "source_review": [
+      "src/gate0/feasibility/macos_stage_b_evidence_git.py:181-205",
+      "src/gate0/feasibility/macos_stage_b_evidence_anchor.py:226-255",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py:267-340",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py:386-428",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py:468-517",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py:520-605"
+    ],
+    "existing_replay_test": "tests/gate0/unit/test_evidence_boundary.py::test_destination_absent_before_build_and_same_after_checkpoint (lines 765-790); asserts replay refusal and no second build.",
+    "test_execution": "NOT_RUN: prescribed .venv-gate0/bin/pytest missing; system pytest import missing; no dependency installed.",
+    "runtime_claim": "No runtime pass claimed. Disposition is based on exact candidate source lifecycle and the existing unexecuted replay test oracle."
+  },
+  "owning_path": null,
+  "repair_required": false,
+  "problems": []
+}
