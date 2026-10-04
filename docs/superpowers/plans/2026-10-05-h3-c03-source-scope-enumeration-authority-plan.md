@@ -4,9 +4,9 @@
 
 **Goal:** Establish a local trusted producer, scope-policy, immutable receipt, and independent verifier contract so C03 can accept either populated or EMPTY source-scope snapshots only after complete exact-scope enumeration is proven.
 
-**Architecture:** A registered local enumerator writes a canonical result and immutable terminal attempt through trusted stores. A separate scope-policy authority issues exact-scope `ENUMERATE_SOURCE_SCOPE` decisions. A service-owned resolver verifies the receipt, artifact bytes, attempt, pinned producer/config registry, policy issuer, current expiry/revocation, and exact entry-set binding before C03 constructs either snapshot variant.
+**Architecture:** A registered local enumerator reads an immutable source view of an exact versioned scope and writes a canonical result plus immutable terminal attempt through trusted stores. A separate scope-policy authority issues exact-definition `ENUMERATE_SOURCE_SCOPE` decisions. A service-owned resolver verifies the receipt, artifact bytes, attempt, pinned producer/config registry, trusted issuer principals, current expiry/revocation generation, and exact entry-set binding before C03 constructs either snapshot variant.
 
-**Tech Stack:** Existing Python local pipeline, existing canonical UTF-8 JSON/SHA-256 conventions, existing `ArtifactEnvelope` only for content binding, local trusted provenance/policy stores, and repository-pinned trust registry. No PKI, network service, provider call, or package addition is proposed.
+**Tech Stack:** Existing Python local pipeline, canonical UTF-8 JSON/SHA-256 conventions, a C03-specific closed enumeration artifact envelope, local trusted provenance/policy stores, and repository-pinned trust registry. Reuse Gate-0 digest conventions without widening its artifact registry. No PKI, network service, provider call, or package addition is proposed.
 
 **Spec:** [2026-10-05-h3-c03-source-scope-enumeration-authority-design.md](../specs/2026-10-05-h3-c03-source-scope-enumeration-authority-design.md)
 
@@ -28,6 +28,9 @@
 - Populated `entry_set_digest` is the exact existing manifest digest; EMPTY uses only the fixed canonical zero-entry commitment.
 - Scope decisions are exact-scope `ENUMERATE_SOURCE_SCOPE` records; no revision substitution or wildcard scope is accepted.
 - Expiry, revocation, issuer/producer status, and registry pin are re-resolved at each use.
+- A mutable source scope without an immutable view/version or equivalent stable-mutation guarantee cannot yield `COMPLETE`; its completeness remains `NOT_OBSERVED`.
+- Producer identity is derived from trusted execution context. Receipt/policy issuer identity is assigned by the trusted authority/store and is never producer/request input.
+- Registry and policy/revocation records are read at one serializable authority generation and atomically compare-and-admitted immediately before service use.
 - Content digest integrity is never described as issuer authentication.
 - Preserve source media and exact locator strings; this plan adds no deletion, rewriting, or path canonicalization authority.
 - No Gate promotion, archive-wide enumeration, provider/cloud request, model download, or production product orchestration.
@@ -36,8 +39,9 @@
 
 - Empty output after a permission or iterator error: a failure injection must produce `PARTIAL`/`FAILED` and no receipt, even when `entry_count == 0`.
 - A mutable artifact store returning different bytes for the same artifact ID: verification must fail on payload digest and trusted-store identity checks.
-- A valid receipt replayed for a different scope, snapshot revision, manifest digest, or entry count: exact tuple mismatch must fail before snapshot construction.
-- Expiry/revocation or registry drift after a prior successful build: load and reconciliation must resolve current trust state and deny.
+- A valid receipt replayed for a different scope definition, source-view token, snapshot revision, manifest digest, or entry count: exact tuple mismatch must fail before snapshot construction.
+- Source mutation during enumeration or no stable source view: no complete receipt may be issued, even if the adapter reaches end-of-iterator without an exception.
+- Expiry/revocation or registry drift after evidence resolution but before service admission: generation compare-and-admit must deny; load and reconciliation must resolve current trust state.
 - A caller attempting to pass resolver, trust registry, fake clock, or a fabricated verified capability through Python/CLI/plugin API: no public input path may accept it.
 
 ---
@@ -46,7 +50,7 @@
 
 The contract task must confirm final names/ownership before implementation. Proposed narrow targets are:
 
-- Create `src/vip_fvs/enumeration_contracts.py`: immutable closed domain values and canonical digest helpers for attempt, scope policy, receipt, registry entry, and revocation record.
+- Create `src/vip_fvs/enumeration_contracts.py`: immutable closed domain values and canonical digest helpers for attempt, scope policy, receipt, registry entry, revocation record, and C03-specific enumeration artifact envelope/ref.
 - Create `src/vip_fvs/enumeration_store.py`: trusted append-only local persistence/resolution for attempts, receipts, policy decisions, revocations, and content-addressed enumeration artifacts.
 - Create `src/vip_fvs/source_scope_enumerator.py`: registered source-scope adapter runner; explicit exhaustion/result protocol and immutable terminal attempt publication.
 - Create `src/vip_fvs/enumeration_authority.py`: private resolver/verifier and ephemeral verified capability; exact use-time trust checks.
@@ -85,7 +89,7 @@ The contract task must confirm final names/ownership before implementation. Prop
 - Consumes: approved contract from Task 1; existing canonical serializer and digest functions.
 - Produces: typed immutable `CompletedEnumerationAttempt`, `ScopePolicyDecision`, `CompletedEnumerationReceipt`, producer/issuer registry entries, and revocation record values; canonical body/digest functions.
 
-- [ ] Add contract tests first for exact fields, ID/digest/timestamp types, unknown-key rejection, canonical byte equality, self-digest exclusion, and create-once identity semantics.
+- [ ] Add contract tests first for exact fields, scope-definition/view bindings, ID/digest/timestamp types, unknown-key rejection, canonical byte equality, self-digest exclusion, and create-once identity semantics.
 - [ ] Add digest-preimage oracles proving populated entry-set digest equals unchanged `MultiSourceManifest.manifest_digest` and EMPTY equals the specified exact canonical empty body digest.
 - [ ] Add count rules: populated count equals exact entry count; EMPTY count is zero; `COMPLETE` is a terminal enum distinct from all failure/incomplete states.
 - [ ] Implement only fields and validation frozen by Task 1; do not modify the existing manifest encoding.
@@ -96,15 +100,17 @@ The contract task must confirm final names/ownership before implementation. Prop
 **Files:**
 - Create: `src/vip_fvs/enumeration_store.py`.
 - Create: `tests/vip_fvs/unit/test_enumeration_store.py`.
+- Create: `tests/vip_fvs/unit/test_enumeration_store.py`.
 - Create: the exact registry file/path and digest pin named in the approved contract.
 
 **Interfaces:**
 - Consumes: Task 2 contract values; trusted application configuration and local storage root.
 - Produces: composition-root-only store methods to create-once/write and independently resolve attempt, result artifact, receipt, scope decision, revocation status, and pinned registry generation.
 
-- [ ] Write store tests for immutable create-once IDs, duplicate identical-write idempotency, changed-payload rejection, canonical durable bytes, fresh-instance resolution, artifact digest verification, and writer/issuer metadata.
+- [ ] Write store tests for immutable create-once IDs, duplicate identical-write idempotency, changed-payload rejection, canonical durable bytes, fresh-instance resolution, artifact digest verification, trusted execution/principal binding, and writer/issuer metadata.
 - [ ] Test that caller-writable artifact locations cannot create a trusted receipt or terminal attempt; trusted receipt lookup must fail for absent/untrusted writer identity.
-- [ ] Test registry pin match, unaccepted producer/issuer, producer configuration mismatch, issuer-role mismatch, registry byte drift, unknown registry version, and revoked registry entry.
+- [ ] Test registry pin match, unaccepted producer/issuer, producer configuration mismatch, issuer-role mismatch, forged writer metadata, producer-selected issuer, registry byte drift, unknown registry version, and revoked registry entry.
+- [ ] Test that receipt issuer identity is assigned by the trusted receipt authority/store principal, while producer identity is derived from the registered executing entrypoint; neither is selected from request fields or the producer's terminal record.
 - [ ] Implement minimal local persistence following the approved existing repository storage pattern; do not add a network resolver or PKI.
 - [ ] Run store/registry focused tests and inspect only the owning paths for secret or out-of-scope artifacts.
 
@@ -115,10 +121,11 @@ The contract task must confirm final names/ownership before implementation. Prop
 - Create: `tests/vip_fvs/unit/test_source_scope_enumerator.py`.
 
 **Interfaces:**
-- Consumes: exact source scope, registry-accepted implementation/configuration, scope adapter with explicit normal-exhaustion signal, and trusted store from Task 3.
+- Consumes: exact versioned source scope, registry-accepted implementation/configuration, scope adapter that returns an immutable source-view token/digest plus explicit normal-exhaustion signal, and trusted store from Task 3.
 - Produces: canonical result artifact and exactly one immutable terminal `CompletedEnumerationAttempt` per invocation; a receipt is requested only for `COMPLETE` after durable readback.
 
-- [ ] Add tests for complete populated output, complete zero-entry output, partial page, timeout, permission failure, iterator exception, malformed member, duplicate member, missing exhaustion signal, and process interruption.
+- [ ] Add tests for complete populated output, complete zero-entry output, partial page, timeout, permission failure, iterator exception, malformed member, duplicate member, missing exhaustion signal, source mutation during a scan, unsupported stable-view source, and process interruption.
+- [ ] Assert every entry, scope definition, and result digest belongs to the one returned immutable `source_view_ref`/`source_view_digest`; if no stable view exists, record completeness `NOT_OBSERVED` and issue no receipt.
 - [ ] Assert zero entries plus any failure is `PARTIAL`/`FAILED`, never `COMPLETE`; no exception-free implicit-completion rule is allowed.
 - [ ] Assert retries create distinct attempt IDs, and a terminal record cannot be rewritten from PARTIAL/FAILED to COMPLETE.
 - [ ] Implement one exact registered scope adapter path that validates all members and publishes the canonical result before the terminal COMPLETE record.
@@ -135,8 +142,9 @@ The contract task must confirm final names/ownership before implementation. Prop
 - Consumes: Task 2 contract values, Task 3 trusted resolver/registry, Task 4 terminal attempt/artifact, trusted clock from the composition root.
 - Produces: scope-policy issuance/readback behavior and private `verify_source_scope_enumeration(...) -> VerifiedSourceScopeEnumeration` capability.
 
-- [ ] Add tests for exact-scope `ALLOW`, `DENY`, wrong purpose, revision-scoped substitution, wrong issuer, not-before, expiry boundary, revoked/unresolved revocation, stale registry digest, and no caller time injection.
-- [ ] Add mismatch tests for receipt, attempt, artifact, producer, config, scope, snapshot revision, digest, count, registry record digests, and canonical bytes.
+- [ ] Add tests for exact-scope/definition `ALLOW`, `DENY`, wrong purpose, revision-scoped substitution, wrong issuer, not-before, expiry boundary, revoked/unresolved revocation, stale registry digest, and no caller time injection.
+- [ ] Add mismatch tests for receipt, attempt, artifact, producer, config, scope definition, source-view token/digest, snapshot revision, entry-set digest/count, registry record digests, and canonical bytes.
+- [ ] Inject a registry/revocation generation change after evidence resolution but before snapshot-build admission and before reconciliation admission; both must deny/re-resolve rather than use stale evidence.
 - [ ] Add forgery tests proving caller-created attempt/receipt/capability objects cannot substitute for resolver-loaded durable records.
 - [ ] Implement the verification sequence from the approved contract and return no capability on any unresolved, stale, expired, revoked, or mismatched evidence.
 - [ ] Run focused verifier and adversarial tests; check that all false/missing states deny before a C03 snapshot is returned.
@@ -155,7 +163,8 @@ The contract task must confirm final names/ownership before implementation. Prop
 - [ ] Add tests proving both variants require a trusted resolver-loaded receipt and that no public builder accepts resolver, registry, clock, verifier result, or trusted boolean parameters.
 - [ ] Add populated tests that preserve existing manifest body/digest and reject swapped manifest bytes/digest.
 - [ ] Add EMPTY tests that accept only the exact empty-set commitment and reject missing, failed, partial, or cross-scope evidence; continue to reject `MultiSourceManifest(entries=())`.
-- [ ] Add load/reconciliation tests that re-resolve policy, expiry, revocation, producer/config, and registry state at use rather than trusting an earlier capability.
+- [ ] Add load/reconciliation tests that re-resolve policy, expiry, revocation, producer/config, source view, and registry state at use rather than trusting an earlier capability.
+- [ ] Assert authority-store reads are one serializable generation and service admission uses compare-and-admit immediately before the operation; changed generation fails closed.
 - [ ] Run the focused snapshot/integration tests plus existing `tests/vip_fvs/unit/test_source_adapter.py`; compare golden populated bytes/digests.
 
 ## Task 7: Verify attack coverage, ownership, and handoff
