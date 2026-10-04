@@ -46,6 +46,8 @@ def verified_genesis(tmp_path: Path):
     git(repo, "commit", "-qam", "candidate base")
     doc, record, checkpoints, repositories = fixtures.fully_resolvable_genesis(repo)
     candidate = doc["candidate_sha"]
+    target_head = doc["stale_base"]["compared_integration_head_sha"]
+    git(repo, "branch", "approved-target", target_head)
     git(repo, "reset", "--hard", candidate)
     controller = tmp_path / "controller"
     init_repo(controller)
@@ -73,6 +75,7 @@ def publish_genesis(doc, record, checkpoints, repositories, repo, controller, *,
         "run_lane_id": "run-synthetic/lane-publisher",
         "created_at": "2026-10-05T10:00:00Z",
         "approved_target_identity": doc["stale_base"]["target_identity"],
+        "approved_target_ref": "refs/heads/approved-target",
         "resolve_target": lambda: target,
         "push_authorized": False,
     }
@@ -267,7 +270,7 @@ def test_handoff_commit_preserves_candidate_sha_and_tree(tmp_path: Path):
     candidate = init_repo(repo)
     tree = git(repo, "rev-parse", f"{candidate}^{{tree}}")
     handoff_path = "g01-root-generation/H3-A07/00000001/handoff.json"
-    result = core().commit_handoff_artifact(repo, handoff_path, b'{"synthetic":true}')
+    result = core().commit_handoff_artifact(repo, handoff_path, b'{"synthetic":true}', expected_candidate_sha=git(repo, "rev-parse", "HEAD"))
     assert result["candidate_sha"] == candidate
     assert result["candidate_tree_sha"] == tree
     assert git(repo, "rev-parse", "HEAD") == result["handoff_commit_sha"]
@@ -335,12 +338,75 @@ def test_target_movement_at_immediate_prepublication_resolution_leaves_repo_unch
     assert not (repo / "g01-root-generation").exists()
 
 
+def test_candidate_branch_advance_before_handoff_commit_is_rejected_without_publication(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    candidate = doc["candidate_sha"]
+    original_commit = core().commit_handoff_artifact
+
+    def advance_then_commit(*args, **kwargs):
+        (repo / "raced.txt").write_text("raced\n")
+        git(repo, "add", "raced.txt")
+        git(repo, "commit", "-qm", "concurrent branch advance")
+        return original_commit(*args, **kwargs)
+
+    core().commit_handoff_artifact = advance_then_commit
+    try:
+        with pytest.raises(core().HandoffPublicationError, match="candidate tip changed"):
+            publish_genesis(doc, record, checkpoints, repositories, repo, controller)
+    finally:
+        core().commit_handoff_artifact = original_commit
+    assert git(repo, "rev-parse", "HEAD") != candidate
+    assert git(repo, "ls-tree", "-r", "--name-only", "HEAD", "--", "g01-root-generation/H3-A07").splitlines() == []
+
+
+def test_target_ref_is_locked_through_root_publication(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    target = doc["stale_base"]["compared_integration_head_sha"]
+    attempts = []
+
+    def target_update_attempt():
+        if not attempts:
+            attempts.append(None)
+        else:
+            result = subprocess.run(
+                ["git", "-C", str(repo), "update-ref", "refs/heads/approved-target", "0" * 40, target],
+                capture_output=True,
+                text=True,
+            )
+            attempts.append(result.returncode)
+        return git(repo, "rev-parse", "refs/heads/approved-target")
+
+    result = publish_genesis(
+        doc, record, checkpoints, repositories, repo, controller,
+        resolve_target=target_update_attempt,
+    )
+    assert result["status"] == "PUBLISHED"
+    assert attempts == [None, 128]
+    assert git(repo, "rev-parse", "refs/heads/approved-target") == target
+
+
 def test_controller_checkpoint_cannot_be_written_to_root_execution_branch(tmp_path: Path):
     doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
     with pytest.raises(core().HandoffPublicationError, match="outside the root execution branch"):
         publish_genesis(doc, record, checkpoints, repositories, repo, repo)
     assert git(repo, "rev-parse", "HEAD") == doc["candidate_sha"]
     assert not (repo / "g01-root-generation").exists()
+
+
+def test_controller_checkpoint_append_lock_blocks_competing_worktree_writer(tmp_path: Path):
+    _, _, _, _, _, controller = verified_genesis(tmp_path)
+    relative = ".orchestration/goals/synthetic-goal/publication-checkpoints/H3-A07/00000001.json"
+    checkpoint = {"task_id": "H3-A07", "generation_id": "g01-root-generation/H3-A07/00000001"}
+    lock_key = hashlib.sha256(relative.encode("utf-8")).hexdigest()
+    lock = core()._git_common_dir(controller) / "g01-publication-checkpoint-locks" / f"{lock_key}.lock"
+    lock.mkdir(parents=True)
+    (lock / "lock.json").write_text('{"owner":"concurrent synthetic writer"}')
+
+    with pytest.raises(core().HandoffLockError, match="already locked"):
+        core().append_controller_checkpoint(controller, relative, checkpoint)
+
+    assert not (controller / relative).exists()
+    assert lock.exists()
 
 
 def test_unapproved_target_identity_is_rejected_before_publication(tmp_path: Path):
@@ -353,9 +419,9 @@ def test_unapproved_target_identity_is_rejected_before_publication(tmp_path: Pat
 
 def test_multiple_uncheckpointed_successors_are_left_untouched_for_controller_disposition(tmp_path: Path):
     doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
-    first = core().commit_handoff_artifact(repo, "g01-root-generation/H3-A07/00000001/handoff.json", core().canonical_json_bytes(doc))
+    first = core().commit_handoff_artifact(repo, "g01-root-generation/H3-A07/00000001/handoff.json", core().canonical_json_bytes(doc), expected_candidate_sha=git(repo, "rev-parse", "HEAD"))
     second_doc = {**doc, "generation_id": "g01-root-generation/H3-A07/00000002", "generation_ordinal": 2}
-    second = core().commit_handoff_artifact(repo, "g01-root-generation/H3-A07/00000002/handoff.json", core().canonical_json_bytes(second_doc))
+    second = core().commit_handoff_artifact(repo, "g01-root-generation/H3-A07/00000002/handoff.json", core().canonical_json_bytes(second_doc), expected_candidate_sha=git(repo, "rev-parse", "HEAD"))
     with pytest.raises(core().HandoffPublicationError, match="controller disposition"):
         publish_genesis(doc, record, checkpoints, repositories, repo, controller)
     assert git(repo, "rev-parse", "HEAD") == second["handoff_commit_sha"]
@@ -375,7 +441,7 @@ def test_recovery_reuses_one_exact_uncheckpointed_handoff_without_advancing_ordi
         candidate = doc["candidate_sha"]
         git(repo, "push", "-q", "assigned", f"{candidate}:refs/heads/root")
     handoff_path = "g01-root-generation/H3-A07/00000001/handoff.json"
-    publication = core().commit_handoff_artifact(repo, handoff_path, core().canonical_json_bytes(doc))
+    publication = core().commit_handoff_artifact(repo, handoff_path, core().canonical_json_bytes(doc), expected_candidate_sha=git(repo, "rev-parse", "HEAD"))
     if crash_window == "after_push_before_checkpoint":
         git(repo, "push", "-q", "assigned", f"{publication['handoff_commit_sha']}:refs/heads/root")
     options = {}

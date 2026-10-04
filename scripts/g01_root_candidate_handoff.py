@@ -1,9 +1,4 @@
-"""Pure validation primitives for immutable G01 root-candidate handoffs.
-
-This module deliberately contains no publication, locking, ref mutation, or push
-logic.  Evidence readers resolve only objects already present in caller-supplied
-local repositories.
-"""
+"""Validation and serialized publication mechanics for immutable G01 handoffs."""
 
 from __future__ import annotations
 
@@ -14,6 +9,7 @@ import os
 import re
 import subprocess
 import tempfile
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -888,12 +884,14 @@ def push_and_verify(repo: str | Path, remote: str, remote_ref: str, *, expected_
     return resulting_tip
 
 
-def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes: bytes) -> dict[str, str]:
+def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes: bytes, *, expected_candidate_sha: str) -> dict[str, str]:
     """Commit one new blob atop the exact candidate without touching its files/index."""
     path = Path(relative_path)
     if path.is_absolute() or ".." in path.parts or not relative_path.startswith("g01-root-generation/"):
         raise HandoffPublicationError("handoff artifact path is outside the frozen generation ledger")
     candidate = _git(repo, "rev-parse", "HEAD")
+    if candidate != expected_candidate_sha:
+        raise HandoffPublicationError("candidate tip changed before handoff publication; controller disposition required")
     if not re.fullmatch(r"[0-9a-f]{40,64}", candidate):
         raise HandoffPublicationError("candidate tip is not a full Git object ID")
     existing = subprocess.run(["git", "-C", str(repo), "cat-file", "-e", f"{candidate}:{relative_path}"], capture_output=True)
@@ -925,7 +923,52 @@ def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes:
     }
 
 
+@contextmanager
+def _lock_approved_target_ref(repo: str | Path, ref: str):
+    """Hold Git's per-ref lock so cooperating Git ref updates cannot race publication."""
+    if not ref.startswith("refs/heads/") or ".." in Path(ref).parts or ref.endswith("/") or ".lock" in ref:
+        raise HandoffPublicationError("approved integration target must be a full local branch ref")
+    lock_ref = Path(_git(repo, "rev-parse", "--git-path", f"{ref}.lock"))
+    if not lock_ref.is_absolute():
+        lock_ref = Path(repo).resolve() / lock_ref
+    lock_ref.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(lock_ref, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError as exc:
+        raise HandoffPublicationError("approved integration target ref is already locked") from exc
+    os.close(fd)
+    try:
+        yield
+    finally:
+        lock_ref.unlink(missing_ok=True)
+
+
 def append_controller_checkpoint(controller_repo: str | Path, relative_path: str, checkpoint: Mapping[str, Any]) -> dict[str, Any]:
+    """Serialize append-only checkpoint updates across linked controller worktrees."""
+    lock_key = hashlib.sha256(relative_path.encode("utf-8")).hexdigest()
+    lock_path = _git_common_dir(controller_repo) / "g01-publication-checkpoint-locks" / f"{lock_key}.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        lock_path.mkdir()
+    except FileExistsError as exc:
+        raise HandoffLockError("controller checkpoint append is already locked; explicit recovery required") from exc
+    raw_lock = canonical_json_bytes({
+        "path": relative_path,
+        "expected_prior_checkpoint_head": _git(controller_repo, "rev-parse", "HEAD"),
+    })
+    fd = os.open(lock_path / "lock.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(raw_lock)
+        stream.flush()
+        os.fsync(stream.fileno())
+    try:
+        return _append_controller_checkpoint_locked(controller_repo, relative_path, checkpoint)
+    finally:
+        (lock_path / "lock.json").unlink(missing_ok=True)
+        lock_path.rmdir()
+
+
+def _append_controller_checkpoint_locked(controller_repo: str | Path, relative_path: str, checkpoint: Mapping[str, Any]) -> dict[str, Any]:
     """Append canonical checkpoint bytes to controller history using O_EXCL."""
     path = Path(relative_path)
     if path.is_absolute() or ".." in path.parts or len(path.parts) != 6 or path.parts[0:2] != (".orchestration", "goals") or path.parts[3:5] != ("publication-checkpoints", checkpoint.get("task_id")) or path.suffix != ".json":
@@ -985,6 +1028,7 @@ def publish_handoff(
     run_lane_id: str,
     created_at: str,
     approved_target_identity: str,
+    approved_target_ref: str,
     resolve_target,
     push_authorized: bool = False,
     remote: str | None = None,
@@ -1034,7 +1078,7 @@ def publish_handoff(
                 "handoff_digest": hashlib.sha256(accepted_bytes).hexdigest(),
                 "handoff_ref": accepted_ref, "checkpoint": accepted_checkpoint,
                 "checkpoint_ref": pinned_checkpoint_ref,
-                "durability": "ACCEPTED_PRIOR_DURABILITY",
+                "durability": accepted_checkpoint.get("durability", "LOCAL_ONLY_NOT_REMOTE_DURABLE"),
             }
         target_head = handoff["stale_base"]["compared_integration_head_sha"]
         if resolve_target() != target_head:
@@ -1092,9 +1136,13 @@ def publish_handoff(
                 check_remote_tip(repo, remote, remote_ref, expected_tip=expected_remote_tip)
                 if expected_remote_tip != handoff["candidate_sha"]:
                     raise HandoffPublicationError("remote tip must equal the exact candidate being closed")
-            if resolve_target() != target_head:
-                raise HandoffPublicationError("approved integration target moved immediately before publication; restart closure verification")
-            published = commit_handoff_artifact(repo, generation_path, proposal_bytes)
+            with _lock_approved_target_ref(repo, approved_target_ref):
+                if resolve_target() != target_head:
+                    raise HandoffPublicationError("approved integration target moved immediately before publication; restart closure verification")
+                published = commit_handoff_artifact(
+                    repo, generation_path, proposal_bytes,
+                    expected_candidate_sha=handoff["candidate_sha"],
+                )
             if published["candidate_sha"] != handoff["candidate_sha"] or published["candidate_tree_sha"] != handoff["tree_sha"]:
                 raise HandoffPublicationError("publication commit changed the candidate identity described by the handoff")
             if push_authorized:

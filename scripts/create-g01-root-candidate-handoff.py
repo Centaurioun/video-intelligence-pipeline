@@ -78,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
             controller_repo=data["controller_repository"],
             goal_id=data["goal_id"], run_lane_id=data["run_lane_id"],
             created_at=data["created_at"], approved_target_identity=data["approved_target_identity"],
+            approved_target_ref=approved_target_ref,
             resolve_target=resolve_approved_target,
             push_authorized=data["push_authorized"], remote=data.get("remote"),
             remote_ref=data.get("remote_ref"), expected_remote_tip=data.get("expected_remote_tip"),
