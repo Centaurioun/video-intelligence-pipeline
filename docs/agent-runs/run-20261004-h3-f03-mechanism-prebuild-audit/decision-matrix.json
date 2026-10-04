@@ -28,67 +28,51 @@
     "may_satisfy_clean_negative": false
   },
   "branch_precedence": [
+    "BR-9",
     "BR-2",
     "BR-3",
+    "BR-7",
     "BR-4",
     "BR-5",
     "BR-6",
-    "BR-7",
     "BR-8",
-    "BR-9",
     "BR-1"
   ],
   "decision_branches": [
     {
       "id": "BR-1",
       "name": "complete_observations_no_bound_crossing",
-      "primary_disposition": "CLEAN_NO_CROSSING",
+      "primary_disposition": "NO_DEFICIT_OBSERVED",
       "predicate": "policy_identity_valid && protocol_valid && all_required_carriers_present && observability_sufficient && all_required_observations_classified_MEASURED && all_preregistered_repetitions_complete && no_current_bound_crossing",
       "required_effect": "No mechanism eligible; preserve negative result only for this exact generated/synthetic workload and frozen envelope.",
       "forbidden_inference": "No general reliability, production, archive-scale, or Gate-2 M4 conclusion."
     },
     {
       "id": "BR-2",
-      "name": "invalid_policy_or_identity",
-      "primary_disposition": "INVALID_POLICY_OR_IDENTITY",
-      "predicate": "policy_authority_invalid || frozen_identity_missing_or_mismatched || dependency_head_unbound_or_mismatched",
-      "required_effect": "Reject decision; do not interpret numeric observations.",
-      "examples": ["workload/config/run identity mismatch", "unresolved or stale dependency head", "unauthorized scope or policy envelope"]
+      "name": "run_invalid_policy_or_identity",
+      "primary_disposition": "RUN_INVALID_POLICY_OR_IDENTITY",
+      "predicate": "after_pre-run_preconditions_pass, a governed input lacks current effective ALLOW or runtime policy/identity validation fails",
+      "required_effect": "Invalidate run; do not infer a deficit.",
+      "examples": ["policy decision denied/expired/revoked", "run identity does not bind to frozen workload", "unauthorized runtime scope"]
     },
     {
       "id": "BR-3",
-      "name": "invalid_protocol",
-      "primary_disposition": "INVALID_PROTOCOL",
+      "name": "protocol_invalid",
+      "primary_disposition": "PROTOCOL_INVALID",
       "predicate": "preregistration_or_measurement_protocol_invalid || metric_unit_bound_repetition_or_fault_schedule_contract_invalid",
       "required_effect": "Reject decision; do not derive crossing or eligibility.",
       "examples": ["mutable freeze", "malformed metric definition", "unregistered repetition", "caller-controlled decision rule"]
     },
     {
       "id": "BR-4",
-      "name": "missing_carrier",
-      "primary_disposition": "OBSERVABILITY_MISSING_CARRIER",
-      "predicate": "any_required_metric_has_no_declared_or_implemented_observation_carrier",
-      "required_effect": "Emit NOT_OBSERVED availability status for that metric; reject a clean negative and any mechanism eligibility.",
-      "evidence_class": null
-    },
-    {
-      "id": "BR-5",
-      "name": "insufficient_observability",
-      "primary_disposition": "INSUFFICIENT_OBSERVABILITY",
-      "predicate": "carrier_exists && required_coverage_or_integrity_is_incomplete",
-      "required_effect": "Retain observed subset and coverage gaps; do not impute, silently drop repetitions, or decide the bound.",
-      "examples": ["missing run records", "incomplete repetition coverage", "carrier cannot bind sample to frozen workload"]
-    },
-    {
-      "id": "BR-6",
       "name": "unreproduced_crossing",
-      "primary_disposition": "CROSSING_UNREPRODUCED",
+      "primary_disposition": "DEFICIT_NOT_REPRODUCED",
       "predicate": "valid_current_MEASURED_observation_crosses_bound && preregistered_reproduction_rule_not_satisfied",
       "required_effect": "Record the crossing and reproduction failure; do not make a mechanism eligible.",
       "forbidden_inference": "A single crossing or historical crossing is not reproduced current evidence."
     },
     {
-      "id": "BR-7",
+      "id": "BR-5",
       "name": "ambiguous_class",
       "primary_disposition": "MECHANISM_CLASS_AMBIGUOUS",
       "predicate": "valid_reproduced_current_crossing && causal_or_mechanism_class_has_multiple_unresolved_mappings",
@@ -97,38 +81,128 @@
       "constraint": "An inference cannot be relabeled MEASURED to resolve ambiguity."
     },
     {
-      "id": "BR-8",
+      "id": "BR-6",
       "name": "no_mapped_mechanism",
       "primary_disposition": "NO_MAPPED_MECHANISM",
       "predicate": "valid_reproduced_current_crossing && class_unambiguous && no_exact_candidate_mapping_in_frozen_mapping_set",
       "required_effect": "Record the deficit/class with no mechanism candidate; do not synthesize a mapping from request or CLI input."
     },
     {
-      "id": "BR-9",
-      "name": "later_evaluation_gate",
-      "primary_disposition": "LATER_EVALUATION_GATE",
-      "predicate": "valid_reproduced_current_crossing && class_unambiguous && exactly_one_frozen_candidate_mapping",
+      "id": "BR-7",
+      "name": "insufficient_observability",
+      "primary_disposition": "INSUFFICIENT_OBSERVABILITY",
+      "predicate": "required_fact_is_not_decidable_from_current_evidence; includes missing carrier and preregistered quantity with no artifact field even when fact is available",
       "leaf_dispositions": [
-        {
-          "leaf": "UNMET_PRECONDITION",
-          "predicate": "one_or_more_explicit_preconditions_for_separately_authorized_comparison_are_unmet",
-          "required_effect": "Hold candidate reference; eligibility=false until preconditions and separate authority are satisfied."
-        },
-        {
-          "leaf": "MECHANISM_ELIGIBLE_LATER",
-          "predicate": "all_stated_preconditions_for_later_comparison_are_met",
-          "required_effect": "Mark eligible_for_later_comparison=true only; adoption remains false and no mechanism is selected or activated."
-        }
-      ],
+        {"leaf": "MISSING_CARRIER", "predicate": "no current carrier can hold a required metric", "effect": "Emit NOT_OBSERVED availability status; no clean negative or mechanism eligibility."},
+        {"leaf": "C7_OBSERVABILITY_DEFICIT", "predicate": "fact_available_but_frozen_artifact_contract_has_no_field_to_carry_it", "effect": "Observability work only; no mechanism eligibility."},
+        {"leaf": "COVERAGE_INSUFFICIENT", "predicate": "carrier_exists_but_required_repetition_coverage_or_integrity_is_incomplete", "effect": "Retain coverage gap; no imputation or decision."}
+      ]
+    },
+    {
+      "id": "BR-8",
+      "name": "mechanism_eligible_for_later_evaluation",
+      "primary_disposition": "MECHANISM_ELIGIBLE_FOR_LATER_EVALUATION",
+      "predicate": "valid_current_reproduced_crossing && exactly_one_causal_class_survives_false_suggestion_falsification && exactly_one_frozen_mapping && current evidence and identity are valid",
+      "required_effect": "The mapped mechanism may only be evaluated later under separate explicit authority and a second preregistered simple-versus-candidate comparison.",
       "adoption": false,
+      "eligible_for_later_evaluation": true,
+      "separate_comparison_authority": "NOT_GRANTED_BY_THIS_DISPOSITION",
+      "evaluation_execution_allowed": false,
+      "execution_without_new_authority": "BR-9_PRECONDITION_UNMET",
       "eligibility_is_adoption": false
+    },
+    {
+      "id": "BR-9",
+      "name": "precondition_unmet",
+      "primary_disposition": "PRECONDITION_UNMET",
+      "predicate": "any P1-P3 or P5-P8 precondition fails before run; governed input lacks effective ALLOW at P4; or freeze digest/identity binding does not verify",
+      "required_effect": "No measurement was made and no conclusion follows. Repair and re-freeze before any run.",
+      "eligible_for_later_evaluation": false,
+      "adoption": false
     }
   ],
-  "global_precedence_rule": "Return the first matching primary branch in branch_precedence; preserve other failures as secondary diagnostics only. Do not evaluate numeric outcome until BR-2 and BR-3 pass.",
+  "global_precedence_rule": "S0 evaluates BR-9 first; after prerequisites pass, execute the ordered policy/identity, protocol, observability, outcome, reproduction, classification, mapping, and clean-negative procedure. Return the first matching branch; preserve later conditions as secondary diagnostics only. Do not interpret outcome before BR-9, BR-2, and BR-3 pass.",
+  "causal_deficit_classes_C1_C7": [
+    {
+      "id": "C1",
+      "class": "capacity",
+      "establishes_when": "a named resource quantity exceeds a preregistered bound while correctness is preserved",
+      "false_suggestion": "slowdown with no named resource and no bound, or resolver errno=8 misread as a sandbox capacity denial",
+      "distinguisher": "capacity requires named bounded resource; errno=8 is not capacity without that evidence",
+      "mapping_status": "NOT_PRESELECTED; consult exact frozen candidate mapping only after valid reproduced crossing"
+    },
+    {
+      "id": "C2",
+      "class": "latency",
+      "establishes_when": "time-to-complete for a defined unit exceeds a preregistered deadline across declared repetitions while resources remain within bounds",
+      "false_suggestion": "cold start, one-off build, debug logging, or single sample presented as distribution",
+      "distinguisher": "deadline, unit, repetitions, and uncontended heavy-execution condition are frozen",
+      "mapping_status": "NOT_PRESELECTED"
+    },
+    {
+      "id": "C3",
+      "class": "durability_data_loss",
+      "establishes_when": "an admitted SUCCEEDED attempt output is absent or not exactly rebuildable after preregistered interruption",
+      "false_suggestion": "declared retention expiry with tombstone, or omitted target treated as absent row",
+      "distinguisher": "unaccounted absence versus legal retention transition",
+      "mapping_status": "NOT_PRESELECTED"
+    },
+    {
+      "id": "C4",
+      "class": "concurrency_consistency",
+      "establishes_when": "two or more executors interleave on one logical unit/shared projection and produce divergent state",
+      "false_suggestion": "same input digest with different config/tool digest or a retry chain misread as duplication",
+      "distinguisher": "compare full idempotency-key input set",
+      "mapping_status": "NOT_PRESELECTED"
+    },
+    {
+      "id": "C5",
+      "class": "recovery_time",
+      "establishes_when": "work, elapsed time, or attempt count to return to declared target state exceeds preregistered bound",
+      "false_suggestion": "cold rebuild time unrelated to recovery or fresh run counted as recovery",
+      "distinguisher": "measure target-state return and counted events, not seconds alone",
+      "mapping_status": "NOT_PRESELECTED"
+    },
+    {
+      "id": "C6",
+      "class": "failure_amplification",
+      "establishes_when": "one non-invalidating fault causes superlinear failed/omitted/quarantined targets or retries with identical planned denominator",
+      "false_suggestion": "policy/identity failure invalidating the run or configured unbounded retry loop",
+      "distinguisher": "fault must be non-invalidating and planned denominator identical across arms",
+      "mapping_status": "NOT_PRESELECTED"
+    },
+    {
+      "id": "C7",
+      "class": "observability",
+      "establishes_when": "the frozen decision rule cannot evaluate a required available fact because no artifact field can carry it",
+      "false_suggestion": "unavailable value represented as NOT_OBSERVED or operator did not inspect it",
+      "distinguisher": "NOT_OBSERVED is availability status; C7 is inability of contract to carry an available fact",
+      "terminal_branch": "BR-7",
+      "mechanism_eligible": false
+    }
+  ],
+  "c_classification_rules": {
+    "max_classes_per_deficit": 1,
+    "multiple_classes_survive_falsification": "BR-5",
+    "classification_evidence_class": "EDITORIAL_INFERENCE unless a frozen deterministic mapping is mechanically applied to MEASURED inputs",
+    "positive_and_false_suggestion_case_required_per_class": true
+  },
+  "f02_future_requirements": [
+    "immutable workload/run identity and generated/synthetic scope",
+    "immutable configuration and runtime/tool identity",
+    "typed metric name, unit, direction, and preregistered numeric bound",
+    "fault schedule, seed, and repetition plan bound before first attempt",
+    "carrier availability and coverage represented separately from measured value",
+    "per-repetition current-run MEASURED observation provenance and artifact reference",
+    "exact dependency candidate head and receipt bound into freeze digest",
+    "deterministic decision digest with all decision inputs verifiable",
+    "closed branch vocabulary preserving BR-1 through BR-9 semantics and C1-C7 discrimination",
+    "all infrastructure rows require adoption=false and cannot be caller-selected"
+  ],
   "mechanism_firewall": {
     "every_mechanism_record_requires": {
       "adoption": false,
-      "eligible_for_later_comparison": "boolean; true only in BR-9/MECHANISM_ELIGIBLE_LATER"
+      "eligible_for_later_comparison": "boolean; true only in BR-8/MECHANISM_ELIGIBLE_FOR_LATER_EVALUATION"
     },
     "request_selectable_or_activatable_mechanisms": [],
     "prohibited_preselection_families": [
@@ -155,7 +229,12 @@
     {"field": "bound", "mutation": "change numeric value, direction, comparator, or bound digest", "expected": "REJECT_BOUND_MISMATCH"},
     {"field": "repetition", "mutation": "change planned count, identity, ordering, or completion membership", "expected": "REJECT_REPETITION_MISMATCH"},
     {"field": "evidence_class", "mutation": "relabel current observation class or label NOT_OBSERVED as a class", "expected": "REJECT_EVIDENCE_CLASS_MISMATCH"},
-    {"field": "decision_digest", "mutation": "change decision payload without recomputing and revalidating its frozen inputs", "expected": "REJECT_DECISION_DIGEST_MISMATCH"}
+    {"field": "decision_digest", "mutation": "change decision payload without recomputing and revalidating its frozen inputs", "expected": "REJECT_DECISION_DIGEST_MISMATCH"},
+    {"field": "adoption", "mutation": "set any mechanism row adoption to true, null, missing, or a non-boolean value", "expected": "REJECT_MECHANISM_ADOPTION_FIREWALL"},
+    {"field": "eligibility", "mutation": "set eligibility true outside BR-8 or treat eligibility as adoption", "expected": "REJECT_MECHANISM_ELIGIBILITY_FIREWALL"},
+    {"field": "output_safety_flags", "mutation": "omit or change generated scope, production_eligible, gate_promotion, or mechanism_adopted", "expected": "REJECT_OUTPUT_SAFETY_FLAG_MUTATION"},
+    {"field": "not_observed", "mutation": "coerce NOT_OBSERVED to numeric zero, assign it an evidence class, or use it for BR-1", "expected": "REJECT_NOT_OBSERVED_INFLATION"},
+    {"field": "historical_attempt4", "mutation": "insert Attempt-4 value as current carrier, repetition, crossing, or clean-negative observation", "expected": "REJECT_HISTORICAL_EVIDENCE_AS_CURRENT"}
   ],
   "historical_evidence_firewall": {
     "attempt4_reference": "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md",
@@ -164,6 +243,8 @@
     "may_count_as_current_repetition": false,
     "may_establish_current_bound_crossing": false,
     "may_establish_BR_1": false,
+    "may_establish_any_current_branch": false,
+    "explicit_verifier_oracle": "Historical attempt identity or artifact digest in a current observation slot returns REJECT_HISTORICAL_EVIDENCE_AS_CURRENT before numeric evaluation.",
     "acceptance_requirement": "Current MEASURED record must bind current run, frozen workload, config, exact dependency head, carrier artifact, and planned repetition identity."
   },
   "output_safety_flags": {
