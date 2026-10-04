@@ -1,0 +1,81 @@
+{
+  "schema_version": "h3-e01-scoped-locator-impact-audit.v1",
+  "task": "H3-E01-SCOPED-LOCATOR-EXACT-HEAD-IMPACT-AUDIT",
+  "status": "E01_SCOPED_LOCATOR_IMPACT_AUDITED",
+  "candidate": {
+    "commit": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14",
+    "core_version": "h3-e01-core-v1.0.1",
+    "core_sha256": "1e35e72f5854b3d51f74c495f671c925207953c514f9c196fab992986fcc7ecc",
+    "refinement_blob": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+    "adapter_blob": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+    "request_blob": "b2512a0b04427815f0b96a3ecb5cc2ac5192dd43"
+  },
+  "scoped_contract": {
+    "id": "locator_source_observation_semantics_v1",
+    "path": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md",
+    "blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+  },
+  "audit_dimensions": {
+    "refinement_request_path_identity": {
+      "result": "BOUND_AS_REQUEST_IDENTITY",
+      "evidence": [
+        "src/gate3/refinement_request.py: RefinementRequest.source_locator",
+        "src/gate3/refinement.py:_request_identity_matches_c2",
+        "src/vip_fvs/refinement_adapter.py:_candidate_record"
+      ]
+    },
+    "expected_source_sha_use": {
+      "result": "FAIL_CLOSED_MATCH_REQUIRED",
+      "evidence": [
+        "src/vip_fvs/refinement_adapter.py: premeasurement digest vs request.expected_source_sha256",
+        "src/vip_fvs/refinement_adapter.py: parser source_bytes_sha256 vs expected digest",
+        "src/gate3/refinement.py:_resolve_byte_authority"
+      ]
+    },
+    "premeasurement_source_hashing": {
+      "result": "PRESENT",
+      "detail": "No-follow descriptor; fstat regular-file check; hash before measurement."
+    },
+    "private_stable_byte_use": {
+      "result": "SAME_PARSER_BUFFER_HASHED_AND_PARSED",
+      "detail": "parse_iso_bmff_timing reads once into immutable raw bytes, parses that buffer, and hashes that buffer."
+    },
+    "pts_parser_input": {
+      "result": "MEASURED_PTS_AND_TIMEBASE",
+      "detail": "Adapter builds PtsTable from measured parser output; refinement remeasures and cross-checks table facts."
+    },
+    "source_rehash_after_refinement": {
+      "result": "PRESENT_WITH_PREDICATE_REMEASUREMENT",
+      "detail": "Adapter rehashes after refine; is_binding_eligible then remeasures the named byte source."
+    },
+    "measured_evidence_binding": {
+      "result": "BOUND_TO_EXPECTED_DIGEST_STREAM_PTS_AND_TIMEBASE",
+      "detail": "C2 binding entry carries request identity; evidence digest covers the record; authoritative predicate remeasures."
+    },
+    "external_path_toctou": {
+      "result": "OBSERVATION_GUARDS_ONLY",
+      "detail": "Pre/post hashes and predicate-time remeasurement detect drift at observations but do not lock the path or prove atomic path/database commit."
+    },
+    "locator_continuous_current_byte_authority": {
+      "result": "NOT_GRANTED",
+      "detail": "No source_locations row is consulted; locator is a request/path reference and later use needs a fresh digest check."
+    }
+  },
+  "disposition": "CONFORMS_WITHOUT_PRODUCT_CHANGE",
+  "minimum_future_repair": "NONE",
+  "problems": [],
+  "code_review": {
+    "status": "ACCEPTED_NO_FINDINGS",
+    "review_artifact": "independent-review.md",
+    "disposition_change_required": false
+  },
+  "verification": {
+    "candidate_commit_and_tree": "VERIFIED",
+    "frozen_core_sha256": "VERIFIED",
+    "contract_blob": "VERIFIED",
+    "audit_json_syntax": "VERIFIED"
+  },
+  "push_status": "PENDING",
+  "next_action": "Complete independent review, validate artifacts, and push requested branch."
+}
