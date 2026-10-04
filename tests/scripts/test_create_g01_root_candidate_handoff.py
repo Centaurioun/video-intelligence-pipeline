@@ -244,6 +244,8 @@ def test_remote_replacement_with_ancestor_between_check_and_push_loses_exact_cas
 
     def race_before_push(args, *positional, **kwargs):
         if isinstance(args, (list, tuple)) and "push" in args and not raced:
+            assert "--no-force" in args
+            assert f"--force-with-lease=refs/heads/root:{expected}" in args
             original_run(["git", "-C", str(bare), "update-ref", "refs/heads/root", ancestor, expected], check=True, capture_output=True)
             raced.append(True)
         return original_run(args, *positional, **kwargs)

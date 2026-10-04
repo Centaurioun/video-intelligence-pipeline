@@ -885,6 +885,7 @@ def push_and_verify(repo: str | Path, remote: str, remote_ref: str, *, expected_
     pushed = subprocess.run([
         "git", "-C", str(repo), "push", "--porcelain",
         f"--force-with-lease={remote_ref}:{expected_prior_tip}",
+        "--no-force",
         remote, f"{resulting_tip}:{remote_ref}",
     ], capture_output=True, text=True)
     if pushed.returncode:
