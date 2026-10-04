@@ -1,0 +1,45 @@
+{
+  "TASK": "G01-CONVERGENCE-MATRIX-V1-TASK08-LAUNCH-PREFLIGHT-WIRING",
+  "STATUS": "IMPLEMENTED_AND_VERIFIED",
+  "INTEGRATION_BASE": "afdced28b96844150d19bfb832f73f98ef09f0c0",
+  "TASK6_HEAD": "d0e2db257ef63d1cc05c786fa3131b5367448ef0",
+  "TASK7_HEAD": "07cc551a8cfcb7b767ffe0d9d4e92ee6ecaea91b",
+  "MERGE/MATERIALIZATION_EVIDENCE": {
+    "task5_common_ancestor": "21efa72094ff84405bef55833221b1c591154908",
+    "task6_merge_commit": "ed52ba5aac0f90e749a4e8873f32767c33e84755",
+    "task7_merge_commit": "f900b174076f9481ccc82c70a945bfbada46891a",
+    "task10_task6_task7_all_ancestors_of_candidate": true,
+    "conflicts": 0,
+    "real_g01_matrix_generated": false
+  },
+  "FINAL_HEAD": "174b44575818ba667b557581772fa6e530c9b91f",
+  "FINAL_TREE": "7f65db50fe8c6d1afa12befe4622506b13ab01ce",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+    "scripts/preflight-remaining-work-launch.py",
+    "tests/scripts/test_preflight_remaining_work_launch.py"
+  ],
+  "RED": "7 targeted pre-implementation failures and 1 non-G02 pass; missing matrix incorrectly passed, while G02 binding API cases were unsupported.",
+  "GREEN": {
+    "focused_preflight": "9 passed, 57 deselected",
+    "full_g01_through_task8_convergence": "222 passed in 323.51s",
+    "atlas_compatibility_tests": "62 passed in 16.03s",
+    "atlas_cli": "ATLAS-VERIFY status=PASS",
+    "compileall": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "G01_REGRESSION": "PASS; complete schema/writer/verifier/consumer/convergence/preflight suite: 222 passed.",
+  "LEDGER_PREFLIGHT_REGRESSION": "PASS within complete preflight/G01 suite; persistent-indexer historical producer/current consumer regressions remained green.",
+  "CODE_REVIEW": {
+    "disposition": "ACCEPT",
+    "findings": [],
+    "review_memo": "docs/agent-runs/run-20261004-g01-task08-launch-preflight-wiring/review/task08-independent-review.md",
+    "reviewer_test_environment": "Reviewer runtime lacked pytest; parent ran and passed the full required suite."
+  },
+  "CONTRACT_DELTAS": "None. No Atlas, schema, Frozen Core, or task ID edits.",
+  "PROBLEMS": [
+    "Workspace verifier exited 1: expected execution branch failed its main-branch assertion; reference-pack source/map integrity was INPUT_NOT_AVAILABLE. Its high-confidence secret scan passed, as did reference bootstrap re-verification and tracked credential checks."
+  ],
+  "PUSH_STATUS": "Pending non-force push and post-push fetch comparison.",
+  "NEXT_ACTION": "Fetch origin, verify task branch push is fast-forward-safe, push without force, then verify local and remote tips match."
+}
