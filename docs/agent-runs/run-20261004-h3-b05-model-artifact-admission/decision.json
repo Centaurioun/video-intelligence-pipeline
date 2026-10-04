@@ -69,7 +69,7 @@
     "No caller cache/path/environment override may participate in resolution or load.",
     "No network/download fallback may occur."
   ],
-  "network_used": false,
+  "artifact_network_used": false,
   "repository_sync_git_fetch_used": true,
   "downloads_performed": false,
   "model_load_performed": false,

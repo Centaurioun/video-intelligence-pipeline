@@ -20,6 +20,7 @@
     "dtype",
     "normalization",
     "space_id",
+    "selection_authority",
     "artifact_source_provenance",
     "source_path_identity",
     "protected_release_path",
@@ -60,15 +61,39 @@
       "pattern": "^[0-9a-f]{64}$",
       "description": "Existing SemanticSpace algorithm applied to exactly the nine semantic identity fields and values."
     },
+    "selection_authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authority_source_ref",
+        "authority_source_sha256",
+        "expected_model_identity",
+        "expected_frozen_revision",
+        "expected_weights_sha256",
+        "expected_processor_digest",
+        "expected_image_preprocessing_digest",
+        "expected_space_id"
+      ],
+      "properties": {
+        "authority_source_ref": {"type": "string", "minLength": 1},
+        "authority_source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "expected_model_identity": {"type": "string", "minLength": 1, "maxLength": 512},
+        "expected_frozen_revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "expected_weights_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "expected_processor_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "expected_image_preprocessing_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "expected_space_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "description": "Reference and digest of the separately selected authority source plus its exact expected identity. The authority source must be independently verified by an already-authorized mechanism; this digest alone does not authenticate or authorize it."
+    },
     "artifact_source_provenance": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["source_kind", "provenance_ref", "approved_by", "approved_at_utc", "source_revision"],
+      "required": ["source_kind", "provenance_ref", "provenance_sha256", "source_revision"],
       "properties": {
         "source_kind": {"const": "already_present_local_bytes"},
         "provenance_ref": {"type": "string", "minLength": 1},
-        "approved_by": {"type": "string", "minLength": 1},
-        "approved_at_utc": {"type": "string", "format": "date-time"},
+        "provenance_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
         "source_revision": {"type": "string", "minLength": 1}
       }
     },
@@ -139,6 +164,7 @@
       "spiece.model"
     ],
     "weights_sha256_rule": "SHA-256 of UTF-8 canonical JSON for weight_shards sorted by relative_path, where each element is exactly {relative_path, byte_size, sha256}. This aggregate binds the closed shard path set, sizes, and individual full-file SHA-256 digests.",
+    "selection_authority_binding": "Before artifact-byte admission, independently verify that selection_authority.authority_source_ref resolves to the exact recorded authority_source_sha256 and that the already-authorized source permits this exact model family, model_identity, frozen_revision, weights_sha256, processor_digest, image_preprocessing_digest, and space_id. Require every expected_* value to equal the corresponding manifest/derived value. A content hash provides integrity only; it does not itself establish owner authority or add a signature/key/issuer mechanism.",
     "processor_digest_rule": "SHA-256 over each required processor asset in lexical relative_path order: UTF-8 path bytes, NUL byte, ASCII lowercase per-file SHA-256 hex, LF byte. This matches experiments/persistent_local_index/model_space.py:digest_processor_assets.",
     "image_preprocessing_digest_rule": "SHA-256 of the exact bytes of processor_tokenizer_assets entry preprocessor_config.json; this matches digest_image_preprocessing_assets.",
     "space_id_rule": "SHA-256 of UTF-8 canonical JSON for exactly {model_identity, frozen_revision, weights_sha256, processor_digest, image_preprocessing_digest, text_preprocessing_contract, embedding_dim, dtype, normalization}; matches semantic_space_id(SemanticSpace) in model_space.py.",
