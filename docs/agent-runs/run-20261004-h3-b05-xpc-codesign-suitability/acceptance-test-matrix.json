@@ -44,13 +44,13 @@
     {
       "id": "fake-endpoint",
       "setup": "User process publishes a lookalike service name or otherwise presents an endpoint whose server code fails the frozen server requirement.",
-      "expected": "Client denies the connection and sends no request.",
+      "expected": "Client sends at most a non-sensitive hello with no query inputs or authority fields, rejects the connection when server identity/namespace does not match, and sends no query or authority data.",
       "oracle": "Privileged/system Mach-service routing plus client-side server peer requirement fails closed."
     },
     {
       "id": "copied-user-launchagent",
       "setup": "Copy the proposed service executable/plist into a user LaunchAgent domain and attempt to impersonate the system B05 endpoint.",
-      "expected": "Client does not accept the per-user endpoint as the system service; no request or authority data is sent.",
+      "expected": "Client sends at most a non-sensitive hello with no query inputs or authority fields, rejects the connection when server identity/namespace does not match, and sends no query or authority data.",
       "oracle": "Privileged/system namespace selection and exact server requirement prevent user-domain substitution."
     },
     {
@@ -70,7 +70,7 @@
     "Every denial occurs before query/model runtime construction and before releasing authority-bearing data.",
     "No test passes by process name, service name alone, UID/GID alone, PID alone, or socket/Mach namespace permission alone.",
     "Requirement compilation/setup failure and unknown peer identity fail closed.",
-    "Client sends no request until system endpoint routing and server code requirement succeed.",
+    "Client sends at most a non-sensitive hello before the server requirement succeeds; it sends no query or authority data until endpoint routing and server code identity succeed.",
     "Record OS build, SDK, exact binaries and requirement strings, test outputs, and whether each expected denial was observed."
   ],
   "execution_status": "No tests run in this read-only audit."

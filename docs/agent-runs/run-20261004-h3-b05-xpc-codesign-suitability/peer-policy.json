@@ -24,7 +24,10 @@
     },
     "peer_euid_egid": {
       "capability": "AVAILABLE",
-      "apis": ["xpc_connection_get_euid", "xpc_connection_get_egid"],
+      "apis": [
+        "xpc_connection_get_euid",
+        "xpc_connection_get_egid"
+      ],
       "minimum_declared_macos": "10.7",
       "use": "Compare against frozen peer policy; credentials alone do not distinguish untrusted same-user processes."
     },
@@ -33,13 +36,21 @@
       "api": "xpc_connection_set_peer_code_signing_requirement",
       "minimum_declared_macos": "12.0",
       "scope": "Per XPC connection; listener connection can drop messages from peers not satisfying requirement.",
-      "required_predicates": ["exact approved signing identifier", "exact approved developer/team identity", "appropriate Apple trust anchor"],
+      "required_predicates": [
+        "exact approved signing identifier",
+        "exact approved developer/team identity",
+        "appropriate Apple trust anchor"
+      ],
       "deployment_requirement_text": "NOT_OBSERVED; freeze from the actual signed release binary and reviewed policy.",
       "fail_closed": true
     },
     "designated_requirement": {
       "capability": "AVAILABLE_IN_SECURITY_FRAMEWORK",
-      "apis": ["SecRequirementCreateWithString", "SecCodeCopyDesignatedRequirement", "SecCodeCheckValidity"],
+      "apis": [
+        "SecRequirementCreateWithString",
+        "SecCodeCopyDesignatedRequirement",
+        "SecCodeCheckValidity"
+      ],
       "actual_b05_designated_requirement": "NOT_OBSERVED"
     },
     "team_developer_identity": {
@@ -73,7 +84,8 @@
       "capability": "AVAILABLE_IN_LOCAL_SDK",
       "api": "xpc_connection_set_peer_code_signing_requirement",
       "required_policy": "Frozen B05 server designated requirement, exact signing identifier and team/developer identity before resume/send.",
-      "failure_behavior": "Do not send request; deny on missing endpoint, setter failure, peer rejection, or invalid connection."
+      "failure_behavior": "Do not send request; deny on missing endpoint, setter failure, peer rejection, or invalid connection.",
+      "handshake": "If an affirmative check is needed before query dispatch, exchange a non-sensitive protocol hello with no query inputs or authority fields; wait for its response under the peer requirement, then send the query only after success."
     },
     "relationship": {
       "capability": "AVAILABLE_BY_SYSTEM_MACH_SERVICE_PLUS_PEER_REQUIREMENT",
@@ -93,6 +105,12 @@
   },
   "runtime_validation": "NOT_PERFORMED",
   "privileged_operations_executed": false,
-  "forbidden_fallbacks": ["process-name checks", "Mach-name-only trust", "socket-permission-only trust", "UID/GID-only trust", "PID-only trust"],
+  "forbidden_fallbacks": [
+    "process-name checks",
+    "Mach-name-only trust",
+    "socket-permission-only trust",
+    "UID/GID-only trust",
+    "PID-only trust"
+  ],
   "acceptance_gate": "The finalized implementation must pass every case in acceptance-test-matrix.json. If the XPC requirement cannot reject an unsigned, wrongly signed, or same-user untrusted client, or if the client cannot reject fake/user-domain endpoints, deployment is blocked; do not weaken the policy."
 }

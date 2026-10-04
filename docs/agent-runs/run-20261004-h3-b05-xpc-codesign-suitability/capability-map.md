@@ -1,9 +1,12 @@
 # H3-B05 T1 XPC Code-Signing Peer-Identity Suitability Audit
 
-**Task:** `H3-B05-T1-XPC-CODESIGN-PEER-IDENTITY-SUITABILITY-AUDIT`  
-**Status:** `B05_XPC_IDENTITY_POLICY_FEASIBLE`  
-**Inputs:** Phase A `2d138a1a19bd3ae68d0d7183294d6a3458143e8f`; Phase B/C packet `bee6a8dae9dfd7080a24696fe80f772b3677e382`  
-**Observed host:** macOS 26.6.2 / build 25G83 / Darwin 25.6.0 / arm64  
+**Task:** `H3-B05-T1-XPC-CODESIGN-PEER-IDENTITY-SUITABILITY-AUDIT`
+
+**Status:** `B05_XPC_IDENTITY_POLICY_FEASIBLE`
+
+**Inputs:** Phase A `2d138a1a19bd3ae68d0d7183294d6a3458143e8f`; Phase B/C packet `bee6a8dae9dfd7080a24696fe80f772b3677e382`
+
+**Observed host:** macOS 26.6.2 / build 25G83 / Darwin 25.6.0 / arm64
 **Read-only boundary:** no signing, service install/registration, sudo, provider/network/model activity, key export, or private-key access.
 
 ## Decision
@@ -29,8 +32,8 @@ This is a documentation/header capability finding, not runtime validation. The t
 ## Client-side server validation
 
 1. Create an XPC connection to the exact B05 Mach service name using `xpc_connection_create_mach_service` with `XPC_CONNECTION_MACH_SERVICE_PRIVILEGED` so the connection targets the privileged/system service namespace.
-2. Before resuming/sending, set `xpc_connection_set_peer_code_signing_requirement` to the frozen B05 server designated requirement, binding the expected signing identifier and developer/team identity.
-3. Treat connection failure, requirement setup failure, peer-code rejection, invalid connection, wrong service name, or unexpected server credentials as denial. Do not send a query or authority-bearing data before these checks succeed.
+2. Before activation, set `xpc_connection_set_peer_code_signing_requirement` to the frozen B05 server designated requirement, binding the expected signing identifier and developer/team identity.
+3. If the client needs an affirmative server-identity result before issuing a query, send only a non-sensitive protocol hello with no query inputs or authority fields, then wait for a response covered by the server peer requirement. Treat connection failure, requirement setup failure, peer-code rejection, invalid connection, wrong service name, or unexpected server credentials as denial. Send a query only after that check succeeds.
 4. The launchd `MachServices` registration and privileged namespace establish the expected service relationship; the server code requirement authenticates the peer code. Neither a matching Mach name nor a valid signature by itself proves current policy state or authority.
 5. A copied user LaunchAgent must not satisfy the privileged/system endpoint selection. A same-named user service, fake endpoint, or unsigned/wrongly signed endpoint must fail closed. The exact target-release routing is an acceptance test, not a result inferred from the header.
 
