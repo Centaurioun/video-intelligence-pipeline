@@ -1,0 +1,137 @@
+{
+  "schema_version": "h3-e05-prebuild-oracle-map.v1",
+  "task": "H3-E05-QC-RECEIPT-SCOPED-LOCATOR-PREBUILD-AUDIT",
+  "status": "E05_PREBUILD_ORACLES_READY",
+  "audit_base_sha": "9095573c3090700859a8c7f445b545f2daa9a358",
+  "core": {
+    "id": "h3-e05-core-v1.0.0",
+    "sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "dependency": "H3-E04 HARD_BUILD",
+    "exact_dependency_head": "NOT_OBSERVED"
+  },
+  "scoped_locator_contract": {
+    "blob_sha1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "disposition": "CORE_SUCCESSOR_NEEDED",
+    "verifier_reopens_mutable_source_locator": true,
+    "finding": "ffprobe receives source_path, then _sha256 separately reopens that path; the measured bytes are not bound to the digest-checked bytes.",
+    "required_binding": "Probe the same private verified snapshot/protected byte object whose consumed bytes remain bound to the expected digest; a stable descriptor alone is insufficient against in-place mutation.",
+    "reason": "The Frozen Core requires independent rehash and remeasurement but does not require byte-consumption binding, and it does not list this locator contract fingerprint as consumed."
+  },
+  "oracles": [
+    {
+      "id": "output_digest_mismatch",
+      "acceptance": "Verifier rehashes output bytes and refuses if digest or byte count differs from the producer artifact or expected output identity.",
+      "current_evidence": "real_preview_verifier.py compares output digest and byte count; test_verifier_fails_closed_on_output_tamper.",
+      "future_matrix": "Mutate output after production and before verification; require refusal and prohibit QC PASS/receipt SUCCEEDED."
+    },
+    {
+      "id": "source_digest_mismatch",
+      "acceptance": "Verifier independently binds exact consumed source bytes to sealed authorization/source digest and before/after byte counts; missing, unreadable, substituted, or changed bytes refuse.",
+      "current_evidence": "real_preview_verifier.py hashes source and compares authorization/artifact digests; test_verifier_rederives_source_authority_from_sealed_plan_and_evidence.",
+      "future_matrix": "Test wrong source digest, changed bytes, missing source, unreadable source, and locator swap at probe time; latter must prove tool-consumed bytes are digest-bound."
+    },
+    {
+      "id": "tool_digest_mismatch",
+      "acceptance": "Rehash ffprobe and ffmpeg executables and require exact equality with artifact and authorization tool digests.",
+      "current_evidence": "real_preview_verifier.py checks each tool digest and authorization binding.",
+      "future_matrix": "Mutate/replace each tool after preview production; require a tool-specific refusal and no success lineage."
+    },
+    {
+      "id": "source_revision_mismatch",
+      "acceptance": "Pinned refinement revision, authorization revision, and preview artifact revision are identical and present.",
+      "current_evidence": "_authority_from_plan and verify_preview raise SOURCE_REVISION_MISMATCH; adversarial revision test exists.",
+      "future_matrix": "Swap revision ID while keeping bytes/digests fixed; require refusal."
+    },
+    {
+      "id": "stream_timebase_pts_mismatch",
+      "acceptance": "Independently remeasure selected source stream, exact rational timebase, and PTS interval from digest-bound source bytes; each must match sealed plan/refinement and source evidence.",
+      "current_evidence": "Verifier checks selected stream, timebase, pinned PTS evidence, source interval, and artifact values; focused stream/timebase/PTS adversarial tests exist.",
+      "future_matrix": "Change stream index, timebase numerator/denominator, interval start/end, or PTS evidence digest/rows independently; each refuses. Include mutable-locator source binding."
+    },
+    {
+      "id": "plan_authorization_mismatch",
+      "acceptance": "Sealed plan, placement, mapping, authorization, selected source revision, and artifact values cross-bind exactly; missing/invalid digest refuses.",
+      "current_evidence": "_authority_from_plan checks recomputed authorization and plan/placement/mapping digests; adversarial parameterized binding tests exist.",
+      "future_matrix": "Mutate every digest/ref/scope independently, including a correctly shaped but swapped valid artifact; require refusal."
+    },
+    {
+      "id": "producer_self_attestation_rejection",
+      "acceptance": "Producer artifact is input only; verifier attempt is distinct from producer attempt, and verification result is independently derived from bytes and sealed authority.",
+      "current_evidence": "verify_preview rejects matching producer_attempt_id; independent verifier test exists.",
+      "future_matrix": "Supply forged producer PASS/measurements and matching attempt; verifier must refuse or ignore every producer claim and derive its own result."
+    },
+    {
+      "id": "independent_verifier_requirement",
+      "acceptance": "TechnicalQC consumes an independently generated PreviewVerification PASS for this exact attempt/output; no producer self-assertion can satisfy it.",
+      "current_evidence": "TechnicalQC requires PreviewVerification instance, PASS, independent_of_producer true, and non-production flags.",
+      "future_matrix": "Missing, wrong-type, failed, producer-dependent, stale-attempt, or different-output verification blocks QC and receipt success."
+    },
+    {
+      "id": "output_stream_timing_duration",
+      "acceptance": "Verifier independently observes exactly one video output stream, expected timebase, measured duration ticks, and expected duration agreement before QC PASS.",
+      "current_evidence": "real_preview_verifier.py probes output; TechnicalQC checks one stream, timing presence, and expected duration equality; tests cover multi-stream and timing contradictions/absence.",
+      "future_matrix": "Test zero/multiple streams, absent or malformed timing, wrong timebase, duration mismatch, and missing verifier probe."
+    },
+    {
+      "id": "technical_qc_measured_only",
+      "acceptance": "TechnicalQC PASS represents MEASURED technical properties only and cannot imply editorial, visual, audio, production, or export suitability.",
+      "current_evidence": "TechnicalQC report has fixed production/export false; serialized record explicitly keeps visual/audio suitability NOT_OBSERVED.",
+      "future_matrix": "Assert QC schema/evidence class and all non-technical claims after PASS; reject hidden editorial or suitability fields."
+    },
+    {
+      "id": "editorial_evidence_semantics",
+      "acceptance": "Human ACCEPT remains EDITORIAL_INFERENCE bound to the exact decision and review bundle; technical checks never create or upgrade that decision.",
+      "current_evidence": "Receipt builder reloads sealed human decision and bundle and verifies ACCEPT/disposition and cross-bindings.",
+      "future_matrix": "Absent/stale/wrong-principal/swapped decision blocks success; QC PASS with no human ACCEPT never synthesizes editorial PASS."
+    },
+    {
+      "id": "visual_audio_not_fabricated",
+      "acceptance": "Visual/audio suitability remains NOT_OBSERVED unless a separately supplied human observation artifact exists and is explicitly bound.",
+      "current_evidence": "TechnicalQC emits visual/audio NOT_OBSERVED; verifier NOT_OBSERVED and receipt fields preserve unresolved observations.",
+      "future_matrix": "Assert neither visual nor audio observations appear as MEASURED or PASS without a separately bound observation artifact."
+    },
+    {
+      "id": "receipt_binds_every_upstream_digest",
+      "acceptance": "Receipt binds complete source revision/digest set, bundle/decision digests, plan/placement/mapping identity set, authorization digest/scope, exact output digest/bytes, verifier and QC artifact digests/attempts, and tool/config digests.",
+      "current_evidence": "Current receipt binds singular source, bundle, decision, plan, placement, mapping, auth, output, verifier, QC, and tool/config fields; core calls for generalized multi-placement/multi-source support.",
+      "future_matrix": "For each field/set member test omission, corruption, valid-but-swapped object, and identity/digest mismatch; require receipt refusal. Verify ordering/canonicalization policy explicitly."
+    },
+    {
+      "id": "placement_decision_identity_completeness",
+      "acceptance": "Missing, stale, swapped, reordered, duplicated, or cross-paired placement/decision/source identities reject; each ordered placement maps to its exact source revision, review bundle, decision, and mapping.",
+      "current_evidence": "Current receipt builder cross-checks singular projected decision and refinement; generalized ordered sets are not represented by current receipt contract.",
+      "future_matrix": "Delete, reorder, duplicate, or exchange one valid placement/decision/source row without changing row digests; require fail-closed identity mismatch."
+    },
+    {
+      "id": "same_attempt_success",
+      "acceptance": "SUCCEEDED requires verifier PASS and TechnicalQC PASS on the same receipt attempt and exact output artifact, with all lineage resolved.",
+      "current_evidence": "RealPreviewReceipt.create checks PASS statuses and matching attempt IDs; builder re-reads lifecycle artifacts when PASS.",
+      "future_matrix": "Test verifier/QC attempt mismatch, exact output mismatch, missing artifact, stale refs, and unresolved upstream lineage; none may serialize SUCCEEDED."
+    },
+    {
+      "id": "nonproduction_flags",
+      "acceptance": "production_eligible and export_eligible are literally false in report, receipt, and any success-derived record; no production/export/promotion claim is emitted.",
+      "current_evidence": "QC report and receipt enforce false; schemas and tests cover scope/non-production claims.",
+      "future_matrix": "Inject true, missing, truthy non-boolean, production/export claims, and promotion fields; require refusal or schema rejection."
+    },
+    {
+      "id": "canonical_idempotence_and_sealed_replacement",
+      "acceptance": "Canonical save/load yields the same digest and bytes for identical content; replacement of a sealed path by different content refuses without altering original bytes.",
+      "current_evidence": "Receipt save/load uses canonical JSON, digest validation, exclusive create, and same-digest idempotence; unit tests cover idempotence and mutation refusal.",
+      "future_matrix": "Repeat identical save/load, attempt a different receipt at same path, and verify original bytes/digest unchanged."
+    }
+  ],
+  "future_write_paths": [
+    "src/gate3/qc.py",
+    "src/gate3/verify.py",
+    "src/gate3/receipt.py",
+    "src/vip_fvs/real_preview_verifier.py",
+    "src/vip_fvs/real_preview_qc.py",
+    "src/vip_fvs/real_preview_receipt.py",
+    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "tests/vip_fvs/unit/test_real_preview_qc.py",
+    ".orchestration/remaining-work/runs/H3-E05/"
+  ],
+  "review": "independent-review.md",
+  "next_action": "Reconcile/version the Frozen Core to consume scoped locator contract and require digest-bound source bytes at tool consumption; then resolve exact H3-E04 candidate head and refresh the launch overlay before E05 dispatch."
+}
