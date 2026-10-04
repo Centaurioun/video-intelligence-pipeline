@@ -51,15 +51,19 @@ def test_a04_active_owner_authority_binds_the_exact_activated_core():
     assert digest == node["implementation_authorization_ref"]["sha256"]
 
 
-def test_fresh_e02_deferred_materialization_uses_ordinary_packet_preflight():
+def test_fresh_e02_ready_overlay_uses_ordinary_packet_preflight():
     result = load_mod().packet_preflight(
         ROOT,
         "H3-E02",
-        ROOT / ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
+        ROOT / ".orchestration/remaining-work/prompts/H3-E02/overlay-after-bootstrap-closure-002.json",
     )
 
-    assert result["status"] == "FAIL"
-    assert result["problems"] == ["task_not_launchable:DIRTY_BY_CONTRACT_DELTA"]
+    assert result["status"] == "PASS"
+    assert result["lane"] == "BUILD"
+    assert result["problems"] == []
+    assert result["checks"]["dependencies"] == "MATCH"
+    assert result["checks"]["problems_and_deltas"] == "CLEAR_OR_LANE_APPROPRIATE"
+    assert result["checks"]["resource_lease"] == 16
     assert "materialized_base_manifest_binding_mismatch" not in result["problems"]
     assert "materialized_base" not in result["checks"]
 
