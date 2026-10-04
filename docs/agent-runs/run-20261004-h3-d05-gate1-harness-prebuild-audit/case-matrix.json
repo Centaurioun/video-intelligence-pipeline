@@ -1,0 +1,205 @@
+{
+  "schema_version": "h3-d05-prebuild-case-matrix.v1",
+  "task": "H3-D05-GATE1-SYNTHETIC-HARNESS-PREBUILD-AUDIT",
+  "status": "D05_PREBUILD_ORACLES_READY",
+  "scope": {
+    "execution_performed": false,
+    "generated_only": true,
+    "real_gate1_benchmark": false,
+    "winner_claim": false,
+    "gate_promotion": false,
+    "core": {
+      "version": "h3-d05-core-v1.0.0",
+      "sha256": "8b987d04c8588e81c052b07106a0fcb26abbe01a4deaf3b037fe886ada09cd00"
+    }
+  },
+  "bindings": {
+    "baseline_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "D01_dependency": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+    "D03_candidate": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+    "D03_implementation_candidate": "11723b7805b93851ae06ae04eaca7cc06a758a80",
+    "D04_candidate": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+    "D02_binding": "FUTURE_SEAM_ONLY_NO_VERIFIED_IMPLEMENTATION_CANDIDATE"
+  },
+  "interface_contract": {
+    "ranker": "gate1.ranking.rank_arm(query, candidates)",
+    "ranker_properties": [
+      "arm_local",
+      "judgment_free",
+      "same_space_required",
+      "stable_utf8_candidate_id_tie_order",
+      "FAILED_OMITTED_rows_have_null_score_and_rank"
+    ],
+    "evaluator": "gate1.evaluation.evaluate_comparison(contract, rankings_by_arm, judgments, failures, query_ids=..., protocol_validity=..., synthetic_fault=...)",
+    "evaluator_properties": [
+      "post_production_only",
+      "frozen_query_universe_denominator",
+      "validity_separate_from_outcome",
+      "synthetic_neutral_conclusions_only"
+    ],
+    "artifact_closure": [
+      "benchmark_report.json",
+      "capability_descriptors.jsonl",
+      "comparison_contract.json",
+      "embedding_results.jsonl",
+      "failure_ledger.json",
+      "judgments.jsonl",
+      "policy_decisions.jsonl",
+      "ranked_candidates.jsonl",
+      "run_manifest.json",
+      "synthetic_receipt.json"
+    ],
+    "D02_modality_boundary": {
+      "TEXT": "may be declared; execution only if current exact local capability supports it",
+      "IMAGE_REFERENCE": "declared seam only; execution unsupported by default",
+      "VIDEO_REFERENCE": "declared seam only; execution unsupported by default",
+      "fallback": "forbidden",
+      "reference_bytes_or_paths_as_identity": "forbidden"
+    }
+  },
+  "valid_cases": [
+    {
+      "id": "V01_ONE_AXIS_POSITIVE",
+      "purpose": "A synthetic positive control exercises changed-axis comparison and independent recomputation.",
+      "setup": "Two fake descriptors differ only on the declared material axis; every pinned control, policy, source partition, space, and label-free ranking input is identical/admissible.",
+      "expected": "VALID synthetic report; independently recomputed rankings/report agree; configured synthetic delta threshold is met.",
+      "must_not_claim": ["real quality", "provider/model superiority", "winner", "recommendation", "gate promotion"]
+    },
+    {
+      "id": "V02_TIE_NO_FABRICATED_SUPERIORITY",
+      "purpose": "Exercise deterministic exact-score tie ordering and neutral comparison outcome.",
+      "setup": "Generated candidates have equal rank scores under both arms, including a deliberate within-arm tie resolved by D03's candidate-ID tie key.",
+      "expected": "Stable tie order; equal arm metrics; zero delta; valid neutral synthetic report.",
+      "must_not_claim": ["winner", "superiority", "selected model", "promotion"]
+    },
+    {
+      "id": "V03_PARTIAL_COVERAGE",
+      "purpose": "Ensure missing generated vectors remain visible and denominators remain frozen.",
+      "setup": "At least one generated record has an absent vector and a declared omission/failure reason; all frozen query IDs remain in the evaluation call.",
+      "expected": "FAILED or OMITTED row has null rank/score; coverage ledger reconciles; query universe denominator is unchanged; protocol may remain VALID.",
+      "must_not_claim": ["silent row drop", "observed backend failure unless measured", "winner"]
+    },
+    {
+      "id": "V04_VALID_QUALITY_FAILURE",
+      "purpose": "Separate a valid low synthetic outcome from protocol invalidity.",
+      "setup": "All validity, authority, provenance, source-disjointness, policy, and firewall checks pass; generated scores fall below the frozen synthetic threshold.",
+      "expected": "VALID protocol with QUALITY failure class and valid negative synthetic evidence.",
+      "must_not_claim": ["INVALID_PROTOCOL", "real-world quality failure", "winner"]
+    },
+    {
+      "id": "V05_VALID_RESOURCE_FAILURE",
+      "purpose": "Exercise resource-failure precedence without fabricated hardware observations.",
+      "setup": "Freeze the generated RESOURCE_OPERABILITY fault before run construction; identify affected generated records in failure ledger; resource observations remain NOT_OBSERVED.",
+      "expected": "VALID protocol; RESOURCE_OPERABILITY failure class; affected references resolve; no measured resource claim.",
+      "must_not_claim": ["measured latency/memory/CPU", "provider failure", "winner"]
+    },
+    {
+      "id": "V06_DETERMINISTIC_REBUILD_PAIR",
+      "purpose": "Compare two independently verified builds from identical generated frozen inputs.",
+      "setup": "Build twice into distinct empty temp roots using same frozen protocol and deterministic fixture IDs; use fixed generated attempt ID and fixture timestamp.",
+      "expected": "Equal frozen_protocol_digest, derived run ID, normalized identity digests, ranked order, metric/report, coverage, and failure outcome; raw SHA-256 equality is recorded as a diagnostic.",
+      "must_not_claim": ["cross-machine parity", "real-model determinism", "benchmark reproducibility"]
+    }
+  ],
+  "invalid_cases": [
+    {
+      "id": "I01_MULTI_AXIS_COMPARISON",
+      "mutation": "Vary a second material descriptor axis while only one changed_axis is declared.",
+      "expected": "Fail closed as INVALID_PROTOCOL; no outcome value or claim."
+    },
+    {
+      "id": "I02_PINNED_CONTROL_MISMATCH",
+      "mutation": "Change or omit one pinned control in exactly one arm descriptor.",
+      "expected": "Contract validation rejects; no outcome claim."
+    },
+    {
+      "id": "I03_SOURCE_OVERLAP",
+      "mutation": "Place one source identity in both development and evaluation partitions.",
+      "expected": "Disjointness validation rejects; no outcome claim."
+    },
+    {
+      "id": "I04_LABEL_LEAKAGE_DECLARATION",
+      "mutation": "Add judgment/gold/label/relevance data or a label-bearing declaration to candidate_production_inputs or ranking input metadata.",
+      "expected": "D01 label firewall rejects before ranking; evaluator-only judgments remain unavailable to candidate production."
+    },
+    {
+      "id": "I05_INCOMPATIBLE_SEMANTIC_SPACE",
+      "mutation": "Bind an embedding/representation to a different space_id from its arm descriptor/query while keeping dimensions equal.",
+      "expected": "Space compatibility rejects; equal dimension does not authorize cross-space scoring."
+    },
+    {
+      "id": "I06_POLICY_INELIGIBILITY",
+      "mutation": "Use denied, expired, revoked, or unresolved policy for an arm.",
+      "expected": "Policy validation rejects; no ranking or outcome claim."
+    },
+    {
+      "id": "I07_FABRICATED_RUNTIME_BACKEND_OBSERVATION",
+      "mutation": "Change synthetic backend/runtime/provider/resource fields from NOT_OBSERVED to a concrete claimed observation, or claim provider request/response artifacts.",
+      "expected": "Synthetic boundary/verifier rejects; receipt remains zero-call and NOT_OBSERVED."
+    },
+    {
+      "id": "I08_POST_FREEZE_MUTATION",
+      "mutation": "Change a frozen comparison/descriptor/policy/source/input/tie/retry/resource/fault value after digest freeze without updating dependent digests.",
+      "expected": "Digest/reference verification rejects. A fully re-frozen mutation is a new protocol identity, not an edit to the original."
+    }
+  ],
+  "no_side_effect_sentinels": [
+    {
+      "id": "S01_PROVIDER_NETWORK",
+      "guards": ["provider client constructors", "socket connect/create_connection", "HTTP send/request", "urllib opener"],
+      "assertion": "Every guard raises ForbiddenSideEffect if called; all attempted-call counters equal zero; no credentials are read."
+    },
+    {
+      "id": "S02_MODEL_DOWNLOAD",
+      "guards": ["model/hub/checkpoint download entrypoints", "model cache writes"],
+      "assertion": "Fail-fast download guards remain at zero; configured model-cache inventory is unchanged."
+    },
+    {
+      "id": "S03_PROTECTED_MEDIA",
+      "guards": ["filesystem open audit", "fixture-root allowlist"],
+      "assertion": "Only in-memory generated records or isolated temp fixtures are opened; protected/archive roots have zero reads."
+    },
+    {
+      "id": "S04_FFMPEG",
+      "guards": ["subprocess creation", "ffmpeg/ffprobe executable dispatch"],
+      "assertion": "Any matching command raises ForbiddenSideEffect; process-launch and ffmpeg counters equal zero."
+    },
+    {
+      "id": "S05_SOURCE_MUTATION",
+      "guards": ["generated source fixture hash/metadata snapshot", "read-only fake-arm inputs"],
+      "assertion": "Before/after source digests, paths, and file metadata match; no write/rename/delete is observed."
+    }
+  ],
+  "determinism_model": {
+    "run_count": 2,
+    "independent_output_roots": true,
+    "verify_each_before_compare": true,
+    "primary_equalities": [
+      "frozen_protocol_digest",
+      "derived_run_id",
+      "normalized_identity_digest_map",
+      "ranked_candidates_order_and_scores",
+      "benchmark_report_primary_metric_arm_values_coverage_failure_class_conclusion"
+    ],
+    "controlled_generated_metadata": [
+      "attempt_id is a stable generated fixture identity",
+      "failure_ledger.occurred_at is a stable synthetic fixture timestamp, not an observed runtime timestamp",
+      "runtime/backend/resource observations remain NOT_OBSERVED"
+    ],
+    "normalization_caution": "D04 identity_digest_map currently strips only wall_time_ms. Do not treat it as implementing general path/time/PID/resource normalization without a contract/code reconciliation.",
+    "raw_artifact_sha256": "Record per-file exact digests as diagnostics; exact byte identity is expected for controlled deterministic fixtures but is distinct from scientific identity."
+  },
+  "future_write_paths": [
+    "src/gate1/cli.py",
+    "src/gate1/harness.py",
+    "tests/gate1/fixtures/",
+    "tests/gate1/integration/",
+    ".orchestration/remaining-work/runs/H3-D05/"
+  ],
+  "execution_gates": [
+    "Reconcile D02 exact implementation candidate and TEXT/reference modality capability boundary.",
+    "Reconcile D03/D04 exact candidate APIs and dependency ancestry against implementation launch base.",
+    "Resolve or narrowly bound D04 volatile identity normalization before accepting deterministic-pair evidence.",
+    "Keep all future H3-D05 invocation generated-only and fail closed for REAL mode."
+  ]
+}
