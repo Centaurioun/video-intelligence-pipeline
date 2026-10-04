@@ -1,0 +1,99 @@
+{
+  "schema_version": "g01-task09-prep-receipt.v1",
+  "task": "G01-CONVERGENCE-MATRIX-V1-TASK09-PARALLEL-ADVERSARIAL-COVERAGE-PREP",
+  "status": "NEEDS_BOUNDED_REPAIR",
+  "integration_base": "f3d6a22e3d1c63c6d4342a0dfdb1bf3ebc17d40d",
+  "task6_head": "d0e2db257ef63d1cc05c786fa3131b5367448ef0",
+  "task7_head": "07cc551a8cfcb7b767ffe0d9d4e92ee6ecaea91b",
+  "test_candidate_head": "0e6bef6d89910e6e3efb5ea65d9b7f2dc12c6b23",
+  "changed_test_paths": [
+    "tests/scripts/test_remaining_work_convergence.py",
+    "tests/scripts/test_remaining_work_convergence_canonical.py",
+    "tests/scripts/test_remaining_work_convergence_consumer.py",
+    "tests/scripts/test_remaining_work_convergence_pairs.py"
+  ],
+  "task8_owned_paths_touched": [],
+  "adversarial_vectors_added": [
+    "Named mutable refs/heads identity rejected by immutable commit API with exact GitEvidenceError boundary",
+    "Same-generation review status drift rejected as REVIEW_EVIDENCE_MISMATCH",
+    "Independently valid alternate-generation matrix rejected at Task7 consumer as CANDIDATE_GENERATION_MISMATCH before mutation",
+    "Canonical JSON preserves semantic array order",
+    "Reordered adjudication vector rejected as ADJUDICATION_ID_INVALID",
+    "Clean synthetic merge-tree plus recorded shared-contract overlap cannot be adjudicated NO_OVERLAP; NO_OVERLAP_CONTRADICTED",
+    "Textual synthetic Git conflict retains the separately declared NOT_OBSERVED semantic status"
+  ],
+  "existing_vectors_confirmed_by_inventory": [
+    "Stale evidence digest",
+    "Candidate commit/tree substitution after matrix creation",
+    "Candidate generation mismatch",
+    "Review generation mismatch",
+    "Problem and delta identity mismatch",
+    "Contract fingerprint mismatch",
+    "Matrix digest mutation and self-inclusion",
+    "Noncanonical key order, whitespace, and trailing newline",
+    "Root and candidate order, pair completeness/order, duplicate and missing adjudications",
+    "Task7 requested digest, commit, tree, generation, and root-order mismatch"
+  ],
+  "red_evidence": {
+    "chronological_behavioral_red": "NOT_OBSERVED",
+    "reason": "Task1-7 behavior predates this test-only prep. Mutated negative fixtures exercised existing fail-closed boundaries; no production implementation was changed.",
+    "test_authoring_failures_corrected": [
+      "Initial alternate-generation test imported verify_complete_matrix from the wrong module; corrected before commit.",
+      "Initial alternate-generation fixture omitted stale-base and then Problem/delta generation-bound artifacts; the test now updates every generation-bound synthetic blob and verifies the alternate matrix before invoking the consumer."
+    ],
+    "focused_probe": "6 added semantic/conflict cases passed using a no-op Draft202012Validator adapter; schema validation was NOT_OBSERVED in that probe."
+  },
+  "test_results": {
+    "canonical_git_atlas_pytest": {
+      "command": "pytest -q tests/scripts/test_remaining_work_convergence_canonical.py tests/scripts/test_remaining_work_convergence_git.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "PASS",
+      "summary": "83 passed"
+    },
+    "required_convergence_suite": {
+      "result": "BLOCKED_ENVIRONMENT_PREREQUISITE",
+      "reason": "Available Python environments have pytest but no jsonschema. Collection stopped at ModuleNotFoundError: No module named 'jsonschema'. The approved Task1 implementation-plan dependency check explicitly forbids automatic provisioning without separate authorization; no package was installed."
+    },
+    "compileall": "PASS for relevant production scripts and all four changed test files",
+    "git_diff_check": "PASS",
+    "workspace_verifier": {
+      "result": "FAIL_WITH_UNRELATED_BASELINE_CONDITIONS",
+      "failures": [
+        "The verifier requires the canonical main branch; this task correctly ran on its dedicated execution branch.",
+        "Reference-pack source/map integrity check failed in this materialized candidate.",
+        "Prototype .env.local is absent in this isolated worktree."
+      ],
+      "high_confidence_secret_scan": "PASS; no tracked-file matches"
+    }
+  },
+  "atlas_regression": {
+    "pytest": "PASS; included in 83 passed result",
+    "read_only_cli": "PASS; ATLAS-VERIFY status=PASS"
+  },
+  "code_review": {
+    "status": "PASS_NO_REMAINING_FINDINGS",
+    "base_sha": "f3d6a22e3d1c63c6d4342a0dfdb1bf3ebc17d40d",
+    "head_sha": "0e6bef6d89910e6e3efb5ea65d9b7f2dc12c6b23",
+    "reviewer_model": "GPT-6 Luna Medium",
+    "summary": "Independent review confirmed test-only scope, synthetic Git fixtures, exact Task7 alternate-generation binding, no Task8 paths, no real matrix, and appropriately scoped merge-status claims."
+  },
+  "production_defects_found": [
+    {
+      "problem_id": "G01-TASK09-PROBLEM-001",
+      "affected_api": "scripts/remaining_work_convergence.py::_verify_candidate_bindings",
+      "finding": "Problem and contract-delta artifact bindings compare ID, task_id, candidate_generation, and the supplied ref digest, but the terminal receipt binds only Problem/delta IDs. Replacing a committed Problem or delta blob with a new blob carrying the same ID/task/generation and changed summary/state, then updating the matrix ref/digest, is accepted by the semantic verifier. The focused probe observed this acceptance with schema validation stubbed; structural schema validation remains NOT_OBSERVED, though only existing artifact payload state/ref bytes changed.",
+      "required_follow_up": "Separate bounded Task1-7 evidence-binding repair; add same-identity state-drift regression, bind full state/reference digests to terminal receipt or governed source, then verify with the declared schema dependency available."
+    }
+  ],
+  "contract_deltas": [],
+  "problems": [
+    "G01-TASK09-PROBLEM-001: same-ID/same-generation Problem and delta state substitution is not receipt-bound."
+  ],
+  "real_g01_matrix_generated": false,
+  "push_status": "PENDING_FINAL_RECEIPT_COMMIT_AND_NON_FORCE_PUSH",
+  "remaining_task9_work": [
+    "Resolve the bounded Problem/delta state-binding defect in a separately authorized repair task.",
+    "Obtain an authorized environment containing the frozen jsonschema requirement and rerun the complete approved convergence suite.",
+    "After the exact Task8 candidate is available, integrate Task8 and perform Task9 finalization including G02 preflight-specific coverage."
+  ],
+  "next_action": "finalize Task9 after exact Task8 candidate is available"
+}
