@@ -33,5 +33,5 @@
     "head": null,
     "status": "UNRESOLVED_NOT_READY"
   },
-  "independent_review": "PENDING"
+  "independent_review": "APPROVE; no findings; exact candidate SHA f0f9998b9ce2fcb861458e39362a888c47d4eac8"
 }
