@@ -1,0 +1,106 @@
+{
+  "schema_version": "h3-e02-independent-review.v1",
+  "run_id": "H3-E02-FINAL-E01-TIMEBASE-MILESTONE-A-SUCCESSOR-CORE-PREPARATION",
+  "lane_id": "REVIEW-E02-V101-002",
+  "reviewed_base": "ae20c15ad8bc6c4a6599483dd8ef82af3b669a26",
+  "reviewed_head": "a9eec184905796a1f83d6a0726c867f7d2a55052",
+  "reviewed_tree": "b21f53d75305cdef83f98bd14d6dad293308acf8",
+  "parent_check": {
+    "expected": "ae20c15ad8bc6c4a6599483dd8ef82af3b669a26",
+    "observed": "ae20c15ad8bc6c4a6599483dd8ef82af3b669a26",
+    "result": "PASS"
+  },
+  "scope": {
+    "diff_paths": [
+      ".orchestration/remaining-work/prompts/H3-E02/v1.0.1-collision-check.json",
+      ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
+      ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+      ".orchestration/remaining-work/runs/H3-E02/reconciliation/milestone-a-successor-preparation-receipt.json"
+    ],
+    "scoped_diff_only": true
+  },
+  "challenge_checks": [
+    {
+      "challenge": "Historical Frozen Core rewrite",
+      "result": "PASS",
+      "evidence": "Base v1.0.0 core.md and core.json are unchanged at their historical paths. Candidate creates versioned v1.0.1 files; comparison shows prior goal, deliverables, dependency, write domain, prohibitions, focused tests, executor/resource mode, and five historical consumed contracts are retained. The successor adds an explicit E01 time-base delta and boundary language."
+    },
+    {
+      "challenge": "Over-broad numerator-equals-one restriction",
+      "result": "PASS",
+      "evidence": "Both successor files scope numerator=1 to NEW/current E01-bound source/refinement authority and explicitly retain generic positive-integer rational shape validation without a global numerator restriction. The requirement that source timebase exactly equal refinement timebase is scoped to the same E01 context."
+    },
+    {
+      "challenge": "Rational normalization",
+      "result": "PASS",
+      "evidence": "Successor core and receipt explicitly prohibit normalization, reject stored 2/50 for new binding authority, and state it is not rewritten as 1/25."
+    },
+    {
+      "challenge": "gate3_refinement exact fingerprint",
+      "result": "PARTIAL",
+      "evidence": "JSON core and receipt record gate3_refinement fingerprint 78d6c3b26ee877e11cfadc94a4ba0643a4ad8044; its Git object exists. Markdown names the same value as the source blob in its E01 delta but omits gate3_refinement from its consumed-contract fingerprint list, creating a cross-format contract discrepancy."
+    },
+    {
+      "challenge": "Lost or changed consumed contracts",
+      "result": "FINDING",
+      "evidence": "Historical JSON and candidate JSON preserve the same five prior consumed-contract IDs/fingerprints, then add gate3_refinement. Candidate Markdown preserves the same five listed fingerprints but does not add gate3_refinement under its own Consumed contract fingerprints heading. Thus Markdown and JSON do not expose the same complete consumed-contract set. See finding F1."
+    },
+    {
+      "challenge": "Fabricated future ReviewBundle fingerprint",
+      "result": "PASS",
+      "evidence": "Successor core says the future fingerprint does not exist yet and must not be predicted; the receipt uses an unresolved-until-implemented-and-frozen marker and sets FUTURE_FINGERPRINT_FABRICATED=false."
+    },
+    {
+      "challenge": "Historical v1 readback break",
+      "result": "PASS",
+      "evidence": "Successor core requires unchanged version-dispatched v1 parsing/digest verification, keeps v1 immutable/readable/displayable, prohibits republishing/resaving as current evidence, and distinguishes canonical revalidated use from noncanonical display-only use. The receipt repeats these constraints."
+    },
+    {
+      "challenge": "Premature E03 adoption",
+      "result": "PASS",
+      "evidence": "Successor core and receipt leave E03 DIRTY_BY_CONTRACT_DELTA, unmodified, and gated on later separately authorized reconciliation with the actual verified E02 successor fingerprint."
+    },
+    {
+      "challenge": "Version/path collision",
+      "result": "PASS_WITH_SCOPE_LIMIT",
+      "evidence": "The collision-check artifact records empty base-scope version and candidate-path probes. Reviewer probe over locally available refs shows the v1.0.1 string/path only in the candidate review history/artifact itself; no pre-existing distinct v1.0.1 core path was found. The recorded all-refs-at-task-start scope cannot be independently reconstructed from this checkout."
+    },
+    {
+      "challenge": "Authorized write domain",
+      "result": "PASS",
+      "evidence": "The diff contains only two versioned prompt-core files, their collision record, and the scoped Milestone A preparation receipt. No source/product, Atlas, registry, index, overlay, controller, or historical core path is changed. Receipt explicitly disclaims product implementation and those wider changes."
+    },
+    {
+      "challenge": "Product implementation claim",
+      "result": "PASS",
+      "evidence": "Markdown labels the work contract preparation only; receipt sets PRODUCT_IMPLEMENTATION_CLAIMED=false and states no product code/tests/schema or runtime implementation was performed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "HIGH",
+      "title": "Markdown Frozen Core omits the new consumed gate3_refinement fingerprint",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+      "location": "Consumed contract fingerprints section",
+      "evidence": "Candidate core.json lists gate3_refinement=78d6c3b26ee877e11cfadc94a4ba0643a4ad8044, while candidate core.md's consumed-contract list contains only the five inherited IDs. The Markdown later mentions the blob in prose, but does not bind it as a consumed contract in the parallel contract list.",
+      "why": "The Markdown and machine-readable Frozen Core then communicate different consumed-contract sets. A controller or worker using the Markdown surface can miss the exact refinement dependency and fail to detect a stale/changed contract, undermining launch reconciliation and the stated exact E01 binding.",
+      "suggestion": "Add gate3_refinement with the exact fingerprint to the Markdown consumed-contract list and keep the Markdown/JSON inventories aligned; then recompute the Markdown SHA-256 embedded in core.json and rerun schema/hash checks.",
+      "blocking_for_disposition": true
+    }
+  ],
+  "checks": {
+    "json_parse_candidate_and_receipt": "PASS",
+    "draft_2020_12_candidate_prompt_schema": "NOT_RUN_BLOCKED",
+    "schema_check_blocker": "The recorded /tmp validation target imports jsonschema but fails loading rpds.rpds (ModuleNotFoundError); system Python has no jsonschema. No dependency/environment repair was in this read-only review scope.",
+    "candidate_markdown_sha256_matches_json": "PASS",
+    "git_diff_check_scoped_candidate_diff": "PASS",
+    "exact_diff_paths_match_expected_four": "PASS",
+    "product_behavior_tests": "NOT_RUN_NOT_REQUIRED_FOR_CONTRACT_PREPARATION"
+  },
+  "disposition": "CHANGES_REQUIRED_BEFORE_MILESTONE_A_ACCEPTANCE_OR_PROMPT_USE",
+  "blocker": "F1: Markdown and JSON Frozen Core consumed-contract inventories disagree about gate3_refinement.",
+  "review_artifact_write_domain": [
+    ".orchestration/remaining-work/runs/H3-E02/reconciliation/milestone-a-independent-review-a9eec18.json"
+  ]
+}
