@@ -1,0 +1,58 @@
+{
+  "task": "G01-ROOT-CANDIDATE-HANDOFF-V1-MILESTONE-A-SCHEMAS",
+  "milestone": "A",
+  "base_head": "e3385f99571590fe72319524775781e3df68c192",
+  "reviewed_implementation_head": "41d578ff60af4ed49299489e663db3e2212fa70b",
+  "reviewed_implementation_tree": "d593e087160900f1fb8a8d96a029ad752a5dbcf5",
+  "red": {
+    "status": "RED_NOT_OBSERVED_AS_VALID_TEST_RUN",
+    "note": "Both test modules were authored before schema files. Initial execution attempts could not collect tests because pytest/jsonschema were unavailable in the repository-local environments. No install or download was performed. Tests were then run in an already-installed Python 3.14 environment with pytest and jsonschema; the first valid run exposed one incorrect negative fixture, which was corrected before the final green run."
+  },
+  "schema_tests": {
+    "command": "python -m pytest -q tests/scripts/test_g01_root_candidate_handoff_schema.py tests/scripts/test_g01_root_selection_manifest_schema.py",
+    "status": "PASS",
+    "count_in_combined_run": 73
+  },
+  "meta_validation": {
+    "validator": "jsonschema.Draft202012Validator.check_schema",
+    "status": "PASS",
+    "schemas": [
+      "schemas/orchestration/g01-root-candidate-handoff.v1.schema.json",
+      "schemas/orchestration/g01-root-selection-manifest.v1.schema.json"
+    ]
+  },
+  "existing_schema_regressions": {
+    "modules": [
+      "tests/scripts/test_convergence_matrix_schema.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ],
+    "status": "PASS",
+    "count_in_combined_run": 20
+  },
+  "combined_pytest": {
+    "status": "PASS",
+    "passed": 93,
+    "failed": 0,
+    "command": "python -m pytest -q tests/scripts/test_g01_root_candidate_handoff_schema.py tests/scripts/test_g01_root_selection_manifest_schema.py tests/scripts/test_convergence_matrix_schema.py tests/scripts/test_contract_transition_ledger_schema.py"
+  },
+  "json_parse": "PASS",
+  "git_diff_check": "PASS",
+  "secret_scan": "PASS_NO_HIGH_CONFIDENCE_MATCHES_IN_STAGED_FILES",
+  "code_review": {
+    "reviewer_lane": "VERIFY-G01-A-SCHEMA-REVIEW-01",
+    "reviewer_model": "GPT-6 Luna Medium",
+    "reviewed_head": "41d578ff60af4ed49299489e663db3e2212fa70b",
+    "reviewed_tree": "d593e087160900f1fb8a8d96a029ad752a5dbcf5",
+    "disposition": "APPROVE",
+    "findings": "Earlier semantic documentation findings were corrected across three candidate revisions; the final review found no remaining issues."
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "implementation_changed_paths": [
+    "schemas/orchestration/g01-root-candidate-handoff.v1.schema.json",
+    "schemas/orchestration/g01-root-selection-manifest.v1.schema.json",
+    "tests/scripts/test_g01_root_candidate_handoff_schema.py",
+    "tests/scripts/test_g01_root_selection_manifest_schema.py"
+  ],
+  "push_status_at_record_creation": "PENDING"
+}
