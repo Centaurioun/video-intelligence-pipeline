@@ -87,7 +87,6 @@ _HISTORY_CONTEXT = {}
 
 
 def two_generation_history(tmp_path: Path):
-    core = _core()
     repo = tmp_path / "root-ledger"
     repo.mkdir()
     git(repo, "init", "-q")
@@ -97,54 +96,11 @@ def two_generation_history(tmp_path: Path):
     (repo / "src/example.py").write_text("base\n")
     git(repo, "add", "src/example.py")
     git(repo, "commit", "-qm", "base")
-    base = git(repo, "rev-parse", "HEAD")
     (repo / "src/example.py").write_text("candidate one\n")
     git(repo, "commit", "-qam", "candidate one")
-    candidate1 = git(repo, "rev-parse", "HEAD")
-    tree1 = git(repo, "rev-parse", f"{candidate1}^{{tree}}")
-    controller = tmp_path / "controller"
-    controller.mkdir()
-    git(controller, "init", "-q")
-    git(controller, "config", "user.name", "Synthetic Controller")
-    git(controller, "config", "user.email", "controller@example.invalid")
-    checkpoint0 = core.empty_checkpoint("H3-A07")
-    checkpoint0_ref, _ = put_json(controller, "checkpoints/000-empty.json", checkpoint0, identity="synthetic-controller")
-    first = valid_handoff()
-    first.update(candidate_sha=candidate1, tree_sha=tree1, base_sha=base, changed_paths=["src/example.py"], prior_publication_checkpoint_ref=checkpoint0_ref)
-    first["feature_review"].update(candidate_sha=candidate1, tree_sha=tree1)
-    first["stale_base"]["compared_integration_head_sha"] = base
-    first_ref, first_raw = put_json(repo, "ledger/H3-A07-00000001.json", first)
-    head1 = first_ref["source_revision"]
-    record1 = {"handoff": first, "bytes": first_raw, "ledger_head_sha": head1, "handoff_ref": first_ref}
-    checkpoint1 = {"task_id": "H3-A07", "generation_id": first["generation_id"], "candidate_sha": candidate1, "tree_sha": tree1, "handoff_commit_sha": head1, "root_ledger_head_sha": head1}
-    checkpoint1_ref, _ = put_json(controller, "checkpoints/000001.json", checkpoint1, identity="synthetic-controller")
-    second = copy.deepcopy(first)
-    second["generation_id"] = "g01-root-generation/H3-A07/00000002"
-    second["generation_ordinal"] = 2
-    second["prior_ledger_head_sha"] = head1
-    second["prior_publication_checkpoint_ref"] = checkpoint1_ref
-    second["supersedes"] = copy.deepcopy(first_ref)
-    second["history"] = {"prior_generation_id": first["generation_id"], "prior_handoff_ref": copy.deepcopy(first_ref), "supersession_reason": "new governed closure"}
-    second["feature_review"]["generation_id"] = second["generation_id"]
-    second["feature_review"].update(candidate_sha=second["candidate_sha"], tree_sha=second["tree_sha"])
-    (repo / "src/example.py").write_text("candidate two\n")
-    git(repo, "commit", "-qam", "candidate two")
-    candidate2 = git(repo, "rev-parse", "HEAD")
-    tree2 = git(repo, "rev-parse", f"{candidate2}^{{tree}}")
-    second.update(candidate_sha=candidate2, tree_sha=tree2, base_sha=head1, changed_paths=["src/example.py"])
-    second["feature_review"].update(candidate_sha=candidate2, tree_sha=tree2)
-    second["stale_base"].update(compared_integration_head_sha=base, status="STALE")
-    # Recommit the first handoff with its finalized immutable evidence before the
-    # second generation references it; its record/ref remain the accepted bytes.
-    second["prior_ledger_head_sha"] = head1
-    second_ref, second_raw = put_json(repo, "ledger/H3-A07-00000002.json", second)
-    head2 = second_ref["source_revision"]
-    record2 = {"handoff": second, "bytes": second_raw, "ledger_head_sha": head2, "handoff_ref": second_ref}
-    checkpoint2 = {"task_id": "H3-A07", "generation_id": second["generation_id"], "candidate_sha": second["candidate_sha"], "tree_sha": second["tree_sha"], "handoff_commit_sha": head2, "root_ledger_head_sha": head2}
-    checkpoint2_ref, _ = put_json(controller, "checkpoints/000002.json", checkpoint2, identity="synthetic-controller")
-    checkpoints = [{"checkpoint": checkpoint0, "ref": checkpoint0_ref}, {"checkpoint": checkpoint1, "ref": checkpoint1_ref}, {"checkpoint": checkpoint2, "ref": checkpoint2_ref}]
-    records = [record1, record2]
-    _HISTORY_CONTEXT[id(records)] = ({"synthetic-repository": repo, "synthetic-controller": controller}, repo, checkpoints[-1]["ref"])
+    second, second_record, checkpoints, repositories, repo, first_record = fully_resolvable_successor(repo)
+    records = [first_record, second_record]
+    _HISTORY_CONTEXT[id(records)] = (repositories, repo, checkpoints[-1]["ref"])
     return records, checkpoints
 
 
@@ -668,8 +624,8 @@ def test_accepted_checkpoint_pin_rejects_rollback_to_new_empty_genesis(tmp_path:
     records, checkpoints = two_generation_history(tmp_path)
     repositories, candidate_repo = history_context(records)["repositories"], history_context(records)["candidate_repository"]
     empty = core.empty_checkpoint("H3-A07")
-    controller = repositories["synthetic-controller"]
-    empty_ref, _ = put_json(controller, "checkpoints/rollback-empty.json", empty, identity="synthetic-controller")
+    controller = repositories["synthetic-repository"]
+    empty_ref, _ = put_json(controller, "checkpoints/rollback-empty.json", empty)
     with pytest.raises(ValueError):
         core.validate_history(
             "H3-A07", [], accepted_checkpoint=empty,
@@ -814,5 +770,24 @@ def test_race_retry_rejects_modified_document_with_the_same_tuple(synthetic_repo
         core.validate_competing_closures(
             [record], [modified], accepted_checkpoint=checkpoints[-1]["checkpoint"],
             checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"],
+            repositories=repositories, candidate_repository=synthetic_repo,
+        )
+
+
+def test_history_revalidates_every_prior_generation_evidence_binding(synthetic_repo: Path):
+    core = _core()
+    first, record, checkpoints, repositories = fully_resolvable_genesis(synthetic_repo)
+    first["feature_review"]["sha256"] = "0" * 64
+    raw = core.canonical_json_bytes(first)
+    handoff_ref, committed_bytes = put_json(synthetic_repo, "ledger/H3-A07-00000001-invalid-review-digest.json", first)
+    ledger_head = handoff_ref["source_revision"]
+    checkpoint = {"task_id": "H3-A07", "generation_id": first["generation_id"], "candidate_sha": first["candidate_sha"], "tree_sha": first["tree_sha"], "handoff_commit_sha": ledger_head, "root_ledger_head_sha": ledger_head}
+    checkpoint_ref, _ = put_json(synthetic_repo, "evidence/checkpoint-invalid-review-history.json", checkpoint)
+    invalid_record = {"handoff": first, "bytes": committed_bytes, "ledger_head_sha": ledger_head, "handoff_ref": handoff_ref}
+    chain = [checkpoints[0], {"checkpoint": checkpoint, "ref": checkpoint_ref}]
+    with pytest.raises(ValueError):
+        core.validate_history(
+            "H3-A07", [invalid_record], accepted_checkpoint=checkpoint,
+            checkpoint_chain=chain, pinned_checkpoint_ref=checkpoint_ref,
             repositories=repositories, candidate_repository=synthetic_repo,
         )

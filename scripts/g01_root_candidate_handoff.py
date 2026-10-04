@@ -567,6 +567,9 @@ def validate_history(
             raise HandoffValidationError("history contains noncanonical or substituted handoff bytes")
         _schema_validate(handoff)
         validate_handoff_semantics(handoff)
+        for evidence_ref in _all_refs(handoff):
+            resolve_evidence_ref(evidence_ref, repositories)
+        _validate_embedded_evidence(handoff, repositories)
         if handoff["task_id"] != task_id or handoff["generation_ordinal"] != expected_ordinal:
             raise HandoffValidationError("history has a root mismatch, missing generation, gap, or reused ordinal")
         generation_id = handoff["generation_id"]
