@@ -3660,8 +3660,8 @@ INTERFACE_MANIFEST = json.loads(r'''{
           "annotation": "S7AnchorCreateResult"
         },
         {
-          "name": "capability",
-          "annotation": "N4ASealCapability"
+          "name": "handoff",
+          "annotation": "N4ASealHandoff"
         }
       ],
       "return_annotation": "SealResult",

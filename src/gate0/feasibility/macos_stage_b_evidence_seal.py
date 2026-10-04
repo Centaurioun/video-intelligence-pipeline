@@ -124,12 +124,62 @@ def _read_and_verify_s7(s7: S7AnchorCreateResult, context):
     return artifacts
 
 
+def _tree_entries(treeish: str, root: Path) -> dict[str, tuple[str, str, str]]:
+    raw = git_mod._run_git(("ls-tree", "-rz", "--full-tree", treeish), root).stdout
+    entries: dict[str, tuple[str, str, str]] = {}
+    try:
+        for row in raw.split(b"\0"):
+            if not row:
+                continue
+            metadata, path = row.split(b"\t", 1)
+            mode, kind, oid = metadata.split(b" ", 2)
+            decoded_path = path.decode("utf-8", "strict")
+            if decoded_path in entries:
+                _fail("N4B Git tree contains a duplicate path")
+            entries[decoded_path] = (
+                mode.decode("ascii", "strict"),
+                kind.decode("ascii", "strict"),
+                oid.decode("ascii", "strict"),
+            )
+    except (ValueError, UnicodeError) as exc:
+        _fail(f"N4B Git tree listing is malformed: {type(exc).__name__}")
+    return entries
+
+
+def _validate_staged_tree(
+    s7: S7AnchorCreateResult,
+    tree_sha: str,
+    members: tuple[tuple[str, bytes], ...],
+    root: Path,
+) -> dict[str, tuple[str, str, str]]:
+    before = _tree_entries(s7.commit_sha, root)
+    staged = _tree_entries(tree_sha, root)
+    expected_paths = {path for path, _value in members}
+    if (set(staged) - set(before) != expected_paths
+            or set(before) - set(staged)
+            or {path: staged[path] for path in before} != before):
+        _fail("N4B tree differs from S7 by more than its fixed additive projection")
+    for path, expected_bytes in members:
+        entry = staged.get(path)
+        if entry is None or entry[:2] != ("100644", "blob"):
+            _fail("N4B projection path is not a regular blob")
+        object_id = entry[2]
+        if git_mod.object_type(object_id) != "blob":
+            _fail("N4B projection entry does not reference a blob")
+        actual_bytes = git_mod._run_git(("cat-file", "blob", object_id), root).stdout
+        if actual_bytes != expected_bytes:
+            _fail("N4B Git object bytes differ from the exact handoff projection")
+    identity = dict(members)["S9/identity.json"]
+    if tree_sha.encode("ascii") in identity:
+        _fail("N4B identity embeds its own tree object id")
+    return staged
+
+
 def _write_b(s7: S7AnchorCreateResult, members: tuple[tuple[str, bytes], ...]) -> SealResult:
     root = git_mod._root()
     with tempfile.TemporaryDirectory(prefix="gate0-n4b-") as temporary:
         index_file = Path(temporary) / "index"
         _git_input(("read-tree", s7.commit_sha), root, b"", index_file=index_file)
-        member_oids: list[tuple[str, str]] = []
         for path, value in members:
             oid = _git_input(("hash-object", "-w", "--stdin"), root, value).decode("ascii", "strict").strip()
             if not _HEX40.fullmatch(oid):
@@ -138,10 +188,10 @@ def _write_b(s7: S7AnchorCreateResult, members: tuple[tuple[str, bytes], ...]) -
                 ("update-index", "--add", "--cacheinfo", "100644", oid, path),
                 root, b"", index_file=index_file,
             )
-            member_oids.append((path, oid))
         tree_sha = _git_input(("write-tree",), root, b"", index_file=index_file).decode("ascii", "strict").strip()
         if not _HEX40.fullmatch(tree_sha):
             _fail("N4B tree returned a malformed object id")
+        staged_entries = _validate_staged_tree(s7, tree_sha, members, root)
         commit_sha = _git_input(
             ("-c", "user.name=Gate0 N4B", "-c", "user.email=gate0-n4b@example.invalid",
              "commit-tree", tree_sha, "-p", s7.commit_sha),
@@ -149,10 +199,17 @@ def _write_b(s7: S7AnchorCreateResult, members: tuple[tuple[str, bytes], ...]) -
         ).decode("ascii", "strict").strip()
         if not _HEX40.fullmatch(commit_sha):
             _fail("N4B commit returned a malformed object id")
+        if (git_mod.commit_parent(commit_sha) != s7.commit_sha
+                or git_mod.commit_tree(commit_sha) != tree_sha):
+            _fail("N4B commit parent or tree differs from the validated candidate")
+        for path, value in members:
+            if git_mod.read_blob_at(commit_sha, path) != value:
+                _fail("N4B committed blob reread differs from the handoff bytes")
     identity = dict(members)["S9/identity.json"]
+    result_members = tuple((path, staged_entries[path][2]) for path, _value in members)
     return SealResult(
         commit_sha, tree_sha, s7.commit_sha,
-        tuple(member_oids), hashlib.sha256(identity).hexdigest(),
+        result_members, hashlib.sha256(identity).hexdigest(),
     )
 
 

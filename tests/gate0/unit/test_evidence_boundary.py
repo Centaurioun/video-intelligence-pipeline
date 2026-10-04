@@ -1216,6 +1216,21 @@ def test_successor_interface_manifest_matches_frozen_spec():
     )
     assert fn_entry is not None, "measure_and_handoff_n4a missing from interface manifest"
     assert fn_entry["return_annotation"] == "N4AProductionResult"
+    seal_entry = next(
+        (fn for fn in INTERFACE_MANIFEST["callables"]
+         if fn["module"] == "macos_stage_b_evidence_seal"
+         and fn["name"] == "seal_n4b"),
+        None,
+    )
+    assert seal_entry is not None, "seal_n4b missing from interface manifest"
+    assert seal_entry["parameters"] == [
+        {"name": "s7", "annotation": "S7AnchorCreateResult"},
+        {"name": "handoff", "annotation": "N4ASealHandoff"},
+    ]
+    seal_module = importlib.import_module(
+        "gate0.feasibility.macos_stage_b_evidence_seal",
+    )
+    assert tuple(inspect.signature(seal_module.seal_n4b).parameters) == ("s7", "handoff")
 
 
 def test_n4a_boundary_returns_exact_primitive_capability_application_aliases(n4a_lineage, monkeypatch):

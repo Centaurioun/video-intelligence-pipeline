@@ -1,6 +1,7 @@
 """Successor N4B seal claim and explicit-handoff regressions."""
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import json
@@ -23,6 +24,7 @@ from gate0.feasibility import macos_stage_b_evidence_anchor as anchor_mod
 from gate0.feasibility import macos_stage_b_evidence_constants as constants_mod
 from gate0.feasibility import macos_stage_b_evidence_git as git_mod
 from gate0.feasibility import macos_stage_b_evidence_snapshot as snapshot_mod
+from gate0.feasibility import macos_stage_b_evidence_projection as projection_mod
 from gate0.feasibility import macos_stage_b_evidence_boundary as boundary_mod
 from tests.gate0.unit.evidence_dag_fixtures import write_capture_bundle
 
@@ -200,7 +202,17 @@ def test_n4b_serializes_handoff_primitive_without_recomputation(n4b_case, monkey
         constructor_calls.append(True)
         raise AssertionError("N4B must not recompute primitive members")
 
-    monkeypatch.setattr(module, "N4ABoundaryPrimitive", forbidden_constructor, raising=False)
+    monkeypatch.setattr(projection_mod, "project_signed_image", forbidden_constructor)
+    monkeypatch.setattr(boundary_mod, "_consume_n4a_primitive", forbidden_constructor)
+    tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+    primitive_constructors = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and (
+            (isinstance(node.func, ast.Name) and node.func.id == "N4ABoundaryPrimitive")
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "N4ABoundaryPrimitive")
+        )
+    ]
+    assert primitive_constructors == []
     result = module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
     assert constructor_calls == []
     assert result.parent_s7_commit_sha == n4b_case["s7"].commit_sha
@@ -243,3 +255,126 @@ def test_valid_handoff_claim_precedes_content_validation(n4b_case):
             _seal_module().seal_n4b(n4b_case["s7"], handoff)
     finally:
         object.__setattr__(projection, "canonical_identity_json_bytes", original_bytes)
+
+
+def _tree_entries(commit_sha, root):
+    raw = git_mod._run_git(("ls-tree", "-rz", "--full-tree", commit_sha), root).stdout
+    entries = {}
+    for row in raw.split(b"\0"):
+        if not row:
+            continue
+        metadata, path = row.split(b"\t", 1)
+        mode, kind, oid = metadata.split(b" ", 2)
+        entries[path.decode("utf-8", "strict")] = (
+            mode.decode("ascii"), kind.decode("ascii"), oid.decode("ascii"),
+        )
+    return entries
+
+
+def _install_tree_drift(module, n4b_case, monkeypatch, drift, *, commit_calls=None):
+    original = module._git_input
+    commit_calls = [] if commit_calls is None else commit_calls
+
+    def injected(argv, cwd, input_bytes, *, index_file=None):
+        if "commit-tree" in argv:
+            commit_calls.append(argv)
+            if drift == "wrong-parent":
+                parent_index = argv.index("-p") + 1
+                argv = (*argv[:parent_index], n4b_case["base"], *argv[parent_index + 1:])
+        if argv == ("write-tree",) and drift in {"extra-path", "inherited-entry"}:
+            if drift == "extra-path":
+                blob = original(("hash-object", "-w", "--stdin"), cwd, b"unexpected")
+                path = "S9/unexpected.bin"
+            else:
+                blob = original(("hash-object", "-w", "--stdin"), cwd, b"changed S1")
+                path = "S1.json"
+            oid = blob.decode("ascii", "strict").strip()
+            update = ("update-index", "--add", "--cacheinfo", "100644", oid, path)
+            if drift == "inherited-entry":
+                update = ("update-index", "--cacheinfo", "100644", oid, path)
+            original(update, cwd, b"", index_file=index_file)
+        if argv and argv[0] == "hash-object" and drift in {"projection-bytes", "identity-self-reference"}:
+            projection = n4b_case["handoff"].projection
+            target = (projection.info_plist_bytes if drift == "projection-bytes"
+                      else projection.canonical_identity_json_bytes)
+            if input_bytes == target:
+                input_bytes = b"tampered committed bytes"
+        return original(argv, cwd, input_bytes, index_file=index_file)
+
+    monkeypatch.setattr(module, "_git_input", injected)
+    return commit_calls
+
+
+def test_b_parent_is_exact_s7(n4b_case, monkeypatch):
+    module = _seal_module()
+    _install_tree_drift(module, n4b_case, monkeypatch, "wrong-parent")
+    with pytest.raises(EvidenceDagError):
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+
+
+def test_b_adds_exact_eight_fixed_projection_paths(n4b_case, monkeypatch):
+    module = _seal_module()
+    _install_tree_drift(module, n4b_case, monkeypatch, "extra-path")
+    with pytest.raises(EvidenceDagError):
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+
+
+def test_inherited_s7_entries_are_unchanged(n4b_case, monkeypatch):
+    module = _seal_module()
+    _install_tree_drift(module, n4b_case, monkeypatch, "inherited-entry")
+    with pytest.raises(EvidenceDagError):
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+
+
+def test_committed_blobs_match_handoff_projection_bytes(n4b_case, monkeypatch):
+    module = _seal_module()
+    _install_tree_drift(module, n4b_case, monkeypatch, "projection-bytes")
+    with pytest.raises(EvidenceDagError):
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+
+
+def test_b_contains_no_commit_tree_or_post_b_self_reference(n4b_case):
+    module = _seal_module()
+    result = module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    identity = git_mod.read_blob_at(result.commit_sha, "S9/identity.json")
+    document = json.loads(identity.decode("utf-8", "strict"))
+    validated = projection_mod._validate_canonical_identity_document(document)
+    assert projection_mod._serialize_canonical_identity_json(validated) == identity
+    assert result.commit_sha.encode("ascii") not in identity
+    assert result.tree_sha.encode("ascii") not in identity
+    assert n4b_case["s7"].commit_sha.encode("ascii") not in identity
+
+
+def test_n4b_rejects_identity_blob_with_post_b_self_reference(n4b_case, monkeypatch):
+    module = _seal_module()
+    _install_tree_drift(module, n4b_case, monkeypatch, "identity-self-reference")
+    with pytest.raises(EvidenceDagError):
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+
+
+def test_refused_seal_leaves_no_partial_b(n4b_case, monkeypatch):
+    module = _seal_module()
+    commit_calls = _install_tree_drift(
+        module, n4b_case, monkeypatch, "extra-path", commit_calls=[],
+    )
+    with pytest.raises(EvidenceDagError):
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    assert commit_calls == []
+
+
+def test_normal_b_tree_reads_back_exact_git_objects(n4b_case):
+    module = _seal_module()
+    result = module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    parent = git_mod.commit_parent(result.commit_sha)
+    assert parent == n4b_case["s7"].commit_sha
+    before = _tree_entries(n4b_case["s7"].commit_sha, n4b_case["root"])
+    after = _tree_entries(result.commit_sha, n4b_case["root"])
+    expected = {
+        f"S9/{name}" for name, _field in module._MEMBER_FIELDS
+    }
+    assert set(after) - set(before) == expected
+    assert {path: after[path] for path in before} == before
+    for path, field_name in module._MEMBER_FIELDS:
+        assert git_mod.read_blob_at(
+            result.commit_sha, f"S9/{path}",
+        ) == getattr(n4b_case["handoff"].projection, field_name)
