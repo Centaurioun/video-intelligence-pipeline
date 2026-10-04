@@ -1,0 +1,56 @@
+{
+  "schema": "h3-b05-protected-host-design-security-review.v1",
+  "task": "H3-B05-T1-PROTECTED-HOST-PROVISIONING-DESIGN",
+  "lane_id": "SECURITY-REVIEW-INDEPENDENT",
+  "base_sha": "07389bcbc93636f4c1acc6d59ddc47af03ec2b1b",
+  "reviewed_artifact": "docs/superpowers/specs/2026-10-04-h3-b05-t1-protected-host-design.md",
+  "review_method": "Independent read-only subagent review followed by targeted re-review of the corrected current-state ownership model.",
+  "reviewer_model_requested": "gpt-6-luna",
+  "reasoning_requested": "medium",
+  "effective_model_metadata": "NOT_OBSERVED",
+  "initial_disposition": "NEEDS_REVISION",
+  "initial_finding": {
+    "severity": "MAJOR",
+    "sections": ["4.2 Current state and revocation", "6.8 privileged/admin provisioning", "8. Owner decision and acceptance gates"],
+    "finding": "Current-state ownership was ambiguous: the first draft described both a root-owned selector and service-owned advancement of current selection and revocations.",
+    "required_action": "Specify one principal for authoritative snapshot publication and distinguish it from any service-local replay cache."
+  },
+  "resolution": {
+    "authoritative_selector_owner": "root/system owner",
+    "authoritative_snapshot_and_revocation_publisher": "administrator-controlled privileged update operation",
+    "query_daemon_access": "read-only",
+    "daemon_owned_state": "limited to consumed one-use invocation IDs; cannot alter authority, candidate, runtime, model, or revocation selection",
+    "additional_integrity_bindings": [
+      "Candidate materialization SHA-256 manifest binds sorted paths, permitted types/modes, sizes, and file bytes.",
+      "Supervisor verifies spawned child PID/process identity and protected executable identity before releasing authority data, subject to target-macOS API validation."
+    ]
+  },
+  "final_disposition": "PASS",
+  "adequately_covered": [
+    "Supervisor identity and launchd lifecycle",
+    "Current selector, revocation ownership, restart reload, and per-invocation freshness",
+    "Candidate materialization from the exact selected Git tree, excluding untracked/ignored/injected files",
+    "Complete protected runtime closure and exact local model artifact manifest",
+    "XPC/Mach peer identity and separation of request data from authority context",
+    "One-use child-bound capability, handle custody, proxy/reassignment and replay rejection",
+    "T1 trusted-clock assumption and T2 rollback exclusion",
+    "Observed interactive admin-group membership and administrator/root threat boundary",
+    "Future privileged/admin operations and unexecuted rollback/removal procedure",
+    "Direct real-mode CLI remains fail-closed; no claim of existing deployment"
+  ],
+  "platform_verification_required_before_adoption": [
+    "macOS launchd/XPC registration and designated code requirement behavior",
+    "Audit-token and peer code-identity checks for both service and client",
+    "Descriptor inheritance and isolation from the caller",
+    "Child process and executable identity binding with APIs supported by the target macOS release",
+    "Filesystem ownership, ACL, ancestor, and read-only image behavior through query-child exit",
+    "Canonical manifest handling and actual runtime/model dependency closure",
+    "Trusted-clock behavior within the declared T1 administrator boundary"
+  ],
+  "review_limits": [
+    "Review was read-only and did not probe or modify the host.",
+    "No tests, model loads, service starts/restarts, privilege changes, provider calls, downloads, or provisioning actions were performed.",
+    "PASS is a design review disposition only; it is not evidence that any host control is installed or verified."
+  ],
+  "reviewed_at_utc": "2026-10-04T18:23:10Z"
+}
