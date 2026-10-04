@@ -106,6 +106,13 @@ def _sequence_two_ledger() -> dict:
     return ledger
 
 
+def _sequence_one_two_edge_ledger() -> dict:
+    ledger = _sequence_two_ledger()
+    ledger["sequence"] = 1
+    ledger["previous_snapshot"] = None
+    return ledger
+
+
 def _validator() -> Draft202012Validator:
     schema = json.loads(SCHEMA_PATH.read_text())
     Draft202012Validator.check_schema(schema)
@@ -119,6 +126,19 @@ def _assert_invalid(ledger: dict) -> None:
 def test_ledger_schema_accepts_baseline_and_ordered_edge():
     assert _validator().is_valid(_ledger())
     assert _validator().is_valid(_sequence_two_ledger())
+
+
+def test_sequence_one_accepts_one_or_two_ordered_edges():
+    validator = _validator()
+    assert validator.is_valid(_ledger())
+    assert validator.is_valid(_sequence_one_two_edge_ledger())
+
+
+def test_later_sequence_can_preserve_an_unchanged_one_edge_prefix():
+    ledger = _sequence_two_ledger()
+    ledger["edges"] = ledger["edges"][:1]
+
+    assert _validator().is_valid(ledger)
 
 
 def test_ledger_schema_requires_exact_contract_id_and_immutable_genesis_anchor():
@@ -185,6 +205,13 @@ def test_ledger_schema_requires_genesis_and_sequence_linkage():
 
     ledger = _sequence_two_ledger()
     ledger["previous_snapshot"] = None
+    _assert_invalid(ledger)
+
+    ledger = _sequence_one_two_edge_ledger()
+    ledger["previous_snapshot"] = {
+        "commit_sha": _sha("7"),
+        "digest": _digest("8"),
+    }
     _assert_invalid(ledger)
 
     ledger = _sequence_two_ledger()

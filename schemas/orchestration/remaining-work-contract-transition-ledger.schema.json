@@ -125,9 +125,6 @@
         "properties": {
           "previous_snapshot": {
             "type": "null"
-          },
-          "edges": {
-            "maxItems": 1
           }
         }
       },
@@ -135,9 +132,6 @@
         "properties": {
           "previous_snapshot": {
             "$ref": "#/$defs/previous_snapshot"
-          },
-          "edges": {
-            "minItems": 2
           }
         }
       }

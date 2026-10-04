@@ -77,6 +77,60 @@ def test_valid_v1_v2_v3_history_has_one_ordered_tip(tmp_path: Path) -> None:
     ) == []
 
 
+def test_sequence_one_valid_single_edge_history_remains_valid(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "sequence-one-single-edge")
+    ledger = copy.deepcopy(fixture["ledger"])
+    ledger["edges"] = ledger["edges"][:1]
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+    registry = {
+        "persistent_index_indexer": {
+            "kind": "GIT_BLOB",
+            "fingerprint": fixture["v2_blob"],
+            "source": f'experiments/persistent_local_index/indexer.py@{fixture["b01_commit"]}',
+        }
+    }
+    atlas = {"H3-B01": fixture["atlas_by_id"]["H3-B01"]}
+
+    assert contracts.validate_transition_ledger(fixture["root"], ledger, registry, atlas) == []
+
+
+def test_sequence_one_approved_two_edge_history_is_valid_without_prior_snapshot(
+    tmp_path: Path,
+) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    ledger["sequence"] = 1
+    ledger["previous_snapshot"] = None
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+
+    assert contracts.validate_transition_ledger(root, ledger, registry, atlas) == []
+
+
+def test_sequence_one_requires_null_previous_snapshot(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "sequence-one-prior-snapshot")
+    ledger = copy.deepcopy(fixture["ledger"])
+    ledger["previous_snapshot"] = {
+        "commit_sha": fixture["baseline_commit"],
+        "digest": ledger["digest"],
+    }
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+
+    assert "ledger_history_rewrite" in contracts.validate_transition_ledger(
+        fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+
+def test_sequence_one_missing_first_of_two_edges_is_refused(tmp_path: Path) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    ledger["sequence"] = 1
+    ledger["previous_snapshot"] = None
+    ledger["edges"] = ledger["edges"][1:]
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+
+    errors = contracts.validate_transition_ledger(root, ledger, registry, atlas)
+    assert "ledger_edge_missing" in errors
+    assert "ledger_ordinal_invalid" in errors
+
+
 def test_ledger_baseline_must_match_fixed_genesis(tmp_path: Path) -> None:
     fixture = make_linear_contract_history(tmp_path / "bad-baseline")
     ledger = copy.deepcopy(fixture["ledger"])
@@ -107,10 +161,11 @@ def test_edge_predecessor_must_equal_previous_result(tmp_path: Path) -> None:
     )
 
 
-def test_ordinals_are_unique_and_increasing(tmp_path: Path) -> None:
-    fixture = make_linear_contract_history(tmp_path / "bad-ordinals")
+@pytest.mark.parametrize("second_ordinal", [1, 3])
+def test_ordinals_are_contiguous_and_increasing(tmp_path: Path, second_ordinal: int) -> None:
+    fixture = make_linear_contract_history(tmp_path / f"bad-ordinals-{second_ordinal}")
     ledger = copy.deepcopy(fixture["ledger"])
-    ledger["edges"][1]["ordinal"] = 1
+    ledger["edges"][1]["ordinal"] = second_ordinal
 
     assert "ledger_ordinal_invalid" in contracts.validate_transition_ledger(
         fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
@@ -147,6 +202,24 @@ def test_later_ledger_snapshot_must_append_prior_committed_edges(tmp_path: Path)
     assert "ledger_history_rewrite" in contracts.validate_transition_ledger(
         root, later, fixture["registry_by_id"], fixture["atlas_by_id"]
     )
+
+
+def test_later_snapshot_can_preserve_an_unchanged_single_edge_prefix(tmp_path: Path) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    ledger["edges"] = ledger["edges"][:1]
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+    registry["persistent_index_indexer"]["fingerprint"] = ledger["edges"][0]["result_fingerprint"]
+    registry["persistent_index_indexer"]["source"] = (
+        f'{contracts.LEDGER_SOURCE_PATH}@{ledger["edges"][0]["candidate_commit_sha"]}'
+    )
+    atlas.pop("H3-B02")
+
+    schema_path = Path(__file__).resolve().parents[2] / (
+        "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(ledger)
+    assert contracts.validate_transition_ledger(root, ledger, registry, atlas) == []
 
 
 def test_genesis_anchor_commit_and_path_blobs_are_fixed(tmp_path: Path) -> None:

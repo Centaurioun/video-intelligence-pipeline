@@ -438,11 +438,6 @@ def validate_transition_ledger(
         and isinstance(edges[0], dict)
         and "candidate_commit_sha" in edges[0]
     )
-    if strict_approved_history:
-        sequence = ledger.get("sequence")
-        expected_edge_count = 1 if sequence == 1 else 2
-        if len(edges) != expected_edge_count:
-            errors.append("ledger_edge_missing")
     errors.extend(
         _validate_immutable_git_evidence(
             root,
