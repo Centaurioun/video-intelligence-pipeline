@@ -99,7 +99,16 @@ def packet_preflight(
     )
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
-    from remaining_work_contracts import authorized_self_transition, produced_blob_mismatches
+    from remaining_work_contracts import (
+        LEDGER_CONTRACT_ID,
+        LEDGER_B01_COMMIT,
+        LEDGER_B02_COMMIT,
+        LEDGER_SNAPSHOT_PATH,
+        authorized_self_transition,
+        ledger_authorizes_historical_input,
+        produced_blob_mismatches,
+        validate_transition_ledger,
+    )
     from remaining_work_authority import validate_implementation_authority
 
     root = Path(root).resolve()
@@ -258,6 +267,49 @@ def packet_preflight(
         checks["implementation_authorization_sha256"] = authority_digest
 
     registry_by_id = {e.get("id"): e for e in registry.get("entries", []) if isinstance(e, dict)}
+    atlas_by_id = {
+        item.get("id"): item for item in atlas.get("nodes", []) if isinstance(item, dict)
+    }
+    ledger_path = root / LEDGER_SNAPSHOT_PATH
+    opted_into_ledger = any(
+        isinstance(item, dict) and item.get("id") == LEDGER_CONTRACT_ID
+        for item in node.get("consumed_contracts") or []
+    )
+    transition_ledger = None
+    if opted_into_ledger and not ledger_path.exists():
+        return _result(
+            task_id,
+            "FAIL",
+            recommended_state="DIRTY_BY_CONTRACT_DELTA",
+            checks=checks,
+            problems=["contract_transition_ledger_missing"],
+        )
+    if opted_into_ledger:
+        try:
+            transition_ledger = _load(ledger_path)
+        except Exception:
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="DIRTY_BY_CONTRACT_DELTA",
+                checks=checks,
+                problems=["contract_transition_ledger_invalid"],
+            )
+        try:
+            ledger_errors = validate_transition_ledger(
+                root, transition_ledger, registry_by_id, atlas_by_id
+            )
+        except (AttributeError, KeyError, TypeError, ValueError):
+            ledger_errors = ["ledger_structure_invalid"]
+        if ledger_errors:
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="DIRTY_BY_CONTRACT_DELTA",
+                checks=checks,
+                problems=[f"contract_transition_ledger_invalid:{error}" for error in ledger_errors],
+            )
+        checks["contract_transition_ledger"] = "VALID"
     if produced_blob_mismatches(root, node, registry_by_id):
         return _result(
             task_id,
@@ -269,15 +321,37 @@ def packet_preflight(
     for contract in node.get("consumed_contracts") or []:
         current = registry_by_id.get(contract.get("id"))
         current_fingerprint = current.get("fingerprint") if current else None
+        authorized_transition = False
+        if current_fingerprint != contract.get("fingerprint"):
+            candidate_generation = node.get("candidate_generation")
+            exact_historical_producer = {
+                "H3-B01": LEDGER_B01_COMMIT,
+                "H3-B02": LEDGER_B02_COMMIT,
+            }.get(node.get("id"))
+            if (
+                transition_ledger is not None
+                and contract.get("id") == LEDGER_CONTRACT_ID
+                and isinstance(candidate_generation, dict)
+                and candidate_generation.get("sha") == exact_historical_producer
+            ):
+                authorized_transition = ledger_authorizes_historical_input(
+                    root,
+                    node,
+                    contract,
+                    current_fingerprint,
+                    registry_by_id,
+                    transition_ledger,
+                )
+            elif not opted_into_ledger or contract.get("id") != LEDGER_CONTRACT_ID:
+                authorized_transition = authorized_self_transition(
+                    root,
+                    node,
+                    contract,
+                    current_fingerprint,
+                    registry_by_id,
+                )
         if current is None or (
-            current_fingerprint != contract.get("fingerprint")
-            and not authorized_self_transition(
-                root,
-                node,
-                contract,
-                current_fingerprint,
-                registry_by_id,
-            )
+            current_fingerprint != contract.get("fingerprint") and not authorized_transition
         ):
             return _result(
                 task_id,
