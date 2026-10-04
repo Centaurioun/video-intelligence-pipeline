@@ -57,3 +57,41 @@ The design allows recomputing a mutable registry digest at each boundary or usin
 ## Remaining risk / limitation
 
 This is a design/plan review plus a brief inspection of current relevant code, not runtime verification. The main unresolved correctness risk is whether the source can furnish a stable complete view; absent that guarantee, the receipt can certify a mixed or stale scope. Store authentication and freshness transaction mechanics also require concrete follow-on contracts. No tests were run because this change is documentation-only.
+
+## Final review — 2026-10-05
+
+**Base:** `262bbe556ab60fafb8b269a59c65666fccf83df9`
+**Head reviewed:** `d4d304562c9891efb9c54f6d3852124ce7720c83`
+**Status:** `NEEDS_WORK`
+
+### Finding
+
+🔴 **F1 remains open — source-view authorization is not bound end-to-end.**
+
+**Anchors:** design §§4.1, 4.3, 4.4, 6; plan Tasks 2, 4, 5.
+
+The revision now defines immutable scope-definition and source-view digests, requires stable-view enumeration, binds both values into the attempt, artifact, and receipt, and fails closed when a stable view is unavailable. However, `ScopePolicyDecision` contains `source_scope_id` and `scope_definition_digest` but no source-view reference/digest, so its ALLOW does not authorize the exact enumerated view as requested. The verifier signature likewise takes expected scope ID, revision, entry-set digest, and count, but not expected scope-definition digest or source-view ref/digest. It compares linked records internally, but cannot enforce the caller/service’s expected view tuple. A receipt and its internally consistent records could therefore refer to a different stable view than the one selected for the requested operation.
+
+**Required correction:** bind the exact source-view reference/digest into the policy authorization (or define an equally explicit policy-issued authorization that is cryptographically/transactionally tied to that exact view), carry scope-definition and source-view expectations through the verifier and service admission contract, and add mismatch or replay oracles for a different view under the same scope definition. Preserve `NOT_OBSERVED` and no receipt where no stable view can be obtained.
+
+### Initial finding dispositions
+
+- **F1:** Not resolved; narrowed by stable-view fields and fail-closed behavior, but the policy and verifier expectation gaps above remain load-bearing.
+- **F2:** Resolved at this design level. The revised trust boundary names the reviewed release/composition root, in-scope caller/artifact threats, trusted-store writer principal enforcement, execution-derived producer identity, separate receipt authority, and out-of-scope trusted-principal compromise. It also requires `NOT_OBSERVED`/deny if deployment cannot enforce the principal boundary. This remains a bounded local process attestation, not cryptographic independence from the trusted application.
+- **F3:** Resolved at this design level. A serializable authority snapshot, monotonic generation, atomic compare-and-admit, and before/after admission revocation semantics provide a testable freshness linearization; inability to provide it fails closed. Plan oracles cover mutation after resolution before build and reconciliation admission.
+
+### Requirement check
+
+- Source-authority inventory classifications are present and scoped to suitability for this C03 proof.
+- Attempt fields and terminal/exhaustion/error semantics are explicit, including immutable terminal attempts and no implicit completion.
+- Populated digest preserves the existing manifest preimage; EMPTY gives its exact canonical JSON preimage and SHA-256. Scope fields are separately bound, though policy lacks the view binding noted in F1.
+- Scope-policy purpose, exact scope/definition, decision, issuer, expiry, revocation reference, and configuration digest are defined.
+- Durable receipt, trusted-store provenance boundary, C03-specific artifact envelope, and verifier/service boundary are specified without widening Gate-0.
+- Producer implementation/configuration registration, issuer roles, registry digest pin, revocation/effective-at-use checks, and caller-injection rejection are specified.
+- Populated and EMPTY share the same proof path; no empty manifest is introduced. The fail-closed matrix is broad and covers the listed spoofing, mismatch, freshness, and source-view cases, subject to F1’s missing expected-view/policy binding.
+- No product implementation, schema, Frozen Core, Atlas, or controller changes are included in the reviewed change.
+- Exact task-supplied C03 core v1.0.2 bytes remain `NOT_OBSERVED`; no prior version was substituted.
+
+### Declined scope and limits
+
+No implementation, schema, core, Atlas, or controller review/change was performed. No tests were run because the reviewed delta is documentation-only. This review does not authorize implementation or constitute acceptance. The design remains bounded by its trusted local application/store principal and honest registered producer/source adapter assumptions.
