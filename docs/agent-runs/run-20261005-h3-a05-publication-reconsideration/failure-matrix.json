@@ -210,5 +210,9 @@
     "pack deletion without separately authorized proof of exact exclusive ownership"
   ],
   "verification_scope": "This matrix is architecture analysis only. It does not run H3-A05 candidate verification or repair.",
-  "writer_coordination": "Serialize cooperating same-repository pack publishers with a stable repository-local advisory lock held from final-path preflight through real-ODB reread. Do not unlink a published final .idx when ownership is uncertain; preserve it as residue. If a matching pack appears after a failed link, reread rather than cleanup."
+  "writer_coordination": "Serialize cooperating same-repository pack publishers with a stable repository-local advisory lock held from final-path preflight through real-ODB reread. Do not unlink a published final .idx when ownership is uncertain; preserve it as residue. If a matching pack appears after a failed link, reread rather than cleanup.",
+  "task_status": "A05_PUBLICATION_ARCHITECTURE_RECONSIDERATION_READY",
+  "architecture_status": "CORE_INTERPRETATION_REQUIRES_OWNER_DECISION",
+  "generation_3_disposition": "NOT_VERIFY_WORTHY_P001_OPEN",
+  "fourth_repair_required_after_owner_approval": "CONDITIONAL: required after owner resolves interpretation unless owner separately directs verification of GEN3 under explicit accepted semantics"
 }
