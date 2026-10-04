@@ -2,7 +2,7 @@
   "schema_version": "h3-e02-controller-reconciliation.v1",
   "task_id": "H3-E02",
   "milestone": "B",
-  "status": "PREFLIGHT_PENDING",
+  "status": "BLOCKED_DIRTY_BY_CONTRACT_DELTA",
   "base_controller_sha": "86db9937312135cdc9c6eed760814d60368077c5",
   "base_controller_tree": "8b922b36d949717fe1294330cac8a5c4886ec181",
   "base_controller_ref": "origin/integration/h3-c02-scoped-locator-contract-activation-m2-5-20261004",
@@ -53,7 +53,7 @@
     "e01_e04_e05_scoped_locator_boundary_untouched": true
   },
   "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
-  "overlay_validation": "STRUCTURE_CHECK_PENDING_TRACKED_LAUNCH_PREFLIGHT",
+  "overlay_validation": "STRUCTURE_AND_CORE_BINDINGS_PASS",
   "resource_class": "LIGHTWEIGHT_CPU_TEST",
   "resource_leases": {
     "LIGHTWEIGHT_CPU_TEST": 16,
@@ -66,12 +66,12 @@
   "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
   "checks": {
     "required_tests": {
-      "test_verify_remaining_work_atlas": "63 passed, 1 failed: pre-existing C03 v1.0.1 expectation conflicts with accepted v1.0.2 activation state",
+      "test_verify_remaining_work_atlas": "1 stale-baseline failure, 63 passed; failing test expects C03 v1.0.1 while exact C02 activation base preserves C03 v1.0.2",
       "test_remaining_work_contracts": "59 passed",
       "test_preflight_remaining_work_launch": "58 passed"
     },
-    "atlas_verifier": "PASS",
-    "launch_preflight": "PENDING",
+    "atlas_verifier": "PASS with --require-prompt-metadata",
+    "launch_preflight": "FAIL materialized_base_manifest_binding_mismatch on READY probe",
     "git_diff_check": "PASS"
   },
   "changed_paths_expected": [
@@ -82,5 +82,16 @@
     ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
     ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
     ".orchestration/remaining-work/runs/H3-E02/reconciliation/controller-reconciliation.json"
-  ]
+  ],
+  "launch_preflight": {
+    "status": "FAIL",
+    "problems": [
+      "materialized_base_manifest_binding_mismatch"
+    ],
+    "probe": "Provisional H3-E02 READY view with empty Problem list and the exact fresh overlay; Problem record itself remained OPEN.",
+    "root_cause": "scripts/remaining_work_materialized_base.py::is_materialized_base_candidate returns true for every task_id H3-E02. scripts/preflight-remaining-work-launch.py then requires the current launch-pack manifest to bind the pinned legacy materialization overlay. The fresh overlay path and required canonical-main base cannot satisfy that pinned exception.",
+    "authorized_fix_boundary": "This task prohibits scripts/schema changes; no preflight bypass or unrelated controller rewrite was made."
+  },
+  "closure_performed": false,
+  "final_preflight_state": "not launchable because E02 remains DIRTY_BY_CONTRACT_DELTA"
 }
