@@ -10,6 +10,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "verify-remaining-work-atlas.py"
 ATLAS_REL = Path(".orchestration/remaining-work/atlas/atlas.json")
 
+sys.path.insert(0, str(Path(__file__).parent / "fixtures"))
+from contract_transition_ledger import make_linear_contract_history
+sys.path.insert(0, str(ROOT / "scripts"))
+import remaining_work_contracts as contract_api
+sys.path.insert(0, str(Path(__file__).parent))
+from test_remaining_work_contracts import schema_shaped_repository_history
+
 
 def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
@@ -316,6 +323,174 @@ def test_changed_consumed_fingerprint_without_produced_transition_fails_closed(t
     assert "contract fingerprint mismatch" in p.stderr
 
 
+def test_authenticated_historical_b01_b02_inputs_pass_and_stale_consumer_fails(tmp_path):
+    root, ledger, registry, history_nodes = schema_shaped_repository_history(tmp_path)
+    contract_id = "persistent_index_indexer"
+    nodes = []
+    for task_id, generation in history_nodes.items():
+        prompt_ref, prompt_sha = core(root, task_id)
+        atlas_node = node(
+            task_id,
+            state="VERIFIED",
+            weight=49.5,
+            prompt_ref=prompt_ref,
+            prompt_sha=prompt_sha,
+            consumed=generation["consumed_contracts"],
+            candidate={
+                **generation["candidate_generation"],
+                "prompt_core_version": f"{task_id}-core-v1",
+                "overlay_version": f"{task_id}-overlay-v1",
+            },
+        )
+        nodes.append(atlas_node)
+    ordinary_ref, ordinary_sha = core(root, "H3-C03")
+    nodes.append(node(
+        "H3-C03",
+        weight=0.5,
+        prompt_ref=ordinary_ref,
+        prompt_sha=ordinary_sha,
+        consumed=[{"id": contract_id, "fingerprint": history_nodes["H3-B01"]["consumed_contracts"][0]["fingerprint"]}],
+    ))
+    ordinary_v2_ref, ordinary_v2_sha = core(root, "H3-C04")
+    nodes.append(node(
+        "H3-C04",
+        weight=0.5,
+        prompt_ref=ordinary_v2_ref,
+        prompt_sha=ordinary_v2_sha,
+        consumed=[{"id": contract_id, "fingerprint": ledger["edges"][0]["result_fingerprint"]}],
+    ))
+    atlas = {
+        "schema_version": "remaining-work-atlas.v1",
+        "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+        "baseline_total_weight": 100.0,
+        "contract_registry": {contract_id: registry[contract_id]["fingerprint"]},
+        "resource_leases": {"LIGHTWEIGHT_CPU_TEST": 4},
+        "nodes": [node("H0", state="BUILDING", weight=100.0), *nodes],
+    }
+    write_json(root, ATLAS_REL, atlas)
+    registry_path = Path(".orchestration/remaining-work/atlas/contract-registry.json")
+    provenance = {"entries": [{"id": contract_id, **registry[contract_id]}]}
+    write_json(root, registry_path, provenance)
+    ledger_path = Path(".orchestration/remaining-work/atlas/contract-transition-ledger.json")
+    write_json(root, ledger_path, ledger)
+
+    result = run_verify(root)
+    assert result.returncode == 2
+    assert "contract fingerprint mismatch for H3-C03: persistent_index_indexer" in result.stderr
+    assert "contract fingerprint mismatch for H3-C04: persistent_index_indexer" in result.stderr
+    assert "contract transition ledger invalid" not in result.stderr
+    assert "contract fingerprint mismatch for H3-B01" not in result.stderr
+    assert "contract fingerprint mismatch for H3-B02" not in result.stderr
+
+
+def test_persistent_contract_without_ledger_fails_closed(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    atlas_path = root / ATLAS_REL
+    atlas = json.loads(atlas_path.read_text(encoding="utf-8"))
+    fixture = make_linear_contract_history(tmp_path / "missing-ledger-history")
+    atlas["contract_registry"]["persistent_index_indexer"] = fixture["v3_blob"]
+    write_json(root, ATLAS_REL, atlas)
+    registry_path = Path(".orchestration/remaining-work/atlas/contract-registry.json")
+    provenance = json.loads((root / registry_path).read_text(encoding="utf-8"))
+    entry = next(item for item in provenance["entries"] if item["id"] == "persistent_index_indexer")
+    entry["fingerprint"] = fixture["v3_blob"]
+    entry["source"] = f"experiments/persistent_local_index/indexer.py@{fixture['b02_commit']}"
+    write_json(root, registry_path, provenance)
+    result = run_verify(root)
+    assert result.returncode == 2
+    assert "missing contract transition ledger" in result.stderr
+
+
+def test_alias_ledger_cannot_authorize_unrelated_producer(tmp_path):
+    fixture = make_linear_contract_history(tmp_path / "alias-ledger-history")
+    root = fixture["root"]
+    ledger = fixture["ledger"]
+    ledger["edges"][1]["producer_task"] = "H3-C03"
+    assert "producer_task_id" not in ledger["edges"][1]
+    assert "commit_sha" not in ledger["baseline"]
+    assert "candidate_commit_sha" not in ledger["edges"][0]
+    ledger["digest"] = contract_api.transition_ledger_digest(ledger)
+
+    nodes = []
+    for task_id, history_id, weight in (("H3-B01", "H3-B01", 50.0), ("H3-C03", "H3-B02", 50.0)):
+        generation = fixture["atlas_by_id"][history_id]
+        prompt_ref, prompt_sha = core(root, task_id)
+        nodes.append(node(
+            task_id,
+            state="VERIFIED",
+            weight=weight,
+            prompt_ref=prompt_ref,
+            prompt_sha=prompt_sha,
+            consumed=generation["consumed_contracts"],
+            candidate={
+                **generation["candidate_generation"],
+                "prompt_core_version": f"{task_id}-core-v1",
+                "overlay_version": f"{task_id}-overlay-v1",
+            },
+        ))
+    atlas = {
+        "schema_version": "remaining-work-atlas.v1",
+        "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+        "baseline_total_weight": 100.0,
+        "contract_registry": {"persistent_index_indexer": fixture["v3_blob"]},
+        "resource_leases": {"LIGHTWEIGHT_CPU_TEST": 4},
+        "nodes": [node("H0", state="BUILDING", weight=100.0), *nodes],
+    }
+    write_json(root, ATLAS_REL, atlas)
+    registry_path = Path(".orchestration/remaining-work/atlas/contract-registry.json")
+    write_json(root, registry_path, {"entries": [fixture["registry_by_id"]["persistent_index_indexer"]]})
+    ledger_path = Path(".orchestration/remaining-work/atlas/contract-transition-ledger.json")
+    write_json(root, ledger_path, ledger)
+
+    result = run_verify(root)
+    assert result.returncode == 2
+    assert "contract transition ledger invalid" not in result.stderr
+    assert "contract fingerprint mismatch for H3-C03: persistent_index_indexer" in result.stderr
+
+
+def test_malformed_opted_in_ledger_fails_closed(tmp_path):
+    atlas = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, atlas)
+    ledger_path = tmp_path / ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    ledger_path.write_text("{not-json", encoding="utf-8")
+    result = run_verify(tmp_path)
+    assert result.returncode == 2
+    assert "invalid JSON in contract transition ledger" in result.stderr
+
+
+def test_forged_opted_in_ledger_fails_closed(tmp_path):
+    write_json(tmp_path, ATLAS_REL, valid_atlas(tmp_path))
+    ledger_path = Path(".orchestration/remaining-work/atlas/contract-transition-ledger.json")
+    write_json(tmp_path, ledger_path, {"schema_version": "remaining-work-contract-transition-ledger.v1"})
+    result = run_verify(tmp_path)
+    assert result.returncode == 2
+    assert "contract transition ledger invalid" in result.stderr
+
+
+def test_bad_ledger_field_type_fails_closed_without_traceback(tmp_path):
+    fixture = make_linear_contract_history(tmp_path / "bad-ledger-field-history")
+    write_json(fixture["root"], ATLAS_REL, valid_atlas(fixture["root"]))
+    ledger = fixture["ledger"]
+    ledger["edges"][0]["edge_id"] = []
+    ledger_path = Path(".orchestration/remaining-work/atlas/contract-transition-ledger.json")
+    write_json(fixture["root"], ledger_path, ledger)
+    result = run_verify(fixture["root"])
+    assert result.returncode == 2
+    assert "ledger_validation_error:TypeError" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_nonobject_ledger_fails_closed(tmp_path):
+    write_json(tmp_path, ATLAS_REL, valid_atlas(tmp_path))
+    ledger_path = tmp_path / ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    ledger_path.write_text("null\n", encoding="utf-8")
+    result = run_verify(tmp_path)
+    assert result.returncode == 2
+    assert "contract transition ledger must be an object" in result.stderr
+
+
 def test_claimed_produced_fingerprint_must_match_exact_candidate_blob(tmp_path):
     root, atlas, _, _, _ = _candidate_contract_repo(tmp_path)
     atlas["nodes"][1]["produced_contracts"][0]["fingerprint"] = "c" * 40
@@ -447,6 +622,7 @@ def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
         (item["node_id"], item["kind"]) for item in consumer["dependencies"]
     } >= {("H3-B04", "HARD_BUILD_DEPENDENCY")}
 
+    assert not (root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json").exists()
     p = run_verify(
         root,
         "--launch-pack",

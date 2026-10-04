@@ -11,7 +11,17 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from remaining_work_contracts import authorized_self_transition, produced_blob_mismatches
+from remaining_work_contracts import (
+    LEDGER_CONTRACT_ID,
+    LEDGER_B01_COMMIT,
+    LEDGER_B02_COMMIT,
+    LEDGER_SNAPSHOT_PATH,
+    LEDGER_V1_BLOB,
+    authorized_self_transition,
+    ledger_authorizes_historical_input,
+    produced_blob_mismatches,
+    validate_transition_ledger,
+)
 from remaining_work_authority import validate_implementation_authority
 
 ATLAS_SCHEMA = "remaining-work-atlas.v1"
@@ -240,6 +250,33 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
         for entry in (provenance.get("entries", []) if isinstance(provenance, dict) else [])
         if isinstance(entry, dict) and isinstance(entry.get("id"), str)
     }
+
+    # The ordered ledger is opt-in once the registry advances beyond its fixed
+    # V1 baseline, or whenever a snapshot is present. Validate that snapshot
+    # exactly once before considering any historical producer exception.
+    ledger_path = root / LEDGER_SNAPSHOT_PATH
+    ledger_opted_in = (
+        LEDGER_CONTRACT_ID in registry
+        and registry.get(LEDGER_CONTRACT_ID) != LEDGER_V1_BLOB
+    ) or ledger_path.exists()
+    transition_ledger = None
+    ledger_valid = False
+    if ledger_opted_in:
+        transition_ledger = load_json(ledger_path, problems, "contract transition ledger")
+        if isinstance(transition_ledger, dict):
+            try:
+                ledger_errors = validate_transition_ledger(
+                    root, transition_ledger, registry_by_id, by_id
+                )
+            except Exception as exc:
+                ledger_errors = [f"ledger_validation_error:{type(exc).__name__}"]
+            if ledger_errors:
+                for error in ledger_errors:
+                    problems.add(f"contract transition ledger invalid: {error}")
+            else:
+                ledger_valid = True
+        elif ledger_path.exists():
+            problems.add("contract transition ledger must be an object")
     for contract_id, entry in registry_by_id.items():
         if contract_id in registry and entry.get("fingerprint") != registry[contract_id]:
             problems.add(
@@ -370,13 +407,35 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
                 problems.add(f"malformed consumed contract for {node_id}")
                 continue
             expected = registry.get(item["id"])
+            ledger_history_node = (
+                item.get("id") == LEDGER_CONTRACT_ID
+                and node_id in {"H3-B01", "H3-B02"}
+                and isinstance(node.get("candidate_generation"), dict)
+                and node["candidate_generation"].get("sha")
+                == {"H3-B01": LEDGER_B01_COMMIT, "H3-B02": LEDGER_B02_COMMIT}.get(node_id)
+            )
+            self_transition_allowed = (
+                (not ledger_opted_in or item["id"] != LEDGER_CONTRACT_ID)
+                and authorized_self_transition(root, node, item, expected, registry_by_id)
+            )
             if (
                 expected is not None
                 and item["fingerprint"] != expected
                 and state not in DIRTY_STATES
-                and not authorized_self_transition(
-                    root, node, item, expected, registry_by_id
+                and not (
+                    ledger_valid
+                    and transition_ledger is not None
+                    and ledger_history_node
+                    and ledger_authorizes_historical_input(
+                        root,
+                        node,
+                        item,
+                        expected,
+                        registry_by_id,
+                        transition_ledger,
+                    )
                 )
+                and not self_transition_allowed
             ):
                 problems.add(
                     f"contract fingerprint mismatch for {node_id}: {item['id']}"
