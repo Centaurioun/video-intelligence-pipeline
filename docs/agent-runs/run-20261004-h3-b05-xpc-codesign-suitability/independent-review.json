@@ -80,6 +80,12 @@
     "limitations": [
       "This is a semantic/documentation review only; no runtime XPC behavior was tested.",
       "Hello sequencing proves only the responding peer satisfies the configured code requirement; it does not establish query authority or current protected state."
-    ]
-  }
+    ],
+    "reviewed_candidate_sha": "f4b5a39e7bce0d59dd49dcbf06e1da4625478d35",
+    "review_lane_head": "3ab398b9b7a11c77b43950513c002ee077e49695"
+  },
+  "reviewer_role": "Code Reviewer",
+  "reviewer_model_requested": "gpt-6-luna",
+  "reasoning_requested": "medium",
+  "effective_model_metadata": "NOT_OBSERVED"
 }
