@@ -1,0 +1,44 @@
+{
+  "schema": "h3-b05-protected-host-provisioning-owner-decision.v1",
+  "task": "H3-B05-T1-PROTECTED-HOST-OWNER-APPROVAL-AND-PROVISIONING-PLAN",
+  "decision_source": "Owner launched the exact task prompt on 2026-10-04 (Europe/Istanbul).",
+  "decision": "APPROVED_ARCHITECTURE_AND_T1_THREAT_BOUNDARY",
+  "approved_design": {
+    "path": "docs/superpowers/specs/2026-10-04-h3-b05-t1-protected-host-design.md",
+    "branch": "codex/h3-b05-t1-milestone-a-host-trust-20261004",
+    "head": "4b1c418a5378cd27597a057abafdfa1188e74963"
+  },
+  "threat_boundary": {
+    "protects_against": "Ordinary non-elevated processes running as the interactive caller/user.",
+    "interactive_user_is_administrator_capable": true,
+    "excluded": [
+      "Deliberate use by that person of valid administrator/root privileges to replace or modify the trusted service",
+      "Administrator/root compromise",
+      "Hostile administrator",
+      "Kernel compromise",
+      "T2 rollback"
+    ],
+    "escalation_if_scope_changes": "If protection against the user's own administrator/root actions becomes a requirement, reconsider an independently administered host, VM, or hardware policy boundary."
+  },
+  "task_authority": {
+    "authorized": [
+      "Write an executable, reversible provisioning and validation plan.",
+      "Create owner-decision and independent security-plan review evidence.",
+      "Commit and non-force push the plan-only result on its assigned execution branch."
+    ],
+    "not_authorized": [
+      "Administrator or sudo action",
+      "Provisioning or account creation",
+      "launchd/XPC installation or service start",
+      "Permission or ACL change",
+      "Model installation or download",
+      "Provider requests or cloud egress",
+      "Product/core/Atlas edits"
+    ]
+  },
+  "required_terminal_status": "B05_PROVISIONING_PLAN_READY",
+  "next_action": "Separate explicit owner authorization is required before any privileged provisioning.",
+  "privileged_operations_executed": false,
+  "model_install_or_download_executed": false,
+  "recorded_at": "2026-10-04"
+}
