@@ -87,7 +87,12 @@
   "product_code_changed": false,
   "contract_deltas": [],
   "problems": [],
-  "push_status": "READY_FOR_AUTHORIZED_NON_FORCE_PUSH",
+  "push_status": "NON_FORCE_PUSH_CONFIRMED",
   "candidate_generation": null,
-  "dispatch_performed": false
+  "dispatch_performed": false,
+  "push_evidence": {
+    "branch": "codex/h3-a04-v102-one-path-authority-reconciliation-20261004",
+    "observed_remote_head": "7c83ca04938d8dd24aacc3be22e5e431cdffc0ca",
+    "remote_ref": "origin/codex/h3-a04-v102-one-path-authority-reconciliation-20261004"
+  }
 }
