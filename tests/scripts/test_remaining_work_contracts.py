@@ -145,6 +145,7 @@ def test_missing_v1_to_v2_edge_refuses_v3_edge(tmp_path: Path) -> None:
     fixture = make_linear_contract_history(tmp_path / "missing-edge")
     ledger = copy.deepcopy(fixture["ledger"])
     ledger["edges"] = ledger["edges"][1:]
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
 
     assert "ledger_edge_missing" in contracts.validate_transition_ledger(
         fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
@@ -155,6 +156,7 @@ def test_edge_predecessor_must_equal_previous_result(tmp_path: Path) -> None:
     fixture = make_linear_contract_history(tmp_path / "bad-predecessor")
     ledger = copy.deepcopy(fixture["ledger"])
     ledger["edges"][1]["predecessor_fingerprint"] = fixture["v1_blob"]
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
 
     assert "ledger_predecessor_mismatch" in contracts.validate_transition_ledger(
         fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
@@ -278,6 +280,7 @@ def test_edge_rejects_candidate_tree_or_source_blob_mismatch(tmp_path: Path) -> 
     fixture = make_linear_contract_history(tmp_path / "wrong-blob")
     ledger = copy.deepcopy(fixture["ledger"])
     ledger["edges"][1]["source_blob"] = "0" * 40
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
     assert "ledger_source_blob_mismatch" in contracts.validate_transition_ledger(
         fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
     )
@@ -293,11 +296,52 @@ def test_edge_rejects_candidate_tree_or_source_blob_mismatch(tmp_path: Path) -> 
     )
 
 
+@pytest.mark.parametrize("edge_ordinal", [1, 2], ids=["forged-v2", "forged-v3"])
+def test_rehashed_forged_result_still_must_match_immutable_candidate_blob(
+    tmp_path: Path, edge_ordinal: int
+) -> None:
+    fixture = make_linear_contract_history(tmp_path / f"forged-result-{edge_ordinal}")
+    ledger = copy.deepcopy(fixture["ledger"])
+    edge = ledger["edges"][edge_ordinal - 1]
+    forged = "0" * 40
+    edge["result_fingerprint"] = forged
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+    registry = copy.deepcopy(fixture["registry_by_id"])
+    registry["persistent_index_indexer"].update(
+        fingerprint=forged,
+        source=f'{edge["source_path"]}@{edge["candidate_commit"]}',
+    )
+
+    errors = contracts.validate_transition_ledger(
+        fixture["root"], ledger, registry, fixture["atlas_by_id"]
+    )
+    assert "ledger_source_blob_mismatch" in errors
+    assert "ledger_digest_mismatch" not in errors
+
+
+def test_wrong_producer_task_or_candidate_commit_is_rejected(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "wrong-producer-binding")
+    wrong_task = copy.deepcopy(fixture["ledger"])
+    wrong_task["edges"][1]["producer_task"] = "H3-OTHER"
+    wrong_task["digest"] = contracts.transition_ledger_digest(wrong_task)
+    assert "ledger_candidate_commit_invalid" in contracts.validate_transition_ledger(
+        fixture["root"], wrong_task, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+    wrong_commit = copy.deepcopy(fixture["ledger"])
+    wrong_commit["edges"][1]["candidate_commit"] = fixture["b01_commit"]
+    wrong_commit["digest"] = contracts.transition_ledger_digest(wrong_commit)
+    assert "ledger_candidate_commit_invalid" in contracts.validate_transition_ledger(
+        fixture["root"], wrong_commit, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+
 @pytest.mark.parametrize("unsafe_path", ["", "/absolute/path", "../indexer.py", "a/../indexer.py"])
 def test_edge_rejects_mutable_refs_and_unsafe_source_path(tmp_path: Path, unsafe_path: str) -> None:
     fixture = make_linear_contract_history(tmp_path / "unsafe-path")
     ledger = copy.deepcopy(fixture["ledger"])
     ledger["edges"][1]["source_path"] = unsafe_path
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
     assert "ledger_source_path_invalid" in contracts.validate_transition_ledger(
         fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
     )
@@ -307,6 +351,7 @@ def test_edge_rejects_mutable_candidate_ref(tmp_path: Path) -> None:
     fixture = make_linear_contract_history(tmp_path / "mutable-ref")
     ledger = copy.deepcopy(fixture["ledger"])
     ledger["edges"][1]["candidate_commit"] = "main"
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
     assert "ledger_candidate_commit_invalid" in contracts.validate_transition_ledger(
         fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
     )
@@ -319,10 +364,21 @@ def test_noninitial_edge_binds_exact_predecessor_producer_and_overlay(tmp_path: 
     ) == []
 
 
+def test_nonancestor_successor_is_rejected_even_when_its_blob_matches(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(
+        tmp_path / "nonancestor-successor", variant="unrelated_successor"
+    )
+    errors = contracts.validate_transition_ledger(
+        fixture["root"], fixture["ledger"], fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+    assert "ledger_candidate_ancestry_invalid" in errors
+
+
 def test_ancestor_without_exact_dependency_pin_is_rejected(tmp_path: Path) -> None:
     fixture = make_linear_contract_history(tmp_path / "dependency-missing")
     ledger = copy.deepcopy(fixture["ledger"])
     ledger["edges"][1]["dependency_evidence"] = None
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
 
     assert "ledger_dependency_evidence_missing" in contracts.validate_transition_ledger(
         fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
@@ -346,12 +402,14 @@ def test_wrong_dependency_commit_or_overlay_blob_is_rejected(tmp_path: Path) -> 
     fixture = make_linear_contract_history(tmp_path / "dependency-mismatch")
     wrong_head = copy.deepcopy(fixture["ledger"])
     wrong_head["edges"][1]["dependency_evidence"]["dependency_head"] = fixture["baseline_commit"]
+    wrong_head["digest"] = contracts.transition_ledger_digest(wrong_head)
     assert "ledger_dependency_head_mismatch" in contracts.validate_transition_ledger(
         fixture["root"], wrong_head, fixture["registry_by_id"], fixture["atlas_by_id"]
     )
 
     wrong_blob = copy.deepcopy(fixture["ledger"])
     wrong_blob["edges"][1]["dependency_evidence"]["blob"] = fixture["v1_blob"]
+    wrong_blob["digest"] = contracts.transition_ledger_digest(wrong_blob)
     assert "ledger_dependency_blob_mismatch" in contracts.validate_transition_ledger(
         fixture["root"], wrong_blob, fixture["registry_by_id"], fixture["atlas_by_id"]
     )
@@ -476,12 +534,14 @@ def test_duplicate_edge_or_producer_identity_is_rejected(tmp_path: Path) -> None
     fixture = make_linear_contract_history(tmp_path / "duplicates")
     duplicate_edge = copy.deepcopy(fixture["ledger"])
     duplicate_edge["edges"][1]["edge_id"] = duplicate_edge["edges"][0]["edge_id"]
+    duplicate_edge["digest"] = contracts.transition_ledger_digest(duplicate_edge)
     assert "ledger_edge_duplicate" in contracts.validate_transition_ledger(
         fixture["root"], duplicate_edge, fixture["registry_by_id"], fixture["atlas_by_id"]
     )
 
     duplicate_producer = copy.deepcopy(fixture["ledger"])
     duplicate_producer["edges"][1]["producer_task"] = duplicate_producer["edges"][0]["producer_task"]
+    duplicate_producer["digest"] = contracts.transition_ledger_digest(duplicate_producer)
     assert "ledger_producer_duplicate" in contracts.validate_transition_ledger(
         fixture["root"], duplicate_producer, fixture["registry_by_id"], fixture["atlas_by_id"]
     )

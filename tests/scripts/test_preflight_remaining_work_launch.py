@@ -809,6 +809,45 @@ def test_packet_preflight_rejects_missing_or_forged_transition_ledger(tmp_path):
             assert got["problems"] == ["contract_transition_ledger_missing"]
 
 
+def test_packet_preflight_rejects_coordinated_forged_tip_and_registry_rewrite(tmp_path):
+    m = load_mod()
+    repo, overlay, _, history = make_ledger_packet(tmp_path, task_id="H3-B02")
+    valid = m.packet_preflight(repo, "H3-B02", overlay)
+    assert valid["status"] == "PASS", valid
+    forged = "0" * 40
+    ledger_path = repo / ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+    ledger = json.loads(ledger_path.read_text())
+    tip = ledger["edges"][-1]
+    tip["result_fingerprint"] = forged
+    payload = {key: value for key, value in ledger.items() if key != "digest"}
+    ledger["digest"] = hashlib.sha256(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        .encode("utf-8")
+    ).hexdigest()
+    ledger_path.write_text(json.dumps(ledger))
+
+    registry_path = repo / ".orchestration/remaining-work/atlas/contract-registry.json"
+    registry = json.loads(registry_path.read_text())
+    entry = next(item for item in registry["entries"] if item["id"] == CONTRACT_ID)
+    entry["fingerprint"] = forged
+    entry["source"] = f'{tip["source_path"]}@{tip["candidate_commit_sha"]}'
+    registry_path.write_text(json.dumps(registry))
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas.setdefault("contract_registry", {})[CONTRACT_ID] = forged
+    atlas_path.write_text(json.dumps(atlas))
+
+    got = m.packet_preflight(repo, "H3-B02", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert any("contract_transition_ledger_invalid:ledger_source_blob_mismatch" in item
+               for item in got["problems"])
+    assert not any("ledger_digest_mismatch" in item for item in got["problems"])
+    actual_blob = git(history["root"], "rev-parse", f'{tip["candidate_commit_sha"]}:{tip["source_path"]}').stdout.strip()
+    assert actual_blob == history["v3_blob"]
+    assert actual_blob != forged
+
+
 def test_packet_preflight_rejects_parseable_malformed_ledger_without_raising(tmp_path):
     m = load_mod()
     repo, overlay, _, history = make_ledger_packet(tmp_path)

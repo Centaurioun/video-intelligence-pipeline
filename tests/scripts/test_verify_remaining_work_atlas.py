@@ -495,6 +495,76 @@ def test_authenticated_historical_b01_b02_inputs_pass_and_stale_consumer_fails(t
         }
 
 
+def test_coordinated_forged_ledger_and_registry_tip_refuses_atlas_verification(tmp_path):
+    root, ledger, registry, history_nodes = schema_shaped_repository_history(tmp_path)
+    contract_id = "persistent_index_indexer"
+    forged = "0" * 40
+    actual_tip = ledger["edges"][-1]["result_fingerprint"]
+    nodes = []
+    for task_id, generation in history_nodes.items():
+        prompt_ref, prompt_sha = core(root, task_id)
+        nodes.append(node(
+            task_id,
+            state="VERIFIED",
+            weight=45.0,
+            prompt_ref=prompt_ref,
+            prompt_sha=prompt_sha,
+            consumed=generation["consumed_contracts"],
+            candidate={
+                **generation["candidate_generation"],
+                "prompt_core_version": f"{task_id}-core-v1",
+                "overlay_version": f"{task_id}-overlay-v1",
+            },
+        ))
+    ordinary_ref, ordinary_sha = core(root, "H3-C03")
+    nodes.append(node(
+        "H3-C03", weight=10.0, prompt_ref=ordinary_ref,
+        prompt_sha=ordinary_sha,
+        consumed=[{"id": contract_id, "fingerprint": actual_tip}],
+    ))
+    atlas = {
+        "schema_version": "remaining-work-atlas.v1",
+        "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+        "baseline_total_weight": 100.0,
+        "contract_registry": {contract_id: actual_tip},
+        "resource_leases": {"LIGHTWEIGHT_CPU_TEST": 4},
+        "nodes": [node("H0", state="BUILDING", weight=100.0), *nodes],
+    }
+    registry_path = ".orchestration/remaining-work/atlas/contract-registry.json"
+    ledger_path = ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+    write_json(root, ATLAS_REL, atlas)
+    write_json(root, registry_path, {
+        "entries": [{"id": contract_id, **registry[contract_id]}]
+    })
+    write_json(root, ledger_path, ledger)
+    valid_result = run_verify(root)
+    assert valid_result.returncode == 0, valid_result.stderr + valid_result.stdout
+
+    ledger["edges"][-1]["result_fingerprint"] = forged
+    ledger["digest"] = contract_api.transition_ledger_digest(ledger)
+    registry[contract_id]["fingerprint"] = forged
+    atlas["contract_registry"][contract_id] = forged
+    ordinary = next(item for item in atlas["nodes"] if item["id"] == "H3-C03")
+    ordinary["consumed_contracts"] = [{"id": contract_id, "fingerprint": forged}]
+    write_json(root, ATLAS_REL, atlas)
+    write_json(root, registry_path, {"entries": [{"id": contract_id, **registry[contract_id]}]})
+    write_json(root, ledger_path, ledger)
+
+    result = run_verify(root)
+    assert result.returncode == 2
+    assert "contract transition ledger invalid" in result.stderr
+    assert "ledger_source_blob_mismatch" in result.stderr
+    assert "ledger_digest_mismatch" not in result.stderr
+    assert f"contract fingerprint mismatch for H3-C03: {contract_id}" not in result.stderr
+    # The referenced producer commit and its source blob remain the authenticated originals.
+    actual_source_blob = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", f'{ledger["edges"][-1]["candidate_commit_sha"]}:{ledger["edges"][-1]["source_path"]}'],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    assert actual_source_blob != forged
+    assert actual_source_blob == "8400a3fb52945a539995b041f72f1c1370f64d40"
+
+
 def test_persistent_contract_without_ledger_fails_closed(tmp_path):
     root = _clone_current_repository(tmp_path)
     (root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json").unlink(missing_ok=True)
