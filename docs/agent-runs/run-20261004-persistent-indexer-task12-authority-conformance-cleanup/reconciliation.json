@@ -1,0 +1,78 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-V1-TASK12-AUTHORITY-CONFORMANCE-CLEANUP",
+  "status": "AUTHORITY_CONFORMANCE_RESTORED",
+  "base_head": "8509acd7f684fcffb2c73049ec149885b3f0e8d4",
+  "base_tree": "4d224412ebe0ce0d73c9c0994949e99503efe720",
+  "task11_predecessor": "22a8c95c58d123ed5fbd25948b66770f16991893",
+  "prior_task12_commit": "8509acd7f684fcffb2c73049ec149885b3f0e8d4",
+  "prior_task12_commit_preserved_as_historical": true,
+  "unauthorized_delta_identified": {
+    "path": "scripts/preflight-remaining-work-launch.py",
+    "change": "Passed transition_ledger explicitly to produced_blob_mismatches although this call-site expansion was outside the narrow verifier repair authority.",
+    "reason_cleanup_is_safe": "produced_blob_mismatches accepts transition_ledger=None and loads the concrete repository ledger itself; packet_preflight validates an opted-in ledger before reaching this call."
+  },
+  "cleanup": {
+    "path": "scripts/preflight-remaining-work-launch.py",
+    "restored_call": "produced_blob_mismatches(root, node, registry_by_id)",
+    "historical_output_support_retained": true
+  },
+  "task12_state": {
+    "registry_current_persistent_index_indexer": "8400a3fb52945a539995b041f72f1c1370f64d40",
+    "h3_b01_produced_output_v2": "f5c936dc039890ad6411cde7218a82e0a2879dd7",
+    "h3_b02_produced_output_v3": "8400a3fb52945a539995b041f72f1c1370f64d40",
+    "h3_b01_b02_historical_consumption": "V1",
+    "h3_c03_state": "DIRTY_BY_CONTRACT_DELTA",
+    "state_bytes_unchanged": true,
+    "unchanged_files_sha256": {
+      ".orchestration/remaining-work/atlas/atlas.json": "83633d372052e2ff23028e7aa5e5bfbaf2430db3f95eab7a811ed36843bdeb73",
+      ".orchestration/remaining-work/atlas/contract-registry.json": "3d1e42e01743c10f30293993238d2431faa28e42f172b4946bc886fe3e143692",
+      ".orchestration/remaining-work/runs/contract-transition-ledger-v1/reconciliation.json": "853a8d427de5623b49562e350db90799a6c2657b0813f1ea2252aa29a960fa67"
+    },
+    "concrete_ledger_bytes_unchanged": true,
+    "concrete_ledger_sha256": "93c8742f25feb93df391ca2620f5168cb330334245d9179f4f061ce75dc8f463"
+  },
+  "tests": {
+    "baseline_at_exact_task12_head": "179 passed in 86.10s",
+    "post_cleanup": "179 passed in 85.62s",
+    "command": "PYTHONPATH=src:scripts:. .venv-task12-authority/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_preflight_remaining_work_launch.py",
+    "environment": {
+      "python": "3.11.9",
+      "pytest": "8.3.3",
+      "jsonschema": "4.26.0",
+      "package_manager": "uv",
+      "path": ".venv-task12-authority",
+      "network_use": "NOT_OBSERVED"
+    }
+  },
+  "atlas_verifier": {
+    "command": "PYTHONPATH=src:scripts:. .venv-task12-authority/bin/python scripts/verify-remaining-work-atlas.py",
+    "result": "PASS"
+  },
+  "preflight_regression": {
+    "b01_historical_v2_output": "PASS via exact ledger edge",
+    "b02_v3_tip": "PASS and tied to current V3 registry tip",
+    "stale_registry_tip": "FAIL closed with contract_transition_ledger_invalid:ledger_predecessor_mismatch",
+    "non_ledger_ordinary_preflight": "PASS",
+    "live_b01_b02_packet_cli": "BLOCKED as expected because both Atlas nodes are already VERIFIED (task_not_launchable:VERIFIED)"
+  },
+  "static_checks": {
+    "git_diff_check": "PASS",
+    "compileall": "PASS for changed and relevant contract/verifier scripts",
+    "high_confidence_secret_scan": "PASS: staged-index scanner found no tracked-file matches",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL with 2 failures unrelated to this cleanup",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ],
+      "secret_scan_subcheck": "PASS: high-confidence secret scan has no tracked-file matches"
+    }
+  },
+  "changed_paths": [
+    "scripts/preflight-remaining-work-launch.py",
+    "docs/agent-runs/run-20261004-persistent-indexer-task12-authority-conformance-cleanup/reconciliation.json"
+  ],
+  "problems": [],
+  "push_branch": "codex/persistent-indexer-task12-authority-conformance-cleanup-20261004"
+}

@@ -310,7 +310,7 @@ def packet_preflight(
                 problems=[f"contract_transition_ledger_invalid:{error}" for error in ledger_errors],
             )
         checks["contract_transition_ledger"] = "VALID"
-    if produced_blob_mismatches(root, node, registry_by_id, transition_ledger=transition_ledger):
+    if produced_blob_mismatches(root, node, registry_by_id):
         return _result(
             task_id,
             "FAIL",
