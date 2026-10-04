@@ -1,0 +1,69 @@
+{
+  "TASK": "H3-D04-VOLATILE-IDENTITY-REPAIR-EXACT-CANDIDATE-VERIFICATION",
+  "STATUS": "NEEDS_WORK",
+  "CANDIDATE_SHA": "e50f00ece3e2a0bd5611d952e16f96864fac5082",
+  "CANDIDATE_TREE": "b78f1b44785372c625e84fa1d52b5200399ed008",
+  "CANDIDATE_PARENT": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+  "CANDIDATE_HYGIENE": {
+    "result": "PASS",
+    "candidate_commit_metadata_matches": true,
+    "candidate_is_ancestor_of_evidence_head": true,
+    "candidate_changed_paths": [
+      "src/gate1/artifacts.py",
+      "tests/gate1/unit/test_artifacts_verifier.py"
+    ],
+    "compileall": "PASS: python -m compileall -q src tests/gate1/unit",
+    "git_diff_check": "PASS: candidate diff and evidence branch base",
+    "secret_scan": "PASS: high-confidence tracked-file patterns; no matches",
+    "workspace_verifier": "FAIL with known non-task failures: local branch is not main; reference-pack source/map integrity; prototype .env.local absent/not ignored; source-authorization classification flags four pre-existing Gate-1 contract files. Its high-confidence secret scan passed."
+  },
+  "OCCURRED_AT_NORMALIZATION": "PASS for identity projection: two independently generated closures differing only in root-level failure_ledger.json.occurred_at had identical complete identity maps. Their canonical bytes retained the distinct timestamps. Candidate D05 acceptance gap is recorded under CODE_REVIEW.",
+  "WALL_TIME_NORMALIZATION": "PASS for both authorized embedding wall_time_ms paths: complete identity maps were equal and serialized bytes remained unchanged. verify_artifact_set refused the measurement-bearing synthetic closure.",
+  "PATH_SPECIFICITY": "PASS: top-level occurred_at in comparison_contract.json and nested metadata.occurred_at in failure_ledger.json remained identity-relevant; no broad leaf-name stripping observed.",
+  "STORED_BYTES": "PASS: independent before/after byte snapshots across all ten artifacts were unchanged by identity calculation; distinct input observations remained serialized. Canonical writer/tests were unchanged by the candidate.",
+  "SCIENTIFIC_SENTINELS": "PASS: contract, source partition, candidate/input identity, ranking, judgment, failure event type, failure reason, affected_refs, provenance/reference identity, policy expiry, arbitrary timestamp fields, and nested timestamp fields changed identity. Existing verifier rejection for post-freeze scientific mutation also passed in the focused suite.",
+  "RESOURCE_FIELD_DISPOSITION": {
+    "result": "IDENTITY_RELEVANT",
+    "fields": [
+      "cpu_time_ms",
+      "peak_memory_bytes",
+      "bytes_read"
+    ],
+    "evidence": "Each mutation changed the embedding_results.jsonl identity digest. No normalization was applied.",
+    "open_problem": "D04-VOLATILE-RESOURCE-FIELD-OWNERSHIP remains NEEDS_CONTRACT_RECONCILIATION; carry forward without changing this disposition."
+  },
+  "TWO_RUN_RECONSTRUCTION": "PASS for normalization behavior: independently built valid closures with only occurred_at changed were both verifier-accepted and had equal full identity maps; independently built timestamp-only wall-time pairs also had equal full maps. The measured-timestamp acceptance itself conflicts with H3-D05 deterministic fixture requirements and blocks overall pass.",
+  "FOCUSED_TESTS": "PASS: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q -p no:cacheprovider tests/gate1/unit/test_artifacts_verifier.py — 39 passed.",
+  "REGRESSIONS": "PASS: test_contract_validator.py, test_canonical_json.py, test_schemas.py — 43 passed. Compileall and git diff --check passed. Secret scan had no matches.",
+  "CODE_REVIEW": {
+    "verdict": "NEEDS_WORK",
+    "finding": "tests/gate1/unit/test_artifacts_verifier.py:193-196 changes generated fixture occurred_at to real ISO timestamps and asserts verifier acceptance, while H3-D05 requires SYNTHETIC_FIXED. The verifier does not enforce that fixed value. Retain identity projection but enforce D05 synthetic timestamp determinism in a subsequent authorized repair.",
+    "memo": ".orchestration/remaining-work/runs/H3-D04/verification/volatile-identity-repair/independent-review.md",
+    "other_attacks": "No further findings for broad stripping, scientific/provenance/resource identity, byte mutation, path aliasing, nested-key false normalization, or candidate/evidence-head confusion."
+  },
+  "CONTRACT_DELTAS": "None to schemas or shared contracts identified. The candidate's verifier acceptance test conflicts with the consumed H3-D05 deterministic fixture requirement and needs repair before D05 adoption.",
+  "PROBLEMS": [
+    {
+      "id": "D04-D05-SYNTHETIC-OCCURRED-AT-DETERMINISM",
+      "status": "BLOCKS_VERIFIED_PASS",
+      "detail": "Verifier accepts the real timestamps used by the candidate's generated synthetic closure test; D05 requires SYNTHETIC_FIXED."
+    },
+    {
+      "id": "D04-VOLATILE-RESOURCE-FIELD-OWNERSHIP",
+      "status": "NEEDS_CONTRACT_RECONCILIATION",
+      "fields": [
+        "cpu_time_ms",
+        "peak_memory_bytes",
+        "bytes_read"
+      ]
+    },
+    {
+      "id": "PREEXISTING-WORKSPACE-VERIFIER-BASELINE",
+      "status": "OBSERVED_NON_TASK_FAILURES",
+      "detail": "Workspace verifier failures were limited to its main-branch condition, reference-pack integrity, missing prototype .env.local, and source-authorization classification outside the repair paths; its secret scan passed."
+    }
+  ],
+  "CONTROLLER_PROMOTION_ADMISSIBLE": false,
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "Bounded D04 repair to preserve scoped identity normalization while enforcing SYNTHETIC_FIXED for generated synthetic failure-ledger timestamps; then rerun exact-candidate verification. Do not re-adopt D04 into H3-D05 on this candidate."
+}
