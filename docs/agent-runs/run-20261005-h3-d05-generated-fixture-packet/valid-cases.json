@@ -1,0 +1,1307 @@
+{
+  "authority": {
+    "accepted_case_matrix_ref": "docs/agent-runs/run-20261004-h3-d05-gate1-harness-prebuild-audit/case-matrix.json",
+    "accepted_prebuild_audit_commit": "6f1ccc188e9bae07d7a7d0ee8cec4c15a577eef9",
+    "core_sha256": "4e9428b31f108edbcc2ebdbd9da276d8978f66266d9499cd7327405f82523bbd",
+    "core_version": "h3-d05-core-v1.0.1",
+    "d04_repair_dependency": false
+  },
+  "cases": [
+    {
+      "arms": [
+        {
+          "arm_id": "arm-control",
+          "candidates": [
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v01-base-a",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                1,
+                0
+              ]
+            },
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v01-base-b",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0,
+                1
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-control-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v01-base-q",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "arm_id": "arm-variant",
+          "candidates": [
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v01-var-a",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0,
+                1
+              ]
+            },
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v01-var-b",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                1,
+                0
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-variant-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v01-var-q",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        }
+      ],
+      "attempt_id": "attempt-d05-v01-fixed",
+      "candidate_ids": [
+        "candidate-a",
+        "candidate-b"
+      ],
+      "candidate_production_inputs": [
+        "query-d05-01",
+        "candidate-a",
+        "candidate-b",
+        "vectors-only"
+      ],
+      "case_id": "V01_ONE_AXIS_POSITIVE",
+      "changed_axis": "candidate_representation_protocol",
+      "comparison_id": "cmp-d05-v01-fixed",
+      "expected_report": {
+        "arm_values": {
+          "arm-control": 0.0,
+          "arm-variant": 1.0
+        },
+        "benchmark_status": "PASS",
+        "conclusion": "SYNTHETIC_DELTA_MEETS_CONFIGURED_THRESHOLD",
+        "coverage": {
+          "arm-control": {
+            "FAILED": 0,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 2
+          },
+          "arm-variant": {
+            "FAILED": 0,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 2
+          }
+        },
+        "failure_class": null,
+        "primary_metric_id": "macro_hit_at_1",
+        "primary_value": 1.0,
+        "validity": "VALID",
+        "winner": null
+      },
+      "identity_claims": {
+        "media": "NONE",
+        "model": "NONE",
+        "provider": "NONE"
+      },
+      "judgments": [
+        {
+          "candidate_id": "candidate-a",
+          "query_id": "query-d05-01",
+          "relevant": false
+        },
+        {
+          "candidate_id": "candidate-b",
+          "query_id": "query-d05-01",
+          "relevant": true
+        }
+      ],
+      "min_delta": 0.5,
+      "must_not_claim": [
+        "provider",
+        "model",
+        "media",
+        "winner",
+        "recommendation",
+        "gate_promotion"
+      ],
+      "observations": {
+        "backend": "NOT_OBSERVED",
+        "resource": "NOT_OBSERVED",
+        "runtime": "NOT_OBSERVED"
+      },
+      "occurred_at": "SYNTHETIC_FIXED",
+      "query_ids": [
+        "query-d05-01"
+      ],
+      "ranking_oracle": {
+        "arm-control": [
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v01-base-a",
+            "score": 1.0
+          },
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 2,
+            "representation_id": "rep-v01-base-b",
+            "score": 0.0
+          }
+        ],
+        "arm-variant": [
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v01-var-b",
+            "score": 1.0
+          },
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 2,
+            "representation_id": "rep-v01-var-a",
+            "score": 0.0
+          }
+        ]
+      },
+      "representation_ids": [
+        "rep-v01-base-q",
+        "rep-v01-base-a",
+        "rep-v01-base-b",
+        "rep-v01-var-q",
+        "rep-v01-var-a",
+        "rep-v01-var-b"
+      ],
+      "source_partitions": {
+        "development": [
+          "source-dev-v01"
+        ],
+        "evaluation": [
+          "source-eval-v01"
+        ]
+      },
+      "wall_time_ms": null
+    },
+    {
+      "arms": [
+        {
+          "arm_id": "arm-control",
+          "candidates": [
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v02-b-c",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0.8,
+                -0.6
+              ]
+            },
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v02-a-c",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0.8,
+                0.6
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-control-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v02-q-c",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "arm_id": "arm-variant",
+          "candidates": [
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v02-b-v",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0.8,
+                -0.6
+              ]
+            },
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v02-a-v",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0.8,
+                0.6
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-variant-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v02-q-v",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        }
+      ],
+      "attempt_id": "attempt-d05-v02-fixed",
+      "candidate_ids": [
+        "candidate-a",
+        "candidate-b"
+      ],
+      "candidate_production_inputs": [
+        "query-d05-01",
+        "candidate-a",
+        "candidate-b",
+        "vectors-only"
+      ],
+      "case_id": "V02_TIE_NO_FABRICATED_SUPERIORITY",
+      "changed_axis": "candidate_representation_protocol",
+      "comparison_id": "cmp-d05-v02-fixed",
+      "expected_report": {
+        "arm_values": {
+          "arm-control": 0.0,
+          "arm-variant": 0.0
+        },
+        "benchmark_status": "FAIL",
+        "conclusion": "SYNTHETIC_DELTA_BELOW_CONFIGURED_THRESHOLD",
+        "coverage": {
+          "arm-control": {
+            "FAILED": 0,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 2
+          },
+          "arm-variant": {
+            "FAILED": 0,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 2
+          }
+        },
+        "failure_class": "QUALITY",
+        "primary_metric_id": "macro_hit_at_1",
+        "primary_value": 0.0,
+        "validity": "VALID",
+        "winner": null
+      },
+      "identity_claims": {
+        "media": "NONE",
+        "model": "NONE",
+        "provider": "NONE"
+      },
+      "judgments": [
+        {
+          "candidate_id": "candidate-a",
+          "query_id": "query-d05-01",
+          "relevant": false
+        },
+        {
+          "candidate_id": "candidate-b",
+          "query_id": "query-d05-01",
+          "relevant": true
+        }
+      ],
+      "min_delta": 0.5,
+      "must_not_claim": [
+        "provider",
+        "model",
+        "media",
+        "winner",
+        "recommendation",
+        "gate_promotion"
+      ],
+      "observations": {
+        "backend": "NOT_OBSERVED",
+        "resource": "NOT_OBSERVED",
+        "runtime": "NOT_OBSERVED"
+      },
+      "occurred_at": "SYNTHETIC_FIXED",
+      "query_ids": [
+        "query-d05-01"
+      ],
+      "ranking_oracle": {
+        "arm-control": [
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v02-a-c",
+            "score": 0.8
+          },
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 2,
+            "representation_id": "rep-v02-b-c",
+            "score": 0.8
+          }
+        ],
+        "arm-variant": [
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v02-a-v",
+            "score": 0.8
+          },
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 2,
+            "representation_id": "rep-v02-b-v",
+            "score": 0.8
+          }
+        ]
+      },
+      "representation_ids": [
+        "rep-v02-q-c",
+        "rep-v02-a-c",
+        "rep-v02-b-c",
+        "rep-v02-q-v",
+        "rep-v02-a-v",
+        "rep-v02-b-v"
+      ],
+      "source_partitions": {
+        "development": [
+          "source-dev-v02"
+        ],
+        "evaluation": [
+          "source-eval-v02"
+        ]
+      },
+      "tie_order": "candidate-a before candidate-b by UTF-8 byte order",
+      "wall_time_ms": null
+    },
+    {
+      "arms": [
+        {
+          "arm_id": "arm-control",
+          "candidates": [
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v03-a-c",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                1,
+                0
+              ]
+            },
+            {
+              "candidate_id": "candidate-b",
+              "failure_reason": null,
+              "representation_id": "rep-v03-b-c",
+              "space_id": "space-d05-2d-v1",
+              "vector": null
+            }
+          ],
+          "changed_axis_value": "protocol-control-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v03-q-c",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "arm_id": "arm-variant",
+          "candidates": [
+            {
+              "candidate_id": "candidate-a",
+              "failure_reason": "SYNTHETIC_VECTOR_OMISSION",
+              "representation_id": "rep-v03-a-v",
+              "space_id": "space-d05-2d-v1",
+              "vector": null
+            },
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v03-b-v",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                1,
+                0
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-variant-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v03-q-v",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        }
+      ],
+      "attempt_id": "attempt-d05-v03-fixed",
+      "candidate_ids": [
+        "candidate-a",
+        "candidate-b"
+      ],
+      "candidate_production_inputs": [
+        "query-d05-01",
+        "candidate-a",
+        "candidate-b",
+        "vectors-only"
+      ],
+      "case_id": "V03_PARTIAL_COVERAGE",
+      "changed_axis": "candidate_representation_protocol",
+      "comparison_id": "cmp-d05-v03-fixed",
+      "expected_report": {
+        "arm_values": {
+          "arm-control": 1.0,
+          "arm-variant": 0.0
+        },
+        "benchmark_status": "FAIL",
+        "conclusion": "SYNTHETIC_DELTA_BELOW_CONFIGURED_THRESHOLD",
+        "coverage": {
+          "arm-control": {
+            "FAILED": 0,
+            "OMITTED": 1,
+            "QUARANTINED": 0,
+            "SELECTED": 1
+          },
+          "arm-variant": {
+            "FAILED": 1,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 1
+          }
+        },
+        "failure_class": "QUALITY",
+        "primary_metric_id": "macro_hit_at_1",
+        "primary_value": -1.0,
+        "validity": "VALID",
+        "winner": null
+      },
+      "identity_claims": {
+        "media": "NONE",
+        "model": "NONE",
+        "provider": "NONE"
+      },
+      "incomplete_coverage_is_permitted": true,
+      "judgments": [
+        {
+          "candidate_id": "candidate-a",
+          "query_id": "query-d05-01",
+          "relevant": true
+        },
+        {
+          "candidate_id": "candidate-b",
+          "query_id": "query-d05-01",
+          "relevant": false
+        }
+      ],
+      "min_delta": 0.5,
+      "must_not_claim": [
+        "provider",
+        "model",
+        "media",
+        "winner",
+        "recommendation",
+        "gate_promotion"
+      ],
+      "observations": {
+        "backend": "NOT_OBSERVED",
+        "resource": "NOT_OBSERVED",
+        "runtime": "NOT_OBSERVED"
+      },
+      "occurred_at": "SYNTHETIC_FIXED",
+      "query_denominator": 1,
+      "query_ids": [
+        "query-d05-01"
+      ],
+      "ranking_oracle": {
+        "arm-control": [
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v03-a-c",
+            "score": 1.0
+          },
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "OMITTED",
+            "rank": null,
+            "representation_id": "rep-v03-b-c",
+            "score": null
+          }
+        ],
+        "arm-variant": [
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v03-b-v",
+            "score": 1.0
+          },
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "FAILED",
+            "rank": null,
+            "representation_id": "rep-v03-a-v",
+            "score": null
+          }
+        ]
+      },
+      "representation_ids": [
+        "rep-v03-q-c",
+        "rep-v03-a-c",
+        "rep-v03-b-c",
+        "rep-v03-q-v",
+        "rep-v03-a-v",
+        "rep-v03-b-v"
+      ],
+      "source_partitions": {
+        "development": [
+          "source-dev-v03"
+        ],
+        "evaluation": [
+          "source-eval-v03"
+        ]
+      },
+      "wall_time_ms": null
+    },
+    {
+      "arms": [
+        {
+          "arm_id": "arm-control",
+          "candidates": [
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v04-a-c",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                1,
+                0
+              ]
+            },
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v04-b-c",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0,
+                1
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-control-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v04-q-c",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "arm_id": "arm-variant",
+          "candidates": [
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v04-a-v",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0,
+                1
+              ]
+            },
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v04-b-v",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                1,
+                0
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-variant-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v04-q-v",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        }
+      ],
+      "attempt_id": "attempt-d05-v04-fixed",
+      "candidate_ids": [
+        "candidate-a",
+        "candidate-b"
+      ],
+      "candidate_production_inputs": [
+        "query-d05-01",
+        "candidate-a",
+        "candidate-b",
+        "vectors-only"
+      ],
+      "case_id": "V04_VALID_QUALITY_FAILURE",
+      "changed_axis": "candidate_representation_protocol",
+      "comparison_id": "cmp-d05-v04-fixed",
+      "expected_report": {
+        "arm_values": {
+          "arm-control": 1.0,
+          "arm-variant": 0.0
+        },
+        "benchmark_status": "FAIL",
+        "conclusion": "SYNTHETIC_DELTA_BELOW_CONFIGURED_THRESHOLD",
+        "coverage": {
+          "arm-control": {
+            "FAILED": 0,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 2
+          },
+          "arm-variant": {
+            "FAILED": 0,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 2
+          }
+        },
+        "failure_class": "QUALITY",
+        "primary_metric_id": "macro_hit_at_1",
+        "primary_value": -1.0,
+        "validity": "VALID",
+        "winner": null
+      },
+      "identity_claims": {
+        "media": "NONE",
+        "model": "NONE",
+        "provider": "NONE"
+      },
+      "judgments": [
+        {
+          "candidate_id": "candidate-a",
+          "query_id": "query-d05-01",
+          "relevant": true
+        },
+        {
+          "candidate_id": "candidate-b",
+          "query_id": "query-d05-01",
+          "relevant": false
+        }
+      ],
+      "min_delta": 0.5,
+      "must_not_claim": [
+        "provider",
+        "model",
+        "media",
+        "winner",
+        "recommendation",
+        "gate_promotion"
+      ],
+      "observations": {
+        "backend": "NOT_OBSERVED",
+        "resource": "NOT_OBSERVED",
+        "runtime": "NOT_OBSERVED"
+      },
+      "occurred_at": "SYNTHETIC_FIXED",
+      "query_ids": [
+        "query-d05-01"
+      ],
+      "ranking_oracle": {
+        "arm-control": [
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v04-a-c",
+            "score": 1.0
+          },
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 2,
+            "representation_id": "rep-v04-b-c",
+            "score": 0.0
+          }
+        ],
+        "arm-variant": [
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v04-b-v",
+            "score": 1.0
+          },
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 2,
+            "representation_id": "rep-v04-a-v",
+            "score": 0.0
+          }
+        ]
+      },
+      "representation_ids": [
+        "rep-v04-q-c",
+        "rep-v04-a-c",
+        "rep-v04-b-c",
+        "rep-v04-q-v",
+        "rep-v04-a-v",
+        "rep-v04-b-v"
+      ],
+      "source_partitions": {
+        "development": [
+          "source-dev-v04"
+        ],
+        "evaluation": [
+          "source-eval-v04"
+        ]
+      },
+      "wall_time_ms": null
+    },
+    {
+      "arms": [
+        {
+          "arm_id": "arm-control",
+          "candidates": [
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v05-a-c",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                1,
+                0
+              ]
+            },
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v05-b-c",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0,
+                1
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-control-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v05-q-c",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "arm_id": "arm-variant",
+          "candidates": [
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v05-a-v",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0,
+                1
+              ]
+            },
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v05-b-v",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                1,
+                0
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-variant-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v05-q-v",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        }
+      ],
+      "attempt_id": "attempt-d05-v05-fixed",
+      "candidate_ids": [
+        "candidate-a",
+        "candidate-b"
+      ],
+      "candidate_production_inputs": [
+        "query-d05-01",
+        "candidate-a",
+        "candidate-b",
+        "vectors-only"
+      ],
+      "case_id": "V05_VALID_RESOURCE_FAILURE",
+      "changed_axis": "candidate_representation_protocol",
+      "comparison_id": "cmp-d05-v05-fixed",
+      "expected_report": {
+        "arm_values": {
+          "arm-control": 1.0,
+          "arm-variant": 0.0
+        },
+        "benchmark_status": "FAIL",
+        "conclusion": "SYNTHETIC_VALID_NEGATIVE_EVIDENCE",
+        "coverage": {
+          "arm-control": {
+            "FAILED": 0,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 2
+          },
+          "arm-variant": {
+            "FAILED": 0,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 2
+          }
+        },
+        "failure_class": "RESOURCE_OPERABILITY",
+        "primary_metric_id": "macro_hit_at_1",
+        "primary_value": -1.0,
+        "validity": "VALID",
+        "winner": null
+      },
+      "failure_events": [
+        {
+          "attempt_id": "attempt-d05-v05-fixed",
+          "event_id": "failure-d05-v05-fixed",
+          "event_type": "RESOURCE_OPERABILITY",
+          "measurement": null,
+          "measurement_status": "NOT_OBSERVED",
+          "occurred_at": "SYNTHETIC_FIXED",
+          "record_refs": [
+            "rep-v05-b-v"
+          ]
+        }
+      ],
+      "identity_claims": {
+        "media": "NONE",
+        "model": "NONE",
+        "provider": "NONE"
+      },
+      "judgments": [
+        {
+          "candidate_id": "candidate-a",
+          "query_id": "query-d05-01",
+          "relevant": true
+        },
+        {
+          "candidate_id": "candidate-b",
+          "query_id": "query-d05-01",
+          "relevant": false
+        }
+      ],
+      "min_delta": 0.5,
+      "must_not_claim": [
+        "provider",
+        "model",
+        "media",
+        "winner",
+        "recommendation",
+        "gate_promotion"
+      ],
+      "observations": {
+        "backend": "NOT_OBSERVED",
+        "resource": "NOT_OBSERVED",
+        "runtime": "NOT_OBSERVED"
+      },
+      "occurred_at": "SYNTHETIC_FIXED",
+      "query_ids": [
+        "query-d05-01"
+      ],
+      "ranking_oracle": {
+        "arm-control": [
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v05-a-c",
+            "score": 1.0
+          },
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 2,
+            "representation_id": "rep-v05-b-c",
+            "score": 0.0
+          }
+        ],
+        "arm-variant": [
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v05-b-v",
+            "score": 1.0
+          },
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 2,
+            "representation_id": "rep-v05-a-v",
+            "score": 0.0
+          }
+        ]
+      },
+      "representation_ids": [
+        "rep-v05-q-c",
+        "rep-v05-a-c",
+        "rep-v05-b-c",
+        "rep-v05-q-v",
+        "rep-v05-a-v",
+        "rep-v05-b-v"
+      ],
+      "source_partitions": {
+        "development": [
+          "source-dev-v05"
+        ],
+        "evaluation": [
+          "source-eval-v05"
+        ]
+      },
+      "wall_time_ms": null
+    },
+    {
+      "arms": [
+        {
+          "arm_id": "arm-control",
+          "candidates": [
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v06-a-c",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                1,
+                0
+              ]
+            },
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v06-b-c",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0,
+                1
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-control-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v06-q-c",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "arm_id": "arm-variant",
+          "candidates": [
+            {
+              "candidate_id": "candidate-a",
+              "representation_id": "rep-v06-a-v",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                0,
+                1
+              ]
+            },
+            {
+              "candidate_id": "candidate-b",
+              "representation_id": "rep-v06-b-v",
+              "space_id": "space-d05-2d-v1",
+              "vector": [
+                1,
+                0
+              ]
+            }
+          ],
+          "changed_axis_value": "protocol-variant-v1",
+          "pinned_controls": {
+            "candidate_producer_protocol": "generated-protocol-v1",
+            "metric": "macro_hit_at_1",
+            "modality": "TEXT",
+            "space_id": "space-d05-2d-v1"
+          },
+          "query": {
+            "query_id": "query-d05-01",
+            "representation_id": "rep-v06-q-v",
+            "space_id": "space-d05-2d-v1",
+            "vector": [
+              1,
+              0
+            ]
+          }
+        }
+      ],
+      "attempt_id": "attempt-d05-v06-fixed",
+      "candidate_ids": [
+        "candidate-a",
+        "candidate-b"
+      ],
+      "candidate_production_inputs": [
+        "query-d05-01",
+        "candidate-a",
+        "candidate-b",
+        "vectors-only"
+      ],
+      "case_id": "V06_DETERMINISTIC_REBUILD_PAIR",
+      "changed_axis": "candidate_representation_protocol",
+      "comparison_id": "cmp-d05-v06-fixed",
+      "expected_report": {
+        "arm_values": {
+          "arm-control": 0.0,
+          "arm-variant": 1.0
+        },
+        "benchmark_status": "PASS",
+        "conclusion": "SYNTHETIC_DELTA_MEETS_CONFIGURED_THRESHOLD",
+        "coverage": {
+          "arm-control": {
+            "FAILED": 0,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 2
+          },
+          "arm-variant": {
+            "FAILED": 0,
+            "OMITTED": 0,
+            "QUARANTINED": 0,
+            "SELECTED": 2
+          }
+        },
+        "failure_class": null,
+        "primary_metric_id": "macro_hit_at_1",
+        "primary_value": 1.0,
+        "validity": "VALID",
+        "winner": null
+      },
+      "identity_claims": {
+        "media": "NONE",
+        "model": "NONE",
+        "provider": "NONE"
+      },
+      "judgments": [
+        {
+          "candidate_id": "candidate-a",
+          "query_id": "query-d05-01",
+          "relevant": false
+        },
+        {
+          "candidate_id": "candidate-b",
+          "query_id": "query-d05-01",
+          "relevant": true
+        }
+      ],
+      "min_delta": 0.5,
+      "must_not_claim": [
+        "provider",
+        "model",
+        "media",
+        "winner",
+        "recommendation",
+        "gate_promotion"
+      ],
+      "observations": {
+        "backend": "NOT_OBSERVED",
+        "resource": "NOT_OBSERVED",
+        "runtime": "NOT_OBSERVED"
+      },
+      "occurred_at": "SYNTHETIC_FIXED",
+      "query_ids": [
+        "query-d05-01"
+      ],
+      "ranking_oracle": {
+        "arm-control": [
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v06-a-c",
+            "score": 1.0
+          },
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 2,
+            "representation_id": "rep-v06-b-c",
+            "score": 0.0
+          }
+        ],
+        "arm-variant": [
+          {
+            "candidate_id": "candidate-b",
+            "coverage_status": "SELECTED",
+            "rank": 1,
+            "representation_id": "rep-v06-b-v",
+            "score": 1.0
+          },
+          {
+            "candidate_id": "candidate-a",
+            "coverage_status": "SELECTED",
+            "rank": 2,
+            "representation_id": "rep-v06-a-v",
+            "score": 0.0
+          }
+        ]
+      },
+      "rebuild_pair": {
+        "copy_ids": [
+          "build-copy-1",
+          "build-copy-2"
+        ],
+        "expected_identity_equalities": [
+          "comparison_id",
+          "attempt_id",
+          "protocol_digest",
+          "rankings",
+          "judgments",
+          "report",
+          "coverage",
+          "failure_class"
+        ],
+        "independently_verify_each": true,
+        "logical_attempt_id_shared": true,
+        "output_roots": [
+          "generated-root-1",
+          "generated-root-2"
+        ],
+        "raw_artifact_sha256_expected_equal": true
+      },
+      "representation_ids": [
+        "rep-v06-q-c",
+        "rep-v06-a-c",
+        "rep-v06-b-c",
+        "rep-v06-q-v",
+        "rep-v06-a-v",
+        "rep-v06-b-v"
+      ],
+      "source_partitions": {
+        "development": [
+          "source-dev-v06"
+        ],
+        "evaluation": [
+          "source-eval-v06"
+        ]
+      },
+      "wall_time_ms": null
+    }
+  ],
+  "schema_version": "h3-d05-generated-valid-cases.v1",
+  "scope": {
+    "backend_runtime_resource_observations": "NOT_OBSERVED",
+    "execution_performed": false,
+    "generated_only": true,
+    "judgments_released_after_rankings": true
+  }
+}
