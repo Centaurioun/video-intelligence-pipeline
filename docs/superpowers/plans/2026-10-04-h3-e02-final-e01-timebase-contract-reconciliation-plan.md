@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Use the repository's `dispatching-parallel-agents` workflow for independent read-only shards and TDD for behavior changes. Each milestone A–F below requires separate authorization. Do not treat this plan as execution permission.
 
-**Goal:** Reconcile H3-E02's ReviewBundle contract to final E01 byte-backed timebase authority and complete E02 through exact verification and E03 handoff.
+**Goal:** Define a separately authorized sequence that reconciles H3-E02's ReviewBundle contract to final E01 byte-backed timebase authority and reaches exact E02 verification plus E03 handoff.
 
 **Architecture:** Keep generic rational shape validation broad and add a refinement-specific canonical representation rule. Validate the stored denominator against the exact byte-measured E01 refinement at the producer seam, retain historical v1 readback without granting it new binding authority, and version newly written bundles. Reconcile the frozen-core contract and controller overlay before product changes.
 
@@ -75,20 +75,22 @@
 **Files:**
 - Modify: `src/vip_fvs/review_bundle.py`
 - Modify: `src/vip_fvs/real_source_service.py`
+- Modify: `src/vip_fvs/human_decision.py` to require current exact E01 validation before accepting historical v1 evidence for a new decision
 - Modify: `schemas/vip_fvs/review_bundle.json`
 - Test: `tests/vip_fvs/unit/test_review_bundle.py`
 - Test: `tests/vip_fvs/integration/test_review_bundle_persistence.py`
 - Test: producer/refinement adapter tests that exercise `prepare_real_source`
 - Test: `tests/vip_fvs/unit/test_human_decision.py` and `tests/vip_fvs/unit/test_real_plan.py` where authority-boundary behavior changes
 
-**Interfaces:** `ReviewBundle.create(payload, *, run_id, bundle_id, created_at)` stays closed and sealed. `_timebase(value, name)` continues validating exact integer numerator/denominator keys and positive values. Add one internal refinement-context validator for canonical stored representation; the producer seam consumes the exact full E01 refinement record and verifies its evidence digest, binding eligibility, `num == 1`, and `den ==` byte-measured `media_timescale` before copying that exact pair into source/refinement payloads. No code path normalizes a rational.
+**Interfaces:** `ReviewBundle.create(payload, *, run_id, bundle_id, created_at)` creates a v2 record only. `_timebase(value, name)` continues validating exact integer numerator/denominator keys and positive values. The v2 refinement-context validator requires numerator 1 in both source/refinement contexts and exact timebase equality; v1 `from_record()` uses the unchanged v1 validator and digest rules. `to_record()` preserves record version. `save_review_bundle()` writes v2 objects only. At preparation, call `gate3.refinement.is_binding_eligible(authoritative_record)` with its named-byte or resolved measurement-artifact authority; require the evidence digest and source scope to match, then confirm the record's `time_base.den` equals its `media_timescale` binding evidence. Probe agreement and an adapter boolean alone do not establish byte-measured denominator authority. No code path normalizes a rational.
 
 - [ ] Add failing tests for new E01-bound bundle rejection when numerator is 2, and for source/refinement timebase mismatch.
 - [ ] Add a passing control test proving generic `_timebase()` still accepts a positive integer rational such as `2/50` in its own shape-only context.
-- [ ] Add a failing producer-seam test where a self-consistent `1/50` record disagrees with measured media timescale 25; require named refusal before bundle publication.
+- [ ] Add a failing producer-seam test where an adapter returns `binding_eligible=True` for a self-consistent `1/50` record but exact named-byte E01 revalidation measures media timescale 25; require named refusal before bundle publication.
 - [ ] Add a positive producer test for `{num: 1, den: 25}` whose den matches measured media timescale; assert byte-identical values in both bundle contexts and evidence artifact.
 - [ ] Add dependency-digest tests showing each stored timebase change changes the dependency digest; add tests proving no rational normalization occurs.
-- [ ] Introduce versioned v2 schema identity for newly created canonical records and preserve v1 envelope readback as historical-only. Add tests that an old sealed v1 `2/50` record still parses for read/display but cannot enter new human-decision or E03 plan authority when current E01 binding rejects it.
+- [ ] Introduce a distinct v2 schema `$id` and envelope version for newly created canonical records. Add per-version tests: v1 `from_record()` keeps the unchanged v1 structural and digest checks; v2 `from_record()` enforces contextual canonical timebases; `to_record()` preserves each version; `save_review_bundle()` refuses v1 republishing and writes v2 only.
+- [ ] Add tests that an old sealed v1 `2/50` record still parses for read/display but cannot enter new human-decision or E03 plan authority when current E01 binding rejects it. A canonical v1 bundle that passes current E01 revalidation retains existing compatibility.
 - [ ] Run each focused test RED before implementation, implement the smallest change, then rerun to GREEN. Do not record chronological RED if environment/import setup failed before behavior executed.
 - [ ] Run review-bundle persistence tests and schema/runtime parity checks; verify valid canonical create/save/load preserves exact record and dependency digests.
 
@@ -96,7 +98,7 @@
 
 **Requires:** separate authorization for full E02 BUILD after C is green.
 
-**Files:** E02 core exclusive write domain only: `src/vip_fvs/review_bundle.py`, `src/vip_fvs/real_source_service.py`, `src/vip_fvs/human_decision.py`, `src/gate3/editorial.py`, the named E02 tests, and `.orchestration/remaining-work/runs/H3-E02/`. Do not modify E03 or Atlas in BUILD.
+**Files:** E02 core exclusive write domain only: `src/vip_fvs/review_bundle.py`, `src/vip_fvs/real_source_service.py`, `src/vip_fvs/human_decision.py`, `src/gate3/editorial.py`, `schemas/vip_fvs/review_bundle.json`, the named E02 tests, and `.orchestration/remaining-work/runs/H3-E02/`. Do not modify E03 or Atlas in BUILD.
 
 - [ ] Dispatch independently READY E02 H4 tasks concurrently with exclusive writers, exact base SHA, model `gpt-6-luna` / medium, read/write scopes, and lane IDs. Keep the root as sole integrator.
 - [ ] Preserve existing H3-E02 behaviors from v1.0.0: sealed bundle dependency digest, human-only real decisions, ACCEPT/REJECT/MODIFY distinctions, deterministic append-only resume lineage, and exact plan-revision binding.
@@ -129,7 +131,8 @@
 - Create: E02 adoption and E03 reconciliation/overlay evidence under their run paths
 
 - [ ] Adopt the verified E02 candidate and exact produced `vip_fvs_review_bundle` fingerprint in controller state; close `H3-E02-BOOTSTRAP-001` only after the fresh overlay and full reconciliation invariants pass.
-- [ ] Reconcile E03 from the old ReviewBundle fingerprint to the E02 successor and preserve its hard E02 dependency. Add explicit v1 historical readback and new-v2/current-E01 binding acceptance tests to the E03 successor plan before E03 is READY.
+- [ ] Reconcile E03 from the old ReviewBundle fingerprint to the E02 successor and preserve its hard E02 dependency. Test that sealed v1 ReviewBundles/plans remain readable, existing single-selection `build_real_edit_plan` behavior remains compatible for canonical v1 bundles that pass current E01 validation, v2 bundles work on the same path, and noncanonical v1 records remain historical/read-only when E01 binding rejects them.
+- [ ] If any pre-existing sealed-v1 readback behavior must be broken, stop E03 adoption and request a separate, explicitly versioned migration authorization; do not fold that break into ordinary reconciliation.
 - [ ] Keep E03 dirty until its own exact contract/core/overlay reconciliation completes; do not dispatch E03 from E02 adoption alone.
 - [ ] Run controller/Atlas consistency, contract fingerprint, E03 overlay readiness, and full E02 verification checks; record E02 adoption and E03 disposition separately.
 
