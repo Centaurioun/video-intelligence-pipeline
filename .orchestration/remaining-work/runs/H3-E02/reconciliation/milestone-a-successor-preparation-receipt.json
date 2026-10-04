@@ -92,7 +92,7 @@
     ".orchestration/remaining-work/runs/H3-E02/reconciliation/milestone-a-independent-review-6de4254.json",
     ".orchestration/remaining-work/runs/H3-E02/reconciliation/milestone-a-successor-preparation-receipt.json"
   ],
-  "PUSH_STATUS": "AWAITING_FINAL_NON_FORCE_PUSH; result will be reported in terminal handoff.",
+  "PUSH_STATUS": "NON_FORCE_PUSH_SUCCEEDED; post-receipt final HEAD/origin equality is verified and reported in the terminal handoff.",
   "NEXT_ACTION": "Milestone B controller/Atlas reconciliation only after separate authorization",
   "VALIDATION_ENVIRONMENT": {
     "python": "bundled Codex Python 3.12",
@@ -125,5 +125,6 @@
   "FINAL_HEAD_SCOPE": "Exact corrected Frozen Core candidate reviewed on the authorized base. Review-evidence integration and this receipt finalization follow without changing the Frozen Core candidate.",
   "E02_CONTROLLER_STATE": "DIRTY_BY_CONTRACT_DELTA",
   "H3-E02-BOOTSTRAP-001": "OPEN",
-  "FOCUSED_TESTS": "NOT_RUN; contract/core preparation only; no product behavior changed."
+  "FOCUSED_TESTS": "NOT_RUN; contract/core preparation only; no product behavior changed.",
+  "PUSHED_HEAD_BEFORE_RECEIPT_STATUS_UPDATE": "052b2f72d8397891a60207282a5e06aa7108cb1b"
 }
