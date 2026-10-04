@@ -829,7 +829,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
       "prompt_core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-controller-wave008-tooling-a04-v101.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-controller-wave008-tooling-a04-v101-canonical-main-001.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
