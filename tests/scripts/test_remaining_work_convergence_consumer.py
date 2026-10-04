@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -47,6 +48,14 @@ def requested_binding(document):
     }
 
 
+def thaw(value):
+    if isinstance(value, Mapping):
+        return {key: thaw(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [thaw(item) for item in value]
+    return value
+
+
 def call_validator(matrix_fixture, monkeypatch, requested=None):
     from scripts import remaining_work_convergence_consumer as consumer
 
@@ -87,8 +96,19 @@ def test_valid_exact_six_root_binding_returns_only_verified_consumption_data(mat
         for candidate in matrix_fixture["document"]["candidates"]
     )
     assert validated.allowed_mechanical_actions == ()
-    assert validated.integration_order_constraints == tuple(matrix_fixture["document"]["integration_order"]["constraints"])
+    assert thaw(validated.integration_order_constraints) == matrix_fixture["document"]["integration_order"]["constraints"]
     assert not hasattr(validated, "apply")
+
+    with pytest.raises(AttributeError):
+        validated.matrix_digest = "changed"
+    with pytest.raises(TypeError):
+        validated.root_task_ids[0] = "changed"
+    with pytest.raises(AttributeError):
+        validated.candidates[0].candidate_sha = "changed"
+    with pytest.raises(TypeError):
+        validated.integration_order_constraints[0]["constraint_id"] = "changed"
+    with pytest.raises(TypeError):
+        validated.integration_order_constraints[0]["evidence_refs"][0]["sha256"] = "changed"
 
 
 def test_verified_mechanical_action_is_exposed_as_immutable_licensed_data(matrix_fixture, monkeypatch):
@@ -182,6 +202,7 @@ def test_changed_candidate_git_object_fails_even_when_tree_is_equivalent(matrix_
 
 
 def test_missing_matrix_fails_before_mutation(matrix_fixture, monkeypatch):
+    matrix_fixture["path"].unlink(missing_ok=True)
     assert not matrix_fixture["path"].exists()
     assert_rejected_without_mutation(matrix_fixture, monkeypatch)
 
@@ -234,5 +255,10 @@ def test_changed_or_invalid_matrix_binding_fails_before_mutation(matrix_fixture,
         document["candidates"][0]["tree_sha"] = "e" * 40
     else:
         document["candidates"][0]["candidate_sha"] = "f" * 40
-    write_matrix(matrix_fixture, document)
+    if broken == "digest":
+        from scripts.remaining_work_convergence_canonical import canonical_json_bytes
+
+        matrix_fixture["path"].write_bytes(canonical_json_bytes(document))
+    else:
+        write_matrix(matrix_fixture, document)
     assert_rejected_without_mutation(matrix_fixture, monkeypatch, requested=requested_binding(document))
