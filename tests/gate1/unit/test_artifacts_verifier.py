@@ -184,6 +184,141 @@ def test_current_synthetic_candidate_passes_independent_verifier():
     verify_artifact_set(_valid_synthetic_candidate(), mode="SYNTHETIC")
 
 
+def test_failure_ledger_occurred_at_is_excluded_from_artifact_identity(tmp_path):
+    from gate1.artifacts import derived_run_id, identity_digest_map
+    from gate1.verify import verify_artifact_set
+
+    first = _valid_synthetic_candidate()
+    second = _valid_synthetic_candidate()
+    first["failure_ledger.json"]["occurred_at"] = "2026-10-04T00:00:00Z"
+    second["failure_ledger.json"]["occurred_at"] = "2026-10-04T00:00:01Z"
+
+    verify_artifact_set(first, mode="SYNTHETIC")
+    verify_artifact_set(second, mode="SYNTHETIC")
+    assert first["run_manifest.json"]["frozen_protocol_digest"] == second["run_manifest.json"]["frozen_protocol_digest"]
+    assert derived_run_id(first["run_manifest.json"]["frozen_protocol_digest"]) == derived_run_id(
+        second["run_manifest.json"]["frozen_protocol_digest"]
+    )
+
+    first_root, second_root = tmp_path / "first", tmp_path / "second"
+    write_artifact_root(first_root, first)
+    write_artifact_root(second_root, second)
+    first_identity = identity_digest_map(first_root)
+    second_identity = identity_digest_map(second_root)
+    assert first_identity["failure_ledger.json"] == second_identity["failure_ledger.json"]
+
+    # Identity normalization is a read-only projection; canonical bytes retain
+    # the original observation for audit and replay.
+    stored = (first_root / "failure_ledger.json").read_bytes()
+    assert b'"occurred_at":"2026-10-04T00:00:00Z"' in stored
+    assert (first_root / "failure_ledger.json").read_bytes() == stored
+
+
+@pytest.mark.parametrize("field_path", ["wall_time_ms", "resource_observations.wall_time_ms"])
+def test_wall_time_variation_does_not_change_artifact_identity(tmp_path, field_path):
+    from gate1.artifacts import identity_digest_map
+    from gate1.verify import VerificationError, verify_artifact_set
+
+    first = _valid_synthetic_candidate()
+    second = _valid_synthetic_candidate()
+    first_envelope = first["embedding_results.jsonl"][0]["envelope"]
+    second_envelope = second["embedding_results.jsonl"][0]["envelope"]
+    if field_path == "wall_time_ms":
+        first_envelope["wall_time_ms"] = 0.0
+        second_envelope["wall_time_ms"] = 1.0
+    else:
+        first_envelope["resource_observations"]["wall_time_ms"] = 0.0
+        second_envelope["resource_observations"]["wall_time_ms"] = 1.0
+
+    # Measurement-bearing synthetic closures remain invalid under D05; the
+    # identity helper alone must still treat these observation changes as volatile.
+    with pytest.raises(VerificationError, match="runtime/resource observations"):
+        verify_artifact_set(first, mode="SYNTHETIC")
+    roots = [tmp_path / "first", tmp_path / "second"]
+    for root, candidate in zip(roots, (first, second)):
+        write_artifact_root(root, candidate)
+    stored = [(root / "embedding_results.jsonl").read_bytes() for root in roots]
+    assert identity_digest_map(roots[0]) == identity_digest_map(roots[1])
+    assert [(root / "embedding_results.jsonl").read_bytes() for root in roots] == stored
+
+
+@pytest.mark.parametrize(
+    ("field", "artifact"),
+    [
+        ("contract", "comparison_contract.json"),
+        ("source_partition", "run_manifest.json"),
+        ("ranking", "ranked_candidates.jsonl"),
+        ("judgment", "judgments.jsonl"),
+        ("failure_event_type", "failure_ledger.json"),
+        ("failure_reason", "failure_ledger.json"),
+        ("affected_refs", "failure_ledger.json"),
+        ("provenance_reference", "embedding_results.jsonl"),
+        ("resource_observation", "embedding_results.jsonl"),
+    ],
+)
+def test_scientific_result_and_provenance_mutations_remain_identity_relevant(
+    tmp_path, field, artifact
+):
+    from gate1.artifacts import identity_digest_map
+
+    original = _valid_synthetic_candidate()
+    mutated = _valid_synthetic_candidate()
+    if field == "contract":
+        mutated[artifact]["question"] += " changed"
+    elif field == "source_partition":
+        mutated[artifact]["source_partitions"]["development"][0] += "-changed"
+    elif field == "ranking":
+        mutated[artifact][0]["score"] = 0.5
+    elif field == "judgment":
+        mutated[artifact][0]["relevant"] = False
+    elif field == "failure_event_type":
+        mutated[artifact]["event_type"] = "CHANGED_EVENT"
+    elif field == "failure_reason":
+        mutated[artifact]["reason"] = "CHANGED_REASON"
+    elif field == "affected_refs":
+        mutated[artifact]["affected_refs"] = ["evidence-ref"]
+    elif field == "provenance_reference":
+        mutated[artifact][0]["envelope"]["input_refs"] = ["changed-reference"]
+    elif field == "resource_observation":
+        mutated[artifact][0]["envelope"]["resource_observations"]["cpu_time_ms"] = 7
+
+    roots = [tmp_path / "original", tmp_path / "mutated"]
+    for root, candidate in zip(roots, (original, mutated)):
+        write_artifact_root(root, candidate)
+    original_identity, mutated_identity = map(identity_digest_map, roots)
+    assert original_identity[artifact] != mutated_identity[artifact]
+
+
+def test_removing_a_required_artifact_still_refuses(tmp_path):
+    write_artifact_root(tmp_path, _valid_synthetic_candidate())
+    (tmp_path / "failure_ledger.json").unlink()
+    with pytest.raises(ArtifactError, match="exactly|closure|missing"):
+        load_artifact_root(tmp_path)
+
+
+def test_post_freeze_scientific_mutation_still_fails_verification():
+    from gate1.verify import VerificationError, verify_artifact_set
+
+    candidate = _valid_synthetic_candidate()
+    candidate["run_manifest.json"]["source_partitions"]["development"][0] += "-changed"
+    with pytest.raises(VerificationError, match="frozen_protocol_digest"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_policy_expiry_timestamp_remains_identity_relevant(tmp_path):
+    from gate1.artifacts import identity_digest_map
+
+    first = _valid_synthetic_candidate()
+    second = _valid_synthetic_candidate()
+    first["policy_decisions.jsonl"][0]["expires_at"] = "2026-10-05T00:00:00Z"
+    second["policy_decisions.jsonl"][0]["expires_at"] = "2026-10-06T00:00:00Z"
+    roots = [tmp_path / "first", tmp_path / "second"]
+    for root, candidate in zip(roots, (first, second)):
+        write_artifact_root(root, candidate)
+    first_identity, second_identity = map(identity_digest_map, roots)
+    assert first_identity["policy_decisions.jsonl"] != second_identity["policy_decisions.jsonl"]
+
+
 def test_synthetic_report_recomputes_query_macro_metric_from_judgments():
     from gate1.verify import _independent_report
 

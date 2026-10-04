@@ -448,10 +448,15 @@ def _validate_artifact_registry() -> None:
 # Deterministic identity and rebuildability
 # --------------------------------------------------------------------------- #
 
-#: Fields recording volatile runtime/resource observations. They are excluded
-#: from identity digests: a wall-clock or resource measurement is an observation,
-#: never a scientific identity input.
-VOLATILE_FIELDS = frozenset({"wall_time_ms"})
+#: Artifact-relative paths containing volatile execution observations. These
+#: paths affect identity comparison only; canonical artifact bytes are retained.
+VOLATILE_IDENTITY_PATHS = frozenset(
+    {
+        ("embedding_results.jsonl", ("envelope", "wall_time_ms")),
+        ("embedding_results.jsonl", ("envelope", "resource_observations", "wall_time_ms")),
+        ("failure_ledger.json", ("occurred_at",)),
+    }
+)
 
 EXACT_REBUILD_AVAILABLE = "EXACT_REBUILD_AVAILABLE"
 EXACT_REBUILD_UNAVAILABLE = "EXACT_REBUILD_UNAVAILABLE"
@@ -469,12 +474,15 @@ TOMBSTONE_FIELDS = (
 TOMBSTONE_AVAILABILITY = "REMOVED_BY_RETENTION"
 
 
-def _without_volatile(value: Any) -> Any:
+def _without_volatile(value: Any, artifact_name: str, path: tuple[str, ...] = ()) -> Any:
     if isinstance(value, Mapping):
-        return {key: _without_volatile(item) for key, item in value.items()
-                if key not in VOLATILE_FIELDS}
+        return {
+            key: _without_volatile(item, artifact_name, (*path, str(key)))
+            for key, item in value.items()
+            if (artifact_name, (*path, str(key))) not in VOLATILE_IDENTITY_PATHS
+        }
     if isinstance(value, (list, tuple)):
-        return [_without_volatile(item) for item in value]
+        return [_without_volatile(item, artifact_name, path) for item in value]
     return value
 
 
@@ -491,7 +499,7 @@ def identity_digest_map(root: Path) -> dict[str, str]:
             payload: Any = [json.loads(line) for line in raw.splitlines() if line.strip()]
         else:
             payload = json.loads(raw)
-        digests[name] = sha256_digest(_without_volatile(payload))
+        digests[name] = sha256_digest(_without_volatile(payload, name))
     return digests
 
 
