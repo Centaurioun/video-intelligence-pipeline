@@ -100,5 +100,12 @@
       "next_action": "Resolve the locator association transaction boundary under a separately bounded repair, then verify that exact candidate."
     }
   ],
-  "push_status": "PENDING_NON_FORCE_PUSH_AFTER_FINAL_FETCH"
+  "push_status": "NON_FORCE_PUSHED_AND_FETCH_VERIFIED",
+  "execution_branch_sync": {
+    "local_head_before_receipt": "2153f87d24a7c02ef6fdcdeaabf463b11347d944",
+    "origin_head_before_receipt": "2153f87d24a7c02ef6fdcdeaabf463b11347d944",
+    "canonical_main_local": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "canonical_main_origin": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "note": "A receipt-only commit will advance the execution branch; final fetch verification follows that commit."
+  }
 }
