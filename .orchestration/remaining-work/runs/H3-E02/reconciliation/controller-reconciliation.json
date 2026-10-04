@@ -1,0 +1,86 @@
+{
+  "schema_version": "h3-e02-controller-reconciliation.v1",
+  "task_id": "H3-E02",
+  "milestone": "B",
+  "status": "PREFLIGHT_PENDING",
+  "base_controller_sha": "86db9937312135cdc9c6eed760814d60368077c5",
+  "base_controller_tree": "8b922b36d949717fe1294330cac8a5c4886ec181",
+  "base_controller_ref": "origin/integration/h3-c02-scoped-locator-contract-activation-m2-5-20261004",
+  "base_terminal_stable_at_start": true,
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "milestone_a_head": "2f022f094661412b9b30f8fe6f396940249ccc96",
+  "successor_core": {
+    "version": "h3-e02-core-v1.0.1",
+    "path": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+    "sha256": "014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585",
+    "metadata_path": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
+    "metadata_sha256": "fe4f55bdafe4edfa37aa5506a52aab93410c9eb683ae48ff048f8fe6087c8787",
+    "copied_byte_identically": true
+  },
+  "historical_core_v1_0_0_preserved": true,
+  "e01_dependency": {
+    "head": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14",
+    "materialization": "DEFERRED_TO_FUTURE_BUILD_WORKTREE"
+  },
+  "gate3_refinement": {
+    "fingerprint": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+    "registry_preserved": true,
+    "delta_id": "H3-E01-CD-NUMERATOR-BOUND-001"
+  },
+  "vip_fvs_review_bundle": {
+    "current_fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+    "future_fingerprint": null,
+    "registry_changed": false,
+    "successor_production": "PENDING_FUTURE_PRODUCT_CANDIDATE"
+  },
+  "contract_registry_changed": false,
+  "e02_state": "DIRTY_BY_CONTRACT_DELTA",
+  "e02_candidate_generation": null,
+  "bootstrap_problem": {
+    "id": "H3-E02-BOOTSTRAP-001",
+    "status": "OPEN",
+    "closure_evidence_ref": null
+  },
+  "e03_state": "DIRTY_BY_CONTRACT_DELTA",
+  "e03_modified": false,
+  "c02_activation_preservation": {
+    "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "c02_c03_dirty": true,
+    "c04_c05_planned": true,
+    "persistent_index_indexer_v3": "8400a3fb52945a539995b041f72f1c1370f64d40",
+    "historical_verified_nodes_preserved": true,
+    "e01_e04_e05_scoped_locator_boundary_untouched": true
+  },
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
+  "overlay_validation": "STRUCTURE_CHECK_PENDING_TRACKED_LAUNCH_PREFLIGHT",
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "checks": {
+    "required_tests": {
+      "test_verify_remaining_work_atlas": "63 passed, 1 failed: pre-existing C03 v1.0.1 expectation conflicts with accepted v1.0.2 activation state",
+      "test_remaining_work_contracts": "59 passed",
+      "test_preflight_remaining_work_launch": "58 passed"
+    },
+    "atlas_verifier": "PASS",
+    "launch_preflight": "PENDING",
+    "git_diff_check": "PASS"
+  },
+  "changed_paths_expected": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/controller-state.json",
+    ".orchestration/remaining-work/prompts/index.json",
+    ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
+    ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+    ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
+    ".orchestration/remaining-work/runs/H3-E02/reconciliation/controller-reconciliation.json"
+  ]
+}

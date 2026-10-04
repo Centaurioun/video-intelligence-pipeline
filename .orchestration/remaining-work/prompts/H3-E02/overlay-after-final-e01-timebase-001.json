@@ -1,0 +1,71 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-E02",
+  "version": "h3-e02-overlay-after-final-e01-timebase-v1.0.0-20261004",
+  "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "branch": "execution/h3-e02-after-final-e01-timebase-20261004",
+  "worktree": null,
+  "dependency_heads": {
+    "H3-E01": "fe8bb575866522939d93a535ff1dab132bd25c4f"
+  },
+  "dependency_candidate_trees": {
+    "H3-E01": "63688e31fb063509ad23c64551dee519e2997b14"
+  },
+  "dependency_materialization": "DEFERRED_TO_FUTURE_BUILD_WORKTREE",
+  "candidate_sha": null,
+  "candidate_tree": null,
+  "reconciled_at_head": "86db9937312135cdc9c6eed760814d60368077c5",
+  "prompt_core": {
+    "version": "h3-e02-core-v1.0.1",
+    "sha256": "014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585",
+    "metadata_sha256": "fe4f55bdafe4edfa37aa5506a52aab93410c9eb683ae48ff048f8fe6087c8787"
+  },
+  "open_problem_ids": [
+    "H3-E02-BOOTSTRAP-001"
+  ],
+  "contract_fingerprints": {
+    "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+    "gate3_functional_candidate": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab",
+    "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+    "vip_fvs_review_bundle": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+    "vip_fvs_human_decision": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+    "gate3_refinement": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044"
+  },
+  "current_consumed_contract_fingerprints": {
+    "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+    "gate3_functional_candidate": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab",
+    "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+    "vip_fvs_review_bundle": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+    "vip_fvs_human_decision": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+    "gate3_refinement": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044"
+  },
+  "contract_deltas": [],
+  "reconciled_contract_deltas": [
+    {
+      "delta_id": "H3-E01-CD-NUMERATOR-BOUND-001",
+      "contract_id": "gate3_refinement",
+      "from_fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "to_fingerprint": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+      "dependency_head": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "status": "RECONCILED"
+    },
+    {
+      "contract_id": "vip_fvs_review_bundle",
+      "current_consumed_fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "future_successor_fingerprint": null,
+      "status": "PENDING_FUTURE_PRODUCT_CANDIDATE",
+      "registry_transition": "NOT_AUTHORIZED_IN_MILESTONE_B"
+    }
+  ],
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA"
+}
