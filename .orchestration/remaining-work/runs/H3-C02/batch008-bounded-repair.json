@@ -3,7 +3,7 @@
   "task": "H3-C02-BATCH008-VERIFICATION-FINDINGS-BOUNDED-REPAIR",
   "run_id": "H3-C02-BATCH008-20261004",
   "lane_id": "ROOT-REPAIR-001",
-  "status": "REVIEW_FINDING_REPAIRED_PENDING_FINAL_REVIEW",
+  "status": "FINAL_REVIEW_PENDING",
   "base_candidate": "33cfc22825970c1839e118a6f5769b593587245c",
   "base_tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed",
   "branch": "repair/h3-c02-batch008-findings-20261004",
@@ -23,8 +23,8 @@
       "problem_id": "H3-C02-P008-TOCTOU",
       "status": "REPAIRED_PENDING_REVIEW",
       "red": "A deterministic engine-boundary mutation persisted/was reported after the wrapper precheck; assertion that refusal precedes index-root creation failed at baseline.",
-      "repair": "Carry the manifest digest with the single-source path input; index from a private snapshot whose copied bytes are hashed against the manifest before generation creation. Keep the original locator separate for source_locations, and recheck the snapshot at the per-source persistence boundary.",
-      "persistence_oracle": "Mutation after wrapper precheck is refused before generation creation if it precedes snapshot capture. A second adversarial test mutates the original locator after snapshot capture but before generation creation and proves the embedder and committed source digest use only the authorized snapshot bytes; no changed digest is committed."
+      "repair": "Carry the manifest digest with the single-source input; hash a private copy and refuse before generation creation when it differs. All engine media reads use that verified snapshot. Before any source-object or location persistence, revalidate that the original locator still hashes to the manifest digest.",
+      "persistence_oracle": "The wrapper-boundary mutation test proves refusal before generation creation. A second test mutates the original locator after snapshot capture and before generation creation; sampling/embedding uses only authorized bytes and the indexer refuses before source_objects, source_locations, samples, or committed rows are written."
     },
     "authorization_order": {
       "problem_id": "H3-C02-P008-AUTH-ORDER",
@@ -52,16 +52,16 @@
     },
     "focused_green": {
       "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py experiments/persistent_local_index/tests/test_indexer.py",
-      "result": "26 passed"
+      "result": "27 passed"
     },
     "snapshot_race_red_green": {
-      "red": "Before snapshot binding, mutating the original locator during generation creation caused the real engine to refuse instead of indexing the manifest-authorized bytes; assertion expecting authorized snapshot ingestion failed.",
-      "green_command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py -k 'mutation_after_wrapper_precheck or verified_snapshot or explicit_authorizer_before_source_read_or_index'",
-      "green_result": "3 passed"
+      "red": "After the authorized snapshot implementation but before original-locator revalidation, a test mutation after snapshot capture resulted in INDEXED and persisted rows; the stricter refusal/no-row oracle failed as expected.",
+      "green_command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py::test_indexer_refuses_locator_change_after_snapshot_without_persisting_source_rows",
+      "green_result": "1 passed; embedding saw only authorized snapshot bytes; source_objects, source_locations, samples, and committed_rows remained empty."
     },
     "multi_source_regression": {
       "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/integration/test_local_semantic_synthetic.py tests/vip_fvs/integration/test_multi_source_indexing.py",
-      "result": "32 passed"
+      "result": "33 passed"
     },
     "diff_check": "PASS"
   },
@@ -81,10 +81,10 @@
     "status": "TERMINAL_INACTIVE"
   },
   "review": {
-    "status": "FIRST_REVIEW_FINDING_REPAIRED",
+    "status": "REPAIRED_PENDING_FINAL_INDEPENDENT_REVIEW",
     "first_reviewer_lane": "LUNA-C02-BATCH008-REVIEW-001",
     "first_finding": "Reopening the mutable source path after its digest precheck left a gap before generation creation and sampling.",
-    "repair": "Index from the private digest-verified source snapshot; final independent review pending."
+    "repair": "Added pre-mutation validation of the original manifest-bound locator after private snapshot processing; the stricter no-row race regression now passes. Final independent review pending."
   },
   "problems": [],
   "push_status": "NOT_PUSHED"

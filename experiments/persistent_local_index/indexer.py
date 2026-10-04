@@ -180,6 +180,18 @@ def _copy_source_snapshot(source: Path, destination: Path) -> str:
     return digest.hexdigest()
 
 
+def _verify_manifest_source_location(location: Path, expected_sha256: str) -> None:
+    """Fail before persistence if a manifest-bound locator no longer matches."""
+    try:
+        before = _source_stat_fingerprint(location)
+        observed = sha256_file(location)
+        after = _source_stat_fingerprint(location)
+    except OSError as exc:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING") from exc
+    if before != after or observed != expected_sha256:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
@@ -215,14 +227,14 @@ def index_one_source(
             (source_sha256,),
         ).fetchone()
         if existing is not None and existing["state"] == "COMPLETE":
-            if expected_source_sha256 is not None and (
-                _source_stat_fingerprint(video) != initial_fingerprint
-                or sha256_file(video) != expected_source_sha256
-            ):
-                return SourceIndexResult(
-                    display_path, source_sha256, "FAILED", None, None,
-                    "SOURCE_CHANGED_DURING_INDEXING",
-                )
+            if expected_source_sha256 is not None:
+                try:
+                    _verify_manifest_source_location(location_path, expected_source_sha256)
+                except ValueError:
+                    return SourceIndexResult(
+                        display_path, source_sha256, "FAILED", None, None,
+                        "SOURCE_CHANGED_DURING_INDEXING",
+                    )
             disposition = "REUSED_DUPLICATE" if _is_new_location(conn, location_path, source_sha256) else "SKIPPED_UNCHANGED"
             with conn:
                 if expected_source_sha256 is not None:
@@ -273,6 +285,8 @@ def index_one_source(
                 or sha256_file(video) != source_sha256
             ):
                 raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+            if expected_source_sha256 is not None:
+                _verify_manifest_source_location(location_path, expected_source_sha256)
             reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
             _mark_in_progress(conn, video, source_sha256, stream)
             row_start, row_end = append_source_segment(

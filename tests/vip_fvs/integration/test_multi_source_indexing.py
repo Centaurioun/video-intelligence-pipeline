@@ -190,7 +190,7 @@ def test_mutation_after_wrapper_precheck_refuses_before_index_persistence(tmp_pa
     assert not index_root.exists(), "digest refusal must precede generation/index persistence"
 
 
-def test_indexer_persists_only_verified_snapshot_if_locator_changes_after_snapshot(
+def test_indexer_refuses_locator_change_after_snapshot_without_persisting_source_rows(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ):
     import numpy as np
@@ -263,7 +263,7 @@ def test_indexer_persists_only_verified_snapshot_if_locator_changes_after_snapsh
         authorize_source=lambda _entry: True,
     )
 
-    assert result.results[0].disposition == "INDEXED"
+    assert result.results[0].disposition == "FAILED"
     assert result.results[0].source_sha256 == entry.source_sha256
     assert embedded_payloads == [authorized_bytes]
     changed_digest = hashlib.sha256(changed_bytes).hexdigest()
@@ -277,15 +277,11 @@ def test_indexer_persists_only_verified_snapshot_if_locator_changes_after_snapsh
     finally:
         conn.close()
 
-    assert [(row["source_sha256"], row["state"]) for row in objects] == [
-        (entry.source_sha256, "COMPLETE")
-    ]
-    assert [(row["path"], row["source_sha256"]) for row in locations] == [
-        (str(source), entry.source_sha256)
-    ]
-    assert [row["source_sha256"] for row in samples] == [entry.source_sha256]
+    assert objects == []
+    assert locations == []
+    assert samples == []
     assert changed_digest not in {row["source_sha256"] for row in objects + samples}
-    assert committed_rows == 1
+    assert committed_rows == 0
 
 
 def test_source_digest_change_refuses_that_entry_without_touching_unrelated_complete_entries(tmp_path: Path):
