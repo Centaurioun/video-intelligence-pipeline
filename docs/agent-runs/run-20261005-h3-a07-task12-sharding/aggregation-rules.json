@@ -1,0 +1,179 @@
+{
+  "schema_version": "h3-a07-task12-aggregation-rules.v1",
+  "task_id": "H3-A07-TASK12-VERIFICATION-SHARD-PLAN",
+  "parent_task_id": "H3-A07",
+  "terminal_status_target": "BUILD_GREEN",
+  "candidate_identity": [
+    "candidate_generation",
+    "candidate_head_sha",
+    "candidate_tree_sha",
+    "product_test_manifest_sha256",
+    "consumed_contract_fingerprints"
+  ],
+  "dispatch_barrier": {
+    "required_before_A_to_D": [
+      "Task11 status GREEN",
+      "all product/test edits committed",
+      "candidate generation/head/tree/product-test manifest captured",
+      "candidate worktree and index clean; candidate product/test paths are read-only",
+      "consumed contract fingerprints match frozen core",
+      "commands/environment and separate evidence root recorded"
+    ],
+    "on_barrier_failure": "BLOCKED; dispatch no shard"
+  },
+  "schedule": {
+    "parallel_set": [
+      "SHARD-A",
+      "SHARD-B",
+      "SHARD-C",
+      "SHARD-D"
+    ],
+    "parallel_precondition": "all four read the same immutable candidate identity; each writes only its unique evidence path",
+    "broad_regression": {
+      "shard": "SHARD-D",
+      "max_accepted_invocations_per_candidate_generation": 1,
+      "must_run_after_candidate_barrier": true,
+      "may_not_be_replaced_by": [
+        "combined shard A/B test coverage",
+        "historical baseline counts",
+        "partial or resumed output from a different candidate"
+      ]
+    },
+    "aggregation_barrier": "wait until A, B, C, and D have terminal immutable receipts; do not emit final BUILD_GREEN early",
+    "post_parallel_order": [
+      "validate all A-D receipts and detect candidate mutation/race",
+      "run SHARD-E deterministic hygiene and handoff-binding checks",
+      "emit final aggregate receipt"
+    ],
+    "review_policy": "no reviewer-after-every-shard loop; after BUILD_GREEN, queue the single asynchronous H3 feature-level review on VERIFY as required by the frozen core"
+  },
+  "acceptance_predicate": {
+    "all_shards_required": [
+      "SHARD-A",
+      "SHARD-B",
+      "SHARD-C",
+      "SHARD-D",
+      "SHARD-E"
+    ],
+    "each_status_must_equal": "PASS",
+    "all_candidate_identity_fields_equal": true,
+    "candidate_rehash_matches_barrier": true,
+    "candidate_product_test_paths_unchanged_since_every_A-D_run": true,
+    "all_consumed_contract_fingerprints_current": true,
+    "exactly_one_accepted_D_receipt_for_generation": true,
+    "all_evidence_refs_exist_and_hash_match": true,
+    "handoff_binds_candidate_and_aggregate_receipt": true,
+    "no_open_blocking_problem_or_prohibited_scope_finding": true,
+    "reviewer_loop_per_shard": false
+  },
+  "invalidation_rules": [
+    {
+      "trigger": "any product/test path content, membership, mode, or Git blob changes after candidate barrier",
+      "effect": "mark every A-D receipt for the generation INVALIDATED; prevent E PASS and BUILD_GREEN; create a new candidate_generation"
+    },
+    {
+      "trigger": "candidate HEAD/tree substitution or checkout drift during A-D",
+      "effect": "invalidate every receipt for the generation and restart after a new barrier"
+    },
+    {
+      "trigger": "consumed contract fingerprint change",
+      "effect": "DIRTY_BY_CONTRACT_DELTA; retain prior receipts as historical and reconcile authority before a new generation"
+    },
+    {
+      "trigger": "documentation/evidence-only commit after candidate SHA",
+      "effect": "candidate remains bound to original candidate SHA only if candidate product/test manifest is byte-identical and candidate-to-evidence-head diff over candidate product/test paths is empty; record both SHAs"
+    },
+    {
+      "trigger": "malformed, missing, duplicate, stale, changed, or hash-mismatched receipt/evidence ref",
+      "effect": "aggregate BLOCKED or FAIL; no green; preserve all versions and issue evidence"
+    }
+  ],
+  "failure_routing": {
+    "test_assertion_failure": {
+      "status": "FAIL",
+      "route": "preserve logs and failed receipt; systematic-debugging; bounded REPAIR; if product/test changes, new candidate and invalidate all prior shards; rerun A-D including one D for the new generation"
+    },
+    "path_diff_static_or_prohibited_scope_failure": {
+      "status": "FAIL or BLOCKED",
+      "route": "preserve offending path/check/evidence; repair within authority and new generation, or park/escalate if authorization/scope is unclear"
+    },
+    "environment_or_collection_failure": {
+      "status": "INFRA_BLOCKED",
+      "route": "preserve exact command/runtime/environment/error; not behavioral RED; follow frozen core no-install/no-download constraint; environment recovery must not mutate candidate"
+    },
+    "candidate_or_receipt_binding_failure": {
+      "status": "BLOCKED",
+      "route": "do not aggregate green; preserve mismatch; fix receipt/evidence mechanics and rerun deterministic E if candidate unchanged; restart A-D when candidate bytes/contracts changed"
+    },
+    "contract_delta": {
+      "status": "DIRTY_BY_CONTRACT_DELTA",
+      "route": "freeze acceptance, retain historic receipts, reconcile the consumed contract, then launch against a new authorized generation"
+    },
+    "repair_exhaustion": {
+      "threshold": 3,
+      "scope": "failed generations for one load-bearing root-cause family",
+      "route": "preserve Problem evidence and park affected descendants; do not attempt an unsupported fourth repair"
+    }
+  },
+  "aggregate_receipt_schema": {
+    "schema_version": "h3-a07-task12-aggregate-receipt.v1",
+    "required_fields": [
+      "task_id",
+      "status",
+      "candidate_generation",
+      "candidate_head_sha",
+      "candidate_tree_sha",
+      "product_test_manifest_sha256",
+      "consumed_contract_fingerprints",
+      "shard_receipts",
+      "shard_statuses",
+      "broad_regression_invocation_count",
+      "candidate_rehash_result",
+      "candidate_cleanliness_result",
+      "changed_paths_result",
+      "prohibited_scope_result",
+      "evidence_binding_result",
+      "handoff_ref",
+      "open_problem_ids",
+      "contract_deltas",
+      "started_at_utc",
+      "completed_at_utc",
+      "aggregator_identity",
+      "aggregate_receipt_sha256"
+    ],
+    "status_enum": [
+      "BUILD_GREEN",
+      "FAIL",
+      "BLOCKED",
+      "INFRA_BLOCKED",
+      "DIRTY_BY_CONTRACT_DELTA"
+    ],
+    "shard_receipts": "object keyed exactly SHARD-A through SHARD-E; each value has receipt path, receipt SHA-256, and status",
+    "broad_regression_invocation_count": "must equal 1 for BUILD_GREEN",
+    "aggregate_receipt_sha256_rule": "SHA-256 over canonical UTF-8 JSON with aggregate_receipt_sha256 omitted"
+  },
+  "final_handoff": {
+    "existing_frozen_core_fields_preserved": [
+      "TASK",
+      "STATUS",
+      "BASE_SHA",
+      "HEAD_SHA",
+      "CHANGED_PATHS",
+      "FOCUSED_TESTS",
+      "CANDIDATE_GENERATION",
+      "CONTRACT_DELTAS",
+      "PROBLEMS",
+      "DURABLE_HANDOFF",
+      "UNLOCKS",
+      "PUSH_STATUS"
+    ],
+    "additional_binding_fields": [
+      "CANDIDATE_TREE_SHA",
+      "PRODUCT_TEST_MANIFEST_SHA256",
+      "AGGREGATE_RECEIPT_REF",
+      "AGGREGATE_RECEIPT_SHA256",
+      "SHARD_RECEIPTS"
+    ],
+    "push_or_integration_authority": "unchanged from frozen core; this plan does not authorize canonical integration or Gate promotion"
+  }
+}

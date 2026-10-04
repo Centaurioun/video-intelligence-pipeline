@@ -1,0 +1,235 @@
+{
+  "schema_version": "h3-a07-task12-shard-contracts.v1",
+  "status": "A07_TASK12_SHARD_PLAN_READY",
+  "task_id": "H3-A07-TASK12-VERIFICATION-SHARD-PLAN",
+  "parent_task_id": "H3-A07",
+  "authority": {
+    "prompt_core_version": "h3-a07-core-v1.0.0",
+    "prompt_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  },
+  "candidate_contract": {
+    "candidate_generation": "required unique immutable generation identifier",
+    "candidate_head_sha": "required full Git commit SHA captured before A-D",
+    "candidate_tree_sha": "required Git tree SHA for candidate_head_sha",
+    "product_test_manifest": "sorted array of every candidate product/test path with git_blob_sha1 and sha256_bytes",
+    "product_test_manifest_sha256": "SHA-256 of canonical JSON encoding of product_test_manifest",
+    "consumed_contract_fingerprints": "exact frozen-core fingerprints, revalidated at dispatch and aggregation",
+    "candidate_checkout_clean": true,
+    "mutation_policy": "read-only for all A-D; any product/test manifest delta invalidates all generation receipts",
+    "evidence_root": ".orchestration/remaining-work/runs/H3-A07/task12-verification/",
+    "candidate_product_test_paths": [
+      "src/gate0/feasibility/",
+      "tests/gate0/unit/",
+      "scripts/verify-gate0.py"
+    ],
+    "candidate_h3_write_domain": [
+      "src/gate0/feasibility/",
+      "tests/gate0/unit/",
+      "scripts/verify-gate0.py",
+      ".orchestration/remaining-work/runs/H3-A07/"
+    ]
+  },
+  "receipt_schema": {
+    "required_fields": [
+      "schema_version",
+      "task_id",
+      "candidate_generation",
+      "shard_id",
+      "status",
+      "candidate_head_sha",
+      "candidate_tree_sha",
+      "product_test_manifest_sha256",
+      "consumed_contract_fingerprints",
+      "started_at_utc",
+      "completed_at_utc",
+      "runner_identity",
+      "environment_identity",
+      "commands",
+      "result",
+      "evidence_refs",
+      "receipt_sha256"
+    ],
+    "status_enum": [
+      "PASS",
+      "FAIL",
+      "INFRA_BLOCKED",
+      "BLOCKED",
+      "INVALIDATED"
+    ],
+    "runner_identity_fields": [
+      "lane_id",
+      "executor",
+      "branch_or_worktree",
+      "pid_or_run_id"
+    ],
+    "environment_identity_fields": [
+      "os",
+      "python_version",
+      "pytest_version",
+      "environment_ref",
+      "environment_fingerprint"
+    ],
+    "command_record_fields": [
+      "argv",
+      "cwd",
+      "started_at_utc",
+      "completed_at_utc",
+      "exit_code",
+      "stdout_ref",
+      "stderr_ref",
+      "combined_output_sha256",
+      "collected",
+      "passed",
+      "failed",
+      "skipped",
+      "duration_seconds"
+    ],
+    "result_fields": [
+      "checks_total",
+      "checks_passed",
+      "checks_failed",
+      "failure_class",
+      "failure_summary"
+    ],
+    "evidence_ref_fields": [
+      "path",
+      "sha256",
+      "media_type",
+      "role"
+    ],
+    "receipt_sha256_rule": "SHA-256 over canonical UTF-8 JSON with receipt_sha256 omitted",
+    "canonical_json_rule": "UTF-8, sorted object keys, no insignificant whitespace, stable array order, no NaN or Infinity"
+  },
+  "shards": [
+    {
+      "shard_id": "SHARD-A",
+      "name": "focused_evidence_behavior",
+      "parallel_group": "A-D",
+      "required_commands": [
+        {
+          "argv": [
+            ".venv-gate0/bin/pytest",
+            "-q",
+            "-ra",
+            "tests/gate0/unit/test_evidence_boundary.py",
+            "tests/gate0/unit/test_evidence_projection.py",
+            "tests/gate0/unit/test_evidence_seal.py"
+          ],
+          "env": {
+            "PYTHONPATH": ".:src"
+          }
+        }
+      ],
+      "writes_product_or_tests": false,
+      "receipt_path": "shards/SHARD-A/receipt.json",
+      "required_outcome": "all commands exit 0; exact collection and test counts recorded"
+    },
+    {
+      "shard_id": "SHARD-B",
+      "name": "interface_manifest_and_constants",
+      "parallel_group": "A-D",
+      "required_commands": [
+        {
+          "argv": [
+            ".venv-gate0/bin/pytest",
+            "-q",
+            "-ra",
+            "tests/gate0/unit/test_evidence_constants.py",
+            "tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec"
+          ],
+          "env": {
+            "PYTHONPATH": ".:src"
+          }
+        }
+      ],
+      "required_named_tests": [
+        "tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete",
+        "tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec"
+      ],
+      "writes_product_or_tests": false,
+      "receipt_path": "shards/SHARD-B/receipt.json",
+      "required_outcome": "all commands exit 0; both named assertions collected and passed"
+    },
+    {
+      "shard_id": "SHARD-C",
+      "name": "changed_path_diff_static_and_prohibited_scope",
+      "parallel_group": "A-D",
+      "required_check_groups": [
+        "diff_check",
+        "changed_path_allowlist",
+        "read_only_python_syntax_parse",
+        "prohibited_scope_audit"
+      ],
+      "required_commands": [
+        {
+          "argv": ["git", "diff", "--check", "<task_base_sha>", "<candidate_head_sha>"]
+        },
+        {
+          "argv": ["git", "diff", "--name-only", "--no-renames", "<task_base_sha>", "<candidate_head_sha>"],
+          "postcondition": "evaluate every returned path against exact H3-A07 write-domain prefixes and prohibited paths/actions"
+        },
+        {
+          "argv": [
+            "python3",
+            "-B",
+            "-c",
+            "import ast,pathlib; roots=(pathlib.Path('src/gate0/feasibility'),pathlib.Path('tests/gate0/unit')); files=sorted(p for root in roots for p in root.rglob('*.py')); [ast.parse(p.read_text(encoding='utf-8'),filename=str(p)) for p in files]; print(f'parsed={len(files)}')"
+          ],
+          "effect": "read-only syntax parse; no bytecode or files generated"
+        }
+      ],
+      "path_policy_source": "frozen H3-A07 core write_domain and prohibited_scope; record exact evaluated path set",
+      "writes_product_or_tests": false,
+      "receipt_path": "shards/SHARD-C/receipt.json",
+      "required_outcome": "every required check exits 0; changed paths fit the H3-A07 write domain; prohibited scope absent"
+    },
+    {
+      "shard_id": "SHARD-D",
+      "name": "broad_gate0_unit_regression",
+      "parallel_group": "A-D",
+      "required_commands": [
+        {
+          "argv": [
+            ".venv-gate0/bin/pytest",
+            "-q",
+            "-ra",
+            "tests/gate0/unit"
+          ],
+          "env": {
+            "PYTHONPATH": ".:src"
+          }
+        }
+      ],
+      "invocation_limit_per_candidate_generation": 1,
+      "writes_product_or_tests": false,
+      "receipt_path": "shards/SHARD-D/receipt.json",
+      "required_outcome": "one accepted invocation; exit 0; actual collected/passed/skipped/failed counts recorded"
+    },
+    {
+      "shard_id": "SHARD-E",
+      "name": "candidate_hygiene_and_evidence_handoff_binding",
+      "parallel_group": "post-A-D-aggregator",
+      "required_check_groups": [
+        "candidate_head_tree_and_manifest_rehash",
+        "candidate_cleanliness",
+        "receipt_schema_and_digest_validation",
+        "receipt_generation_sha_tree_manifest_contract_binding",
+        "receipt_cardinality_and_D_once",
+        "changed_path_and_prohibited_scope_consistency",
+        "durable_evidence_reference_hashes",
+        "compact_handoff_binding"
+      ],
+      "writes_product_or_tests": false,
+      "receipt_path": "shards/SHARD-E/receipt.json",
+      "required_outcome": "all checks pass; every A-D receipt belongs to the single unchanged candidate generation"
+    }
+  ],
+  "receipt_directory_rules": {
+    "one_writer_per_receipt_path": true,
+    "one_writer_per_log_path": true,
+    "immutable_after_finalization": true,
+    "late_or_replaced_receipt": "preserve old bytes; create new attempt reference and recompute aggregation; never overwrite accepted evidence"
+  }
+}
