@@ -201,6 +201,84 @@ def _validate_staged_tree(
     return staged
 
 
+def _pack_payload(
+    commit_sha: str, parent_sha: str, root: Path, *,
+    object_directory: Path, alternate_object_directory: Path,
+) -> tuple[str, bytes, bytes]:
+    packed = _git_input(
+        ("pack-objects", "--stdout", "--revs"), root,
+        f"{commit_sha}\n^{parent_sha}\n".encode("ascii"),
+        object_directory=object_directory,
+        alternate_object_directory=alternate_object_directory,
+    )
+    pack_id_output = _git_input(
+        ("index-pack", "--stdin", "--strict"), root, packed,
+        object_directory=object_directory,
+        alternate_object_directory=alternate_object_directory,
+    ).decode("ascii", "strict").split()
+    pack_ids = [value for value in pack_id_output if _HEX40.fullmatch(value)]
+    if len(pack_ids) != 1:
+        _fail("N4B temporary pack returned a malformed object id")
+    pack_sha = pack_ids[0]
+    pack_directory = object_directory / "pack"
+    pack_path = pack_directory / f"pack-{pack_sha}.pack"
+    index_path = pack_directory / f"pack-{pack_sha}.idx"
+    if (not pack_path.is_file() or pack_path.is_symlink()
+            or not index_path.is_file() or index_path.is_symlink()):
+        _fail("N4B temporary pack or index is unavailable")
+    return pack_sha, pack_path.read_bytes(), index_path.read_bytes()
+
+
+def _publish_object_pack(
+    object_directory: Path, pack_sha: str, pack_bytes: bytes, index_bytes: bytes,
+) -> None:
+    """Publish a validated pack; its index link is the single visibility point."""
+    pack_directory = object_directory / "pack"
+    try:
+        pack_directory.mkdir(parents=True, exist_ok=True)
+        pack_path = pack_directory / f"pack-{pack_sha}.pack"
+        index_path = pack_directory / f"pack-{pack_sha}.idx"
+        if pack_path.exists() or index_path.exists():
+            _fail("N4B validated pack path already exists in the repository")
+        staged_pack: Path | None = None
+        staged_index: Path | None = None
+        try:
+            def stage(payload: bytes) -> Path:
+                descriptor, name = tempfile.mkstemp(
+                    prefix=".gate0-n4b-", suffix=".tmp", dir=pack_directory,
+                )
+                path = Path(name)
+                with os.fdopen(descriptor, "wb") as staged_file:
+                    staged_file.write(payload)
+                    staged_file.flush()
+                    os.fsync(staged_file.fileno())
+                return path
+
+            staged_pack = stage(pack_bytes)
+            staged_index = stage(index_bytes)
+            os.link(staged_pack, pack_path)
+            try:
+                os.link(staged_index, index_path)
+            except OSError:
+                try:
+                    pack_path.unlink()
+                except OSError:
+                    pass
+                _fail("N4B validated pack index could not be published")
+        finally:
+            for staged_path in (staged_pack, staged_index):
+                if staged_path is None:
+                    continue
+                try:
+                    staged_path.unlink()
+                except OSError:
+                    pass
+    except EvidenceDagError:
+        raise
+    except OSError as exc:
+        _fail(f"N4B validated pack publication failed: {type(exc).__name__}")
+
+
 def _write_b(s7: S7AnchorCreateResult, members: tuple[tuple[str, bytes], ...]) -> SealResult:
     root = git_mod._root()
     with tempfile.TemporaryDirectory(prefix="gate0-n4b-") as temporary:
@@ -215,6 +293,7 @@ def _write_b(s7: S7AnchorCreateResult, members: tuple[tuple[str, bytes], ...]) -
         if not alternate_object_directory.is_absolute():
             alternate_object_directory = root / alternate_object_directory
         alternate_object_directory = alternate_object_directory.resolve(strict=True)
+        real_object_directory = alternate_object_directory
         git_options = {
             "object_directory": object_directory,
             "alternate_object_directory": alternate_object_directory,
@@ -258,24 +337,19 @@ def _write_b(s7: S7AnchorCreateResult, members: tuple[tuple[str, bytes], ...]) -
                              root, b"", **git_options).decode("ascii", "strict").strip()
             if _git_input(("cat-file", "blob", oid), root, b"", **git_options) != value:
                 _fail("N4B committed blob reread differs from the handoff bytes")
-        packed = _git_input(
-            ("pack-objects", "--stdout", "--revs"), root,
-            f"{commit_sha}\n^{s7.commit_sha}\n".encode("ascii"),
-            **git_options,
+        pack_sha, pack_bytes, index_bytes = _pack_payload(
+            commit_sha, s7.commit_sha, root,
+            object_directory=object_directory,
+            alternate_object_directory=alternate_object_directory,
         )
-        _git_input(("index-pack", "--stdin"), root, packed)
-        if (git_mod.commit_parent(commit_sha) != s7.commit_sha
-                or git_mod.commit_tree(commit_sha) != tree_sha):
-            _fail("published N4B commit parent or tree differs from the validated candidate")
-        for path, value in members:
-            if git_mod.read_blob_at(commit_sha, path) != value:
-                _fail("published N4B blob reread differs from the handoff bytes")
-    identity = dict(members)["S9/identity.json"]
-    result_members = tuple((path, staged_entries[path][2]) for path, _value in members)
-    return SealResult(
-        commit_sha, tree_sha, s7.commit_sha,
-        result_members, hashlib.sha256(identity).hexdigest(),
-    )
+        identity = dict(members)["S9/identity.json"]
+        result_members = tuple((path, staged_entries[path][2]) for path, _value in members)
+        result = SealResult(
+            commit_sha, tree_sha, s7.commit_sha,
+            result_members, hashlib.sha256(identity).hexdigest(),
+        )
+    _publish_object_pack(real_object_directory, pack_sha, pack_bytes, index_bytes)
+    return result
 
 
 def seal_n4b(s7: S7AnchorCreateResult, handoff: N4ASealHandoff) -> SealResult:

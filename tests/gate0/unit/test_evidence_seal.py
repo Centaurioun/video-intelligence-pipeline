@@ -416,6 +416,36 @@ def test_refused_seal_leaves_real_object_database_unchanged(n4b_case, monkeypatc
     )
 
 
+def test_failed_object_index_publication_leaves_real_object_database_unchanged(
+    n4b_case, monkeypatch,
+):
+    module = _seal_module()
+    objects_before = _repository_object_ids(n4b_case["root"])
+    original_link = module.os.link
+    link_calls = []
+
+    def fail_index_link(source, destination, *args, **kwargs):
+        link_calls.append((source, destination))
+        if len(link_calls) == 2:
+            raise OSError("synthetic index publication failure")
+        return original_link(source, destination, *args, **kwargs)
+
+    monkeypatch.setattr(module.os, "link", fail_index_link)
+    refused = False
+    try:
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    except EvidenceDagError:
+        refused = True
+    objects_after = _repository_object_ids(n4b_case["root"])
+    assert refused and len(link_calls) == 2, (
+        "seal did not refuse the injected final index-publication failure; "
+        f"link_calls={len(link_calls)}; before={sorted(objects_before)!r}; "
+        f"after={sorted(objects_after)!r}; "
+        f"new={sorted(objects_after - objects_before)!r}"
+    )
+    assert objects_after == objects_before
+
+
 def test_normal_b_tree_reads_back_exact_git_objects(n4b_case):
     module = _seal_module()
     result = module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
