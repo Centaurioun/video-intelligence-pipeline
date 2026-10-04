@@ -821,3 +821,37 @@ def test_schema_history_with_extra_edge_fails_closed_without_crashing(tmp_path: 
     ledger["digest"] = contracts.transition_ledger_digest(ledger)
 
     assert "ledger_edge_missing" in contracts.validate_transition_ledger(root, ledger, registry, atlas)
+
+
+def test_concrete_b01_b02_history() -> None:
+    root = Path(__file__).resolve().parents[2]
+    ledger_path = root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+    assert ledger_path.is_file(), f"concrete transition ledger artifact is missing at {ledger_path}"
+
+    schema_path = (
+        root / "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+
+    jsonschema.Draft202012Validator(schema).validate(ledger)
+
+    assert ledger["sequence"] == 1
+    assert ledger["previous_snapshot"] is None
+    assert ledger["contract_id"] == "persistent_index_indexer"
+    assert len(ledger["edges"]) == 2
+
+    # Projected V3 registry map (contract registry remains V1 in Task 11)
+    projected_registry = {
+        "persistent_index_indexer": {
+            "kind": "GIT_BLOB",
+            "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+            "source": "experiments/persistent_local_index/indexer.py@f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+        }
+    }
+
+    atlas_path = root / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas_data = json.loads(atlas_path.read_text(encoding="utf-8"))
+    atlas_by_id = {node["id"]: node for node in atlas_data.get("nodes", [])}
+
+    assert contracts.validate_transition_ledger(root, ledger, projected_registry, atlas_by_id) == []

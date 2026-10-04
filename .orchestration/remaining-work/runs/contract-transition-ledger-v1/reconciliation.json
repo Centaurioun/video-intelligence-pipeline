@@ -1,0 +1,76 @@
+{
+  "schema_version": "remaining-work-contract-transition-ledger-reconciliation.v1",
+  "task": "PERSISTENT-INDEXER-LEDGER-V1-TASK11-MATERIALIZE-CONCRETE-B01-B02-HISTORY",
+  "status": "TASK11_MATERIALIZED_VALIDATED",
+  "contract_id": "persistent_index_indexer",
+  "source_path": "experiments/persistent_local_index/indexer.py",
+  "base_head": "e904b9c7e979d819e8cafa673063b90926b659aa",
+  "ledger_ref": ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+  "ledger_sha256": "93c8742f25feb93df391ca2620f5168cb330334245d9179f4f061ce75dc8f463",
+  "ledger_canonical_digest": "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f",
+  "sequence": 1,
+  "previous_snapshot": null,
+  "baseline_genesis": {
+    "commit_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "tree_sha": "6f90ab49e1ecea10b2f416e047891f594e17f447",
+    "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b",
+    "kind": "GIT_BLOB",
+    "source_path": "experiments/persistent_local_index/indexer.py"
+  },
+  "edges": [
+    {
+      "ordinal": 1,
+      "producer_task_id": "H3-B01",
+      "transition": "V1 -> V2",
+      "predecessor_fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "result_fingerprint": "f5c936dc039890ad6411cde7218a82e0a2879dd7",
+      "candidate_commit_sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+      "candidate_tree_sha": "ad288a556200e2f0aac31cca9c2b1987db079aad",
+      "overlay_base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd"
+    },
+    {
+      "ordinal": 2,
+      "producer_task_id": "H3-B02",
+      "transition": "V2 -> V3",
+      "predecessor_fingerprint": "f5c936dc039890ad6411cde7218a82e0a2879dd7",
+      "result_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "candidate_commit_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "candidate_tree_sha": "bf65b439798ab9484b77135406fdbf36256f98aa",
+      "predecessor_producer": {
+        "task_id": "H3-B01",
+        "candidate_commit_sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+        "candidate_tree_sha": "ad288a556200e2f0aac31cca9c2b1987db079aad",
+        "result_fingerprint": "f5c936dc039890ad6411cde7218a82e0a2879dd7"
+      },
+      "dependency_evidence": {
+        "commit_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+        "source_path": ".orchestration/remaining-work/prompts/H3-B02/overlay.json",
+        "blob_sha": "50c754c3be5b09a5b71fdcf9d2748563f3922240",
+        "predecessor_task_id": "H3-B01",
+        "predecessor_candidate_commit_sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556"
+      }
+    }
+  ],
+  "historical_evidence_hashes": {
+    ".orchestration/remaining-work/prompts/H3-B01/core.json": "6396f880adbe145b52f80861100137a55da21eb77b3215a24c58e6e57d6e746c",
+    ".orchestration/remaining-work/prompts/H3-B01/core.md": "b3edce675ab69373cee9b994f5e8c54ce402c8baaa6b46128b6619b8e03dcc32",
+    ".orchestration/remaining-work/prompts/H3-B01/overlay.json": "cad8a3c94b4edb3a18db21310b73fea582006ede60aa85d81c84eca414986b03",
+    ".orchestration/remaining-work/prompts/H3-B02/core.json": "f7d9ef48c6dfda3ce6418033b06a93fe1c1cff5c615095c649e4a97c01cd2f5a",
+    ".orchestration/remaining-work/prompts/H3-B02/core.md": "7e532821f894e1355ec476e9b5c8b45b1bc8d4e9bae5dc34990b813c990c93ae",
+    ".orchestration/remaining-work/prompts/H3-B02/overlay.json": "8f2450269563cd29e5dca9146847b450b5eb9fc92afab18d37465266b4be25b3",
+    ".orchestration/remaining-work/prompts/H3-C03/core.json": "59924210bcd5ab2c5931d5a8fa11fb4893119e2bbf032376f975215d9a451daf",
+    ".orchestration/remaining-work/prompts/H3-C03/core.md": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+    ".orchestration/remaining-work/reconciliation/batch-001-reconciliation-20261003.json": "5c0027ae7ff3b1d756564e07f68b3aaeccc7229398b11f57feb11291787676a9",
+    ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json": "061692a23a84d9cd7d4ec5202a3521b381bf1016ea85b8ea5c06961cdd66bfc8"
+  },
+  "registry_current_state": "UNMODIFIED; remains V1 (b61db24259cf53f76b687ea572c24bee0037295b) pending Task 12",
+  "atlas_current_state": "UNMODIFIED; pending Task 12",
+  "c03_current_state": "UNMODIFIED; pending Task 13",
+  "verified_test_commands": [
+    "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_remaining_work_contracts.py -k concrete_b01_b02_history",
+    "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_contract_transition_ledger_schema.py",
+    "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_remaining_work_contracts.py",
+    "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_verify_remaining_work_atlas.py",
+    "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_preflight_remaining_work_launch.py"
+  ]
+}
