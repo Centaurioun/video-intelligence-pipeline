@@ -205,6 +205,8 @@ def test_minted_evidence_is_recursively_immutable_and_records_are_detached(tmp_p
     with lease as capability:
         invocation = media_tool_input_binding.run_tool(capability, executable=executable)
         bound = media_tool_input_binding.bind_parser_evidence(invocation, _parser_evidence(invocation))
+        assert not hasattr(invocation, "__dict__")
+        assert not hasattr(bound, "__dict__")
         with pytest.raises(TypeError):
             bound.parser_evidence["parser_output"]["invented"] = "post-bind mutation"
         with pytest.raises(AttributeError):

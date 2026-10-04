@@ -64,7 +64,7 @@ def _mint_record(record_type: type, values: Mapping[str, Any], marker: str) -> A
     return value
 
 
-@dataclass(frozen=True, init=False)
+@dataclass(frozen=True, init=False, slots=True)
 class ToolInvocationEvidence:
     source_occurrence: str
     attempt_id: str
@@ -111,7 +111,7 @@ class ToolInvocationEvidence:
         }
 
 
-@dataclass(frozen=True, init=False)
+@dataclass(frozen=True, init=False, slots=True)
 class ParserBoundEvidence:
     invocation: ToolInvocationEvidence
     parser_evidence: Mapping[str, Any]
