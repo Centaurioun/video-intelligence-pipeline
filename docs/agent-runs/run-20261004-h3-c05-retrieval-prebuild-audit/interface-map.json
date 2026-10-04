@@ -1,0 +1,277 @@
+{
+  "schema_version": "h3-c05-retrieval-prebuild-interface-map.v1",
+  "task": "H3-C05-MULTI-SOURCE-RETRIEVAL-PREBUILD-AUDIT",
+  "status": "C05_PREBUILD_ORACLES_READY",
+  "audit_mode": "READ_ONLY_SOURCE_AUDIT",
+  "identity": {
+    "declared_core": "h3-c05-core-v1.0.3",
+    "declared_core_sha256": "d9444931fe54abda8827b1a7b470d70d38ce214a5217fba46af28dc53ef3f511",
+    "audit_base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "observed_task_checkout": {
+      "branch": "repair/h3-c02-batch008-findings-20261004",
+      "head_sha": "9095573c3090700859a8c7f445b545f2daa9a358"
+    },
+    "exact_declared_inputs_found": false,
+    "repository_packet_found": "h3-c05-core-v1.0.1",
+    "input_reconciliation_required_before_launch": true,
+    "locator_contract_fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66c",
+    "locator_contract_fingerprint_hex_length": 41,
+    "locator_contract_fingerprint_algorithm": "NOT_OBSERVED",
+    "locator_contract_fingerprint_source_ref": "user-supplied task input; repository bytes/ref not found",
+    "separate_task_checkout_path": "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "audit_base_note": "The interface map was authored in an isolated worktree at audit_base_sha. Source facts from head 9095573 are explicitly labeled as a separate task-checkout snapshot."
+  },
+  "hard_dependencies": {
+    "H3-C04": {
+      "kind": "HARD_BUILD",
+      "assumed_ready": false,
+      "required_exact_output": [
+        "accepted C04 commit/head and produced contract fingerprints",
+        "closed-schema MultiSourceRunJournal and operation records bound to exact previous/current manifest digests, generation_id and space_id",
+        "deterministic operation IDs from canonical action/locator/old-new digest/revision inputs",
+        "canonical atomic journal persistence; exact manifest-pair and generation/space validation on start/resume",
+        "explicit failure/deferred state and bounded idempotent replay rule after side-effect/journal ambiguity",
+        "SQLite-authoritative committed vector rows/bytes and tail reconciliation before each writer resume",
+        "current persisted manifest digest aligned to the generation_id and space_id queried by C05"
+      ],
+      "blocked_effect": "C05 launch and implementation blocked until exact C04 handoff is verified",
+      "not_required_from_C04_for_C05_query": [
+        "C05 query or CLI implementation",
+        "C05 journal resume/replay/tail-repair invocation",
+        "query-time indexing or source traversal"
+      ],
+      "forbidden_effect_in_C05": "Do not load/resume/write C04 journal, replay operations, reconcile vector tails, or mutate index state"
+    },
+    "H3-B05": {
+      "kind": "HARD_BUILD",
+      "assumed_ready": false,
+      "required_exact_output": [
+        "query_local_index(...) exact accepted signature and query-only behavior",
+        "checked explicit query runtime / SemanticSpace input and B04 SemanticIndexEngine query seam",
+        "generation_id and space_id",
+        "ordered hits with query, rank, score, row/sample identity, exact locator, source_sha256, pts, timebase, timestamp and thumbnail state",
+        "deterministic machine-readable query summary/result contract",
+        "additive query-local CLI parser/dispatch boundary; query-local requires no source path",
+        "accepted B05 commit/head and contract fingerprints"
+      ],
+      "not_required_from_B05_for_C05_query": [
+        "index_local_source(...) output or invocation",
+        "source path argument",
+        "source authorization or source inventory",
+        "B05 indexing result"
+      ],
+      "blocked_effect": "C05 implementation and query-multi CLI wiring blocked; no substitute query engine or retrieval_adapter.retrieve call"
+    }
+  },
+  "interfaces": {
+    "semantic_index_engine": {
+      "path": "src/vip_fvs/semantic_index.py",
+      "role": "required sole C05 query engine boundary after accepted B04/B05 handoff",
+      "required_operation": "query(index_root, spec, texts, text_embedder, top_k=...)",
+      "forbidden_operation_in_c05": "index_source(...)",
+      "exists_at_audit_base": false,
+      "observed_in_separate_task_checkout_head": "9095573c3090700859a8c7f445b545f2daa9a358",
+      "availability": "required B04/B05 dependency output; must be verified at accepted dependency head"
+    },
+    "retrieval_adapter": {
+      "path": "src/vip_fvs/retrieval_adapter.py",
+      "current_retrieve_behavior": "In the separate 9095573 task-checkout snapshot: index_inputs(...) followed by query_generation(...) per source binding",
+      "c05_disposition": "do not call for query-multi; it has an indexing side effect"
+    },
+    "manifest": {
+      "path": "src/vip_fvs/source_adapter.py",
+      "types": [
+        "SourceManifestEntry",
+        "MultiSourceManifest"
+      ],
+      "loader": "load_multi_source_manifest(path)",
+      "identity_fields": [
+        "manifest_digest",
+        "revision_id",
+        "content_id",
+        "source_path",
+        "source_sha256"
+      ],
+      "binding_operation": "MultiSourceManifest.find_entry(exact_locator, source_sha256)",
+      "locator_normalization": "none; exact string comparison",
+      "persisted_load_opens_source_media": false,
+      "exists_at_audit_base": false,
+      "observed_in_separate_task_checkout_head": "9095573c3090700859a8c7f445b545f2daa9a358",
+      "availability": "required C04/C01 dependency-owned input; not present on audit base",
+      "loader_opens_source_media": false
+    },
+    "search_hit": {
+      "path": "experiments/persistent_local_index/search.py",
+      "fields": [
+        "query",
+        "rank",
+        "score",
+        "row_id",
+        "source_path",
+        "source_sha256",
+        "pts",
+        "timebase_num",
+        "timebase_den",
+        "timestamp_human",
+        "thumbnail_path",
+        "thumbnail_status"
+      ]
+    },
+    "current_cli": {
+      "path": "src/vip_fvs/cli.py",
+      "commands": [
+        "run",
+        "prepare-real",
+        "resume-real",
+        "preview-real"
+      ],
+      "index_local_present": false,
+      "query_local_present": false,
+      "query_multi_present": false,
+      "observed_at": [
+        "origin/main 0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+        "separate task checkout 9095573c3090700859a8c7f445b545f2daa9a358"
+      ]
+    }
+  },
+  "manifest_binding": {
+    "candidate_and_result_pin_manifest_digest": true,
+    "candidate_fields_bind_exact_manifest_revision_and_digest": [
+      "manifest_digest",
+      "revision_id",
+      "content_id",
+      "source_locator",
+      "source_sha256"
+    ],
+    "acceptance_rule": "exactly one manifest entry whose exact locator and source_sha256 both match the hit",
+    "refuse": [
+      "hit outside manifest",
+      "path/digest mismatch",
+      "ambiguous exact pair"
+    ],
+    "duplicate_digest_at_two_paths": {
+      "preserve_as_distinct_occurrences": true,
+      "identity_basis": [
+        "manifest_digest",
+        "revision_id",
+        "exact_locator",
+        "source_sha256"
+      ],
+      "deduplicate_by_digest": false
+    }
+  },
+  "candidate_evidence": {
+    "evidence_class": "MATCHED",
+    "binding_eligible": false,
+    "pts_timebase_semantics": "retrieval locator/candidate metadata only",
+    "source_native_measured_authority": false,
+    "forbidden_promotions": [
+      "MEASURED",
+      "source_pts interval",
+      "frame-accurate cut",
+      "editorial decision"
+    ]
+  },
+  "query_read_only": {
+    "allowed": [
+      "load and validate persisted manifest bytes",
+      "build/validate query generation specification",
+      "text query through B04/B05 query seam",
+      "candidate projection in memory",
+      "deterministic JSON output"
+    ],
+    "forbidden": [
+      "index",
+      "probe",
+      "decode",
+      "image_embed",
+      "refine",
+      "edit",
+      "render",
+      "QC",
+      "source read",
+      "manifest write",
+      "persistent index mutation",
+      "vector-tail repair",
+      "generation creation"
+    ],
+    "repeat_invariants": [
+      "generation_id unchanged",
+      "space_id unchanged",
+      "persistent index state unchanged",
+      "same query+generation+space and data yields deterministic ordered candidates"
+    ]
+  },
+  "read_only_sentinels": [
+    "engine.index_source and index_inputs call count remains zero",
+    "no source path is opened, inventoried, hashed, probed, or decoded",
+    "manifest bytes and digest remain unchanged",
+    "generation manifest, SQLite state, committed vectors, thumbnails, and generation directory remain unchanged",
+    "missing generation, spec mismatch, stale vector tail, or corrupt index refuses without repair/write",
+    "all hits bind uniquely by exact locator and source_sha256"
+  ],
+  "cli_oracles": {
+    "preserve_existing": [
+      "run",
+      "prepare-real",
+      "resume-real",
+      "preview-real"
+    ],
+    "B05_adds": [
+      "index-local",
+      "query-local"
+    ],
+    "C05_adds": "query-multi",
+    "query_multi_requires": [
+      "persisted manifest",
+      "query text",
+      "B05-owned existing-index/runtime inputs"
+    ],
+    "query_multi_forbids": [
+      "source media path",
+      "implicit indexing",
+      "run-command fallback"
+    ],
+    "output": "one deterministic JSON candidate summary with manifest, generation, space and ordered candidates"
+  },
+  "future_write_paths": [
+    "index-local/index_local_source(...) for single-source indexing only",
+    "C04 multi-source reconciliation/recovery writer for its explicitly scoped operations",
+    "manifest creation/save at its owning inventory/reconciliation surface"
+  ],
+  "c05_write_paths": [],
+  "potential_contract_deltas": [
+    "declared core v1.0.3 SHA and scoped locator fingerprint were not found in either inspected snapshot; hash-check exact bytes before launch",
+    "C04 and B05 exact accepted dependency heads/outputs are unavailable and must not be assumed ready",
+    "exact B05 query_local_index signature and persisted-generation selection behavior remain B05-owned and unresolved",
+    "C05 read-only query must refuse absent/corrupt/stale generation without create/repair behavior",
+    "verify exact locator identity semantics against the declared locator-contract bytes before coding"
+  ],
+  "verification_performed": {
+    "source_and_contract_reads": true,
+    "product_tests_run": false,
+    "model_or_media_execution": false,
+    "index_query_invoked": false,
+    "git_diff_check": "passed after artifacts were written; untracked artifact whitespace separately scanned"
+  },
+  "B05_READY_INTERFACE_REQUIREMENTS": [
+    "query_local_index(...) exact accepted signature and query-only behavior",
+    "checked explicit query runtime / SemanticSpace input and B04 SemanticIndexEngine query seam",
+    "generation_id and space_id",
+    "ordered hits with query, rank, score, row/sample identity, exact locator, source_sha256, pts, timebase, timestamp and thumbnail state",
+    "deterministic machine-readable query summary/result contract",
+    "additive query-local CLI parser/dispatch boundary; query-local requires no source path",
+    "accepted B05 commit/head and contract fingerprints"
+  ],
+  "B05_BLOCKED_EFFECT_ON_C05": "C05 implementation and query-multi CLI wiring blocked; no substitute query engine or retrieval_adapter.retrieve call",
+  "C04_READY_INTERFACE_REQUIREMENTS": [
+    "accepted C04 commit/head and produced contract fingerprints",
+    "closed-schema MultiSourceRunJournal and operation records bound to exact previous/current manifest digests, generation_id and space_id",
+    "deterministic operation IDs from canonical action/locator/old-new digest/revision inputs",
+    "canonical atomic journal persistence; exact manifest-pair and generation/space validation on start/resume",
+    "explicit failure/deferred state and bounded idempotent replay rule after side-effect/journal ambiguity",
+    "SQLite-authoritative committed vector rows/bytes and tail reconciliation before each writer resume",
+    "current persisted manifest digest aligned to the generation_id and space_id queried by C05"
+  ],
+  "C04_BLOCKED_EFFECT_ON_C05": "C05 launch and implementation blocked until exact C04 handoff is verified"
+}
