@@ -1,0 +1,27 @@
+{
+  "schema_version": "remaining-work-c03-dependency-reconciliation.v1",
+  "task": "H3-C02-P008-VERIFIED-CONTROLLER-ADOPTION",
+  "base_controller_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+  "node_id": "H3-C03",
+  "state": "DIRTY_BY_CONTRACT_DELTA",
+  "candidate_generation": null,
+  "hard_build_dependencies": {
+    "H3-C02": {
+      "status": "SATISFIED",
+      "verified_candidate_sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "verified_candidate_tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md"
+    },
+    "H3-B02": {
+      "status": "SATISFIED",
+      "verified_candidate_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "verified_candidate_tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+      "produced_contract": {
+        "id": "persistent_index_indexer",
+        "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40"
+      }
+    }
+  },
+  "remaining_dirty_reason": "C03 successor enumeration/snapshot contract work is separately pending.",
+  "disposition": "Forward-only dependency reconciliation. Keep C03 DIRTY_BY_CONTRACT_DELTA; do not create candidate_generation, mark READY, change its core or overlay, or adopt an enumeration-authority design."
+}

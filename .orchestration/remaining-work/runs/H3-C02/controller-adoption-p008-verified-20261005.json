@@ -1,0 +1,35 @@
+{
+  "schema_version": "remaining-work-c02-verified-adoption.v1",
+  "task": "H3-C02-P008-VERIFIED-CONTROLLER-ADOPTION",
+  "status": "C02_VERIFIED_ADOPTED",
+  "base_controller_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+  "candidate": {
+    "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+    "parent": "9fda5902049a29da2f88425cad46e89a3196f373",
+    "remote_reachable_via": "repair/h3-c02-p008-staging-failure-20261005"
+  },
+  "verification": {
+    "status": "VERIFIED_PASS",
+    "promotion_admissible": true,
+    "branch": "verification/h3-c02-p008-staging-repair-exact-candidate-20261005",
+    "evidence_head": "14f53a3a0ea7ced465826f115af57a513837d0df",
+    "evidence_commit_is_after_candidate": true,
+    "receipt_ref": ".orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md",
+    "receipt_sha256": "ccd14185cde85792a3513539b9e20fb0f4f94c117a89bcbf50866c6f55d3f9ef",
+    "core_version": "h3-c02-core-v1.0.2",
+    "core_sha256": "13f0a14c07dc2cfc631ac65f55af22bc365f5ab3fcdefa5c5ac02b5c7c3ca247",
+    "scoped_contract": "locator_source_observation_semantics_v1",
+    "scoped_contract_fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "candidate_local_open_problems": [],
+    "external_consumer_disposition": "OUTSIDE_C02_PRODUCT_CLOSURE_BUT_REMAINS_OPEN_ELSEWHERE"
+  },
+  "consumed_contract_fingerprints": {
+    "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+    "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+    "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+    "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+  },
+  "controller_disposition": "H3-C02 state set to VERIFIED against the exact candidate and exact-candidate verification receipt."
+}
