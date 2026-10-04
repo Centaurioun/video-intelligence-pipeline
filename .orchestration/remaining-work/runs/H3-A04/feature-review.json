@@ -1,0 +1,32 @@
+{
+  "schema_version": "h3-a04-feature-review.v1",
+  "run_id": "h3-a04-build-resume-20261004",
+  "lane_id": "VERIFY-H3-A04-56e6b975",
+  "status": "COMPLETE",
+  "verdict": "READY",
+  "base_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+  "candidate_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+  "candidate_tree": "ec8b12370f72d1dce351860e612614304987fb50",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/h3-a04-v102-build-resume-20261004",
+  "write_mode": "READ_ONLY",
+  "changed_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "findings": [],
+  "blocker": null,
+  "declined_to_judge": [
+    "H3-A05 downstream verifier binding outside candidate diff."
+  ],
+  "review_checks": [
+    "1. result/interface exact shape: N4AProductionResult has exact five fields with mandatory n4b_handoff.",
+    "2. identity aliasing/lifecycle: result.primitive is handoff.measured_primitive; result.seal_capability is handoff.capability; result.transient_application is handoff.source_application; weakref registered with capability lifecycle token.",
+    "3. measurement leaf exact-once: _run_codesign_entitlements invoked exactly once, verified by leaf call tracker.",
+    "4. duplicate construction/path analysis: AST verified single N4ABoundaryPrimitive and single N4AProductionResult constructor, single measurement path.",
+    "5. Task-3/Task-5 regression preservation: 134 boundary and 148 projection tests pass cleanly.",
+    "6. adversarial compatibility-shim/default detection: 4-arg calls raise TypeError, no backward-compat shims.",
+    "7. git diff --check: clean exit code 0."
+  ]
+}

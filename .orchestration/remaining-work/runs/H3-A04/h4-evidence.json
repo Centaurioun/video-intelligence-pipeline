@@ -1,0 +1,67 @@
+{
+  "schema_version": "h3-a04-h4-evidence.v1",
+  "run_id": "h3-a04-build-resume-20261004",
+  "base_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+  "lanes": [
+    {
+      "lane_id": "H4-A04-SHAPE-AUDIT",
+      "mode": "READ_ONLY",
+      "status": "COMPLETE",
+      "head_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+      "contract_deltas": [],
+      "problem_ids": [],
+      "finding": "N4AProductionResult transitioned atomically to exact five fields: ('primitive', 'seal_capability', 'transient_application', 'renderer_output_s2', 'n4b_handoff'). No optional or default value is defined on n4b_handoff; 4-argument instantiation raises TypeError deterministically. INTERFACE_MANIFEST updated with n4b_handoff: N4ASealHandoff.",
+      "authority": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md; .orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.json"
+    },
+    {
+      "lane_id": "H4-A04-IDENTITY-LIFECYCLE",
+      "mode": "READ_ONLY",
+      "status": "COMPLETE",
+      "head_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+      "contract_deltas": [],
+      "problem_ids": [],
+      "finding": "Verified exact 'is' identity aliases: result.primitive is result.n4b_handoff.measured_primitive; result.seal_capability is result.n4b_handoff.capability; result.transient_application is result.n4b_handoff.source_application. Boundary helper _bind_n4a_handoff registers weak reference in slot 6 of registry record paired with seal_capability._lifecycle_token.",
+      "authority": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md §4.2; tests/gate0/unit/test_evidence_boundary.py::test_n4a_boundary_returns_exact_primitive_capability_application_aliases"
+    },
+    {
+      "lane_id": "H4-A04-LEAF-AUDIT",
+      "mode": "READ_ONLY",
+      "status": "COMPLETE",
+      "head_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+      "contract_deltas": [],
+      "problem_ids": [],
+      "finding": "Fixed measurement leaf _run_codesign_entitlements is invoked exactly once with transient_application. Observation output enters hashlib.sha256 digest computation for primitive.signer_entitlements_sha256, and that exact primitive is bound into handoff.",
+      "authority": "tests/gate0/unit/test_evidence_boundary.py::test_n4a_measurement_leaf_runs_once_and_same_object_enters_handoff"
+    },
+    {
+      "lane_id": "H4-A04-PATH-AUDIT",
+      "mode": "READ_ONLY",
+      "status": "COMPLETE",
+      "head_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+      "contract_deltas": [],
+      "problem_ids": [],
+      "finding": "AST analysis of measure_and_handoff_n4a confirms exactly one N4ABoundaryPrimitive constructor call and exactly one N4AProductionResult constructor call. No duplicate measurement path, alternative constructor branch, or auxiliary builder exists.",
+      "authority": "tests/gate0/unit/test_evidence_boundary.py::test_n4a_boundary_has_no_second_primitive_constructor_or_measurement_path"
+    },
+    {
+      "lane_id": "H4-A04-REGRESSION-PRESERVATION",
+      "mode": "READ_ONLY",
+      "status": "COMPLETE",
+      "head_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+      "contract_deltas": [],
+      "problem_ids": [],
+      "finding": "Accepted Task-3 capture (capture_signed_image_projection_source) and amended Task-4 + Task-5 projection (project_signed_image) are fully preserved. Full test_evidence_boundary.py (134 passed) and full test_evidence_projection.py (148 passed) executed cleanly.",
+      "authority": "tests/gate0/unit/test_evidence_boundary.py; tests/gate0/unit/test_evidence_projection.py"
+    },
+    {
+      "lane_id": "H4-A04-ADVERSARIAL-SHIM-AUDIT",
+      "mode": "READ_ONLY",
+      "status": "COMPLETE",
+      "head_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+      "contract_deltas": [],
+      "problem_ids": [],
+      "finding": "Audited for backward-compatibility shims, optional defaults, and fallbacks. None found. N4AProductionResult requires all five positional arguments. Boundary function constructs N4ASealHandoff directly and passes it into N4AProductionResult.",
+      "authority": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py; src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+    }
+  ]
+}

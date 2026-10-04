@@ -1,0 +1,61 @@
+{
+  "schema_version": "remaining-work-terminal-handoff.v1",
+  "task": "H3-A04",
+  "status": "BUILD_GREEN",
+  "base_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+  "authority_head": "53bea4feb3b64ab009b1ccfce5ad8167ff838018",
+  "branch": "codex/h3-a04-v102-build-resume-20261004",
+  "candidate_generation": {
+    "commit_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+    "tree_sha": "ec8b12370f72d1dce351860e612614304987fb50"
+  },
+  "changed_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    ".orchestration/remaining-work/runs/H3-A04/canonical-launch-reconciliation-001.json",
+    ".orchestration/remaining-work/runs/H3-A04/canonical-main-dependency-materialization-reconciliation-001.json",
+    ".orchestration/remaining-work/runs/H3-A04/dependency-materialization-reconciliation.json",
+    ".orchestration/remaining-work/runs/H3-A04/h4-evidence.json",
+    ".orchestration/remaining-work/runs/H3-A04/build-evidence.json",
+    ".orchestration/remaining-work/runs/H3-A04/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-A04/handoff.json"
+  ],
+  "focused_tests": {
+    "frozen_core_5_tests": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'n4a_result_legacy_fields_and_additive_handoff_are_exact or successor_interface_manifest_matches_frozen_spec or n4a_boundary_returns_exact_primitive_capability_application_aliases or n4a_measurement_leaf_runs_once_and_same_object_enters_handoff or n4a_boundary_has_no_second_primitive_constructor_or_measurement_path'",
+      "result": "PASS: 5 passed in 2.00s"
+    },
+    "boundary_suite": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py",
+      "result": "PASS: 134 passed in 14.50s"
+    },
+    "projection_suite": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py",
+      "result": "PASS: 148 passed in 110.30s"
+    },
+    "compileall": {
+      "command": "python3 -m compileall -q src tests",
+      "result": "PASS (exit code 0)"
+    },
+    "git_diff_check": {
+      "command": "git diff --check",
+      "result": "PASS (exit code 0)"
+    }
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A04/handoff.json",
+  "unlocks": [
+    "H3-A05 HARD_BUILD dependency satisfied by H3-A04 BUILD_GREEN candidate (56e6b975840a067c9ee66e15086d24d1a660d78e)"
+  ],
+  "feature_review": {
+    "status": "COMPLETE",
+    "verdict": "READY",
+    "candidate_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+    "candidate_tree": "ec8b12370f72d1dce351860e612614304987fb50",
+    "findings": [],
+    "evidence_path": ".orchestration/remaining-work/runs/H3-A04/feature-review.json"
+  }
+}

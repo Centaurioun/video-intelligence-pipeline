@@ -1,0 +1,62 @@
+{
+  "schema_version": "h3-a04-build-evidence.v1",
+  "run_id": "h3-a04-build-resume-20261004",
+  "task_id": "H3-A04",
+  "status": "BUILD_GREEN",
+  "base_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+  "canonical_main_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "authority_head": "53bea4feb3b64ab009b1ccfce5ad8167ff838018",
+  "dependency_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+  "dependency_tree": "01a17a500283c5f50f3545aba02ff3df49a064f2",
+  "computed_merge_tree": "0852d51ced8c7876a88425c1cbbbb131e21c26b3",
+  "a04_core": {
+    "version": "h3-a04-core-v1.0.2",
+    "sha256": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973"
+  },
+  "candidate_generation": {
+    "commit_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+    "tree_sha": "ec8b12370f72d1dce351860e612614304987fb50"
+  },
+  "changed_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "red_green": {
+    "red": "Prior to implementation, 5 focused frozen-core tests failed with TypeError (missing 5th positional argument n4b_handoff), AttributeError (missing n4b_handoff on result), and TypeError (constructor argument mismatch).",
+    "green": "After atomic 5-field transition and exact wiring in measure_and_handoff_n4a, all 5 focused tests passed, 134/134 boundary tests passed, and 148/148 projection tests passed."
+  },
+  "focused_tests": {
+    "frozen_core_5_tests": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'n4a_result_legacy_fields_and_additive_handoff_are_exact or successor_interface_manifest_matches_frozen_spec or n4a_boundary_returns_exact_primitive_capability_application_aliases or n4a_measurement_leaf_runs_once_and_same_object_enters_handoff or n4a_boundary_has_no_second_primitive_constructor_or_measurement_path'",
+      "result": "PASS: 5 passed in 2.00s"
+    },
+    "boundary_suite": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py",
+      "result": "PASS: 134 passed in 14.50s"
+    },
+    "projection_suite": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py",
+      "result": "PASS: 148 passed in 110.30s"
+    },
+    "compileall": {
+      "command": "python3 -m compileall -q src tests",
+      "result": "PASS (exit code 0)"
+    },
+    "git_diff_check": {
+      "command": "git diff --check",
+      "result": "PASS (exit code 0)"
+    }
+  },
+  "feature_review": {
+    "status": "COMPLETE",
+    "verdict": "READY",
+    "candidate_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+    "candidate_tree": "ec8b12370f72d1dce351860e612614304987fb50",
+    "findings": [],
+    "evidence_path": ".orchestration/remaining-work/runs/H3-A04/feature-review.json"
+  },
+  "problems": [],
+  "contract_deltas": []
+}
