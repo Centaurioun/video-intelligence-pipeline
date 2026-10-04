@@ -4,9 +4,13 @@ import hashlib
 import importlib.util
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
+from contract_transition_ledger import CONTRACT_ID
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "preflight-remaining-work-launch.py"
@@ -171,11 +175,125 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
     return repo, overlay.relative_to(repo), base
 
 
+def make_ledger_packet(
+    tmp_path,
+    *,
+    task_id="H3-B01",
+    ledger_present=True,
+    forged=False,
+    consumer_fingerprint=None,
+):
+    """Build a packet repo with authenticated synthetic V1 -> V2 -> V3 history."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    repo, overlay_ref, base = make_packet_repo(tmp_path)
+    scripts_path = str(ROOT / "scripts")
+    tests_path = str(ROOT / "tests/scripts")
+    for path in (scripts_path, tests_path):
+        if path not in sys.path:
+            sys.path.insert(0, path)
+    history_spec = importlib.util.spec_from_file_location(
+        "ledger_contract_history_test", ROOT / "tests/scripts/test_remaining_work_contracts.py"
+    )
+    history_module = importlib.util.module_from_spec(history_spec)
+    history_spec.loader.exec_module(history_module)
+    authoritative_parent = tmp_path / "authoritative-history"
+    authoritative_parent.mkdir()
+    history_root, ledger, historical_registry, historical_atlas = history_module.schema_shaped_repository_history(
+        authoritative_parent
+    )
+    history_head = git(history_root, "rev-parse", "HEAD").stdout.strip()
+    evidence_commits = {
+        history_head,
+        ledger["genesis_anchor"]["commit_sha"],
+        *(edge["candidate_commit_sha"] for edge in ledger["edges"]),
+        ledger["previous_snapshot"]["commit_sha"],
+    }
+    for index, commit in enumerate(sorted(evidence_commits)):
+        git(history_root, "update-ref", f"refs/heads/ledger-evidence-{index}", commit)
+    git(
+        repo,
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        str(history_root),
+        "+refs/heads/*:refs/remotes/ledger-fixture/*",
+    )
+    history = {
+        "root": history_root,
+        "ledger": ledger,
+        "registry_by_id": historical_registry,
+        "atlas_by_id": historical_atlas,
+        "v1_blob": ledger["baseline"]["fingerprint"],
+        "v2_blob": ledger["edges"][0]["result_fingerprint"],
+        "v3_blob": ledger["edges"][-1]["result_fingerprint"],
+        "b01_commit": ledger["edges"][0]["candidate_commit_sha"],
+        "b01_tree": ledger["edges"][0]["candidate_tree_sha"],
+        "b02_commit": ledger["edges"][1]["candidate_commit_sha"],
+        "b02_tree": ledger["edges"][1]["candidate_tree_sha"],
+    }
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    packet_node = atlas["nodes"][0]
+    consumed_fingerprint = {
+        "V1": history["v1_blob"],
+        "V2": history["v2_blob"],
+        "V3": history["v3_blob"],
+    }.get(consumer_fingerprint, consumer_fingerprint or history["v1_blob"])
+    packet_node.update({
+        "id": task_id,
+        "state": "VERIFY_READY",
+        "candidate_generation": {
+            "sha": history["b01_commit"] if task_id == "H3-B01" else history["b02_commit"],
+            "tree": history["b01_tree"] if task_id == "H3-B01" else history["b02_tree"],
+            "prompt_core_version": "h3-x01-core-v1.0.0",
+            "overlay_version": "x-overlay-v1",
+            "contract_fingerprints": {CONTRACT_ID: history["v1_blob"]},
+        },
+        "consumed_contracts": [{
+            "id": CONTRACT_ID,
+            "fingerprint": consumed_fingerprint,
+        }],
+        "produced_contracts": [],
+    })
+    atlas["nodes"] = [
+        packet_node,
+        *(
+            {"id": key, **node}
+            for key, node in history["atlas_by_id"].items()
+            if key != task_id
+        ),
+    ]
+    atlas_path.write_text(json.dumps(atlas))
+    overlay_path = repo / overlay_ref
+    overlay = json.loads(overlay_path.read_text())
+    overlay["task_id"] = task_id
+    overlay_path.write_text(json.dumps(overlay))
+    index_path = repo / ".orchestration/remaining-work/prompts/index.json"
+    index = json.loads(index_path.read_text())
+    index["entries"][0]["task_id"] = task_id
+    index_path.write_text(json.dumps(index))
+    core_json_path = (repo / packet_node["prompt_core_ref"]).with_name("core.json")
+    core_json = json.loads(core_json_path.read_text())
+    core_json["task_id"] = task_id
+    core_json["prompt_core"]["consumed_contracts"] = packet_node["consumed_contracts"]
+    core_json_path.write_text(json.dumps(core_json))
+    registry_path = repo / ".orchestration/remaining-work/atlas/contract-registry.json"
+    registry = json.loads(registry_path.read_text())
+    registry["entries"].append({"id": CONTRACT_ID, **historical_registry[CONTRACT_ID]})
+    registry_path.write_text(json.dumps(registry))
+    if ledger_present:
+        if forged:
+            ledger = {**ledger, "digest": "0" * 64}
+        ledger_path = repo / ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+        ledger_path.write_text(json.dumps(ledger))
+    return repo, overlay_ref, base, history
+
+
 def test_packet_preflight_passes_descendant_main_with_only_launch_metadata(tmp_path):
     m = load_mod()
     repo, overlay, base = make_packet_repo(tmp_path)
     got = m.packet_preflight(repo, "H3-X01", overlay)
-    assert got["status"] == "PASS"
+    assert got["status"] == "PASS", got
     assert got["base_sha"] == base
     assert got["workspace_action"] == "CREATE_ISOLATED_WORKTREE"
 
@@ -585,6 +703,110 @@ def test_packet_preflight_rejects_dependency_head_mismatch_as_stale(tmp_path):
     assert got["status"] == "FAIL"
     assert got["recommended_state"] == "STALE_IN_FLIGHT"
     assert "dependency_head_mismatch:H3-Y01" in got["problems"]
+
+
+@pytest.mark.parametrize("producer_id", ["H3-B01", "H3-B02"])
+def test_packet_preflight_accepts_exact_ledger_historical_producers(tmp_path, producer_id):
+    m = load_mod()
+    repo, overlay, _, _ = make_ledger_packet(tmp_path, task_id=producer_id)
+    got = m.packet_preflight(repo, producer_id, overlay)
+    assert got["status"] == "PASS", got
+    assert got["checks"]["contract_fingerprints"] == "MATCH"
+
+
+@pytest.mark.parametrize("consumer_fingerprint", ["V1", "V2"])
+def test_packet_preflight_rejects_ordinary_stale_consumer(tmp_path, consumer_fingerprint):
+    m = load_mod()
+    repo, overlay, _, history = make_ledger_packet(
+        tmp_path,
+        task_id="H3-ORDINARY-CONSUMER",
+        consumer_fingerprint=consumer_fingerprint,
+    )
+    got = m.packet_preflight(repo, "H3-ORDINARY-CONSUMER", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert f"contract_fingerprint_mismatch:{CONTRACT_ID}" in got["problems"]
+
+
+def test_packet_preflight_accepts_reconciled_v3_consumer(tmp_path):
+    m = load_mod()
+    repo, overlay, _, history = make_ledger_packet(
+        tmp_path,
+        task_id="H3-V3-CONSUMER",
+        consumer_fingerprint="V3",
+    )
+    # Its candidate consumed record and launch core represent the reconciled V3 tip.
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"][0]["candidate_generation"]["contract_fingerprints"][CONTRACT_ID] = history["v3_blob"]
+    atlas_path.write_text(json.dumps(atlas))
+    core_path = repo / atlas["nodes"][0]["prompt_core_ref"]
+    core_meta_path = core_path.with_name("core.json")
+    core_meta = json.loads(core_meta_path.read_text())
+    core_meta["prompt_core"]["consumed_contracts"] = atlas["nodes"][0]["consumed_contracts"]
+    core_meta_path.write_text(json.dumps(core_meta))
+    got = m.packet_preflight(repo, "H3-V3-CONSUMER", overlay)
+    assert got["status"] == "PASS"
+    assert got["checks"]["contract_transition_ledger"] == "VALID"
+    assert history["registry_by_id"][CONTRACT_ID]["fingerprint"] == history["v3_blob"]
+
+
+def test_packet_preflight_rejects_missing_or_forged_transition_ledger(tmp_path):
+    m = load_mod()
+    for ledger_present, forged in ((False, False), (True, True)):
+        case = tmp_path / f"case-{ledger_present}-{forged}"
+        repo, overlay, _, _ = make_ledger_packet(
+            case,
+            task_id="H3-ORDINARY-CONSUMER",
+            ledger_present=ledger_present,
+            forged=forged,
+        )
+        got = m.packet_preflight(repo, "H3-ORDINARY-CONSUMER", overlay)
+        assert got["status"] == "FAIL"
+        assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+        if ledger_present:
+            assert any("contract_transition_ledger_invalid" in item for item in got["problems"])
+        else:
+            assert got["problems"] == ["contract_transition_ledger_missing"]
+
+
+def test_packet_preflight_rejects_parseable_malformed_ledger_without_raising(tmp_path):
+    m = load_mod()
+    repo, overlay, _, history = make_ledger_packet(tmp_path)
+    ledger_path = repo / ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+    ledger = json.loads(ledger_path.read_text())
+    ledger.pop("digest")
+    ledger["edges"][0]["edge_id"] = {"malformed": "unhashable"}
+    ledger["digest"] = hashlib.sha256(
+        json.dumps(ledger, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        .encode("utf-8")
+    ).hexdigest()
+    ledger_path.write_text(json.dumps(ledger))
+    got = m.packet_preflight(repo, "H3-B01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert any("ledger_structure_invalid" in item for item in got["problems"])
+
+
+def test_packet_preflight_historical_ledger_does_not_authorize_unrelated_consumer(tmp_path):
+    m = load_mod()
+    repo, overlay, _, _ = make_ledger_packet(
+        tmp_path, task_id="H3-ORDINARY-CONSUMER"
+    )
+    got = m.packet_preflight(repo, "H3-ORDINARY-CONSUMER", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+
+
+def test_packet_preflight_historical_ledger_does_not_authorize_unrelated_producer(tmp_path):
+    m = load_mod()
+    repo, overlay, _, _ = make_ledger_packet(
+        tmp_path, task_id="H3-B01-ALIAS"
+    )
+    got = m.packet_preflight(repo, "H3-B01-ALIAS", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert f"contract_fingerprint_mismatch:{CONTRACT_ID}" in got["problems"]
 
 
 def test_packet_preflight_rejects_unsatisfied_dependency_state_before_build(tmp_path):
