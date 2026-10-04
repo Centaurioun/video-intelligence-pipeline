@@ -61,7 +61,8 @@
   },
   "contract_deltas": [
     "Candidate unconditionally requires a positive exact measured time_base mapping even when expected_timebase is null.",
-    "Unresolved: measured numerator is checked only as positive exact integer and is not bound to the source-native measured rational; candidate fails exact temporal authority."
+    "Unresolved: measured numerator is checked only as positive exact integer and is not bound to the source-native measured rational; candidate fails exact temporal authority.",
+    "Expected_timebase=None (the RefinementRequest optional-field default serialized into the closed request identity) is eligible with a valid measured timebase. Literal removal of the expected_timebase key from the closed request identity is rejected; this distinction is documented because the task separately says absent and null."
   ],
   "problems": [".orchestration/remaining-work/runs/H3-E01/problems/H3-E01-TIMEBASE-NUMERATOR-BINDING-001.json"],
   "controller_promotion_admissible": false,
