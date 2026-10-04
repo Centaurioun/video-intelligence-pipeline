@@ -1,0 +1,119 @@
+{
+  "schema_version": "h3-a07-task11-prebuild-lane-map.v1",
+  "task": "H3-A07-TASK11-FALSE-GREEN-PREBUILD-ORACLE-PACKET",
+  "base_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+  "mode": "PARALLEL_READ_ONLY_PREBUILD",
+  "dependency_gate": {
+    "dependency": "H3-A06",
+    "state": "NOT_SATISFIED",
+    "required_before": "A07 Task-11 implementation/build",
+    "current_packet_effect": "Design only; no A07 BUILD dispatched"
+  },
+  "parallel_lanes": [
+    {
+      "lane_id": "READONLY-SEAL-SIGNATURE",
+      "agent": "seal_attack",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "READ_ONLY",
+      "base_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+      "head_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+      "checkout_identity": "shared immutable worktree /private/tmp/h3-a07-task11-prebuild-20261005 on codex/h3-a07-task11-prebuild-20261005; read-only sharing",
+      "changed_paths": [],
+      "durable_handoff": "docs/agent-runs/run-20261005-h3-a07-task11-prebuild/lane-map.json (root synthesis of the lane report)",
+      "scope": "Old frozen seal signature versus successor handoff contract",
+      "result": "Required runtime implementation and named test absent at base; future owner mapped in oracle FG01"
+    },
+    {
+      "lane_id": "READONLY-FIXTURE-INDEPENDENCE",
+      "agent": "fixture_attack",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "READ_ONLY",
+      "base_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+      "head_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+      "checkout_identity": "shared immutable worktree /private/tmp/h3-a07-task11-prebuild-20261005 on codex/h3-a07-task11-prebuild-20261005; read-only sharing",
+      "changed_paths": [],
+      "durable_handoff": "docs/agent-runs/run-20261005-h3-a07-task11-prebuild/lane-map.json (root synthesis of the lane report)",
+      "scope": "Projection fixture expectation leakage",
+      "result": "Projection builder/test absent at base; independent-literal attack design returned for FG02"
+    },
+    {
+      "lane_id": "READONLY-MANIFEST-LITERAL",
+      "agent": "manifest_attack",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "READ_ONLY",
+      "base_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+      "head_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+      "checkout_identity": "shared immutable worktree /private/tmp/h3-a07-task11-prebuild-20261005 on codex/h3-a07-task11-prebuild-20261005; read-only sharing",
+      "changed_paths": [],
+      "durable_handoff": "docs/agent-runs/run-20261005-h3-a07-task11-prebuild/lane-map.json (root synthesis of the lane report)",
+      "scope": "Literal manifest-byte oracle independence",
+      "result": "Successor manifest files absent at base; pinned spec fixture/hash and non-oracle rule returned for FG03/FG05"
+    },
+    {
+      "lane_id": "READONLY-MISSING-MEMBER-DEFAULT",
+      "agent": "missing_attack",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "write_mode": "READ_ONLY",
+      "base_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+      "head_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+      "checkout_identity": "shared immutable worktree /private/tmp/h3-a07-task11-prebuild-20261005 on codex/h3-a07-task11-prebuild-20261005; read-only sharing",
+      "changed_paths": [],
+      "durable_handoff": "docs/agent-runs/run-20261005-h3-a07-task11-prebuild/lane-map.json (root synthesis of the lane report)",
+      "scope": "Missing member hidden by empty/default fallback",
+      "result": "Projection source capture absent at base; fail-closed attack and overlap boundary returned for FG04"
+    }
+  ],
+  "future_test_writer": {
+    "lane_id": "A07-T11-TEST-INTEGRATOR",
+    "activation": "Only after H3-A06 BUILD_GREEN and fresh contract/base reconciliation",
+    "model": "per current repository Codex Luna/medium policy",
+    "write_mode": "EXCLUSIVE_WRITER",
+    "paths": [
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py"
+    ],
+    "function_level_ownership": [
+      {
+        "path": "tests/gate0/unit/test_evidence_seal.py",
+        "tests": [
+          "test_old_frozen_seal_signature_cannot_accept_new_handoff_contract",
+          "test_seal_member_paths_match_independent_literal_set"
+        ]
+      },
+      {
+        "path": "tests/gate0/unit/test_evidence_projection.py",
+        "tests": [
+          "test_projection_fixture_does_not_supply_expected_values_to_verifier",
+          "test_manifest_expected_bytes_are_independent_literal",
+          "test_missing_member_cannot_be_hidden_by_empty_fixture_default"
+        ]
+      },
+      {
+        "path": "tests/gate0/unit/test_evidence_boundary.py",
+        "tests": [
+          "test_value_equal_capability_cannot_claim_registered_handoff",
+          "test_task11_contract_rejects_stale_v7_numbering"
+        ]
+      },
+      {
+        "path": "tests/gate0/unit/evidence_dag_fixtures.py",
+        "tests": [],
+        "responsibility": "Test-only pinned contract literals/helpers; no expected values imported from product code"
+      }
+    ],
+    "non_overlap_rule": "All four read-only lanes own no files. One future writer owns the four paths above; the test functions are disjoint oracle identities within those paths."
+  },
+  "lane_isolation_note": "The four investigators shared this immutable base worktree because all lanes were strictly read-only. Each lane has the same exact base/head SHA and no changed paths; only the root wrote the synthesized lane map. The review lane had a unique documentation write path.",
+  "constraints": [
+    "No product or test modification in prebuild",
+    "No live Stage-B or provider/process/build/signing/media execution",
+    "No untracked working-tree helper promoted into stable-base authority",
+    "No implementation-owned constant, serializer, fixture output, or runtime list may supply expected oracle values"
+  ]
+}

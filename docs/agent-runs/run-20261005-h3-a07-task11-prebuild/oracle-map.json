@@ -1,0 +1,264 @@
+{
+  "schema_version": "h3-a07-task11-prebuild-oracle-map.v1",
+  "task": "H3-A07-TASK11-FALSE-GREEN-PREBUILD-ORACLE-PACKET",
+  "status": "A07_TASK11_PREBUILD_READY",
+  "base_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+  "core": {
+    "task_id": "H3-A07",
+    "version": "h3-a07-core-v1.0.0",
+    "path": ".orchestration/remaining-work/prompts/H3-A07/core.md",
+    "sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7"
+  },
+  "dependency_state": {
+    "dependency": "H3-A06",
+    "kind": "HARD_BUILD_DEPENDENCY",
+    "controller_state_at_base": "PLANNED",
+    "satisfied": false,
+    "build_authorized_by_this_packet": false
+  },
+  "contract_blobs": {
+    "successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "task4_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "filesystem_paths_present_at_base": false
+  },
+  "observed_implementation": {
+    "state": "NOT_OBSERVED",
+    "reason": "The successor source modules and named tests are absent at the exact stable base; only frozen contracts and plans are inspectable.",
+    "absent_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py",
+      "tests/gate0/unit/test_evidence_constants.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py"
+    ]
+  },
+  "oracles": [
+    {
+      "id": "FG01_OLD_SEAL_SIGNATURE",
+      "core_required": true,
+      "attack": "A prior frozen seal/interface signature is presented as if it satisfied the successor N4A handoff contract.",
+      "contract_seams": [
+        "seal_n4b(s7, handoff)",
+        "N4ASealHandoff",
+        "successor Task-10 interface manifest"
+      ],
+      "current_files_functions": {
+        "observed": [],
+        "not_observed": [
+          "src/gate0/feasibility/macos_stage_b_evidence_seal.py::seal_n4b",
+          "tests/gate0/unit/test_evidence_seal.py"
+        ],
+        "contract_sources": [
+          "d3d7a4611e375317e651049bceb345fe0d879744:spec §5",
+          "5770a349b2b052e201d9c49b78092cb41bb38d39:Tasks 7,11",
+          "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md:5211-5224,25263"
+        ]
+      },
+      "future_exclusive_owner": {
+        "path": "tests/gate0/unit/test_evidence_seal.py",
+        "test": "test_old_frozen_seal_signature_cannot_accept_new_handoff_contract",
+        "writer": "single H3-A07 Task-11 test integrator"
+      },
+      "construction_and_assertion": "The old interface is explicitly pinned in the V7 plan manifest as `seal_n4b(s7, capability: N4ASealCapability) -> SealResult` at lines 5211-5224; a call site is shown at line 25263. The successor signature is `seal_n4b(s7, handoff: N4ASealHandoff) -> SealResult`. Pass the old capability object as the second argument and require fail-closed refusal. The new expected type/signature is independently pinned to spec §5. Runtime rejection is NOT_OBSERVED at base.",
+      "status": "DESIGN_ONLY; old/new call shapes pinned, runtime behavior absent at base"
+    },
+    {
+      "id": "FG02_FIXTURE_EXPECTATION_LEAK",
+      "core_required": true,
+      "attack": "Fixture generation supplies both the verifier input and the expected answer, so a shared fixture mutation moves both sides and leaves a false green.",
+      "contract_seams": [
+        "capture_signed_image_projection_source(application)",
+        "project_signed_image(source, measured_primitive)",
+        "independent spec §8 canonical identity literal"
+      ],
+      "current_files_functions": {
+        "observed": [],
+        "not_observed": [
+          "src/gate0/feasibility/macos_stage_b_evidence_projection.py::capture_signed_image_projection_source",
+          "src/gate0/feasibility/macos_stage_b_evidence_projection.py::project_signed_image",
+          "tests/gate0/unit/evidence_dag_fixtures.py"
+        ],
+        "contract_sources": [
+          "d3d7a4611e375317e651049bceb345fe0d879744:spec §§5,8",
+          "5770a349b2b052e201d9c49b78092cb41bb38d39:Tasks 3-5,11"
+        ]
+      },
+      "future_exclusive_owner": {
+        "path": "tests/gate0/unit/test_evidence_projection.py",
+        "test": "test_projection_fixture_does_not_supply_expected_values_to_verifier",
+        "support_path": "tests/gate0/unit/evidence_dag_fixtures.py",
+        "writer": "single H3-A07 Task-11 test integrator"
+      },
+      "construction_and_assertion": "Use a synthetic input fixture, but compare verifier output to test-local expectations from the immutable successor literal, never values returned by the same builder/helper. Mutate a source member or projected identity value and require refusal or mismatch against the unchanged literal oracle.",
+      "status": "DESIGN_ONLY; runtime verifier absent at base"
+    },
+    {
+      "id": "FG03_MANIFEST_BYTES_NOT_LITERAL",
+      "core_required": true,
+      "attack": "Expected manifest bytes are serialized or assembled through implementation-owned constants/helpers, allowing the production output and expected value to drift together.",
+      "contract_seams": [
+        "SignedImageProjection.canonical_identity_json_bytes",
+        "project_signed_image(source, measured_primitive)",
+        "spec §8 canonical fixture"
+      ],
+      "current_files_functions": {
+        "observed": [],
+        "not_observed": [
+          "src/gate0/feasibility/macos_stage_b_evidence_projection.py::project_signed_image",
+          "tests/gate0/unit/test_evidence_projection.py"
+        ],
+        "contract_sources": [
+          "d3d7a4611e375317e651049bceb345fe0d879744:spec §8",
+          "5770a349b2b052e201d9c49b78092cb41bb38d39:Task 11"
+        ]
+      },
+      "future_exclusive_owner": {
+        "path": "tests/gate0/unit/test_evidence_projection.py",
+        "test": "test_manifest_expected_bytes_are_independent_literal",
+        "writer": "single H3-A07 Task-11 test integrator"
+      },
+      "independent_literal": {
+        "utf8_bytes": 2110,
+        "sha256": "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310",
+        "format": "UTF-8, no BOM, compact canonical JSON, no final LF"
+      },
+      "construction_and_assertion": "Embed the exact successor §8 literal directly in test-owned data and assert byte-for-byte equality plus the independently literal length/digest. Expected bytes must not call production serializer, fixture builder, or any implementation-owned path/member constant.",
+      "status": "DESIGN_ONLY; literal value is available in pinned spec blob"
+    },
+    {
+      "id": "FG04_MISSING_MEMBER_EMPTY_DEFAULT",
+      "core_required": true,
+      "attack": "Remove one required signed-image member and let a missing lookup become an empty/default value, allowing the verifier/test to continue as if the complete projection existed.",
+      "contract_seams": [
+        "capture_signed_image_projection_source(application)",
+        "_parse_signed_image_projection_source(source, measured_primitive)",
+        "fixed eight-member S9 inventory"
+      ],
+      "current_files_functions": {
+        "observed": [],
+        "not_observed": [
+          "src/gate0/feasibility/macos_stage_b_evidence_projection.py::capture_signed_image_projection_source",
+          "src/gate0/feasibility/macos_stage_b_evidence_projection.py::_parse_signed_image_projection_source",
+          "tests/gate0/unit/evidence_dag_fixtures.py"
+        ],
+        "contract_sources": [
+          "d3d7a4611e375317e651049bceb345fe0d879744:spec §§3,7",
+          "5770a349b2b052e201d9c49b78092cb41bb38d39:Tasks 3-5,11"
+        ]
+      },
+      "future_exclusive_owner": {
+        "path": "tests/gate0/unit/test_evidence_projection.py",
+        "test": "test_missing_member_cannot_be_hidden_by_empty_fixture_default",
+        "writer": "single H3-A07 Task-11 test integrator"
+      },
+      "construction_and_assertion": "Delete or make unavailable exactly one required member. Require explicit refusal/NOT_OBSERVED and no projection result; assert that empty bytes, empty mapping/list, None, and defaults do not satisfy the member. Keep this separate from the manifest byte oracle.",
+      "status": "DESIGN_ONLY; runtime source capture absent at base"
+    },
+    {
+      "id": "FG05_IMPLEMENTATION_PATHS_NOT_ORACLE",
+      "core_required": false,
+      "attack": "A production-owned path/member list is reused to construct the expected tree, so an omitted, renamed, or added path is reflected in both implementation and oracle.",
+      "contract_seams": [
+        "seal_n4b(s7, handoff)",
+        "spec §3 exact fixed member/path inventory",
+        "Task-10 downstream S9 inventory assertion"
+      ],
+      "current_files_functions": {
+        "observed": [],
+        "not_observed": [
+          "src/gate0/feasibility/macos_stage_b_evidence_seal.py::seal_n4b",
+          "tests/gate0/unit/evidence_dag_interface_manifest.py"
+        ],
+        "contract_sources": [
+          "d3d7a4611e375317e651049bceb345fe0d879744:spec §§3,7",
+          "5770a349b2b052e201d9c49b78092cb41bb38d39:Tasks 8,10,11"
+        ]
+      },
+      "future_exclusive_owner": {
+        "path": "tests/gate0/unit/test_evidence_seal.py",
+        "test": "test_seal_member_paths_match_independent_literal_set",
+        "writer": "single H3-A07 Task-11 test integrator"
+      },
+      "construction_and_assertion": "Use a test-owned literal of the eight fixed output paths from successor spec §3 and compare the complete sealed path set. A mutation that removes, renames, or adds an implementation path must fail even if its local manifest/list changes with it. Do not import the implementation list to build expected paths.",
+      "status": "SUPPLEMENTAL DESIGN; exact path values come from pinned spec §3"
+    },
+    {
+      "id": "FG06_VALUE_EQUAL_CAPABILITY_IDENTITY",
+      "core_required": false,
+      "attack": "A copied or independently reconstructed value-equal capability is used to claim a handoff registered to the original capability.",
+      "contract_seams": [
+        "_bind_n4a_handoff(capability, handoff)",
+        "_claim_n4a_lifecycle(capability, repository_context, claimant, handoff)",
+        "registered referent/capability exact identity"
+      ],
+      "current_files_functions": {
+        "observed": [],
+        "not_observed": [
+          "src/gate0/feasibility/macos_stage_b_evidence_boundary.py::_bind_n4a_handoff",
+          "src/gate0/feasibility/macos_stage_b_evidence_boundary.py::_claim_n4a_lifecycle",
+          "tests/gate0/unit/test_evidence_boundary.py"
+        ],
+        "contract_sources": [
+          "d3d7a4611e375317e651049bceb345fe0d879744:spec §6",
+          "5770a349b2b052e201d9c49b78092cb41bb38d39:Tasks 2,9,11"
+        ]
+      },
+      "future_exclusive_owner": {
+        "path": "tests/gate0/unit/test_evidence_boundary.py",
+        "test": "test_value_equal_capability_cannot_claim_registered_handoff",
+        "writer": "single H3-A07 Task-11 test integrator"
+      },
+      "construction_and_assertion": "With a live original registration, present a copied/value-equal capability and require refusal with no claim-state mutation; then prove the original exact capability still claims once. Separately preserve the exact registered weak-referent assertion for handoff identity. Never rely on numeric id reuse.",
+      "status": "SUPPLEMENTAL DESIGN; Task-9 exact handoff-copy cases already exist in successor plan"
+    },
+    {
+      "id": "FG07_STALE_TASK_NUMBERING_OR_SPEC",
+      "core_required": false,
+      "attack": "An older Rev-18 V7 Task-11/12 specification or task mapping is accepted in place of the pinned projection-dataflow successor Task-11 contract.",
+      "contract_seams": [
+        "H3-A07 Frozen Core version/hash and consumed contract fingerprints",
+        "successor spec/plan blob IDs",
+        "old V7 plan Task numbering"
+      ],
+      "current_files_functions": {
+        "observed": [
+          ".orchestration/remaining-work/prompts/H3-A07/core.md",
+          "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md"
+        ],
+        "not_observed": [
+          "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md at stable base",
+          "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md at stable base"
+        ],
+        "contract_sources": [
+          ".orchestration/remaining-work/prompts/H3-A07/core.md:13,33-39,97-100",
+          "5770a349b2b052e201d9c49b78092cb41bb38d39:Task 11"
+        ]
+      },
+      "future_exclusive_owner": {
+        "path": "tests/gate0/unit/test_evidence_boundary.py",
+        "test": "test_task11_contract_rejects_stale_v7_numbering",
+        "support_path": "tests/gate0/unit/evidence_dag_fixtures.py",
+        "writer": "single H3-A07 Task-11 test integrator"
+      },
+      "construction_and_assertion": "Pin the successor core version/hash and spec/plan blob IDs in test-owned fixture data, and assert the expected Task-11 names/owners belong to that successor contract. Feed the old V7 Task numbering/spec mapping as a negative control; it must not satisfy the successor contract. Never infer expected ownership from implementation-owned test/path lists.",
+      "status": "SUPPLEMENTAL DESIGN; use blob IDs because named source files are absent at base"
+    }
+  ],
+  "test_write_ownership": {
+    "mode": "one writer integrates all Task-11 tests after H3-A06 BUILD_GREEN",
+    "owner": "H3-A07 Task-11 test integrator",
+    "exclusive_paths": [
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py"
+    ],
+    "prohibition": "The four prebuild investigators are read-only and own no implementation/test paths. Do not launch A07 BUILD before H3-A06 is BUILD_GREEN."
+  }
+}
