@@ -441,7 +441,7 @@ def test_branch_switch_to_same_candidate_cannot_redirect_handoff_publication(tmp
     assert git(repo, "ls-tree", "-r", "--name-only", "HEAD", "--", "g01-root-generation/H3-A07").splitlines() == []
 
 
-@pytest.mark.parametrize("field", ["handoff_digest", "prior_checkpoint_identity"])
+@pytest.mark.parametrize("field", ["handoff_digest", "prior_checkpoint_identity", "prior_history_head_sha"])
 def test_history_rejects_checkpoint_with_mismatched_binding_digest(tmp_path: Path, field: str):
     doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
     first = publish_genesis(doc, record, checkpoints, repositories, repo, controller)
@@ -465,7 +465,7 @@ def test_history_rejects_checkpoint_with_mismatched_binding_digest(tmp_path: Pat
     )
     bad_record = {"checkpoint": bad_checkpoint, "ref": bad_ref}
     bad_repositories = {**repositories, str(controller.resolve()): controller}
-    with pytest.raises(core().HandoffValidationError, match=field.replace("_", " ")):
+    with pytest.raises(core().HandoffValidationError, match="prior history head" if field == "prior_history_head_sha" else field.replace("_", " ")):
         publish_genesis(
             doc, record, checkpoints, bad_repositories, repo, controller,
             history=[accepted_record], accepted_checkpoint=bad_checkpoint,
@@ -495,6 +495,75 @@ def test_controller_checkpoint_append_lock_blocks_competing_worktree_writer(tmp_
 
     assert not (controller / relative).exists()
     assert lock.exists()
+
+
+def test_publisher_rejects_rolled_back_controller_checkpoint_branch_before_root_commit(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    git(controller, "reset", "--hard", "HEAD^")
+    with pytest.raises(core().HandoffPublicationError, match="controller history.*prior checkpoint"):
+        publish_genesis(doc, record, checkpoints, repositories, repo, controller)
+    assert git(repo, "rev-parse", "HEAD") == doc["candidate_sha"]
+    assert not (repo / "g01-root-generation").exists()
+
+
+def test_revision_expression_cannot_bypass_approved_target_ref_lock(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    with pytest.raises(core().HandoffPublicationError, match="literal.*branch ref"):
+        publish_genesis(
+            doc, record, checkpoints, repositories, repo, controller,
+            approved_target_ref="refs/heads/approved-target^",
+        )
+    assert git(repo, "rev-parse", "HEAD") == doc["candidate_sha"]
+    assert not (repo / "g01-root-generation").exists()
+
+
+@pytest.mark.parametrize("malformation", ["wrong_path", "descendant_commit"])
+def test_history_rejects_noncanonical_or_non_direct_handoff_ledger_record(tmp_path: Path, malformation: str):
+    doc, _, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    expected_branch = git(repo, "symbolic-ref", "HEAD")
+    canonical = "g01-root-generation/H3-A07/00000001/handoff.json"
+    path = "g01-root-generation/H3-A07/00000001/alternate.json" if malformation == "wrong_path" else canonical
+    publication = core().commit_handoff_artifact(
+        repo, path, core().canonical_json_bytes(doc),
+        expected_candidate_sha=doc["candidate_sha"], expected_candidate_branch=expected_branch,
+    )
+    ledger_head = publication["handoff_commit_sha"]
+    if malformation == "descendant_commit":
+        git(repo, "read-tree", "HEAD")
+        (repo / "unrelated.txt").write_text("extra ledger mutation\n")
+        git(repo, "add", "unrelated.txt")
+        git(repo, "commit", "-qm", "unrelated ledger mutation")
+        ledger_head = git(repo, "rev-parse", "HEAD")
+    record = {
+        "handoff": doc,
+        "bytes": core().canonical_json_bytes(doc),
+        "ledger_head_sha": ledger_head,
+        "handoff_ref": {
+            "locator": {"type": "GIT_BLOB", "object_id": publication["handoff_blob_sha"], "path": path},
+            "source_identity": "synthetic-repository", "source_revision": ledger_head,
+            "sha256": hashlib.sha256(core().canonical_json_bytes(doc)).hexdigest(),
+        },
+    }
+    cp0 = checkpoints[0]
+    checkpoint = {
+        "task_id": "H3-A07", "generation_id": doc["generation_id"],
+        "candidate_sha": doc["candidate_sha"], "tree_sha": doc["tree_sha"],
+        "handoff_commit_sha": ledger_head, "root_ledger_head_sha": ledger_head,
+        "prior_checkpoint_identity": core().canonical_json_digest(cp0["ref"]),
+        "prior_history_head_sha": None,
+        "handoff_digest": hashlib.sha256(record["bytes"]).hexdigest(),
+    }
+    cp_ref, _ = importlib.import_module("test_g01_root_candidate_handoff").put_json(
+        controller, "checkpoints/canonical-ledger-test.json", checkpoint,
+        identity=str(controller.resolve()),
+    )
+    repos = {**repositories, str(controller.resolve()): controller}
+    with pytest.raises(core().HandoffValidationError, match="canonical|direct child"):
+        core().validate_history(
+            "H3-A07", [record], accepted_checkpoint=checkpoint,
+            checkpoint_chain=[cp0, {"checkpoint": checkpoint, "ref": cp_ref}],
+            pinned_checkpoint_ref=cp_ref, repositories=repos, candidate_repository=repo,
+        )
 
 
 def test_unapproved_target_identity_is_rejected_before_publication(tmp_path: Path):

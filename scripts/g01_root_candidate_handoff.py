@@ -479,6 +479,9 @@ def _validate_checkpoint_document(checkpoint: Mapping[str, Any], task: str, reco
         raise HandoffValidationError("controller checkpoint handoff commit does not bind the accepted handoff")
     if checkpoint.get("handoff_digest") != hashlib.sha256(raw).hexdigest():
         raise HandoffValidationError("controller checkpoint handoff digest does not bind exact accepted handoff bytes")
+    expected_prior_history_head = handoff.get("prior_ledger_head_sha")
+    if checkpoint.get("prior_history_head_sha") != expected_prior_history_head:
+        raise HandoffValidationError("controller checkpoint prior history head does not bind the immediate preceding ledger head")
     if prior_checkpoint_ref is not None and checkpoint.get("prior_checkpoint_identity") != canonical_json_digest(prior_checkpoint_ref):
         raise HandoffValidationError("controller checkpoint prior checkpoint identity does not bind preceding checkpoint")
 
@@ -569,6 +572,12 @@ def validate_history(
             raise HandoffValidationError("handoff source revision is not the exact resulting root ledger head")
         _full_object(candidate_repository, ledger_head, "commit")
         verify_candidate_identity(handoff, candidate_repository)
+        canonical_path = f"g01-root-generation/{task_id}/{expected_ordinal:08d}/handoff.json"
+        if handoff_ref.get("locator", {}).get("path") != canonical_path:
+            raise HandoffValidationError("accepted handoff ref does not use its canonical generation ledger path")
+        direct_parent = _git(candidate_repository, "rev-parse", f"{ledger_head}^")
+        if direct_parent != handoff["candidate_sha"]:
+            raise HandoffValidationError("accepted handoff ledger commit is not the direct child of its exact candidate")
         if previous is not None:
             previous_head = _record_parts(records[expected_ordinal - 2])[2]
             ancestry = subprocess.run(["git", "-C", str(candidate_repository), "merge-base", "--is-ancestor", previous_head, ledger_head], capture_output=True)
@@ -899,6 +908,16 @@ def push_and_verify(repo: str | Path, remote: str, remote_ref: str, *, expected_
     return resulting_tip
 
 
+def validate_approved_target_ref(repo: str | Path, ref: str) -> str:
+    """Require an exact, literal local branch ref (no revision expressions)."""
+    if not isinstance(ref, str) or not ref.startswith("refs/heads/"):
+        raise HandoffPublicationError("approved integration target must be a literal fully qualified branch ref")
+    result = subprocess.run(["git", "-C", str(repo), "check-ref-format", ref], capture_output=True, text=True)
+    if result.returncode:
+        raise HandoffPublicationError("approved integration target must be a literal fully qualified branch ref")
+    return ref
+
+
 def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes: bytes, *, expected_candidate_sha: str, expected_candidate_branch: str) -> dict[str, str]:
     """Commit one new blob atop the exact candidate without touching its files/index."""
     path = Path(relative_path)
@@ -946,8 +965,7 @@ def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes:
 @contextmanager
 def _lock_approved_target_ref(repo: str | Path, ref: str):
     """Hold Git's per-ref lock so cooperating Git ref updates cannot race publication."""
-    if not ref.startswith("refs/heads/") or ".." in Path(ref).parts or ref.endswith("/") or ".lock" in ref:
-        raise HandoffPublicationError("approved integration target must be a full local branch ref")
+    validate_approved_target_ref(repo, ref)
     lock_ref = Path(_git(repo, "rev-parse", "--git-path", f"{ref}.lock"))
     if not lock_ref.is_absolute():
         lock_ref = Path(repo).resolve() / lock_ref
@@ -963,7 +981,11 @@ def _lock_approved_target_ref(repo: str | Path, ref: str):
         lock_ref.unlink(missing_ok=True)
 
 
-def append_controller_checkpoint(controller_repo: str | Path, relative_path: str, checkpoint: Mapping[str, Any]) -> dict[str, Any]:
+def append_controller_checkpoint(
+    controller_repo: str | Path, relative_path: str, checkpoint: Mapping[str, Any], *,
+    expected_prior_checkpoint_revision: str | None = None,
+    expected_controller_branch: str | None = None,
+) -> dict[str, Any]:
     """Serialize append-only checkpoint updates across linked controller worktrees."""
     lock_key = hashlib.sha256(relative_path.encode("utf-8")).hexdigest()
     lock_path = _git_common_dir(controller_repo) / "g01-publication-checkpoint-locks" / f"{lock_key}.lock"
@@ -982,13 +1004,21 @@ def append_controller_checkpoint(controller_repo: str | Path, relative_path: str
         stream.flush()
         os.fsync(stream.fileno())
     try:
-        return _append_controller_checkpoint_locked(controller_repo, relative_path, checkpoint)
+        return _append_controller_checkpoint_locked(
+            controller_repo, relative_path, checkpoint,
+            expected_prior_checkpoint_revision=expected_prior_checkpoint_revision,
+            expected_controller_branch=expected_controller_branch,
+        )
     finally:
         (lock_path / "lock.json").unlink(missing_ok=True)
         lock_path.rmdir()
 
 
-def _append_controller_checkpoint_locked(controller_repo: str | Path, relative_path: str, checkpoint: Mapping[str, Any]) -> dict[str, Any]:
+def _append_controller_checkpoint_locked(
+    controller_repo: str | Path, relative_path: str, checkpoint: Mapping[str, Any], *,
+    expected_prior_checkpoint_revision: str | None,
+    expected_controller_branch: str | None,
+) -> dict[str, Any]:
     """Append canonical checkpoint bytes to controller history using O_EXCL."""
     path = Path(relative_path)
     if path.is_absolute() or ".." in path.parts or len(path.parts) != 6 or path.parts[0:2] != (".orchestration", "goals") or path.parts[3:5] != ("publication-checkpoints", checkpoint.get("task_id")) or path.suffix != ".json":
@@ -996,6 +1026,13 @@ def _append_controller_checkpoint_locked(controller_repo: str | Path, relative_p
     full = Path(controller_repo) / path
     full.parent.mkdir(parents=True, exist_ok=True)
     head_before = _git(controller_repo, "rev-parse", "HEAD")
+    if expected_controller_branch is not None and _git(controller_repo, "symbolic-ref", "HEAD") != expected_controller_branch:
+        raise HandoffPublicationError("controller branch changed before checkpoint append")
+    if expected_prior_checkpoint_revision is not None:
+        _full_object(controller_repo, expected_prior_checkpoint_revision, "commit")
+        ancestry = subprocess.run(["git", "-C", str(controller_repo), "merge-base", "--is-ancestor", expected_prior_checkpoint_revision, head_before], capture_output=True)
+        if ancestry.returncode:
+            raise HandoffPublicationError("controller history does not descend from the pinned prior checkpoint")
     raw = canonical_json_bytes(checkpoint)
     already_committed = subprocess.run(["git", "-C", str(controller_repo), "cat-file", "-e", f"{head_before}:{path.as_posix()}"], capture_output=True)
     if already_committed.returncode == 0:
@@ -1024,6 +1061,8 @@ def _append_controller_checkpoint_locked(controller_repo: str | Path, relative_p
         tree_id = subprocess.run(["git", "-C", str(controller_repo), "write-tree"], env=env, check=True, capture_output=True, text=True).stdout.strip()
         revision = subprocess.run(["git", "-C", str(controller_repo), "commit-tree", tree_id, "-p", head_before, "-m", f"Accept G01 handoff checkpoint {path.parts[-1]}"], check=True, capture_output=True, text=True).stdout.strip()
         branch = _git(controller_repo, "symbolic-ref", "HEAD")
+        if expected_controller_branch is not None and branch != expected_controller_branch:
+            raise HandoffPublicationError("controller branch changed during checkpoint append")
         updated = subprocess.run(["git", "-C", str(controller_repo), "update-ref", branch, revision, head_before], capture_output=True, text=True)
         if updated.returncode:
             raise HandoffPublicationError("controller history advanced during checkpoint append; file is preserved for recovery")
@@ -1031,6 +1070,16 @@ def _append_controller_checkpoint_locked(controller_repo: str | Path, relative_p
         index_path.unlink(missing_ok=True)
     blob = _git(controller_repo, "rev-parse", f"{revision}:{path.as_posix()}")
     return {"locator": {"type": "GIT_BLOB", "object_id": blob, "path": path.as_posix()}, "source_identity": str(Path(controller_repo).resolve()), "source_revision": revision, "sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def _validate_controller_checkpoint_base(controller_repo: str | Path, prior_revision: str, expected_branch: str) -> None:
+    if _git(controller_repo, "symbolic-ref", "HEAD") != expected_branch:
+        raise HandoffPublicationError("controller branch changed from the pinned checkpoint lane")
+    _full_object(controller_repo, prior_revision, "commit")
+    current_head = _git(controller_repo, "rev-parse", "HEAD")
+    ancestry = subprocess.run(["git", "-C", str(controller_repo), "merge-base", "--is-ancestor", prior_revision, current_head], capture_output=True)
+    if ancestry.returncode:
+        raise HandoffPublicationError("controller history does not descend from the pinned prior checkpoint")
 
 
 def publish_handoff(
@@ -1081,6 +1130,9 @@ def publish_handoff(
     )
     try:
         validate_history(task, history, accepted_checkpoint=accepted_checkpoint, checkpoint_chain=checkpoint_chain, pinned_checkpoint_ref=pinned_checkpoint_ref, repositories=repositories, candidate_repository=candidate_repository)
+        _validate_controller_checkpoint_base(
+            controller_repo, pinned_checkpoint_ref["source_revision"], controller_branch,
+        )
         generation_id = validate_next_generation(
             history, handoff, accepted_checkpoint, checkpoint_chain,
             proposal_bytes=proposal_bytes, pinned_checkpoint_ref=pinned_checkpoint_ref,
@@ -1181,7 +1233,11 @@ def publish_handoff(
             "durability": durability,
         }
         checkpoint_path = f".orchestration/goals/{goal_id}/publication-checkpoints/{task}/{ordinal:08d}.json"
-        checkpoint_ref = append_controller_checkpoint(controller_repo, checkpoint_path, checkpoint)
+        checkpoint_ref = append_controller_checkpoint(
+            controller_repo, checkpoint_path, checkpoint,
+            expected_prior_checkpoint_revision=pinned_checkpoint_ref["source_revision"],
+            expected_controller_branch=controller_branch,
+        )
         return {
             "status": "PUBLISHED", "generation_id": generation_id,
             "handoff": handoff, **published, "handoff_digest": handoff_digest,

@@ -114,8 +114,16 @@ def fully_resolvable_genesis(repo: Path):
     tree = git(repo, "rev-parse", f"{candidate}^{{tree}}")
     task = "H3-A07"
     generation = f"g01-root-generation/{task}/00000001"
+    controller = repo.parent / f"{repo.name}-controller"
+    controller.mkdir()
+    git(controller, "init", "-q")
+    git(controller, "config", "user.name", "Synthetic Controller")
+    git(controller, "config", "user.email", "controller@example.invalid")
+    (controller / "controller.txt").write_text("controller base\n")
+    git(controller, "add", "controller.txt")
+    git(controller, "commit", "-qm", "controller base")
     empty_checkpoint = core.empty_checkpoint(task)
-    cp0_ref, _ = put_json(repo, "evidence/checkpoint-empty.json", empty_checkpoint)
+    cp0_ref, _ = put_json(controller, "evidence/checkpoint-empty.json", empty_checkpoint, identity=str(controller.resolve()))
     stale_doc = {"task_id": task, "generation_id": generation, "target_identity": "approved-target", "base_sha": base, "compared_integration_head_sha": base, "comparison_procedure": "EXACT_SHA_EQUALITY", "status": "CURRENT"}
     stale_ref, _ = put_json(repo, "evidence/stale-base.json", stale_doc)
     review_doc = {"task_id": task, "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "status": "NOT_OBSERVED"}
@@ -136,13 +144,19 @@ def fully_resolvable_genesis(repo: Path):
     doc["problem_delta_inventory_ref"] = inventory_ref
     doc["terminal_receipt_refs"] = [receipt_ref]
     doc["evidence_refs"] = sorted([candidate_ref, supporting_ref], key=lambda ref: (ref["locator"]["object_id"], ref["locator"]["path"], ref["source_identity"], ref["source_revision"], ref["sha256"]))
-    handoff_ref, handoff_bytes = put_json(repo, "ledger/H3-A07-00000001.json", doc)
-    accepted_head = handoff_ref["source_revision"]
-    checkpoint1 = {"task_id": task, "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "handoff_commit_sha": accepted_head, "root_ledger_head_sha": accepted_head, "prior_checkpoint_identity": core.canonical_json_digest(cp0_ref), "handoff_digest": hashlib.sha256(handoff_bytes).hexdigest()}
-    cp1_ref, _ = put_json(repo, "evidence/checkpoint-accepted-1.json", checkpoint1)
+    handoff_bytes = core.canonical_json_bytes(doc)
+    git(repo, "reset", "--hard", candidate)
+    publication = core.commit_handoff_artifact(
+        repo, f"{generation}/handoff.json", handoff_bytes,
+        expected_candidate_sha=candidate, expected_candidate_branch=git(repo, "symbolic-ref", "HEAD"),
+    )
+    accepted_head = publication["handoff_commit_sha"]
+    handoff_ref = {"locator": {"type": "GIT_BLOB", "object_id": publication["handoff_blob_sha"], "path": f"{generation}/handoff.json"}, "source_identity": "synthetic-repository", "source_revision": accepted_head, "sha256": hashlib.sha256(handoff_bytes).hexdigest()}
+    checkpoint1 = {"task_id": task, "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "handoff_commit_sha": accepted_head, "root_ledger_head_sha": accepted_head, "prior_checkpoint_identity": core.canonical_json_digest(cp0_ref), "prior_history_head_sha": None, "handoff_digest": hashlib.sha256(handoff_bytes).hexdigest()}
+    cp1_ref, _ = put_json(controller, "evidence/checkpoint-accepted-1.json", checkpoint1, identity=str(controller.resolve()))
     record = {"handoff": doc, "bytes": handoff_bytes, "ledger_head_sha": accepted_head, "handoff_ref": handoff_ref}
     checkpoints = [{"checkpoint": empty_checkpoint, "ref": cp0_ref}, {"checkpoint": checkpoint1, "ref": cp1_ref}]
-    return doc, record, checkpoints, {"synthetic-repository": repo}
+    return doc, record, checkpoints, {"synthetic-repository": repo, str(controller.resolve()): controller}
 
 
 @pytest.fixture
@@ -344,10 +358,14 @@ def test_full_problem_delta_inventory_binds_exact_bytes_scope_and_explicit_empty
     doc["deltas"] = [{"delta_id": delta["delta_id"], "ref": delta_ref, "sha256": hashlib.sha256(delta_bytes).hexdigest()}]
     inventory_ref, _ = put_json(synthetic_repo, "evidence/problem-delta-inventory-full.json", {"task_id": task, "generation_id": generation, "problems": [{"problem_id": problem["problem_id"], "sha256": hashlib.sha256(problem_bytes).hexdigest()}], "deltas": [{"delta_id": delta["delta_id"], "sha256": hashlib.sha256(delta_bytes).hexdigest()}]})
     doc["problem_delta_inventory_ref"] = inventory_ref
-    handoff_ref, raw = put_json(synthetic_repo, "ledger/H3-A07-00000001-full-inventory.json", doc)
-    ledger_head = handoff_ref["source_revision"]
-    checkpoint = {"task_id": task, "generation_id": generation, "candidate_sha": doc["candidate_sha"], "tree_sha": doc["tree_sha"], "handoff_commit_sha": ledger_head, "root_ledger_head_sha": ledger_head, "prior_checkpoint_identity": core.canonical_json_digest(checkpoints[0]["ref"]), "handoff_digest": hashlib.sha256(raw).hexdigest()}
-    checkpoint_ref, _ = put_json(synthetic_repo, "evidence/checkpoint-accepted-full-inventory.json", checkpoint)
+    raw = core.canonical_json_bytes(doc)
+    git(synthetic_repo, "reset", "--hard", doc["candidate_sha"])
+    publication = core.commit_handoff_artifact(synthetic_repo, f"{generation}/handoff.json", raw, expected_candidate_sha=doc["candidate_sha"], expected_candidate_branch=git(synthetic_repo, "symbolic-ref", "HEAD"))
+    ledger_head = publication["handoff_commit_sha"]
+    handoff_ref = {"locator": {"type": "GIT_BLOB", "object_id": publication["handoff_blob_sha"], "path": f"{generation}/handoff.json"}, "source_identity": "synthetic-repository", "source_revision": ledger_head, "sha256": hashlib.sha256(raw).hexdigest()}
+    controller = repositories[checkpoints[0]["ref"]["source_identity"]]
+    checkpoint = {"task_id": task, "generation_id": generation, "candidate_sha": doc["candidate_sha"], "tree_sha": doc["tree_sha"], "handoff_commit_sha": ledger_head, "root_ledger_head_sha": ledger_head, "prior_checkpoint_identity": core.canonical_json_digest(checkpoints[0]["ref"]), "prior_history_head_sha": None, "handoff_digest": hashlib.sha256(raw).hexdigest()}
+    checkpoint_ref, _ = put_json(controller, "evidence/checkpoint-accepted-full-inventory.json", checkpoint, identity=str(controller.resolve()))
     record = {"handoff": doc, "bytes": raw, "ledger_head_sha": ledger_head, "handoff_ref": handoff_ref}
     checkpoints = [checkpoints[0], {"checkpoint": checkpoint, "ref": checkpoint_ref}]
     core.validate_handoff(doc, raw, repositories, history=[record], checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"], candidate_repository=synthetic_repo)
@@ -706,10 +724,14 @@ def fully_resolvable_successor(repo: Path):
     proposal["feature_review"] = {"status": "NOT_OBSERVED", "candidate_sha": candidate, "tree_sha": tree, "generation_id": generation, "ref": review_ref, "sha256": review_ref["sha256"]}
     proposal["contract_snapshot_refs"] = {"consumed": {"contracts": consumed, "snapshot_ref": consumed_ref}, "produced": {"contracts": produced, "snapshot_ref": produced_ref}}
     proposal["problem_delta_inventory_ref"] = inventory_ref
-    proposal_ref, proposal_bytes = put_json(repo, "ledger/H3-A07-00000002.json", proposal)
-    next_head = proposal_ref["source_revision"]
-    checkpoint2 = {"task_id": "H3-A07", "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "handoff_commit_sha": next_head, "root_ledger_head_sha": next_head, "prior_checkpoint_identity": core.canonical_json_digest(prior_checkpoint_ref), "handoff_digest": hashlib.sha256(proposal_bytes).hexdigest()}
-    checkpoint2_ref, _ = put_json(repo, "evidence/checkpoint-accepted-2.json", checkpoint2)
+    proposal_bytes = core.canonical_json_bytes(proposal)
+    git(repo, "reset", "--hard", candidate)
+    publication = core.commit_handoff_artifact(repo, f"{generation}/handoff.json", proposal_bytes, expected_candidate_sha=candidate, expected_candidate_branch=git(repo, "symbolic-ref", "HEAD"))
+    next_head = publication["handoff_commit_sha"]
+    proposal_ref = {"locator": {"type": "GIT_BLOB", "object_id": publication["handoff_blob_sha"], "path": f"{generation}/handoff.json"}, "source_identity": "synthetic-repository", "source_revision": next_head, "sha256": hashlib.sha256(proposal_bytes).hexdigest()}
+    controller = repositories[prior_checkpoint_ref["source_identity"]]
+    checkpoint2 = {"task_id": "H3-A07", "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "handoff_commit_sha": next_head, "root_ledger_head_sha": next_head, "prior_checkpoint_identity": core.canonical_json_digest(prior_checkpoint_ref), "prior_history_head_sha": prior_head, "handoff_digest": hashlib.sha256(proposal_bytes).hexdigest()}
+    checkpoint2_ref, _ = put_json(controller, "evidence/checkpoint-accepted-2.json", checkpoint2, identity=str(controller.resolve()))
     record2 = {"handoff": proposal, "bytes": proposal_bytes, "ledger_head_sha": next_head, "handoff_ref": proposal_ref}
     chain = [*checkpoints, {"checkpoint": checkpoint2, "ref": checkpoint2_ref}]
     return proposal, record2, chain, repositories, repo, first_record
@@ -781,8 +803,9 @@ def test_history_revalidates_every_prior_generation_evidence_binding(synthetic_r
     raw = core.canonical_json_bytes(first)
     handoff_ref, committed_bytes = put_json(synthetic_repo, "ledger/H3-A07-00000001-invalid-review-digest.json", first)
     ledger_head = handoff_ref["source_revision"]
-    checkpoint = {"task_id": "H3-A07", "generation_id": first["generation_id"], "candidate_sha": first["candidate_sha"], "tree_sha": first["tree_sha"], "handoff_commit_sha": ledger_head, "root_ledger_head_sha": ledger_head, "prior_checkpoint_identity": core.canonical_json_digest(checkpoints[0]["ref"]), "handoff_digest": hashlib.sha256(committed_bytes).hexdigest()}
-    checkpoint_ref, _ = put_json(synthetic_repo, "evidence/checkpoint-invalid-review-history.json", checkpoint)
+    checkpoint = {"task_id": "H3-A07", "generation_id": first["generation_id"], "candidate_sha": first["candidate_sha"], "tree_sha": first["tree_sha"], "handoff_commit_sha": ledger_head, "root_ledger_head_sha": ledger_head, "prior_checkpoint_identity": core.canonical_json_digest(checkpoints[0]["ref"]), "prior_history_head_sha": None, "handoff_digest": hashlib.sha256(committed_bytes).hexdigest()}
+    controller = repositories[checkpoints[0]["ref"]["source_identity"]]
+    checkpoint_ref, _ = put_json(controller, "evidence/checkpoint-invalid-review-history.json", checkpoint, identity=str(controller.resolve()))
     invalid_record = {"handoff": first, "bytes": committed_bytes, "ledger_head_sha": ledger_head, "handoff_ref": handoff_ref}
     chain = [checkpoints[0], {"checkpoint": checkpoint, "ref": checkpoint_ref}]
     with pytest.raises(ValueError):

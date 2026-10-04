@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from g01_root_candidate_handoff import HandoffPublicationError, canonical_json_bytes, parse_canonical_json, publish_handoff
+from g01_root_candidate_handoff import HandoffPublicationError, canonical_json_bytes, parse_canonical_json, publish_handoff, validate_approved_target_ref
 
 
 def _load_envelope(path: Path) -> dict[str, Any]:
@@ -56,6 +56,7 @@ def main(argv: list[str] | None = None) -> int:
         data = _load_envelope(args.input)
         candidate_repository = Path(data["candidate_repository"]).resolve()
         approved_target_ref = data["approved_target_ref"]
+        validate_approved_target_ref(candidate_repository, approved_target_ref)
 
         def resolve_approved_target() -> str:
             result = subprocess.run(
