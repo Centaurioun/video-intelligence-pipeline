@@ -1,0 +1,65 @@
+{
+  "schema_version": "h3-b05-independent-plan-review-followup.v1",
+  "run_id": "H3-B05-T1-CONTROLLER-MEDIATED-AUTHORITY-OWNER-APPROVAL-AND-PLAN",
+  "lane_id": "H3-B05-T1-PLAN-INDEPENDENT-REREVIEW",
+  "lane_base_sha": "9238898fa1d34e4fd9fa16d4b23102ef0d595dc1",
+  "compared_base": "0c57402ff2fae3e713083f8e554ba5a7c9ae7b2c",
+  "compared_head": "9238898fa1d34e4fd9fa16d4b23102ef0d595dc1",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/owner-decision-t1-approval-20261004.json",
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/owner-decision-t1-approval-20261004.md",
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/plan-review-independent.json",
+    "docs/superpowers/plans/2026-10-04-h3-b05-t1-query-authority-implementation-plan.md"
+  ],
+  "disposition": "NEEDS_CHANGES",
+  "blocker_state": "BLOCKED_ON_EXECUTION_ENVIRONMENT_IDENTITY_AND_PROTECTION_CRITERIA",
+  "open_problem_id": "H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED",
+  "tests_run": false,
+  "initial_findings": [
+    {
+      "id": "B05-T1-PLAN-001",
+      "disposition": "PARTIALLY_RESOLVED",
+      "evidence": "Plan Trusted Invocation items 1 and 7 bind candidate_sha to candidate_sha^{tree}, require controller-owned caller-inaccessible read-only materialization, complete-tree/dirty/untracked/ignored/injected-file checks, fixed import path, sanitized environment, fixed working directory, and protection through execution. Milestone B names tracked-source, untracked/dirty, PYTHONPATH/cwd, and TOCTOU attacks. However, the plan does not identify or digest/protect the interpreter executable and imported runtime/dependency environment themselves; see new finding B05-T1-PLAN-004."
+    },
+    {
+      "id": "B05-T1-PLAN-002",
+      "disposition": "RESOLVED",
+      "evidence": "Milestone B names restart reload/current snapshot and revocations, prior-invocation context after restart, consumed-context replay, and requires runtime/engine counters remain zero. Milestone D separately enumerates stale prior-invocation, restart reload, and consumed channel replay."
+    },
+    {
+      "id": "B05-T1-PLAN-003",
+      "disposition": "RESOLVED_WITH_A_GATE",
+      "evidence": "Trusted Invocation item 5 specifies supervisor-created anonymous one-use pipe/socketpair, descriptor inheritance closure, child identity binding, lifecycle/invalidation, no caller-visible handle selector, and anti-read/duplicate/proxy/reassignment requirements. Milestone A requires exact host/OS ownership/isolation and evidence; it halts before B if caller isolation cannot be proven, and E gates deployment adoption."
+    }
+  ],
+  "findings": [
+    {
+      "id": "B05-T1-PLAN-004",
+      "severity": "MAJOR",
+      "title": "Interpreter and imported dependency bytes are not bound to the selected execution image",
+      "evidence": "Plan record field candidate_sha/candidate_tree_id binds the repository tree. Trusted Invocation items 1 and 7 say 'fixed trusted interpreter', 'protected interpreter', fixed import path, and sanitized environment, but specify no controller-owned immutable interpreter/runtime environment identity, executable/dependency digest, ownership/mode check, or verification that imported standard-library/site-packages/native extension bytes cannot be replaced by caller-writable files. Milestone A inventories interpreter and environment control but does not explicitly require byte identity/protection and a substitution acceptance test. The named B tests ignore caller PYTHONPATH/cwd and mutate candidate files/tree, but do not substitute the interpreter executable or imported dependency environment. `src/vip_fvs/coordinator.py::query_local_index` receives an already-constructed runtime and reaches engine behavior, so any code imported before the private seam is consequential to the authority boundary."
+      ,
+      "impact": "A caller able to alter or redirect the interpreter or imported dependency bytes could run code not represented by candidate_sha^{tree} while presenting the selected candidate identity. This leaves the central claim that the actual executed code is bound to the authorization incompletely specified, even though source-tree and environment-variable substitution are covered."
+      ,
+      "recommendation": "Make the execution environment a supervisor-owned, caller-inaccessible, immutable image (or equivalent OS-enforced boundary); identify and verify the interpreter plus all imported code/dependencies used by the controller/query child, and keep them protected through exit. Add an adversarial test for caller replacement/redirection of the executable and imported dependency bytes. If the target host cannot establish this, fail closed before runtime."
+    }
+  ],
+  "checks": {
+    "t1_currentness_and_restart": "PASS: live controller current selector/revocation source, restart reload, new invocation identity, and fail-closed unavailable/stale states are specified.",
+    "revocation_at_use": "PASS: every query checks the exact authority identity against current controller revocation view; immutable revoked=false is insufficient.",
+    "direct_cli_fail_closed": "PASS: direct real query-local returns QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE before runtime/engine; diagnostic mode is separate and non-authoritative.",
+    "original_tdd_attacks": "PASS_WITH_GAP: restart, stale context, consumed channel, dirty/untracked tree, PYTHONPATH/cwd, and TOCTOU are named; interpreter/dependency-byte substitution remains open under finding B05-T1-PLAN-004.",
+    "separate_a_e_gates": "PASS: each future milestone A-E states separate explicit owner authorization and gating; current approval is plan-only.",
+    "t2": "PASS: explicitly unsupported; no rollback-resistant freshness claim or trust anchor is introduced."
+  },
+  "evidence": [
+    "Plan: Trusted Invocation, Currentness, Revocation, and Runtime Channel items 1-8",
+    "Plan: Milestone A work and gate; Milestone B tasks 1-3; Milestone D cases; Milestone E adoption gate",
+    "Owner decision JSON: T1 assumptions, unsupported T2 statement, authorized_now/not_authorized, separate future milestones",
+    "Trust-root refinement: sections 2-5, including T1 restart/currentness and T2 limitation",
+    "Frozen v1.0.2 core: requirements 1-12, including candidate and substitution bindings",
+    "Problem record H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED remains unresolved",
+    "Targeted call site: src/vip_fvs/coordinator.py::query_local_index constructs the generation spec and dispatches engine.query using supplied runtime"
+  ],
+  "review_scope_note": "Independent read-only re-review of the full changed artifact set versus the specified design base, prior findings, owner decision, trust-root design, v1.0.2 core/Problem record, and targeted coordinator/CLI/test call sites. No tests were run and no product artifacts were changed."
+}
