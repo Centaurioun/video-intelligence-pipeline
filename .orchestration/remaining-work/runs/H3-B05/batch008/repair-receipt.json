@@ -83,6 +83,13 @@
     ".orchestration/remaining-work/runs/H3-B05/batch008/problems/NEEDS_CONTRACT_RECONCILIATION_QUERY_POLICY_SCOPE.json"
   ],
   "durable_handoff": ".orchestration/remaining-work/runs/H3-B05/batch008/repair-receipt.json",
-  "push_status": "PENDING_NON_FORCE_PUSH",
+  "push_status": "SUCCESS_NON_FORCE_FOR_HEAD_A7AA084E",
+  "push_evidence": {
+    "remote": "origin",
+    "branch": "repair/h3-b05-batch008-findings-20261004",
+    "pushed_head": "a7aa084ee51b6ce41cd5ea6bd6a6bdbfd4d66bc3",
+    "method": "new branch push, non-force",
+    "fetch_compare": "local and remote branch heads equal at a7aa084ee51b6ce41cd5ea6bd6a6bdbfd4d66bc3"
+  },
   "next_action": "Resolve the owner-authorized immutable query policy/scope provenance seam through separate contract reconciliation, then run a separate exact-candidate VERIFY task."
 }
