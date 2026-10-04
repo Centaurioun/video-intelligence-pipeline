@@ -74,7 +74,18 @@
     "candidate_commit_and_tree": "VERIFIED",
     "frozen_core_sha256": "VERIFIED",
     "contract_blob": "VERIFIED",
-    "audit_json_syntax": "VERIFIED"
+    "audit_json_syntax": "VERIFIED",
+    "workspace_verifier": {
+      "status": "FAILED_UNRELATED_CHECKS",
+      "exit_code": 1,
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "ignored prototype .env.local absent in isolated worktree"
+      ]
+    },
+    "staged_secret_scan": "PASS",
+    "tests": "NOT_RUN_READ_ONLY_AUDIT"
   },
   "push_status": "PENDING",
   "next_action": "Complete independent review, validate artifacts, and push requested branch."

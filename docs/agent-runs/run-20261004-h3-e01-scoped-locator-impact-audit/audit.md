@@ -42,6 +42,8 @@ This distinction is why the remaining pathname race does not require product rep
 
 An independent read-only review is recorded in [`independent-review.md`](independent-review.md). It found no counterevidence and accepted the scoped disposition. Exact object identity, core hash, contract blob, candidate source blobs, and authored JSON syntax were checked with local Git/hash/parser commands. No tests were run or source files changed.
 
+The repository-wide `scripts/verify-workspace.sh` was run before push. Its high-confidence staged secret scan passed. The full verifier exited 1 on three checks outside this audit: this execution branch is not `main`, the reference-pack `--check` failed, and the isolated worktree does not contain the ignored local `prototypes/google-video-analyzer/.env.local`. The other listed verifier checks passed. These results do not alter the read-only source/contract finding; the verifier failures are reported as repository-level limitations, not E01 Problems.
+
 ## Final receipt
 
 ```text
@@ -58,6 +60,7 @@ DISPOSITION=CONFORMS_WITHOUT_PRODUCT_CHANGE
 MINIMUM_FUTURE_REPAIR=NONE
 CODE_REVIEW=ACCEPTED_NO_FINDINGS; NO_PRODUCT_CHANGE_REVIEWED
 PROBLEMS=NONE
+PROBLEMS=NONE; REPOSITORY_VERIFIER=FAILED_3_UNRELATED_CHECKS; STAGED_SECRET_SCAN=PASS
 PUSH_STATUS=PENDING
-NEXT_ACTION=VERIFY_AUDIT_ARTIFACTS_AND_PUSH_REQUESTED_EXECUTION_BRANCH
+NEXT_ACTION=FETCH_CHECK_AND_PUSH_REQUESTED_REMOTE_BRANCH
 ```
