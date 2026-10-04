@@ -19,6 +19,7 @@ from remaining_work_contracts import (
     LEDGER_V1_BLOB,
     authorized_self_transition,
     ledger_authorizes_historical_input,
+    ledger_authorizes_historical_output,
     produced_blob_mismatches,
     validate_transition_ledger,
 )
@@ -441,7 +442,9 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
                     f"contract fingerprint mismatch for {node_id}: {item['id']}"
                 )
 
-        for contract_id in produced_blob_mismatches(root, node, registry_by_id):
+        for contract_id in produced_blob_mismatches(
+            root, node, registry_by_id, transition_ledger=transition_ledger
+        ):
             problems.add(
                 "produced contract fingerprint does not match candidate blob "
                 f"for {node_id}: {contract_id}"
@@ -454,6 +457,14 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
                     item["id"] in registry
                     and registry[item["id"]] != item.get("fingerprint")
                 ):
+                    if (
+                        ledger_valid
+                        and transition_ledger is not None
+                        and ledger_authorizes_historical_output(
+                            root, node, item, transition_ledger
+                        )
+                    ):
+                        continue
                     problems.add(
                         "produced contract registry fingerprint mismatch "
                         f"for {node_id}: {item['id']}"

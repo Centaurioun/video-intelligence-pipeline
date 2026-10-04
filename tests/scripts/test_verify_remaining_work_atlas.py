@@ -497,6 +497,7 @@ def test_authenticated_historical_b01_b02_inputs_pass_and_stale_consumer_fails(t
 
 def test_persistent_contract_without_ledger_fails_closed(tmp_path):
     root = _clone_current_repository(tmp_path)
+    (root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json").unlink(missing_ok=True)
     atlas_path = root / ATLAS_REL
     atlas = json.loads(atlas_path.read_text(encoding="utf-8"))
     fixture = make_linear_contract_history(tmp_path / "missing-ledger-history")
@@ -734,7 +735,7 @@ def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
         (item["node_id"], item["kind"]) for item in consumer["dependencies"]
     } >= {("H3-B04", "HARD_BUILD_DEPENDENCY")}
 
-    assert not (root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json").exists()
+    assert (root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json").exists()
     p = run_verify(
         root,
         "--launch-pack",
@@ -1693,3 +1694,22 @@ def test_launch_pack_verifier_rejects_stale_embedded_overlay(tmp_path):
     p = run_verify(tmp_path, "--launch-pack", str(lp))
     assert p.returncode == 2
     assert "launch prompt overlay mismatch for H3-A" in p.stderr
+
+
+def test_valid_v3_ledger_with_current_v1_registry_fails_closed_with_tip_mismatch(tmp_path):
+    root = _clone_current_repository(tmp_path)
+    registry_path = root / ".orchestration/remaining-work/atlas/contract-registry.json"
+    registry_data = json.loads(registry_path.read_text(encoding="utf-8"))
+    entry = next(item for item in registry_data["entries"] if item["id"] == "persistent_index_indexer")
+    entry["fingerprint"] = "b61db24259cf53f76b687ea572c24bee0037295b"
+    entry["source"] = "experiments/persistent_local_index/indexer.py@0f5b2c22965870578a4f57bd5fdcf84569c07a89"
+    write_json(root, ".orchestration/remaining-work/atlas/contract-registry.json", registry_data)
+
+    atlas_path = root / ATLAS_REL
+    atlas = json.loads(atlas_path.read_text(encoding="utf-8"))
+    atlas["contract_registry"]["persistent_index_indexer"] = "b61db24259cf53f76b687ea572c24bee0037295b"
+    write_json(root, ATLAS_REL, atlas)
+
+    p = run_verify(root)
+    assert p.returncode == 2
+    assert "contract transition ledger invalid: ledger_predecessor_mismatch" in p.stderr

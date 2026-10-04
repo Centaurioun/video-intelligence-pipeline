@@ -855,3 +855,82 @@ def test_concrete_b01_b02_history() -> None:
     atlas_by_id = {node["id"]: node for node in atlas_data.get("nodes", [])}
 
     assert contracts.validate_transition_ledger(root, ledger, projected_registry, atlas_by_id) == []
+
+
+def test_historical_producer_output_authorizes_exact_b01_edge(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "historical-producer-output")
+    node = copy.deepcopy(fixture["atlas_by_id"]["H3-B01"])
+    contract = {
+        "id": "persistent_index_indexer",
+        "fingerprint": fixture["v2_blob"],
+    }
+    node["produced_contracts"] = [contract]
+    assert contracts.ledger_authorizes_historical_output(
+        fixture["root"],
+        node,
+        contract,
+        fixture["ledger"],
+    ) is True
+
+
+def test_tip_producer_output_cannot_use_historical_exemption(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "tip-producer-output")
+    node = copy.deepcopy(fixture["atlas_by_id"]["H3-B02"])
+    contract = {
+        "id": "persistent_index_indexer",
+        "fingerprint": fixture["v3_blob"],
+    }
+    node["produced_contracts"] = [contract]
+    # allow_tip defaults to False: the tip output must match the current registry, not use historical exemption
+    assert contracts.ledger_authorizes_historical_output(
+        fixture["root"],
+        node,
+        contract,
+        fixture["ledger"],
+    ) is False
+    # with allow_tip=True, it validates against the edge
+    assert contracts.ledger_authorizes_historical_output(
+        fixture["root"],
+        node,
+        contract,
+        fixture["ledger"],
+        allow_tip=True,
+    ) is True
+
+
+def test_historical_producer_output_rejects_wrong_fingerprint(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "bad-output-fingerprint")
+    node = copy.deepcopy(fixture["atlas_by_id"]["H3-B01"])
+    contract = {
+        "id": "persistent_index_indexer",
+        "fingerprint": fixture["v1_blob"],
+    }
+    node["produced_contracts"] = [contract]
+    assert contracts.ledger_authorizes_historical_output(
+        fixture["root"],
+        node,
+        contract,
+        fixture["ledger"],
+    ) is False
+
+
+def test_valid_v3_ledger_with_v1_registry_refuses_with_tip_mismatch() -> None:
+    root = Path(__file__).resolve().parents[2]
+    ledger_path = root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    registry_path = root / ".orchestration/remaining-work/atlas/contract-registry.json"
+    registry_data = json.loads(registry_path.read_text(encoding="utf-8"))
+    registry_by_id = {item["id"]: item for item in registry_data.get("entries", [])}
+    atlas_path = root / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas_data = json.loads(atlas_path.read_text(encoding="utf-8"))
+    atlas_by_id = {node["id"]: node for node in atlas_data.get("nodes", [])}
+
+    assert ledger["edges"][-1]["result_fingerprint"] == "8400a3fb52945a539995b041f72f1c1370f64d40"
+    v1_registry_by_id = copy.deepcopy(registry_by_id)
+    v1_registry_by_id["persistent_index_indexer"] = {
+        "kind": "GIT_BLOB",
+        "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b",
+        "source": "experiments/persistent_local_index/indexer.py@0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    }
+    errors = contracts.validate_transition_ledger(root, ledger, v1_registry_by_id, atlas_by_id)
+    assert "ledger_predecessor_mismatch" in errors

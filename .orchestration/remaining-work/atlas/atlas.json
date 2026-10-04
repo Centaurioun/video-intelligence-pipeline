@@ -15,7 +15,7 @@
     "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
     "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
     "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
-    "persistent_index_indexer": "b61db24259cf53f76b687ea572c24bee0037295b",
+    "persistent_index_indexer": "8400a3fb52945a539995b041f72f1c1370f64d40",
     "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
     "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
     "vip_fvs_local_semantic": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
@@ -1060,7 +1060,12 @@
           "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
         }
       ],
-      "produced_contracts": [],
+      "produced_contracts": [
+        {
+          "id": "persistent_index_indexer",
+          "fingerprint": "f5c936dc039890ad6411cde7218a82e0a2879dd7"
+        }
+      ],
       "write_domain": [
         "experiments/persistent_local_index/model_space.py",
         "experiments/persistent_local_index/storage.py",
@@ -1120,7 +1125,12 @@
           "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
         }
       ],
-      "produced_contracts": [],
+      "produced_contracts": [
+        {
+          "id": "persistent_index_indexer",
+          "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40"
+        }
+      ],
       "write_domain": [
         "experiments/persistent_local_index/indexer.py",
         "experiments/persistent_local_index/storage.py",
@@ -1500,7 +1510,7 @@
       "title": "Complete incremental add/change/remove and last-location reconciliation across multi-source runs",
       "parent_id": "H2-C2",
       "weight": 4,
-      "state": "PLANNED",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": null,
       "dependencies": [
         {

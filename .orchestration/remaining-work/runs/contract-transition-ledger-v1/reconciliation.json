@@ -1,10 +1,10 @@
 {
   "schema_version": "remaining-work-contract-transition-ledger-reconciliation.v1",
-  "task": "PERSISTENT-INDEXER-LEDGER-V1-TASK11-MATERIALIZE-CONCRETE-B01-B02-HISTORY",
-  "status": "TASK11_MATERIALIZED_VALIDATED",
+  "task": "PERSISTENT-INDEXER-LEDGER-V1-TASK12-ADVANCE-REGISTRY-ATLAS-V3",
+  "status": "TASK12_REGISTRY_ATLAS_V3_VALIDATED",
   "contract_id": "persistent_index_indexer",
   "source_path": "experiments/persistent_local_index/indexer.py",
-  "base_head": "e904b9c7e979d819e8cafa673063b90926b659aa",
+  "base_head": "22a8c95c58d123ed5fbd25948b66770f16991893",
   "ledger_ref": ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
   "ledger_sha256": "93c8742f25feb93df391ca2620f5168cb330334245d9179f4f061ce75dc8f463",
   "ledger_canonical_digest": "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f",
@@ -63,9 +63,9 @@
     ".orchestration/remaining-work/reconciliation/batch-001-reconciliation-20261003.json": "5c0027ae7ff3b1d756564e07f68b3aaeccc7229398b11f57feb11291787676a9",
     ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json": "061692a23a84d9cd7d4ec5202a3521b381bf1016ea85b8ea5c06961cdd66bfc8"
   },
-  "registry_current_state": "UNMODIFIED; remains V1 (b61db24259cf53f76b687ea572c24bee0037295b) pending Task 12",
-  "atlas_current_state": "UNMODIFIED; pending Task 12",
-  "c03_current_state": "UNMODIFIED; pending Task 13",
+  "registry_current_state": "ADVANCED_TO_V3 (8400a3fb52945a539995b041f72f1c1370f64d40) via experiments/persistent_local_index/indexer.py@f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+  "atlas_current_state": "H3-B01 produced_contracts=[persistent_index_indexer: V2]; H3-B02 produced_contracts=[persistent_index_indexer: V3]; historical V1 consumption preserved; contract_registry updated to V3",
+  "c03_current_state": "DIRTY_BY_CONTRACT_DELTA; historical V1 core preserved pending Task 13",
   "verified_test_commands": [
     "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_remaining_work_contracts.py -k concrete_b01_b02_history",
     "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_contract_transition_ledger_schema.py",

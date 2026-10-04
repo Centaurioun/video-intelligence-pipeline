@@ -76,9 +76,9 @@
     },
     {
       "id": "persistent_index_indexer",
-      "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
       "kind": "GIT_BLOB",
-      "source": "experiments/persistent_local_index/indexer.py@main"
+      "source": "experiments/persistent_local_index/indexer.py@f7f415648e4e7521502efe8da7fd0f352d8fc7bc"
     },
     {
       "id": "persistent_index_search",

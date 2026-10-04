@@ -689,11 +689,109 @@ def ledger_authorizes_historical_input(
     return True
 
 
-def produced_blob_mismatches(root: Path, node: dict, registry_by_id: dict) -> list[str]:
+def ledger_authorizes_historical_output(
+    root: Path,
+    node: dict,
+    contract: dict,
+    ledger: dict,
+    *,
+    allow_tip: bool = False,
+) -> bool:
+    """Validate that a historical producer's output matches its authenticated ledger edge.
+
+    When allow_tip is False, this only authorizes historical non-tip edges.
+    When allow_tip is True, it authorizes any valid edge in the ledger.
+    """
+    if not all(isinstance(value, dict) for value in (node, contract, ledger)):
+        return False
+    contract_id = contract.get("id")
+    node_id = node.get("id")
+    state = node.get("state")
+    if (
+        contract_id != LEDGER_CONTRACT_ID
+        or ledger.get("contract_id") != contract_id
+        or not isinstance(node_id, str)
+        or not isinstance(state, str)
+        or state not in {"BUILD_GREEN", "VERIFY_READY", "VERIFYING", "VERIFIED"}
+    ):
+        return False
+
+    candidate = node.get("candidate_generation")
+    if not isinstance(candidate, dict):
+        return False
+    candidate_sha = candidate.get("sha")
+    candidate_tree = candidate.get("tree")
+    if (
+        not isinstance(candidate_sha, str)
+        or not GIT_COMMIT.fullmatch(candidate_sha)
+        or not isinstance(candidate_tree, str)
+        or not GIT_BLOB.fullmatch(candidate_tree)
+        or _git_object_text(root, f"{candidate_sha}^{{commit}}") != candidate_sha
+        or _git_object_text(root, f"{candidate_sha}^{{tree}}") != candidate_tree
+    ):
+        return False
+
+    edges = ledger.get("edges")
+    if not isinstance(edges, list) or not edges or any(not isinstance(edge, dict) for edge in edges):
+        return False
+
+    producer_edges = [
+        edge for edge in edges if _field(edge, "producer_task_id", "producer_task") == node_id
+    ]
+    candidate_edges = [
+        edge
+        for edge in edges
+        if _field(edge, "candidate_commit_sha", "candidate_commit") == candidate_sha
+    ]
+    matches = [
+        edge
+        for edge in producer_edges
+        if _field(edge, "candidate_commit_sha", "candidate_commit") == candidate_sha
+        and _field(edge, "candidate_tree_sha", "candidate_tree") == candidate_tree
+    ]
+    if len(matches) != 1 or len(producer_edges) != 1 or len(candidate_edges) != 1:
+        return False
+    edge = matches[0]
+    if edge.get("contract_id", contract_id) != contract_id:
+        return False
+
+    if not allow_tip and edge is edges[-1]:
+        return False
+
+    result_fingerprint = edge.get("result_fingerprint")
+    source_path = _field(edge, "source_path", "source")
+    source_blob = _field(edge, "source_blob_sha", "source_blob")
+    if (
+        not isinstance(result_fingerprint, str)
+        or not GIT_BLOB.fullmatch(result_fingerprint)
+        or contract.get("fingerprint") != result_fingerprint
+        or source_path != LEDGER_SOURCE_PATH
+        or not _safe_source_path(source_path)
+        or source_blob != result_fingerprint
+        or _git_object_text(root, f"{candidate_sha}:{source_path}") != result_fingerprint
+    ):
+        return False
+
+    return True
+
+
+def produced_blob_mismatches(
+    root: Path,
+    node: dict,
+    registry_by_id: dict,
+    transition_ledger: dict | None = None,
+) -> list[str]:
     """Return output IDs whose candidate-pinned GIT_BLOB provenance disagrees with their claim."""
     candidate = node.get("candidate_generation")
     if not isinstance(candidate, dict) or not isinstance(candidate.get("sha"), str):
         return []
+    if transition_ledger is None:
+        ledger_path = root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+        if ledger_path.exists():
+            try:
+                transition_ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+            except Exception:
+                transition_ledger = None
     mismatches = []
     for item in node.get("produced_contracts", []):
         if not isinstance(item, dict) or not isinstance(item.get("id"), str):
@@ -704,6 +802,14 @@ def produced_blob_mismatches(root: Path, node: dict, registry_by_id: dict) -> li
         source = registry_entry.get("source")
         source_revision = source.rsplit("@", 1)[-1] if isinstance(source, str) and "@" in source else None
         if source_revision != candidate["sha"]:
+            if (
+                isinstance(transition_ledger, dict)
+                and transition_ledger.get("contract_id") == item["id"]
+                and ledger_authorizes_historical_output(
+                    root, node, item, transition_ledger, allow_tip=True
+                )
+            ):
+                continue
             mismatches.append(item["id"])
             continue
         candidate_blob = _candidate_blob(root, candidate["sha"], registry_entry)
