@@ -1,0 +1,210 @@
+{
+  "schema_version": "prebuild-current-authority-rebind.v1",
+  "task": "H3-PREBUILD-AUDIT-CURRENT-AUTHORITY-REBIND-20261004",
+  "status": "PREBUILD_AUTHORITY_REBOUND",
+  "scope": "READ_ONLY_RECONCILIATION_EVIDENCE_ONLY",
+  "controller": {
+    "ref": "integration/h3-e02-timebase-v101-controller-reconciliation-20261004",
+    "head": "2b4f098fc9d6870f83f8ec1f8f92ef2061f6bd41",
+    "remote_ref_observed": "origin/integration/h3-e02-timebase-v101-controller-reconciliation-20261004",
+    "remote_head_observed": "2b4f098fc9d6870f83f8ec1f8f92ef2061f6bd41"
+  },
+  "canonical_main_observation": {
+    "local_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "status": "EQUAL"
+  },
+  "current_authorities": {
+    "H3-C03": {
+      "core_version": "h3-c03-core-v1.0.2",
+      "core_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+      "core_path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+      "locator_contract_fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "indexer_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40"
+    },
+    "H3-C04": {
+      "core_version": "h3-c04-core-v1.0.1",
+      "core_sha256": "329f8d03235b0c705a7bde4dee0d867cd58a5ac286d071dac1df886c6991bb5f",
+      "core_path": ".orchestration/remaining-work/prompts/H3-C04/v1.0.1/core.md",
+      "locator_contract_fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+    },
+    "H3-C05": {
+      "core_version": "h3-c05-core-v1.0.3",
+      "core_sha256": "d9444931fe54abda8827b1a7b470d70d38ce214a5217fba46af28dc53ef3f511",
+      "core_path": ".orchestration/remaining-work/prompts/H3-C05/v1.0.3/core.md",
+      "locator_contract_fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "locator_contract_fingerprint_length_hex": 40
+    },
+    "H3-D02": {
+      "core_version": "h3-d02-core-v1.0.1",
+      "core_sha256": "cc4a963c8c57eb88429be78eaa4b418fd8747682feebde305d62e6e4d3b3baf0",
+      "core_path": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md"
+    },
+    "H3-E01": {
+      "status": "VERIFIED_PASS",
+      "candidate_sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "candidate_tree": "63688e31fb063509ad23c64551dee519e2997b14",
+      "verification_receipt": ".orchestration/remaining-work/runs/H3-E01/verification/numerator-binding-exact-candidate-verification-20261004.json"
+    }
+  },
+  "audit_sources": [
+    {
+      "id": "H3-C03",
+      "branch": "codex/h3-c03-prebuild-lifecycle-audit-20261004",
+      "head": "6c8835945c3d1aaaa20bf6fe4a45675b726936fa",
+      "base": "9095573c3090700859a8c7f445b545f2daa9a358",
+      "audit": "docs/agent-runs/run-20261004-h3-c03-prebuild-lifecycle-audit/audit.md",
+      "machine_map": "docs/agent-runs/run-20261004-h3-c03-prebuild-lifecycle-audit/oracle-map.json"
+    },
+    {
+      "id": "H3-C04",
+      "branch": "codex/h3-c04-restart-recovery-prebuild-audit-20261004",
+      "head": "83cd291c6dfad0bfe7b6f1b0b3d06919522e3871",
+      "base": "9095573c3090700859a8c7f445b545f2daa9a358",
+      "audit": "docs/agent-runs/run-20261004-h3-c04-restart-recovery-prebuild-audit/audit.md",
+      "machine_map": "docs/agent-runs/run-20261004-h3-c04-restart-recovery-prebuild-audit/crash-matrix.json"
+    },
+    {
+      "id": "H3-C05",
+      "branch": "codex/h3-c05-retrieval-prebuild-audit-20261004",
+      "head": "2478576969bff8330a0afe20dd95fae298bdeed3",
+      "base": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+      "secondary_inspected_base": "9095573c3090700859a8c7f445b545f2daa9a358",
+      "audit": "docs/agent-runs/run-20261004-h3-c05-retrieval-prebuild-audit/audit.md",
+      "machine_map": "docs/agent-runs/run-20261004-h3-c05-retrieval-prebuild-audit/interface-map.json"
+    },
+    {
+      "id": "H3-D02",
+      "branch": "codex/h3-d02-query-modality-prebuild-audit-20261004",
+      "head": "3d3f9395c94316aa0ec37072818e8709e374fc53",
+      "base": "9095573c3090700859a8c7f445b545f2daa9a358",
+      "audit": "docs/agent-runs/run-20261004-h3-d02-query-modality-prebuild-audit/audit.md",
+      "machine_map": "docs/agent-runs/run-20261004-h3-d02-query-modality-prebuild-audit/envelope-oracles.json"
+    },
+    {
+      "id": "H3-E03",
+      "branch": "codex/h3-e03-plan-prebuild-audit-20261004",
+      "head": "2b2b55f68bf9dc979fabf0fff15963425a184fd8",
+      "base": "9095573c3090700859a8c7f445b545f2daa9a358",
+      "audit": "docs/agent-runs/run-20261004-h3-e03-plan-prebuild-audit/audit.md",
+      "machine_map": "docs/agent-runs/run-20261004-h3-e03-plan-prebuild-audit/oracles.json"
+    }
+  ],
+  "classifications": [
+    {
+      "id": "STALE-C03-CORE-CONTRACT-CHECKOUT",
+      "class": "STALE_AUDIT_BASE_ONLY",
+      "audit_id": "H3-C03",
+      "statement": "The inspected checkout contains C03 v1.0.0, lacks the supplied v1.0.2 bytes, and does not represent the required indexer/locator fingerprints.",
+      "current_evidence": "Controller prompt index and versioned core bind C03 v1.0.2; Atlas and registry bind indexer 8400a3fb52945a539995b041f72f1c1370f64d40 and locator contract 8dcbaaff709457652c9bc46ccf627f3854ae4f66.",
+      "limitation": "This corrects identity availability only; C03 still has no candidate generation and is not accepted."
+    },
+    {
+      "id": "STALE-C04-CORE-VERSION",
+      "class": "STALE_AUDIT_BASE_ONLY",
+      "audit_id": "H3-C04",
+      "statement": "The audit checkout has C04 v1.0.0 and cannot find supplied v1.0.1 bytes.",
+      "current_evidence": "Controller prompt index and versioned core bind h3-c04-core-v1.0.1 at 329f8d03235b0c705a7bde4dee0d867cd58a5ac286d071dac1df886c6991bb5f."
+    },
+    {
+      "id": "STALE-C05-CORE-AVAILABILITY",
+      "class": "STALE_AUDIT_BASE_ONLY",
+      "audit_id": "H3-C05",
+      "statement": "C05 v1.0.3 bytes/fingerprint are absent and only v1.0.1 packets are available.",
+      "current_evidence": "Controller prompt index and versioned core bind h3-c05-core-v1.0.3 at d9444931fe54abda8827b1a7b470d70d38ce214a5217fba46af28dc53ef3f511."
+    },
+    {
+      "id": "STALE-C05-LOCATOR-LENGTH",
+      "class": "STALE_AUDIT_BASE_ONLY",
+      "audit_id": "H3-C05",
+      "statement": "The audit describes locator fingerprint 8dcbaaff709457652c9bc46ccf627f3854ae4f66 as 41 hexadecimal characters.",
+      "current_evidence": "The authoritative fingerprint is exactly 8dcbaaff709457652c9bc46ccf627f3854ae4f66 and has 40 hexadecimal characters.",
+      "limitation": "The length statement was an audit-local counting error; the fingerprint value itself is unchanged."
+    },
+    {
+      "id": "STALE-D02-CORE-POINTER-RECONCILIATION",
+      "class": "STALE_AUDIT_BASE_ONLY",
+      "audit_id": "H3-D02",
+      "statement": "The requested v1.0.0 core differs from the Atlas's v1.0.1 pointer and D02 requires that pointer to be reconciled.",
+      "current_evidence": "Current controller authority is h3-d02-core-v1.0.1 at cc4a963c8c57eb88429be78eaa4b418fd8747682feebde305d62e6e4d3b3baf0."
+    },
+    {
+      "id": "STALE-E03-E01-CANDIDATE",
+      "class": "STALE_AUDIT_BASE_ONLY",
+      "audit_id": "H3-E03",
+      "statement": "The E03 oracle map binds historical H3-E01 candidate 5a092cd27f7eebfa61c6e2736e537aa0f2899d24.",
+      "current_evidence": "Future E03 reconciliation binds VERIFIED_PASS E01 candidate fe8bb575866522939d93a535ff1dab132bd25c4f with tree 63688e31fb063509ad23c64551dee519e2997b14."
+    },
+    {
+      "id": "BLOCKER-C03-DEPENDENCIES",
+      "class": "REAL_CURRENT_BLOCKER",
+      "audit_id": "H3-C03",
+      "statement": "C03 BUILD lacks accepted exact C02/B02 dependency lineage and current consumed-contract reconciliation.",
+      "current_evidence": "Controller Atlas has null C02 and C03 candidate generations; C03 has HARD_BUILD dependencies on C02 and B02. B02 candidate indexer fingerprint b61db24259cf53f76b687ea572c24bee0037295b differs from C03's required 8400a3fb52945a539995b041f72f1c1370f64d40."
+    },
+    {
+      "id": "BLOCKER-C04-DEPENDENCY",
+      "class": "REAL_CURRENT_BLOCKER",
+      "audit_id": "H3-C04",
+      "statement": "C04 cannot start before exact accepted C03 BUILD_GREEN output.",
+      "current_evidence": "Controller Atlas has null C03 candidate generation; C04 has a HARD_BUILD dependency on C03."
+    },
+    {
+      "id": "BLOCKER-C05-DEPENDENCY",
+      "class": "REAL_CURRENT_BLOCKER",
+      "audit_id": "H3-C05",
+      "statement": "C05 cannot start without exact accepted C04 output.",
+      "current_evidence": "Controller Atlas has null C04 and C05 candidate generations; C05 has HARD_BUILD dependencies on C04 and B05. B05 candidate exists but does not satisfy C04."
+    },
+    {
+      "id": "BLOCKER-D02-DEPENDENCY",
+      "class": "REAL_CURRENT_BLOCKER",
+      "audit_id": "H3-D02",
+      "statement": "D02 cannot start without exact accepted C05 output.",
+      "current_evidence": "Controller Atlas has null C05 and D02 candidate generations; D02 has a HARD_BUILD dependency on C05."
+    },
+    {
+      "id": "BLOCKER-E03-E02-DEPENDENCY",
+      "class": "REAL_CURRENT_BLOCKER",
+      "audit_id": "H3-E03",
+      "statement": "E03 cannot start without exact accepted E02 output and refreshed dependency binding.",
+      "current_evidence": "Controller has null E02/E03 candidate generations, E02 state DIRTY_BY_CONTRACT_DELTA, and E03 retains a HARD_BUILD dependency on E02. E01 alone does not clear this blocker."
+    },
+    {
+      "id": "UNKNOWN-E02-V2-CONTRACT",
+      "class": "STILL_NOT_OBSERVED",
+      "audit_id": "H3-E03",
+      "statement": "Future E02 v2 ReviewBundle schema and fingerprint.",
+      "current_evidence": "Controller reconciliation has vip_fvs_review_bundle.future_fingerprint=null and E02 candidate generation null."
+    },
+    {
+      "id": "UNKNOWN-C04-REPLAY-BEHAVIOR",
+      "class": "STILL_NOT_OBSERVED",
+      "audit_id": "H3-C04",
+      "statement": "Whether accepted C04 recovery preserves recorded locator observation metadata across interrupted side effects.",
+      "current_evidence": "There is no C04 candidate generation or runtime evidence in the controller Atlas."
+    },
+    {
+      "id": "UNKNOWN-C03-ACCEPTANCE",
+      "class": "STILL_NOT_OBSERVED",
+      "audit_id": "H3-C03",
+      "statement": "C03 lifecycle behavior, test results, and BUILD_GREEN acceptance.",
+      "current_evidence": "There is no C03 candidate generation or acceptance receipt in the current Atlas."
+    },
+    {
+      "id": "UNKNOWN-PREBUILD-BEHAVIOR-RUNS",
+      "class": "STILL_NOT_OBSERVED",
+      "audit_id": "ALL",
+      "statement": "Product behavior for the five prebuild audits was not executed by the read-only audits or this reconciliation.",
+      "current_evidence": "All five audits record read-only/prebuild scope; this task ran no product tests."
+    }
+  ],
+  "classification_counts": {
+    "STALE_AUDIT_BASE_ONLY": 6,
+    "REAL_CURRENT_BLOCKER": 5,
+    "STILL_NOT_OBSERVED": 4
+  },
+  "original_audit_receipts_modified": false,
+  "product_source_test_core_atlas_controller_changed": false,
+  "next_action": "Use the rebound authorities for future launch overlays; keep C03/C04/C05/D02 dependency blockers open; rebind E03 to verified E01 and wait for exact E02 candidate/schema/fingerprint reconciliation."
+}
