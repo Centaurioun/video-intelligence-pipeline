@@ -1,0 +1,41 @@
+{
+  "schema_version": "locator-contract-activation-independent-review.v1",
+  "status": "PASS",
+  "base_sha": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
+  "candidate_head_sha": "02249bcf0d1bbbc7f5647b747c65052b2d572f58",
+  "reviewed_paths": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/atlas/contract-registry.json",
+    ".orchestration/remaining-work/prompts/index.json",
+    ".orchestration/remaining-work/prompts/H3-C02/v1.0.2/core.json",
+    ".orchestration/remaining-work/prompts/H3-C02/v1.0.2/core.md",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+    ".orchestration/remaining-work/prompts/H3-C04/v1.0.1/core.json",
+    ".orchestration/remaining-work/prompts/H3-C04/v1.0.1/core.md",
+    ".orchestration/remaining-work/prompts/H3-C05/v1.0.3/core.json",
+    ".orchestration/remaining-work/prompts/H3-C05/v1.0.3/core.md",
+    ".orchestration/remaining-work/reconciliation/locator-contract-activation-m2-5-20261004/activation-reconciliation.json",
+    ".orchestration/remaining-work/reconciliation/locator-contract-activation-m2-5-20261004/equality-audit.json",
+    ".orchestration/remaining-work/reconciliation/locator-contract-activation-m2-5-20261004/milestone0-collision-inventory.json",
+    ".orchestration/remaining-work/reconciliation/locator-contract-activation-m2-5-20261004/packet-preflight-probe.json",
+    ".orchestration/remaining-work/reconciliation/locator-contract-activation-m2-5-20261004/verification-results.json",
+    "docs/superpowers/plans/2026-10-04-h3-c02-scoped-locator-contract-activation-plan.md"
+  ],
+  "checks": [
+    {"id": "scoped-source-identity", "status": "PASS", "evidence": "contract-registry.json registers exactly locator_source_observation_semantics_v1 as GIT_BLOB 8dcbaaff709457652c9bc46ccf627f3854ae4f66 at docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md@113f3597d772d9eeecb2ddbea22cc794e23d4e6b; this commit resolves to the stated blob."},
+    {"id": "global-canonical-pin", "status": "PASS", "evidence": "Registry and atlas.json retain canonical_contracts fingerprint c0b665d70b311dd98b7ff9f4f564b2d5750ed17b; candidate diff does not modify canonical-contract source."},
+    {"id": "c02-prior-candidate", "status": "PASS", "evidence": "atlas.json changes H3-C02 VERIFY_READY candidate to DIRTY_BY_CONTRACT_DELTA and null candidate_generation; activation-reconciliation.json retains prior SHA 33cfc22825970c1839e118a6f5769b593587245c, tree and predecessor core identity."},
+    {"id": "c03-v3-contract-and-ledger", "status": "PASS", "evidence": "C03 v1.0.2 metadata and Markdown preserve persistent_index_indexer fingerprint 8400a3fb52945a539995b041f72f1c1370f64d40 and add the scoped contract independently; atlas retains the binding."},
+    {"id": "c04-c05-readiness", "status": "PASS", "evidence": "activation-reconciliation.json and Atlas leave C04/C05 PLANNED with null candidate generations; no new READY or VERIFY_READY claim."},
+    {"id": "e-boundary", "status": "PASS", "evidence": "Diff does not edit E01/E04/E05 rows or cores. Activation receipt marks each NOT_INCLUDED and conformance_claim false; Atlas retains E01 VERIFIED and E04/E05 PLANNED."},
+    {"id": "historical-verified-nodes", "status": "PASS", "evidence": "Atlas diff is confined to C02-C05 node entries and global scoped fingerprint registry; recorded historical verified node count remains 14."},
+    {"id": "core-index-atlas-consistency", "status": "PASS", "evidence": "Four prompt-index rows, four Atlas core refs/hashes and successor core metadata agree with equality-audit.json; recorded deterministic audit passed 143 assertions."},
+    {"id": "contract-id-and-version-collisions", "status": "PASS", "evidence": "milestone0-collision-inventory.json records zero contract/source collisions and no successor path collisions; distinct successor versions/paths are used."},
+    {"id": "controller-reconciliation", "status": "PASS", "evidence": "activation-reconciliation.json binds base/controller/source to 113f3597d772d9eeecb2ddbea22cc794e23d4e6b. Independently checked controller frontier 6e8f4ce4b51ec7a0ee369126603129f48bf6679 has the same C02-C05 states, including C02 VERIFY_READY before the scoped delta; candidate correctly invalidates that candidate for the new contract."},
+    {"id": "c05-evidence-authority", "status": "PASS", "evidence": "C05 v1.0.3 explicitly keeps hits MATCHED and binding_eligible=false, prohibits MEASURED source authority and exact intervals, and says locator observation does not upgrade retrieval evidence."},
+    {"id": "verification-limit", "status": "LIMITATION", "evidence": "verification-results.json reports collection blocked by missing jsonschema for two test modules and partial preflight tests (46 passed, 12 failed due to that import). Direct Atlas verifier, equality audit, compileall and diff checks are recorded PASS. This is not evidence of a candidate artifact defect."}
+  ],
+  "findings": [],
+  "conclusion": "PASS. Independent inspection found no activation-scope, identity, readiness, provenance, historical-state, C03 V3, E-boundary, or C05 authority mismatch. The missing-jsonschema collection limitation is recorded and does not alter this artifact-level disposition."
+}
