@@ -27,7 +27,7 @@ import hashlib,json,pathlib
 from collections.abc import Mapping
 from gate3 import authority
 from gate3.authority import RECORD_KIND_REFINEMENT
-from gate3.container import verified_measurement_artifact
+from gate3.container import _resolved_byte_source_path, verified_measurement_artifact
 from gate3.ordinal import FrameOrdinalBasis, dts_evidence_required
 from gate3.pts import PtsTable
 from gate3.temporal import PRECISION_TOKENS, classify_vfr, detect_discontinuity
@@ -213,7 +213,11 @@ def _request_identity_matches_c2(request_identity,*,source_revision_id,source_di
         if (not isinstance(expected,(list,tuple)) or len(expected)!=2
                 or not _exact_int(expected[0]) or not _exact_int(expected[1])
                 or expected[0]<=0 or expected[1]<=0):return False
-        if expected[0]*time_base.get("den")!=time_base.get("num")*expected[1]:return False
+        if not isinstance(time_base,Mapping):return False
+        actual_num=time_base.get("num");actual_den=time_base.get("den")
+        if (not _exact_int(actual_num) or not _exact_int(actual_den)
+                or actual_num<=0 or actual_den<=0):return False
+        if expected[0]*actual_den!=actual_num*expected[1]:return False
     return True
 
 def _binding_covers(record):
@@ -360,6 +364,11 @@ def _remeasured_facts(entry):
     # a caller-provided table and can never create binding authority.
     facts,reason=verified_measurement_artifact(artifact,require_resolved_bytes=True)
     if facts is None:return None,reason
+    # Preserve the artifact resolver's authoritative path so the request locator can be
+    # cross-bound to the same bytes' source, not just to their matching digest.
+    resolved_source_path=_resolved_byte_source_path(artifact,facts["source_bytes_sha256"])
+    if resolved_source_path is None:return None,"MEASUREMENT_ARTIFACT_DECLARED_BYTES_NOT_RESOLVED"
+    facts["resolved_source_path"]=resolved_source_path
     return facts,None
 
 def _byte_authority_covers(record,entry)->bool:
@@ -370,6 +379,19 @@ def _byte_authority_covers(record,entry)->bool:
     if not isinstance(digest,str) or not digest:return False
     if facts["source_bytes_sha256"]!=digest:return False
     if entry.get("source_bytes_sha256")!=digest:return False
+    if entry.get("derivation")=="persisted_measurement_artifact":
+        request_identity=entry.get("request_identity")
+        request=request_identity.get("request") if isinstance(request_identity,Mapping) else None
+        source_locator=request.get("source_locator") if isinstance(request,Mapping) else None
+        resolved_source_path=facts.get("resolved_source_path")
+        if not isinstance(source_locator,str) or not source_locator or not isinstance(resolved_source_path,str):
+            return False
+        try:
+            if (pathlib.Path(source_locator).resolve(strict=True)
+                    !=pathlib.Path(resolved_source_path).resolve(strict=True)):
+                return False
+        except (OSError,RuntimeError,ValueError):
+            return False
     stream=record.get("stream_index")
     if not _exact_int(stream) or not _exact_int(facts.get("stream_index")):return False
     if facts["stream_index"]!=stream:return False

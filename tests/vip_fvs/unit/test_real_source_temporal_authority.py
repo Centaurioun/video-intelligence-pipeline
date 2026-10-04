@@ -245,6 +245,67 @@ def test_binding_predicate_rejects_request_interval_mismatch(tmp_path: Path) -> 
     assert not is_binding_eligible(changed)
 
 
+@pytest.mark.parametrize("locator_case", ["distinct_path", "nul_byte"])
+def test_binding_predicate_rejects_request_locator_different_from_persisted_artifact_source(
+    tmp_path: Path, locator_case: str,
+) -> None:
+    from gate3.container import parse_iso_bmff_timing
+    from gate3.fixturegen import build_mp4
+    from gate3.pts import PtsTable
+    from gate3.rational import TimeBase
+    from gate3.refinement import refine, is_binding_eligible
+
+    source = tmp_path / "artifact-source.mp4"
+    source.write_bytes(build_mp4(media_timescale=25, sample_deltas=(13, 12, 13, 12)))
+    facts = parse_iso_bmff_timing(source)
+    artifact = {**facts, "source_path": str(source.resolve())}
+    artifact_path = tmp_path / "measurement.json"
+    artifact_path.write_text(json.dumps(artifact))
+    request_source = tmp_path / "request-source.mp4"
+    request_source.write_bytes(source.read_bytes())
+    request_locator = (str(request_source.resolve()) if locator_case == "distinct_path"
+                       else f"{tmp_path}/bad\x00locator.mp4")
+    identity = _identity_for_measured_request(
+        {"request": {"source_locator": request_locator}},
+        source_revision_id="rev-refinement-1",
+        source_locator=str(source.resolve()),
+        source_digest=facts["source_bytes_sha256"],
+        stream_index=facts["stream_index"], start_pts=0, end_pts=13,
+    )
+    identity["request"]["source_locator"] = request_locator
+    identity["request_digest"] = hashlib.sha256(
+        json.dumps(identity["request"], sort_keys=True, separators=(",", ":"),
+                   ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    record = refine(
+        PtsTable(TimeBase(1, facts["media_timescale"]), tuple(facts["pts_ticks"])), (0, 13),
+        attempt_id="attempt-refinement-1", tool_identity={"tool": "synthetic-test"},
+        time_domain="source_pts", precision="source-pts", source_revision_id="rev-refinement-1",
+        source_content_digest=facts["source_bytes_sha256"], stream_index=facts["stream_index"],
+        measurement_artifact_path=str(artifact_path), request_identity=identity,
+    )
+
+    assert not record.get("blocked")
+    assert not is_binding_eligible(record)
+
+
+@pytest.mark.parametrize("invalid_time_base", [None, "1/25"])
+def test_binding_predicate_rejects_invalid_measured_time_base_without_raising(
+    tmp_path: Path, invalid_time_base,
+) -> None:
+    from gate3.refinement import is_binding_eligible
+
+    identity = _valid_refinement_request_identity(expected_timebase=(1, 25))
+    record, _ = _refine_named_source(tmp_path, identity)
+    changed = json.loads(json.dumps(record))
+    changed["time_base"] = invalid_time_base
+    changed["evidence_digest"] = _gate3_authority.evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, changed
+    )
+
+    assert not is_binding_eligible(changed)
+
+
 def test_identical_refinement_request_is_deterministic(tmp_path: Path) -> None:
     identity = _valid_refinement_request_identity()
     first, _ = _refine_named_source(tmp_path, identity)
