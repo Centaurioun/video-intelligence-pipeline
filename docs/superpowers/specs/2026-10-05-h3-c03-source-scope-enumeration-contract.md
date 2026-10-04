@@ -111,7 +111,7 @@ Exact fields: `schema_version`, `decision_id`, `source_scope_id`, `scope_definit
 - `policy_config_digest` binds exact behavior-affecting policy bytes; decision digest excludes itself.
 - No serialized or caller-supplied `effective_at_use` field is allowed.
 
-The policy authority resolves the stable view first, durably issues/resolves this decision second, and only then permits the producer to enumerate view members.
+The policy authority resolves the stable view first, durably issues/resolves this decision second, and only then permits the producer to enumerate view members. The trusted policy store assigns `issuer_id` from the authenticated policy-authority writer principal at issuance; callers and producers cannot select or override it. The principal must match the exact accepted issuer entry and required role in the pinned registry.
 
 ### 3.6 `CompletedEnumerationReceipt`
 
@@ -190,7 +190,7 @@ No stable view or equivalent mutation guarantee means completeness is `NOT_OBSER
 
 The application composition root alone constructs `MultiSourceSnapshotService` with the private verifier, trusted resolver/store, immutable registry pin, and trusted clock. Public requests may provide expected opaque identity values and a durable receipt reference plus snapshot/manifest input. Public caller APIs, CLI, and plugins may not provide or replace `resolver`, `registry`, `clock`, `verification_result`, `issuer_proof`, `issuer_id` for receipt issuance, or `trusted` boolean. Unknown injected keys reject with `CALLER_TRUST_INJECTION`. No public builder, loader, or reconciliation planner bypasses the service.
 
-Producer identity comes from the trusted launcher/composition context and registered implementation. Scope-policy issuer comes from the trusted policy authority record and is checked for `ENUMERATE_SOURCE_SCOPE_POLICY`. Receipt issuer comes from the authenticated receipt-store writer principal and is checked for `ENUMERATION_RECEIPT`. Producer cannot select either issuer. A content digest proves bytes only; it does not prove origin, issuer, successful execution, or complete enumeration.
+Producer identity comes from the trusted launcher/composition context and registered implementation. Scope-policy issuer is assigned by the trusted policy store from its authenticated policy-authority writer principal and is checked for `ENUMERATE_SOURCE_SCOPE_POLICY`; the decision's `issuer_id` is not caller- or producer-selected metadata. Receipt issuer comes from the authenticated receipt-store writer principal and is checked for `ENUMERATION_RECEIPT`. Producer cannot select either issuer. A content digest proves bytes only; it does not prove origin, issuer, successful execution, or complete enumeration.
 
 The verifier resolves durable receipt, artifact, attempt, policy, trust registry, revocation, and store provenance independently. Store lookup and artifact/receipt bytes must be independently resolvable in a fresh verifier/service instance. Self-attestation by snapshot builder, manifest builder, producer-authored issuer strings, caller-created records/capabilities, cached ALLOW, and caller time are rejected.
 
