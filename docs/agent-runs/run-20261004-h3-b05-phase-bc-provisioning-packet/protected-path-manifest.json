@@ -44,6 +44,7 @@
     {"path": "run/", "owner": "vipb05svc", "group": "vipb05svc", "mode_octal": "0700", "acl": "none", "flags": "none", "service_rights": "read/write/traverse only for non-authoritative one-use replay/cache state", "ordinary_caller_rights": "no access", "publisher_rights": "root may inspect/clear after service stop and rollback checks", "authority": false}
   ],
   "protected_files": [
+    {"path": "deployment/bin/b05-envexec", "owner": "root", "group": "wheel", "mode_octal": "0555", "acl": "none", "flags": "none", "service_rights": "read/execute only; must scrub environment at the verified exec boundary", "ordinary_caller_rights": "no write", "publisher_rights": "root-only publish as a new verified version; future signing/loader policy must be separately authorized and validated", "critical": true},
     {"path": "deployment/bin/b05-supervisord", "owner": "root", "group": "wheel", "mode_octal": "0555", "acl": "none", "flags": "none", "service_rights": "read/execute only", "ordinary_caller_rights": "no write", "publisher_rights": "root-only publish as a new verified version; never daemon-writable", "critical": true},
     {"path": "/Library/LaunchDaemons/com.centaurioun.video-intelligence-pipeline.b05.supervisor.plist", "owner": "root", "group": "wheel", "mode_octal": "0644", "acl": "none", "flags": "none", "service_rights": "read only", "ordinary_caller_rights": "read only; no write", "publisher_rights": "root-only install/replace after validation", "critical": true}
   ],

@@ -12,6 +12,8 @@
   "group_name": "vipb05svc",
   "init_groups": false,
   "program_arguments": [
+    "/Library/Application Support/Video Intelligence Pipeline/B05/deployment/bin/b05-envexec",
+    "--",
     "/Library/Application Support/Video Intelligence Pipeline/B05/deployment/bin/b05-supervisord",
     "--system-service"
   ],
@@ -29,7 +31,9 @@
       "PYTHONNOUSERSITE": "1",
       "PYTHONDONTWRITEBYTECODE": "1"
     },
-    "application_startup_rule": "At first instruction, replace the process environment with an allowlist containing only the fixed values above; do not assume EnvironmentVariables alone removes launchd/system inherited variables. Never accept caller environment, PYTHONPATH, VIRTUAL_ENV, DYLD_*, or user/site package paths. Runtime interpreter/library closure must be separately manifest-verified before service admission.",
+    "sanitization_boundary": "b05-envexec is a proposed minimal native, root-owned launcher and must be the first executable. It must not invoke a shell, interpreter, plugin, or runtime library chosen from mutable input. A target-release-verified hardened/signing policy must prevent environment-controlled loader injection before its entry point; at its earliest safe entry, it must discard the inherited environment and execve only the fixed service path with the exact allowlist above. The service cannot import or load caller-controlled code before that exec boundary.",
+    "validation_gate": "Before admission, a separately authorized staging test must launch from a deliberately contaminated launchd environment and prove that no extra variable, loader override, user/site import path, or caller-selected code reaches the service. If the exec-boundary scrub and loader protection cannot be demonstrated on macOS 26.6.2, do not install or register the daemon; revise the design.",
+    "application_startup_rule": "The service receives only the explicit allowlist emitted by b05-envexec. It must not accept caller environment, PYTHONPATH, VIRTUAL_ENV, DYLD_*, or user/site package paths. Runtime interpreter/library closure must be separately manifest-verified before service admission.",
     "home": "Root-owned /private/var/empty is not the caller's home. Do not create a home directory for the service account.",
     "temp": "run/ is service-owned 0700 for non-authoritative replay/cache only."
   },
@@ -54,6 +58,7 @@
   "trust_constraints": [
     "The account/group must pass account-and-identity-decision.md validation before registration.",
     "Program, plist, parent directories, runtime, and path ancestors are root-controlled and not service/caller writable.",
+    "The native environment-scrubbing launcher is a required trusted executable; its code, signing policy, and exec behavior are not implemented or verified by this packet.",
     "The service reads authority snapshots, revocations, and releases; it never writes those paths.",
     "The service receives query data only. The IPC interface does not accept authority, selector, generation, path, child PID, or capability fields from callers.",
     "Mach name registration is not peer authentication. The later service/client implementation must use supported peer identity checks and fail closed; Phase A noted the raw XPC audit-token accessor was NOT_OBSERVED in the selected public headers.",

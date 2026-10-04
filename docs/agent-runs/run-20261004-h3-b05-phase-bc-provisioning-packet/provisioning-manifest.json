@@ -1,7 +1,8 @@
 {
   "schema": "h3-b05-phase-bc-provisioning-packet.v1",
   "task": "H3-B05-T1-PHASE-BC-PROVISIONING-PACKET-PREPARATION",
-  "status": "B05_PHASE_BC_PACKET_READY",
+  "status": "B05_PHASE_BC_PACKET_CANDIDATE",
+  "readiness_scope": "Packet preparation only; readiness does not establish model availability, query admission, Phase-I readiness, runtime correctness, or authorization to mutate the host.",
   "prepared_at": "2026-10-04",
   "input_heads": {
     "provisioning_plan": "d97ed96078ea5a9ff3f0bb2095be5227594b0b1c",

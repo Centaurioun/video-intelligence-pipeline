@@ -13,7 +13,7 @@
 
 ## Account/group creation
 
-**Future operation:** create `vipb05svc` and its primary group through an exact, supported workflow only after `PLATFORM_COMMAND_REQUIRES_FINAL_VERIFICATION` is resolved.
+**Future operation:** `FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION` — create `vipb05svc` and its primary group through an exact, supported workflow only after `PLATFORM_COMMAND_REQUIRES_FINAL_VERIFICATION` is resolved.
 
 Rollback prerequisites before creation:
 
@@ -28,7 +28,7 @@ Rollback prerequisites before creation:
 
 ## Protected directory creation/publication
 
-**Future operation:** create the B05 root and entries according to `protected-path-manifest.json`.
+**Future operation:** `FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION` — create the B05 root and entries according to `protected-path-manifest.json`.
 
 Rollback prerequisites before creating a directory or publishing a release:
 
@@ -41,7 +41,8 @@ Rollback prerequisites before creating a directory or publishing a release:
 
 ## Plist installation and service registration
 
-**Future operations:** install the reviewed plist; register or start the system service. Each is separately tagged `FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION`.
+**Future operation 1:** `FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION` — install the reviewed plist.
+**Future operation 2:** `FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION` — register or start the system service.
 
 Rollback prerequisites before installation/registration:
 
