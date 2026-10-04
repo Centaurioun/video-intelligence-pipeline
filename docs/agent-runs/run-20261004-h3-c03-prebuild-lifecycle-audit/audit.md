@@ -101,7 +101,7 @@ For later authorized C03 BUILD, one writer owns src/vip_fvs/multi_source_lifecyc
 
 ## CODE_REVIEW
 
-Independent review is bound to the exact audit/oracle candidate commit. Scope is test-design completeness and evidence discipline only; it is not product-code certification or BUILD authorization.
+READY. Independent review is bound to c602cdca02c3f49e24ea0da9552ae6a81c646cfe. Scope is test-design completeness and evidence discipline only; it is not product-code certification or BUILD authorization. Receipt: docs/agent-runs/run-20261004-h3-c03-prebuild-lifecycle-audit/independent-review.md.
 
 ## PROBLEMS
 

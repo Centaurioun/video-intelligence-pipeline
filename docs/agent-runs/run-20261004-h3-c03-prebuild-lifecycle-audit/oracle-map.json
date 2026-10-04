@@ -142,12 +142,12 @@
     {"owner": "C02/B02 dependency owners", "paths": ["experiments/persistent_local_index/indexer.py", "experiments/persistent_local_index/storage.py", "experiments/persistent_local_index/tests/test_source_lifecycle.py"]},
     {"owner": "C03 root when BUILD authorized", "paths": [".orchestration/remaining-work/runs/H3-C03/"]}
   ],
-  "code_review": {"status": "PENDING", "scope": "Audit/oracle design only; not product certification or BUILD authorization."},
+  "code_review": {"status": "READY", "reviewed_candidate_sha": "c602cdca02c3f49e24ea0da9552ae6a81c646cfe", "receipt": "docs/agent-runs/run-20261004-h3-c03-prebuild-lifecycle-audit/independent-review.md", "scope": "Audit/oracle design only; not product certification or BUILD authorization."},
   "problems": [
     {"id": "H3-C02-P008-LOCATOR-ASSOCIATION-RACE", "status_at_audit_base": "OPEN_REVIEW_RISK", "evidence": ".orchestration/remaining-work/runs/H3-C02/batch008-bounded-repair.json:83-100"},
     {"id": "H3-C03-CORE-VERSION-MISMATCH", "status_at_audit_base": "UNRESOLVED_LOCAL_INPUT_MISMATCH", "evidence": ".orchestration/remaining-work/prompts/H3-C03/core.md:1; core.json:5"},
     {"id": "H3-C03-EMPTY-CURRENT-SNAPSHOT", "status_at_audit_base": "CONTRACT_EDGE_UNSPECIFIED", "evidence": "src/vip_fvs/source_adapter.py:109-115,162-166"},
     {"id": "H3-C02-CHANGED-PATH-DUPLICATE-SUPERSESSION", "status_at_audit_base": "CANDIDATE_ACCEPTANCE_CHECK", "evidence": "experiments/persistent_local_index/indexer.py:229-246,425-440"}
   ],
-  "verification": {"tests_run": false, "reason": "Read-only/test-design audit; no implementation tests requested or run.", "static_checks": "Pending final JSON parse, required-path inventory, and diff checks."}
+  "verification": {"tests_run": false, "reason": "Read-only/test-design audit; no implementation tests requested or run.", "static_checks": "JSON parse and diff checks passed for audit candidate c602cdca02c3f49e24ea0da9552ae6a81c646cfe; rerun after final receipt update."}
 }
