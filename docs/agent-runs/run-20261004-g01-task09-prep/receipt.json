@@ -89,11 +89,18 @@
     "G01-TASK09-PROBLEM-001: same-ID/same-generation Problem and delta state substitution is not receipt-bound."
   ],
   "real_g01_matrix_generated": false,
-  "push_status": "PENDING_FINAL_RECEIPT_COMMIT_AND_NON_FORCE_PUSH",
+  "push_status": "PUSHED_NON_FORCE; current branch push verified at 619cbed79396a99b5f2e77e79ef71ba36763c34c; this receipt update is being checkpointed next",
   "remaining_task9_work": [
     "Resolve the bounded Problem/delta state-binding defect in a separately authorized repair task.",
     "Obtain an authorized environment containing the frozen jsonschema requirement and rerun the complete approved convergence suite.",
     "After the exact Task8 candidate is available, integrate Task8 and perform Task9 finalization including G02 preflight-specific coverage."
   ],
-  "next_action": "finalize Task9 after exact Task8 candidate is available"
+  "next_action": "finalize Task9 after exact Task8 candidate is available",
+  "changed_paths": [
+    "docs/agent-runs/run-20261004-g01-task09-prep/receipt.json",
+    "tests/scripts/test_remaining_work_convergence.py",
+    "tests/scripts/test_remaining_work_convergence_canonical.py",
+    "tests/scripts/test_remaining_work_convergence_consumer.py",
+    "tests/scripts/test_remaining_work_convergence_pairs.py"
+  ]
 }
