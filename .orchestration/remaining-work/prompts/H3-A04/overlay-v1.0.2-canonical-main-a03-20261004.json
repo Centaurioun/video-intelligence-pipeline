@@ -1,0 +1,57 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A04",
+  "version": "h3-a04-build-overlay-v1.0.2-canonical-main-a03-20261004",
+  "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "branch": "codex/h3-a04-v102-build-resume-20261004",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "a3fab5abc3ecdda40c2238626d6141e6518d6775",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "prompt_core": {
+    "version": "h3-a04-core-v1.0.2",
+    "sha256": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973",
+    "metadata_sha256": "47d3b04ed29fc869a7e78c9e501b3d8ba3ba7cde68c91f2cffd0799647638244"
+  },
+  "dependency_heads": {
+    "H3-A03": "e37cdf509823add860fa2eb0d64b68a94ee1fba1"
+  },
+  "dependency_candidate_trees": {
+    "H3-A03": "01a17a500283c5f50f3545aba02ff3df49a064f2"
+  },
+  "dependency_materialization_reconciliation_ref": {
+    "path": ".orchestration/remaining-work/runs/H3-A04/canonical-main-dependency-materialization-reconciliation-001.json",
+    "sha256": "4ed4aad328d7f82428685681924db1b807b2b5d6583240a4db9dbeeec1a25501",
+    "disposition": "CANONICAL_MAIN_BASE_CLEAN_MERGE_TREE_EXACT_A03_DEPENDENCY_BLOBS; MATERIALIZE_A03_AS_MERGE_PARENT_IN_DISPOSABLE_TASK_WORKTREE; NO_CONTROLLER_PRODUCT_IMPORT"
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+  },
+  "current_consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+  },
+  "contract_deltas": [],
+  "reconciled_contract_deltas": [],
+  "open_problem_ids": [],
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "implementation_authorization_ref": {
+    "path": "docs/agent-runs/run-20261004-h3-a04-v102-one-path-authority-reconciliation/owner-authority-addendum.json",
+    "sha256": "d384980d26a7d521a049578dbbf48a575bae702594a2a2a795f6122662a15e27"
+  },
+  "core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.md",
+  "metadata_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.json"
+}

@@ -823,13 +823,14 @@
         "tests/gate0/unit/evidence_dag_interface_manifest.py",
         "tests/gate0/unit/test_evidence_boundary.py",
         "tests/gate0/unit/test_evidence_projection.py",
-        ".orchestration/remaining-work/runs/H3-A04/"
+        ".orchestration/remaining-work/runs/H3-A04/",
+        "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.1/core.md",
-      "prompt_core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-controller-wave008-tooling-a04-v101-canonical-main-001.json",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.md",
+      "prompt_core_sha256": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-v1.0.2-canonical-main-a03-20261004.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -837,8 +838,8 @@
       ],
       "implementation_authorization_required": true,
       "implementation_authorization_ref": {
-        "path": "docs/agent-runs/run-20261004-h3-a04-v101-owner-authority/owner-implementation-authorization.json",
-        "sha256": "41ae7aec4ed690b060479c345a4c137d3074052f92b4300c6725311150b34bdb"
+        "path": "docs/agent-runs/run-20261004-h3-a04-v102-one-path-authority-reconciliation/owner-authority-addendum.json",
+        "sha256": "d384980d26a7d521a049578dbbf48a575bae702594a2a2a795f6122662a15e27"
       }
     },
     {
