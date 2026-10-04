@@ -35,4 +35,3 @@ As a result, a complete-history validation can accept prior handoff bytes whose 
 
 - `/private/tmp/vip-ledger-seq1-bugfix-venv/bin/python -m pytest -q tests/scripts/test_g01_root_candidate_handoff.py` — **60 passed**.
 - Read-only source and frozen-schema inspection of the assigned implementation candidate.
-
