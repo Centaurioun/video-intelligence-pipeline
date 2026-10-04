@@ -1,0 +1,84 @@
+{
+  "schema_version": "h3-c02-bounded-repair.v1",
+  "task": "H3-C02-BATCH008-VERIFICATION-FINDINGS-BOUNDED-REPAIR",
+  "run_id": "H3-C02-BATCH008-20261004",
+  "lane_id": "ROOT-REPAIR-001",
+  "status": "IMPLEMENTED_PENDING_INDEPENDENT_REVIEW",
+  "base_candidate": "33cfc22825970c1839e118a6f5769b593587245c",
+  "base_tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed",
+  "branch": "repair/h3-c02-batch008-findings-20261004",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-c02-batch008-repair/video-intelligence-pipeline",
+  "canonical_main": {
+    "local_sha_at_start": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "origin_sha_at_start": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "disposition": "EQUAL_READ_ONLY"
+  },
+  "execution_model": {
+    "requested": "LUNA",
+    "resolved": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "findings": {
+    "digest_toctou": {
+      "problem_id": "H3-C02-P008-TOCTOU",
+      "status": "REPAIRED_PENDING_REVIEW",
+      "red": "A deterministic engine-boundary mutation persisted/was reported after the wrapper precheck; assertion that refusal precedes index-root creation failed at baseline.",
+      "repair": "Carry the manifest digest with the single-source path input; validate in index_inputs before generation creation/reconciliation and again in index_one_source before source-specific persistent mutation.",
+      "persistence_oracle": "Mutation after wrapper precheck delegates to the real persistent engine; refusal has no row range and the index root remains absent, proving no changed-byte rows, locations, samples, vectors, or COMPLETE state were written."
+    },
+    "authorization_order": {
+      "problem_id": "H3-C02-P008-AUTH-ORDER",
+      "status": "REPAIRED_PENDING_REVIEW",
+      "red": "Unauthorized first-entry regression failed because build_generation_spec was called before per-entry authorization.",
+      "repair": "Defer engine method inspection and generation construction until a source is authorized, regular, and digest-current; refusal-only results have null generation/space IDs.",
+      "oracle": "Unauthorized source yields zero engine calls and zero source digest reads."
+    }
+  },
+  "contract_deltas": [
+    "MultiSourceIndexResult.generation_id and space_id are null when no source is eligible for engine materialization; deterministic IDs remain unchanged when an eligible source exists."
+  ],
+  "changed_paths": [
+    "src/vip_fvs/multi_source_index.py",
+    "experiments/persistent_local_index/indexer.py",
+    "tests/vip_fvs/integration/test_multi_source_indexing.py",
+    ".orchestration/remaining-work/runs/H3-C02/batch008-bounded-repair.json"
+  ],
+  "test_evidence": {
+    "environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "environment_recovery": "Reused the existing project virtual environment; no dependency installation or download.",
+    "red": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py -k 'explicit_authorizer_before_source_read_or_index or mutation_after_wrapper_precheck'",
+      "result": "2 failed as expected for the two target findings"
+    },
+    "focused_green": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py experiments/persistent_local_index/tests/test_indexer.py",
+      "result": "26 passed"
+    },
+    "multi_source_regression": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/integration/test_local_semantic_synthetic.py tests/vip_fvs/integration/test_multi_source_indexing.py",
+      "result": "32 passed"
+    },
+    "diff_check": "PASS"
+  },
+  "parallel_lanes": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium",
+    "write_mode": "READ_ONLY",
+    "lanes": [
+      "LUNA-TOCTOU-001",
+      "LUNA-INDEXER-TX-001",
+      "LUNA-AUTH-ORDER-001",
+      "LUNA-ADVERSARIAL-MUTATION-001",
+      "LUNA-TEST-DESIGN-001",
+      "LUNA-REGRESSION-AUDIT-001",
+      "LUNA-INDEPENDENT-REVIEW-BASE-001"
+    ],
+    "status": "TERMINAL_INACTIVE"
+  },
+  "review": {
+    "status": "PENDING",
+    "reviewer_lane": "LUNA-C02-BATCH008-REVIEW-001"
+  },
+  "problems": [],
+  "push_status": "NOT_PUSHED"
+}

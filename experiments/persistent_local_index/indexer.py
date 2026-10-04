@@ -166,6 +166,8 @@ def index_one_source(
     generation: GenerationPaths,
     spec: GenerationSpec,
     image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    *,
+    expected_source_sha256: str | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
     video = Path(video)
@@ -177,17 +179,33 @@ def index_one_source(
             raise ValueError("SOURCE_CHANGED_DURING_HASH")
     except (ValueError, OSError) as exc:
         return SourceIndexResult(display_path, "", "FAILED", None, None, f"SOURCE_UNREADABLE:{exc}")
+    if expected_source_sha256 is not None and source_sha256 != expected_source_sha256:
+        return SourceIndexResult(
+            display_path, source_sha256, "FAILED", None, None,
+            "EXPECTED_SOURCE_DIGEST_MISMATCH",
+        )
 
     conn = connect_db(generation)
     try:
-        reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
+        if expected_source_sha256 is None:
+            reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
         existing = conn.execute(
             "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
             (source_sha256,),
         ).fetchone()
         if existing is not None and existing["state"] == "COMPLETE":
+            if expected_source_sha256 is not None and (
+                _source_stat_fingerprint(video) != initial_fingerprint
+                or sha256_file(video) != expected_source_sha256
+            ):
+                return SourceIndexResult(
+                    display_path, source_sha256, "FAILED", None, None,
+                    "SOURCE_CHANGED_DURING_INDEXING",
+                )
             disposition = "REUSED_DUPLICATE" if _is_new_location(conn, video, source_sha256) else "SKIPPED_UNCHANGED"
             with conn:
+                if expected_source_sha256 is not None:
+                    reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
                 _upsert_location(conn, video, source_sha256)
             return SourceIndexResult(
                 display_path, source_sha256, disposition,
@@ -234,8 +252,8 @@ def index_one_source(
                 or sha256_file(video) != source_sha256
             ):
                 raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
-            _mark_in_progress(conn, video, source_sha256, stream)
             reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
+            _mark_in_progress(conn, video, source_sha256, stream)
             row_start, row_end = append_source_segment(
                 generation,
                 conn,
@@ -254,7 +272,11 @@ def index_one_source(
         _publish_thumbnails(generation, row_start, thumbnail_paths)
         return SourceIndexResult(display_path, source_sha256, "INDEXED", row_start, row_end, None)
     except Exception as exc:  # noqa: BLE001 - a per-source failure must not abort the run
-        _record_failure(generation, video, source_sha256, exc)
+        if str(exc) not in {
+            "SOURCE_CHANGED_DURING_HASH",
+            "SOURCE_CHANGED_DURING_INDEXING",
+        }:
+            _record_failure(generation, video, source_sha256, exc)
         return SourceIndexResult(
             display_path, source_sha256, "FAILED", None, None, f"{type(exc).__name__}:{exc}"
         )
@@ -433,17 +455,59 @@ def index_inputs(
     image_embedder: Callable[[Sequence[Path]], np.ndarray],
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
+    expected_source_sha256 = getattr(input_path, "expected_source_sha256", None)
+    videos = discover_inputs(input_path)
+    if expected_source_sha256 is not None:
+        # This caller is binding one explicit manifest entry to one source.
+        # Validate before generation creation/reconciliation, which can repair
+        # durable vector tails even when no source is ultimately indexed.
+        if len(videos) != 1:
+            raise ValueError("EXPECTED_SOURCE_DIGEST_REQUIRES_SINGLE_FILE")
+        video = videos[0]
+        try:
+            fingerprint = _source_stat_fingerprint(video)
+            observed = sha256_file(video)
+            if _source_stat_fingerprint(video) != fingerprint:
+                raise ValueError("SOURCE_CHANGED_DURING_HASH")
+        except (OSError, ValueError) as exc:
+            observed = ""
+            error = f"SOURCE_UNREADABLE:{exc}"
+        else:
+            error = "EXPECTED_SOURCE_DIGEST_MISMATCH"
+        if observed != expected_source_sha256:
+            failed = SourceIndexResult(
+                str(video), observed, "FAILED", None, None, error,
+            )
+            return IndexSummary(
+                generation_id=spec.generation_id,
+                indexed=0,
+                skipped=0,
+                reused=0,
+                failed=1,
+                results=(failed,),
+            )
+
     generation = open_or_create_generation(index_root, spec)
     with WriterLock(generation.lock):
-        conn = connect_db(generation)
-        try:
-            reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
-        finally:
-            conn.close()
+        # A manifest-bound source is checked again in index_one_source before
+        # its DB connection/reconciliation. The ordinary bulk path retains the
+        # invocation-level repair behavior.
+        if expected_source_sha256 is None:
+            conn = connect_db(generation)
+            try:
+                reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
+            finally:
+                conn.close()
 
         results = tuple(
-            index_one_source(video, generation, spec, image_embedder)
-            for video in discover_inputs(input_path)
+            index_one_source(
+                video,
+                generation,
+                spec,
+                image_embedder,
+                expected_source_sha256=expected_source_sha256,
+            )
+            for video in videos
         )
 
     return IndexSummary(

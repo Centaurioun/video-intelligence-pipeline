@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import os
 from pathlib import Path
 from typing import Callable
 
@@ -33,9 +34,23 @@ class MultiSourceIndexResult:
     """Deterministic generation identity and ordered per-entry outcomes."""
 
     manifest_digest: str
-    generation_id: str
-    space_id: str
+    generation_id: str | None
+    space_id: str | None
     results: tuple[MultiSourceEntryResult, ...]
+
+
+@dataclass(frozen=True)
+class _ManifestBoundSource(os.PathLike[str]):
+    """Carry the manifest digest through the stable engine's path argument."""
+
+    path: Path
+    expected_source_sha256: str
+
+    def __fspath__(self) -> str:
+        return str(self.path)
+
+    def __str__(self) -> str:
+        return str(self.path)
 
 
 SourceUseAuthorizer = Callable[[SourceManifestEntry], bool]
@@ -98,20 +113,10 @@ def index_multi_source_manifest(
         raise TypeError("manifest must be MultiSourceManifest")
     if not callable(authorize_source):
         raise ValueError("explicit source-use authorization is required")
-    if not callable(getattr(engine, "build_generation_spec", None)) or not callable(
-        getattr(engine, "index_source", None)
-    ):
-        raise ValueError("engine must provide generation and single-source indexing")
-
-    spec = engine.build_generation_spec(semantic_space)
-    generation_id = getattr(spec, "generation_id", None)
-    space_id = getattr(spec, "space_id", None)
-    if not isinstance(generation_id, str) or not generation_id:
-        raise ValueError("ENGINE_GENERATION_ID_MISSING")
-    if not isinstance(space_id, str) or not space_id:
-        raise ValueError("ENGINE_SPACE_ID_MISSING")
-
     results: list[MultiSourceEntryResult] = []
+    spec = None
+    generation_id = None
+    space_id = None
     for entry in manifest.entries:
         try:
             authorized = authorize_source(entry)
@@ -139,9 +144,25 @@ def index_multi_source_manifest(
             results.append(_entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH"))
             continue
 
+        # Engine inspection and generation setup are deferred until an
+        # explicitly authorized, digest-current source is ready to index.
+        if spec is None:
+            if not callable(getattr(engine, "build_generation_spec", None)) or not callable(
+                getattr(engine, "index_source", None)
+            ):
+                raise ValueError("engine must provide generation and single-source indexing")
+            spec = engine.build_generation_spec(semantic_space)
+            generation_id = getattr(spec, "generation_id", None)
+            space_id = getattr(spec, "space_id", None)
+            if not isinstance(generation_id, str) or not generation_id:
+                raise ValueError("ENGINE_GENERATION_ID_MISSING")
+            if not isinstance(space_id, str) or not space_id:
+                raise ValueError("ENGINE_SPACE_ID_MISSING")
+
         try:
             summary = engine.index_source(
-                path, Path(index_root), spec, image_embedder
+                _ManifestBoundSource(path, entry.source_sha256),
+                Path(index_root), spec, image_embedder
             )
             indexed = _summary_entry(summary)
             disposition = getattr(indexed, "disposition", None)
@@ -149,10 +170,15 @@ def index_multi_source_manifest(
                 raise ValueError("ENGINE_DISPOSITION_MISSING")
             observed_digest = getattr(indexed, "source_sha256", None)
             if observed_digest != entry.source_sha256:
+                observed_error = getattr(indexed, "error", None)
                 results.append(_entry_result(
                     entry,
                     "REFUSED",
-                    error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX",
+                    error=(
+                        "SOURCE_DIGEST_MISMATCH_BEFORE_INDEX"
+                        if observed_error == "EXPECTED_SOURCE_DIGEST_MISMATCH"
+                        else "SOURCE_DIGEST_MISMATCH_AFTER_INDEX"
+                    ),
                 ))
                 continue
             row_start = getattr(indexed, "row_start", None)

@@ -104,7 +104,9 @@ def test_multi_source_index_processes_exact_manifest_order_only(tmp_path: Path):
     assert extra not in [path for kind, path in engine.calls if kind == "index"]
 
 
-def test_multi_source_index_requires_explicit_authorizer_before_source_read_or_index(tmp_path: Path):
+def test_multi_source_index_requires_explicit_authorizer_before_source_read_or_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
     source = tmp_path / "source.bin"
     source.write_bytes(b"generated")
     entry = _entry(source, "rev-a", b"generated")
@@ -117,9 +119,75 @@ def test_multi_source_index_requires_explicit_authorizer_before_source_read_or_i
         )
     assert engine.calls == []
 
+    from vip_fvs import multi_source_index
+
+    digest_calls = []
+    original_digest = multi_source_index._digest_file
+
+    def observe_digest(path):
+        digest_calls.append(Path(path))
+        return original_digest(Path(path))
+
+    monkeypatch.setattr(multi_source_index, "_digest_file", observe_digest)
     result = _invoke(_manifest((entry,)), engine, tmp_path / "index", lambda _entry: False)
+
+    assert engine.calls == []
+    assert digest_calls == []
     assert not [call for call in engine.calls if call[0] == "index"]
     assert result.results[0].disposition in {"REFUSED", "FAILED"}
+    assert result.generation_id is None
+    assert result.space_id is None
+
+
+def test_mutation_after_wrapper_precheck_refuses_before_index_persistence(tmp_path: Path):
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine, SemanticSpace
+
+    source = tmp_path / "source.mp4"
+    authorized_bytes = b"manifest-authorized-generated-fixture"
+    changed_bytes = b"changed-after-wrapper-precheck"
+    source.write_bytes(authorized_bytes)
+    entry = _entry(source, "rev-a", authorized_bytes)
+    index_root = tmp_path / "index"
+
+    class MutatingEngine(PersistentLocalSemanticIndexEngine):
+        def build_generation_spec(self, space):
+            # The expected bytes are checked before engine setup is requested.
+            return super().build_generation_spec(space)
+
+        def index_source(self, input_path, root, spec, image_embedder):
+            # This runs after the wrapper's digest check and immediately before
+            # the real engine's authoritative ingestion boundary.
+            source.write_bytes(changed_bytes)
+            return super().index_source(input_path, root, spec, image_embedder)
+
+    space = SemanticSpace(
+        model_identity="synthetic-test",
+        frozen_revision="synthetic-revision",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        image_preprocessing_digest="3" * 64,
+        text_preprocessing_contract="synthetic-contract",
+        embedding_dim=768,
+        dtype="float32",
+        normalization="l2",
+    )
+    engine = MutatingEngine()
+
+    result = _api()(
+        _manifest((entry,)),
+        index_root=index_root,
+        engine=engine,
+        semantic_space=space,
+        image_embedder=lambda _paths: pytest.fail("changed bytes must not reach embedding"),
+        authorize_source=lambda _entry: True,
+    )
+
+    assert source.read_bytes() == changed_bytes
+    assert result.results[0].disposition == "REFUSED"
+    assert result.results[0].error == "SOURCE_DIGEST_MISMATCH_BEFORE_INDEX"
+    assert result.results[0].row_start is None
+    assert result.results[0].row_end is None
+    assert not index_root.exists(), "digest refusal must precede generation/index persistence"
 
 
 def test_source_digest_change_refuses_that_entry_without_touching_unrelated_complete_entries(tmp_path: Path):
