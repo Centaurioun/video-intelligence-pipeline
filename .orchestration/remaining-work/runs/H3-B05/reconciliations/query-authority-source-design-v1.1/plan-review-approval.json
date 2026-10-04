@@ -1,0 +1,66 @@
+{
+  "schema_version": "h3-b05-independent-plan-review-approval.v1",
+  "run_id": "H3-B05-T1-CONTROLLER-MEDIATED-AUTHORITY-OWNER-APPROVAL-AND-PLAN",
+  "lane_id": "H3-B05-T1-PLAN-APPROVAL-REVIEW",
+  "lane_base_sha": "56b944119d0429488180d4f260c7c7d9a29103c0",
+  "compared_base": "0c57402ff2fae3e713083f8e554ba5a7c9ae7b2c",
+  "compared_head": "56b944119d0429488180d4f260c7c7d9a29103c0",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/owner-decision-t1-approval-20261004.json",
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/owner-decision-t1-approval-20261004.md",
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/plan-review-final.json",
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/plan-review-followup.json",
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/plan-review-independent.json",
+    "docs/superpowers/plans/2026-10-04-h3-b05-t1-query-authority-implementation-plan.md"
+  ],
+  "disposition": "APPROVE",
+  "blocker_state": "NONE",
+  "open_problem_id": "H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED",
+  "tests_run": false,
+  "prior_findings": [
+    {
+      "id": "B05-T1-PLAN-001",
+      "disposition": "RESOLVED",
+      "resolution_evidence": "Trusted Invocation items 1 and 7 bind candidate commit and tree to a controller-owned read-only exact materialization, verify the complete tree and prohibit alternate imports, and preserve protection through exit. Milestones B and D name tracked, untracked, ignored/import, dirty-tree and TOCTOU substitution attacks."
+    },
+    {
+      "id": "B05-T1-PLAN-002",
+      "disposition": "RESOLVED",
+      "resolution_evidence": "Milestones B and D explicitly test current snapshot/revocation reload after restart, stale prior-invocation context, consumed-context replay, and zero runtime/engine calls for pre-runtime rejection."
+    },
+    {
+      "id": "B05-T1-PLAN-003",
+      "disposition": "RESOLVED_WITH_GATE",
+      "resolution_evidence": "Trusted Invocation item 5 defines supervisor-created one-use channel, descriptor inheritance closure, child identity binding and invalidation. Milestone A requires concrete host/OS proof and halts before B with real query fail-closed when isolation is unproven."
+    },
+    {
+      "id": "B05-T1-PLAN-004",
+      "disposition": "RESOLVED",
+      "resolution_evidence": "The plan binds controller/launcher, interpreter, standard library, packages, native extensions and import/loader configuration to a supervisor-owned immutable runtime-image digest, with explicit caller executable/import substitution tests and fail-closed criteria."
+    },
+    {
+      "id": "B05-T1-PLAN-005",
+      "disposition": "RESOLVED",
+      "resolution_evidence": "Milestones A, B, D and E name test_caller_cannot_read_or_duplicate_live_authority_handle and test_controller_rejects_proxied_or_reassigned_authority_handle. D keeps these separate from consumed-channel replay and requires rejection before runtime/engine calls; failure to prove the host boundary blocks deployment."
+    }
+  ],
+  "new_findings": [],
+  "checks": {
+    "caller_authority_and_currentness_substitution": "PASS: current snapshot and revocation source, authority reference, candidate/tree, execution image, model artifact and private channel are controller/supervisor selected and protected; caller inputs cannot select or replace them.",
+    "restart_and_revocation": "PASS: restart reloads the controller-owned current snapshot and revocation state into a fresh invocation; stale/unavailable/ambiguous state fails before runtime.",
+    "direct_cli_fail_closed": "PASS: decision and plan require direct real query-local to return QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE before runtime/engine; diagnostic/synthetic mode is separate.",
+    "attack_test_coverage": "PASS: source/tree, interpreter/dependencies, model artifact, currentness/restart, stale context, consumed replay, live-channel theft/duplication/proxy/reassignment, and rejection counters are explicitly covered.",
+    "separate_A_to_E_authorization": "PASS: each future milestone A-E requires separate explicit owner authorization; current scope is plan and review only.",
+    "T2_boundary": "PASS: replay of an older internally valid repository/controller snapshot remains unsupported; no rollback-resistant trust anchor is claimed or added.",
+    "scope_and_open_problem": "PASS: no source, test, Frozen Core, Atlas, registry or runtime changes are authorized here; H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED remains open."
+  },
+  "evidence": [
+    "Plan: Global Constraints, Query Authorization Record Contract, Trusted Invocation items 1-8, Milestones A-E, and Plan Completion Checklist.",
+    "Owner decision JSON/Markdown: T1 and A1+A2 approval, T2 exclusion, fail-closed behavior, authorized-now and not-authorized scopes, and separate A-E gates.",
+    "Prior review memos plan-review-independent.json, plan-review-followup.json, and plan-review-final.json; each finding 001-005 reconciled above.",
+    "Design trust-root-refinement.md sections 2-7; Frozen Core h3-b05-core-v1.0.2 requirements 1-12; open Problem record remains OPEN.",
+    "Targeted callsites: coordinator.query_local_index constructs/uses runtime before engine query; CLI routes query-local through current fail-closed validation. No source changes were made.",
+    "Validation performed: owner-decision JSON parsed successfully; review and targeted reads only. Product tests were not run."
+  ],
+  "review_scope_note": "Independent read-only approval review of the exact candidate against design base 0c57402ff2fae3e713083f8e554ba5a7c9ae7b2c, all three prior review memos, owner decision, T1 trust-root design, Frozen Core v1.0.2, open Problem, and targeted source/API callsites. No tests run and no product artifacts changed."
+}
