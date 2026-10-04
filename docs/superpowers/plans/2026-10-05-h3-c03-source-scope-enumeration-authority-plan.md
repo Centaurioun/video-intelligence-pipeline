@@ -52,7 +52,9 @@ The contract task must confirm final names/ownership before implementation. Prop
 
 - Create `src/vip_fvs/enumeration_contracts.py`: immutable closed domain values and canonical digest helpers for attempt, scope policy, receipt, registry entry, revocation record, and C03-specific enumeration artifact envelope/ref.
 - Create `src/vip_fvs/enumeration_store.py`: trusted append-only local persistence/resolution for attempts, receipts, policy decisions, revocations, and content-addressed enumeration artifacts.
-- Create `src/vip_fvs/source_scope_enumerator.py`: registered source-scope adapter runner; explicit exhaustion/result protocol and immutable terminal attempt publication.
+- Create `src/vip_fvs/source_scope_view.py`: exact versioned scope resolution and immutable point-in-time view acquisition; no member enumeration.
+- Create `src/vip_fvs/source_scope_enumerator.py`: registered source-view enumerator; explicit exhaustion/result protocol and immutable terminal attempt publication.
+- Create `src/vip_fvs/scope_enumeration_policy.py`: exact-scope-definition/source-view policy issuance before member enumeration.
 - Create `src/vip_fvs/enumeration_authority.py`: private resolver/verifier and ephemeral verified capability; exact use-time trust checks.
 - Modify `src/vip_fvs/source_adapter.py`: only the existing C03 snapshot service boundary consumes the verified capability internally; preserve current manifest schema/body.
 - Create `tests/vip_fvs/unit/test_enumeration_contracts.py`.
@@ -114,42 +116,59 @@ The contract task must confirm final names/ownership before implementation. Prop
 - [ ] Implement minimal local persistence following the approved existing repository storage pattern; do not add a network resolver or PKI.
 - [ ] Run store/registry focused tests and inspect only the owning paths for secret or out-of-scope artifacts.
 
-## Task 4: Implement the registered enumerator and explicit terminal semantics
+## Task 4: Resolve a stable source view and issue exact-view policy
+
+**Files:**
+- Create: `src/vip_fvs/source_scope_view.py`.
+- Create: `src/vip_fvs/scope_enumeration_policy.py`.
+- Create: `tests/vip_fvs/unit/test_source_scope_view_and_policy.py`.
+
+**Interfaces:**
+- Consumes: exact immutable scope definition/version, source adapter capable of acquiring a stable view token, policy issuer identity, trust registry and store from Task 3.
+- Produces: a `source_view_ref`/digest and exact `ScopePolicyDecision` for the source-scope definition plus that view. The decision is published before enumerating members.
+
+- [ ] Add view tests for exact scope-definition resolution, immutable source-view acquisition, source membership mutation during acquisition, unavailable snapshot token, and mismatched scope/view digest.
+- [ ] Add policy tests for exact source scope, scope-definition digest, source-view ref/digest, `ENUMERATE_SOURCE_SCOPE`, accepted issuer role, and denial of revision substitution/wildcards.
+- [ ] Assert no source members are enumerated before the view-bound ALLOW decision is durably resolved.
+- [ ] If the source cannot provide a stable view or prove relevant membership cannot mutate during enumeration, record completeness `NOT_OBSERVED`; do not create a COMPLETE attempt or receipt (a durable diagnostic attempt, if created, must be terminal PARTIAL/FAILED).
+- [ ] Run against synthetic source adapters only; real archive access remains separately gated.
+
+## Task 5: Implement the registered enumerator and explicit terminal semantics
 
 **Files:**
 - Create: `src/vip_fvs/source_scope_enumerator.py`.
 - Create: `tests/vip_fvs/unit/test_source_scope_enumerator.py`.
 
 **Interfaces:**
-- Consumes: exact versioned source scope, registry-accepted implementation/configuration, scope adapter that returns an immutable source-view token/digest plus explicit normal-exhaustion signal, and trusted store from Task 3.
+- Consumes: exact scope definition and stable `source_view_ref`/digest plus effective `ScopePolicyDecision` from Task 4, registered producer/configuration and trusted store.
 - Produces: canonical result artifact and exactly one immutable terminal `CompletedEnumerationAttempt` per invocation; a receipt is requested only for `COMPLETE` after durable readback.
 
 - [ ] Add tests for complete populated output, complete zero-entry output, partial page, timeout, permission failure, iterator exception, malformed member, duplicate member, missing exhaustion signal, source mutation during a scan, unsupported stable-view source, and process interruption.
-- [ ] Assert every entry, scope definition, and result digest belongs to the one returned immutable `source_view_ref`/`source_view_digest`; if no stable view exists, record completeness `NOT_OBSERVED` and issue no receipt.
+- [ ] Assert every entry, scope definition, scope decision, and result digest belongs to the one returned immutable source view; if no stable view exists, record `NOT_OBSERVED` and issue no receipt.
 - [ ] Assert zero entries plus any failure is `PARTIAL`/`FAILED`, never `COMPLETE`; no exception-free implicit-completion rule is allowed.
 - [ ] Assert retries create distinct attempt IDs, and a terminal record cannot be rewritten from PARTIAL/FAILED to COMPLETE.
 - [ ] Implement one exact registered scope adapter path that validates all members and publishes the canonical result before the terminal COMPLETE record.
-- [ ] Run enumerator tests against synthetic scope adapters only; real archive access remains separately gated.
+- [ ] Run enumerator tests against synthetic source adapters only; real archive access remains separately gated.
 
-## Task 5: Implement scope policy issuance, revocation lookup, and use-time verifier
+## Task 6: Implement scope policy resolution, revocation, and use-time verifier
 
 **Files:**
 - Create: `src/vip_fvs/enumeration_authority.py`.
 - Create: `tests/vip_fvs/unit/test_enumeration_authority.py`.
-- Test: `tests/vip_fvs/adversarial/test_source_scope_authority_fail_closed.py`.
+- Create: `tests/vip_fvs/adversarial/test_source_scope_authority_fail_closed.py`.
 
 **Interfaces:**
-- Consumes: Task 2 contract values, Task 3 trusted resolver/registry, Task 4 terminal attempt/artifact, trusted clock from the composition root.
-- Produces: scope-policy issuance/readback behavior and private `verify_source_scope_enumeration(...) -> VerifiedSourceScopeEnumeration` capability.
+- Consumes: Task 2 contract values, Task 3 trusted resolver/registry, Task 4 view-bound policy, Task 5 terminal attempt/artifact, trusted clock from the composition root.
+- Produces: private `verify_source_scope_enumeration(...) -> VerifiedSourceScopeEnumeration` capability.
 
-- [ ] Add tests for exact-scope/definition `ALLOW`, `DENY`, wrong purpose, revision-scoped substitution, wrong issuer, not-before, expiry boundary, revoked/unresolved revocation, stale registry digest, and no caller time injection.
+- [ ] Add tests for exact scope/definition/view `ALLOW`, `DENY`, wrong purpose, revision-scoped substitution, wrong issuer, not-before, expiry boundary, revoked/unresolved revocation, stale registry digest, and no caller time injection.
 - [ ] Add mismatch tests for receipt, attempt, artifact, producer, config, scope definition, source-view token/digest, snapshot revision, entry-set digest/count, registry record digests, and canonical bytes.
 - [ ] Inject a registry/revocation generation change after evidence resolution but before snapshot-build admission and before reconciliation admission; both must deny/re-resolve rather than use stale evidence.
 - [ ] Add forgery tests proving caller-created attempt/receipt/capability objects cannot substitute for resolver-loaded durable records.
 - [ ] Implement the verification sequence from the approved contract and return no capability on any unresolved, stale, expired, revoked, or mismatched evidence.
 - [ ] Run focused verifier and adversarial tests; check that all false/missing states deny before a C03 snapshot is returned.
 
-## Task 6: Bind both C03 snapshot variants to the service-owned verifier
+## Task 7: Bind both C03 snapshot variants to the service-owned verifier
 
 **Files:**
 - Modify: `src/vip_fvs/source_adapter.py` only at the exact service boundary accepted by the C03 successor contract.
@@ -168,7 +187,7 @@ The contract task must confirm final names/ownership before implementation. Prop
 - [ ] Assert authority-store reads are one serializable generation and service admission uses compare-and-admit immediately before the operation; changed generation fails closed.
 - [ ] Run the focused snapshot/integration tests plus existing `tests/vip_fvs/unit/test_source_adapter.py`; compare golden populated bytes/digests.
 
-## Task 7: Verify attack coverage, ownership, and handoff
+## Task 8: Verify attack coverage, ownership, and handoff
 
 **Files:**
 - Read: all files in the accepted successor-contract file map and task-specific test outputs.

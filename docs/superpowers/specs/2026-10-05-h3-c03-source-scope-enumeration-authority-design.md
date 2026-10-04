@@ -76,11 +76,15 @@ The authorized sequence is: (1) resolve an immutable scope definition and acquir
 
 The attempt is immutable once terminal. The trusted store enforces create-once by ID and rejects a second payload for the same ID. Any transition events before terminal are separate append-only events; they cannot rewrite the terminal record. A receipt binds only the terminal `COMPLETE` attempt.
 
+### 4.1.1 `CompletedEnumerationArtifact`
+
+The result artifact is a separate closed C03 payload, addressed by `EnumerationArtifactRef` and sealed by `EnumerationArtifactEnvelope`. Its body binds `schema_version`, `attempt_id`, `source_scope_id`, `scope_definition_digest`, `source_view_ref`, `source_view_digest`, `snapshot_revision_id`, `enumeration_status`, `entry_count`, `entry_set_digest`, `producer_id`, `configuration_digest`, and `scope_policy_decision_ref` plus `scope_policy_decision_digest`. Its populated result is compared against the exact canonical `MultiSourceManifest` body supplied to C03; its EMPTY result has count zero and the fixed empty-set commitment. The envelope binds the body digest, artifact type/schema, and producer attempt ID. This payload is not a receipt and cannot attest issuer identity; the independent receipt authority resolves it against trusted attempt, policy, registry, and store records before issuing a receipt.
+
 ### 4.2 Entry-set digest rule
 
 * **Populated:** `entry_set_digest` equals the exact `MultiSourceManifest.manifest_digest`, whose digest preimage is the existing canonical body `{"entries":[...],"schema_version":"vip_fvs.multi_source_manifest.v1"}`. Compare both digest and canonical body when available. Do not hash the outer manifest digest field, reserialize with different options, or substitute a related list.
 * **EMPTY:** `entry_set_digest` equals SHA-256 of the exact UTF-8, sorted-key, compact JSON bytes for `{"entries":[],"schema_version":"vip_fvs.multi_source_manifest.v1"}` using the existing source-adapter canonical serializer settings. The digest is `23fccfd5c114e6dcfeab9c34bd8eb0dce61a2ca85cb300864ad4585edffea5ae`. This is a set commitment only. It does not construct or validate `MultiSourceManifest(entries=())`.
-* The verifier checks that `entry_count == len(manifest.entries)` for populated, or `entry_count == 0` for EMPTY. It also checks the exact expected digest. Empty digest reuse across scopes is expected because it commits only to the zero-entry set; scope and snapshot revision are separately bound in the attempt, policy decision, and receipt. Reuse across another scope or revision is rejected.
+* The verifier checks that `entry_count == len(manifest.entries)` for populated, or `entry_count == 0` for EMPTY. It also checks the exact expected digest. Empty digest reuse across scopes is expected because it commits only to the zero-entry set; scope definition and source view are bound in the policy decision, attempt, and receipt, while snapshot revision is bound in the attempt and receipt. Reuse across another scope, view, or revision is rejected.
 * A digest without canonical result bytes and the registered producer's terminal attempt is not evidence of enumeration.
 
 ### 4.3 `ScopePolicyDecision`
@@ -101,7 +105,7 @@ Required closed fields:
 | `policy_config_digest` | Digest of the exact policy rules/configuration that produced this decision. |
 | `decision_digest` | Digest of canonical decision body excluding this digest field. |
 
-`effective_at_use` is not trusted as a stored/caller-provided boolean. The verifier calculates effectiveness from `decision`, `not_before`, `expires_at`, the trusted clock, exact scope/purpose match, accepted issuer, and current revocation state. Any redundant serialized boolean is ignored or rejected by the closed schema. Revision-scoped `PolicyDecision` cannot substitute, even if a revision happens to resemble a scope ID.
+`effective_at_use` is not trusted as a stored/caller-provided boolean. The verifier calculates effectiveness from `decision`, `not_before`, `expires_at`, the trusted clock, exact scope/definition/view/purpose match, accepted issuer, and current revocation state. Any redundant serialized boolean is ignored or rejected by the closed schema. Revision-scoped `PolicyDecision` cannot substitute, even if a revision happens to resemble a scope ID.
 
 ### 4.4 `CompletedEnumerationReceipt`
 
@@ -158,7 +162,7 @@ The C03 builder request carries these expected identities as ordinary untrusted 
 The verifier obtains time from its trusted clock and resolves all evidence itself. It performs this order within one serializable authority-store read snapshot and returns the snapshot's monotonic `authority_generation` in the internal capability:
 
 1. Resolve the receipt reference from the trusted receipt store; verify create-once identity, trusted writer metadata equals `receipt_issuer_ref`, the receipt issuer has the `ENUMERATION_RECEIPT` role, canonical closed bytes, receipt digest, and pinned trust-registry digest.
-2. Resolve and hash the completed-enumeration artifact bytes through `EnumerationArtifactRef`. Require the C03-specific envelope's exact type/schema, payload binding, artifact ref/digest agreement, stable scope/view fields, and producer-attempt binding. Same artifact ID with changed bytes is a hard integrity failure. Reuse canonical digest conventions only; do not widen Gate-0's artifact registry.
+2. Resolve and hash the completed-enumeration artifact bytes through `EnumerationArtifactRef`. Require the C03-specific envelope's exact type/schema, payload binding, artifact ref/digest agreement, all exact fields listed in §4.1.1, and producer-attempt binding. Same artifact ID with changed bytes is a hard integrity failure. Reuse canonical digest conventions only; do not widen Gate-0's artifact registry.
 3. Resolve the immutable terminal attempt; require `COMPLETE`, matching attempt ID, exact scope and scope-definition digest, exact source-view ref/digest, snapshot revision, entry-set digest/count, artifact ref/digest, producer ID and configuration digest. No absent errors/default can produce completion.
 4. Resolve the producer identity from trusted execution context plus the exact configuration entry in the pinned registry; require accepted implementation/configuration identity and non-revoked status.
 5. Resolve the exact scope policy decision and its bytes; require decision digest, exact `source_scope_id`, `scope_definition_digest`, `source_view_ref`, and `source_view_digest`, exact purpose, `ALLOW`, accepted `scope_policy_issuer_ref` with role `ENUMERATE_SOURCE_SCOPE_POLICY`, exact policy-config digest and issuer registry entry. Resolve current revocation state; require not revoked. Calculate current effectiveness and expiry using trusted time. Require `[not_before, expires_at)` at use.
