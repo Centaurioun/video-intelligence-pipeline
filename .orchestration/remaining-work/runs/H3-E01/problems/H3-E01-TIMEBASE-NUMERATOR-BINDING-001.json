@@ -1,0 +1,36 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-E01-TIMEBASE-NUMERATOR-BINDING-001",
+  "run_id": "H3-E01-TIMEBASE-NUMERATOR-BINDING-REPAIR-20261004",
+  "status": "REPAIRED_PENDING_EXACT_VERIFICATION",
+  "severity": "HIGH",
+  "area": "source-native measured timebase binding",
+  "base_candidate_sha": "f23336790bd0e78cbc44d68a3d958749206839dd",
+  "base_candidate_tree": "06c2b1a243a2699d958ece0f78bf960a5c3e0712",
+  "failed_verification_head": "8e9713c9b9c565706f1a65f43e623b7f90780079",
+  "finding": "A positive exact integer time_base numerator was not compared with independently measured source-native timebase facts. A byte-measured 1/25 record changed to 2/25 and given a recomputed evidence digest remained binding-eligible.",
+  "root_cause": "Byte-derived admission checked only the PtsTable timebase denominator, while post-hoc byte re-verification accepted any positive exact numerator as long as the denominator matched media_timescale.",
+  "resolution": {
+    "candidate_head": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "candidate_tree": "63688e31fb063509ad23c64551dee519e2997b14",
+    "production_admission": "_resolve_byte_authority requires exact TimeBase(1, facts['media_timescale']).",
+    "posthoc_binding": "_byte_authority_covers requires record.time_base to equal the byte-remeasured TimeBase(1, media_timescale).",
+    "request_comparison": "expected_timebase keeps exact rational cross-multiplication; unreduced [2, 50] matches measured 1/25.",
+    "code_review": "ACCEPT, no findings; independent Luna Medium feature review."
+  },
+  "verification": {
+    "new_red": "Before the repair, byte-bound TimeBase(2, 25) produced binding authority and a record changed to 2/25 with a recomputed evidence digest remained eligible.",
+    "new_green": "Numerator matrix, equivalent request rational, persisted artifact mutation, and VFR tests pass.",
+    "full_relevant_suite": "159 passed across the seven-file H3-E01 regression suite.",
+    "exact_candidate_verification": "NOT_RUN; separate exact-candidate verification remains mandatory."
+  },
+  "scope": {
+    "authorized_product_paths": [
+      "src/gate3/refinement.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+    ],
+    "contract_delta": "NONE",
+    "controller_promotion_admissible": false
+  },
+  "next_action": "Run separate exact verification against the pushed candidate SHA and tree."
+}

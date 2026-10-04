@@ -1,0 +1,84 @@
+{
+  "schema_version": "h3-e01-timebase-numerator-repair-receipt.v1",
+  "task": "H3-E01-SOURCE-NATIVE-TIMEBASE-NUMERATOR-BINDING-REPAIR",
+  "status": "BUILD_GREEN_PENDING_PUSH_AND_SEPARATE_EXACT_VERIFICATION",
+  "base_candidate_sha": "f23336790bd0e78cbc44d68a3d958749206839dd",
+  "base_candidate_tree": "06c2b1a243a2699d958ece0f78bf960a5c3e0712",
+  "failed_verification_head": "8e9713c9b9c565706f1a65f43e623b7f90780079",
+  "repair_candidate_head": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+  "repair_candidate_tree": "63688e31fb063509ad23c64551dee519e2997b14",
+  "byte_derived_rational_proof": {
+    "gate3_container_measurement": "parse_iso_bmff_timing reads the selected video trak's mdhd.timescale and retains PTS integer ticks from stts plus ctts; it does not infer ticks from nominal FPS.",
+    "pts_table_timebase": "Gate-3 PtsTable stores a TimeBase. Its authorized byte-backed producers construct TimeBase(1, measured['media_timescale']).",
+    "refinement_adapter": "refine_retrieval_candidate parses named bytes then constructs PtsTable(TimeBase(1, media_timescale), measured PTS ticks).",
+    "refinement_production": "The functional prototype's byte-measured table constructors also use TimeBase(1, timescale). refine accepts a supplied table, so _resolve_byte_authority now checks its full rational against byte facts before producing measured authority.",
+    "persisted_measurement": "verified_measurement_artifact resolves and remeasures its declared source bytes; _byte_authority_covers now compares both record numerator and denominator against those facts.",
+    "contract_conclusion": "No authorized byte-bound source-native producer was found with numerator other than 1; the governed rational is exactly 1/media_timescale."
+  },
+  "red_2_over_25": {
+    "command": "pytest -q tests/vip_fvs/unit/test_real_source_temporal_authority.py -k 'canonical_source_native or noncanonical_record_timebase'",
+    "before_repair": "2 failed as expected: production accepted byte-bound TimeBase(2,25), and post-hoc binding accepted record time_base 2/25 after evidence_digest was recomputed.",
+    "after_repair": "Production admission refuses TimeBase(2,25); post-hoc binding rejects it."
+  },
+  "repair": {
+    "file": "src/gate3/refinement.py",
+    "production": "_resolve_byte_authority now requires exact integer table.time_base.num == 1 and den == remeasured media_timescale.",
+    "posthoc": "_byte_authority_covers now requires exact integer record.time_base.num == 1 and den == remeasured media_timescale.",
+    "request_rational_comparison": "Unchanged exact cross multiplication; non-reduced request spelling remains accepted when mathematically equivalent.",
+    "interface_or_adapter_expansion": "NONE"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_real_source_temporal_authority.py -k 'unconditional_invalid_measured_time_base or unconditional_valid_timebase or rejects_invalid_measured_time_base or malformed_request_identity or canonical_source_native or noncanonical_record_timebase or equivalent_unreduced_request_timebase'",
+    "result": "PASS: 31 passed, 104 deselected"
+  },
+  "regression_131": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -k 'not unconditional_invalid_measured_time_base and not unconditional_valid_timebase' tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "result": "PASS: 142 passed, 17 deselected; newly added tests are included in this prior repair selection."
+  },
+  "temporal_authority_114": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -k 'not unconditional_invalid_measured_time_base and not unconditional_valid_timebase' tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "result": "PASS: 125 passed, 17 deselected; newly added tests are included in this prior temporal-authority selection."
+  },
+  "full_relevant_suite": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "result": "PASS: 159 passed"
+  },
+  "equivalent_request_rational": "PASS: expected_timebase [2,50] remains compatible with byte-measured record time_base 1/25; the stored record remains canonical.",
+  "vfr_authority_audit": {
+    "result": "PASS: real synthetic VFR container retains measured ticks (0,40,80,160,280) at TimeBase(1,1000); focused no-nominal-FPS regression passes.",
+    "nominal_fps_multiplication": "NONE",
+    "semantic_provider_timestamps": "Candidate-only; semantic adapter path remains non-binding until source-PTS refinement."
+  },
+  "adversarial_cases": {
+    "record_2_over_25_recomputed_digest": "REJECTED",
+    "record_2_over_50": "REJECTED",
+    "request_expected_2_over_50_against_measured_1_over_25": "ACCEPTED_BY_EQUIVALENT_RATIONAL_COMPARISON",
+    "bool_int_confusion": "REJECTED_BY_EXACT_INTEGER_CHECKS",
+    "mutated_denominator": "REJECTED",
+    "altered_persisted_measurement_artifact": "REJECTED_AFTER_REMEASUREMENT",
+    "vfr_source": "BYTE_MEASURED_PTS_AND_TIMEBASE_RETAINED"
+  },
+  "locator_source_mismatch_regressions": "PASS: 16 passed across locator/persisted-measurement/source-mismatch/artifact selection.",
+  "code_review": {
+    "status": "ACCEPT",
+    "lane_id": "H3-E01-TIMEBASE-NUMERATOR-REPAIR-REVIEW-001",
+    "reviewer": "GPT-6 Luna Medium Code Reviewer",
+    "review_head": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "findings": [],
+    "contract_deltas": "NONE"
+  },
+  "static_checks": {
+    "compileall": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "pre_push_workspace_verifier": {
+    "result": "FAIL with 3 environment/lineage checks: active branch is not main; reference-pack source/map integrity check failed; prototypes/google-video-analyzer/.env.local absent.",
+    "high_confidence_tracked_secret_scan": "PASS: no tracked-file high-confidence secret matches.",
+    "disposition": "Unrelated conditions preserved; no scope expansion."
+  },
+  "pre_push_gitleaks": "PASS: one candidate commit scanned, no leaks found.",
+  "contract_deltas": [],
+  "problems": ["H3-E01-TIMEBASE-NUMERATOR-BINDING-001"],
+  "push_status": "PENDING",
+  "next_action": "Push the frozen repair candidate non-force; then run separate exact verification against the pushed SHA/tree."
+}
