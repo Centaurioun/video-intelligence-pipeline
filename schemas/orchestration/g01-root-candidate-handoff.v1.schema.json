@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/orchestration/g01-root-candidate-handoff.v1.schema.json",
+  "title": "G01 Root Candidate Handoff v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "artifact_kind",
+    "generation_id",
+    "generation_ordinal",
+    "task_id",
+    "candidate_sha",
+    "tree_sha",
+    "base_sha",
+    "changed_paths",
+    "owner",
+    "allowed_mechanical_action",
+    "created_by",
+    "created_at",
+    "disposition_ref",
+    "prior_ledger_head_sha",
+    "prior_publication_checkpoint_ref",
+    "stale_base",
+    "feature_review",
+    "consumed_contracts",
+    "produced_contracts",
+    "contract_snapshot_refs",
+    "problems",
+    "deltas",
+    "problem_delta_inventory_ref",
+    "terminal_receipt_refs",
+    "evidence_refs",
+    "supersedes",
+    "history"
+  ],
+  "properties": {
+    "schema_version": {"const": "g01-root-candidate-handoff.v1"},
+    "artifact_kind": {"const": "G01_ROOT_CANDIDATE_HANDOFF"},
+    "generation_id": {
+      "type": "string",
+      "pattern": "^g01-root-generation/H3-(?:A07|B05|C05|D05|E05|F03)/[0-9]{8}$"
+    },
+    "generation_ordinal": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Must equal the final eight-digit component of generation_id. Draft 2020-12 cannot express this cross-property constraint; consumers MUST validate the equality semantically."
+    },
+    "task_id": {"$ref": "#/$defs/taskId"},
+    "candidate_sha": {"$ref": "#/$defs/gitObjectId"},
+    "tree_sha": {"$ref": "#/$defs/gitObjectId"},
+    "base_sha": {"$ref": "#/$defs/gitObjectId"},
+    "changed_paths": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/repositoryPath"}
+    },
+    "owner": {"type": "string", "minLength": 1},
+    "allowed_mechanical_action": {"$ref": "#/$defs/mechanicalAction"},
+    "created_by": {"type": "string", "minLength": 1},
+    "created_at": {"type": "string", "format": "date-time"},
+    "disposition_ref": {"$ref": "#/$defs/immutableEvidenceRef"},
+    "prior_ledger_head_sha": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/gitObjectId"}]},
+    "prior_publication_checkpoint_ref": {"$ref": "#/$defs/immutableEvidenceRef"},
+    "stale_base": {"$ref": "#/$defs/staleBase"},
+    "feature_review": {"$ref": "#/$defs/featureReview"},
+    "consumed_contracts": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Contract IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated contract_id values with different fingerprints.",
+      "items": {"$ref": "#/$defs/contractFingerprint"}
+    },
+    "produced_contracts": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Contract IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated contract_id values with different fingerprints.",
+      "items": {"$ref": "#/$defs/contractFingerprint"}
+    },
+    "contract_snapshot_refs": {"$ref": "#/$defs/contractSnapshotRefs"},
+    "problems": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Problem IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated problem_id values with different references.",
+      "items": {"$ref": "#/$defs/problemRef"}
+    },
+    "deltas": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Delta IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated delta_id values with different references.",
+      "items": {"$ref": "#/$defs/deltaRef"}
+    },
+    "problem_delta_inventory_ref": {"$ref": "#/$defs/immutableEvidenceRef"},
+    "terminal_receipt_refs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/immutableEvidenceRef"}
+    },
+    "evidence_refs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/immutableEvidenceRef"}
+    },
+    "supersedes": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/immutableEvidenceRef"}]},
+    "history": {"$ref": "#/$defs/history"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"generation_ordinal": {"const": 1}}, "required": ["generation_ordinal"]},
+      "then": {
+        "properties": {
+          "prior_ledger_head_sha": {"type": "null"},
+          "supersedes": {"type": "null"},
+          "history": {
+            "properties": {
+              "prior_generation_id": {"type": "null"},
+              "prior_handoff_ref": {"type": "null"},
+              "supersession_reason": {"type": "null"}
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "prior_ledger_head_sha": {"$ref": "#/$defs/gitObjectId"},
+          "supersedes": {"$ref": "#/$defs/immutableEvidenceRef"},
+          "history": {
+            "properties": {
+              "prior_generation_id": {"type": "string", "pattern": "^g01-root-generation/H3-(?:A07|B05|C05|D05|E05|F03)/[0-9]{8}$"},
+              "prior_handoff_ref": {"$ref": "#/$defs/immutableEvidenceRef"},
+              "supersession_reason": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"task_id": {"const": "H3-A07"}}, "required": ["task_id"]},
+      "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-A07/"}}}
+    },
+    {
+      "if": {"properties": {"task_id": {"const": "H3-B05"}}, "required": ["task_id"]},
+      "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-B05/"}}}
+    },
+    {
+      "if": {"properties": {"task_id": {"const": "H3-C05"}}, "required": ["task_id"]},
+      "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-C05/"}}}
+    },
+    {
+      "if": {"properties": {"task_id": {"const": "H3-D05"}}, "required": ["task_id"]},
+      "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-D05/"}}}
+    },
+    {
+      "if": {"properties": {"task_id": {"const": "H3-E05"}}, "required": ["task_id"]},
+      "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-E05/"}}}
+    },
+    {
+      "if": {"properties": {"task_id": {"const": "H3-F03"}}, "required": ["task_id"]},
+      "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-F03/"}}}
+    }
+  ],
+  "$defs": {
+    "taskId": {"type": "string", "enum": ["H3-A07", "H3-B05", "H3-C05", "H3-D05", "H3-E05", "H3-F03"]},
+    "gitObjectId": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "repositoryPath": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?![A-Za-z]:/)(?![A-Za-z][A-Za-z0-9+.-]*://)(?!.*(?:^|/)\\.\\.?/)(?!.*(?:^|/)\\.\\.?$).+$"},
+    "immutableLocator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "object_id", "path"],
+      "properties": {
+        "type": {"type": "string", "enum": ["GIT_BLOB", "REPOSITORY_ARTIFACT"]},
+        "object_id": {"$ref": "#/$defs/gitObjectId"},
+        "path": {"$ref": "#/$defs/repositoryPath"}
+      }
+    },
+    "immutableEvidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["locator", "source_identity", "source_revision", "sha256"],
+      "properties": {
+        "locator": {"$ref": "#/$defs/immutableLocator"},
+        "source_identity": {"type": "string", "minLength": 1},
+        "source_revision": {"$ref": "#/$defs/gitObjectId"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "contractFingerprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_id", "fingerprint"],
+      "properties": {
+        "contract_id": {"type": "string", "minLength": 1},
+        "fingerprint": {"$ref": "#/$defs/gitObjectId"}
+      }
+    },
+    "contractSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contracts", "snapshot_ref"],
+      "properties": {
+        "contracts": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Contract IDs must be unique. uniqueItems rejects identical complete entries; consumers MUST also reject repeated contract_id values with different fingerprints.",
+          "items": {"$ref": "#/$defs/contractFingerprint"}
+        },
+        "snapshot_ref": {"$ref": "#/$defs/immutableEvidenceRef"}
+      }
+    },
+    "contractSnapshotRefs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["consumed", "produced"],
+      "properties": {
+        "consumed": {"$ref": "#/$defs/contractSnapshot"},
+        "produced": {"$ref": "#/$defs/contractSnapshot"}
+      }
+    },
+    "problemRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["problem_id", "ref", "sha256"],
+      "properties": {
+        "problem_id": {"type": "string", "minLength": 1},
+        "ref": {"$ref": "#/$defs/immutableEvidenceRef"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "deltaRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["delta_id", "ref", "sha256"],
+      "properties": {
+        "delta_id": {"type": "string", "minLength": 1},
+        "ref": {"$ref": "#/$defs/immutableEvidenceRef"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "staleBase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_identity", "status", "compared_integration_head_sha", "comparison_procedure", "evidence_ref"],
+      "properties": {
+        "target_identity": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "enum": ["CURRENT", "STALE"]},
+        "compared_integration_head_sha": {"$ref": "#/$defs/gitObjectId"},
+        "comparison_procedure": {"type": "string", "enum": ["EXACT_SHA_EQUALITY"]},
+        "evidence_ref": {"$ref": "#/$defs/immutableEvidenceRef"}
+      }
+    },
+    "featureReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "candidate_sha", "tree_sha", "generation_id", "ref", "sha256"],
+      "properties": {
+        "status": {"type": "string", "enum": ["PASS", "NEEDS_WORK", "PENDING", "NOT_OBSERVED"]},
+        "candidate_sha": {"$ref": "#/$defs/gitObjectId"},
+        "tree_sha": {"$ref": "#/$defs/gitObjectId"},
+        "generation_id": {"type": "string", "pattern": "^g01-root-generation/H3-(?:A07|B05|C05|D05|E05|F03)/[0-9]{8}$"},
+        "ref": {"$ref": "#/$defs/immutableEvidenceRef"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "mechanicalOutputDigest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {"path": {"$ref": "#/$defs/repositoryPath"}, "sha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "mechanicalAction": {
+      "oneOf": [
+        {"const": "NONE"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action_id", "operation", "paths", "input_refs", "expected_output_digests", "supporting_evidence_refs"],
+          "properties": {
+            "action_id": {"type": "string", "minLength": 1},
+            "operation": {"type": "string", "minLength": 1},
+            "paths": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/repositoryPath"}},
+            "input_refs": {"type": "array", "items": {"$ref": "#/$defs/immutableEvidenceRef"}},
+            "expected_output_digests": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/mechanicalOutputDigest"}},
+            "supporting_evidence_refs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/immutableEvidenceRef"}}
+          }
+        }
+      ]
+    },
+    "history": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prior_generation_id", "prior_handoff_ref", "supersession_reason"],
+      "properties": {
+        "prior_generation_id": {"oneOf": [{"type": "null"}, {"type": "string", "pattern": "^g01-root-generation/H3-(?:A07|B05|C05|D05|E05|F03)/[0-9]{8}$"}]},
+        "prior_handoff_ref": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/immutableEvidenceRef"}]},
+        "supersession_reason": {"oneOf": [{"type": "null"}, {"type": "string", "minLength": 1}]}
+      }
+    }
+  }
+}

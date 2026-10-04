@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/orchestration/g01-root-selection-manifest.v1.schema.json",
+  "title": "G01 Root Selection Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "artifact_kind", "created_by", "created_at", "repository_revision", "selections"],
+  "properties": {
+    "schema_version": {"const": "g01-root-selection-manifest.v1"},
+    "artifact_kind": {"const": "G01_ROOT_SELECTION_MANIFEST"},
+    "created_by": {"type": "string", "minLength": 1},
+    "created_at": {"type": "string", "format": "date-time"},
+    "repository_revision": {"$ref": "#/$defs/gitObjectId"},
+    "selections": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "prefixItems": [
+        {"allOf": [{"$ref": "#/$defs/selection"}, {"properties": {"task_id": {"const": "H3-A07"}}}]},
+        {"allOf": [{"$ref": "#/$defs/selection"}, {"properties": {"task_id": {"const": "H3-B05"}}}]},
+        {"allOf": [{"$ref": "#/$defs/selection"}, {"properties": {"task_id": {"const": "H3-C05"}}}]},
+        {"allOf": [{"$ref": "#/$defs/selection"}, {"properties": {"task_id": {"const": "H3-D05"}}}]},
+        {"allOf": [{"$ref": "#/$defs/selection"}, {"properties": {"task_id": {"const": "H3-E05"}}}]},
+        {"allOf": [{"$ref": "#/$defs/selection"}, {"properties": {"task_id": {"const": "H3-F03"}}}]}
+      ],
+      "items": false
+    }
+  },
+  "$defs": {
+    "gitObjectId": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "repositoryPath": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?![A-Za-z]:/)(?![A-Za-z][A-Za-z0-9+.-]*://)(?!.*(?:^|/)\\.\\.?/)(?!.*(?:^|/)\\.\\.?$).+$"},
+    "immutableLocator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "object_id", "path"],
+      "properties": {
+        "type": {"type": "string", "enum": ["GIT_BLOB", "REPOSITORY_ARTIFACT"]},
+        "object_id": {"$ref": "#/$defs/gitObjectId"},
+        "path": {"$ref": "#/$defs/repositoryPath"}
+      }
+    },
+    "immutableEvidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["locator", "source_identity", "source_revision", "sha256"],
+      "properties": {
+        "locator": {"$ref": "#/$defs/immutableLocator"},
+        "source_identity": {"type": "string", "minLength": 1},
+        "source_revision": {"$ref": "#/$defs/gitObjectId"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task_id", "generation_id", "generation_ordinal", "handoff_ref", "root_ledger_head_sha", "controller_checkpoint_ref", "artifact_revision"],
+      "properties": {
+        "task_id": {"type": "string", "enum": ["H3-A07", "H3-B05", "H3-C05", "H3-D05", "H3-E05", "H3-F03"]},
+        "generation_id": {"type": "string", "pattern": "^g01-root-generation/H3-(?:A07|B05|C05|D05|E05|F03)/[0-9]{8}$"},
+        "generation_ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Must equal the final eight-digit component of generation_id. Draft 2020-12 cannot express this cross-property constraint; consumers MUST validate the equality semantically."
+        },
+        "handoff_ref": {"$ref": "#/$defs/immutableEvidenceRef"},
+        "root_ledger_head_sha": {"$ref": "#/$defs/gitObjectId"},
+        "controller_checkpoint_ref": {"$ref": "#/$defs/immutableEvidenceRef"},
+        "artifact_revision": {"$ref": "#/$defs/gitObjectId"}
+      },
+      "allOf": [
+        {"if": {"properties": {"task_id": {"const": "H3-A07"}}, "required": ["task_id"]}, "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-A07/"}}}},
+        {"if": {"properties": {"task_id": {"const": "H3-B05"}}, "required": ["task_id"]}, "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-B05/"}}}},
+        {"if": {"properties": {"task_id": {"const": "H3-C05"}}, "required": ["task_id"]}, "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-C05/"}}}},
+        {"if": {"properties": {"task_id": {"const": "H3-D05"}}, "required": ["task_id"]}, "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-D05/"}}}},
+        {"if": {"properties": {"task_id": {"const": "H3-E05"}}, "required": ["task_id"]}, "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-E05/"}}}},
+        {"if": {"properties": {"task_id": {"const": "H3-F03"}}, "required": ["task_id"]}, "then": {"properties": {"generation_id": {"pattern": "^g01-root-generation/H3-F03/"}}}}
+      ]
+    }
+  }
+}
