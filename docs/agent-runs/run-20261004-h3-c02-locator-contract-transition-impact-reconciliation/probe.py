@@ -29,9 +29,12 @@ def run(name, atlas, provenance, core_override=None):
         value = original_load(path, problems, label)
         if core_override and path == core_override[0]:
             value = copy.deepcopy(value)
-            for c in value['prompt_core']['consumed_contracts']:
-                if c['id'] == 'canonical_contracts':
-                    c['fingerprint'] = new
+            pins = value['prompt_core']['consumed_contracts']
+            existing = next((c for c in pins if c['id'] == 'canonical_contracts'), None)
+            if existing:
+                existing['fingerprint'] = new
+            else:
+                pins.append({'id':'canonical_contracts', 'fingerprint':new})
         return value
     v.load_json = load
     errors = v.Problems()
@@ -65,4 +68,20 @@ assert len(results['A_global_registry_only']) == 22
 assert not results['B_additive_registry_only']
 assert results['D_core_only_new_canonical'] == ['prompt consumed_contracts mismatch for H3-C05']
 assert results['D_core_and_node_new_canonical'] == ['contract fingerprint mismatch for H3-C05: canonical_contracts']
+for task in ['H3-C02', 'H3-C03', 'H3-C04']:
+    node = next(n for n in a['nodes'] if n['id']==task)
+    core_path = (root / node['prompt_core_ref']).with_name('core.json')
+    run('D_core_only_' + task, a, p, (core_path, new))
+    assert 'prompt consumed_contracts mismatch for ' + task in results['D_core_only_' + task]
+    updated = copy.deepcopy(a)
+    row = next(n for n in updated['nodes'] if n['id']==task)
+    row['consumed_contracts'].append({'id':'canonical_contracts', 'fingerprint':new})
+    run('D_core_and_node_' + task, updated, p, (core_path, new))
+    if task == 'H3-C03':
+        assert not results['D_core_and_node_' + task]  # dirty exemption only
+        row['state'] = 'READY'
+        run('D_core_and_node_C03_READY', updated, p, (core_path, new))
+        assert 'contract fingerprint mismatch for H3-C03: canonical_contracts' in results['D_core_and_node_C03_READY']
+    else:
+        assert 'contract fingerprint mismatch for ' + task + ': canonical_contracts' in results['D_core_and_node_' + task]
 print(json.dumps(results, indent=2))

@@ -1,7 +1,7 @@
 {
   "base_head": "d888ddbed37eada58bfdf041295f02afdef4d9fd",
   "canonical_consumer_count": 23,
-  "scope": "All H3 nodes; classifications completed in proposal",
+  "scope": "All current H3 nodes; classification at exact base only",
   "nodes": [
     {
       "id": "H3-A01",
@@ -39,7 +39,10 @@
           "id": "gate0_projection_successor_plan",
           "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-A02",
@@ -69,7 +72,10 @@
           "id": "gate0_projection_successor_plan",
           "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-A03",
@@ -95,7 +101,10 @@
           "id": "gate0_projection_successor_plan",
           "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
         }
-      ]
+      ],
+      "lifecycle_class": "active_or_ready_packet",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-A04",
@@ -121,7 +130,10 @@
           "id": "gate0_projection_successor_plan",
           "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
         }
-      ]
+      ],
+      "lifecycle_class": "active_or_ready_packet",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-A05",
@@ -151,7 +163,10 @@
           "id": "gate0_task4_successor_amendment",
           "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-A06",
@@ -181,7 +196,10 @@
           "id": "gate0_task4_successor_amendment",
           "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-A07",
@@ -211,7 +229,10 @@
           "id": "gate0_task4_successor_amendment",
           "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-B01",
@@ -241,7 +262,10 @@
           "id": "persistent_index_model_space",
           "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-B02",
@@ -263,7 +287,10 @@
           "id": "persistent_index_storage",
           "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-B03",
@@ -285,7 +312,10 @@
           "id": "persistent_index_storage",
           "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-B04",
@@ -315,7 +345,10 @@
           "id": "persistent_index_search",
           "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-B05",
@@ -345,7 +378,10 @@
           "id": "vip_fvs_semantic_index",
           "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
         }
-      ]
+      ],
+      "lifecycle_class": "active_or_ready_packet",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-C01",
@@ -371,7 +407,10 @@
           "id": "vip_fvs_source_adapter",
           "fingerprint": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "historical_inventory_downstream_handling",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-C02",
@@ -397,7 +436,10 @@
           "id": "vip_fvs_semantic_index",
           "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
         }
-      ]
+      ],
+      "lifecycle_class": "active_or_ready_packet",
+      "locator_impact": "direct_c_chain",
+      "recommended_immediate_mutation": true
     },
     {
       "id": "H3-C03",
@@ -419,7 +461,10 @@
           "id": "persistent_index_storage",
           "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
         }
-      ]
+      ],
+      "lifecycle_class": "dirty_stale",
+      "locator_impact": "direct_c_chain",
+      "recommended_immediate_mutation": true
     },
     {
       "id": "H3-C04",
@@ -441,7 +486,10 @@
           "id": "resource_policy_v5",
           "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "direct_c_chain",
+      "recommended_immediate_mutation": true
     },
     {
       "id": "H3-C05",
@@ -467,7 +515,10 @@
           "id": "vip_fvs_semantic_index",
           "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "direct_c_chain",
+      "recommended_immediate_mutation": true
     },
     {
       "id": "H3-D01",
@@ -501,7 +552,10 @@
           "id": "execution_bootstrap_handoff",
           "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-E01",
@@ -527,7 +581,10 @@
           "id": "vip_fvs_refinement_adapter",
           "fingerprint": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
         }
-      ]
+      ],
+      "lifecycle_class": "active_or_ready_packet",
+      "locator_impact": "direct_deferred_byte_consumption",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-E02",
@@ -557,7 +614,10 @@
           "id": "vip_fvs_human_decision",
           "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
         }
-      ]
+      ],
+      "lifecycle_class": "active_or_ready_packet",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-E03",
@@ -591,7 +651,10 @@
           "id": "vip_fvs_real_plan",
           "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
         }
-      ]
+      ],
+      "lifecycle_class": "dirty_stale",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-E04",
@@ -617,7 +680,10 @@
           "id": "vip_fvs_local_preview",
           "fingerprint": "65b99260c220ff9f0b8de132b1a104589572a43c"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "direct_deferred_byte_consumption",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-E05",
@@ -651,7 +717,10 @@
           "id": "vip_fvs_preview_receipt",
           "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "direct_deferred_byte_consumption",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-F01",
@@ -693,7 +762,10 @@
           "id": "gate2_measurement_schema_candidate",
           "fingerprint": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-F02",
@@ -739,7 +811,10 @@
           "id": "gate2_experiments_candidate",
           "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "inherited_dependency_only",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-F03",
@@ -793,7 +868,10 @@
           "id": "gate2_disposition_schema_candidate",
           "fingerprint": "c2052f28b8bd6e9e12eae0903269cc095d264e9e"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "inherited_dependency_only",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-G01",
@@ -815,7 +893,10 @@
           "id": "atlas_design",
           "fingerprint": "164b8ebaa19beac8301be2f56fe2b66858722644"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "inherited_dependency_only",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-G02",
@@ -833,7 +914,10 @@
           "id": "resource_policy_v5",
           "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "inherited_dependency_only",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-G03",
@@ -851,7 +935,10 @@
           "id": "atlas_design",
           "fingerprint": "164b8ebaa19beac8301be2f56fe2b66858722644"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "inherited_dependency_only",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-D02",
@@ -881,7 +968,10 @@
           "id": "execution_bootstrap_handoff",
           "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-D03",
@@ -911,7 +1001,10 @@
           "id": "execution_bootstrap_handoff",
           "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-D04",
@@ -941,7 +1034,10 @@
           "id": "execution_bootstrap_handoff",
           "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
-      ]
+      ],
+      "lifecycle_class": "historical_verified",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     },
     {
       "id": "H3-D05",
@@ -975,7 +1071,10 @@
           "id": "execution_bootstrap_handoff",
           "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
-      ]
+      ],
+      "lifecycle_class": "planned_future",
+      "locator_impact": "no_direct_semantic_delta_identified",
+      "recommended_immediate_mutation": false
     }
   ]
 }

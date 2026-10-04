@@ -56,7 +56,7 @@ Additional affected noncanonical consumers: C02 VERIFY_READY, C03 DIRTY_BY_CONTR
 
 **C — versioned canonical ledger: excessive now.** An ordered ledger is justified if multiple authoritative canonical generations must coexist under one active ID with history-aware integration. The existing ledger is hard-bound to persistent_index_indexer, its fixed path/genesis/history and producers. A second/generalized ledger needs schemas, verifier/preflight support, historical-launch tests, edge authority and rollback validation. It cannot be activated by adding rows to the existing ledger. Consider this only for a future owner-approved global canonical epoch; do not pay that cost to bind one narrow paragraph.
 
-**D — new canonical pin in core without registry transition: reject.** C05 core-only replacement gives `prompt consumed_contracts mismatch for H3-C05`. Core and node replacement with old registry gives `contract fingerprint mismatch for H3-C05: canonical_contracts`. Marking a node dirty is an interim quarantine, not coherent READY state or launch authority. No recommendation permits a core/node/registry disagreement.
+**D — new canonical pin in core without registry transition: reject.** C05 core-only replacement gives `prompt consumed_contracts mismatch for H3-C05`. Core and node replacement with old registry gives `contract fingerprint mismatch for H3-C05: canonical_contracts`. Extended probes use all four exact current cores: core-only changes fail metadata agreement for C02/C03/C04/C05. Updating core and node fails the registry check for C02/C04/C05. C03 core+node can pass while DIRTY because the mismatch is exempt there; changing that simulated C03 to READY produces the expected canonical fingerprint mismatch. This is quarantine tolerance, not an accepted transition. Marking a node dirty is an interim quarantine, not coherent READY state or launch authority. No recommendation permits a core/node/registry disagreement.
 
 ## Recommended contract identity and provenance
 
@@ -103,3 +103,5 @@ Reconsider if the owner demands global canonical promotion; more direct byte-con
 ## Review and verification requirements
 
 An independent GPT-6 Luna medium reviewer must challenge unnecessary global invalidation, omitted affected E consumers, frozen-history rewriting, invalid core/registry pins and premature C03 readiness. Root must resolve important findings before pushing this proposal. Reproducible probes establish verifier behavior; they are not product tests or runtime same-byte proof. Final receipt records actual checks and remote branch equality. Owner decision remains required to activate the proposed architecture.
+
+Independent design review at `644486a949e133e6852d9262e1ffef6fb5055cc8`: APPROVE WITH MEDIUM EVIDENCE QUALIFIER. Root resolved the qualifier by extending D probes to all four cores, including C03 DIRTY-versus-READY behavior. See review.md and probe-results.json. No blocking design defect reported.

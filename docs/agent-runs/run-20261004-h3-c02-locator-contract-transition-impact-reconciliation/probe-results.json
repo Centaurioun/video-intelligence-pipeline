@@ -30,5 +30,24 @@
   ],
   "D_core_and_node_new_canonical": [
     "contract fingerprint mismatch for H3-C05: canonical_contracts"
+  ],
+  "D_core_only_H3-C02": [
+    "prompt consumed_contracts mismatch for H3-C02"
+  ],
+  "D_core_and_node_H3-C02": [
+    "contract fingerprint mismatch for H3-C02: canonical_contracts"
+  ],
+  "D_core_only_H3-C03": [
+    "prompt consumed_contracts mismatch for H3-C03"
+  ],
+  "D_core_and_node_H3-C03": [],
+  "D_core_and_node_C03_READY": [
+    "contract fingerprint mismatch for H3-C03: canonical_contracts"
+  ],
+  "D_core_only_H3-C04": [
+    "prompt consumed_contracts mismatch for H3-C04"
+  ],
+  "D_core_and_node_H3-C04": [
+    "contract fingerprint mismatch for H3-C04: canonical_contracts"
   ]
 }
