@@ -1,21 +1,21 @@
 {
   "schema_version": "h3-e02-milestone-a-successor-preparation-receipt.v1",
   "TASK": "H3-E02-FINAL-E01-TIMEBASE-MILESTONE-A-SUCCESSOR-CORE-PREPARATION",
-  "STATUS": "IN_PROGRESS",
+  "STATUS": "E02_MILESTONE_A_SUCCESSOR_CORE_PREPARED",
   "BASE_HEAD": "ae20c15ad8bc6c4a6599483dd8ef82af3b669a26",
-  "FINAL_HEAD": null,
-  "FINAL_TREE": null,
+  "FINAL_HEAD": "6de42546ea06493f9d402b08f364115901b8240e",
+  "FINAL_TREE": "100414cc2a2181a3562ac17598f2cb6ccbfa697d",
   "OLD_CORE_VERSION": "h3-e02-core-v1.0.0",
   "OLD_CORE_MD_BLOB": "51c1f5b42b955842a5e0235c8f5bcf0987969c51",
   "OLD_CORE_JSON_BLOB": "8eb1dba62ff13047a17d07f66d1d4bf6b10b4fac",
   "OLD_CORE_MD_SHA256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
   "OLD_CORE_JSON_SHA256": "3b95bec5daad7888b996f1f1857a1c55a7deba5042d097fec1f78fd08eb455dc",
-  "OLD_CORE_IMMUTABILITY": "Verified against base Git blobs before successor creation; no write to historical paths.",
+  "OLD_CORE_IMMUTABILITY": "PASS; both historical core files remain byte-identical to exact base blobs.",
   "VERSION_COLLISION_RESULT": "CLEAR_NO_REACHABLE_VERSION_OR_PATH_COLLISION",
   "NEW_CORE_VERSION": "h3-e02-core-v1.0.1",
   "NEW_CORE_PATH": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
   "NEW_CORE_JSON_PATH": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
-  "NEW_CORE_SHA256": "ef06e894bacf2b99714156249e11ea9e9d558b3ecf3ccbf295888c0dc382e2bc",
+  "NEW_CORE_SHA256": "014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585",
   "E01_DEPENDENCY": {
     "node_id": "H3-E01",
     "kind": "HARD_BUILD_DEPENDENCY",
@@ -66,7 +66,21 @@
   "PROMPT_INDEX_CHANGED": false,
   "OVERLAY_CREATED": false,
   "CONTROLLER_CHANGED": false,
-  "CODE_REVIEW": "PENDING",
+  "CODE_REVIEW": {
+    "disposition": "PASS_WITH_NONBLOCKING_VERIFICATION_LIMITATION",
+    "prior_finding": {
+      "severity": "HIGH",
+      "description": "Initial corrected-base review found gate3_refinement missing from Markdown consumed-contract list.",
+      "status": "RESOLVED",
+      "resolution": "Added exact fingerprint to successor Markdown and recomputed/rebound its SHA-256; final reviewer verified exact Markdown/JSON equality."
+    },
+    "final_review_lane": "review/h3-e02-v101-repaired-independent-20261004",
+    "final_review_commit": "0ae4385c195a5f52cae03c2a18d7f69faa8d1ea4",
+    "reviewed_candidate_head": "6de42546ea06493f9d402b08f364115901b8240e",
+    "evidence_path": ".orchestration/remaining-work/runs/H3-E02/reconciliation/milestone-a-independent-review-6de4254.json",
+    "findings": [],
+    "nonblocking_limitation": "Reviewer could not import gate0 in its environment for the Atlas verifier; primary agent ran scripts/verify-remaining-work-atlas.py successfully with PYTHONPATH=src:."
+  },
   "PROBLEMS": [
     "H3-E02-BOOTSTRAP-001 remains OPEN"
   ],
@@ -74,9 +88,11 @@
     ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
     ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
     ".orchestration/remaining-work/prompts/H3-E02/v1.0.1-collision-check.json",
+    ".orchestration/remaining-work/runs/H3-E02/reconciliation/milestone-a-independent-review-a9eec18.json",
+    ".orchestration/remaining-work/runs/H3-E02/reconciliation/milestone-a-independent-review-6de4254.json",
     ".orchestration/remaining-work/runs/H3-E02/reconciliation/milestone-a-successor-preparation-receipt.json"
   ],
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": "AWAITING_FINAL_NON_FORCE_PUSH; result will be reported in terminal handoff.",
   "NEXT_ACTION": "Milestone B controller/Atlas reconciliation only after separate authorization",
   "VALIDATION_ENVIRONMENT": {
     "python": "bundled Codex Python 3.12",
@@ -97,7 +113,17 @@
   },
   "VALIDATION": {
     "json_parse": "PASS",
-    "draft_2020_12_prompt_core_schema": "PASS pending rerun",
-    "atlas_metadata_verifier": "PASS"
-  }
+    "draft_2020_12_prompt_core_schema": "PASS",
+    "historical_core_immutability": "PASS",
+    "markdown_json_consumed_contract_equality": "PASS",
+    "core_metadata_and_hash_consistency": "PASS",
+    "verify_remaining_work_atlas": "PASS with PYTHONPATH=src:.",
+    "git_diff_check": "PASS",
+    "staged_high_confidence_secret_scan": "PASS, no matches",
+    "workspace_verifier": "FAIL with two findings: canonical worktree not main; reference-pack source/map integrity INPUT_NOT_AVAILABLE"
+  },
+  "FINAL_HEAD_SCOPE": "Exact corrected Frozen Core candidate reviewed on the authorized base. Review-evidence integration and this receipt finalization follow without changing the Frozen Core candidate.",
+  "E02_CONTROLLER_STATE": "DIRTY_BY_CONTRACT_DELTA",
+  "H3-E02-BOOTSTRAP-001": "OPEN",
+  "FOCUSED_TESTS": "NOT_RUN; contract/core preparation only; no product behavior changed."
 }
