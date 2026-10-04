@@ -1,0 +1,65 @@
+{
+  "schema": "h3-b05-phase-bc-provisioning-packet.v1",
+  "task": "H3-B05-T1-PHASE-BC-PROVISIONING-PACKET-PREPARATION",
+  "status": "B05_PHASE_BC_PACKET_READY",
+  "prepared_at": "2026-10-04",
+  "input_heads": {
+    "provisioning_plan": "d97ed96078ea5a9ff3f0bb2095be5227594b0b1c",
+    "phase_a": "2d138a1a19bd3ae68d0d7183294d6a3458143e8f"
+  },
+  "host_observed": {
+    "product": "macOS 26.6.2",
+    "build": "25G83",
+    "kernel": "Darwin 25.6.0",
+    "architecture": "arm64",
+    "interactive_uid": 501,
+    "interactive_user": "yusuf",
+    "interactive_primary_group": "staff (20)",
+    "interactive_admin_group_member": true,
+    "threat_boundary": "ordinary non-elevated caller only; deliberate administrator/root misuse is outside T1",
+    "host_mutation_performed": false
+  },
+  "identity": {
+    "service_account": "vipb05svc",
+    "service_primary_group": "vipb05svc",
+    "launchd_label": "com.centaurioun.video-intelligence-pipeline.b05.supervisor",
+    "mach_service_name": "com.centaurioun.video-intelligence-pipeline.b05.query",
+    "uid_gid_strategy": "dynamic_or_managed_assignment_by_the_separately_authorized_supported_host_provisioner",
+    "fixed_uid": null,
+    "fixed_gid": null,
+    "post_creation_validation": "Resolve exact local account and primary group; require one account record and one group record; require distinct, nonzero, nonnegative numeric UID/GID; require no duplicate UID/GID across the effective Directory Services search policy; require UID != 501; require account not in admin or caller-specific groups; require no supplementary groups beyond the service primary group and unavoidable system-wide baseline groups; resolve process credentials after launch and compare to the account/group records. Any ambiguity or mismatch blocks activation.",
+    "reconsideration_trigger": "A provisioner requiring fixed IDs, a new Directory Services/MDM domain, an allocated ID collision, a name collision, unexpected supplementary membership, or unsupported login/credential properties requires a new reviewed identity decision before mutation."
+  },
+  "protected_root": "/Library/Application Support/Video Intelligence Pipeline/B05",
+  "protected_root_observation": {
+    "status": "ABSENT_AT_CHECK",
+    "checked_at": "2026-10-04",
+    "ancestors": [
+      {"path": "/", "owner": "root", "group": "wheel", "mode": "0755", "flags": ["sunlnk"], "acl_entries": 0, "symlink": false},
+      {"path": "/Library", "owner": "root", "group": "wheel", "mode": "0755", "flags": ["sunlnk"], "acl_entries": 0, "symlink": false},
+      {"path": "/Library/Application Support", "owner": "root", "group": "admin", "mode": "0755", "flags": [], "acl_entries": 0, "symlink": false},
+      {"path": "/Library/Application Support/Video Intelligence Pipeline", "status": "absent", "symlink": false},
+      {"path": "/Library/Application Support/Video Intelligence Pipeline/B05", "status": "absent", "symlink": false}
+    ],
+    "volume": "APFS Macintosh HD - Data, device /dev/disk3s5, owners enabled, mounted read-write; / is a sealed read-only APFS system snapshot",
+    "limitations": "Metadata and absence checks only; no effective-access or write test was attempted. Re-stat every ancestor, ACL, flag, symlink, and volume immediately before any separately authorized mutation."
+  },
+  "future_operations": [
+    {"operation": "Create managed non-login service account and primary group", "authorization": "FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION", "command_status": "PLATFORM_COMMAND_REQUIRES_FINAL_VERIFICATION"},
+    {"operation": "Create protected directory tree and apply ownership/mode/ACL policy", "authorization": "FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION", "command_status": "REVIEW_ONLY_OPERATION_DESCRIPTION; implementation command not selected"},
+    {"operation": "Install reviewed LaunchDaemon plist and register the service", "authorization": "FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION", "command_status": "REVIEW_ONLY_OPERATION_DESCRIPTION; verify exact target-release invocation before use"}
+  ],
+  "prohibited_during_packet_preparation": [
+    "sudo or privilege escalation",
+    "account/group creation or Directory Services/sysadminctl writes",
+    "protected-path mkdir/chown/chmod/ACL/flags changes",
+    "launchctl bootstrap or bootout",
+    "LaunchDaemon/XPC installation or signing",
+    "model download or load",
+    "product/core/Atlas edits"
+  ],
+  "review": {
+    "independent_review_file": "independent-review.json",
+    "disposition": "PENDING_INDEPENDENT_REVIEW"
+  }
+}

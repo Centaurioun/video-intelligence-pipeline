@@ -1,0 +1,70 @@
+{
+  "schema": "h3-b05-launchd-design.v1",
+  "task": "H3-B05-T1-PHASE-BC-PROVISIONING-PACKET-PREPARATION",
+  "status": "PROPOSED_NOT_INSTALLED",
+  "host_target": "macOS 26.6.2 (25G83), Darwin 25.6.0, arm64",
+  "domain": "system",
+  "plist_path": "/Library/LaunchDaemons/com.centaurioun.video-intelligence-pipeline.b05.supervisor.plist",
+  "plist_owner_group_mode": "root:wheel 0644",
+  "plist_acl_flags": {"acl": "none", "flags": "none"},
+  "label": "com.centaurioun.video-intelligence-pipeline.b05.supervisor",
+  "user_name": "vipb05svc",
+  "group_name": "vipb05svc",
+  "init_groups": false,
+  "program_arguments": [
+    "/Library/Application Support/Video Intelligence Pipeline/B05/deployment/bin/b05-supervisord",
+    "--system-service"
+  ],
+  "working_directory": "/Library/Application Support/Video Intelligence Pipeline/B05/deployment",
+  "mach_services": {
+    "com.centaurioun.video-intelligence-pipeline.b05.query": true
+  },
+  "environment_policy": {
+    "launchd_environment_variables": {
+      "PATH": "/usr/bin:/bin",
+      "HOME": "/private/var/empty",
+      "TMPDIR": "/Library/Application Support/Video Intelligence Pipeline/B05/run",
+      "LANG": "C",
+      "LC_ALL": "C",
+      "PYTHONNOUSERSITE": "1",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "application_startup_rule": "At first instruction, replace the process environment with an allowlist containing only the fixed values above; do not assume EnvironmentVariables alone removes launchd/system inherited variables. Never accept caller environment, PYTHONPATH, VIRTUAL_ENV, DYLD_*, or user/site package paths. Runtime interpreter/library closure must be separately manifest-verified before service admission.",
+    "home": "Root-owned /private/var/empty is not the caller's home. Do not create a home directory for the service account.",
+    "temp": "run/ is service-owned 0700 for non-authoritative replay/cache only."
+  },
+  "stdin": "/dev/null",
+  "stdout": "/dev/null",
+  "stderr": "/dev/null",
+  "logging": "No log files opened by the daemon in the protected tree; structured diagnostics use the macOS unified logging API under subsystem com.centaurioun.video-intelligence-pipeline.b05. logs/ is root-controlled evidence/retention space and is not daemon-writable.",
+  "resource_limits": {
+    "ProcessType": "Background",
+    "SoftResourceLimits": "omitted",
+    "HardResourceLimits": "omitted",
+    "reason": "No measured workload or safe numeric bound is part of the inputs. Set no invented process/file/memory limits; set only an evidence-backed bound after service implementation and load testing. Background class is the documented intent classification."
+  },
+  "activation_policy": {
+    "RunAtLoad": false,
+    "KeepAlive": false,
+    "on_demand": "The registered Mach service is the demand trigger. No boot-time start or automatic crash loop; launchd may start a job when the service is requested. A crash does not imply continuous restart.",
+    "legacy_OnDemand_key": "omitted",
+    "registration": "FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION; use target-release-verified system-domain launchd installation/registration workflow only after staging validation.",
+    "stop_or_unload": "FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION; exact service identity and rollback preconditions must be checked before any system-domain lifecycle operation."
+  },
+  "trust_constraints": [
+    "The account/group must pass account-and-identity-decision.md validation before registration.",
+    "Program, plist, parent directories, runtime, and path ancestors are root-controlled and not service/caller writable.",
+    "The service reads authority snapshots, revocations, and releases; it never writes those paths.",
+    "The service receives query data only. The IPC interface does not accept authority, selector, generation, path, child PID, or capability fields from callers.",
+    "Mach name registration is not peer authentication. The later service/client implementation must use supported peer identity checks and fail closed; Phase A noted the raw XPC audit-token accessor was NOT_OBSERVED in the selected public headers.",
+    "No plist template is installed or created in /Library/LaunchDaemons by this packet-preparation task."
+  ],
+  "platform_evidence": {
+    "local_manual": "macOS 26.6.2 local /usr/share/man/man5/launchd.plist.5 documents Label, UserName, GroupName, ProgramArguments, WorkingDirectory, EnvironmentVariables, InitGroups, stdio paths, ProcessType, MachServices, RunAtLoad, KeepAlive, and resource-limit keys.",
+    "review_note": "Resource and restart behavior are proposed design values. Verify against the exact installed manual and staging behavior at future authorization time; documentation availability is not runtime validation."
+  },
+  "privileged_operations": [
+    {"operation": "Install this design as a validated plist under /Library/LaunchDaemons", "authorization": "FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION", "command": "not supplied; platform workflow requires final verification"},
+    {"operation": "Register/start the system-domain job", "authorization": "FUTURE_REQUIRES_EXPLICIT_OWNER_AUTHORIZATION", "command": "not supplied; verify exact target-release launchctl invocation and rollback first"}
+  ]
+}

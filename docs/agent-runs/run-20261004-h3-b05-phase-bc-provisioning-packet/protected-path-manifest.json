@@ -1,0 +1,57 @@
+{
+  "schema": "h3-b05-protected-path-manifest.v1",
+  "task": "H3-B05-T1-PHASE-BC-PROVISIONING-PACKET-PREPARATION",
+  "root": "/Library/Application Support/Video Intelligence Pipeline/B05",
+  "observation": {
+    "result": "root and final two path components absent when checked",
+    "checked_at": "2026-10-04",
+    "owner_group_mode_flags_acl": "Observed for existing ancestors using stat and ls -ldeO@; no ACL entries were printed.",
+    "symlinks": "Existing ancestors were directories, not symlinks. The application support directory and B05 root are absent. No child path exists to follow.",
+    "volume": "APFS Macintosh HD - Data (/dev/disk3s5), owners enabled, mounted read-write; root is sealed read-only APFS system volume.",
+    "effective_access": "NOT_TESTED; no read/write probe or ACL mutation was performed."
+  },
+  "ancestor_observations": [
+    {"path": "/", "owner": "root", "group": "wheel", "mode_octal": "0755", "flags": ["sunlnk"], "acl_entries": 0, "symlink": false},
+    {"path": "/Library", "owner": "root", "group": "wheel", "mode_octal": "0755", "flags": ["sunlnk"], "acl_entries": 0, "symlink": false},
+    {"path": "/Library/Application Support", "owner": "root", "group": "admin", "mode_octal": "0755", "flags": [], "acl_entries": 0, "symlink": false},
+    {"path": "/Library/Application Support/Video Intelligence Pipeline", "exists": false, "symlink": false},
+    {"path": "/Library/Application Support/Video Intelligence Pipeline/B05", "exists": false, "symlink": false}
+  ],
+  "manifest_policy": {
+    "owner": "root except run/",
+    "publisher": "root-controlled, separately authorized administrator/MDM publication workflow; no broad admin-group write ACL",
+    "acl": "No ACL entries on managed directories, release files, service executable, or plist. No allow ACE or inherited caller/service write grant. If ACLs are unsupported or any ACE appears, stop and do not rely on POSIX mode alone.",
+    "flags": "No flags on newly created entries. Preserve observed ancestor flags, including sunlnk on / and /Library. Do not add immutable flags until release replacement and recovery behavior are validated.",
+    "ordinary_caller": "UID 501 and ordinary non-elevated processes have no write, append, create, delete, rename, chmod, chown, ACL, flags, or traversal path that reaches protected authority. Directory read/traverse is specified only where needed for launch/runtime access.",
+    "service": "Read/execute only for trusted code and release/authority inputs; no service write to authority state, revocations, candidate/runtime/model releases, executable, or plist. The sole writable subtree is run/ for non-authoritative replay/cache data.",
+    "service_code_and_plist": "Stored in deployment/ and /Library/LaunchDaemons respectively; root:wheel owned and not service/caller writable.",
+    "publisher_rights": "Only the separately authorized root-controlled publisher may stage and publish. It may create immutable versioned releases and new authority generations; it does not grant daemon write access to those roots."
+  },
+  "directories": [
+    {"path": ".", "owner": "root", "group": "wheel", "mode_octal": "0755", "acl": "none", "flags": "none", "service_rights": "read/traverse only", "ordinary_caller_rights": "read/traverse only; no write", "publisher_rights": "root may create/manage children under separate authorization", "authority": false},
+    {"path": "deployment/", "owner": "root", "group": "wheel", "mode_octal": "0755", "acl": "none", "flags": "none", "service_rights": "read/traverse/execute only", "ordinary_caller_rights": "read/traverse only; no write", "publisher_rights": "root-controlled staged replacement; never overwrite active code in place", "authority": false},
+    {"path": "state/", "owner": "root", "group": "vipb05svc", "mode_octal": "0550", "acl": "none", "flags": "none", "service_rights": "read/traverse only", "ordinary_caller_rights": "no access", "publisher_rights": "root-only write through staged generation publication", "authority": true},
+    {"path": "state/snapshots/", "owner": "root", "group": "vipb05svc", "mode_octal": "0550", "acl": "none", "flags": "none", "service_rights": "read/traverse only", "ordinary_caller_rights": "no access", "publisher_rights": "root-only immutable generation publication", "authority": true},
+    {"path": "state/revocations/", "owner": "root", "group": "vipb05svc", "mode_octal": "0550", "acl": "none", "flags": "none", "service_rights": "read/traverse only", "ordinary_caller_rights": "no access", "publisher_rights": "root-only immutable generation publication; revocation changes require authorized new generation", "authority": true},
+    {"path": "candidates/", "owner": "root", "group": "wheel", "mode_octal": "0755", "acl": "none", "flags": "none", "service_rights": "read/traverse only", "ordinary_caller_rights": "read/traverse only; no write", "publisher_rights": "root-only child creation", "authority": false},
+    {"path": "candidates/releases/", "owner": "root", "group": "vipb05svc", "mode_octal": "0550", "acl": "none", "flags": "none", "service_rights": "read/traverse/execute only", "ordinary_caller_rights": "no access", "publisher_rights": "root-only create fresh digest-addressed releases; no in-place change", "authority": true},
+    {"path": "runtimes/", "owner": "root", "group": "wheel", "mode_octal": "0755", "acl": "none", "flags": "none", "service_rights": "read/traverse only", "ordinary_caller_rights": "read/traverse only; no write", "publisher_rights": "root-only child creation", "authority": false},
+    {"path": "runtimes/releases/", "owner": "root", "group": "vipb05svc", "mode_octal": "0550", "acl": "none", "flags": "none", "service_rights": "read/traverse/execute only", "ordinary_caller_rights": "no access", "publisher_rights": "root-only create fresh digest-addressed releases; no in-place change", "authority": true},
+    {"path": "models/", "owner": "root", "group": "wheel", "mode_octal": "0755", "acl": "none", "flags": "none", "service_rights": "read/traverse only", "ordinary_caller_rights": "read/traverse only; no write", "publisher_rights": "root-only child creation", "authority": false},
+    {"path": "models/releases/", "owner": "root", "group": "vipb05svc", "mode_octal": "0550", "acl": "none", "flags": "none", "service_rights": "read/traverse only; no model selected or loaded by this task", "ordinary_caller_rights": "no access", "publisher_rights": "root-only create fresh digest-addressed releases; no in-place change", "authority": true},
+    {"path": "staging/", "owner": "root", "group": "wheel", "mode_octal": "0700", "acl": "none", "flags": "none", "service_rights": "no access", "ordinary_caller_rights": "no access", "publisher_rights": "root-only staging and validation; never a runtime search path", "authority": false},
+    {"path": "logs/", "owner": "root", "group": "wheel", "mode_octal": "0750", "acl": "none", "flags": "none", "service_rights": "no directory write; daemon should use unified logging, not files here", "ordinary_caller_rights": "no access", "publisher_rights": "root-only retention/export of diagnostic material", "authority": false},
+    {"path": "run/", "owner": "vipb05svc", "group": "vipb05svc", "mode_octal": "0700", "acl": "none", "flags": "none", "service_rights": "read/write/traverse only for non-authoritative one-use replay/cache state", "ordinary_caller_rights": "no access", "publisher_rights": "root may inspect/clear after service stop and rollback checks", "authority": false}
+  ],
+  "protected_files": [
+    {"path": "deployment/bin/b05-supervisord", "owner": "root", "group": "wheel", "mode_octal": "0555", "acl": "none", "flags": "none", "service_rights": "read/execute only", "ordinary_caller_rights": "no write", "publisher_rights": "root-only publish as a new verified version; never daemon-writable", "critical": true},
+    {"path": "/Library/LaunchDaemons/com.centaurioun.video-intelligence-pipeline.b05.supervisor.plist", "owner": "root", "group": "wheel", "mode_octal": "0644", "acl": "none", "flags": "none", "service_rights": "read only", "ordinary_caller_rights": "read only; no write", "publisher_rights": "root-only install/replace after validation", "critical": true}
+  ],
+  "universal_acceptance_conditions": [
+    "Recheck all ancestors and the live mount immediately before creation; reject missing/unexpected directory type, symlink, reparse behavior, changed volume, unexpected owner/mode/ACL/flags, or a race.",
+    "Inspect every installed object using lstat-style no-follow checks plus ls -ldeO@; verify ACL inheritance/effective rights with disposable sibling fixtures only after separate authorization.",
+    "Require exact path-set and digest manifests; reject symlinks, special files, path traversal, alternate streams, and writable search-path components.",
+    "Never let the service write state/, snapshots, revocations, any release root, service code, or plist. `run/` contains no authority, selector, release, or executable data.",
+    "Ordinary caller may not modify owner/group/mode/ACL/flags or create, replace, rename, unlink, or append anywhere except outside this tree."
+  ]
+}
