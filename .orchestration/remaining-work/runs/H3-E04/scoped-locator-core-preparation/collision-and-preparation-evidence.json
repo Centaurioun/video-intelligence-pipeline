@@ -1,0 +1,42 @@
+{
+  "schema_version": "h3-e04-scoped-locator-core-preparation.v1",
+  "task": "H3-E04-SCOPED-LOCATOR-SUCCESSOR-CORE-PREPARATION",
+  "base_sha": "033f594bdf0431a2c7fe077820dedec7fc3a9556",
+  "historical_core": {
+    "version": "h3-e04-core-v1.0.0",
+    "path": ".orchestration/remaining-work/prompts/H3-E04/core.md",
+    "sha256": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852",
+    "collision": "NONE; historical path retained byte-identical"
+  },
+  "successor_collision_check": {
+    "version": "h3-e04-core-v1.0.1",
+    "path": ".orchestration/remaining-work/prompts/H3-E04/v1.0.1",
+    "local_path_exists_before_creation": false,
+    "remote_branch_exists_at_start": false,
+    "disposition": "AVAILABLE"
+  },
+  "scoped_contract": {
+    "id": "locator_source_observation_semantics_v1",
+    "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+  },
+  "dependency": {
+    "node_id": "H3-E03",
+    "kind": "HARD_BUILD_DEPENDENCY",
+    "head": null,
+    "status": "UNRESOLVED_NOT_READY"
+  },
+  "successor": {
+    "version": "h3-e04-core-v1.0.1",
+    "markdown_path": ".orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.md",
+    "json_path": ".orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.json",
+    "markdown_sha256": "ec283383169bdab1d2d3b7523149efb30d021277449891f72b3e2ee0ac64f339"
+  },
+  "scope_assertions": {
+    "product_implementation_changed": false,
+    "atlas_changed": false,
+    "controller_changed": false,
+    "candidate_generation": null,
+    "ffmpeg_executed": false,
+    "ffprobe_executed": false
+  }
+}

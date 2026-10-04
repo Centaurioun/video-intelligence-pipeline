@@ -1,0 +1,37 @@
+{
+  "schema_version": "h3-e04-scoped-locator-core-verification.v1",
+  "task": "H3-E04-SCOPED-LOCATOR-SUCCESSOR-CORE-PREPARATION",
+  "base_sha": "033f594bdf0431a2c7fe077820dedec7fc3a9556",
+  "historical_core_sha256": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852",
+  "successor_core_version": "h3-e04-core-v1.0.1",
+  "successor_core_path": ".orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.md",
+  "successor_core_sha256": "ec283383169bdab1d2d3b7523149efb30d021277449891f72b3e2ee0ac64f339",
+  "checks": {
+    "historical_core_byte_identity": "PASS",
+    "successor_md_json_digest_equality": "PASS",
+    "consumed_contracts_preserved_plus_scoped_locator": "PASS",
+    "all_historical_core_lines_preserved_in_order": "PASS",
+    "frozen_core_prompt_schema_validation": "PASS",
+    "git_diff_check": "PASS",
+    "product_implementation_changed": false,
+    "atlas_changed": false,
+    "controller_changed": false,
+    "overlay_changed": false,
+    "ffmpeg_executed": false,
+    "ffprobe_executed": false,
+    "candidate_generation": null
+  },
+  "schema_validation": {
+    "schema": "schemas/orchestration/remaining-work-prompt-packet.schema.json#/$defs/prompt_core",
+    "validator": "jsonschema 4.26.0",
+    "runtime": "uv run --no-project --with jsonschema python",
+    "package_retrieval": "local uv cache; no registry download observed"
+  },
+  "dependency": {
+    "node_id": "H3-E03",
+    "kind": "HARD_BUILD_DEPENDENCY",
+    "head": null,
+    "status": "UNRESOLVED_NOT_READY"
+  },
+  "independent_review": "PENDING"
+}
