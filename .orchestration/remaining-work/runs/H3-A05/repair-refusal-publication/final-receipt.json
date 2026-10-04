@@ -54,6 +54,6 @@
     "Original production-derived success oracle: addressed with the independent hard-coded eight-path oracle.",
     "Review P001 and P002 remain open."
   ],
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": "PUSHED: repair/h3-a05-refusal-safe-git-publication-20261004; first push created the remote branch from the frozen candidate plus its review/receipt commit. Final evidence update remains to be pushed.",
   "NEXT_ACTION": "exact-candidate verification"
 }
