@@ -670,3 +670,113 @@ def test_raw_bytes_must_equal_canonical_json_including_digest(matrix_fixture, ra
     document = _copy_document(matrix_fixture)
     raw = seal(document)
     assert_refused(matrix_fixture, "NONCANONICAL_BYTES", document=document, raw_bytes=raw_transform(document))
+
+
+def test_realistic_frozen_core_receipt_with_uppercase_evidence_collections_is_accepted(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    task_id = ROOT_TASK_IDS[0]
+    candidate = document["candidates"][0]
+
+    # Realistic terminal receipt matching Frozen Core required fields (uppercase PROBLEMS, CONTRACT_DELTAS)
+    receipt = {
+        "TASK": task_id,
+        "STATUS": "BUILD_GREEN",
+        "task_id": task_id,
+        "candidate_sha": candidate["candidate_sha"],
+        "tree_sha": candidate["tree_sha"],
+        "candidate_generation": candidate["candidate_generation"],
+        "base_sha": candidate["base_sha"],
+        "compared_integration_head_sha": candidate["compared_integration_head_sha"],
+        "changed_paths": candidate["changed_paths"],
+        "consumed_contracts": candidate["consumed_contracts"],
+        "produced_contracts": candidate["produced_contracts"],
+        "PROBLEMS": list(candidate["problems"]),
+        "CONTRACT_DELTAS": list(candidate["deltas"]),
+        "problem_ids": [item["problem_id"] for item in candidate["problems"]],
+        "delta_ids": [item["delta_id"] for item in candidate["deltas"]],
+        "DURABLE_HANDOFF": f".orchestration/remaining-work/runs/{task_id}/handoff.json",
+        "UNLOCKS": [],
+        "PUSH_STATUS": "SUCCESS_NON_FORCE",
+    }
+    receipt_ref, _ = evidence(
+        matrix_fixture["repo"],
+        f"evidence/{task_id}/frozen-core-receipt/terminal-receipt.json",
+        receipt,
+        "realistic receipt matching frozen core contract",
+    )
+    candidate["evidence_refs"] = [receipt_ref]
+    from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
+
+    raw_bytes = seal(document)
+    assert verify_matrix_identity_and_evidence(document, raw_bytes, matrix_fixture["repo"]) is None
+
+
+def test_realistic_empty_frozen_core_receipt_is_accepted_when_collections_empty(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    task_id = ROOT_TASK_IDS[0]
+    candidate = document["candidates"][0]
+    candidate["problems"] = []
+    candidate["deltas"] = []
+
+    # Realistic clean receipt with empty collections matching template terminal-receipt.json
+    receipt = {
+        "TASK": task_id,
+        "STATUS": "BUILD_GREEN",
+        "task_id": task_id,
+        "candidate_sha": candidate["candidate_sha"],
+        "tree_sha": candidate["tree_sha"],
+        "candidate_generation": candidate["candidate_generation"],
+        "base_sha": candidate["base_sha"],
+        "compared_integration_head_sha": candidate["compared_integration_head_sha"],
+        "changed_paths": candidate["changed_paths"],
+        "consumed_contracts": candidate["consumed_contracts"],
+        "produced_contracts": candidate["produced_contracts"],
+        "PROBLEMS": [],
+        "CONTRACT_DELTAS": [],
+        "problem_ids": [],
+        "delta_ids": [],
+        "DURABLE_HANDOFF": f".orchestration/remaining-work/runs/{task_id}/handoff.json",
+        "UNLOCKS": [],
+        "PUSH_STATUS": "SUCCESS_NON_FORCE",
+    }
+    receipt_ref, _ = evidence(
+        matrix_fixture["repo"],
+        f"evidence/{task_id}/clean-empty-receipt/terminal-receipt.json",
+        receipt,
+        "clean empty receipt matching frozen core contract",
+    )
+    candidate["evidence_refs"] = [receipt_ref]
+    from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
+
+    raw_bytes = seal(document)
+    assert verify_matrix_identity_and_evidence(document, raw_bytes, matrix_fixture["repo"]) is None
+
+
+def test_receipt_string_only_problem_ids_refused_when_nonempty_candidate_problems_present(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    task_id = ROOT_TASK_IDS[0]
+    candidate = document["candidates"][0]
+
+    # Receipt carries string-only problem IDs under PROBLEMS
+    receipt = {
+        "artifact_kind": "TERMINAL_RECEIPT",
+        "task_id": task_id,
+        "candidate_sha": candidate["candidate_sha"],
+        "tree_sha": candidate["tree_sha"],
+        "candidate_generation": candidate["candidate_generation"],
+        "base_sha": candidate["base_sha"],
+        "compared_integration_head_sha": candidate["compared_integration_head_sha"],
+        "changed_paths": candidate["changed_paths"],
+        "consumed_contracts": candidate["consumed_contracts"],
+        "produced_contracts": candidate["produced_contracts"],
+        "PROBLEMS": [candidate["problems"][0]["problem_id"]],
+        "CONTRACT_DELTAS": list(candidate["deltas"]),
+    }
+    receipt_ref, _ = evidence(
+        matrix_fixture["repo"],
+        f"evidence/{task_id}/string-only-problems/terminal-receipt.json",
+        receipt,
+        "receipt with string-only problem IDs",
+    )
+    candidate["evidence_refs"] = [receipt_ref]
+    assert_refused(matrix_fixture, "PROBLEM_EVIDENCE_MISMATCH", document=document)
