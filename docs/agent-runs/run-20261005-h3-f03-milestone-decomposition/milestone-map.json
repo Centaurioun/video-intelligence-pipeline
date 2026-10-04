@@ -1,0 +1,61 @@
+{
+  "schema_version": "h3-f03-milestone-map.v1",
+  "task": "H3-F03-IMPLEMENTATION-MILESTONE-DECOMPOSITION",
+  "status": "F03_SPLIT_IMPLEMENTATION_PLAN_READY",
+  "mode": "PLANNING_ONLY",
+  "authority": {
+    "frozen_core_id": "h3-f03-core-v1.0.0",
+    "frozen_core_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+    "prebuild_audit_commit": "f559a401c5967f9b69fc3e5c1f5f1855501ba447"
+  },
+  "entry_gate": {
+    "dependency": "H3-F02",
+    "required_status": "BUILD_GREEN",
+    "current_status": "NOT_BUILD_GREEN",
+    "required_evidence": ["exact_candidate_head", "terminal_receipt", "reconciled_F01_C04_E05_heads", "consumed_contract_fingerprints", "launch_reconciliation"],
+    "satisfied": false,
+    "action_if_unsatisfied": "PARK_F03_IMPLEMENTATION"
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "outcome": "Decision procedure, closed disposition schema, and decision tests",
+      "write_paths": ["src/gate2/decision.py", "schemas/gate2/disposition.json", "tests/gate2/unit/test_decision.py", ".orchestration/remaining-work/runs/H3-F03/milestones/M1/"],
+      "depends_on": ["F02_ENTRY_GATE"],
+      "produces_contract": "FROZEN_M1_DECISION_API",
+      "exit_gate": ["all_BR_1_to_BR_9_tests_pass", "NOT_OBSERVED_semantics_tested", "mechanism_adopted_false_tested", "closed_schema_validates_output", "API_digest_recorded"]
+    },
+    {
+      "id": "M2",
+      "outcome": "Deterministic verifier and verifier tests with adversarial mutation matrix",
+      "write_paths": ["src/gate2/verify.py", "tests/gate2/unit/test_verify.py", ".orchestration/remaining-work/runs/H3-F03/milestones/M2/"],
+      "depends_on": ["M1_API_FREEZE", "F02_ENTRY_GATE"],
+      "produces_contract": "FROZEN_M2_VERIFIER_API",
+      "exit_gate": ["all_15_mutations_rejected_before_outcome_evaluation", "valid_BR_1_BR_7_BR_8_controls_pass", "Attempt4_historical_injection_rejected", "API_digest_recorded"]
+    },
+    {
+      "id": "M3",
+      "outcome": "CLI, CLI/integration tests, and scale/restart decision integration",
+      "write_paths": ["src/gate2/cli.py", "tests/gate2/integration/test_cli.py", "tests/gate2/integration/test_scale_restart_decision.py", ".orchestration/remaining-work/runs/H3-F03/milestones/M3/cli/", ".orchestration/remaining-work/runs/H3-F03/milestones/M3/integration/", ".orchestration/remaining-work/runs/H3-F03/milestones/M3/fixtures/"],
+      "depends_on": ["M1_API_FREEZE", "M2_API_FREEZE", "F02_ENTRY_GATE"],
+      "produces_contract": "F03_CLI_AND_INTEGRATION_CANDIDATE",
+      "exit_gate": ["CLI_black_box_and_schema_tests_pass", "scale_restart_current_F02_flow_tested", "Attempt4_not_accepted_as_current", "safety_flags_immutable"]
+    }
+  ],
+  "overlap_rules": {
+    "M2_start": "after M1_API_FREEZE",
+    "M3_read_only_fixture_prep_start": "after M1_API_FREEZE; may overlap M2",
+    "M3_cli_or_integration_execution_start": "after M2_API_FREEZE",
+    "shared_writer_overlap": false,
+    "contract_delta_action": "mark_affected_descendants_STALE_IN_FLIGHT_or_DIRTY_BY_CONTRACT_DELTA_until_reconciled"
+  },
+  "preserved_semantics": {
+    "BR_1_to_BR_9": "historical meanings and precedence preserved",
+    "not_observed": "availability/status only; never evidence class, numeric zero, or clean negative",
+    "mechanism_adopted": false,
+    "infrastructure_selection_via_request": false,
+    "historical_attempt4_as_current_observation": false,
+    "output_flags": {"scope": "generated_synthetic", "production_eligible": false, "gate_promotion": false, "mechanism_adopted": false}
+  },
+  "product_edits_performed": false
+}

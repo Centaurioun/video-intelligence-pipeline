@@ -1,0 +1,79 @@
+{
+  "schema_version": "h3-f03-regression-shards.v1",
+  "task": "H3-F03-IMPLEMENTATION-MILESTONE-DECOMPOSITION",
+  "mode": "PLANNING_ONLY",
+  "shards": [
+    {
+      "id": "F03-ENTRY-01",
+      "milestone": "ENTRY_GATE",
+      "kind": "READINESS",
+      "owner": "F03_ROOT",
+      "write_paths": [".orchestration/remaining-work/runs/H3-F03/launch/"],
+      "depends_on": [],
+      "checks": ["F02 exact BUILD_GREEN receipt", "F01/C04/E05 head reconciliation", "consumed fingerprints", "launch overlay and contract delta check"],
+      "failure_disposition": "PARK_F03_IMPLEMENTATION"
+    },
+    {
+      "id": "F03-M1-DECISION",
+      "milestone": "M1",
+      "kind": "BUILD_TEST",
+      "owner": "M1_DECISION_WRITER",
+      "write_paths": ["src/gate2/decision.py", "schemas/gate2/disposition.json", "tests/gate2/unit/test_decision.py", ".orchestration/remaining-work/runs/H3-F03/milestones/M1/"],
+      "depends_on": ["F03-ENTRY-01"],
+      "checks": ["BR-1..BR-9 exact semantics and precedence", "C1..C7 mapping behavior", "NOT_OBSERVED is status only", "clean negative reachable only with complete current measured evidence", "all adoption flags false", "schema and digest deterministic"],
+      "produces": "FROZEN_M1_DECISION_API"
+    },
+    {
+      "id": "F03-M2-VERIFIER",
+      "milestone": "M2",
+      "kind": "BUILD_TEST",
+      "owner": "M2_VERIFIER_WRITER",
+      "write_paths": ["src/gate2/verify.py", "tests/gate2/unit/test_verify.py", ".orchestration/remaining-work/runs/H3-F03/milestones/M2/"],
+      "depends_on": ["F03-M1-DECISION"],
+      "checks": ["15 prebuild mutation oracles rejected", "valid BR-1/BR-7/BR-8 controls", "identity/provenance checked before numeric outcome", "Attempt-4 rejected in current evidence slots"],
+      "produces": "FROZEN_M2_VERIFIER_API"
+    },
+    {
+      "id": "F03-M3-FIXTURES",
+      "milestone": "M3",
+      "kind": "READ_ONLY_FIXTURE_PREPARATION",
+      "owner": "M3_FIXTURE_PREPARER",
+      "write_paths": [".orchestration/remaining-work/runs/H3-F03/milestones/M3/fixtures/"],
+      "depends_on": ["F03-M1-DECISION"],
+      "checks": ["fixture identities bound to F02 exact receipt", "read-only with respect to M2 and M3 product/test paths", "Attempt-4 records retained solely as negative verifier fixtures"],
+      "may_overlap_with": ["F03-M2-VERIFIER"],
+      "produces": "M3_FIXTURE_DIGESTS"
+    },
+    {
+      "id": "F03-M3-CLI",
+      "milestone": "M3",
+      "kind": "BUILD_TEST",
+      "owner": "M3_CLI_WRITER",
+      "write_paths": ["src/gate2/cli.py", "tests/gate2/integration/test_cli.py", ".orchestration/remaining-work/runs/H3-F03/milestones/M3/cli/"],
+      "depends_on": ["F03-M2-VERIFIER", "F03-M3-FIXTURES"],
+      "checks": ["black-box command contract", "closed input fields", "stable exit codes", "canonical JSON", "safety output flags", "no request-driven infrastructure selection"],
+      "produces": "F03_CLI_CANDIDATE"
+    },
+    {
+      "id": "F03-M3-SCALE-RESTART",
+      "milestone": "M3",
+      "kind": "INTEGRATION_TEST",
+      "owner": "M3_SCALE_RESTART_TEST_WRITER",
+      "write_paths": ["tests/gate2/integration/test_scale_restart_decision.py", ".orchestration/remaining-work/runs/H3-F03/milestones/M3/integration/"],
+      "depends_on": ["F03-M2-VERIFIER", "F03-M3-FIXTURES"],
+      "checks": ["current F02 restart/recovery fixture -> verified decision", "missing/incomplete carrier not BR-1", "current repeated crossing can reach BR-8", "stale dependency rejected", "Attempt-4 not accepted as current"],
+      "produces": "SCALE_RESTART_DECISION_REGRESSION"
+    },
+    {
+      "id": "F03-FINAL-REGRESSION",
+      "milestone": "FINAL",
+      "kind": "CANDIDATE_VERIFICATION",
+      "owner": "F03_ROOT",
+      "write_paths": [".orchestration/remaining-work/runs/H3-F03/handoff/"],
+      "depends_on": ["F03-M1-DECISION", "F03-M2-VERIFIER", "F03-M3-CLI", "F03-M3-SCALE-RESTART"],
+      "checks": ["focused four-file pytest", "full tests/gate2", "F02-required regressions", "schema validation", "diff check", "candidate-bound feature review queued"],
+      "produces": "F03_TERMINAL_HANDOFF"
+    }
+  ],
+  "ownership_invariants": ["no concurrent overlapping writers", "M2 consumes immutable M1 API digest", "M3 fixture preparation may overlap M2 only after M1 API freeze", "M3 CLI/integration tests wait for M2 verifier API freeze", "stale results do not auto-apply after contract delta"]
+}
