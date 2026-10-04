@@ -39,6 +39,10 @@ Between Launch Packs:
 
 Do not regenerate Frozen Cores merely because this is a fresh ChatGPT context. Change a Frozen Core only for a real task-contract change and version/hash that change.
 
+## G01 convergence / H3-G02 preflight
+
+Verify a produced matrix with `python3 scripts/verify-remaining-work-convergence.py --matrix <matrix-path> --repo-root .`. Run the G02 packet preflight with `python3 scripts/preflight-remaining-work-launch.py packet --root . --task-id H3-G02 --overlay <overlay-path> --convergence-matrix <matrix-path> --convergence-binding <binding-json>`. The binding JSON must include the expected matrix digest and the exact ordered six-root commit, tree, and generation identities. G01 cannot produce an accepted matrix until all six real root generations and their required evidence exist.
+
 ## Execution behavior
 
 - New H3 work defaults to a fresh top-level Codex.

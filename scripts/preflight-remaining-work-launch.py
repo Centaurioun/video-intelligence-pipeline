@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import sys
@@ -86,12 +87,86 @@ def _resolve_current_main(root: Path) -> tuple[str, str]:
     raise RuntimeError("cannot_resolve_canonical_main")
 
 
+def _validate_g02_convergence_matrix(
+    root: Path,
+    matrix_path: Path | str | None,
+    binding: Mapping[str, object] | None,
+    binding_path: Path | str | None,
+) -> tuple[str | None, dict | None]:
+    if matrix_path is None or (binding is None and binding_path is None):
+        missing = []
+        if matrix_path is None:
+            missing.append("matrix_path")
+        if binding is None and binding_path is None:
+            missing.append("matrix_binding")
+        return None, _result(
+            "H3-G02",
+            "FAIL",
+            recommended_state="BLOCKED",
+            problems=["g02_convergence_matrix_required:" + ",".join(missing)],
+        )
+
+    if binding is not None and binding_path is not None:
+        return None, _result(
+            "H3-G02",
+            "FAIL",
+            recommended_state="BLOCKED",
+            problems=["g02_convergence_matrix_binding_ambiguous"],
+        )
+    if binding is None:
+        request_path = Path(binding_path)
+        if not request_path.is_absolute():
+            request_path = root / request_path
+        try:
+            request = _load(request_path)
+        except Exception as exc:
+            return None, _result(
+                "H3-G02",
+                "FAIL",
+                recommended_state="BLOCKED",
+                problems=[f"g02_convergence_matrix_binding_unavailable:{exc}"],
+            )
+    else:
+        request = binding
+    if not isinstance(request, Mapping):
+        return None, _result(
+            "H3-G02",
+            "FAIL",
+            recommended_state="BLOCKED",
+            problems=["g02_convergence_matrix_binding_invalid:expected_object"],
+        )
+
+    matrix = Path(matrix_path)
+    if not matrix.is_absolute():
+        matrix = root / matrix
+    try:
+        root_dir = str(root)
+        if root_dir not in sys.path:
+            sys.path.insert(0, root_dir)
+        from scripts.remaining_work_convergence_consumer import validate_g02_candidate_binding
+
+        validated = validate_g02_candidate_binding(matrix, request, root)
+    except Exception as exc:
+        code = getattr(exc, "code", "")
+        state = "STALE_IN_FLIGHT" if "MISMATCH" in str(code) else "BLOCKED"
+        return None, _result(
+            "H3-G02",
+            "FAIL",
+            recommended_state=state,
+            problems=[f"g02_convergence_matrix_refused:{code or type(exc).__name__}:{exc}"],
+        )
+    return validated.matrix_digest, None
+
+
 def packet_preflight(
     root: Path,
     task_id: str,
     overlay_path: Path,
     *,
     operation_class: str | None = None,
+    convergence_matrix_path: Path | str | None = None,
+    convergence_matrix_binding: Mapping[str, object] | None = None,
+    convergence_matrix_binding_path: Path | str | None = None,
 ) -> dict:
     scripts_dir = str(
         Path(__file__).resolve().parent if "__file__" in globals()
@@ -197,7 +272,8 @@ def packet_preflight(
     core_path = root / core_ref
     try:
         core_bytes = core_path.read_bytes()
-        meta = _load(core_path.with_name("core.json"))["prompt_core"]
+        core_document = _load(core_path.with_name("core.json"))
+        meta = core_document["prompt_core"]
     except Exception as exc:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"core_load_error:{exc}"])
 
@@ -217,6 +293,27 @@ def packet_preflight(
             return _result(task_id, "FAIL", recommended_state="DIRTY_BY_CONTRACT_DELTA", checks=checks, problems=[f"core_atlas_{field}_mismatch"])
     if meta.get("executor_mode") != node.get("executor_mode") or meta.get("resource_class") != node.get("resource_class"):
         return _result(task_id, "FAIL", recommended_state="DIRTY_BY_CONTRACT_DELTA", checks=checks, problems=["executor_or_resource_mismatch"])
+
+    if task_id == "H3-G02":
+        if core_document.get("task_id") != task_id:
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="DIRTY_BY_CONTRACT_DELTA",
+                checks=checks,
+                problems=["g02_core_task_mismatch"],
+            )
+        matrix_digest, refusal = _validate_g02_convergence_matrix(
+            root,
+            convergence_matrix_path,
+            convergence_matrix_binding,
+            convergence_matrix_binding_path,
+        )
+        if refusal is not None:
+            refusal["task_id"] = task_id
+            refusal["checks"] = checks
+            return refusal
+        checks["g02_convergence_matrix"] = matrix_digest
 
     lane_operation = {
         "BUILD": "IMPLEMENTATION_AND_TEST_EXECUTION",
@@ -474,14 +571,30 @@ def packet_preflight(
     )
 
 
-def workspace_preflight(root: Path, task_id: str, overlay_path: Path, worktree: Path) -> dict:
+def workspace_preflight(
+    root: Path,
+    task_id: str,
+    overlay_path: Path,
+    worktree: Path,
+    *,
+    convergence_matrix_path: Path | str | None = None,
+    convergence_matrix_binding: Mapping[str, object] | None = None,
+    convergence_matrix_binding_path: Path | str | None = None,
+) -> dict:
     root = Path(root).resolve()
     worktree = Path(worktree).resolve()
     overlay_path = Path(overlay_path)
     if not overlay_path.is_absolute():
         overlay_path = root / overlay_path
 
-    packet = packet_preflight(root, task_id, overlay_path)
+    packet = packet_preflight(
+        root,
+        task_id,
+        overlay_path,
+        convergence_matrix_path=convergence_matrix_path,
+        convergence_matrix_binding=convergence_matrix_binding,
+        convergence_matrix_binding_path=convergence_matrix_binding_path,
+    )
     if packet.get("status") != "PASS":
         return packet
 
@@ -562,6 +675,8 @@ def main() -> int:
     parser.add_argument("--overlay", required=True)
     parser.add_argument("--worktree")
     parser.add_argument("--operation-class")
+    parser.add_argument("--convergence-matrix")
+    parser.add_argument("--convergence-binding")
     args = parser.parse_args()
     if args.root:
         root = Path(args.root).resolve()
@@ -575,11 +690,20 @@ def main() -> int:
             args.task_id,
             Path(args.overlay),
             operation_class=args.operation_class,
+            convergence_matrix_path=args.convergence_matrix,
+            convergence_matrix_binding_path=args.convergence_binding,
         )
     else:
         if not args.worktree:
             parser.error("--worktree is required for workspace phase")
-        result = workspace_preflight(root, args.task_id, Path(args.overlay), Path(args.worktree))
+        result = workspace_preflight(
+            root,
+            args.task_id,
+            Path(args.overlay),
+            Path(args.worktree),
+            convergence_matrix_path=args.convergence_matrix,
+            convergence_matrix_binding_path=args.convergence_binding,
+        )
     print(json.dumps(result, sort_keys=True))
     return 0 if result["status"] == "PASS" else 2
 

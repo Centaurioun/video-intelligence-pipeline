@@ -11,6 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 from contract_transition_ledger import CONTRACT_ID
+from test_remaining_work_convergence import matrix_fixture as source_matrix_fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "preflight-remaining-work-launch.py"
@@ -173,6 +174,102 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
     git(repo, "add", str(overlay.relative_to(repo)))
     git(repo, "commit", "-m", "overlay")
     return repo, overlay.relative_to(repo), base
+
+
+def make_g02_packet_repo(tmp_path, g01_fixture):
+    """Adapt the generic synthetic packet fixture to an exact H3-G02 identity."""
+    repo, overlay_ref, base = make_packet_repo(tmp_path)
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    node = atlas["nodes"][0]
+
+    old_core_ref = node["prompt_core_ref"]
+    old_overlay_ref = node["overlay_ref"]
+    core_path = repo / old_core_ref
+    core_json_path = core_path.with_name("core.json")
+    new_core_ref = old_core_ref.replace("H3-X01", "H3-G02")
+    new_overlay_ref = old_overlay_ref.replace("H3-X01", "H3-G02")
+    new_core_path = repo / new_core_ref
+    new_overlay_path = repo / new_overlay_ref
+    new_core_path.parent.mkdir(parents=True, exist_ok=True)
+    new_core_path.write_text(core_path.read_text().replace("H3-X01", "H3-G02"))
+    core_json = json.loads(core_json_path.read_text())
+    core_json["task_id"] = "H3-G02"
+    core_json["prompt_core"]["version"] = "h3-g02-core-v1.0.0"
+    old_overlay_path = repo / old_overlay_ref
+    overlay = json.loads(old_overlay_path.read_text())
+    overlay["task_id"] = "H3-G02"
+    new_overlay_path.write_text(json.dumps(overlay))
+
+    digest = hashlib.sha256(new_core_path.read_bytes()).hexdigest()
+    core_json["prompt_core"]["sha256"] = digest
+    core_json_path_new = new_core_path.with_name("core.json")
+    core_json_path_new.write_text(json.dumps(core_json))
+    node.update({
+        "id": "H3-G02",
+        "prompt_core_ref": new_core_ref,
+        "prompt_core_sha256": digest,
+        "overlay_ref": new_overlay_ref,
+    })
+    atlas_path.write_text(json.dumps(atlas))
+    index_path = repo / ".orchestration/remaining-work/prompts/index.json"
+    index = json.loads(index_path.read_text())
+    index["entries"][0].update({"task_id": "H3-G02", "sha256": digest})
+    index_path.write_text(json.dumps(index))
+    git(repo, "rm", "-f", old_core_ref, str(Path(old_core_ref).with_name("core.json")), old_overlay_ref)
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "synthetic G02 packet identity")
+    git(
+        repo,
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        str(g01_fixture["repo"]),
+        "+refs/heads/*:refs/remotes/g01-matrix/*",
+    )
+    matrix_ref = ".orchestration/remaining-work/convergence/H3-G01/convergence-matrix.json"
+    matrix_path = repo / matrix_ref
+    matrix_path.parent.mkdir(parents=True, exist_ok=True)
+    matrix_path.write_bytes(g01_fixture["path"].read_bytes())
+    git(repo, "add", matrix_ref)
+    git(repo, "commit", "-m", "synthetic G01 matrix artifact")
+    return repo, Path(new_overlay_ref), base, matrix_path
+
+
+@pytest.fixture(scope="module")
+def g01_matrix_fixture(tmp_path_factory):
+    fixture = source_matrix_fixture.__wrapped__(tmp_path_factory)
+    fixture["path"] = fixture["repo"].parent / "matrix.json"
+    return fixture
+
+
+def g02_matrix_binding(document):
+    return {
+        "$binding": {
+            "matrix_digest": document["matrix_digest"],
+            "root_task_ids": list(document["root_task_ids"]),
+            "integration_order_constraints": json.loads(json.dumps(document["integration_order"]["constraints"])),
+            "requested_actions": [],
+        },
+        **{
+            candidate["task_id"]: {
+                "candidate_sha": candidate["candidate_sha"],
+                "tree_sha": candidate["tree_sha"],
+                "candidate_generation": candidate["candidate_generation"],
+            }
+            for candidate in document["candidates"]
+        },
+    }
+
+
+def write_g01_matrix(fixture):
+    from scripts.remaining_work_convergence_canonical import canonical_json_bytes, compute_matrix_digest
+
+    document = json.loads(json.dumps(fixture["document"]))
+    document["matrix_digest"] = compute_matrix_digest(document)
+    data = canonical_json_bytes(document)
+    fixture["path"].write_bytes(data)
+    return document
 
 
 def make_ledger_packet(
@@ -1331,3 +1428,99 @@ def test_workspace_preflight_verify_rejects_noncandidate_head(tmp_path):
     assert got["status"] == "FAIL"
     assert got["recommended_state"] == "STALE_IN_FLIGHT"
     assert "verify_head_not_exact_candidate" in got["problems"]
+
+
+def _call_g02_preflight(m, repo, overlay, matrix_path, binding):
+    return m.packet_preflight(
+        repo,
+        "H3-G02",
+        overlay,
+        convergence_matrix_path=matrix_path,
+        convergence_matrix_binding=binding,
+    )
+
+
+def test_g02_packet_preflight_accepts_exact_matrix_binding(tmp_path, g01_matrix_fixture):
+    m = load_mod()
+    document = write_g01_matrix(g01_matrix_fixture)
+    repo, overlay, _, matrix_path = make_g02_packet_repo(tmp_path, g01_matrix_fixture)
+
+    got = _call_g02_preflight(
+        m, repo, overlay, matrix_path, g02_matrix_binding(document)
+    )
+
+    assert got["status"] == "PASS", got
+    assert got["checks"]["g02_convergence_matrix"] == document["matrix_digest"]
+
+
+def test_g02_workspace_preflight_reuses_the_exact_matrix_binding(tmp_path, g01_matrix_fixture):
+    m = load_mod()
+    document = write_g01_matrix(g01_matrix_fixture)
+    repo, overlay, _, matrix_path = make_g02_packet_repo(tmp_path, g01_matrix_fixture)
+
+    got = m.workspace_preflight(
+        repo,
+        "H3-G02",
+        overlay,
+        tmp_path / "not-created-worktree",
+        convergence_matrix_path=matrix_path,
+        convergence_matrix_binding=g02_matrix_binding(document),
+    )
+
+    assert got["status"] == "FAIL"
+    assert got["problems"] == ["worktree_missing"]
+
+
+def test_g02_packet_preflight_rejects_missing_matrix(tmp_path, g01_matrix_fixture):
+    m = load_mod()
+    write_g01_matrix(g01_matrix_fixture)
+    repo, overlay, _, _ = make_g02_packet_repo(tmp_path, g01_matrix_fixture)
+
+    got = m.packet_preflight(repo, "H3-G02", overlay)
+
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert any("matrix" in problem.lower() for problem in got["problems"])
+
+
+@pytest.mark.parametrize(
+    ("mutation", "problem_fragment"),
+    [
+        (lambda binding: binding["$binding"].update(matrix_digest="0" * 64), "MATRIX_DIGEST"),
+        (lambda binding: binding["H3-A07"].update(candidate_sha="0" * 40), "CANDIDATE_BINDING"),
+        (lambda binding: binding["H3-A07"].update(tree_sha="0" * 40), "CANDIDATE_BINDING"),
+        (lambda binding: binding["$binding"].update(root_task_ids=list(reversed(binding["$binding"]["root_task_ids"]))), "ROOT_BINDING"),
+        (lambda binding: binding["H3-A07"].update(candidate_generation="newer-generation"), "CANDIDATE_GENERATION"),
+    ],
+    ids=["digest", "root-sha", "root-tree", "root-order", "root-generation"],
+)
+def test_g02_packet_preflight_refuses_changed_matrix_binding_before_writer(
+    tmp_path, g01_matrix_fixture, mutation, problem_fragment
+):
+    m = load_mod()
+    document = write_g01_matrix(g01_matrix_fixture)
+    repo, overlay, _, matrix_path = make_g02_packet_repo(tmp_path, g01_matrix_fixture)
+    binding = g02_matrix_binding(document)
+    mutation(binding)
+    head_before = git(repo, "rev-parse", "HEAD").stdout.strip()
+    status_before = git(repo, "status", "--porcelain").stdout
+
+    got = _call_g02_preflight(
+        m, repo, overlay, matrix_path, binding
+    )
+
+    assert got["status"] == "FAIL", got
+    assert got["recommended_state"] in {"BLOCKED", "STALE_IN_FLIGHT"}
+    assert any(problem_fragment in problem for problem in got["problems"])
+    assert git(repo, "rev-parse", "HEAD").stdout.strip() == head_before
+    assert git(repo, "status", "--porcelain").stdout == status_before
+
+
+def test_non_g02_packet_preflight_keeps_existing_outcome_without_matrix(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+
+    assert got["status"] == "PASS", got
+    assert "g02_convergence_matrix" not in got["checks"]
