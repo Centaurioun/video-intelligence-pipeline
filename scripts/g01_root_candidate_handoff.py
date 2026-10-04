@@ -636,7 +636,16 @@ def idempotency_tuple(handoff: Mapping[str, Any]) -> tuple[Any, ...]:
     return (handoff["task_id"], handoff["candidate_sha"], handoff["tree_sha"], handoff["base_sha"], canonical_json_bytes(handoff["disposition_ref"]), closure_evidence_set_digest(handoff))
 
 
-def validate_competing_closures(history: Sequence[Mapping[str, Any]], proposals: Sequence[Mapping[str, Any]]) -> str:
+def validate_competing_closures(
+    history: Sequence[Mapping[str, Any]],
+    proposals: Sequence[Mapping[str, Any]],
+    *,
+    accepted_checkpoint: Mapping[str, Any] | None = None,
+    checkpoint_chain: Sequence[Mapping[str, Any]] | None = None,
+    pinned_checkpoint_ref: Mapping[str, Any] | None = None,
+    repositories: Mapping[str, str | Path] | None = None,
+    candidate_repository: str | Path | None = None,
+) -> str:
     """Pure state-boundary race simulation; no lock or write is performed."""
     if not proposals:
         raise HandoffValidationError("at least one proposed closure is required")
@@ -650,12 +659,19 @@ def validate_competing_closures(history: Sequence[Mapping[str, Any]], proposals:
     for proposal in proposals:
         _schema_validate(proposal)
         validate_handoff_semantics(proposal)
+    if history:
+        if accepted_checkpoint is None or checkpoint_chain is None or pinned_checkpoint_ref is None or repositories is None or candidate_repository is None:
+            raise HandoffValidationError("race evaluation with accepted history requires authenticated checkpoint and Git sources")
+        validate_history(history[-1]["handoff"]["task_id"], history, accepted_checkpoint=accepted_checkpoint, checkpoint_chain=checkpoint_chain, pinned_checkpoint_ref=pinned_checkpoint_ref, repositories=repositories, candidate_repository=candidate_repository)
     exact = [idempotency_tuple(item) for item in proposals]
     if len(set(exact)) == 1:
         if history and exact[0] == idempotency_tuple(history[-1]["handoff"]):
             accepted = history[-1]["handoff"]
             if any((item["generation_id"], item["generation_ordinal"]) != (accepted["generation_id"], accepted["generation_ordinal"]) for item in proposals):
                 raise HandoffValidationError("an idempotent retry must preserve the accepted generation identity")
+            accepted_bytes = _record_parts(history[-1])[1]
+            if any(canonical_json_bytes(item) != accepted_bytes for item in proposals):
+                raise HandoffValidationError("an idempotent retry must preserve the exact accepted handoff bytes")
             return "IDEMPOTENT_RETRY"
         if not history:
             return "SAME_PROPOSED_CLOSURE"
@@ -681,9 +697,25 @@ def validate_next_generation(history: Sequence[Mapping[str, Any]], proposal: Map
         accepted = history[-1]["handoff"]
         if (proposal["generation_id"], proposal["generation_ordinal"]) != (accepted["generation_id"], accepted["generation_ordinal"]):
             raise HandoffValidationError("an idempotent retry must preserve the accepted generation identity")
-        if proposal_bytes is None or proposal_bytes != _record_parts(history[-1])[1]:
+        if proposal_bytes != _record_parts(history[-1])[1]:
             raise HandoffValidationError("idempotent retry bytes must exactly match the accepted closure")
         return "IDEMPOTENT_RETRY"
+    if history:
+        accepted_handoff, _, accepted_ledger_head, accepted_handoff_ref = _record_parts(history[-1])
+        exact_tail_bindings = (
+            proposal["prior_publication_checkpoint_ref"] == pinned_checkpoint_ref
+            and proposal["prior_ledger_head_sha"] == accepted_ledger_head
+            and proposal["history"]["prior_generation_id"] == accepted_handoff["generation_id"]
+            and proposal["history"]["prior_handoff_ref"] == accepted_handoff_ref
+            and proposal["supersedes"] == accepted_handoff_ref
+        )
+        if not exact_tail_bindings:
+            raise HandoffValidationError("new generation does not bind the exact accepted history and checkpoint tail")
+        ancestry = subprocess.run(["git", "-C", str(candidate_repository), "merge-base", "--is-ancestor", accepted_ledger_head, proposal["candidate_sha"]], capture_output=True)
+        if ancestry.returncode != 0:
+            raise HandoffValidationError("new candidate does not descend from the exact accepted root ledger head")
+    elif proposal["prior_publication_checkpoint_ref"] != pinned_checkpoint_ref:
+        raise HandoffValidationError("genesis proposal must bind the exact externally pinned empty checkpoint")
     expected = len(history) + 1
     task, ordinal = validate_generation_identity(proposal)
     if ordinal != expected:

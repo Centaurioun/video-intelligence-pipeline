@@ -610,15 +610,19 @@ def test_history_requires_genesis_contiguous_predecessors_and_checkpoints():
         core.validate_history("H3-A07", [first_record], accepted_checkpoint=accepted, checkpoint_chain=chain)
 
 
-def test_competing_closures_cannot_claim_same_next_ordinal_but_exact_retry_is_idempotent():
+def test_competing_closures_cannot_claim_same_next_ordinal_but_exact_retry_is_idempotent(synthetic_repo: Path):
     core = _core()
     first = valid_handoff()
-    record = {"handoff": first, "bytes": core.canonical_json_bytes(first), "ledger_head_sha": "7" * 40}
     changed = copy.deepcopy(first)
     changed["disposition_ref"] = evidence_ref("changed-disposition")
     with pytest.raises(ValueError):
         core.validate_competing_closures([], [first, changed])
-    assert core.validate_competing_closures([record], [first, copy.deepcopy(first)]) == "IDEMPOTENT_RETRY"
+    first, record, checkpoints, repositories = fully_resolvable_genesis(synthetic_repo)
+    assert core.validate_competing_closures(
+        [record], [first, copy.deepcopy(first)], accepted_checkpoint=checkpoints[-1]["checkpoint"],
+        checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"],
+        repositories=repositories, candidate_repository=synthetic_repo,
+    ) == "IDEMPOTENT_RETRY"
 
 
 def test_changed_same_sha_closure_is_not_collapsed_as_an_idempotent_retry(tmp_path: Path):
@@ -715,3 +719,100 @@ def test_exact_accepted_generation_retry_is_idempotent(synthetic_repo: Path):
         proposal_bytes=record["bytes"], pinned_checkpoint_ref=checkpoints[-1]["ref"],
         repositories=repositories, candidate_repository=synthetic_repo,
     ) == "IDEMPOTENT_RETRY"
+
+
+def fully_resolvable_successor(repo: Path):
+    core = _core()
+    first, first_record, checkpoints, repositories = fully_resolvable_genesis(repo)
+    prior_head = first_record["ledger_head_sha"]
+    prior_ref = first_record["handoff_ref"]
+    prior_checkpoint_ref = checkpoints[-1]["ref"]
+    generation = "g01-root-generation/H3-A07/00000002"
+    (repo / "src/example.py").write_text("synthetic successor\n")
+    git(repo, "commit", "-qam", "successor candidate")
+    candidate = git(repo, "rev-parse", "HEAD")
+    tree = git(repo, "rev-parse", f"{candidate}^{{tree}}")
+    changed = git(repo, "diff", "--name-only", "--no-renames", prior_head, candidate).splitlines()
+    base = first["base_sha"]
+    stale = {"task_id": "H3-A07", "generation_id": generation, "target_identity": "approved-target", "base_sha": prior_head, "compared_integration_head_sha": base, "comparison_procedure": "EXACT_SHA_EQUALITY", "status": "STALE"}
+    stale_ref, _ = put_json(repo, "evidence/stale-base-2.json", stale)
+    review = {"task_id": "H3-A07", "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "status": "NOT_OBSERVED"}
+    review_ref, _ = put_json(repo, "evidence/feature-review-2.json", review)
+    consumed = first["consumed_contracts"]
+    consumed_ref, _ = put_json(repo, "evidence/contracts-consumed-2.json", {"task_id": "H3-A07", "generation_id": generation, "contracts": consumed})
+    produced = first["produced_contracts"]
+    produced_ref, _ = put_json(repo, "evidence/contracts-produced-2.json", {"task_id": "H3-A07", "generation_id": generation, "contracts": produced})
+    inventory_ref, _ = put_json(repo, "evidence/problem-delta-inventory-2.json", {"task_id": "H3-A07", "generation_id": generation, "problems": [], "deltas": []})
+    proposal = copy.deepcopy(first)
+    proposal.update(generation_id=generation, generation_ordinal=2, candidate_sha=candidate, tree_sha=tree, base_sha=prior_head, changed_paths=changed, prior_ledger_head_sha=prior_head, prior_publication_checkpoint_ref=prior_checkpoint_ref, supersedes=prior_ref)
+    proposal["history"] = {"prior_generation_id": first["generation_id"], "prior_handoff_ref": prior_ref, "supersession_reason": "next verified closure"}
+    proposal["stale_base"] = {"target_identity": stale["target_identity"], "status": stale["status"], "compared_integration_head_sha": stale["compared_integration_head_sha"], "comparison_procedure": stale["comparison_procedure"], "evidence_ref": stale_ref}
+    proposal["feature_review"] = {"status": "NOT_OBSERVED", "candidate_sha": candidate, "tree_sha": tree, "generation_id": generation, "ref": review_ref, "sha256": review_ref["sha256"]}
+    proposal["contract_snapshot_refs"] = {"consumed": {"contracts": consumed, "snapshot_ref": consumed_ref}, "produced": {"contracts": produced, "snapshot_ref": produced_ref}}
+    proposal["problem_delta_inventory_ref"] = inventory_ref
+    proposal_ref, proposal_bytes = put_json(repo, "ledger/H3-A07-00000002.json", proposal)
+    next_head = proposal_ref["source_revision"]
+    checkpoint2 = {"task_id": "H3-A07", "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "handoff_commit_sha": next_head, "root_ledger_head_sha": next_head}
+    checkpoint2_ref, _ = put_json(repo, "evidence/checkpoint-accepted-2.json", checkpoint2)
+    record2 = {"handoff": proposal, "bytes": proposal_bytes, "ledger_head_sha": next_head, "handoff_ref": proposal_ref}
+    chain = [*checkpoints, {"checkpoint": checkpoint2, "ref": checkpoint2_ref}]
+    return proposal, record2, chain, repositories, repo, first_record
+
+
+def test_next_generation_requires_exact_accepted_predecessor_and_checkpoint_refs(synthetic_repo: Path):
+    core = _core()
+    proposal, _, checkpoints, repositories, repo, first_record = fully_resolvable_successor(synthetic_repo)
+    duplicate_checkpoint = copy.deepcopy(checkpoints[1]["checkpoint"])
+    alternate_ref, _ = put_json(repo, "evidence/checkpoint-accepted-1-copy.json", duplicate_checkpoint)
+    proposal["prior_publication_checkpoint_ref"] = alternate_ref
+    raw = core.canonical_json_bytes(proposal)
+    with pytest.raises(ValueError):
+        core.validate_next_generation(
+            [first_record], proposal, checkpoints[1]["checkpoint"], checkpoints[:2],
+            proposal_bytes=raw, pinned_checkpoint_ref=checkpoints[1]["ref"],
+            repositories=repositories, candidate_repository=repo,
+        )
+
+
+def test_next_generation_candidate_must_descend_from_accepted_ledger_head(synthetic_repo: Path, tmp_path: Path):
+    core = _core()
+    proposal, _, checkpoints, repositories, repo, first_record = fully_resolvable_successor(synthetic_repo)
+    base = first_record["handoff"]["base_sha"]
+    branch = tmp_path / "stale-candidate"
+    git(repo, "worktree", "add", "--detach", str(branch), base)
+    git(branch, "config", "user.name", "Synthetic Test")
+    git(branch, "config", "user.email", "synthetic@example.invalid")
+    (branch / "src/example.py").write_text("stale branch candidate\n")
+    git(branch, "commit", "-qam", "stale branch candidate")
+    stale_candidate = git(branch, "rev-parse", "HEAD")
+    stale_tree = git(branch, "rev-parse", f"{stale_candidate}^{{tree}}")
+    proposal["candidate_sha"] = stale_candidate
+    proposal["tree_sha"] = stale_tree
+    proposal["base_sha"] = base
+    proposal["changed_paths"] = git(repo, "diff", "--name-only", "--no-renames", base, stale_candidate).splitlines()
+    proposal["feature_review"].update(candidate_sha=stale_candidate, tree_sha=stale_tree)
+    review = {"task_id": "H3-A07", "generation_id": proposal["generation_id"], "candidate_sha": stale_candidate, "tree_sha": stale_tree, "status": "NOT_OBSERVED"}
+    review_ref, _ = put_json(repo, "evidence/stale-branch-review.json", review)
+    proposal["feature_review"].update(ref=review_ref, sha256=review_ref["sha256"])
+    stale = {"task_id": "H3-A07", "generation_id": proposal["generation_id"], "target_identity": "approved-target", "base_sha": base, "compared_integration_head_sha": base, "comparison_procedure": "EXACT_SHA_EQUALITY", "status": "CURRENT"}
+    stale_ref, _ = put_json(repo, "evidence/stale-branch-base.json", stale)
+    proposal["stale_base"].update(status="CURRENT", compared_integration_head_sha=base, evidence_ref=stale_ref)
+    with pytest.raises(ValueError):
+        core.validate_next_generation(
+            [first_record], proposal, checkpoints[1]["checkpoint"], checkpoints[:2],
+            proposal_bytes=core.canonical_json_bytes(proposal), pinned_checkpoint_ref=checkpoints[1]["ref"],
+            repositories=repositories, candidate_repository=repo,
+        )
+
+
+def test_race_retry_rejects_modified_document_with_the_same_tuple(synthetic_repo: Path):
+    core = _core()
+    proposal, record, checkpoints, repositories = fully_resolvable_genesis(synthetic_repo)
+    modified = copy.deepcopy(proposal)
+    modified["owner"] = "different-owner"
+    with pytest.raises(ValueError):
+        core.validate_competing_closures(
+            [record], [modified], accepted_checkpoint=checkpoints[-1]["checkpoint"],
+            checkpoint_chain=checkpoints, pinned_checkpoint_ref=checkpoints[-1]["ref"],
+            repositories=repositories, candidate_repository=synthetic_repo,
+        )
