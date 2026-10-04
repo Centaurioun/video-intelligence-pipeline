@@ -87,11 +87,15 @@ class VerifiedSourceScopeEnumeration:
 
 def build_scoped_populated_snapshot(
     *, manifest: MultiSourceManifest,
-    verified_enumeration: VerifiedSourceScopeEnumeration,
+    receipt_ref: str,
+    evidence_resolver: TrustedEnumerationEvidenceResolver,
+    now: str,
 ) -> ScopedPopulatedSnapshot: ...
 
 def build_empty_multi_source_snapshot(
-    *, verified_enumeration: VerifiedSourceScopeEnumeration,
+    *, receipt_ref: str,
+    evidence_resolver: TrustedEnumerationEvidenceResolver,
+    now: str,
 ) -> EmptyMultiSourceSnapshot: ...
 
 def verify_source_scope_enumeration(
@@ -105,10 +109,12 @@ def plan_multi_source_reconciliation(
     current: MultiSourceSnapshot,
     *, generation_id: str,
     space_id: str,
+    evidence_resolver: TrustedEnumerationEvidenceResolver,
+    now: str,
 ) -> MultiSourceReconciliationPlan: ...
 ```
 
-`TrustedEnumerationEvidenceResolver` is an upstream-owned application capability with these methods: `load_receipt(receipt_ref) -> (closed_payload, ArtifactEnvelope)`, `load_attempt(attempt_id) -> CompletedEnumerationAttempt`, `load_scope_decision(decision_ref) -> ScopePolicyDecision`, and `is_registered_producer(producer_id, configuration_digest) -> bool`. It resolves durable records from the accepted local provenance/policy stores; callers do not provide replacement records or a registry. `verify_source_scope_enumeration` is an upstream prerequisite, not a function C03 may stub with caller-provided values. It checks the receipt's closed schema and canonical digest, exact `ArtifactEnvelope.binds(receipt_payload)`, agreement between envelope and completed attempt IDs, attempt input scope/output entry-set digest and terminal `COMPLETE` state, exact registered enumerator/configuration identity, and the scope decision's trusted authority, ID, scope, purpose, status, expiry, and revocation. `ScopePolicyDecision` is a new typed scope-level policy record; do not pass the existing non-empty revision-scoped `PolicyDecision` for EMPTY. Snapshot builders take only the verifier result and check `entry_set_digest` against the populated inner manifest digest or fixed canonical empty-set digest. Each serialized envelope body includes a schema discriminator and canonical `snapshot_digest`; the generation/space context is run identity and does not enter the source snapshot digest. C03 refuses pairs unless both verified envelopes name the same scope.
+`TrustedEnumerationEvidenceResolver` is an upstream-owned application capability with these methods: `load_receipt(receipt_ref) -> (closed_payload, ArtifactEnvelope)`, `load_attempt(attempt_id) -> CompletedEnumerationAttempt`, `load_scope_decision(decision_ref) -> ScopePolicyDecision`, and `is_registered_producer(producer_id, configuration_digest) -> bool`. The application composition root selects the trusted resolver; snapshot callers cannot supply replacement records or a registry. Builders accept only a receipt reference and invoke `verify_source_scope_enumeration` internally through that resolver, then check `entry_set_digest` against the populated inner manifest digest or fixed canonical empty-set digest. They do not accept a `VerifiedSourceScopeEnumeration` supplied by a caller: that dataclass is technically constructible in Python and is not an authorization boundary. The verifier checks the receipt's closed schema and canonical digest, exact `ArtifactEnvelope.binds(receipt_payload)`, agreement between envelope and completed attempt IDs, attempt input scope/output entry-set digest and terminal `COMPLETE` state, exact registered enumerator/configuration identity, and the scope decision's trusted authority, ID, scope, purpose, status, expiry, and revocation. `ScopePolicyDecision` is a new typed scope-level policy record; do not pass the existing non-empty revision-scoped `PolicyDecision` for EMPTY. Loaders resolve evidence again. C03 receives the application-owned resolver and re-resolves both snapshots immediately before planning/applying, verifies the exact snapshot-to-evidence binding and equal scope, and rejects caller-assembled or stale values before any operation. The verifier and trusted resolver are upstream prerequisites, not functions C03 may stub with caller-provided values. Each serialized envelope body includes a schema discriminator and canonical `snapshot_digest`; the generation/space context is run identity and does not enter the source snapshot digest.
 
 The EMPTY entry-set commitment uses the existing manifest schema with exactly zero entry objects, but remains invalid as a standalone `MultiSourceManifest`:
 
@@ -151,12 +157,12 @@ snapshot_digest = hashlib.sha256(_canonical_snapshot_bytes(body)).hexdigest()
 - Create: `tests/vip_fvs/unit/test_empty_multi_source_snapshot.py`
 
 **Interfaces:**
-- Consumes: `VerifiedSourceScopeEnumeration` from the accepted upstream verifier and (for POPULATED) an unchanged `MultiSourceManifest`.
+- Consumes: a durable receipt reference verified through the application-owned upstream evidence resolver and (for POPULATED) an unchanged `MultiSourceManifest`.
 - Produces: `ScopedPopulatedSnapshot`, `EmptyMultiSourceSnapshot`, `MultiSourceSnapshot`, evidence-only builders, and round-trip save/load support.
 
-- [ ] **Step 1: Write focused failing tests** for canonical round trip of both variants, distinct digests for distinct snapshot revisions/provenance, explicit EMPTY discriminator, verified-evidence binding to the exact inner digest, cross-scope rejection, and rejection of wrong/mismatched verifier output. Also assert the populated builder still rejects `()` and a populated manifest's existing bytes/digest remain unchanged.
+- [ ] **Step 1: Write focused failing tests** for canonical round trip of both variants, distinct digests for distinct snapshot revisions/provenance, explicit EMPTY discriminator, resolver-verified evidence binding to the exact inner digest, cross-scope rejection, and rejection of wrong/mismatched durable evidence. Also assert caller-instantiated `VerifiedSourceScopeEnumeration` cannot bypass the resolver, the populated builder still rejects `()`, and a populated manifest's existing bytes/digest remain unchanged.
 - [ ] **Step 2: Run the new tests** with `PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_empty_multi_source_snapshot.py`. Confirm failure is behavioral, not collection/environment.
-- [ ] **Step 3: Implement the frozen envelope types and closed serialization** in `source_adapter.py`. Reuse the existing canonical UTF-8 JSON settings and duplicate-key/canonical-file checks. Accept only verifier-produced evidence values, require distinct POPULATED/EMPTY variant tags, bind the evidence entry-set digest to the exact inner manifest/empty-set digest, include all scope/provenance identity in envelope digest input, and never read/enumerate source paths.
+- [ ] **Step 3: Implement the frozen envelope types and closed serialization** in `source_adapter.py`. Reuse the existing canonical UTF-8 JSON settings and duplicate-key/canonical-file checks. Resolve durable receipt evidence through the application-owned resolver at each builder/load boundary; never accept caller-created verifier-result instances as proof. Require distinct POPULATED/EMPTY variant tags, bind the verified entry-set digest to the exact inner manifest/empty-set digest, include all scope/provenance identity in envelope digest input, and never read/enumerate source paths.
 - [ ] **Step 4: Run the focused tests** and the existing `tests/vip_fvs/unit/test_source_adapter.py`; verify old populated manifest bytes and digests remain byte-identical.
 - [ ] **Step 5: Review source ownership and compatibility** against the exact authorized upstream evidence producer. If provenance can only be fabricated by the builder, stop and return the producer contract delta rather than weakening validation.
 
