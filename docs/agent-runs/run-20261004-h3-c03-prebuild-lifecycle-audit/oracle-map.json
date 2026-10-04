@@ -99,6 +99,14 @@
     "unknown_or_repeated": ["removed=false", "locations, objects, samples, vector state and generation unchanged"],
     "evidence": ["experiments/persistent_local_index/indexer.py:342-393", "experiments/persistent_local_index/tests/test_source_lifecycle.py:601-779", "experiments/persistent_local_index/search.py:395-420"]
   },
+  "reconciliation_result_oracle": {
+    "test_id": "test_reconciliation_result_is_immutable_complete_and_explicit",
+    "fixture": "Mixed operation set with successful, failed, deferred and removed dispositions.",
+    "required_fields": ["deterministic_plan", "per_operation_dispositions", "deferred_removals_with_dependency_and_reason", "previous_manifest_digest", "current_manifest_digest", "generation_id", "space_id"],
+    "assertions": ["result and nested operation/deferred records reject mutation", "collections cannot be mutated in place", "same snapshots yield equal full result value and order", "planning alone leaves persistent state unchanged", "apply changes only explicit successful operations while failed/deferred associations remain", "independent successful removal is still reflected"],
+    "edge": "Specify whether generation_id/space_id are null or caller-provided when no eligible source materializes a generation; do not create hidden state solely to populate them.",
+    "evidence": [".orchestration/remaining-work/prompts/H3-C03/core.md:26", "src/vip_fvs/multi_source_index.py:147-160,201-206"]
+  },
   "idempotency_oracles": {
     "test_id": "test_reconciliation_is_idempotent_when_reapplied_to_same_previous_current_pair",
     "setup": "Apply exact pair; close handles; reopen same generation; reapply exact pair.",
