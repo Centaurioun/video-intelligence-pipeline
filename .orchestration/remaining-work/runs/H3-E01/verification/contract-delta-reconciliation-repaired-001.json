@@ -56,8 +56,16 @@
     },
     "contract_overlay_tests": {
       "status": "PASS",
-      "count": 85,
-      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_preflight_remaining_work_launch.py",
+      "count": 98,
+      "commands": [
+        "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_preflight_remaining_work_launch.py",
+        "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_render_remaining_work_launch_pack.py"
+      ],
+      "suites": {
+        "test_verify_remaining_work_atlas.py": "PASS; included in combined 85",
+        "test_preflight_remaining_work_launch.py": "PASS; included in combined 85",
+        "test_render_remaining_work_launch_pack.py": "PASS; 13"
+      },
       "candidate_feature_tests_run": false
     },
     "e01_packet_preflight": {
@@ -81,6 +89,15 @@
       "worktree_head": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
       "worktree_clean": true,
       "detached_exact_candidate": true
+    },
+    "workspace_verifier": {
+      "status": "PASS",
+      "command": "bash scripts/verify-workspace.sh",
+      "context": "Ran from an isolated clean local main clone at 0f5b2c22965870578a4f57bd5fdcf84569c07a89 with local ignored external checkouts and source-authority ref made available; original dirty canonical worktrees were not modified."
+    },
+    "secret_audit": {
+      "status": "PASS",
+      "scope": "Current execution-branch tracked index; no credential environment files or high-confidence secret-pattern matches."
     }
   },
   "product_candidate_imported": false
