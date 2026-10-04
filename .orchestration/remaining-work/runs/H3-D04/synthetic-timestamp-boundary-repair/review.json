@@ -1,0 +1,62 @@
+{
+  "task_id": "TASK-H3-D04-SYNTHETIC-TIMESTAMP-BOUNDARY-REPAIR-20261005",
+  "lane_id": "H3-D04-SYNTHETIC-TIMESTAMP-BOUNDARY-REPAIR-VERIFY-01",
+  "reviewed_candidate": {
+    "base_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+    "head_sha": "41aa675f3540dd496bfcadc596f729eaeba31734",
+    "tree": "c4d3ffda19d1b8e1ae4f1dfe85e92189afa266d8"
+  },
+  "assessment": "READY",
+  "findings": [],
+  "attack_points": {
+    "identity_and_admissibility_conflated": {
+      "disposition": "PASS",
+      "evidence": "identity_digest_map uses a read-only normalized projection; verify_artifact_set independently requires the synthetic sentinel. Tests separate identity equivalence from verifier admissibility."
+    },
+    "all_occurred_at_values_globally_stripped": {
+      "disposition": "PASS",
+      "evidence": "VOLATILE_IDENTITY_PATHS contains only (failure_ledger.json, occurred_at); a nested unrelated occurred_at remains identity-relevant in the added regression test."
+    },
+    "real_iso_timestamp_accepted_in_synthetic_mode": {
+      "disposition": "PASS",
+      "evidence": "verify_artifact_set requires failure_ledger.json.occurred_at == SYNTHETIC_FIXED. The added test expects an ISO timestamp to raise VerificationError."
+    },
+    "synthetic_fixed_in_scientific_identity": {
+      "disposition": "PASS",
+      "evidence": "The exact failure_ledger.json.occurred_at path is removed for identity comparison, so SYNTHETIC_FIXED does not enter that artifact identity digest."
+    },
+    "wall_time_and_other_resource_field_behavior": {
+      "disposition": "PASS",
+      "evidence": "Only embedding_results.jsonl envelope wall_time_ms and envelope.resource_observations.wall_time_ms are normalized. cpu_time_ms, peak_memory_bytes, and bytes_read are not listed and tests assert their identity relevance."
+    },
+    "stored_artifact_bytes_mutated": {
+      "disposition": "PASS",
+      "evidence": "identity_digest_map reads and parses files and hashes a projection; it does not write files. Added tests assert distinct original occurred_at bytes remain intact."
+    },
+    "D05_deterministic_fixture_boundary_weak": {
+      "disposition": "PASS",
+      "evidence": "H3-D05 Frozen Core requires deterministic generated fixtures and repeated identity agreement after documented normalization, prohibits real corpus/model/provider execution and winner claims, and the D04 verifier now refuses non-sentinel failure timestamps in SYNTHETIC mode. No D05 implementation change was reviewed or claimed."
+    }
+  },
+  "behaviors_considered_and_set_aside": [],
+  "paths_read": [
+    "src/gate1/verify.py",
+    "src/gate1/artifacts.py",
+    "tests/gate1/unit/test_artifacts_verifier.py",
+    ".orchestration/remaining-work/prompts/H3-D05/core.md",
+    ".orchestration/remaining-work/runs/H3-D04/synthetic-timestamp-boundary-repair/execution.json"
+  ],
+  "commands_run": [
+    "git status --short --branch",
+    "git rev-parse HEAD",
+    "git diff --stat 568095a1ad3caad120abeacbdd8cf0492f1f9b35..41aa675f3540dd496bfcadc596f729eaeba31734",
+    "git diff 568095a1ad3caad120abeacbdd8cf0492f1f9b35..41aa675f3540dd496bfcadc596f729eaeba31734 -- src/gate1/verify.py tests/gate1/unit/test_artifacts_verifier.py",
+    "git diff 568095a1ad3caad120abeacbdd8cf0492f1f9b35..41aa675f3540dd496bfcadc596f729eaeba31734 -- src/gate1/artifacts.py",
+    "sed -n '360,490p' src/gate1/verify.py",
+    "git rev-parse HEAD^{tree}",
+    "git diff --check 568095a1ad3caad120abeacbdd8cf0492f1f9b35..41aa675f3540dd496bfcadc596f729eaeba31734"
+  ],
+  "tests_run": [],
+  "blocker_state": "NONE",
+  "scope_note": "Read-only review of the exact candidate; only this unique review memo is created by this lane."
+}
