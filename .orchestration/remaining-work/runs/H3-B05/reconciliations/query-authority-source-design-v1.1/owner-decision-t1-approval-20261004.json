@@ -54,5 +54,5 @@
   "followup_review_memo": ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/plan-review-followup.json",
   "third_review_memo": ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/plan-review-final.json",
   "approval_review_memo": ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/plan-review-approval.json",
-  "push_status": "PENDING_FINAL_REVIEW_AND_SYNCHRONIZATION"
+  "push_status": "READY_FOR_NON_FORCE_PUSH"
 }
