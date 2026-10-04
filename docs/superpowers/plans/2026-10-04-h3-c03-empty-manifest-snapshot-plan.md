@@ -1,0 +1,156 @@
+# H3-C03 Empty Multi-Source Snapshot Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use the repository-approved execution workflow after the successor C03 contract is authorized. This plan is design output only; it does not authorize implementation.
+
+**Goal:** Add a provenance-bound EMPTY snapshot variant so C03 can deterministically reconcile a complete zero-entry current source snapshot, including remove-all and restart replay.
+
+**Architecture:** Keep the existing populated `MultiSourceManifest` invariant and digest contract. Add a separate closed-schema `EmptyMultiSourceSnapshot` with explicit source-scope, snapshot-revision, completion, and provenance identity; let C03 consume the populated/empty union and receive an already selected generation/space context from its caller. C04 binds both snapshot digests and that context in its existing file-backed journal.
+
+**Tech Stack:** Python frozen dataclasses, canonical UTF-8 JSON/SHA-256, pytest, existing SQLite/vector storage and restart/recovery APIs.
+
+**Spec:** `docs/superpowers/specs/2026-10-04-h3-c03-empty-manifest-snapshot-design.md`
+
+## Global Constraints
+
+- Do not treat a manifest as authorization to use or delete sources.
+- Preserve exact locator equality and do not resolve or canonicalize locators.
+- Preserve source media and historical vector bytes; removal changes only the exact stored locator association and applicable active metadata.
+- Do not create or open an index generation merely to populate result identity for an empty input.
+- Bind empty snapshots to a complete named source scope, stable snapshot revision, and immutable enumeration/policy provenance.
+- Preserve populated manifest serialization and digest behavior; do not make `MultiSourceManifest(entries=())` valid.
+- Preserve idempotent previous/current reconciliation across restart and bind it to exact manifest digests, generation ID, and space ID.
+- Do not modify a C03 Frozen Core, Atlas authority, or upstream producer contract without separate explicit authorization.
+- No protected/archive media, model/provider access, source mutation, index-generation migration, or Gate promotion.
+
+## Review Focus
+
+- Empty must be a completed enumeration rather than a missing/failed scan: reject incomplete or unprovenanced evidence in the EMPTY builder and loader.
+- Empty snapshot identity must not be confused with a source revision or semantic generation: use separate types/fields and validate their domains.
+- Caller-supplied generation/space must be checked against the existing index before removal: no hidden generation creation on empty inputs.
+- A changed locator spelling remains a distinct key: test exact locator strings through planning, removal, and journal replay.
+- Restart after a removal side effect and before journal completion must converge: use exact-key idempotent removal and verify vector/database invariants after reopen.
+
+## Future implementation preconditions
+
+Do not start this plan until an owner-authorized successor C03 contract exists and the exact current C03 core, C02 candidate, and B02 removal contract have been reconciled. The supplied task identity names C03 v1.0.2 (`b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c`), while the audited checked-in core at the requested base is v1.0.0. The accepted empty-snapshot design must be incorporated into the authorized contract and dependency fingerprints first.
+
+The implementation also requires an accepted upstream producer for immutable completed-empty-enumeration provenance. If that producer cannot supply the scope, snapshot revision, completion, artifact digest, and applicable policy reference, stop before constructing an EMPTY snapshot; C03 must not fabricate the evidence.
+
+## Files and responsibilities
+
+- Modify `src/vip_fvs/source_adapter.py`: immutable EMPTY snapshot type, union type, explicit builder, save/load/canonical digest support; retain current populated behavior.
+- Create `tests/vip_fvs/unit/test_empty_multi_source_snapshot.py`: serialization, provenance, canonicalization, and compatibility oracles.
+- Create `src/vip_fvs/multi_source_lifecycle.py`: deterministic plan/apply over the union and explicit generation/space context.
+- Create `tests/vip_fvs/integration/test_multi_source_lifecycle.py`: C03 operation planning and exact remove-all behavior.
+- Modify `src/vip_fvs/multi_source_recovery.py`: accept EMPTY in either journal manifest side and bind its exact digest plus generation/space.
+- Create `tests/vip_fvs/integration/test_multi_source_recovery.py`: restart/replay coverage with empty current and empty-to-empty pairs.
+- Inspect `src/vip_fvs/real_source_service.py` and `src/vip_fvs/cli.py`: change a caller only if the authorized user-facing invocation is explicitly in the successor contract. The current service prepares one source and has no multi-source-manifest caller.
+- Update only the explicitly authorized contract registry/receipt after implementation acceptance; do not edit Frozen Core or Atlas files under this plan without the separate approval described above.
+
+## Interfaces
+
+The authorized successor contract should settle exact names before implementation. This plan assumes the following shape:
+
+```python
+@dataclass(frozen=True)
+class EmptyMultiSourceSnapshot:
+    snapshot_revision_id: str
+    source_scope_id: str
+    enumeration_complete: bool
+    enumeration_artifact_id: str
+    enumeration_artifact_digest: str
+    policy_decision_ref: str
+    manifest_digest: str
+
+MultiSourceSnapshot = MultiSourceManifest | EmptyMultiSourceSnapshot
+
+def build_empty_multi_source_snapshot(
+    *, snapshot_revision_id: str, source_scope_id: str,
+    enumeration_artifact_id: str, enumeration_artifact_digest: str,
+    policy_decision_ref: str, enumeration_complete: bool,
+) -> EmptyMultiSourceSnapshot: ...
+
+def plan_multi_source_reconciliation(
+    previous: MultiSourceSnapshot,
+    current: MultiSourceSnapshot,
+    *, generation_id: str,
+    space_id: str,
+) -> MultiSourceReconciliationPlan: ...
+```
+
+The artifact reference must be validated against the accepted producer/provenance contract, not accepted as an arbitrary string or minted by this constructor. The serialized EMPTY body includes a schema discriminator, literal empty entries, every snapshot/provenance field above except `manifest_digest`, and a canonical digest. The generation/space context is run identity and does not enter the source snapshot digest.
+
+### Task 1: Add the explicit EMPTY snapshot value and serializer
+
+**Files:**
+- Modify: `src/vip_fvs/source_adapter.py`
+- Create: `tests/vip_fvs/unit/test_empty_multi_source_snapshot.py`
+
+**Interfaces:**
+- Consumes: the accepted completed-enumeration provenance value from the authorized upstream contract.
+- Produces: `EmptyMultiSourceSnapshot`, `MultiSourceSnapshot`, `build_empty_multi_source_snapshot`, and round-trip save/load support.
+
+- [ ] **Step 1: Write focused failing tests** for canonical round trip, distinct digests for distinct snapshot revisions/provenance, explicit empty discriminator, and rejection of missing/false completion or malformed provenance. Also assert the populated builder still rejects `()` and a populated manifest's existing bytes/digest remain unchanged.
+- [ ] **Step 2: Run the new tests** with `PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_empty_multi_source_snapshot.py`. Confirm failure is behavioral, not collection/environment.
+- [ ] **Step 3: Implement the frozen type and closed serialization** in `source_adapter.py`. Reuse the existing canonical UTF-8 JSON settings and duplicate-key/canonical-file checks. Use a distinct EMPTY schema/domain tag, require literal `entries=[]`, include all snapshot/provenance identity in digest input, and never read/enumerate source paths.
+- [ ] **Step 4: Run the focused tests** and the existing `tests/vip_fvs/unit/test_source_adapter.py`; verify old populated manifest digests remain byte-identical.
+- [ ] **Step 5: Review source ownership and compatibility** against the exact authorized upstream evidence producer. If provenance can only be fabricated by the builder, stop and return the producer contract delta rather than weakening validation.
+
+### Task 2: Plan and apply populated-to-empty reconciliation
+
+**Files:**
+- Create: `src/vip_fvs/multi_source_lifecycle.py`
+- Create: `tests/vip_fvs/integration/test_multi_source_lifecycle.py`
+- Read-only: `src/vip_fvs/multi_source_index.py`, `experiments/persistent_local_index/indexer.py`, `experiments/persistent_local_index/storage.py`
+
+**Interfaces:**
+- Consumes: `MultiSourceSnapshot`; an already selected, existing generation/space context; the accepted C02 index operation; the accepted B02 exact-key removal operation.
+- Produces: immutable plan/result values with previous/current digests, exact caller generation/space, deterministic per-locator operations, and explicit dispositions.
+
+- [ ] **Step 1: Add a RED oracle** creating a populated prior snapshot with two exact locator strings and a provenance-bound EMPTY current snapshot. Assert the pure plan orders both exact locators as REMOVED, carries each prior revision/content/digest/provenance, and preserves both snapshot digests and caller generation/space values.
+- [ ] **Step 2: Run the focused test** `PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py::test_populated_to_empty_plans_every_exact_locator_removal`. Confirm it fails because the union plan/apply surface is absent.
+- [ ] **Step 3: Implement pure deterministic planning** first. EMPTY-to-EMPTY returns no operations. Populated-to-EMPTY returns one REMOVED operation per prior exact locator, ordered by the repository's frozen UTF-8 operation key. Do not infer changes from paths or digest identity and do not touch persistent state while planning.
+- [ ] **Step 4: Add a RED apply test** with a synthetic accepted removal adapter; assert the selected existing generation is identity-checked before the first removal, no index call occurs for EMPTY, every prior association is removed, and no source path is opened, rewritten, normalized, or deleted.
+- [ ] **Step 5: Implement the narrow apply loop** that uses only exact B02 removal. Require pre-existing matching generation/space; refuse absent/mismatched context before any operation and never create a generation for EMPTY.
+- [ ] **Step 6: Verify remove-all state** by checking all old exact location rows absent, last-reference object/sample visibility deactivated, historical rows/vector bytes unchanged, and generation/space unchanged. Add EMPTY-to-EMPTY zero-call/no-mutation assertions.
+- [ ] **Step 7: Run** `PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py tests/vip_fvs/integration/test_multi_source_indexing.py experiments/persistent_local_index/tests/test_source_lifecycle.py`.
+
+### Task 3: Bind empty snapshots to restart journal replay
+
+**Files:**
+- Modify: `src/vip_fvs/multi_source_recovery.py`
+- Create or modify: `tests/vip_fvs/integration/test_multi_source_recovery.py`
+- Read-only: `experiments/persistent_local_index/storage.py`
+
+**Interfaces:**
+- Consumes: closed `MultiSourceSnapshot` union, exact C03 plan, existing generation/space identity.
+- Produces: canonical journal records bound to previous/current snapshot digests and generation/space, with existing stable operation-ID and atomic-write rules retained.
+
+- [ ] **Step 1: Write failing journal tests** for populated-to-empty and empty-to-empty pairs, including resume refusal for changed empty snapshot revision/provenance, generation mismatch, or space mismatch.
+- [ ] **Step 2: Run each new test** and record the expected behavioral failure before changing recovery code.
+- [ ] **Step 3: Extend the existing journal input validation** to accept the EMPTY variant and use its canonical manifest digest. Preserve closed fields, deterministic bytes, operation IDs, temp-write/fsync/replace behavior, and the existing SQLite-authoritative vector-tail check.
+- [ ] **Step 4: Inject a crash after one exact removal commits but before its COMPLETE journal write.** Close all handles, reopen the same generation/space, resume the unchanged pair, and assert pending removal replay reports an idempotent no-op without changing locations, rows, vectors, or lifecycle state.
+- [ ] **Step 5: Run** `PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_storage.py`.
+
+### Task 4: Confirm caller boundary and produce accepted contract evidence
+
+**Files:**
+- Read-only unless explicitly authorized: `src/vip_fvs/real_source_service.py`, `src/vip_fvs/cli.py`
+- Contract registry/receipt: only exact paths named in the successor task authority.
+
+**Interfaces:**
+- Consumes: accepted C03 successor core, accepted C02/B02 dependency heads, and upstream empty-snapshot provenance contract.
+- Produces: no implicit source-discovery caller. If an authorized CLI caller exists, it must pass the EMPTY snapshot and selected generation/space context explicitly.
+
+- [ ] **Step 1: Search all callers** of `build_multi_source_manifest`, `load_multi_source_manifest`, `index_multi_source_manifest`, and `plan_multi_source_reconciliation`. Confirm the existing real-source service remains per-source unless the successor contract adds a specific caller.
+- [ ] **Step 2: Add or update only the explicitly authorized caller test.** Reject caller changes that discover source directories, assume an empty failure is authoritative, derive snapshot identity from generation identity, or create a new index generation for an empty input.
+- [ ] **Step 3: Run focused tests and static checks** named by the successor contract, then `git diff --check`. Record exact commands and outputs in the accepted run receipt.
+- [ ] **Step 4: Verify schema fixtures and docs** agree on the same discriminator, field set, canonical digest body, exact locator ordering, and recovery key before marking the successor candidate ready.
+
+## Completion gates
+
+- The owner has separately authorized an exact C03 successor contract and any upstream producer contract changes.
+- Focused tests prove valid EMPTY construction, populated compatibility, deterministic remove-all planning, fail-closed preconditions, no source mutation, and process-restart idempotency.
+- The empty current digest plus previous digest plus generation/space are stable through journal close/reopen.
+- No code opens/creates a generation solely for an empty input or routes empty state through a per-source indexer.
+- The exact accepted branch/candidate and dependency fingerprints are recorded; no canonical-main merge is implied.
