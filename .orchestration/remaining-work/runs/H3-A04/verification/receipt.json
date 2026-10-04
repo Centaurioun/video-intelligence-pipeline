@@ -1,0 +1,115 @@
+{
+  "schema_version": "h3-a04-exact-candidate-verification.v1",
+  "task": "H3-A04-V1.0.2-EXACT-CANDIDATE-VERIFICATION",
+  "status": "VERIFIED_PASS",
+  "checked_at": "2026-10-04T13:48:50Z",
+  "candidate_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+  "candidate_tree": "ec8b12370f72d1dce351860e612614304987fb50",
+  "actual_parent": "f688cd74a6a2614dcac4d3199ad70c5586618155",
+  "actual_parent_tree": "0852d51ced8c7876a88425c1cbbbb131e21c26b3",
+  "actual_parent_parents": [
+    "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "e37cdf509823add860fa2eb0d64b68a94ee1fba1"
+  ],
+  "candidate_diff_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "erratum_head": "fe02fb1498f59fd89a2d51e0619adb186e3f876c",
+  "historical_wrong_base_sha": "f688cd748722b5aa5ab9122fb74bbbbd8cfdf46b",
+  "historical_wrong_base_is_git_object": false,
+  "wrong_base_effect": "METADATA_ONLY",
+  "product_bytes_unaffected": true,
+  "evidence_branch_head_not_candidate": "191af2aa963686e26b12ebf624493e002e8ab6be",
+  "candidate_is_parent_of_evidence_branch_head": true,
+  "candidate_to_evidence_head_product_diff_empty": true,
+  "authority_head": "53bea4feb3b64ab009b1ccfce5ad8167ff838018",
+  "frozen_core": {
+    "version": "h3-a04-core-v1.0.2",
+    "sha256": "07c1cb4d775e8ba12c9bf348fb657f8557e650421670653241b87c3936e05973",
+    "source": "53bea4feb3b64ab009b1ccfce5ad8167ff838018:.orchestration/remaining-work/prompts/H3-A04/v1.0.2/core.md",
+    "hash_verified": true
+  },
+  "focused_tests": {
+    "count": 5,
+    "result": "5 passed, 129 deselected",
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'n4a_result_legacy_fields_and_additive_handoff_are_exact or successor_interface_manifest_matches_frozen_spec or n4a_boundary_returns_exact_primitive_capability_application_aliases or n4a_measurement_leaf_runs_once_and_same_object_enters_handoff or n4a_boundary_has_no_second_primitive_constructor_or_measurement_path'"
+  },
+  "boundary_suite": {
+    "result": "134 passed",
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py"
+  },
+  "projection_suite": {
+    "result": "148 passed",
+    "duration_seconds": 115.93,
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py"
+  },
+  "compileall": {
+    "result": "PASS",
+    "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src tests"
+  },
+  "git_diff_check": {
+    "result": "PASS",
+    "range": "f688cd74a6a2614dcac4d3199ad70c5586618155..56e6b975840a067c9ee66e15086d24d1a660d78e"
+  },
+  "identity_alias_audit": {
+    "result": "PASS",
+    "aliases": [
+      "result.primitive is handoff.measured_primitive",
+      "result.seal_capability is handoff.capability",
+      "result.transient_application is handoff.source_application"
+    ],
+    "evidence": "Focused runtime tests pass and reviewer inspected the exact object handoff and aliases."
+  },
+  "measurement_path_audit": {
+    "result": "PASS",
+    "n4a_boundary_primitive_construction_count": 1,
+    "fixed_measurement_leaf_call_count": 1,
+    "handoff_construction_count": 1,
+    "compatibility_shim": false,
+    "second_measurement_or_primitive_path": false,
+    "accepted_flow": [
+      "Task-3 anchored capture",
+      "amended Task-4 signer observation",
+      "Task-5 signed-image projection",
+      "single N4ASealHandoff registration"
+    ]
+  },
+  "code_review": {
+    "status": "PASS",
+    "reviewer": "independent Code Reviewer agent, gpt-6-luna medium",
+    "scope": "read-only review of actual parent..candidate; erratum consumed independently",
+    "candidate_reviewed": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+    "findings": [],
+    "erratum_checks": {
+      "actual_parent_confirmed": true,
+      "wrong_historical_base_metadata_only": true,
+      "candidate_product_bytes_unaffected": true,
+      "branch_evidence_head_reviewed_as_product": false
+    }
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "controller_promotion_admissible": true,
+  "controller_state_updated": false,
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A04/verification/receipt.json",
+  "push_status": "PENDING",
+  "next_action": "Controller may consume this VERIFIED_PASS receipt; do not launch A05 from this verification task.",
+  "candidate_core_copy": {
+    "path": ".orchestration/remaining-work/prompts/H3-A04/core.md",
+    "version": "h3-a04-core-v1.0.0",
+    "sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+    "note": "Older root copy; verification bound to the exact v1.0.2 frozen core in the named authority commit."
+  },
+  "repository_pre_push_check": {
+    "workspace_verifier": "FAIL_WITH_UNRELATED_EXISTING_ISSUES",
+    "failures": [
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "high_confidence_secret_scan": "PASS",
+    "scope_note": "Ran on pre-existing canonical-main worktree, which had unrelated staged changes; left that worktree untouched."
+  }
+}
