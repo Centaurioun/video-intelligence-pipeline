@@ -1,0 +1,38 @@
+{
+  "schema_version": "task15-independent-review-binding.v1",
+  "task": "PERSISTENT-INDEXER-LEDGER-TASK15-LANE-D-INDEPENDENT-REVIEW",
+  "review_started_at_utc": "2026-10-04T23:53:09Z",
+  "review_branch": "verification/task15-lane-d-independent-review-20261005",
+  "candidate": {
+    "sha": "e841275ed236604273793321c042ac859cc3aed0",
+    "tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e"
+  },
+  "controller": {
+    "sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+    "tree": "f65191d45fd00d0095f2d0ee2baf9d107267425f",
+    "required_ref": "integration/h3-c02-p008-verified-adoption-20261005",
+    "local_ref_at_review_start": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+    "origin_ref_at_review_start": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+    "tree_at_review_start": "f65191d45fd00d0095f2d0ee2baf9d107267425f"
+  },
+  "protocol": {
+    "sha": "cd774f142b61fd066f037cb944540ec1b5b1aedd",
+    "tree": "8817094337d5a45a3c48db251c05db437a544f26"
+  },
+  "canonical_main_observation_at_start": {
+    "local_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "origin_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "disposition": "EQUAL"
+  },
+  "candidate_changed_paths": [
+    "scripts/remaining_work_contracts.py",
+    "tests/scripts/test_remaining_work_contracts.py"
+  ],
+  "review_artifacts": [
+    "docs/agent-runs/run-20261005-task15-lane-d-review/independent-review.md",
+    "docs/agent-runs/run-20261005-task15-lane-d-review/review-binding.json",
+    "docs/agent-runs/run-20261005-task15-lane-d-review/lane-receipt.json"
+  ],
+  "tests_run": false,
+  "product_or_test_modifications": false
+}

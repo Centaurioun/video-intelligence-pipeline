@@ -1,0 +1,30 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-TASK15-LANE-D-INDEPENDENT-REVIEW",
+  "status": "TASK15_LANE_D_REVIEW_FINDINGS",
+  "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+  "candidate_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+  "controller_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "controller_tree": "f65191d45fd00d0095f2d0ee2baf9d107267425f",
+  "protocol_sha": "cd774f142b61fd066f037cb944540ec1b5b1aedd",
+  "protocol_tree": "8817094337d5a45a3c48db251c05db437a544f26",
+  "findings": [
+    {
+      "id": "F-01",
+      "severity": "HIGH_TASK15_BLOCKING",
+      "summary": "Pinned controller Atlas leaves H3-C02 VERIFY_READY at candidate 33cfc228... while the same controller adoption receipt records C02_VERIFIED_ADOPTED at candidate 44a7d4d9...",
+      "remediation_owner": "Current controller/Atlas reconciliation owner (Task15 aggregation/controller owner)",
+      "disposition": "OPEN; reconcile Atlas under applicable controller authority and rerun current-state verification against a newly bound controller snapshot"
+    }
+  ],
+  "disposition": "Do not accept Task15 current-state coherence until F-01 is resolved.",
+  "problems": ["F-01"],
+  "workspace_verifier": {
+    "command": "scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "result": "FAIL: local branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE"
+  },
+  "staged_secret_scan": "PASS: exact workspace verifier high-confidence pattern set; no matches",
+  "push_branch": "verification/task15-lane-d-independent-review-20261005",
+  "push_status": "PENDING_NON_FORCE_PUSH",
+  "next_action": "Task15 aggregation after controller-state reconciliation and remaining Task15 verification evidence"
+}
