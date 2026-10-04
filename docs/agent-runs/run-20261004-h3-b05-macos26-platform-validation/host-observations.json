@@ -1,0 +1,103 @@
+{
+  "schema": "h3-b05-macos26-platform-validation-host-observations.v1",
+  "task": "H3-B05-T1-MACOS-26-PROVISIONING-PRIMITIVES-VALIDATION",
+  "observed_date": "2026-10-04",
+  "inputs": {
+    "provisioning_plan": "d97ed96078ea5a9ff3f0bb2095be5227594b0b1c",
+    "phase_a": "2d138a1a19bd3ae68d0d7183294d6a3458143e8f",
+    "phase_bc_packet": "bee6a8dae9dfd7080a24696fe80f772b3677e382"
+  },
+  "host": {
+    "product_version": "26.6.2",
+    "build": "25G83",
+    "architecture": "arm64",
+    "darwin_kernel": "25.6.0"
+  },
+  "tools": {
+    "launchctl": "/bin/launchctl",
+    "dscl": "/usr/bin/dscl",
+    "sysadminctl": "/usr/sbin/sysadminctl",
+    "dseditgroup": "/usr/sbin/dseditgroup",
+    "dscacheutil": "/usr/bin/dscacheutil"
+  },
+  "read_only_commands": [
+    {
+      "command": "sw_vers -productVersion",
+      "exit_code": 0,
+      "stdout": "26.6.2"
+    },
+    {
+      "command": "sw_vers -buildVersion",
+      "exit_code": 0,
+      "stdout": "25G83"
+    },
+    {
+      "command": "uname -m",
+      "exit_code": 0,
+      "stdout": "arm64"
+    },
+    {
+      "command": "uname -r",
+      "exit_code": 0,
+      "stdout": "25.6.0"
+    },
+    {
+      "command": "launchctl print system/com.centaurioun.video-intelligence-pipeline.b05.supervisor",
+      "exit_code": 113,
+      "stdout": "",
+      "stderr": "Bad request.\nCould not find service \"com.centaurioun.video-intelligence-pipeline.b05.supervisor\" in domain for system",
+      "interpretation": "Read-only service query; no matching service found. No bootstrap/bootout was run."
+    },
+    {
+      "command": "dscl . -read /Users/vipb05svc UniqueID PrimaryGroupID UserShell NFSHomeDirectory AuthenticationAuthority",
+      "exit_code": 56,
+      "stdout": "",
+      "stderr": "<dscl_cmd> DS Error: -14136 (eDSRecordNotFound)",
+      "interpretation": "No matching user record on the local Directory Services node."
+    },
+    {
+      "command": "dscl . -read /Groups/vipb05svc PrimaryGroupID GroupMembership",
+      "exit_code": 56,
+      "stdout": "",
+      "stderr": "<dscl_cmd> DS Error: -14136 (eDSRecordNotFound)",
+      "interpretation": "No matching group record on the local Directory Services node."
+    },
+    {
+      "command": "id vipb05svc",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "id: vipb05svc: no such user",
+      "interpretation": "Name does not resolve for this lookup."
+    },
+    {
+      "command": "MANPAGER=cat man launchctl; MANPAGER=cat man launchd.plist; MANPAGER=cat man dscl; MANPAGER=cat man dseditgroup; MANPAGER=cat man sysadminctl",
+      "exit_code": 0,
+      "interpretation": "Local manuals were read. The sysadminctl manual lookup had no manual entry; its binary exists."
+    }
+  ],
+  "manual_findings": {
+    "launchctl_system_domain": "system[/service] is the system domain; anyone may query it and root is required to modify it.",
+    "launchctl_lifecycle": "bootstrap | bootout domain-target [service-path ...] | service-target; print accepts a service target. No mutating form executed.",
+    "launchd_plist": [
+      "UserName and GroupName apply to privileged system-domain services; omitted GroupName defaults to the user's primary group when UserName is set.",
+      "InitGroups defaults true, is ignored without UserName, and is ignored for agents; exact false-case process groups remain staging-verified behavior.",
+      "ProgramArguments is a string array; absent Program, its first element is the executable.",
+      "WorkingDirectory causes chdir before launch.",
+      "EnvironmentVariables adds variables before launch; no inherited-environment clear key is documented.",
+      "MachServices advertises the service and the daemon must check in for the advertised name."
+    ],
+    "dscl": "Generic Directory Services record operations are documented, including create and a UserShell example, but no supported complete service-account provisioning workflow was established.",
+    "sysadminctl": "Binary found at /usr/sbin/sysadminctl; no local manual entry was available. No help or account-changing command was run.",
+    "dseditgroup": "Manual documents group read/create/delete/edit/checkmember operations; no group operation was run."
+  },
+  "proposed_identifiers": {
+    "account": "vipb05svc",
+    "group": "vipb05svc",
+    "launchd_label": "com.centaurioun.video-intelligence-pipeline.b05.supervisor",
+    "mach_service": "com.centaurioun.video-intelligence-pipeline.b05.query"
+  },
+  "host_mutations": false,
+  "privileged_operations_executed": false,
+  "provider_requests": false,
+  "model_actions": false
+}
