@@ -1,0 +1,64 @@
+{
+  "schema_version": "h4-readonly-t8-oracle.v1",
+  "run_id": "H3-A05",
+  "lane_id": "H4-A05-T8-BYTES-PRIVACY-ORACLE",
+  "status": "READ_ONLY_TEST_DESIGN_COMPLETE",
+  "base_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+  "head_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+  "scope": "Independent Task-8 byte/path, Git-object reread, privacy/self-reference and refusal oracle design; no product/test edits and no tests run.",
+  "authority": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-A05/core.md",
+    "a04_frozen_core": ".orchestration/remaining-work/prompts/H3-A04/core.md",
+    "successor_spec_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "successor_plan_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "task8_plan": "Task 8: Create additive B with exact tree, bytes, and no self-reference"
+  },
+  "handoff_projection_to_s9_paths": [
+    {"projection_field": "executable_code_region_bytes", "path": "S9/executable-code-region.bin", "source_mapping": "Contents/MacOS/StageBSandboxRunner@[0,codeLimit)"},
+    {"projection_field": "info_plist_bytes", "path": "S9/Info.plist", "source_mapping": "Contents/Info.plist"},
+    {"projection_field": "code_resources_bytes", "path": "S9/CodeResources", "source_mapping": "Contents/_CodeSignature/CodeResources"},
+    {"projection_field": "superblob_index_bytes", "path": "S9/superblob-index.bin", "source_mapping": "Contents/MacOS/StageBSandboxRunner@LC_CODE_SIGNATURE.dataoff[0,52)"},
+    {"projection_field": "code_directory_bytes", "path": "S9/CodeDirectory", "source_mapping": "LC_CODE_SIGNATURE.superblob.type=CodeDirectory"},
+    {"projection_field": "entitlements_blob_bytes", "path": "S9/Entitlements.blob", "source_mapping": "LC_CODE_SIGNATURE.superblob.type=Entitlements"},
+    {"projection_field": "der_entitlements_blob_bytes", "path": "S9/DER-Entitlements.blob", "source_mapping": "LC_CODE_SIGNATURE.superblob.type=DER-Entitlements"},
+    {"projection_field": "canonical_identity_json_bytes", "path": "S9/identity.json", "source_mapping": "generated canonical identity; not source-captured"}
+  ],
+  "path_prefix_note": "S9 is logical; retain the already-frozen concrete generation-scoped prefix unchanged. The eight suffixes above are fixed; no caller-selected path/member list.",
+  "git_object_byte_reread_oracle": {
+    "test": "test_committed_blobs_match_handoff_projection_bytes",
+    "independent_oracle": "After B commit creation, enumerate B's Git tree from the commit object; for each fixed S9 path resolve its blob OID from that tree and read raw blob bytes with Git plumbing (for example git cat-file blob <oid> or git show B:<path>). Compare byte-for-byte with the matching explicit handoff projection field, including identity_json against canonical_identity_json_bytes.",
+    "tree_invariants": ["B has exact S7 parent", "B tree equals S7 tree plus exactly eight fixed S9 paths", "all inherited S7 entries retain their original mode and object identity", "no unlisted additions or deletions"],
+    "do_not_use_as_oracle": ["working-tree/staging bytes alone", "implementation's in-memory staged byte mapping alone", "re-serialization/reconstruction as a substitute for handoff bytes"]
+  },
+  "identity_privacy_and_no_self_reference": {
+    "requirements_and_cms": "Requirements and CMS preimage bytes must not appear in retained projection members or identity.json; only requirements_blob_sha256 and cms_signature_blob_sha256 are allowed.",
+    "identity_schema": "Closed exact spec §8 schema; source descriptors stay fixed bundle-relative values; no filesystem/source/application path, capability/registry/capture/handoff token, personal value, standalone team identifier, extra primitive fields, or provider/parser selector.",
+    "self_reference": "identity.json has no B commit SHA, B tree SHA, committed blob identity, or other post-B-only identity. Assert exact closed schema and that identity bytes are the precomputed handoff.canonical_identity_json_bytes; B identifiers belong only to the returned SealResult / later S10 flow.",
+    "team_identifier_nuance": "Team identifier remains structurally embedded in retained CodeDirectory bytes; do not claim it is absent, and do not add a standalone/textual team identifier field."
+  },
+  "refusal_and_no_partial_b_cases": [
+    "missing/unavailable bytes; no empty/zero fallback",
+    "unreadable, ambiguous, symlinked, non-regular source inputs",
+    "malformed, truncated, overlapping, aliased, out-of-range source/superblob/CodeDirectory structures or digest/slot mismatch",
+    "wrong S7 anchor/parent or any inherited-entry mutation",
+    "handoff member mismatch or committed bytes not identical to explicit projection fields",
+    "forged/copied/reconstructed/stale/dead/cross-context/cross-generation handoff or failed exact one-shot claim",
+    "malformed identity schema, missing/extra/wrong-type/prohibited/self-referential identity fields"
+  ],
+  "atomicity_oracle": "For every refusal assert no B commit and no partial B tree remains. Task 7 contract says a valid exact handoff claim occurs before content validation; malformed content after claim stays consumed and retry refuses, while still creating no B. Ensure validation completes before materializing/committing B; do not interpret orphan loose blobs as a partial B tree/commit unless implementation creates such an object graph.",
+  "focused_test_entrypoints": [
+    "tests/gate0/unit/test_evidence_seal.py::test_b_parent_is_exact_s7",
+    "tests/gate0/unit/test_evidence_seal.py::test_b_adds_exact_eight_fixed_projection_paths",
+    "tests/gate0/unit/test_evidence_seal.py::test_inherited_s7_entries_are_unchanged",
+    "tests/gate0/unit/test_evidence_seal.py::test_committed_blobs_match_handoff_projection_bytes",
+    "tests/gate0/unit/test_evidence_seal.py::test_b_contains_no_commit_tree_or_post_b_self_reference",
+    "tests/gate0/unit/test_evidence_seal.py::test_refused_seal_leaves_no_partial_b",
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py -k 'b_parent or b_adds or inherited_s7 or committed_blobs or self_reference or partial_b'"
+  ],
+  "contract_delta": "None identified. Task 8 remains downstream of Task 7 GREEN; A04 contract establishes S7 anchor and verifier-controlled same-flow source association. No new authority or behavior claim.",
+  "changed_paths": [".orchestration/remaining-work/runs/H3-A05/lanes/H4-A05-T8-BYTES-PRIVACY-ORACLE.json"],
+  "problems": [],
+  "blocker": null,
+  "tests_run": [],
+  "durable_state_path": ".orchestration/remaining-work/runs/H3-A05/lanes/H4-A05-T8-BYTES-PRIVACY-ORACLE.json"
+}
