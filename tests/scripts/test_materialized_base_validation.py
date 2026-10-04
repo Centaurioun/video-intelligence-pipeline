@@ -165,6 +165,22 @@ def test_fresh_deferred_e02_overlay_is_not_a_historical_materialized_base():
     assert module.is_materialized_base_candidate("H3-E02", fresh) is False
 
 
+def test_future_e02_materialization_ref_is_not_a_pinned_legacy_marker():
+    module = load_module()
+    future = {
+        "task_id": "H3-E02",
+        "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+        "candidate_sha": "1" * 40,
+        "candidate_tree": "2" * 40,
+        "dependency_heads": {"H3-E01": "1" * 40},
+        "dependency_materialization_reconciliation_ref": {
+            "path": ".orchestration/remaining-work/runs/H3-E02/future-materialization.json",
+            "sha256": "3" * 64,
+        },
+    }
+    assert module.is_materialized_base_candidate("H3-E02", future) is False
+
+
 def test_exact_historical_e02_materialization_still_authenticates_all_pinned_checks(tmp_path):
     module, _record_path, record, overlay, node = fixture(tmp_path)
     assert module.is_materialized_base_candidate("H3-E02", overlay) is True
