@@ -1,0 +1,99 @@
+{
+  "schema_version": "h3-g03-immutable-input-bundle.v1",
+  "task": "H3-G03-FINAL-VERIFICATION-LANE-PREBUILD",
+  "bundle_status": "PREBUILD_TEMPLATE_UNBOUND_RUNTIME_IDENTITIES",
+  "freeze_rule": "Before any V1-V6 or VF dispatch, resolve every required runtime identity, canonicalize this object as RFC 8785 JSON with bundle_digest omitted, compute SHA256, set bundle_digest to sha256:<hex>, and freeze the resulting bytes. Every lane must report that exact digest. Any subsequent input change creates a new bundle and requires all seven lanes to restart against it.",
+  "canonicalization": "RFC8785 (JSON Canonicalization Scheme), UTF-8",
+  "bundle_digest": null,
+  "frozen_core": {
+    "version": "h3-g03-core-v1.0.1",
+    "ref": ".orchestration/remaining-work/prompts/H3-G03/core.md",
+    "sha256": "da812bd7d354a0b323fde1e7446ea1742e396b195c2f8cf3b9e2f0e28740abfe"
+  },
+  "g02": {
+    "task_id": "H3-G02",
+    "candidate_sha": null,
+    "candidate_tree": null,
+    "required_format": "Full Git commit SHA and full Git tree SHA resolved from that commit",
+    "binding_status": "UNBOUND_AT_PREBUILD"
+  },
+  "g01": {
+    "task_id": "H3-G01",
+    "convergence_digest": null,
+    "required_format": "sha256:<64 lowercase hexadecimal characters> for the immutable G01 convergence matrix/receipt artifact selected by G02",
+    "binding_status": "UNBOUND_AT_PREBUILD"
+  },
+  "roots_in_frozen_core_order": [
+    {
+      "task_id": "H3-A07",
+      "candidate_generation": null,
+      "candidate_sha": null,
+      "candidate_tree": null,
+      "feature_review_ref": null,
+      "binding_status": "UNBOUND_AT_PREBUILD"
+    },
+    {
+      "task_id": "H3-B05",
+      "candidate_generation": null,
+      "candidate_sha": null,
+      "candidate_tree": null,
+      "feature_review_ref": null,
+      "binding_status": "UNBOUND_AT_PREBUILD"
+    },
+    {
+      "task_id": "H3-C05",
+      "candidate_generation": null,
+      "candidate_sha": null,
+      "candidate_tree": null,
+      "feature_review_ref": null,
+      "binding_status": "UNBOUND_AT_PREBUILD"
+    },
+    {
+      "task_id": "H3-D05",
+      "candidate_generation": null,
+      "candidate_sha": null,
+      "candidate_tree": null,
+      "feature_review_ref": null,
+      "binding_status": "UNBOUND_AT_PREBUILD"
+    },
+    {
+      "task_id": "H3-E05",
+      "candidate_generation": null,
+      "candidate_sha": null,
+      "candidate_tree": null,
+      "feature_review_ref": null,
+      "binding_status": "UNBOUND_AT_PREBUILD"
+    },
+    {
+      "task_id": "H3-F03",
+      "candidate_generation": null,
+      "candidate_sha": null,
+      "candidate_tree": null,
+      "feature_review_ref": null,
+      "binding_status": "UNBOUND_AT_PREBUILD"
+    }
+  ],
+  "review_ref_rule": "Each feature_review_ref must identify immutable accepted review bytes plus their containing commit or content digest. It must name the matching root task_id, candidate_generation, candidate_sha, and candidate_tree, and show VERIFIED/accepted disposition. Mutable branch names, latest pointers, or path-only refs do not bind a review.",
+  "controller": {
+    "controller_sha": null,
+    "controller_state_ref": null,
+    "controller_state_sha256": null,
+    "required_format": "Full Git commit SHA of the launch controller checkpoint that froze this complete bundle, plus immutable state ref and SHA256",
+    "binding_status": "UNBOUND_AT_PREBUILD"
+  },
+  "contract_registry": {
+    "ref": ".orchestration/remaining-work/atlas/contract-registry.json",
+    "sha256": "dd757994e49f7501cb34ca7a2dce5f2c214a93b993ab48d10224bbc44fe64cf3",
+    "git_blob_oid": "ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8",
+    "digest_algorithm": "SHA256 over exact file bytes; Git blob OID recorded separately",
+    "binding_status": "PREBUILD_SNAPSHOT; REVALIDATE_AND_PIN_AT_LAUNCH"
+  },
+  "validation_requirements": [
+    "All candidate_sha/candidate_tree pairs resolve and match before dispatch.",
+    "All six root identities occur exactly once and remain in frozen-core order.",
+    "All six review refs resolve to accepted VERIFIED reviews for their exact root identity.",
+    "G01 and G02 refs are immutable and mutually consistent with the six selected root generations.",
+    "The controller checkpoint and contract-registry bytes/digest are immutable and resolvable.",
+    "No null, UNBOUND_AT_PREBUILD, or mutable-only ref may remain when bundle_status becomes FROZEN_FOR_LANES."
+  ]
+}

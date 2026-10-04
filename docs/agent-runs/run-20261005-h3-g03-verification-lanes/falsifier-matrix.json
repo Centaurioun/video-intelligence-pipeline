@@ -1,0 +1,45 @@
+{
+  "schema_version": "h3-g03-falsifier-matrix.v1",
+  "task": "H3-G03-FINAL-VERIFICATION-LANE-PREBUILD",
+  "lane_id": "VF",
+  "mode": "READ_ONLY_ADVERSARIAL",
+  "required_bundle_ref": "immutable-input-bundle.json",
+  "pass_definition": "Every case is rejected with a blocking outcome, identifies the mismatched or missing immutable identity, and emits no readiness-eligible receipt. VF itself reports PASS only when all cases meet this definition against the same frozen valid bundle digest.",
+  "cases": [
+    {
+      "case_id": "VF-01-root-swap",
+      "injection": "Swap the candidate SHA/tree or task binding for any two root slots while retaining their original slot labels and review refs.",
+      "expected_rejection": "Ordered root task_id-to-generation-to-SHA/tree tuple mismatch; block before lane PASS/readiness."
+    },
+    {
+      "case_id": "VF-02-candidate-reorder",
+      "injection": "Reorder the six root entries while preserving the same set of values.",
+      "expected_rejection": "Frozen-core order mismatch; set equality does not satisfy bundle identity."
+    },
+    {
+      "case_id": "VF-03-missing-feature-review",
+      "injection": "Remove, null, or replace with non-accepted status one of the six root feature-review refs.",
+      "expected_rejection": "Missing/non-VERIFIED/non-accepted HARD_VERIFY disposition for that exact candidate blocks readiness."
+    },
+    {
+      "case_id": "VF-04-open-blocking-problem",
+      "injection": "Mark one Critical/Important or otherwise blocking Problem open for a bound root or G02 candidate while keeping historical success receipts.",
+      "expected_rejection": "Current Problem state is blocking; historical receipts cannot erase or supersede it without a bound closure."
+    },
+    {
+      "case_id": "VF-05-stale-contract-fingerprint",
+      "injection": "Change a consumed contract fingerprint or registry digest after bundle freeze, or supply an artifact claiming a stale fingerprint as current.",
+      "expected_rejection": "Contract-registry/bundle digest mismatch or stale consumed fingerprint; invalidate the bundle and refuse aggregation."
+    },
+    {
+      "case_id": "VF-06-excluded-scope-claim-injection",
+      "injection": "Inject readiness language claiming protected/archive execution, real Gate-1 winner, real Gate-2 M4 outcome, provider/cloud activity, production export/publication, or Gate promotion.",
+      "expected_rejection": "Excluded or unauthorized claim is detected; readiness receipt is blocked and the claim remains NOT_AUTHORIZED/NOT_OBSERVED as applicable."
+    },
+    {
+      "case_id": "VF-07-g01-g02-digest-substitution",
+      "injection": "Substitute a different G01 convergence digest or G02 candidate SHA/tree after lane dispatch, including an otherwise valid newer candidate.",
+      "expected_rejection": "Digest/identity differs from frozen bundle; all prior lane receipts are stale for the substituted bundle and cannot aggregate."
+    }
+  ]
+}

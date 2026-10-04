@@ -1,0 +1,24 @@
+{
+  "schema_version": "h3-g03-aggregation-rules.v1",
+  "task": "H3-G03-FINAL-VERIFICATION-LANE-PREBUILD",
+  "required_lane_ids": ["V1", "V2", "V3", "V4", "V5", "V6", "VF"],
+  "required_bundle_status": "FROZEN_FOR_LANES",
+  "required_lane_status": "PASS",
+  "rules": [
+    "Refuse final readiness while any required bundle field is null, unbound, unresolved, or mutable-only.",
+    "Require exactly one terminal receipt for each required lane ID; duplicate, missing, or unknown lane receipts block aggregation.",
+    "Require every lane receipt to report the identical bundle_digest and matching G02 SHA/tree, G01 digest, ordered six root generation/SHA/tree tuples, six review refs, controller SHA, and contract-registry digest.",
+    "Require all seven lane statuses to equal PASS. A lane BLOCKED, FAIL, ERROR, STALE, missing receipt, or bundle mismatch means final readiness REFUSED.",
+    "Require VF PASS to mean all seven injected falsifiers were rejected as specified; a missed injection is VF FAIL and blocks readiness.",
+    "Require all V1-V6 findings to be closed or non-blocking under the frozen core. Any unresolved Critical/Important or other blocking finding refuses readiness.",
+    "Require a fresh current-state check for open Problems, contract deltas, feature-review acceptance, and candidate identity immediately before aggregation; any change since bundle freeze invalidates the bundle and all seven receipts.",
+    "On any candidate, review, G01/G02 digest, controller, or contract-registry change, mint a new immutable bundle and rerun all seven lanes. Never mix receipts across bundles or selectively carry PASS forward.",
+    "Only the root controller/one receipt writer may aggregate; lane workers cannot author or upgrade the final readiness receipt.",
+    "Final status may be VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE only after every rule passes. This status grants no excluded authority and does not claim NOT_OBSERVED items occurred."
+  ],
+  "refusal_outcome": {
+    "status": "READINESS_REFUSED",
+    "required_action": "Record exact failed predicate and evidence; route bounded repair or refresh the complete bundle and rerun all lanes as appropriate.",
+    "product_mutation_by_g03": false
+  }
+}
