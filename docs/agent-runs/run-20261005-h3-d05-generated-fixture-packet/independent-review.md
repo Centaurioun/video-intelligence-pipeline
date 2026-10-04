@@ -1,9 +1,9 @@
 # H3-D05 generated fixture packet: independent review
 
-**Run:** `run-20261005-h3-d05-generated-fixture-packet`  
-**Lane:** `review-h3d05-fixture-packet-01`  
-**Base:** `6f1ccc188e9bae07d7a7d0ee8cec4c15a577eef9`  
-**Reviewed candidate:** `f9bfce235711d06a67c6b3b22986a1c2f303602d`  
+**Run:** `run-20261005-h3-d05-generated-fixture-packet`
+**Lane:** `review-h3d05-fixture-packet-01`
+**Base:** `6f1ccc188e9bae07d7a7d0ee8cec4c15a577eef9`
+**Reviewed candidate:** `f9bfce235711d06a67c6b3b22986a1c2f303602d`
 **Review disposition:** two small findings accepted and addressed in the packet follow-up; no critical findings. The reviewer assessed the candidate SHA above, not the post-correction tree.
 
 ## Strengths
