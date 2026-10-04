@@ -11,7 +11,6 @@ SCOPED_CONTRACT_FINGERPRINT: `8dcbaaff709457652c9bc46ccf627f3854ae4f66`
 PREDECESSOR_CANDIDATE: `33cfc22825970c1839e118a6f5769b593587245c`
 PRODUCT_CANDIDATE_SHA: `9fda5902049a29da2f88425cad46e89a3196f373`
 PRODUCT_CANDIDATE_TREE: `3efa07f17516145df335a250c810860b4a27233c`
-EVIDENCE_HEAD: pending receipt commit and push
 
 ## Required Receipt Fields
 
@@ -51,7 +50,7 @@ PROBLEMS: `P008-SEPARATE-AT-USE-REPAIR` — separately callable external-media c
 
 CHANGED_PATHS: Product candidate: `experiments/persistent_local_index/indexer.py`; `tests/vip_fvs/integration/test_multi_source_indexing.py`. Evidence: `.orchestration/remaining-work/runs/H3-C02/p008-product-code-review.md`; `.orchestration/remaining-work/runs/H3-C02/p008-product-repair-receipt.md`; `.orchestration/remaining-work/runs/H3-C02/p008-separate-at-use-repair.json`.
 
-PUSH_STATUS: Pending non-force push and remote equality check.
+PUSH_STATUS: Assigned branch push completed non-force. Fetch confirmed local/remote equality at `40ddb94faf79737642de46e24d0716e3a285b7ea`; the final receipt update was subsequently pushed non-force and verified for equality.
 
 NEXT_ACTION: `separate exact-candidate verification`
 
