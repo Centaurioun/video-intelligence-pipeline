@@ -114,14 +114,6 @@
       "current_evidence": "Controller prompt index and versioned core bind h3-c05-core-v1.0.3 at d9444931fe54abda8827b1a7b470d70d38ce214a5217fba46af28dc53ef3f511."
     },
     {
-      "id": "STALE-C05-LOCATOR-LENGTH",
-      "class": "STALE_AUDIT_BASE_ONLY",
-      "audit_id": "H3-C05",
-      "statement": "The audit describes locator fingerprint 8dcbaaff709457652c9bc46ccf627f3854ae4f66 as 41 hexadecimal characters.",
-      "current_evidence": "The authoritative fingerprint is exactly 8dcbaaff709457652c9bc46ccf627f3854ae4f66 and has 40 hexadecimal characters.",
-      "limitation": "The length statement was an audit-local counting error; the fingerprint value itself is unchanged."
-    },
-    {
       "id": "STALE-D02-CORE-POINTER-RECONCILIATION",
       "class": "STALE_AUDIT_BASE_ONLY",
       "audit_id": "H3-D02",
@@ -199,8 +191,19 @@
       "current_evidence": "All five audits record read-only/prebuild scope; this task ran no product tests."
     }
   ],
+  "non_base_audit_corrections": [
+    {
+      "id": "CORRECTION-C05-LOCATOR-LENGTH",
+      "audit_id": "H3-C05",
+      "statement": "The historical audit describes the locator fingerprint as 41 hexadecimal characters.",
+      "corrected_value": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "corrected_length_hex": 40,
+      "cause": "AUDIT_LOCAL_COUNTING_ERROR",
+      "current_impact": "NON_BLOCKING"
+    }
+  ],
   "classification_counts": {
-    "STALE_AUDIT_BASE_ONLY": 6,
+    "STALE_AUDIT_BASE_ONLY": 5,
     "REAL_CURRENT_BLOCKER": 5,
     "STILL_NOT_OBSERVED": 4
   },

@@ -38,14 +38,15 @@ The audits remain valid descriptions of what their respective checkouts exposed 
 
 The machine-readable claim-level map, including source artifact paths, audit HEAD/base, current evidence, and class, is in `authority-map.json`.
 
-### `STALE_AUDIT_BASE_ONLY` — 6 findings
+### `STALE_AUDIT_BASE_ONLY` — 5 findings
 
 1. **C03 core and consumed-contract absence.** The C03 audit saw v1.0.0 and reported the supplied v1.0.2 bytes, indexer `8400a3fb52945a539995b041f72f1c1370f64d40`, and locator contract as absent from its checkout. The current controller binds v1.0.2 and the exact indexer/locator fingerprints. This corrects checkout authority; it does not make C03 BUILD accepted.
 2. **C04 core version.** The C04 audit saw v1.0.0 and could not find the supplied v1.0.1 packet. Current authority binds v1.0.1 at the supplied SHA.
 3. **C05 core/packet availability.** The C05 audit's v1.0.3-not-present/v1.0.1-only observation is true only of its old bases; current authority binds v1.0.3 at the supplied SHA.
-4. **C05 locator length.** The audit called the supplied value 41 hexadecimal characters. The exact current value is `8dcbaaff709457652c9bc46ccf627f3854ae4f66`, which has 40. This was an audit-local length-count error; no fingerprint value is changed by this reconciliation.
-5. **D02 core-pointer mismatch.** The audit prepared against v1.0.0 while recording the Atlas pointer to v1.0.1 and proposed later reconciliation. Current authority is v1.0.1 at the supplied SHA; the v1.0.0 request is superseded.
-6. **E03's historical E01 candidate pointer.** The E03 oracle map binds `5a092cd27f7eebfa61c6e2736e537aa0f2899d24`. Future reconciliation is rebound to verified E01 `fe8bb575866522939d93a535ff1dab132bd25c4f` / tree `63688e31fb063509ad23c64551dee519e2997b14`.
+4. **D02 core-pointer mismatch.** The audit prepared against v1.0.0 while recording the Atlas pointer to v1.0.1 and proposed later reconciliation. Current authority is v1.0.1 at the supplied SHA; the v1.0.0 request is superseded.
+5. **E03's historical E01 candidate pointer.** The E03 oracle map binds `5a092cd27f7eebfa61c6e2736e537aa0f2899d24`. Future reconciliation is rebound to verified E01 `fe8bb575866522939d93a535ff1dab132bd25c4f` / tree `63688e31fb063509ad23c64551dee519e2997b14`.
+
+**Separate audit assertion correction (not a stale-base finding):** the C05 audit also called the locator fingerprint 41 hexadecimal characters. Directly counting the exact value `8dcbaaff709457652c9bc46ccf627f3854ae4f66` gives 40. This is a non-blocking counting error in the historical audit text; the fingerprint value itself is unchanged.
 
 ### `REAL_CURRENT_BLOCKER` — 5 findings
 
