@@ -824,6 +824,34 @@ def test_recovery_rechecks_locked_target_before_remote_push_or_checkpoint(tmp_pa
     assert not (controller / ".orchestration/goals/synthetic-goal/publication-checkpoints/H3-A07/00000001.json").exists()
 
 
+def test_recovery_rejects_exact_handoff_with_candidate_tree_mutation(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    candidate = doc["candidate_sha"]
+    handoff_path = "g01-root-generation/H3-A07/00000001/handoff.json"
+    index = tmp_path / "malicious-index"
+    env = dict(os.environ, GIT_INDEX_FILE=str(index))
+    subprocess.run(["git", "-C", str(repo), "read-tree", candidate], env=env, check=True, capture_output=True)
+    altered = subprocess.run(
+        ["git", "-C", str(repo), "hash-object", "-w", "--stdin"],
+        input=b"tampered candidate bytes\n", check=True, capture_output=True,
+    ).stdout.decode().strip()
+    handoff_blob = subprocess.run(
+        ["git", "-C", str(repo), "hash-object", "-w", "--stdin"],
+        input=core().canonical_json_bytes(doc), check=True, capture_output=True,
+    ).stdout.decode().strip()
+    subprocess.run(["git", "-C", str(repo), "update-index", "--add", "--cacheinfo", f"100644,{altered},src/example.py"], env=env, check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "update-index", "--add", "--cacheinfo", f"100644,{handoff_blob},{handoff_path}"], env=env, check=True, capture_output=True)
+    tree = subprocess.run(["git", "-C", str(repo), "write-tree"], env=env, check=True, capture_output=True, text=True).stdout.strip()
+    malicious = subprocess.run(["git", "-C", str(repo), "commit-tree", tree, "-p", candidate, "-m", "malicious publication"], check=True, capture_output=True, text=True).stdout.strip()
+    branch = git(repo, "symbolic-ref", "HEAD")
+    git(repo, "update-ref", branch, malicious, candidate)
+
+    with pytest.raises(core().HandoffPublicationError, match="candidate tree"):
+        publish_genesis(doc, record, checkpoints, repositories, repo, controller)
+    assert git(repo, "rev-parse", "HEAD") == malicious
+    assert not (controller / ".orchestration/goals/synthetic-goal/publication-checkpoints/H3-A07/00000001.json").exists()
+
+
 def test_recovery_rejects_changed_push_endpoint_even_when_fetch_remote_has_handoff(tmp_path: Path):
     doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
     fetch_remote = tmp_path / "assigned-root.git"

@@ -1280,6 +1280,18 @@ def publish_handoff(
                     raise HandoffPublicationError("pending handoff bytes differ from the exact idempotency tuple proposal")
                 if _git(repo, "rev-parse", f"{current_head}^") != handoff["candidate_sha"]:
                     raise HandoffPublicationError("uncheckpointed handoff is not the direct successor of the exact candidate")
+                changes = _git(
+                    repo, "diff-tree", "--no-commit-id", "--no-renames", "--name-status", "-r",
+                    handoff["candidate_sha"], current_head,
+                ).splitlines()
+                if changes != [f"A\t{generation_path}"]:
+                    raise HandoffPublicationError("recovered publication changed the candidate tree beyond adding its handoff")
+                tree_entry = subprocess.run(
+                    ["git", "-C", str(repo), "ls-tree", current_head, "--", generation_path],
+                    check=True, capture_output=True, text=True,
+                ).stdout.splitlines()
+                if len(tree_entry) != 1 or not tree_entry[0].startswith("100644 blob ") or not tree_entry[0].endswith(f"\t{generation_path}"):
+                    raise HandoffPublicationError("recovered handoff must be one regular immutable blob")
                 validate_next_generation(
                     history, recovered, accepted_checkpoint, checkpoint_chain,
                     proposal_bytes=raw, pinned_checkpoint_ref=pinned_checkpoint_ref,
