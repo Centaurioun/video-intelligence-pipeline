@@ -1,0 +1,55 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-V1-TASK13-C03-V101-V3-CORE-PREPARATION",
+  "status": "BLOCKED_BY_ATLAS_METADATA_CONTRACT_MISMATCH",
+  "base_head": "49276fec3cbbec238c3b1dc3ca38ccb32cccb0ae",
+  "target_branch": "implementation/persistent-indexer-ledger-v1-task13-c03-v101-20261004",
+  "old_core": {
+    "old_core_md": {
+      "path": ".orchestration/remaining-work/prompts/H3-C03/core.md",
+      "git_blob": "c1aa574ce717d7b782dde3e192de5aef0b0ef963",
+      "sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02"
+    },
+    "old_core_json": {
+      "path": ".orchestration/remaining-work/prompts/H3-C03/core.json",
+      "git_blob": "30d911c98036ff26d237cce9fbda688f660f2ab9",
+      "sha256": "59924210bcd5ab2c5931d5a8fa11fb4893119e2bbf032376f975215d9a451daf"
+    }
+  },
+  "new_core": {
+    "version": "h3-c03-core-v1.0.1",
+    "markdown_path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+    "markdown_sha256": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+    "old_indexer_fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b",
+    "new_indexer_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40"
+  },
+  "preserved_state": {
+    "H3-C03": "DIRTY_BY_CONTRACT_DELTA",
+    "candidate_generation": null,
+    "other_atlas_nodes": "unchanged",
+    "task12_registry_blob": "fed3cc1068d223999cca34ce2bc161675930ccb5",
+    "task12_ledger_blob": "690077202446e48170b4bd6a92c296bd2e15952a"
+  },
+  "tdd": {
+    "red": "Observed expected assertion that v1.0.1 core is absent after new test was added; v1.0.0 Git blob/hash checks passed.",
+    "green": "8 passed, 56 deselected for -k \"c03 or prompt_metadata\" (existing venv; inert jsonschema import shim used only for collection)."
+  },
+  "verification": {
+    "atlas_metadata_verifier": "FAIL: prompt consumed_contracts mismatch for H3-C03; Atlas V1 fingerprint was required to remain unchanged by task scope.",
+    "full_atlas_test": "60 passed, 4 failed; one failure is the same C03 contract mismatch, three require the absent jsonschema Draft202012Validator.",
+    "remaining_work_contracts": "BLOCKED at collection: existing environments lack jsonschema; dependency install/download prohibited.",
+    "preflight": "45 passed, 12 failed due missing jsonschema import in historical-contract test helper.",
+    "compileall": "PASS",
+    "git_diff_check": "PASS",
+    "changed_paths_secret_scan": "PASS, gitleaks found no leaks in five changed source/artifact files.",
+    "workspace_verifier": "FAIL for task-context reasons: branch is not main; reference-pack check INPUT_NOT_AVAILABLE. Its built-in high-confidence secret scan passed."
+  },
+  "blocker": "Atlas requires frozen prompt metadata consumed_contracts to equal Atlas node consumed_contracts. Task13 requires prompt V3 while allowing Atlas C03 changes only to prompt_core_ref and prompt_core_sha256, leaving consumed_contracts at V1. Resolving requires either expanding allowed Atlas edits to update that fingerprint or authorizing verifier behavior change; both are outside current write authority.",
+  "changed_paths": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.json",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+    ".orchestration/remaining-work/prompts/index.json",
+    "tests/scripts/test_verify_remaining_work_atlas.py"
+  ],
+  "review_status": "PENDING"
+}

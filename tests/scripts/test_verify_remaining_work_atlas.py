@@ -1198,6 +1198,79 @@ def test_prompt_metadata_matches_atlas_contract(tmp_path):
     assert p.returncode == 0, p.stderr + p.stdout
 
 
+def test_c03_v101_preparation_preserves_v100_and_stays_dirty():
+    import copy
+    import hashlib
+    import subprocess
+
+    remaining = ROOT / ".orchestration" / "remaining-work"
+    atlas = json.loads((remaining / "atlas" / "atlas.json").read_text())
+    node = next(item for item in atlas["nodes"] if item["id"] == "H3-C03")
+    old_md = remaining / "prompts" / "H3-C03" / "core.md"
+    old_json = remaining / "prompts" / "H3-C03" / "core.json"
+    new_md = remaining / "prompts" / "H3-C03" / "v1.0.1" / "core.md"
+    new_json = remaining / "prompts" / "H3-C03" / "v1.0.1" / "core.json"
+    old_fingerprint = "b61db24259cf53f76b687ea572c24bee0037295b"
+    new_fingerprint = "8400a3fb52945a539995b041f72f1c1370f64d40"
+
+    # Bind the frozen v1.0.0 bytes to their pre-task Git objects and hashes.
+    assert hashlib.sha256(old_md.read_bytes()).hexdigest() == (
+        "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02"
+    )
+    assert hashlib.sha256(old_json.read_bytes()).hexdigest() == (
+        "59924210bcd5ab2c5931d5a8fa11fb4893119e2bbf032376f975215d9a451daf"
+    )
+    for path, expected_blob in (
+        (old_md, "c1aa574ce717d7b782dde3e192de5aef0b0ef963"),
+        (old_json, "30d911c98036ff26d237cce9fbda688f660f2ab9"),
+    ):
+        actual_blob = subprocess.check_output(
+            ["git", "hash-object", str(path)], text=True
+        ).strip()
+        assert actual_blob == expected_blob
+
+    assert new_md.is_file()
+    assert new_json.is_file()
+    new_md_bytes = new_md.read_bytes()
+    assert new_md_bytes == old_md.read_bytes().replace(
+        b"v1.0.0", b"v1.0.1"
+    ).replace(old_fingerprint.encode(), new_fingerprint.encode())
+    new_sha = hashlib.sha256(new_md_bytes).hexdigest()
+
+    old_metadata = json.loads(old_json.read_text())
+    new_metadata = json.loads(new_json.read_text())
+    expected_metadata = copy.deepcopy(old_metadata)
+    expected_metadata["prompt_core"]["version"] = "h3-c03-core-v1.0.1"
+    expected_metadata["prompt_core"]["sha256"] = new_sha
+    for contract in expected_metadata["prompt_core"]["consumed_contracts"]:
+        if contract["id"] == "persistent_index_indexer":
+            assert contract["fingerprint"] == old_fingerprint
+            contract["fingerprint"] = new_fingerprint
+    assert new_metadata == expected_metadata
+
+    contracts = new_metadata["prompt_core"]["consumed_contracts"]
+    assert next(
+        c["fingerprint"] for c in contracts
+        if c["id"] == "persistent_index_indexer"
+    ) == new_fingerprint
+    assert [c for c in contracts if c["id"] != "persistent_index_indexer"] == [
+        c for c in old_metadata["prompt_core"]["consumed_contracts"]
+        if c["id"] != "persistent_index_indexer"
+    ]
+
+    index = json.loads((remaining / "prompts" / "index.json").read_text())
+    entry = next(item for item in index["entries"] if item["task_id"] == "H3-C03")
+    assert entry["version"] == "h3-c03-core-v1.0.1"
+    assert entry["core_ref"] == str(new_md.relative_to(ROOT))
+    assert entry["metadata_ref"] == str(new_json.relative_to(ROOT))
+    assert entry["sha256"] == new_sha
+    assert entry["atlas_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert node["prompt_core_ref"] == str(new_md.relative_to(ROOT))
+    assert node["prompt_core_sha256"] == new_sha
+    assert node["state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert node["candidate_generation"] is None
+
+
 def test_prompt_metadata_blocks_required_authority_without_owner_reference(tmp_path):
     a = valid_atlas(tmp_path)
     a["nodes"][1]["implementation_authorization_required"] = True
