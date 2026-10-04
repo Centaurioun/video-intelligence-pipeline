@@ -1,0 +1,44 @@
+{
+  "schema_version": "h3-b05-independent-design-review.v1",
+  "run_id": "H3-B05-QUERY-AUTHORITY-SOURCE-DESIGN-V1.1-TRUST-ROOT-REFINEMENT",
+  "lane_id": "H3-B05-V1.1-TRUST-ROOT-INDEPENDENT-REVIEW",
+  "base_sha": "af4cf383fa5db650477abead2fcc4b6abc5c0b7e",
+  "candidate_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/codex-h3-b05-query-policy-scope-reconciliation-20261004/.orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/trust-root-refinement.md",
+  "candidate_sha256": "878fec531a18d8662ac17b7872357259b37b5f9c859bbc46dec1a52f85ad294a",
+  "review_model": "GPT-6 Luna",
+  "review_reasoning": "medium",
+  "disposition": "APPROVE",
+  "blocker_state": "NONE_FOR_DESIGN_REVIEW; OWNER_DECISION_AND_SEPARATE_IMPLEMENTATION_AUTHORITY_REMAIN_REQUIRED",
+  "tests_run": false,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "INFO",
+      "status": "CONFIRMED_ON_REVISED_CANDIDATE",
+      "topic": "T1 and T2 separation / Git-only freshness",
+      "evidence": "Sections 2-3 define T1 as excluding caller control over the trusted invocation/controller-selected snapshot and T2 as allowing replay of an internally consistent older repository/controller snapshot. The text explains that object identity, signatures without a latest selector, and revocation data in replayable history cannot establish currentness under T2. This follows from the stated attacker model.",
+      "recommended_edit": null
+    },
+    {
+      "id": "F2",
+      "severity": "INFO",
+      "status": "CONFIRMED_ON_REVISED_CANDIDATE",
+      "topic": "A1-A5 distinctions",
+      "evidence": "Section 4 treats A1 mediation as invocation control, A2 as independent current snapshot selection and restart persistence, A3 Git ledger as insufficient absent an independent selector, A4 as the additional trust class required for T2, and A5 TTL as bounded defense in depth rather than revocation freshness. These are materially distinct and accurately qualified.",
+      "recommended_edit": null
+    }
+  ],
+  "review_scope": "Read-only independent assessment against the exact base, prior proposal, registered Problem, and frozen v1.0.2 decision record. No files other than this unique review memo were created; no tests were run. Follow-up re-review confirmed the two prior nonblocking clarifications are addressed in revised \u00a77.",
+  "evidence_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/trust-root-refinement.md",
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1/authority-source-design-proposal.md",
+    ".orchestration/remaining-work/runs/H3-B05/problems/H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED.json",
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-policy-scope-provenance-v1/design-decision-record-v1.0.2.md"
+  ],
+  "follow_up_review": {
+    "result": "F3_AND_F4_ADDRESSED",
+    "evidence": "Revised \u00a77 now requires a concrete caller-isolation/authenticated-invocation mechanism and controller-owned current-generation selector that survive restart outside caller-controlled inputs, with fail-closed behavior if unverifiable. It also explicitly preserves applicable v1.0.2 bindings, membership, output boundaries, pre-runtime/runtime checks, and all six replay/substitution dimensions.",
+    "disposition": "APPROVE",
+    "tests_run": false
+  }
+}
