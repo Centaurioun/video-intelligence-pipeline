@@ -1,0 +1,64 @@
+{
+  "TASK": "H3-E02-MATERIALIZED-BASE-ROUTING-BOUNDED-REPAIR",
+  "STATUS": "E02_PREFLIGHT_ROUTING_REPAIR_GREEN",
+  "BASE_HEAD": "2b4f098fc9d6870f83f8ec1f8f92ef2061f6bd41",
+  "PRODUCT_CANDIDATE_SHA": "cfce6ae0d10c50fde285cc63ef2189380041c7ca",
+  "PRODUCT_CANDIDATE_TREE": "b28ab0fd5df5f2a23925a2d248b7748e4cceb2cc",
+  "ROOT_CAUSE": "H3-E02 task_id alone routed every generation into the historical materialized-base exception. Packet preflight then required the currently selected Batch-008 manifest to bind the historical overlay, returning materialized_base_manifest_binding_mismatch for the fresh deferred overlay.",
+  "RED": {
+    "fresh_overlay_reproduction": "is_materialized_base_candidate returned true and packet preflight returned materialized_base_manifest_binding_mismatch before the fix.",
+    "tdd": "Fresh-overlay routing tests failed as expected before implementation. Independent review found all content markers could be stripped together; test_historical_overlay_identity_refuses_when_all_content_markers_are_stripped failed because validation returned None before exact overlay_ref binding was added. The future-reference test also reproduced true on the prior candidate and passes on the final candidate."
+  },
+  "FRESH_E02_ROUTING": {
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
+    "dependency_materialization": "DEFERRED_TO_FUTURE_BUILD_WORKTREE",
+    "historical_candidate": false,
+    "ordinary_packet_preflight": "Reached normal task-state validation and returned task_not_launchable:DIRTY_BY_CONTRACT_DELTA; E02 remains not launchable pending reconciliation."
+  },
+  "LEGACY_E02_ROUTING": {
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-004.json",
+    "historical_candidate": true,
+    "exact_pinned_validator": "PASS (None) for the pinned fixture/topology; validator's historical exact checks remain unchanged.",
+    "old_overlay_base_dependency_semantics": "Preserved and pinned by focused assertions."
+  },
+  "MALFORMED_LEGACY_REFUSAL": "PASS: exact historical overlay_ref with all content markers removed is still classified and returns materialized_base_metadata_missing; partial metadata, wrong path, and wrong digest also refuse.",
+  "NON_E02_MARKER_REFUSAL": "PASS: H3-A03 carrying exact E02 legacy markers is routed to validation and refused with materialized_base_metadata_on_nonmaterialized_task.",
+  "C03_TEST_RECONCILIATION": "Historical v1.0.1 preparation/immutability remains tested separately. Current scoped-contract activation is tested as h3-c03-core-v1.0.2; no current Atlas assertion regresses to v1.0.1.",
+  "FOCUSED_TESTS": {
+    "tests/scripts/test_materialized_base_validation.py": "PASS: 23 passed",
+    "tests/scripts/test_preflight_remaining_work_launch.py": "PASS: 59 passed"
+  },
+  "REGRESSION_TESTS": {
+    "tests/scripts/test_verify_remaining_work_atlas.py": "PASS: 65 passed",
+    "tests/scripts/test_remaining_work_contracts.py": "PASS: 59 passed",
+    "compileall": "PASS: python -m compileall -q scripts tests/scripts",
+    "git_diff_check": "PASS",
+    "high_confidence_secret_scan": "PASS: no tracked-file matches",
+    "workspace_verifier": "Ran; two unrelated/environment-scope failures: local branch is not main (expected execution branch) and reference-pack source/map integrity status is INPUT_NOT_AVAILABLE. Its secret scan passed."
+  },
+  "CODE_REVIEW": {
+    "verdict": "READY",
+    "reviewed_base": "2b4f098fc9d6870f83f8ec1f8f92ef2061f6bd41",
+    "reviewed_head": "cfce6ae0d10c50fde285cc63ef2189380041c7ca",
+    "review_lane": "H3-E02-MATERIALIZED-BASE-ROUTING-INDEPENDENT-REVIEW-003",
+    "findings": "No Critical, Important, or Minor findings. Reviewer confirmed path-bound fail-closed behavior and bounded file scope."
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": {
+    "new": [],
+    "existing": [
+      "H3-E02-BOOTSTRAP-001 remains open; E02 awaits rerun of Milestone B controller reconciliation."
+    ]
+  },
+  "CHANGED_PATHS": [
+    "scripts/remaining_work_materialized_base.py",
+    "scripts/preflight-remaining-work-launch.py",
+    "tests/scripts/test_materialized_base_validation.py",
+    "tests/scripts/test_preflight_remaining_work_launch.py",
+    "tests/scripts/test_verify_remaining_work_atlas.py",
+    ".orchestration/remaining-work/runs/H3-E02/preflight-routing-repair/root-cause.json",
+    ".orchestration/remaining-work/runs/H3-E02/preflight-routing-repair/receipt.json"
+  ],
+  "PUSH_STATUS": "NON_FORCE_PUSH_SUCCEEDED to origin/repair/h3-e02-materialized-base-routing-20261004 at initial checkpoint 107477bc8ce9f5163b3659e0df948466891e285a; the evidence receipt is committed and pushed in a subsequent checkpoint.",
+  "NEXT_ACTION": "rerun E02 Milestone B controller reconciliation"
+}
