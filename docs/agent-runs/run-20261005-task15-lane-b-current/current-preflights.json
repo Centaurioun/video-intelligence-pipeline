@@ -1,0 +1,355 @@
+{
+  "controller_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "controller_tree": "f65191d45fd00d0095f2d0ee2baf9d107267425f",
+  "historical_batch006_manifest": {
+    "commit_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+    "entries_order": [
+      "H3-B04",
+      "H3-A03",
+      "H3-C02",
+      "H3-B05",
+      "H3-E02"
+    ],
+    "generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+    "git_blob": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+    "path": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+    "sha256": "1c2bbbcd9bd90e247431495370eead25ac80234ebe165e9c2d7bf55c61d211df",
+    "tree_sha": "f65191d45fd00d0095f2d0ee2baf9d107267425f"
+  },
+  "overall_packet_preflight_status": "PASS",
+  "results": [
+    {
+      "classification": "EXPECTED_FAIL_CLOSED",
+      "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root /Users/yusuf/.codex/worktrees/task15-lane-b-current/video-intelligence-pipeline --task-id H3-B04 --overlay .orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+      "current_atlas_evidence": {
+        "atlas_git_blob": "29d0e71fb231b791ffe89518de649d7fc4e16b40",
+        "candidate_generation": {
+          "contract_fingerprints": {
+            "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+            "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
+            "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+            "vip_fvs_local_semantic": "851b18616d0b2e338e8221728bcfa5b423462156",
+            "vip_fvs_retrieval_adapter": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+          },
+          "overlay_version": "h3-b04-overlay-v1.0.0",
+          "prompt_core_version": "h3-b04-core-v1.0.0",
+          "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+          "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df"
+        },
+        "current_core_git_blob": "76561fc357365568b7fb168893191a356e32ce09",
+        "current_core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+        "current_core_sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
+        "current_overlay_git_blob": "8737734ddab65503f92100d247030629ac651b39",
+        "current_overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+        "current_overlay_sha256": "94c94148c41ef75c18a3166402b640df1fd25104090a7aab94b6b6115116515a",
+        "state": "VERIFIED"
+      },
+      "exit_code": 2,
+      "literal_refusal_reason": "task_not_launchable:VERIFIED",
+      "refusal_corroborated_by_exact_current_snapshot": true,
+      "returned_result": {
+        "checks": {},
+        "problems": [
+          "task_not_launchable:VERIFIED"
+        ],
+        "recommended_state": "BLOCKED",
+        "status": "FAIL",
+        "task_id": "H3-B04"
+      },
+      "returned_status": "FAIL",
+      "saved_batch006_manifest_entry": {
+        "core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+        "executor_mode": "VERIFY_ONLY",
+        "label": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
+        "lane": "VERIFY",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+        "prompt_ref": "prompts/01-H3-B04.md",
+        "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        "state": "VERIFY_READY",
+        "task_id": "H3-B04",
+        "write_mode": "READ_ONLY"
+      },
+      "saved_manifest_evidence": {
+        "commit_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+        "entry_prompt_git_blob": "2f6c1685a7756d5a023b31947bbab5411374daed",
+        "entry_prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/01-H3-B04.md",
+        "entry_prompt_sha256": "1048eb559ae828a2ac01778f97b2650a4059c6e37e9b9b5e2e41bd123a751014",
+        "generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+        "git_blob": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+        "old_overlay_blob_at_controller_snapshot": "8737734ddab65503f92100d247030629ac651b39",
+        "old_overlay_blob_at_generated_at_head": null,
+        "old_overlay_ref_from_manifest": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+        "old_overlay_sha256_at_controller_snapshot": "94c94148c41ef75c18a3166402b640df1fd25104090a7aab94b6b6115116515a",
+        "old_overlay_sha256_at_generated_at_head": null,
+        "path": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+        "sha256": "1c2bbbcd9bd90e247431495370eead25ac80234ebe165e9c2d7bf55c61d211df",
+        "tree_sha": "f65191d45fd00d0095f2d0ee2baf9d107267425f"
+      },
+      "task_id": "H3-B04"
+    },
+    {
+      "classification": "EXPECTED_FAIL_CLOSED",
+      "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root /Users/yusuf/.codex/worktrees/task15-lane-b-current/video-intelligence-pipeline --task-id H3-A03 --overlay .orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+      "current_atlas_evidence": {
+        "atlas_git_blob": "29d0e71fb231b791ffe89518de649d7fc4e16b40",
+        "candidate_generation": {
+          "contract_fingerprints": {
+            "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+            "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+            "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+            "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+          },
+          "overlay_version": "h3-a03-overlay-authority-reconciliation-001",
+          "prompt_core_version": "h3-a03-core-v1.0.0",
+          "sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+          "tree": "01a17a500283c5f50f3545aba02ff3df49a064f2"
+        },
+        "current_core_git_blob": "e732ab4b697b6a17be8efd34028f5c162de09f91",
+        "current_core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+        "current_core_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
+        "current_overlay_git_blob": "6c196981f82c783acb70fbf4ce80ad9752994586",
+        "current_overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-verify-batch008.json",
+        "current_overlay_sha256": "c2af1d623a6d01d28518c469a5def6a18f4ebe5580be55fc003eaef3f4a8fecb",
+        "state": "VERIFIED"
+      },
+      "exit_code": 2,
+      "literal_refusal_reason": "overlay_ref_mismatch",
+      "refusal_corroborated_by_exact_current_snapshot": true,
+      "returned_result": {
+        "checks": {},
+        "problems": [
+          "overlay_ref_mismatch"
+        ],
+        "recommended_state": "BLOCKED",
+        "status": "FAIL",
+        "task_id": "H3-A03"
+      },
+      "returned_status": "FAIL",
+      "saved_batch006_manifest_entry": {
+        "core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+        "executor_mode": "PARALLEL_PORTFOLIO",
+        "label": "Implement Task-5 byte-exact SignedImageProjection materialization",
+        "lane": "BUILD",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+        "prompt_ref": "prompts/02-H3-A03.md",
+        "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        "state": "READY",
+        "task_id": "H3-A03",
+        "write_mode": "WRITE"
+      },
+      "saved_manifest_evidence": {
+        "commit_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+        "entry_prompt_git_blob": "0fb681b0ae3c12b7f00a2b76c18f8c5cae8a5659",
+        "entry_prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/02-H3-A03.md",
+        "entry_prompt_sha256": "53fccbc9b05147d487303053637036df257b04142c9b7e47d304419e8a55b061",
+        "generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+        "git_blob": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+        "old_overlay_blob_at_controller_snapshot": "814b295e4c28e79212986b07d93aebacbd6d3605",
+        "old_overlay_blob_at_generated_at_head": "285cd4e5e8f49dfd66733bf157de4d33ff61cbc9",
+        "old_overlay_ref_from_manifest": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+        "old_overlay_sha256_at_controller_snapshot": "59a81476a32b5b440dd8f44c376e68ff78af6735f4c43487343c73268c6c25ba",
+        "old_overlay_sha256_at_generated_at_head": "453c5d09d78c2f99f0025447d4110bdbad6414b0ade8524a051b087c90315610",
+        "path": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+        "sha256": "1c2bbbcd9bd90e247431495370eead25ac80234ebe165e9c2d7bf55c61d211df",
+        "tree_sha": "f65191d45fd00d0095f2d0ee2baf9d107267425f"
+      },
+      "task_id": "H3-A03"
+    },
+    {
+      "classification": "EXPECTED_FAIL_CLOSED",
+      "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root /Users/yusuf/.codex/worktrees/task15-lane-b-current/video-intelligence-pipeline --task-id H3-C02 --overlay .orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+      "current_atlas_evidence": {
+        "atlas_git_blob": "29d0e71fb231b791ffe89518de649d7fc4e16b40",
+        "candidate_generation": {
+          "contract_fingerprints": {
+            "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+            "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+            "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+            "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+            "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+          },
+          "overlay_version": "h3-c02-verify-overlay-batch-008-v1.0.0",
+          "prompt_core_version": "h3-c02-core-v1.0.2",
+          "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+          "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5"
+        },
+        "current_core_git_blob": "e126c9d40439f3b94cc40d82f4f89e89d78ce3e7",
+        "current_core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.2/core.md",
+        "current_core_sha256": "13f0a14c07dc2cfc631ac65f55af22bc365f5ab3fcdefa5c5ac02b5c7c3ca247",
+        "current_overlay_git_blob": "8fbeb4301b9245968108975cc27a7fbb27d863e2",
+        "current_overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json",
+        "current_overlay_sha256": "08f939a59e160aa0aa7eb0cb846ff1466764a8cbfa23c868d98dac157b03c7a8",
+        "state": "VERIFIED"
+      },
+      "exit_code": 2,
+      "literal_refusal_reason": "overlay_ref_mismatch",
+      "refusal_corroborated_by_exact_current_snapshot": true,
+      "returned_result": {
+        "checks": {},
+        "problems": [
+          "overlay_ref_mismatch"
+        ],
+        "recommended_state": "BLOCKED",
+        "status": "FAIL",
+        "task_id": "H3-C02"
+      },
+      "returned_status": "FAIL",
+      "saved_batch006_manifest_entry": {
+        "core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+        "executor_mode": "PARALLEL_PORTFOLIO",
+        "label": "Implement multi-source indexing orchestration with duplicate-byte reuse and per-source isolation",
+        "lane": "BUILD",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+        "prompt_ref": "prompts/03-H3-C02.md",
+        "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        "state": "READY",
+        "task_id": "H3-C02",
+        "write_mode": "WRITE"
+      },
+      "saved_manifest_evidence": {
+        "commit_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+        "entry_prompt_git_blob": "707ae28ccbd24b4a1df4e6951fb8307d9136bd07",
+        "entry_prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/03-H3-C02.md",
+        "entry_prompt_sha256": "7d3ec533b02d96c6e2be85564eaa0bcdc878cc16aada63880633b8b2c9406048",
+        "generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+        "git_blob": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+        "old_overlay_blob_at_controller_snapshot": "c1026ba8060c40c7ba7ffe8ae46da9055811d84d",
+        "old_overlay_blob_at_generated_at_head": null,
+        "old_overlay_ref_from_manifest": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+        "old_overlay_sha256_at_controller_snapshot": "87647c85c32cc2bbb808c9a931e7eceec7020ea9f4cd90e6b44be032a91ee768",
+        "old_overlay_sha256_at_generated_at_head": null,
+        "path": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+        "sha256": "1c2bbbcd9bd90e247431495370eead25ac80234ebe165e9c2d7bf55c61d211df",
+        "tree_sha": "f65191d45fd00d0095f2d0ee2baf9d107267425f"
+      },
+      "task_id": "H3-C02"
+    },
+    {
+      "classification": "EXPECTED_FAIL_CLOSED",
+      "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root /Users/yusuf/.codex/worktrees/task15-lane-b-current/video-intelligence-pipeline --task-id H3-B05 --overlay .orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+      "current_atlas_evidence": {
+        "atlas_git_blob": "29d0e71fb231b791ffe89518de649d7fc4e16b40",
+        "candidate_generation": {
+          "contract_fingerprints": {
+            "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+            "vip_fvs_cli": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+            "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+            "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+            "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+          },
+          "overlay_version": "h3-b05-build-overlay-after-b04-v1.0.0-batch-006-authority-reconciled",
+          "prompt_core_version": "h3-b05-core-v1.0.1",
+          "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+          "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd"
+        },
+        "current_core_git_blob": "93c2f2a5059e8f11dc28923732a3556a36a040f6",
+        "current_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+        "current_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+        "current_overlay_git_blob": "59cc225b921985524cc7b886d4facce187eb2684",
+        "current_overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-verify-batch008.json",
+        "current_overlay_sha256": "9f3e131687181eda83dd5dd30e8b6cb147334bdb9e0aea2b592282522fcf8704",
+        "state": "VERIFY_READY"
+      },
+      "exit_code": 2,
+      "literal_refusal_reason": "overlay_ref_mismatch",
+      "refusal_corroborated_by_exact_current_snapshot": true,
+      "returned_result": {
+        "checks": {},
+        "problems": [
+          "overlay_ref_mismatch"
+        ],
+        "recommended_state": "BLOCKED",
+        "status": "FAIL",
+        "task_id": "H3-B05"
+      },
+      "returned_status": "FAIL",
+      "saved_batch006_manifest_entry": {
+        "core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+        "executor_mode": "PARALLEL_PORTFOLIO",
+        "label": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
+        "lane": "BUILD",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+        "prompt_ref": "prompts/04-H3-B05.md",
+        "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        "state": "READY",
+        "task_id": "H3-B05",
+        "write_mode": "WRITE"
+      },
+      "saved_manifest_evidence": {
+        "commit_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+        "entry_prompt_git_blob": "d8e3ce508d682db65b605f9110145d8df1435239",
+        "entry_prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/04-H3-B05.md",
+        "entry_prompt_sha256": "6d6c906a18976bcb78fb8d001fcd500fd6af79d97eb681b12a88ea954305911a",
+        "generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+        "git_blob": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+        "old_overlay_blob_at_controller_snapshot": "5f02da8be81f8cf50d22bd95420247d72e811af6",
+        "old_overlay_blob_at_generated_at_head": null,
+        "old_overlay_ref_from_manifest": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+        "old_overlay_sha256_at_controller_snapshot": "ec86d4bb382fbcad2d9318f1a55d35fe5742a14c302a931d2e6d59368cef2dc2",
+        "old_overlay_sha256_at_generated_at_head": null,
+        "path": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+        "sha256": "1c2bbbcd9bd90e247431495370eead25ac80234ebe165e9c2d7bf55c61d211df",
+        "tree_sha": "f65191d45fd00d0095f2d0ee2baf9d107267425f"
+      },
+      "task_id": "H3-B05"
+    },
+    {
+      "classification": "EXPECTED_FAIL_CLOSED",
+      "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root /Users/yusuf/.codex/worktrees/task15-lane-b-current/video-intelligence-pipeline --task-id H3-E02 --overlay .orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+      "current_atlas_evidence": {
+        "atlas_git_blob": "29d0e71fb231b791ffe89518de649d7fc4e16b40",
+        "candidate_generation": null,
+        "current_core_git_blob": "851eadcc2cf29750d50e9cd610d473d838110bc1",
+        "current_core_ref": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+        "current_core_sha256": "014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585",
+        "current_overlay_git_blob": "03b2dfbded33083a55531a1d92e87b2964a63036",
+        "current_overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-bootstrap-closure-002.json",
+        "current_overlay_sha256": "394c36d1047251956fe2b38f1c0a3f0765853828ecb3e9a7f9ed61a204a40334",
+        "state": "READY"
+      },
+      "exit_code": 2,
+      "literal_refusal_reason": "overlay_ref_mismatch",
+      "refusal_corroborated_by_exact_current_snapshot": true,
+      "returned_result": {
+        "checks": {},
+        "problems": [
+          "overlay_ref_mismatch"
+        ],
+        "recommended_state": "BLOCKED",
+        "status": "FAIL",
+        "task_id": "H3-E02"
+      },
+      "returned_status": "FAIL",
+      "saved_batch006_manifest_entry": {
+        "core_ref": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+        "executor_mode": "PARALLEL_PORTFOLIO",
+        "label": "Generalize explicit human decision, revision binding, and editorial resume semantics",
+        "lane": "BUILD",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+        "prompt_ref": "prompts/05-H3-E02.md",
+        "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        "state": "READY",
+        "task_id": "H3-E02",
+        "write_mode": "WRITE"
+      },
+      "saved_manifest_evidence": {
+        "commit_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+        "entry_prompt_git_blob": "ad9a5e93649daa9a8afc086bf7bf21e4504fb17a",
+        "entry_prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/05-H3-E02.md",
+        "entry_prompt_sha256": "4d5d3687f05b39975e5d6bf0577a156cd462cfd35affdd7d4cad2ea2b98bd8a4",
+        "generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+        "git_blob": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+        "old_overlay_blob_at_controller_snapshot": "78883a9d782953bc2c0757532775a492431e33f8",
+        "old_overlay_blob_at_generated_at_head": null,
+        "old_overlay_ref_from_manifest": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+        "old_overlay_sha256_at_controller_snapshot": "f6ea4a3befef2ac36c7ba2de9c4ec73ebdd79410bbd0c2e411f3b06ae8c6cabd",
+        "old_overlay_sha256_at_generated_at_head": null,
+        "path": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+        "sha256": "1c2bbbcd9bd90e247431495370eead25ac80234ebe165e9c2d7bf55c61d211df",
+        "tree_sha": "f65191d45fd00d0095f2d0ee2baf9d107267425f"
+      },
+      "task_id": "H3-E02"
+    }
+  ],
+  "task": "PERSISTENT-INDEXER-LEDGER-TASK15-LANE-B-CURRENT-CONTROLLER"
+}

@@ -1,0 +1,42 @@
+{
+  "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+  "candidate_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+  "command": "PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py --root /Users/yusuf/.codex/worktrees/task15-lane-b-current/video-intelligence-pipeline --require-prompt-metadata",
+  "controller_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "controller_tree": "f65191d45fd00d0095f2d0ee2baf9d107267425f",
+  "data_root": "/Users/yusuf/.codex/worktrees/task15-lane-b-current/video-intelligence-pipeline",
+  "exit_code": 2,
+  "failure_analysis": {
+    "candidate_helper_blob": "165dcec9e5ccbfcda87e1d79bccc01e713fc78f9",
+    "candidate_helper_path": "scripts/remaining_work_authority.py",
+    "controller_authorization_record_id": "OWNER-AUTHORITY-ADDENDUM-H3-A04-V1.0.2-2026-10-04",
+    "controller_authorization_record_path": "docs/agent-runs/run-20261004-h3-a04-v102-one-path-authority-reconciliation/owner-authority-addendum.json",
+    "reason": "Frozen candidate helper has no H3-A04 v1.0.2 addendum validator and falls through to the older generic supersession-record shape; the exact controller record is v1.0.2, so candidate verifier returns implementation_authorization_record_invalid."
+  },
+  "status": "FAIL",
+  "stderr": "ATLAS-VERIFY error=implementation_authorization_record_invalid for H3-A04\n",
+  "stdout": "",
+  "verifier_code_binding": {
+    "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+    "candidate_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+    "scripts/preflight-remaining-work-launch.py": "bb891af78a2292c08229b7e9cc757beb87feed5d",
+    "scripts/remaining_work_authority.py": "165dcec9e5ccbfcda87e1d79bccc01e713fc78f9",
+    "scripts/remaining_work_contracts.py": "0643ba5362f8c84600f7cfd943bf4ff61e736683",
+    "scripts/remaining_work_materialized_base.py": "59615535b22c3664fab9ac3fe0e75f0e87b2e6b0",
+    "scripts/verify-remaining-work-atlas.py": "a72ad0394a12370268ca273bb804d02f05e056d1",
+    "src/gate0/canonical_json.py": "8a640ff0e34093c12880a59b713d89cab4b24fd7"
+  },
+  "workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match"
+    ],
+    "secret_audit_observations": [
+      "PASS: high-confidence secret scan has no tracked-file matches",
+      "PASS: no tracked credential environment file is present"
+    ],
+    "status": "FAIL"
+  }
+}

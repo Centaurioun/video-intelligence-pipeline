@@ -1,0 +1,84 @@
+{
+  "A03_PREFLIGHT": "EXPECTED_FAIL_CLOSED",
+  "ATLAS_VERIFY": "FAIL",
+  "B04_PREFLIGHT": "EXPECTED_FAIL_CLOSED",
+  "B05_PREFLIGHT": "EXPECTED_FAIL_CLOSED",
+  "C02_PREFLIGHT": "EXPECTED_FAIL_CLOSED",
+  "C03_CORE": ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+  "C03_INDEXER_FINGERPRINT": "8400a3fb52945a539995b041f72f1c1370f64d40",
+  "C03_STATE": "DIRTY_BY_CONTRACT_DELTA",
+  "CANDIDATE_SHA": "e841275ed236604273793321c042ac859cc3aed0",
+  "CONTROLLER_SHA": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "CONTROLLER_TREE": "f65191d45fd00d0095f2d0ee2baf9d107267425f",
+  "E02_PREFLIGHT": "EXPECTED_FAIL_CLOSED",
+  "NEXT_ACTION": "Refresh the frozen verifier candidate to support the exact controller H3-A04 v1.0.2 authorization record, then rerun Task15 lane B against a newly frozen candidate/controller binding.",
+  "PROBLEMS": [
+    "atlas_verifier_failed:ATLAS-VERIFY error=implementation_authorization_record_invalid for H3-A04"
+  ],
+  "PUSH_STATUS": "PENDING",
+  "REGISTRY_TIP": "8400a3fb52945a539995b041f72f1c1370f64d40",
+  "STATUS": "TASK15_LANE_B_CURRENT_FAIL",
+  "TASK": "PERSISTENT-INDEXER-LEDGER-TASK15-LANE-B-CURRENT-CONTROLLER",
+  "VERIFIER_CODE_BINDING": {
+    "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+    "candidate_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+    "scripts/preflight-remaining-work-launch.py": "bb891af78a2292c08229b7e9cc757beb87feed5d",
+    "scripts/remaining_work_authority.py": "165dcec9e5ccbfcda87e1d79bccc01e713fc78f9",
+    "scripts/remaining_work_contracts.py": "0643ba5362f8c84600f7cfd943bf4ff61e736683",
+    "scripts/remaining_work_materialized_base.py": "59615535b22c3664fab9ac3fe0e75f0e87b2e6b0",
+    "scripts/verify-remaining-work-atlas.py": "a72ad0394a12370268ca273bb804d02f05e056d1",
+    "src/gate0/canonical_json.py": "8a640ff0e34093c12880a59b713d89cab4b24fd7"
+  },
+  "atlas_verify": "FAIL",
+  "atlas_verify_exit_code": 2,
+  "c03_core": ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+  "c03_core_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+  "c03_indexer_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+  "c03_state": "DIRTY_BY_CONTRACT_DELTA",
+  "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+  "controller_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "controller_tree": "f65191d45fd00d0095f2d0ee2baf9d107267425f",
+  "next_action": "Refresh the frozen verifier candidate to support the exact controller H3-A04 v1.0.2 authorization record, then rerun Task15 lane B against a newly frozen candidate/controller binding.",
+  "preflights": {
+    "H3-A03": "EXPECTED_FAIL_CLOSED",
+    "H3-B04": "EXPECTED_FAIL_CLOSED",
+    "H3-B05": "EXPECTED_FAIL_CLOSED",
+    "H3-C02": "EXPECTED_FAIL_CLOSED",
+    "H3-E02": "EXPECTED_FAIL_CLOSED"
+  },
+  "problems": [
+    "atlas_verifier_failed:ATLAS-VERIFY error=implementation_authorization_record_invalid for H3-A04"
+  ],
+  "push_status": "NOT_PUSHED",
+  "registry_tip": "8400a3fb52945a539995b041f72f1c1370f64d40",
+  "secret_audit": {
+    "command": "git grep --cached -nE '(AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,})' -- ':!docs/audits/SECRET_SCAN.md'",
+    "result": "no high-confidence tracked credential matches",
+    "status": "PASS"
+  },
+  "status": "TASK15_LANE_B_CURRENT_FAIL",
+  "task": "PERSISTENT-INDEXER-LEDGER-TASK15-LANE-B-CURRENT-CONTROLLER",
+  "verifier_code_binding": {
+    "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+    "candidate_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+    "scripts/preflight-remaining-work-launch.py": "bb891af78a2292c08229b7e9cc757beb87feed5d",
+    "scripts/remaining_work_authority.py": "165dcec9e5ccbfcda87e1d79bccc01e713fc78f9",
+    "scripts/remaining_work_contracts.py": "0643ba5362f8c84600f7cfd943bf4ff61e736683",
+    "scripts/remaining_work_materialized_base.py": "59615535b22c3664fab9ac3fe0e75f0e87b2e6b0",
+    "scripts/verify-remaining-work-atlas.py": "a72ad0394a12370268ca273bb804d02f05e056d1",
+    "src/gate0/canonical_json.py": "8a640ff0e34093c12880a59b713d89cab4b24fd7"
+  },
+  "workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match"
+    ],
+    "secret_audit_observations": [
+      "PASS: high-confidence secret scan has no tracked-file matches",
+      "PASS: no tracked credential environment file is present"
+    ],
+    "status": "FAIL"
+  }
+}
