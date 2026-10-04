@@ -138,7 +138,7 @@ def fully_resolvable_genesis(repo: Path):
     doc["evidence_refs"] = sorted([candidate_ref, supporting_ref], key=lambda ref: (ref["locator"]["object_id"], ref["locator"]["path"], ref["source_identity"], ref["source_revision"], ref["sha256"]))
     handoff_ref, handoff_bytes = put_json(repo, "ledger/H3-A07-00000001.json", doc)
     accepted_head = handoff_ref["source_revision"]
-    checkpoint1 = {"task_id": task, "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "handoff_commit_sha": accepted_head, "root_ledger_head_sha": accepted_head}
+    checkpoint1 = {"task_id": task, "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "handoff_commit_sha": accepted_head, "root_ledger_head_sha": accepted_head, "prior_checkpoint_identity": core.canonical_json_digest(cp0_ref), "handoff_digest": hashlib.sha256(handoff_bytes).hexdigest()}
     cp1_ref, _ = put_json(repo, "evidence/checkpoint-accepted-1.json", checkpoint1)
     record = {"handoff": doc, "bytes": handoff_bytes, "ledger_head_sha": accepted_head, "handoff_ref": handoff_ref}
     checkpoints = [{"checkpoint": empty_checkpoint, "ref": cp0_ref}, {"checkpoint": checkpoint1, "ref": cp1_ref}]
@@ -346,7 +346,7 @@ def test_full_problem_delta_inventory_binds_exact_bytes_scope_and_explicit_empty
     doc["problem_delta_inventory_ref"] = inventory_ref
     handoff_ref, raw = put_json(synthetic_repo, "ledger/H3-A07-00000001-full-inventory.json", doc)
     ledger_head = handoff_ref["source_revision"]
-    checkpoint = {"task_id": task, "generation_id": generation, "candidate_sha": doc["candidate_sha"], "tree_sha": doc["tree_sha"], "handoff_commit_sha": ledger_head, "root_ledger_head_sha": ledger_head}
+    checkpoint = {"task_id": task, "generation_id": generation, "candidate_sha": doc["candidate_sha"], "tree_sha": doc["tree_sha"], "handoff_commit_sha": ledger_head, "root_ledger_head_sha": ledger_head, "prior_checkpoint_identity": core.canonical_json_digest(checkpoints[0]["ref"]), "handoff_digest": hashlib.sha256(raw).hexdigest()}
     checkpoint_ref, _ = put_json(synthetic_repo, "evidence/checkpoint-accepted-full-inventory.json", checkpoint)
     record = {"handoff": doc, "bytes": raw, "ledger_head_sha": ledger_head, "handoff_ref": handoff_ref}
     checkpoints = [checkpoints[0], {"checkpoint": checkpoint, "ref": checkpoint_ref}]
@@ -708,7 +708,7 @@ def fully_resolvable_successor(repo: Path):
     proposal["problem_delta_inventory_ref"] = inventory_ref
     proposal_ref, proposal_bytes = put_json(repo, "ledger/H3-A07-00000002.json", proposal)
     next_head = proposal_ref["source_revision"]
-    checkpoint2 = {"task_id": "H3-A07", "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "handoff_commit_sha": next_head, "root_ledger_head_sha": next_head}
+    checkpoint2 = {"task_id": "H3-A07", "generation_id": generation, "candidate_sha": candidate, "tree_sha": tree, "handoff_commit_sha": next_head, "root_ledger_head_sha": next_head, "prior_checkpoint_identity": core.canonical_json_digest(prior_checkpoint_ref), "handoff_digest": hashlib.sha256(proposal_bytes).hexdigest()}
     checkpoint2_ref, _ = put_json(repo, "evidence/checkpoint-accepted-2.json", checkpoint2)
     record2 = {"handoff": proposal, "bytes": proposal_bytes, "ledger_head_sha": next_head, "handoff_ref": proposal_ref}
     chain = [*checkpoints, {"checkpoint": checkpoint2, "ref": checkpoint2_ref}]
@@ -781,7 +781,7 @@ def test_history_revalidates_every_prior_generation_evidence_binding(synthetic_r
     raw = core.canonical_json_bytes(first)
     handoff_ref, committed_bytes = put_json(synthetic_repo, "ledger/H3-A07-00000001-invalid-review-digest.json", first)
     ledger_head = handoff_ref["source_revision"]
-    checkpoint = {"task_id": "H3-A07", "generation_id": first["generation_id"], "candidate_sha": first["candidate_sha"], "tree_sha": first["tree_sha"], "handoff_commit_sha": ledger_head, "root_ledger_head_sha": ledger_head}
+    checkpoint = {"task_id": "H3-A07", "generation_id": first["generation_id"], "candidate_sha": first["candidate_sha"], "tree_sha": first["tree_sha"], "handoff_commit_sha": ledger_head, "root_ledger_head_sha": ledger_head, "prior_checkpoint_identity": core.canonical_json_digest(checkpoints[0]["ref"]), "handoff_digest": hashlib.sha256(committed_bytes).hexdigest()}
     checkpoint_ref, _ = put_json(synthetic_repo, "evidence/checkpoint-invalid-review-history.json", checkpoint)
     invalid_record = {"handoff": first, "bytes": committed_bytes, "ledger_head_sha": ledger_head, "handoff_ref": handoff_ref}
     chain = [checkpoints[0], {"checkpoint": checkpoint, "ref": checkpoint_ref}]

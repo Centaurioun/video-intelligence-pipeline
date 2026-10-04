@@ -466,17 +466,21 @@ def _record_parts(record: Mapping[str, Any]) -> tuple[Mapping[str, Any], bytes, 
     return handoff, bytes(raw), ledger_head, ref
 
 
-def _validate_checkpoint_document(checkpoint: Mapping[str, Any], task: str, record: Mapping[str, Any] | None) -> None:
+def _validate_checkpoint_document(checkpoint: Mapping[str, Any], task: str, record: Mapping[str, Any] | None, prior_checkpoint_ref: Mapping[str, Any] | None = None) -> None:
     if record is None:
         _validate_empty_checkpoint(checkpoint, task)
         return
-    handoff, _, head, _ = _record_parts(record)
+    handoff, raw, head, _ = _record_parts(record)
     expected = {"task_id": task, "generation_id": handoff["generation_id"], "candidate_sha": handoff["candidate_sha"], "tree_sha": handoff["tree_sha"], "root_ledger_head_sha": head}
     if checkpoint.get("history_state") == "EMPTY":
         raise HandoffValidationError("non-empty history cannot be rolled back to an empty checkpoint")
     _match_embedded(checkpoint, expected, "controller checkpoint")
     if checkpoint.get("handoff_commit_sha") != handoff.get("handoff_commit_sha", head):
         raise HandoffValidationError("controller checkpoint handoff commit does not bind the accepted handoff")
+    if checkpoint.get("handoff_digest") != hashlib.sha256(raw).hexdigest():
+        raise HandoffValidationError("controller checkpoint handoff digest does not bind exact accepted handoff bytes")
+    if prior_checkpoint_ref is not None and checkpoint.get("prior_checkpoint_identity") != canonical_json_digest(prior_checkpoint_ref):
+        raise HandoffValidationError("controller checkpoint prior checkpoint identity does not bind preceding checkpoint")
 
 
 def validate_history(
@@ -613,12 +617,15 @@ def validate_history(
             expected_ref = checkpoint_record.get("ref")
             if handoff["prior_publication_checkpoint_ref"] != expected_ref:
                 raise HandoffValidationError("handoff does not reference the exact preceding accepted checkpoint")
-            _validate_checkpoint_document(checkpoint, task_id, records[expected_ordinal - 2] if expected_ordinal > 1 else None)
+            _validate_checkpoint_document(
+                checkpoint, task_id, records[expected_ordinal - 2] if expected_ordinal > 1 else None,
+                chain[expected_ordinal - 2].get("ref") if expected_ordinal > 1 else None,
+            )
             next_checkpoint_record = chain[expected_ordinal]
             next_checkpoint = next_checkpoint_record.get("checkpoint")
             if not isinstance(next_checkpoint, Mapping):
                 raise HandoffValidationError("resulting controller checkpoint is missing")
-            _validate_checkpoint_document(next_checkpoint, task_id, record)
+            _validate_checkpoint_document(next_checkpoint, task_id, record, expected_ref)
             ref = next_checkpoint_record.get("ref")
             if not isinstance(ref, Mapping):
                 raise HandoffValidationError("checkpoint chain entry lacks immutable evidence ref")
@@ -629,7 +636,7 @@ def validate_history(
         previous_ref = handoff_ref
     if accepted_checkpoint is None:
         raise HandoffValidationError("history has no independently accepted controller checkpoint")
-    _validate_checkpoint_document(accepted_checkpoint, task_id, records[-1])
+    _validate_checkpoint_document(accepted_checkpoint, task_id, records[-1], chain[-2].get("ref") if len(chain) > 1 else None)
     if chain and chain[-1].get("checkpoint") != accepted_checkpoint:
         raise HandoffValidationError("accepted checkpoint is not the complete history tail")
 
@@ -872,7 +879,14 @@ def push_and_verify(repo: str | Path, remote: str, remote_ref: str, *, expected_
     ancestor = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", expected_prior_tip, resulting_tip], capture_output=True)
     if ancestor.returncode:
         raise HandoffPublicationError("resulting handoff commit is not a fast-forward descendant of expected remote tip")
-    pushed = subprocess.run(["git", "-C", str(repo), "push", "--porcelain", remote, f"{resulting_tip}:{remote_ref}"], capture_output=True, text=True)
+    # The explicit lease supplies server-side expected-old CAS. The preceding
+    # ancestry proof restricts the requested update to a fast-forward from the
+    # leased tip; a replacement with an older ancestor cannot silently win.
+    pushed = subprocess.run([
+        "git", "-C", str(repo), "push", "--porcelain",
+        f"--force-with-lease={remote_ref}:{expected_prior_tip}",
+        remote, f"{resulting_tip}:{remote_ref}",
+    ], capture_output=True, text=True)
     if pushed.returncode:
         raise HandoffPublicationError(f"non-force remote push failed; refetch and reconcile without allocating another ordinal: {pushed.stderr.strip()}")
     fetched = subprocess.run(["git", "-C", str(repo), "fetch", "--no-tags", remote, remote_ref], capture_output=True, text=True)
@@ -884,7 +898,7 @@ def push_and_verify(repo: str | Path, remote: str, remote_ref: str, *, expected_
     return resulting_tip
 
 
-def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes: bytes, *, expected_candidate_sha: str) -> dict[str, str]:
+def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes: bytes, *, expected_candidate_sha: str, expected_candidate_branch: str) -> dict[str, str]:
     """Commit one new blob atop the exact candidate without touching its files/index."""
     path = Path(relative_path)
     if path.is_absolute() or ".." in path.parts or not relative_path.startswith("g01-root-generation/"):
@@ -892,6 +906,9 @@ def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes:
     candidate = _git(repo, "rev-parse", "HEAD")
     if candidate != expected_candidate_sha:
         raise HandoffPublicationError("candidate tip changed before handoff publication; controller disposition required")
+    branch = _git(repo, "symbolic-ref", "HEAD")
+    if branch != expected_candidate_branch:
+        raise HandoffPublicationError("candidate branch changed before handoff publication; controller disposition required")
     if not re.fullmatch(r"[0-9a-f]{40,64}", candidate):
         raise HandoffPublicationError("candidate tip is not a full Git object ID")
     existing = subprocess.run(["git", "-C", str(repo), "cat-file", "-e", f"{candidate}:{relative_path}"], capture_output=True)
@@ -907,6 +924,8 @@ def commit_handoff_artifact(repo: str | Path, relative_path: str, handoff_bytes:
         tree = subprocess.run(["git", "-C", str(repo), "write-tree"], env=env, check=True, capture_output=True, text=True).stdout.strip()
         commit = subprocess.run(["git", "-C", str(repo), "commit-tree", tree, "-p", candidate, "-m", f"Publish G01 root handoff {path}"], input="", check=True, capture_output=True, text=True).stdout.strip()
         branch = _git(repo, "symbolic-ref", "HEAD")
+        if branch != expected_candidate_branch:
+            raise HandoffPublicationError("candidate branch changed during handoff commit creation")
         updated = subprocess.run(["git", "-C", str(repo), "update-ref", branch, commit, candidate], capture_output=True, text=True)
         if updated.returncode:
             raise HandoffPublicationError("candidate branch moved during handoff commit creation")
@@ -1142,6 +1161,7 @@ def publish_handoff(
                 published = commit_handoff_artifact(
                     repo, generation_path, proposal_bytes,
                     expected_candidate_sha=handoff["candidate_sha"],
+                    expected_candidate_branch=root_branch,
                 )
             if published["candidate_sha"] != handoff["candidate_sha"] or published["candidate_tree_sha"] != handoff["tree_sha"]:
                 raise HandoffPublicationError("publication commit changed the candidate identity described by the handoff")
