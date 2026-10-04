@@ -11,7 +11,7 @@
   "CONTROLLER_SHA": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
   "CONTROLLER_TREE": "f65191d45fd00d0095f2d0ee2baf9d107267425f",
   "E02_PREFLIGHT": "EXPECTED_FAIL_CLOSED",
-  "NEXT_ACTION": "Refresh the frozen verifier candidate to support the exact controller H3-A04 v1.0.2 authorization record, then rerun Task15 lane B against a newly frozen candidate/controller binding.",
+  "NEXT_ACTION": "Task15 aggregation",
   "PROBLEMS": [
     "atlas_verifier_failed:ATLAS-VERIFY error=implementation_authorization_record_invalid for H3-A04"
   ],
@@ -38,7 +38,7 @@
   "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
   "controller_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
   "controller_tree": "f65191d45fd00d0095f2d0ee2baf9d107267425f",
-  "next_action": "Refresh the frozen verifier candidate to support the exact controller H3-A04 v1.0.2 authorization record, then rerun Task15 lane B against a newly frozen candidate/controller binding.",
+  "next_action": "Task15 aggregation",
   "preflights": {
     "H3-A03": "EXPECTED_FAIL_CLOSED",
     "H3-B04": "EXPECTED_FAIL_CLOSED",
