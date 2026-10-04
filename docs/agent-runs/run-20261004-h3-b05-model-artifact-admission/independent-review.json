@@ -1,0 +1,42 @@
+{
+  "schema": "h3-b05-model-artifact-admission-independent-review.v1",
+  "task": "H3-B05-T1-MODEL-ARTIFACT-ADMISSION-REQUIREMENTS",
+  "reviewer_role": "Code Reviewer",
+  "reviewer_lane": "VERIFY-MODEL-ADMISSION-ARTIFACTS-REPAIR-1",
+  "reviewer_model_requested": "gpt-6-luna",
+  "reasoning_requested": "medium",
+  "effective_model_metadata": "NOT_OBSERVED",
+  "base_head": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "reviewed_candidate_head": "162436e298fe636b47023bc3db0b0b75ed1563b4",
+  "initial_disposition": "NEEDS_REVISION",
+  "initial_findings": [
+    {
+      "severity": "MODERATE",
+      "pointer": "decision.json:/network_used",
+      "finding": "The unscoped false value contradicted the recorded repository Git fetch.",
+      "resolution": "Renamed the field to artifact_network_used=false and retained repository_sync_git_fetch_used=true."
+    },
+    {
+      "severity": "MODERATE",
+      "pointer": "model-admission-manifest-schema.json:/properties/selection_authority",
+      "finding": "The manifest did not structurally reference authority that approves the exact model identity and expected digests.",
+      "resolution": "Added a closed selection_authority object with source reference, source digest, exact expected model/revision/weight/processor/image-preprocessing/space values, and a mandatory exact-equality verification rule. The schema expressly says the digest alone does not authenticate authority and introduces no key/signature/issuer mechanism."
+    }
+  ],
+  "followup_disposition": "PASS_WITH_LIMITS",
+  "followup_findings": [],
+  "review_challenges": {
+    "authority_classification": "PASS: current authority, historical experiment evidence, test fixtures, and inference are distinguished.",
+    "phase_a_path_scope": "PASS: local search scope remains limited to the three Phase-A-authorized roots and preserves the outside-root NOT_OBSERVED limit.",
+    "schema_digest_rules": "PASS: processor/image/space digest definitions align with model_space.py; the new multi-shard aggregate is explicitly identified as a proposed manifest-layer rule.",
+    "artifact_network_accounting": "PASS: artifact network is false; repository synchronization Git fetch is recorded separately.",
+    "selection_authority_binding": "PASS: exact values are bound to a separately verified authority source; the source digest is not presented as proof of authority.",
+    "model_load_download_provider_claims": "PASS: no model load, model download, or provider call is claimed."
+  },
+  "review_limits": [
+    "Read-only review of the candidate documents/schema and repository identity code.",
+    "No candidate model artifact or protected release was available or inspected.",
+    "No runtime admission verifier was implemented or executed; this review does not certify future admission behavior."
+  ],
+  "reviewer_changed_files": false
+}
