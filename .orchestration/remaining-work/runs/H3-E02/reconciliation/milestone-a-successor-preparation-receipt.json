@@ -1,0 +1,103 @@
+{
+  "schema_version": "h3-e02-milestone-a-successor-preparation-receipt.v1",
+  "TASK": "H3-E02-FINAL-E01-TIMEBASE-MILESTONE-A-SUCCESSOR-CORE-PREPARATION",
+  "STATUS": "IN_PROGRESS",
+  "BASE_HEAD": "ae20c15ad8bc6c4a6599483dd8ef82af3b669a26",
+  "FINAL_HEAD": null,
+  "FINAL_TREE": null,
+  "OLD_CORE_VERSION": "h3-e02-core-v1.0.0",
+  "OLD_CORE_MD_BLOB": "51c1f5b42b955842a5e0235c8f5bcf0987969c51",
+  "OLD_CORE_JSON_BLOB": "8eb1dba62ff13047a17d07f66d1d4bf6b10b4fac",
+  "OLD_CORE_MD_SHA256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
+  "OLD_CORE_JSON_SHA256": "3b95bec5daad7888b996f1f1857a1c55a7deba5042d097fec1f78fd08eb455dc",
+  "OLD_CORE_IMMUTABILITY": "Verified against base Git blobs before successor creation; no write to historical paths.",
+  "VERSION_COLLISION_RESULT": "CLEAR_NO_REACHABLE_VERSION_OR_PATH_COLLISION",
+  "NEW_CORE_VERSION": "h3-e02-core-v1.0.1",
+  "NEW_CORE_PATH": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+  "NEW_CORE_JSON_PATH": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
+  "NEW_CORE_SHA256": "ef06e894bacf2b99714156249e11ea9e9d558b3ecf3ccbf295888c0dc382e2bc",
+  "E01_DEPENDENCY": {
+    "node_id": "H3-E01",
+    "kind": "HARD_BUILD_DEPENDENCY",
+    "exact_head": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+  },
+  "GATE3_REFINEMENT_FINGERPRINT": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+  "PRESERVED_CONTRACTS": {
+    "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+    "gate3_functional_candidate": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab",
+    "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+    "vip_fvs_review_bundle": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+    "vip_fvs_human_decision": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+  },
+  "REVIEW_BUNDLE_TRANSITION_REQUIREMENT": {
+    "contract_id": "vip_fvs_review_bundle",
+    "requirement": "E02 produces a new successor generation because review_bundle.py semantics will change.",
+    "future_fingerprint": "UNRESOLVED_UNTIL_SEPARATELY_AUTHORIZED_PRODUCT_CANDIDATE_IS_IMPLEMENTED_AND_FROZEN"
+  },
+  "FUTURE_FINGERPRINT_FABRICATED": false,
+  "TIMEBASE_SEMANTICS": {
+    "byte_measured_producer_evidence": true,
+    "refinement_num_must_equal_1": true,
+    "source_num_must_equal_1_in_E01_bound_context": true,
+    "source_equals_refinement_exactly": true,
+    "denominator_equals_byte_measured_media_timescale": true,
+    "normalization_prohibited": true,
+    "stored_2_over_50_rejected_and_not_rewritten_as_1_over_25": true,
+    "generic_positive_integer_rational_shape_remains_broad": true,
+    "generic_timebase_global_num1_restriction": false,
+    "probe_or_adapter_boolean_alone_sufficient": false
+  },
+  "LEGACY_V1_POLICY": {
+    "immutable_readable": true,
+    "version_dispatched_parse_and_digest_unchanged": true,
+    "republish_or_resave_as_new_current_evidence": false,
+    "canonical_v1_new_decision_plan_after_exact_current_E01_revalidation": true,
+    "noncanonical_v1_display_only_if_current_E01_rejects": true
+  },
+  "E03_IMPACT": {
+    "state": "DIRTY_BY_CONTRACT_DELTA",
+    "modified": false,
+    "required_later_action": "Reconcile old vip_fvs_review_bundle consumer fingerprint to actual verified E02 successor before READY; preserve sealed-v1 compatibility."
+  },
+  "PRODUCT_IMPLEMENTATION_CLAIMED": false,
+  "ATLAS_CHANGED": false,
+  "REGISTRY_CHANGED": false,
+  "PROMPT_INDEX_CHANGED": false,
+  "OVERLAY_CREATED": false,
+  "CONTROLLER_CHANGED": false,
+  "CODE_REVIEW": "PENDING",
+  "PROBLEMS": [
+    "H3-E02-BOOTSTRAP-001 remains OPEN"
+  ],
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+    ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
+    ".orchestration/remaining-work/prompts/H3-E02/v1.0.1-collision-check.json",
+    ".orchestration/remaining-work/runs/H3-E02/reconciliation/milestone-a-successor-preparation-receipt.json"
+  ],
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "Milestone B controller/Atlas reconciliation only after separate authorization",
+  "VALIDATION_ENVIRONMENT": {
+    "python": "bundled Codex Python 3.12",
+    "jsonschema": "4.26.0",
+    "package_manager": "pip 26.2.1",
+    "environment": "/tmp/h3-e02-v101-validation-site",
+    "install_command": "python3 -m pip install --target /tmp/h3-e02-v101-validation-site jsonschema",
+    "resolved_packages": [
+      "jsonschema 4.26.0",
+      "attrs 26.1.0",
+      "jsonschema-specifications 2025.9.1",
+      "referencing 0.37.0",
+      "rpds-py 2026.9.1",
+      "typing-extensions 4.16.0"
+    ],
+    "network_retrieval": false,
+    "source": "all packages reported as locally cached by pip"
+  },
+  "VALIDATION": {
+    "json_parse": "PASS",
+    "draft_2020_12_prompt_core_schema": "PASS pending rerun",
+    "atlas_metadata_verifier": "PASS"
+  }
+}

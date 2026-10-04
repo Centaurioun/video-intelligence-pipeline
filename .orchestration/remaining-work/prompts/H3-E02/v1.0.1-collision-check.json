@@ -1,0 +1,37 @@
+{
+  "schema_version": "h3-e02-successor-core-collision-check.v1",
+  "task_id": "H3-E02",
+  "checked_at": "2026-10-04",
+  "candidate_version": "h3-e02-core-v1.0.1",
+  "candidate_paths": [
+    ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+    ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json"
+  ],
+  "reachable_refs_scope": "All refs fetched at task start and all objects reachable from those refs at base HEAD.",
+  "probes": {
+    "version_text_search": {
+      "method": "git log --all -S h3-e02-core-v1.0.1 -- .orchestration/remaining-work/prompts/H3-E02",
+      "matches": []
+    },
+    "exact_candidate_path_search": {
+      "method": "git rev-list --all --objects filtered for candidate paths",
+      "matches": []
+    },
+    "successor_execution_branch": {
+      "name": "codex/h3-e02-timebase-successor-core-v101-20261004",
+      "existed_before_creation": false
+    }
+  },
+  "result": "CLEAR_NO_REACHABLE_VERSION_OR_PATH_COLLISION",
+  "decision": "Use h3-e02-core-v1.0.1 at the versioned paths. No alternate version required.",
+  "base_head": "ae20c15ad8bc6c4a6599483dd8ef82af3b669a26",
+  "historical_core": {
+    "version": "h3-e02-core-v1.0.0",
+    "markdown_path": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+    "markdown_blob": "51c1f5b42b955842a5e0235c8f5bcf0987969c51",
+    "markdown_sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
+    "json_path": ".orchestration/remaining-work/prompts/H3-E02/core.json",
+    "json_blob": "8eb1dba62ff13047a17d07f66d1d4bf6b10b4fac",
+    "json_sha256": "3b95bec5daad7888b996f1f1857a1c55a7deba5042d097fec1f78fd08eb455dc"
+  }
+}
