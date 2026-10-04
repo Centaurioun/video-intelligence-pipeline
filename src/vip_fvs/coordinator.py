@@ -90,7 +90,9 @@ def query_local_index(query: str, index_root: str | Path, *, runtime: Any,
     result = engine.query(Path(index_root), spec, [query], runtime.text_embedder, top_k=top_k)
     if not isinstance(result, Mapping):
         raise ValueError("SEMANTIC_INDEX_QUERY_RESULT_MAPPING_REQUIRED")
-    hits = result.get(query, ())
+    hits = result.get(query)
+    if not isinstance(hits, tuple):
+        raise ValueError("SEMANTIC_INDEX_QUERY_RESULT_INVALID")
     return {
         "generation_id": str(spec.generation_id),
         "semantic_space_id": str(spec.space_id),

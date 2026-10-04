@@ -1,0 +1,30 @@
+{
+  "schema_version": "h3-b05-feature-review.v1",
+  "run_id": "H3-B05-BATCH008",
+  "lane_id": "feature-review-01",
+  "base_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "candidate_sha": "1e3a11c48c606104f370891f4ba3f78dd66cc545",
+  "disposition": "NEEDS_WORK",
+  "severity": "P1",
+  "findings": [
+    {
+      "id": "H3-B05-BATCH008-REVIEW-001",
+      "severity": "P1",
+      "file": "src/vip_fvs/coordinator.py",
+      "line": 93,
+      "title": "Malformed mapping results still become successful empty hits",
+      "evidence": "The candidate rejected non-Mapping results but defaulted a missing query key to an empty tuple; a key mapped to None failed through incidental TypeError. The B04 contract defines a dictionary keyed by requested text, with tuple-of-hit values.",
+      "disposition": "ACCEPTED_AND_FIXED",
+      "repair": "Require the requested query key to map to a tuple before constructing a successful response; reject missing keys and non-tuple values with SEMANTIC_INDEX_QUERY_RESULT_INVALID.",
+      "regression": "Parameterized RED/GREEN cases cover {}, {'needle': None}, and {'needle': []}.",
+      "receiving_review_check": "Confirmed against src/vip_fvs/semantic_index.py SemanticIndexEngine.query protocol and tests/vip_fvs/unit/test_semantic_index.py; feedback is technically sound."
+    }
+  ],
+  "review_evidence": {
+    "reviewed_candidate_sha": "1e3a11c48c606104f370891f4ba3f78dd66cc545",
+    "reviewer_model": "gpt-6-luna",
+    "reviewer_reasoning": "medium",
+    "reviewer_write_mode": "unique review memo only",
+    "reviewer_test_execution": "NOT_RUN"
+  }
+}

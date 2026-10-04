@@ -139,6 +139,22 @@ def test_query_local_rejects_non_mapping_engine_result(tmp_path: Path) -> None:
     assert [call[0] for call in engine.calls] == ["build", "query"]
 
 
+@pytest.mark.parametrize("malformed_result", [{}, {"needle": None}, {"needle": []}])
+def test_query_local_rejects_malformed_mapping_engine_result(
+    tmp_path: Path, malformed_result: dict,
+) -> None:
+    class MalformedMappingEngine(FakeEngine):
+        def query(self, index_root, spec, texts, text_embedder, *, top_k):
+            self.calls.append(("query", Path(index_root), spec, tuple(texts), top_k))
+            return malformed_result
+
+    engine = MalformedMappingEngine()
+    with pytest.raises(ValueError, match="SEMANTIC_INDEX_QUERY_RESULT_INVALID"):
+        coordinator.query_local_index("needle", tmp_path / "index", runtime=fake_runtime(),
+                                      engine=engine, top_k=1)
+    assert [call[0] for call in engine.calls] == ["build", "query"]
+
+
 def test_cli_index_local_and_query_local_use_explicit_fake_mode_and_compact_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:

@@ -1,0 +1,13 @@
+{
+  "schema_version": "h3-b05-review-disposition.v1",
+  "task": "H3-B05-BATCH008-VERIFICATION-FINDINGS-BOUNDED-REPAIR",
+  "reviewed_candidate": "1e3a11c48c606104f370891f4ba3f78dd66cc545",
+  "reviewer_disposition": "NEEDS_WORK",
+  "accepted_finding_ids": ["H3-B05-BATCH008-REVIEW-001"],
+  "verification_basis": [
+    "src/vip_fvs/semantic_index.py declares dict[str, tuple[SearchHit, ...]] for engine.query.",
+    "The root added mapping-shape regression cases and observed all three fail before the repair.",
+    "The root changed query_local_index to reject missing query keys and non-tuple values explicitly."
+  ],
+  "resolution": "REPAIRED; final exact-candidate regression verification pending"
+}
