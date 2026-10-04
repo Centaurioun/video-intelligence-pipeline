@@ -36,6 +36,7 @@ Reconcile exact dependency heads at launch. A material consumed-contract/interfa
 - vip_fvs_editorial_plan: `5471eebcbf817d5f0bf0bde28355356154ea74f1`
 - gate3_functional_candidate: `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`
 - gate3_reconciliation: `a2e524da259598a8252185df41ea94e023947f80`
+- gate3_refinement: `78d6c3b26ee877e11cfadc94a4ba0643a4ad8044`
 - vip_fvs_review_bundle: `7224d355e885f7bcedaf82b095e9b3c51f44657d`
 - vip_fvs_human_decision: `91a442e74b8109aaa195a422c7b7e1d46039f5c7`
 
