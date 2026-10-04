@@ -34,6 +34,6 @@
       "details": "scripts/verify-workspace.sh ran. High-confidence secret scan passed. The broader verifier exited 1 for its main-branch-only check, reference-pack source/map integrity, absent prototype .env.local, and pre-existing source-authorization classification of src/gate1/canonical_json.py plus contracts/{__init__,types,validator}.py. These files/state are outside this repair write domain and were not changed."
     }
   ],
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": "NON_FORCE_PUSH_CONFIRMED for the product candidate; final evidence checkpoint is being pushed to the same authorized branch, followed by a fresh equality check.",
   "NEXT_ACTION": "exact-candidate verification"
 }
