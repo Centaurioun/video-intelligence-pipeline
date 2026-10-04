@@ -1,0 +1,43 @@
+{
+  "schema": "h3-b05-protected-host-phase-a-independent-review.v1",
+  "task": "H3-B05-T1-PROTECTED-HOST-PHASE-A-READONLY-PREFLIGHT",
+  "lane_id": "VERIFY-PHASE-A-INDEPENDENT-REVIEW",
+  "reviewer_role": "Code Reviewer",
+  "reviewer_model_requested": "gpt-6-luna",
+  "reasoning_requested": "medium",
+  "effective_model_metadata": "NOT_OBSERVED",
+  "reviewed_plan_head": "d97ed96078ea5a9ff3f0bb2095be5227594b0b1c",
+  "approved_design_head": "4b1c418a5378cd27597a057abafdfa1188e74963",
+  "initial_candidate_head": "307c6ffa898e45034dc9088bf4907dbf5302f068",
+  "initial_disposition": "NEEDS_REVISION",
+  "initial_findings": [
+    {
+      "severity": "MAJOR",
+      "finding": "Filename-pattern search for *siglip* alone did not establish artifact suitability or absence; blocker scope exceeded evidence.",
+      "resolution": "Expanded the bounded, read-only inventory to enumerate existing HF/LM Studio model roots and inspect only six small HF config metadata records plus bounded LM Studio GGUF filenames. The blocker is explicitly scoped to permitted roots; outside-root suitability remains NOT_OBSERVED. No weights were read or loaded."
+    },
+    {
+      "severity": "MODERATE",
+      "finding": "Admin group membership does not by itself prove current ability to obtain admin/root elevation.",
+      "resolution": "Reported observed membership only and changed elevation capability to NOT_OBSERVED; no elevation test was run."
+    }
+  ],
+  "re_reviewed_candidate_head": "32fc29365d77d4b526f21f301f7818c8c6fe91bb",
+  "final_disposition": "PASS",
+  "review_challenges": {
+    "macos_assumptions": "PASS_WITH_LIMITS: local OS manuals and SDK availability annotations cited; public raw XPC audit-token accessor remains NOT_OBSERVED.",
+    "account_admin_inference": "PASS: UID/GID/group facts are sourced; actual elevation remains NOT_OBSERVED.",
+    "launchd_xpc_capability": "PASS_WITH_LIMITS: documented/header API availability is not represented as deployment/runtime validation.",
+    "collisions": "PASS_WITH_LIMITS: exact-name clearance is not claimed for unspecified identifiers; unrelated Apple protectedcloudstorage match disclosed.",
+    "filesystem_scope": "PASS: metadata-only facts are bounded; effective ACL and ancestor-wide conclusions are not inferred.",
+    "model_artifact": "PASS_WITH_LIMITS: bounded cache inventory supports the root-scoped blocker; host-wide absence is not claimed.",
+    "host_mutation": "PASS: listed host commands are read-only inventory operations; repository Git metadata/evidence writes are distinguished from host provisioning mutation."
+  },
+  "remaining_findings": [],
+  "review_limits": [
+    "Read-only review of committed evidence and plan/design; reviewer did not execute host commands or tests.",
+    "Reviewer did not validate raw host transcripts, so PASS accepts evidence framing and bounded conclusions rather than independently confirming machine observations.",
+    "No file mutation by reviewer."
+  ],
+  "review_method": "Independent Code Reviewer agent review of the exact candidate, one bounded evidence revision cycle, then exact-head follow-up review."
+}
