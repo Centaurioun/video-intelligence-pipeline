@@ -1,0 +1,44 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-E01-REPAIRED-CANDIDATE-001",
+  "task_id": "H3-E01",
+  "status": "OPEN",
+  "classification": "MEASURED_TIMEBASE_FAIL_OPEN",
+  "source_batch": "H3-E01 exact repaired candidate verification 2026-10-04",
+  "candidate_generation": {
+    "sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+    "tree": "82028e54a1d681e90764f636262934f14846a021",
+    "source_path": "src/gate3/refinement.py",
+    "source_blob": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6"
+  },
+  "evidence": {
+    "review_finding": "Independent feature review identified that measured time_base validation is conditional on request.expected_timebase being present.",
+    "code_locations": [
+      {
+        "path": "src/gate3/refinement.py",
+        "lines": "211-221",
+        "detail": "Measured time_base Mapping/positive exact-int checks run only inside expected_timebase is not None."
+      },
+      {
+        "path": "src/gate3/refinement.py",
+        "lines": "406-410",
+        "detail": "A non-Mapping record.time_base skips validation entirely; when it is a Mapping, num exactness and denominator are checked, but positivity and required presence are not unconditional."
+      }
+    ],
+    "reproduction": {
+      "input": "Synthetic MP4 at media_timescale 25 with sample_deltas (13,12,13,12); exact persisted artifact source binding; otherwise valid request with expected_timebase=null.",
+      "baseline": "is_binding_eligible(record) == True",
+      "mutation": "Set record.time_base=null and recompute record.evidence_digest using gate3.authority.evidence_digest(RECORD_KIND_REFINEMENT, record).",
+      "observed": "is_binding_eligible(mutated_record) == True; expected False without exception.",
+      "source_mutation": "None; synthetic source SHA-256 remained 85c2eeb3b7603974eaa9c76ce6523f549478f35a10a3c314669a39a1f77a0726 before and after."
+    },
+    "test_gap": "The candidate tests malformed measured time_base with expected_timebase=(1,25), which is rejected by the conditional check; they do not cover expected_timebase=null, even though null is valid/optional in the request payload."
+  },
+  "reason": "Exact measured time_base is load-bearing source-native authority and malformed or null values must fail closed regardless of whether the requester supplied an optional expected timebase. The exact candidate currently accepts a re-sealed record with time_base=null.",
+  "affected_scope": [
+    "gate3_refinement",
+    "H3-E01"
+  ],
+  "next_action": "Authorized H3-E01 repair task: require a valid measured time_base unconditionally along every binding path and add a regression case with expected_timebase=null plus malformed/null measured time_base. Do not modify H3-E02/H3-E03.",
+  "product_candidate_imported": false
+}

@@ -1,0 +1,127 @@
+{
+  "schema_version": "remaining-work-verification-receipt.v1",
+  "TASK": "H3-E01-EXACT-REPAIRED-CANDIDATE-VERIFICATION-20261004",
+  "STATUS": "NEEDS_REPAIR",
+  "CONTROLLER_SNAPSHOT_SHA": "a3fab5abc3ecdda40c2238626d6141e6518d6775",
+  "CANDIDATE_SHA": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+  "CANDIDATE_TREE": "82028e54a1d681e90764f636262934f14846a021",
+  "CANDIDATE_BLOB": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6",
+  "CANDIDATE_BRANCH": "repair/h3-e01-exact-verification-findings-20261004",
+  "PACKET_PREFLIGHT": {
+    "status": "PASS",
+    "command": "python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-E01 --overlay .orchestration/remaining-work/prompts/H3-E01/overlay-verify-repaired-001.json",
+    "controller_head": "a3fab5abc3ecdda40c2238626d6141e6518d6775",
+    "current_main_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "overlay_sha256": "be41212f5090a0d20f8717a02a51d73a6e3bf778703048df4219a7e19c6b3e89",
+    "open_problem_ids_before_verification": [],
+    "result": "PASS; contract fingerprints and candidate generation match; no current problem blocks verification"
+  },
+  "WORKSPACE_PREFLIGHT": {
+    "status": "PASS",
+    "command": "python3 scripts/preflight-remaining-work-launch.py workspace --task-id H3-E01 --overlay .orchestration/remaining-work/prompts/H3-E01/overlay-verify-repaired-001.json --worktree /Users/yusuf/.codex/worktrees/h3-e01-repaired-candidate-verification",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-e01-repaired-candidate-verification",
+    "head": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+    "tree": "82028e54a1d681e90764f636262934f14846a021",
+    "detached_exact_candidate": true,
+    "clean_at_preflight": true
+  },
+  "FOCUSED_TESTS": {
+    "four_candidate_repair_cases": {
+      "status": "PASS",
+      "count": 4,
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q 'tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_binding_predicate_rejects_request_locator_different_from_persisted_artifact_source' 'tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_binding_predicate_rejects_invalid_measured_time_base_without_raising'",
+      "result": "4 passed in 0.20s",
+      "limitation": "These four cases do not cover a null measured time_base when request.expected_timebase is null."
+    }
+  },
+  "REGRESSION_TESTS": {
+    "requested_131_test_suite": {
+      "status": "PASS",
+      "count": 131,
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "result": "131 passed in 0.30s",
+      "scope_source": ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json"
+    },
+    "temporal_authority_subset": {
+      "status": "PASS",
+      "count": 114,
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "result": "114 passed in 0.26s",
+      "scope_source": ".orchestration/remaining-work/prompts/H3-E01/core.json focused-test scope plus repair-verification.json Python path"
+    },
+    "initial_collection_attempt": {
+      "status": "ENVIRONMENT_COMMAND_ERROR; corrected and rerun successfully",
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "result": "2 collection errors: ModuleNotFoundError: No module named 'persistent_local_index'; experiments/ was absent from PYTHONPATH"
+    }
+  },
+  "CODE_REVIEW": {
+    "status": "NEEDS_REPAIR",
+    "exact_candidate_diff": "Only src/gate3/refinement.py and tests/vip_fvs/unit/test_real_source_temporal_authority.py changed; no unrelated change found.",
+    "independent_feature_review": {
+      "reviewer": "gpt-6-luna / medium",
+      "finding": "Malformed or null measured time_base can pass binding eligibility when request.expected_timebase is omitted/null.",
+      "locations": [
+        "src/gate3/refinement.py:211-221",
+        "src/gate3/refinement.py:406-410"
+      ]
+    },
+    "root_reproduction": {
+      "fixture": "Synthetic MP4, media_timescale=25, sample_deltas=(13,12,13,12), persisted measurement artifact, valid request with expected_timebase=null.",
+      "baseline_binding_eligible": true,
+      "after_record_time_base_set_to_null_and_evidence_digest_recomputed": true,
+      "source_sha256_before_and_after": "85c2eeb3b7603974eaa9c76ce6523f549478f35a10a3c314669a39a1f77a0726 (identical)",
+      "result": "FAIL_CLOSED_REQUIREMENT_NOT_MET"
+    },
+    "independent_lane_summary": {
+      "locator_source_binding": "PASS for requested mismatch cases; distinct path with identical bytes is refused; strict-resolved symlink aliases to the same target remain equivalent.",
+      "rational_timebase": "PASS for explicit expected-timebase comparison; valid equivalent fractions pass and malformed supplied values fail.",
+      "temporal_authority_vfr": "PASS; semantic/provider timestamps remain non-binding, source PTS is used, and no seconds-times-nominal-FPS inference was found.",
+      "regression_contract_delta": "PASS narrow candidate scope; no E02/E03 implementation; existing H3-E01-CD-REPAIRED-001 transition retained."
+    }
+  },
+  "CONTRACT_DELTAS": [
+    {
+      "id": "H3-E01-CD-REPAIRED-001",
+      "status": "CLOSED_BY_CONTROLLER_RECONCILIATION",
+      "consumed": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "produced": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6",
+      "new_deltas_found": false
+    }
+  ],
+  "PROBLEMS": [
+    "H3-E01-REPAIRED-CANDIDATE-001"
+  ],
+  "CONTROLLER_PROMOTION_ADMISSIBLE": false,
+  "DURABLE_HANDOFF": {
+    "verification_receipt": ".orchestration/remaining-work/runs/H3-E01/verification/repaired-candidate-verification-001.json",
+    "problem_record": ".orchestration/remaining-work/runs/H3-E01/problems/H3-E01-REPAIRED-CANDIDATE-001.json",
+    "candidate_source_imported": false,
+    "descendant_states_preserved": {
+      "H3-E02": "STALE_IN_FLIGHT",
+      "H3-E03": "DIRTY_BY_CONTRACT_DELTA"
+    }
+  },
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH",
+  "NEXT_ACTION": "Run a separate authorized H3-E01 repair task for H3-E01-REPAIRED-CANDIDATE-001, then repeat exact-candidate verification. Do not launch or implement H3-E02 or H3-E03.",
+  "WORKSPACE_VERIFIER": {
+    "status": "NOT_PASS",
+    "attempts": [
+      {
+        "worktree": "/private/tmp/h3-e01-verification-receipt-20261004",
+        "result": "Two verifier checks failed: it requires the canonical main branch, and local reference-pack source/map inputs were unavailable in this controller-based verification worktree."
+      },
+      {
+        "worktree": "/private/tmp/workspace-verifier-canonical-20261003",
+        "head": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+        "preexisting_state": "Tracked staged modifications/deletions were present before invocation and were preserved.",
+        "result": "Reference-pack source/map integrity failed and prototypes/google-video-analyzer/.env.local was absent; verifier was not a clean passing run."
+      }
+    ],
+    "scope": "Repository-wide verifier; these failures do not alter the exact-candidate test or review evidence."
+  },
+  "SECRET_AUDIT": {
+    "status": "PASS",
+    "evidence": "scripts/verify-workspace.sh reported no tracked credential environment file and no high-confidence secret-pattern matches in the staged tracked index."
+  }
+}
