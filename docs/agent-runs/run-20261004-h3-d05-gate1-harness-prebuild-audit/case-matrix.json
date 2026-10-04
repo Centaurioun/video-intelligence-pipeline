@@ -146,8 +146,8 @@
   "no_side_effect_sentinels": [
     {
       "id": "S01_PROVIDER_NETWORK",
-      "guards": ["provider client constructors", "socket connect/create_connection", "HTTP send/request", "urllib opener"],
-      "assertion": "Every guard raises ForbiddenSideEffect if called; all attempted-call counters equal zero; no credentials are read."
+      "guards": ["provider client constructors", "socket connect/create_connection", "HTTP send/request", "urllib opener", "credential-pattern environment key reads via os.environ/os.getenv", "keyring/cloud credential-provider lookup", "known .env/cloud credential-file reads"],
+      "assertion": "Every guard raises ForbiddenSideEffect if called; provider/network/credential attempted-call counters equal zero; no credential values enter artifacts or logs."
     },
     {
       "id": "S02_MODEL_DOWNLOAD",

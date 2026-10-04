@@ -64,7 +64,7 @@ Use deterministic test instrumentation with a fail-fast sentinel and invocation 
 
 | Boundary | Sentinel / observable assertion |
 |---|---|
-| Provider / network | Inject only deterministic fake capability runners. Patch provider-client construction and common transport entrypoints (`socket.connect/create_connection`, HTTP client send/request methods, urllib opener) to raise `ForbiddenSideEffect`; assert zero attempted calls and no credentials read. |
+| Provider / network / credentials | Inject only deterministic fake capability runners. Patch provider-client construction and common transport entrypoints (`socket.connect/create_connection`, HTTP client send/request methods, urllib opener) to raise `ForbiddenSideEffect`. Add a credential-read guard for credential-looking environment keys (`*_API_KEY`, `*_TOKEN`, `*_SECRET`, `*_CREDENTIAL*`, `*_AUTH*`), `os.getenv`/environment mapping access, keyring/cloud credential-provider lookup, and known credential-file paths (`.env*`, cloud CLI credential files); assert zero attempts and no credential values enter artifacts/logs. |
 | Model download | Patch model/hub/checkpoint download and cache-population entrypoints to raise; assert zero calls and unchanged model-cache inventory. No model packages/weights are loaded. |
 | Protected media | Fixtures are generated in-memory or under an isolated temporary fixture root with explicit allowlist. File-open audit rejects protected/archive roots; assert zero protected-media opens. |
 | ffmpeg | Intercept subprocess creation and executable dispatch; reject `ffmpeg`/`ffprobe` argv and assert zero process launches. The test must not run the actual executable. |
