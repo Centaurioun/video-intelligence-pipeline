@@ -41,7 +41,7 @@
     },
     "H3-C05": {
       "state": "PLANNED",
-      "reason": "no candidate exists; hard dependency H3-C04 is planned and hard dependency H3-B05 remains unresolved/blocked",
+      "reason": "no candidate exists; hard dependency H3-C04 is PLANNED; H3-B05 is VERIFY_READY but not VERIFIED, and C05 remains PLANNED under the required hard-dependency boundary",
       "candidate_generation": null,
       "predecessor_core": "h3-c05-core-v1.0.2"
     }
