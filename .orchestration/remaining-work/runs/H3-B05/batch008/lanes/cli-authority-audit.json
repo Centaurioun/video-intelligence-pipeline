@@ -1,0 +1,27 @@
+{
+  "schema_version": "h3-b05-lane-handoff.v1",
+  "task": "H3-B05-BATCH008-VERIFICATION-FINDINGS-BOUNDED-REPAIR",
+  "lane_id": "cli-authority-audit-01",
+  "status": "TERMINAL_READ_ONLY",
+  "base_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "head_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "branch": "repair/h3-b05-batch008-cli-authority-audit-20261004",
+  "changed_paths": [],
+  "findings": [
+    "index-local loads PilotAuthorization and invokes require_pilot_authorization before _real_runtime, but the legacy helper omits revoked, expiry, and local_only checks; prepare authorization separately rejects revoked records.",
+    "query-local validates a source-path-free envelope before _real_runtime and checks semantic-space identity after runtime construction.",
+    "The generic authorization helper checks exact source digest/path, roots, model revision, and weights; the narrow revoked check belongs on index-local to preserve existing command semantics.",
+    "Relevant regressions are product_index_query, CLI acceptance, coordinator, semantic-index, pilot-authorization, V4 pre-runtime authorization, V5 semantic identity, and real CLI isolation tests."
+  ],
+  "test_entrypoints": [
+    "tests/vip_fvs/integration/test_product_index_query.py",
+    "tests/vip_fvs/integration/test_cli_acceptance.py",
+    "tests/vip_fvs/unit/test_coordinator.py",
+    "tests/vip_fvs/unit/test_semantic_index.py",
+    "tests/vip_fvs/unit/test_pilot_authorization.py",
+    "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+    "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+    "tests/vip_fvs/adversarial/test_real_cli_isolation.py"
+  ],
+  "durable_state_path": ".orchestration/remaining-work/runs/H3-B05/batch008/lanes/cli-authority-audit.json"
+}

@@ -126,6 +126,19 @@ def test_real_mode_without_checked_runtime_fails_closed(tmp_path: Path) -> None:
     assert engine.calls == []
 
 
+def test_query_local_rejects_non_mapping_engine_result(tmp_path: Path) -> None:
+    class MalformedResultEngine(FakeEngine):
+        def query(self, index_root, spec, texts, text_embedder, *, top_k):
+            self.calls.append(("query", Path(index_root), spec, tuple(texts), top_k))
+            return [self.hit]
+
+    engine = MalformedResultEngine()
+    with pytest.raises(ValueError, match="SEMANTIC_INDEX_QUERY_RESULT_MAPPING_REQUIRED"):
+        coordinator.query_local_index("needle", tmp_path / "index", runtime=fake_runtime(),
+                                      engine=engine, top_k=1)
+    assert [call[0] for call in engine.calls] == ["build", "query"]
+
+
 def test_cli_index_local_and_query_local_use_explicit_fake_mode_and_compact_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
@@ -203,6 +216,116 @@ def test_cli_real_mode_requires_authorization_before_opening_runtime(
     assert calls == []
 
 
+def test_index_local_rejects_revoked_extended_authorization_before_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys,
+) -> None:
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"authorized source fixture")
+    index_root = tmp_path / "index"
+    model_root = tmp_path / "model"
+    runtime = fake_runtime()
+    from persistent_local_index.model_space import semantic_space_id
+
+    model_identity = runtime.semantic_space.model_identity
+    model_revision = runtime.semantic_space.frozen_revision
+    weights_sha256 = runtime.semantic_space.weights_sha256
+    record = {
+        "source_path": str(source.resolve()),
+        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "purpose": "local indexing",
+        "model_root": str(model_root.resolve()),
+        "model_revision": model_revision,
+        "weights_sha256": weights_sha256,
+        "runtime_root": str(model_root.resolve()),
+        "index_root": str(index_root.resolve()),
+        "output_root": str(index_root.resolve()),
+        "allowed_stages": ["decode", "embed", "index"],
+        "authorization_id": "auth-revoked-index",
+        "source_revision_id": "source-revision-1",
+        "model_identity": model_identity,
+        "query_digest": "b" * 64,
+        "semantic_space_id": semantic_space_id(runtime.semantic_space),
+        "index_digest": "d" * 64,
+        "local_only": True,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+        "revoked": True,
+        "selected_stream_index": None,
+        "policy_digest": "e" * 64,
+        "scope_digest": "f" * 64,
+    }
+    record["record_digest"] = hashlib.sha256(
+        json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    authorization_path = tmp_path / "pilot-authorization.json"
+    authorization_path.write_text(json.dumps(record), encoding="utf-8")
+
+    calls: list[str] = []
+
+    def unexpected_runtime(args):
+        calls.append("runtime")
+        return runtime
+
+    monkeypatch.setattr(cli, "_real_runtime", unexpected_runtime)
+    monkeypatch.setattr(coordinator, "index_local_source", lambda *args, **kwargs: calls.append("index") or {})
+    assert cli.main([
+        "index-local", "--source", str(source), "--index-root", str(index_root),
+        "--model-root", str(model_root), "--model-identity", model_identity,
+        "--model-revision", model_revision, "--weights-sha256", weights_sha256,
+        "--pilot-authorization", str(authorization_path),
+    ]) == 1
+    result = _json_line(capsys)
+    assert "PILOT_AUTHORIZATION_REVOKED" in result["error"]
+    assert calls == []
+
+
+def test_query_local_rejects_caller_generated_policy_scope_provenance_before_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys,
+) -> None:
+    query = "needle"
+    index_root = tmp_path / "index"
+    model_root = tmp_path / "model"
+    runtime = fake_runtime()
+    from persistent_local_index.model_space import semantic_space_id
+
+    record = {
+        "authorization_id": "caller-generated-query-authorization",
+        "local_only": True,
+        "revoked": False,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+        "index_root": str(index_root),
+        "model_root": str(model_root),
+        "model_identity": "model-v1",
+        "model_revision": "r1",
+        "weights_sha256": "a" * 64,
+        "query_digest": hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
+        "semantic_space_id": semantic_space_id(runtime.semantic_space),
+        "index_digest": hashlib.sha256(
+            json.dumps(str(index_root.resolve()), separators=(",", ":")).encode()
+        ).hexdigest(),
+        "policy_digest": "1" * 64,
+        "scope_digest": "2" * 64,
+        "allowed_stages": ["embed", "retrieve"],
+    }
+    record["record_digest"] = hashlib.sha256(
+        json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    authorization_path = tmp_path / "query-authorization.json"
+    authorization_path.write_text(json.dumps(record), encoding="utf-8")
+    calls: list[str] = []
+    monkeypatch.setattr(cli, "_real_runtime", lambda args: calls.append("runtime") or runtime)
+    monkeypatch.setattr(coordinator, "query_local_index", lambda *args, **kwargs: calls.append("query") or {})
+
+    assert cli.main([
+        "query-local", "--query", query, "--index-root", str(index_root),
+        "--model-root", str(model_root), "--model-identity", "model-v1",
+        "--model-revision", "r1", "--weights-sha256", "a" * 64,
+        "--pilot-authorization", str(authorization_path),
+    ]) == 1
+    result = _json_line(capsys)
+    assert "QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE" in result["error"]
+    assert calls == []
+
+
 def test_cli_assigns_a_stable_invocation_ref_when_omitted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -221,7 +344,7 @@ def test_cli_assigns_a_stable_invocation_ref_when_omitted(
     assert observed == ["vip-fvs:index-local"]
 
 
-def test_query_authorization_is_exact_scoped_and_source_path_free(tmp_path: Path) -> None:
+def test_query_authorization_without_provenance_is_rejected(tmp_path: Path) -> None:
     query = "needle"
     index_root = tmp_path / "index"
     model_root = tmp_path / "model"
@@ -257,10 +380,8 @@ def test_query_authorization_is_exact_scoped_and_source_path_free(tmp_path: Path
         model_identity="model-v1", model_revision="r1", weights_sha256="a" * 64,
     )
 
-    authorization = cli._load_query_authorization(args)
-
-    assert authorization["authorization_id"] == "auth-query-1"
-    assert "source_path" not in authorization
+    with pytest.raises(ValueError, match="QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE"):
+        cli._load_query_authorization(args)
 
 
 def test_cli_preserves_existing_commands() -> None:

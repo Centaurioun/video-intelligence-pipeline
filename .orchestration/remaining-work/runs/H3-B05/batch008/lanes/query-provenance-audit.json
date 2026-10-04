@@ -1,0 +1,19 @@
+{
+  "schema_version": "h3-b05-lane-handoff.v1",
+  "task": "H3-B05-BATCH008-VERIFICATION-FINDINGS-BOUNDED-REPAIR",
+  "lane_id": "query-provenance-audit-01",
+  "status": "TERMINAL_READ_ONLY",
+  "base_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "head_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "branch": "repair/h3-b05-batch008-provenance-audit-20261004",
+  "changed_paths": [],
+  "finding": "No owner-authorized immutable provenance seam exists for query-local within the authorized write domain.",
+  "evidence": [
+    "src/vip_fvs/cli.py:_load_query_authorization hashes the supplied record itself, matches operation inputs, and checks digest syntax; it does not bind policy_digest or scope_digest to owner-authored canonical preimages or an immutable decision.",
+    "tests/vip_fvs/integration/test_product_index_query.py creates arbitrary policy_digest/scope_digest values and recomputes record_digest; the loader accepts that envelope at the base candidate.",
+    "src/vip_fvs/pilot_authorization.py also uses an unkeyed record hash; require_prepare_authorization binds a different source/prepare scope and does not establish query policy/scope preimages.",
+    "docs/agent-runs/run-20260921-real-source-fvs-acceptance/authorization-digest-preimages.md documents prepare preimages only."
+  ],
+  "disposition": "FAIL_CLOSED; preserve NEEDS_CONTRACT_RECONCILIATION for an owner-authorized provenance source before enabling real query-local",
+  "durable_state_path": ".orchestration/remaining-work/runs/H3-B05/batch008/lanes/query-provenance-audit.json"
+}

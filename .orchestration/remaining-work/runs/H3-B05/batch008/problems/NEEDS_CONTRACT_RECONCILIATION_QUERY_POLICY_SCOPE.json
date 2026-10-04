@@ -1,0 +1,21 @@
+{
+  "schema_version": "h3-b05-problem.v1",
+  "problem_id": "H3-B05-BATCH008-QUERY-POLICY-SCOPE-PROVENANCE",
+  "status": "NEEDS_CONTRACT_RECONCILIATION",
+  "severity": "BLOCKER_FOR_REAL_QUERY_LOCAL",
+  "base_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "summary": "B05 query-local authorization has no authorized immutable source proving owner approval of policy_digest and scope_digest.",
+  "root_cause": "The caller supplies a JSON envelope and can recompute its unkeyed record_digest after changing policy_digest or scope_digest. No permitted owner-authored preimage registry, immutable decision reference, or authenticated issuer is bound by the existing query path. The existing PilotAuthorization hash is also self-computable, and require_prepare_authorization binds a different operation scope.",
+  "safe_current_behavior": "Real query-local fails closed with QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE before runtime construction and engine query.",
+  "required_resolution": "An owner-authorized contract decision must identify an existing trusted immutable provenance artifact/seam and its query-local binding, or authorize a versioned contract and write-domain change defining one. Do not enable real query-local by trusting syntax checks or a caller-recomputed record hash.",
+  "forbidden_actions": [
+    "Inventing a signature, secret, trust key, or provenance registry inside B05",
+    "Modifying pilot_authorization.py or other contracts under this repair task"
+  ],
+  "evidence_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/pilot_authorization.py",
+    "tests/vip_fvs/integration/test_product_index_query.py",
+    "docs/agent-runs/run-20260921-real-source-fvs-acceptance/authorization-digest-preimages.md"
+  ]
+}

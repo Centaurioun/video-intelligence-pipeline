@@ -175,6 +175,8 @@ def _local_command_runtime(args: Any) -> Any:
     if args.command == "index-local":
         from .pilot_authorization import load_pilot_authorization, require_pilot_authorization
         authorization = load_pilot_authorization(Path(args.pilot_authorization))
+        if authorization.revoked:
+            raise ValueError("PILOT_AUTHORIZATION_REVOKED")
         model_contract = SimpleNamespace(
             model_root=Path(args.model_root).resolve(),
             model_revision=args.model_revision,
@@ -263,7 +265,7 @@ def _load_query_authorization(args: Any) -> dict[str, Any]:
         value = raw.get(field)
         if not isinstance(value, str) or len(value) != 64 or any(char not in "0123456789abcdef" for char in value):
             raise ValueError(f"QUERY_AUTHORIZATION_{field.upper()}_INVALID")
-    return raw
+    raise ValueError("QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE")
 
 
 def _index_local(args: Any) -> dict[str, Any]:
