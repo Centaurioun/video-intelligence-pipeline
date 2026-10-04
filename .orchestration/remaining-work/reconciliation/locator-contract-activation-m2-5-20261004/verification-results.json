@@ -1,0 +1,33 @@
+{
+  "schema_version": "locator-contract-activation-verification.v1",
+  "base_source_head": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
+  "pytest_environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+  "dependency_constraint": "Use existing environments only; no dependency install/download",
+  "pytest_results": {
+    "tests/scripts/test_verify_remaining_work_atlas.py": {
+      "status": "BLOCKED_AT_COLLECTION",
+      "result": "ModuleNotFoundError: No module named 'jsonschema'"
+    },
+    "tests/scripts/test_remaining_work_contracts.py": {
+      "status": "BLOCKED_AT_COLLECTION",
+      "result": "ModuleNotFoundError: No module named 'jsonschema'"
+    },
+    "tests/scripts/test_preflight_remaining_work_launch.py": {
+      "status": "PARTIAL",
+      "passed": 46,
+      "failed": 12,
+      "failure_cause": "tests import test_remaining_work_contracts, which cannot import jsonschema"
+    }
+  },
+  "direct_checks": {
+    "atlas_verifier": "PASS: ATLAS-VERIFY status=PASS with --require-prompt-metadata",
+    "deterministic_cross_artifact_equality_audit": "PASS; see equality-audit.json and equality_audit.py",
+    "packet_preflight_c02_existing_overlay": "EXPECTED_REFUSAL: task_not_launchable:DIRTY_BY_CONTRACT_DELTA",
+    "packet_preflight_state_probes": "EXPECTED_REFUSALS: C02/C03 dirty, C04/C05 planned; see packet-preflight-probe.json",
+    "compileall_equality_audit": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "limitations": [
+    "No compatible existing environment with jsonschema was found; dependency installation is explicitly disallowed by this task."
+  ]
+}

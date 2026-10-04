@@ -1,0 +1,38 @@
+{
+  "H3-C02": {
+    "task_id": "H3-C02",
+    "status": "FAIL",
+    "recommended_state": "BLOCKED",
+    "checks": {},
+    "problems": [
+      "task_not_launchable:DIRTY_BY_CONTRACT_DELTA"
+    ]
+  },
+  "H3-C03": {
+    "task_id": "H3-C03",
+    "status": "FAIL",
+    "recommended_state": "BLOCKED",
+    "checks": {},
+    "problems": [
+      "task_not_launchable:DIRTY_BY_CONTRACT_DELTA"
+    ]
+  },
+  "H3-C04": {
+    "task_id": "H3-C04",
+    "status": "FAIL",
+    "recommended_state": "BLOCKED",
+    "checks": {},
+    "problems": [
+      "task_not_launchable:PLANNED"
+    ]
+  },
+  "H3-C05": {
+    "task_id": "H3-C05",
+    "status": "FAIL",
+    "recommended_state": "BLOCKED",
+    "checks": {},
+    "problems": [
+      "task_not_launchable:PLANNED"
+    ]
+  }
+}

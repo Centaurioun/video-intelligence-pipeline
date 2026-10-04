@@ -61,7 +61,8 @@
     "gate2_cli_candidate": "ce1004bca5a5912dc08abc29f2ea4609fda58d87",
     "gate2_discrimination_candidate": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3",
     "gate2_disposition_schema_candidate": "c2052f28b8bd6e9e12eae0903269cc095d264e9e",
-    "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+    "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+    "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
   },
   "resource_leases": {
     "LIGHTWEIGHT_CPU_TEST": 16,
@@ -1447,19 +1448,8 @@
       "title": "Implement multi-source indexing orchestration with duplicate-byte reuse and per-source isolation",
       "parent_id": "H2-C1",
       "weight": 4,
-      "state": "VERIFY_READY",
-      "candidate_generation": {
-        "sha": "33cfc22825970c1839e118a6f5769b593587245c",
-        "tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed",
-        "prompt_core_version": "h3-c02-core-v1.0.1",
-        "overlay_version": "h3-c02-build-overlay-after-b04-v1.0.0-batch-006-authority-reconciled",
-        "contract_fingerprints": {
-          "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
-          "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
-          "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
-          "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
-        }
-      },
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "candidate_generation": null,
       "dependencies": [
         {
           "node_id": "H3-C01",
@@ -1494,6 +1484,10 @@
         {
           "id": "vip_fvs_semantic_index",
           "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        },
+        {
+          "id": "locator_source_observation_semantics_v1",
+          "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
         }
       ],
       "produced_contracts": [],
@@ -1507,8 +1501,8 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
-      "prompt_core_sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.2/core.md",
+      "prompt_core_sha256": "13f0a14c07dc2cfc631ac65f55af22bc365f5ab3fcdefa5c5ac02b5c7c3ca247",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json",
       "verification_ref": null,
       "problem_ids": [],
@@ -1546,6 +1540,10 @@
         {
           "id": "persistent_index_storage",
           "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        },
+        {
+          "id": "locator_source_observation_semantics_v1",
+          "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
         }
       ],
       "produced_contracts": [],
@@ -1560,8 +1558,8 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
-      "prompt_core_sha256": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+      "prompt_core_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
       "overlay_ref": null,
       "verification_ref": null,
       "problem_ids": [],
@@ -1595,6 +1593,10 @@
         {
           "id": "resource_policy_v5",
           "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        },
+        {
+          "id": "locator_source_observation_semantics_v1",
+          "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
         }
       ],
       "produced_contracts": [],
@@ -1609,8 +1611,8 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C04/core.md",
-      "prompt_core_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C04/v1.0.1/core.md",
+      "prompt_core_sha256": "329f8d03235b0c705a7bde4dee0d867cd58a5ac286d071dac1df886c6991bb5f",
       "overlay_ref": null,
       "verification_ref": null,
       "problem_ids": [],
@@ -1653,6 +1655,10 @@
         {
           "id": "vip_fvs_semantic_index",
           "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        },
+        {
+          "id": "locator_source_observation_semantics_v1",
+          "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
         }
       ],
       "produced_contracts": [],
@@ -1665,8 +1671,8 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.md",
-      "prompt_core_sha256": "71b9a4473b47f166b5574b072b199a7875873c68ae0e1426ee1e6547fff7b670",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.3/core.md",
+      "prompt_core_sha256": "d9444931fe54abda8827b1a7b470d70d38ce214a5217fba46af28dc53ef3f511",
       "overlay_ref": null,
       "verification_ref": null,
       "problem_ids": [],

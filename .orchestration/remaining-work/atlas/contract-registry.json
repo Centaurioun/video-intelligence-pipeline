@@ -355,6 +355,12 @@
       "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701",
       "kind": "GIT_BLOB",
       "source": "src/vip_fvs/semantic_index.py@73959e08ce962d9d21d294b29a703afc69e54009"
+    },
+    {
+      "id": "locator_source_observation_semantics_v1",
+      "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "kind": "GIT_BLOB",
+      "source": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md@113f3597d772d9eeecb2ddbea22cc794e23d4e6b"
     }
   ]
 }

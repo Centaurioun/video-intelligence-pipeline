@@ -1,0 +1,107 @@
+{
+  "task": "H3-C02-SCOPED-LOCATOR-CONTRACT-ACTIVATION-MILESTONE2-5",
+  "base_source_head": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
+  "controller_head": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
+  "contract_id": "locator_source_observation_semantics_v1",
+  "contract_fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+  "source_commit": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
+  "source_path": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md",
+  "source_blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+  "global_canonical_contracts_pin": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+  "node_dispositions": {
+    "H3-C02": {
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "reason": "new scoped consumed contract changes Frozen Core identity; no exact-head reconciliation authorizes carrying the predecessor candidate into the new contract",
+      "candidate_generation": null,
+      "prior_candidate": {
+        "sha": "33cfc22825970c1839e118a6f5769b593587245c",
+        "tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed",
+        "prompt_core_version": "h3-c02-core-v1.0.1",
+        "overlay_version": "h3-c02-build-overlay-after-b04-v1.0.0-batch-006-authority-reconciled",
+        "contract_fingerprints": {
+          "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+          "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+          "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+          "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        }
+      },
+      "predecessor_core": "h3-c02-core-v1.0.1"
+    },
+    "H3-C03": {
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "reason": "pre-existing dirty contract delta remains; new scoped contract adds another consumed contract",
+      "candidate_generation": null,
+      "predecessor_core": "h3-c03-core-v1.0.1"
+    },
+    "H3-C04": {
+      "state": "PLANNED",
+      "reason": "no candidate exists; hard dependency H3-C03 remains dirty",
+      "candidate_generation": null,
+      "predecessor_core": "h3-c04-core-v1.0.0"
+    },
+    "H3-C05": {
+      "state": "PLANNED",
+      "reason": "no candidate exists; hard dependency H3-C04 is planned and hard dependency H3-B05 remains unresolved/blocked",
+      "candidate_generation": null,
+      "predecessor_core": "h3-c05-core-v1.0.2"
+    }
+  },
+  "separate_impact_boundary": {
+    "H3-E01": {
+      "activation": "NOT_INCLUDED",
+      "conformance_claim": false,
+      "state_before": "VERIFIED",
+      "core_ref_before": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/core.md",
+      "core_sha256_before": "1e35e72f5854b3d51f74c495f671c925207953c514f9c196fab992986fcc7ecc"
+    },
+    "H3-E04": {
+      "activation": "NOT_INCLUDED",
+      "conformance_claim": false,
+      "state_before": "PLANNED",
+      "core_ref_before": ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      "core_sha256_before": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852"
+    },
+    "H3-E05": {
+      "activation": "NOT_INCLUDED",
+      "conformance_claim": false,
+      "state_before": "PLANNED",
+      "core_ref_before": ".orchestration/remaining-work/prompts/H3-E05/core.md",
+      "core_sha256_before": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29"
+    },
+    "notice": "These nodes do not consume or claim conformance to locator_source_observation_semantics_v1; future reconciliation requires separate authorization."
+  },
+  "historical_verified_node_ids_before": [
+    "H3-A01",
+    "H3-A02",
+    "H3-A03",
+    "H3-A04",
+    "H3-B01",
+    "H3-B02",
+    "H3-B03",
+    "H3-B04",
+    "H3-C01",
+    "H3-D01",
+    "H3-E01",
+    "H3-F01",
+    "H3-D03",
+    "H3-D04"
+  ],
+  "created_successors": {
+    "H3-C02": {
+      "version": "h3-c02-core-v1.0.2",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.2/core.md"
+    },
+    "H3-C03": {
+      "version": "h3-c03-core-v1.0.2",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md"
+    },
+    "H3-C04": {
+      "version": "h3-c04-core-v1.0.1",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C04/v1.0.1/core.md"
+    },
+    "H3-C05": {
+      "version": "h3-c05-core-v1.0.3",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.3/core.md"
+    }
+  }
+}

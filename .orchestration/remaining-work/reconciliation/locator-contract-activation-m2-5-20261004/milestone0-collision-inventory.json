@@ -1,0 +1,31 @@
+{
+  "task": "H3-C02-SCOPED-LOCATOR-CONTRACT-ACTIVATION-MILESTONE2-5",
+  "base_source_head": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
+  "controller_frontier": "6e8f4ce4b51ec7a0ee369126603129f48bf6679",
+  "status": "PASS",
+  "contract_id_collision_count": 0,
+  "scoped_source_identity_collision_count": 0,
+  "successor_path_collisions": [],
+  "successor_paths_checked": [
+    ".orchestration/remaining-work/prompts/H3-C02/v1.0.2/core.md",
+    ".orchestration/remaining-work/prompts/H3-C02/v1.0.2/core.json",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json",
+    ".orchestration/remaining-work/prompts/H3-C04/v1.0.1/core.md",
+    ".orchestration/remaining-work/prompts/H3-C04/v1.0.1/core.json",
+    ".orchestration/remaining-work/prompts/H3-C05/v1.0.3/core.md",
+    ".orchestration/remaining-work/prompts/H3-C05/v1.0.3/core.json"
+  ],
+  "canonical_contracts_registry_pin_before": {
+    "id": "canonical_contracts",
+    "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "kind": "GIT_BLOB",
+    "source": "docs/architecture/CANONICAL_CONTRACTS.md@main"
+  },
+  "candidate_core_version_predecessors": {
+    "H3-C02": "h3-c02-core-v1.0.1",
+    "H3-C03": "h3-c03-core-v1.0.1",
+    "H3-C04": "h3-c04-core-v1.0.0",
+    "H3-C05": "h3-c05-core-v1.0.2"
+  }
+}
