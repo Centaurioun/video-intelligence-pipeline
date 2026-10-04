@@ -1,0 +1,54 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "task_id": "H3-E02",
+  "problem_id": "H3-E02-BOOTSTRAP-001",
+  "status": "OPEN",
+  "severity": "HIGH",
+  "frontier_impact": "TASK_BLOCKER",
+  "root_cause_state": "CONFIRMED_FOR_CURRENT_REPAIR",
+  "classification": "DEPENDENCY_MATERIALIZATION_CONFLICT",
+  "required_task_state": "DIRTY_BY_CONTRACT_DELTA",
+  "base_sha": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "packet_preflight": {
+    "status": "PASS",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+    "overlay_blob": "78883a9d782953bc2c0757532775a492431e33f8",
+    "core_blob": "51c1f5b42b955842a5e0235c8f5bcf0987969c51",
+    "atlas_state": "READY",
+    "current_main_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "dependency_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+    "dependency_tree": "994030816eca9db050a3ba53945baeb31b6c11a3",
+    "reconciled_contract_fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062"
+  },
+  "reproduction": {
+    "command": "git merge --no-ff --no-edit 5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+    "worktree": ".worktrees/h3-e02-batch-006-20261003",
+    "pre_merge_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+    "merge_base": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+    "result": "CONFLICT",
+    "conflicted_paths": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/remaining-work/prompts/H3-E01/overlay-repair-001.json",
+      ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-001.json",
+      ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
+      ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation.json",
+      ".orchestration/remaining-work/runs/H3-E01/verification/problem-reconciliation.json",
+      ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json"
+    ],
+    "auto_merged_product_paths": [
+      "src/gate3/functional_prototype.py",
+      "src/gate3/refinement.py",
+      "src/gate3/refinement_request.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ]
+  },
+  "observed_root_cause": "The frozen successor base and exact E01 dependency candidate diverge from merge base 4474af4ca6157ee215b66047fc4a3eed1337b476 and both modify Atlas/contract-registry and E01/E02/E03 launch-control records. The required non-destructive merge cannot materialize the exact dependency without reconciling those shared orchestration surfaces.",
+  "remediation": "Aborted only the in-progress merge in the initially clean isolated E02 worktree, as required by Launch Bootstrap v2.0.3. No conflicts were resolved and no product files were edited.",
+  "workspace_preflight": "NOT_RUN_AFTER_MATERIALIZATION_FAILURE",
+  "implementation_authorized": false,
+  "next_action": "Controller must reconcile the exact E01 candidate with the E02 launch base/overlay and issue a current READY overlay before E02 implementation is retried."
+}
