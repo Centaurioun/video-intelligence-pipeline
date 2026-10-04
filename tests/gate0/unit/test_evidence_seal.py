@@ -29,6 +29,18 @@ from gate0.feasibility import macos_stage_b_evidence_boundary as boundary_mod
 from tests.gate0.unit.evidence_dag_fixtures import write_capture_bundle
 
 
+_EXPECTED_S9_PROJECTION_MEMBERS = (
+    ("S9/executable-code-region.bin", "executable_code_region_bytes"),
+    ("S9/Info.plist", "info_plist_bytes"),
+    ("S9/CodeResources", "code_resources_bytes"),
+    ("S9/superblob-index.bin", "superblob_index_bytes"),
+    ("S9/CodeDirectory", "code_directory_bytes"),
+    ("S9/Entitlements.blob", "entitlements_blob_bytes"),
+    ("S9/DER-Entitlements.blob", "der_entitlements_blob_bytes"),
+    ("S9/identity.json", "canonical_identity_json_bytes"),
+)
+
+
 def _seal_module():
     spec = importlib.util.find_spec("gate0.feasibility.macos_stage_b_evidence_seal")
     assert spec is not None, "N4B explicit-handoff seal module is missing"
@@ -271,11 +283,22 @@ def _tree_entries(commit_sha, root):
     return entries
 
 
+def _repository_object_ids(root):
+    result = subprocess.run(
+        ("git", "cat-file", "--batch-all-objects", "--batch-check=%(objectname)"),
+        cwd=root, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    return frozenset(result.stdout.decode("ascii", "strict").splitlines())
+
+
 def _install_tree_drift(module, n4b_case, monkeypatch, drift, *, commit_calls=None):
     original = module._git_input
     commit_calls = [] if commit_calls is None else commit_calls
 
-    def injected(argv, cwd, input_bytes, *, index_file=None):
+    def injected(
+        argv, cwd, input_bytes, *, index_file=None,
+        object_directory=None, alternate_object_directory=None,
+    ):
         if "commit-tree" in argv:
             commit_calls.append(argv)
             if drift == "wrong-parent":
@@ -283,23 +306,39 @@ def _install_tree_drift(module, n4b_case, monkeypatch, drift, *, commit_calls=No
                 argv = (*argv[:parent_index], n4b_case["base"], *argv[parent_index + 1:])
         if argv == ("write-tree",) and drift in {"extra-path", "inherited-entry"}:
             if drift == "extra-path":
-                blob = original(("hash-object", "-w", "--stdin"), cwd, b"unexpected")
+                blob = original(
+                    ("hash-object", "-w", "--stdin"), cwd, b"unexpected",
+                    object_directory=object_directory,
+                    alternate_object_directory=alternate_object_directory,
+                )
                 path = "S9/unexpected.bin"
             else:
-                blob = original(("hash-object", "-w", "--stdin"), cwd, b"changed S1")
+                blob = original(
+                    ("hash-object", "-w", "--stdin"), cwd, b"changed S1",
+                    object_directory=object_directory,
+                    alternate_object_directory=alternate_object_directory,
+                )
                 path = "S1.json"
             oid = blob.decode("ascii", "strict").strip()
             update = ("update-index", "--add", "--cacheinfo", "100644", oid, path)
             if drift == "inherited-entry":
                 update = ("update-index", "--cacheinfo", "100644", oid, path)
-            original(update, cwd, b"", index_file=index_file)
+            original(
+                update, cwd, b"", index_file=index_file,
+                object_directory=object_directory,
+                alternate_object_directory=alternate_object_directory,
+            )
         if argv and argv[0] == "hash-object" and drift in {"projection-bytes", "identity-self-reference"}:
             projection = n4b_case["handoff"].projection
             target = (projection.info_plist_bytes if drift == "projection-bytes"
                       else projection.canonical_identity_json_bytes)
             if input_bytes == target:
                 input_bytes = b"tampered committed bytes"
-        return original(argv, cwd, input_bytes, index_file=index_file)
+        return original(
+            argv, cwd, input_bytes, index_file=index_file,
+            object_directory=object_directory,
+            alternate_object_directory=alternate_object_directory,
+        )
 
     monkeypatch.setattr(module, "_git_input", injected)
     return commit_calls
@@ -362,6 +401,21 @@ def test_refused_seal_leaves_no_partial_b(n4b_case, monkeypatch):
     assert commit_calls == []
 
 
+def test_refused_seal_leaves_real_object_database_unchanged(n4b_case, monkeypatch):
+    module = _seal_module()
+    _install_tree_drift(module, n4b_case, monkeypatch, "extra-path")
+    objects_before = _repository_object_ids(n4b_case["root"])
+    with pytest.raises(EvidenceDagError):
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    objects_after = _repository_object_ids(n4b_case["root"])
+    assert objects_after == objects_before, (
+        f"real repository object set changed; before={sorted(objects_before)!r}; "
+        f"after={sorted(objects_after)!r}; "
+        f"new={sorted(objects_after - objects_before)!r}; "
+        f"missing={sorted(objects_before - objects_after)!r}"
+    )
+
+
 def test_normal_b_tree_reads_back_exact_git_objects(n4b_case):
     module = _seal_module()
     result = module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
@@ -369,12 +423,10 @@ def test_normal_b_tree_reads_back_exact_git_objects(n4b_case):
     assert parent == n4b_case["s7"].commit_sha
     before = _tree_entries(n4b_case["s7"].commit_sha, n4b_case["root"])
     after = _tree_entries(result.commit_sha, n4b_case["root"])
-    expected = {
-        f"S9/{name}" for name, _field in module._MEMBER_FIELDS
-    }
+    expected = {path for path, _field in _EXPECTED_S9_PROJECTION_MEMBERS}
     assert set(after) - set(before) == expected
     assert {path: after[path] for path in before} == before
-    for path, field_name in module._MEMBER_FIELDS:
+    for path, field_name in _EXPECTED_S9_PROJECTION_MEMBERS:
         assert git_mod.read_blob_at(
-            result.commit_sha, f"S9/{path}",
+            result.commit_sha, path,
         ) == getattr(n4b_case["handoff"].projection, field_name)

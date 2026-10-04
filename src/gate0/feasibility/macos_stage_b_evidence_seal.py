@@ -38,6 +38,8 @@ def _fail(reason: str) -> None:
 def _git_input(
     argv: tuple[str, ...], cwd: Path, input_bytes: bytes,
     *, index_file: Path | None = None,
+    object_directory: Path | None = None,
+    alternate_object_directory: Path | None = None,
 ) -> bytes:
     """Run a bounded local Git plumbing command with a sanitized environment."""
     if (type(argv) is not tuple or not argv
@@ -54,6 +56,10 @@ def _git_input(
     }
     if index_file is not None:
         env["GIT_INDEX_FILE"] = str(index_file)
+    if object_directory is not None:
+        env["GIT_OBJECT_DIRECTORY"] = str(object_directory)
+    if alternate_object_directory is not None:
+        env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = str(alternate_object_directory)
     try:
         result = subprocess.run(
             ("git", *argv), cwd=cwd, env=env, input=input_bytes,
@@ -124,8 +130,15 @@ def _read_and_verify_s7(s7: S7AnchorCreateResult, context):
     return artifacts
 
 
-def _tree_entries(treeish: str, root: Path) -> dict[str, tuple[str, str, str]]:
-    raw = git_mod._run_git(("ls-tree", "-rz", "--full-tree", treeish), root).stdout
+def _tree_entries(
+    treeish: str, root: Path, *, object_directory: Path | None = None,
+    alternate_object_directory: Path | None = None,
+) -> dict[str, tuple[str, str, str]]:
+    raw = _git_input(
+        ("ls-tree", "-rz", "--full-tree", treeish), root, b"",
+        object_directory=object_directory,
+        alternate_object_directory=alternate_object_directory,
+    )
     entries: dict[str, tuple[str, str, str]] = {}
     try:
         for row in raw.split(b"\0"):
@@ -151,9 +164,13 @@ def _validate_staged_tree(
     tree_sha: str,
     members: tuple[tuple[str, bytes], ...],
     root: Path,
+    *, object_directory: Path, alternate_object_directory: Path,
 ) -> dict[str, tuple[str, str, str]]:
     before = _tree_entries(s7.commit_sha, root)
-    staged = _tree_entries(tree_sha, root)
+    staged = _tree_entries(
+        tree_sha, root, object_directory=object_directory,
+        alternate_object_directory=alternate_object_directory,
+    )
     expected_paths = {path for path, _value in members}
     if (set(staged) - set(before) != expected_paths
             or set(before) - set(staged)
@@ -164,9 +181,18 @@ def _validate_staged_tree(
         if entry is None or entry[:2] != ("100644", "blob"):
             _fail("N4B projection path is not a regular blob")
         object_id = entry[2]
-        if git_mod.object_type(object_id) != "blob":
+        object_type = _git_input(
+            ("cat-file", "-t", object_id), root, b"",
+            object_directory=object_directory,
+            alternate_object_directory=alternate_object_directory,
+        ).decode("ascii", "strict").strip()
+        if object_type != "blob":
             _fail("N4B projection entry does not reference a blob")
-        actual_bytes = git_mod._run_git(("cat-file", "blob", object_id), root).stdout
+        actual_bytes = _git_input(
+            ("cat-file", "blob", object_id), root, b"",
+            object_directory=object_directory,
+            alternate_object_directory=alternate_object_directory,
+        )
         if actual_bytes != expected_bytes:
             _fail("N4B Git object bytes differ from the exact handoff projection")
     identity = dict(members)["S9/identity.json"]
@@ -178,33 +204,72 @@ def _validate_staged_tree(
 def _write_b(s7: S7AnchorCreateResult, members: tuple[tuple[str, bytes], ...]) -> SealResult:
     root = git_mod._root()
     with tempfile.TemporaryDirectory(prefix="gate0-n4b-") as temporary:
-        index_file = Path(temporary) / "index"
-        _git_input(("read-tree", s7.commit_sha), root, b"", index_file=index_file)
+        temporary_path = Path(temporary)
+        object_directory = temporary_path / "objects"
+        object_directory.mkdir()
+        index_file = temporary_path / "index"
+        alternate_object_directory = Path(
+            _git_input(("rev-parse", "--git-path", "objects"), root, b"")
+            .decode("utf-8", "strict").strip()
+        )
+        if not alternate_object_directory.is_absolute():
+            alternate_object_directory = root / alternate_object_directory
+        alternate_object_directory = alternate_object_directory.resolve(strict=True)
+        git_options = {
+            "object_directory": object_directory,
+            "alternate_object_directory": alternate_object_directory,
+        }
+        _git_input(("read-tree", s7.commit_sha), root, b"", index_file=index_file,
+                   **git_options)
         for path, value in members:
-            oid = _git_input(("hash-object", "-w", "--stdin"), root, value).decode("ascii", "strict").strip()
+            oid = _git_input(("hash-object", "-w", "--stdin"), root, value,
+                             **git_options).decode("ascii", "strict").strip()
             if not _HEX40.fullmatch(oid):
                 _fail("N4B projection blob returned a malformed object id")
             _git_input(
                 ("update-index", "--add", "--cacheinfo", "100644", oid, path),
-                root, b"", index_file=index_file,
+                root, b"", index_file=index_file, **git_options,
             )
-        tree_sha = _git_input(("write-tree",), root, b"", index_file=index_file).decode("ascii", "strict").strip()
+        tree_sha = _git_input(("write-tree",), root, b"", index_file=index_file,
+                              **git_options).decode("ascii", "strict").strip()
         if not _HEX40.fullmatch(tree_sha):
             _fail("N4B tree returned a malformed object id")
-        staged_entries = _validate_staged_tree(s7, tree_sha, members, root)
+        staged_entries = _validate_staged_tree(
+            s7, tree_sha, members, root,
+            object_directory=object_directory,
+            alternate_object_directory=alternate_object_directory,
+        )
         commit_sha = _git_input(
             ("-c", "user.name=Gate0 N4B", "-c", "user.email=gate0-n4b@example.invalid",
              "commit-tree", tree_sha, "-p", s7.commit_sha),
-            root, b"N4B evidence seal\n",
+            root, b"N4B evidence seal\n", **git_options,
         ).decode("ascii", "strict").strip()
         if not _HEX40.fullmatch(commit_sha):
             _fail("N4B commit returned a malformed object id")
-        if (git_mod.commit_parent(commit_sha) != s7.commit_sha
-                or git_mod.commit_tree(commit_sha) != tree_sha):
+        if (_git_input(("rev-list", "--parents", "-n", "1", commit_sha), root, b"",
+                       **git_options).decode("ascii", "strict").split()
+                != [commit_sha, s7.commit_sha]
+                or _git_input(("rev-parse", "--verify", f"{commit_sha}^{{tree}}"),
+                              root, b"", **git_options).decode("ascii", "strict").strip()
+                != tree_sha):
             _fail("N4B commit parent or tree differs from the validated candidate")
         for path, value in members:
-            if git_mod.read_blob_at(commit_sha, path) != value:
+            oid = _git_input(("rev-parse", "--verify", f"{commit_sha}:{path}"),
+                             root, b"", **git_options).decode("ascii", "strict").strip()
+            if _git_input(("cat-file", "blob", oid), root, b"", **git_options) != value:
                 _fail("N4B committed blob reread differs from the handoff bytes")
+        packed = _git_input(
+            ("pack-objects", "--stdout", "--revs"), root,
+            f"{commit_sha}\n^{s7.commit_sha}\n".encode("ascii"),
+            **git_options,
+        )
+        _git_input(("index-pack", "--stdin"), root, packed)
+        if (git_mod.commit_parent(commit_sha) != s7.commit_sha
+                or git_mod.commit_tree(commit_sha) != tree_sha):
+            _fail("published N4B commit parent or tree differs from the validated candidate")
+        for path, value in members:
+            if git_mod.read_blob_at(commit_sha, path) != value:
+                _fail("published N4B blob reread differs from the handoff bytes")
     identity = dict(members)["S9/identity.json"]
     result_members = tuple((path, staged_entries[path][2]) for path, _value in members)
     return SealResult(
