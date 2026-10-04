@@ -23,4 +23,11 @@
 
 ## Follow-up review
 
-Pending review of the revised exact candidate head. Do not treat Review 1 as acceptance of the revised packet.
+- Reviewer: Code Reviewer sub-agent (`gpt-6-luna`, reasoning `medium` requested)
+- Base: `88b412d8a3dfcf3fff78eb3c29ea916bd216ce79`
+- Reviewed head: `3444a130a7d32e1f2a1fb572dfec1dd9d2d1d4e3`
+- Disposition: `READY`; no remaining material issues.
+- Confirmed: `other-model` is classified as an incompatible negative-test identity; counts align with candidate rows; `NOT_OBSERVED` and `unknown` are explicit sentinels; bounded-search date/method/count/limitation record is present; historical LM Studio candidates are classified incompatible; owner options preserve acquisition/network boundaries.
+- Review limits: no test or model command; no present artifact verification, historical large-weight/license rehash, independent semantic-space recomputation, or benchmark-merit assessment.
+
+The follow-up review supersedes Review 1 for the candidate at the reviewed head. Review 1 remains recorded as the provenance for the resolved findings above.
