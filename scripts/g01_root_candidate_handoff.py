@@ -271,6 +271,9 @@ def validate_handoff_semantics(document: Mapping[str, Any]) -> None:
 def verify_candidate_identity(document: Mapping[str, Any], repository: str | Path) -> list[str]:
     candidate = _full_object(repository, document["candidate_sha"], "commit")
     base = _full_object(repository, document["base_sha"], "commit")
+    ancestry = subprocess.run(["git", "-C", str(repository), "merge-base", "--is-ancestor", base, candidate], capture_output=True)
+    if ancestry.returncode != 0:
+        raise HandoffValidationError("declared base commit is not an ancestor of candidate commit")
     actual_tree = _git(repository, "rev-parse", "--verify", "--end-of-options", f"{candidate}^{{tree}}")
     _full_object(repository, actual_tree, "tree")
     if actual_tree != document["tree_sha"]:
@@ -487,6 +490,8 @@ def validate_history(
     if task_id not in ROOT_TASK_IDS:
         raise HandoffValidationError("history root is outside the frozen G01 set")
     chain = list(checkpoint_chain or [])
+    if repositories is None or candidate_repository is None:
+        raise HandoffValidationError("history validation requires immutable evidence repositories and candidate repository")
     if not chain:
         raise HandoffValidationError("complete immutable controller checkpoint chain is required")
     if not records:
@@ -498,10 +503,9 @@ def validate_history(
         ref = chain[0].get("ref")
         if not isinstance(ref, Mapping):
             raise HandoffValidationError("empty-history checkpoint lacks an immutable evidence ref")
-        if repositories is not None:
-            raw = resolve_evidence_ref(ref, repositories)
-            if json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object) != accepted_checkpoint:
-                raise HandoffValidationError("empty-history checkpoint bytes differ from pinned content")
+        raw = resolve_evidence_ref(ref, repositories)
+        if parse_canonical_json(raw) != accepted_checkpoint:
+            raise HandoffValidationError("empty-history checkpoint bytes differ from pinned content")
         return
     if chain and len(chain) != len(records) + 1:
         raise HandoffValidationError("checkpoint chain is incomplete or contains hidden history")
@@ -510,25 +514,48 @@ def validate_history(
         if not isinstance(empty, Mapping):
             raise HandoffValidationError("checkpoint chain lacks its explicit empty-history genesis")
         _validate_empty_checkpoint(empty, task_id)
-        if repositories is not None:
-            for checkpoint_record in chain:
-                ref = checkpoint_record.get("ref")
-                checkpoint = checkpoint_record.get("checkpoint")
-                if not isinstance(ref, Mapping) or not isinstance(checkpoint, Mapping):
-                    raise HandoffValidationError("checkpoint chain entry lacks immutable ref or checkpoint object")
-                raw = resolve_evidence_ref(ref, repositories)
-                try:
-                    observed = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant)
-                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise HandoffValidationError("checkpoint evidence is not valid JSON") from exc
-                if observed != checkpoint:
-                    raise HandoffValidationError("checkpoint chain object differs from exact referenced bytes")
+        checkpoint_repository_identity = None
+        checkpoint_previous_revision = None
+        for checkpoint_record in chain:
+            ref = checkpoint_record.get("ref")
+            checkpoint = checkpoint_record.get("checkpoint")
+            if not isinstance(ref, Mapping) or not isinstance(checkpoint, Mapping):
+                raise HandoffValidationError("checkpoint chain entry lacks immutable ref or checkpoint object")
+            raw = resolve_evidence_ref(ref, repositories)
+            if parse_canonical_json(raw) != checkpoint:
+                raise HandoffValidationError("checkpoint chain object differs from exact referenced bytes")
+            identity = ref["source_identity"]
+            revision = ref["source_revision"]
+            if checkpoint_repository_identity is None:
+                checkpoint_repository_identity = identity
+            elif identity != checkpoint_repository_identity:
+                raise HandoffValidationError("controller checkpoint chain changes immutable source identity")
+            _full_object(repositories[identity], revision, "commit")
+            if checkpoint_previous_revision is not None:
+                ancestry = subprocess.run(["git", "-C", str(repositories[identity]), "merge-base", "--is-ancestor", checkpoint_previous_revision, revision], capture_output=True)
+                if ancestry.returncode != 0:
+                    raise HandoffValidationError("controller checkpoint chain is rolled back or divergent")
+            checkpoint_previous_revision = revision
     previous: Mapping[str, Any] | None = None
     previous_ref: Mapping[str, Any] | None = None
     seen_ids: set[str] = set()
     children: dict[str, str] = {}
     for expected_ordinal, record in enumerate(records, 1):
         handoff, raw, ledger_head, handoff_ref = _record_parts(record)
+        if not isinstance(handoff_ref, Mapping):
+            raise HandoffValidationError("each accepted generation requires its immutable handoff ref")
+        resolved_handoff, resolved_bytes = _json_evidence(handoff_ref, repositories)
+        if resolved_bytes != raw or resolved_handoff != handoff:
+            raise HandoffValidationError("accepted handoff bytes do not match their immutable ledger ref")
+        if handoff_ref["source_revision"] != ledger_head:
+            raise HandoffValidationError("handoff source revision is not the exact resulting root ledger head")
+        _full_object(candidate_repository, ledger_head, "commit")
+        verify_candidate_identity(handoff, candidate_repository)
+        if previous is not None:
+            previous_head = _record_parts(records[expected_ordinal - 2])[2]
+            ancestry = subprocess.run(["git", "-C", str(candidate_repository), "merge-base", "--is-ancestor", previous_head, ledger_head], capture_output=True)
+            if ancestry.returncode != 0:
+                raise HandoffValidationError("root ledger history is rolled back or divergent")
         if parse_canonical_json(raw) != handoff:
             raise HandoffValidationError("history contains noncanonical or substituted handoff bytes")
         _schema_validate(handoff)
@@ -549,20 +576,18 @@ def validate_history(
                 raise HandoffValidationError("history forks or skips the exact immediate predecessor")
             if handoff["prior_ledger_head_sha"] != _record_parts(records[expected_ordinal - 2])[2]:
                 raise HandoffValidationError("prior ledger head does not match the previous accepted record")
-            if candidate_repository is not None:
-                _full_object(candidate_repository, handoff["prior_ledger_head_sha"], "commit")
-                ancestry = subprocess.run(["git", "-C", str(candidate_repository), "merge-base", "--is-ancestor", handoff["prior_ledger_head_sha"], handoff["candidate_sha"]], capture_output=True)
-                if ancestry.returncode != 0:
-                    raise HandoffValidationError("prior accepted ledger head is not in candidate ancestry")
+            _full_object(candidate_repository, handoff["prior_ledger_head_sha"], "commit")
+            ancestry = subprocess.run(["git", "-C", str(candidate_repository), "merge-base", "--is-ancestor", handoff["prior_ledger_head_sha"], handoff["candidate_sha"]], capture_output=True)
+            if ancestry.returncode != 0:
+                raise HandoffValidationError("prior accepted ledger head is not in candidate ancestry")
             if handoff["history"]["prior_handoff_ref"] != previous_ref or handoff["supersedes"] != previous_ref:
                 raise HandoffValidationError("prior handoff/supersedes does not bind exact predecessor bytes")
             if prior_id in children:
                 raise HandoffValidationError("history contains two successors for one predecessor")
             children[prior_id] = generation_id
-            if repositories is not None:
-                prev_obj, prev_bytes = _json_evidence(handoff["history"]["prior_handoff_ref"], repositories)
-                if prev_bytes != _record_parts(records[expected_ordinal - 2])[1] or prev_obj != previous:
-                    raise HandoffValidationError("predecessor immutable bytes differ from the accepted history record")
+            prev_obj, prev_bytes = _json_evidence(handoff["history"]["prior_handoff_ref"], repositories)
+            if prev_bytes != _record_parts(records[expected_ordinal - 2])[1] or prev_obj != previous:
+                raise HandoffValidationError("predecessor immutable bytes differ from the accepted history record")
         if chain:
             checkpoint_record = chain[expected_ordinal - 1]
             checkpoint = checkpoint_record.get("checkpoint")
@@ -577,13 +602,12 @@ def validate_history(
             if not isinstance(next_checkpoint, Mapping):
                 raise HandoffValidationError("resulting controller checkpoint is missing")
             _validate_checkpoint_document(next_checkpoint, task_id, record)
-            if repositories is not None:
-                ref = next_checkpoint_record.get("ref")
-                if not isinstance(ref, Mapping):
-                    raise HandoffValidationError("checkpoint chain entry lacks immutable evidence ref")
-                checkpoint_bytes = resolve_evidence_ref(ref, repositories)
-                if json.loads(checkpoint_bytes.decode("utf-8")) != next_checkpoint:
-                    raise HandoffValidationError("checkpoint bytes differ from the supplied checkpoint object")
+            ref = next_checkpoint_record.get("ref")
+            if not isinstance(ref, Mapping):
+                raise HandoffValidationError("checkpoint chain entry lacks immutable evidence ref")
+            checkpoint_bytes = resolve_evidence_ref(ref, repositories)
+            if parse_canonical_json(checkpoint_bytes) != next_checkpoint:
+                raise HandoffValidationError("checkpoint bytes differ from the supplied checkpoint object")
         previous = handoff
         previous_ref = handoff_ref
     if accepted_checkpoint is None:
@@ -631,11 +655,22 @@ def validate_competing_closures(history: Sequence[Mapping[str, Any]], proposals:
     return "SAME_PROPOSED_CLOSURE"
 
 
-def validate_next_generation(history: Sequence[Mapping[str, Any]], proposal: Mapping[str, Any], accepted_checkpoint: Mapping[str, Any], checkpoint_chain: Sequence[Mapping[str, Any]]) -> str:
+def validate_next_generation(history: Sequence[Mapping[str, Any]], proposal: Mapping[str, Any], accepted_checkpoint: Mapping[str, Any], checkpoint_chain: Sequence[Mapping[str, Any]], *, proposal_bytes: bytes | None = None, repositories: Mapping[str, str | Path] | None = None, candidate_repository: str | Path | None = None) -> str:
     """Return IDempotent for an exact accepted retry; otherwise require next ordinal."""
+    _schema_validate(proposal)
+    validate_handoff_semantics(proposal)
+    if proposal_bytes is not None and parse_canonical_json(proposal_bytes) != proposal:
+        raise HandoffValidationError("proposed bytes are noncanonical or differ from the proposed handoff")
+    validate_history(proposal["task_id"], history, accepted_checkpoint=accepted_checkpoint, checkpoint_chain=checkpoint_chain, repositories=repositories, candidate_repository=candidate_repository)
     if history and idempotency_tuple(history[-1]["handoff"]) == idempotency_tuple(proposal):
+        if proposal_bytes is None or proposal_bytes != _record_parts(history[-1])[1]:
+            raise HandoffValidationError("idempotent retry bytes must exactly match the accepted closure")
+        if repositories is None or candidate_repository is None:
+            raise HandoffValidationError("idempotent retry requires immutable source verification")
+        verify_candidate_identity(proposal, candidate_repository)
+        for ref in _all_refs(proposal):
+            resolve_evidence_ref(ref, repositories)
         return "IDEMPOTENT_RETRY"
-    validate_history(proposal["task_id"], history, accepted_checkpoint=accepted_checkpoint, checkpoint_chain=checkpoint_chain)
     expected = len(history) + 1
     task, ordinal = validate_generation_identity(proposal)
     if ordinal != expected:
