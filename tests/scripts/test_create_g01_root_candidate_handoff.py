@@ -241,6 +241,38 @@ def test_remote_pushurl_must_match_the_single_fetch_url_before_publication(tmp_p
     assert subprocess.run(["git", "--git-dir", str(push_remote), "show-ref", "--verify", "refs/heads/root"], capture_output=True).returncode != 0
 
 
+def test_remote_endpoint_is_pinned_across_fetch_push_and_verification(tmp_path: Path, monkeypatch):
+    fetch_remote = tmp_path / "fetch.git"
+    replacement_remote = tmp_path / "replacement.git"
+    for bare in (fetch_remote, replacement_remote):
+        bare.mkdir()
+        git(bare, "init", "--bare", "-q")
+    repo = tmp_path / "root"
+    candidate = init_repo(repo)
+    git(repo, "remote", "add", "origin", str(fetch_remote))
+    git(repo, "push", "-q", "origin", f"{candidate}:refs/heads/root")
+    (repo / "candidate.txt").write_text("published\n")
+    git(repo, "commit", "-qam", "handoff")
+    resulting = git(repo, "rev-parse", "HEAD")
+    original_run = core().subprocess.run
+    redirected = []
+
+    def redirect_remote_before_push(args, *positional, **kwargs):
+        if isinstance(args, (list, tuple)) and "push" in args and not redirected:
+            git(repo, "remote", "set-url", "origin", str(replacement_remote))
+            redirected.append(True)
+        return original_run(args, *positional, **kwargs)
+
+    monkeypatch.setattr(core().subprocess, "run", redirect_remote_before_push)
+    assert core().push_and_verify(
+        repo, "origin", "refs/heads/root", expected_prior_tip=candidate,
+        resulting_tip=resulting,
+    ) == resulting
+    assert redirected == [True]
+    assert git(fetch_remote, "rev-parse", "refs/heads/root") == resulting
+    assert subprocess.run(["git", "--git-dir", str(replacement_remote), "show-ref", "--verify", "refs/heads/root"], capture_output=True).returncode != 0
+
+
 def test_approved_target_ref_rejects_symbolic_branch_refs(tmp_path: Path):
     repo = tmp_path / "root"
     target = init_repo(repo)
@@ -647,3 +679,30 @@ def test_recovery_reuses_one_exact_uncheckpointed_handoff_without_advancing_ordi
     assert recovered["handoff_commit_sha"] == publication["handoff_commit_sha"]
     assert recovered["durability"] == ("REMOTE_DURABLE" if bare else "LOCAL_ONLY_NOT_REMOTE_DURABLE")
     assert len(git(repo, "ls-tree", "-r", "--name-only", "HEAD", "--", "g01-root-generation/H3-A07").splitlines()) == 1
+
+
+def test_recovery_rejects_changed_push_endpoint_even_when_fetch_remote_has_handoff(tmp_path: Path):
+    doc, record, checkpoints, repositories, repo, controller = verified_genesis(tmp_path)
+    fetch_remote = tmp_path / "assigned-root.git"
+    push_remote = tmp_path / "other-root.git"
+    for bare in (fetch_remote, push_remote):
+        bare.mkdir()
+        git(bare, "init", "--bare", "-q")
+    git(repo, "remote", "add", "assigned", str(fetch_remote))
+    git(repo, "push", "-q", "assigned", f"{doc['candidate_sha']}:refs/heads/root")
+    handoff_path = "g01-root-generation/H3-A07/00000001/handoff.json"
+    publication = core().commit_handoff_artifact(
+        repo, handoff_path, core().canonical_json_bytes(doc),
+        expected_candidate_sha=git(repo, "rev-parse", "HEAD"),
+        expected_candidate_branch=git(repo, "symbolic-ref", "HEAD"),
+    )
+    git(repo, "push", "-q", "assigned", f"{publication['handoff_commit_sha']}:refs/heads/root")
+    git(repo, "config", "remote.assigned.pushurl", str(push_remote))
+
+    with pytest.raises(core().HandoffPublicationError, match="fetch and push endpoints"):
+        publish_genesis(
+            doc, record, checkpoints, repositories, repo, controller,
+            push_authorized=True, remote="assigned", remote_ref="refs/heads/root",
+            expected_remote_tip=doc["candidate_sha"],
+        )
+    assert not (controller / ".orchestration/goals/synthetic-goal/publication-checkpoints/H3-A07/00000001.json").exists()

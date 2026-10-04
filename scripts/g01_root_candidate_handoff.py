@@ -890,28 +890,45 @@ def _require_same_remote_endpoints(repo: str | Path, remote: str) -> None:
         raise HandoffPublicationError("designated remote fetch and push endpoints differ")
 
 
-def check_remote_tip(repo: str | Path, remote: str, remote_ref: str, *, expected_tip: str) -> str:
-    """Fetch and require exact remote CAS predecessor; ancestry alone is insufficient."""
-    if not remote_ref.startswith("refs/heads/") or not expected_tip:
-        raise HandoffPublicationError("remote CAS requires an explicit branch ref and expected prior tip")
-    _require_same_remote_endpoints(repo, remote)
-    fetched = subprocess.run(["git", "-C", str(repo), "fetch", "--no-tags", remote, remote_ref], capture_output=True, text=True)
+def _resolve_remote_endpoint(repo: str | Path, remote: str) -> str:
+    """Resolve once and return the immutable endpoint used for a whole operation."""
+    fetch_endpoint = _remote_endpoint(repo, remote, push=False)
+    push_endpoint = _remote_endpoint(repo, remote, push=True)
+    if fetch_endpoint != push_endpoint:
+        raise HandoffPublicationError("designated remote fetch and push endpoints differ")
+    return fetch_endpoint
+
+
+def _read_remote_tip(repo: str | Path, endpoint: str, remote_ref: str) -> str:
+    fetched = subprocess.run(["git", "-C", str(repo), "fetch", "--no-tags", endpoint, remote_ref], capture_output=True, text=True)
     if fetched.returncode:
         raise HandoffPublicationError(f"could not fetch designated remote branch {remote_ref}: {fetched.stderr.strip()}")
-    result = subprocess.run(["git", "-C", str(repo), "ls-remote", "--heads", remote, remote_ref], capture_output=True, text=True)
+    result = subprocess.run(["git", "-C", str(repo), "ls-remote", "--heads", endpoint, remote_ref], capture_output=True, text=True)
     if result.returncode:
         raise HandoffPublicationError("could not resolve designated remote branch")
     rows = result.stdout.splitlines()
     if len(rows) != 1:
         raise HandoffPublicationError("designated remote branch is missing or ambiguous")
-    observed = rows[0].split()[0]
+    return rows[0].split()[0]
+
+
+def _check_remote_tip_endpoint(repo: str | Path, endpoint: str, remote_ref: str, expected_tip: str) -> str:
+    observed = _read_remote_tip(repo, endpoint, remote_ref)
     if observed != expected_tip:
         raise HandoffPublicationError(f"remote branch tip mismatch: expected {expected_tip}, observed {observed}")
     return observed
 
 
-def push_and_verify(repo: str | Path, remote: str, remote_ref: str, *, expected_prior_tip: str, resulting_tip: str) -> str:
-    check_remote_tip(repo, remote, remote_ref, expected_tip=expected_prior_tip)
+def check_remote_tip(repo: str | Path, remote: str, remote_ref: str, *, expected_tip: str) -> str:
+    """Fetch and require exact remote CAS predecessor; ancestry alone is insufficient."""
+    if not remote_ref.startswith("refs/heads/") or not expected_tip:
+        raise HandoffPublicationError("remote CAS requires an explicit branch ref and expected prior tip")
+    endpoint = _resolve_remote_endpoint(repo, remote)
+    return _check_remote_tip_endpoint(repo, endpoint, remote_ref, expected_tip)
+
+
+def _push_and_verify_endpoint(repo: str | Path, endpoint: str, remote_ref: str, *, expected_prior_tip: str, resulting_tip: str) -> str:
+    _check_remote_tip_endpoint(repo, endpoint, remote_ref, expected_prior_tip)
     ancestor = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", expected_prior_tip, resulting_tip], capture_output=True)
     if ancestor.returncode:
         raise HandoffPublicationError("resulting handoff commit is not a fast-forward descendant of expected remote tip")
@@ -922,17 +939,22 @@ def push_and_verify(repo: str | Path, remote: str, remote_ref: str, *, expected_
         "git", "-C", str(repo), "push", "--porcelain",
         f"--force-with-lease={remote_ref}:{expected_prior_tip}",
         "--no-force",
-        remote, f"{resulting_tip}:{remote_ref}",
+        endpoint, f"{resulting_tip}:{remote_ref}",
     ], capture_output=True, text=True)
     if pushed.returncode:
         raise HandoffPublicationError(f"non-force remote push failed; refetch and reconcile without allocating another ordinal: {pushed.stderr.strip()}")
-    fetched = subprocess.run(["git", "-C", str(repo), "fetch", "--no-tags", remote, remote_ref], capture_output=True, text=True)
-    if fetched.returncode:
-        raise HandoffPublicationError("push completed but resulting remote tip could not be fetched for verification")
-    rows = subprocess.run(["git", "-C", str(repo), "ls-remote", "--heads", remote, remote_ref], capture_output=True, text=True, check=True).stdout.splitlines()
+    rows = subprocess.run(["git", "-C", str(repo), "ls-remote", "--heads", endpoint, remote_ref], capture_output=True, text=True, check=True).stdout.splitlines()
     if len(rows) != 1 or rows[0].split()[0] != resulting_tip:
         raise HandoffPublicationError("remote branch advanced, was replaced, or did not retain the exact published handoff tip")
     return resulting_tip
+
+
+def push_and_verify(repo: str | Path, remote: str, remote_ref: str, *, expected_prior_tip: str, resulting_tip: str) -> str:
+    endpoint = _resolve_remote_endpoint(repo, remote)
+    return _push_and_verify_endpoint(
+        repo, endpoint, remote_ref,
+        expected_prior_tip=expected_prior_tip, resulting_tip=resulting_tip,
+    )
 
 
 def validate_approved_target_ref(repo: str | Path, ref: str, *, expected_identity: str | None = None) -> str:
@@ -1148,6 +1170,15 @@ def publish_handoff(
     if approved_target_identity != handoff.get("stale_base", {}).get("target_identity"):
         raise HandoffPublicationError("approved integration-target identity differs from the verified handoff")
     validate_approved_target_ref(repo, approved_target_ref, expected_identity=approved_target_identity)
+    remote_endpoint = None
+    if push_authorized:
+        if not remote or not remote_ref or not expected_remote_tip or not remote_ref.startswith("refs/heads/"):
+            raise HandoffPublicationError("assigned push authority requires designated remote, branch, and expected prior tip")
+        if expected_remote_tip != handoff["candidate_sha"]:
+            raise HandoffPublicationError("remote tip must equal the exact candidate being closed")
+        # Bind all preflight, push, recovery and verification commands to this
+        # resolved endpoint; never consult the mutable remote name again.
+        remote_endpoint = _resolve_remote_endpoint(repo, remote)
     root_common, controller_common = _git_common_dir(repo), _git_common_dir(controller_repo)
     root_branch = _git(repo, "symbolic-ref", "HEAD")
     controller_branch = _git(controller_repo, "symbolic-ref", "HEAD")
@@ -1218,29 +1249,14 @@ def publish_handoff(
             )
             published = {"candidate_sha": handoff["candidate_sha"], "candidate_tree_sha": handoff["tree_sha"], "handoff_commit_sha": current_head, "handoff_blob_sha": _git(repo, "rev-parse", f"{current_head}:{name}")}
             if push_authorized:
-                if not remote or not remote_ref or not expected_remote_tip or expected_remote_tip != handoff["candidate_sha"]:
-                    raise HandoffPublicationError("recovery with push authority requires the exact designated candidate remote tip")
-                fetched = subprocess.run(["git", "-C", str(repo), "fetch", "--no-tags", remote, remote_ref], capture_output=True, text=True)
-                if fetched.returncode:
-                    raise HandoffPublicationError("could not refetch designated remote branch during exact publication recovery")
-                remote_result = subprocess.run(["git", "-C", str(repo), "ls-remote", "--heads", remote, remote_ref], capture_output=True, text=True)
-                if remote_result.returncode:
-                    raise HandoffPublicationError("could not inspect remote tip during exact publication recovery")
-                remote_rows = remote_result.stdout.splitlines()
-                if len(remote_rows) != 1:
-                    raise HandoffPublicationError("remote branch is missing or ambiguous during exact publication recovery")
-                remote_tip = remote_rows[0].split()[0]
+                remote_tip = _read_remote_tip(repo, remote_endpoint, remote_ref)
                 if remote_tip == expected_remote_tip:
-                    push_and_verify(repo, remote, remote_ref, expected_prior_tip=expected_remote_tip, resulting_tip=current_head)
+                    _push_and_verify_endpoint(repo, remote_endpoint, remote_ref, expected_prior_tip=expected_remote_tip, resulting_tip=current_head)
                 elif remote_tip != current_head:
                     raise HandoffPublicationError("remote tip mismatch during exact recovery; controller disposition required")
         else:
             if push_authorized:
-                if not remote or not remote_ref or not expected_remote_tip:
-                    raise HandoffPublicationError("assigned push authority requires designated remote, branch, and expected prior tip")
-                check_remote_tip(repo, remote, remote_ref, expected_tip=expected_remote_tip)
-                if expected_remote_tip != handoff["candidate_sha"]:
-                    raise HandoffPublicationError("remote tip must equal the exact candidate being closed")
+                _check_remote_tip_endpoint(repo, remote_endpoint, remote_ref, expected_remote_tip)
             with _lock_approved_target_ref(repo, approved_target_ref):
                 if resolve_target() != target_head:
                     raise HandoffPublicationError("approved integration target moved immediately before publication; restart closure verification")
@@ -1252,7 +1268,7 @@ def publish_handoff(
             if published["candidate_sha"] != handoff["candidate_sha"] or published["candidate_tree_sha"] != handoff["tree_sha"]:
                 raise HandoffPublicationError("publication commit changed the candidate identity described by the handoff")
             if push_authorized:
-                push_and_verify(repo, remote, remote_ref, expected_prior_tip=expected_remote_tip, resulting_tip=published["handoff_commit_sha"])
+                _push_and_verify_endpoint(repo, remote_endpoint, remote_ref, expected_prior_tip=expected_remote_tip, resulting_tip=published["handoff_commit_sha"])
 
         durability = durability_result(push_authorized=push_authorized, pushed=push_authorized, verified=push_authorized)
         checkpoint = {
