@@ -110,5 +110,12 @@
     "final_verdict": "ACCEPT_BOUNDED_BLOCKED_DISPOSITION",
     "new_critical_or_important_issues": 0
   },
-  "push_status": "AUTHORIZED_NON_FORCE_PUSH_TO_integration/h3-e02-timebase-v101-controller-reconciliation-20261004"
+  "push_status": "PUSHED_NON_FORCE",
+  "push_target": "integration/h3-e02-timebase-v101-controller-reconciliation-20261004",
+  "push_observation": {
+    "verified_head": "e7f179f8279c110127d3dadafeb7aab8e876dbce",
+    "local_remote_equal": true,
+    "canonical_main_local_and_remote": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "frozen_controller_base": "86db9937312135cdc9c6eed760814d60368077c5"
+  }
 }
