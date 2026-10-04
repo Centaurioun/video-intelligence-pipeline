@@ -1,9 +1,9 @@
 {
   "schema": "h3-b05-xpc-codesign-independent-review.v1",
   "task": "H3-B05-T1-XPC-CODESIGN-PEER-IDENTITY-SUITABILITY-AUDIT",
-  "lane_id": "VERIFY-XPC-CODESIGN-PEER-IDENTITY",
-  "base_sha": "2ab20cb7f38c9464d784a2d3abaf39bf1c575fb1",
-  "candidate_sha": "2ab20cb7f38c9464d784a2d3abaf39bf1c575fb1",
+  "lane_id": "VERIFY-XPC-CODESIGN-PEER-IDENTITY-FOLLOWUP",
+  "base_sha": "f4b5a39e7bce0d59dd49dcbf06e1da4625478d35",
+  "candidate_sha": "f4b5a39e7bce0d59dd49dcbf06e1da4625478d35",
   "disposition": "ACCEPT_WITH_LIMITATIONS",
   "review_scope": [
     "capability-map.md",
@@ -71,5 +71,15 @@
     "No private signing-key material was accessed."
   ],
   "blockers": [],
-  "privileged_operations_executed": false
+  "privileged_operations_executed": false,
+  "followup_review": {
+    "disposition": "ACCEPT_WITH_LIMITATIONS",
+    "scope": "Exact-head review of hello/query sequencing and related matrix wording after accuracy revisions.",
+    "outcome": "The client configures the server peer requirement before activation. Because the requirement applies to messages received on that connection, a non-sensitive hello may be sent first and its response serves as the affirmative identity-gated check. Candidate and matrix consistently prohibit query inputs and authority fields until that response passes; fake endpoint and copied LaunchAgent cases permit at most this hello.",
+    "stale_or_unsupported_claims": [],
+    "limitations": [
+      "This is a semantic/documentation review only; no runtime XPC behavior was tested.",
+      "Hello sequencing proves only the responding peer satisfies the configured code requirement; it does not establish query authority or current protected state."
+    ]
+  }
 }
