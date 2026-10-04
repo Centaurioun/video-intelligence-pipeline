@@ -1,0 +1,45 @@
+# Owner Decision: T1 Approval and Query Authority Plan
+
+**Task:** `H3-B05-T1-CONTROLLER-MEDIATED-AUTHORITY-OWNER-APPROVAL-AND-PLAN`
+**Decision date:** 2026-10-04
+**Decision source:** Owner launched this exact task prompt.
+**Design branch:** `codex/h3-b05-query-policy-scope-reconciliation-20261004`
+**Design HEAD at decision:** `0c57402ff2fae3e713083f8e554ba5a7c9ae7b2c`
+**Design artifact:** `trust-root-refinement.md` (v1.1)
+**Governing core:** `h3-b05-core-v1.0.2`
+**Open Problem:** `H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED` remains open.
+
+## Owner decision
+
+The owner selects **T1** as the supported threat boundary and approves the **A1 + A2** design direction: real query-local authority is selected by a live trusted controller invocation using the controller's independently selected current snapshot and revocation view.
+
+Under T1, the ordinary query caller may control query inputs and caller-owned files but may not select the trusted controller's current launch snapshot, substitute its selected authority reference, change the exact candidate identity used by the trusted invocation, or impersonate the trusted controller invocation/channel.
+
+**T2 is not claimed solved.** If an attacker can replay an older internally valid repository/controller snapshot and present it as current, real query-local is outside this approved authority model unless a separately approved non-rollbackable trust anchor is introduced.
+
+## Authorization granted by this decision
+
+- Record the owner decision and create the executable implementation plan at `docs/superpowers/plans/2026-10-04-h3-b05-t1-query-authority-implementation-plan.md`.
+- The plan may specify future milestones and their test/verification design.
+- The current implementation-plan task may update only that plan and reconciliation evidence under this H3-B05 path, plus an independent review memo in its exclusive review lane.
+- Push the authorized documentation and decision record non-force to the exact design branch after review and verification.
+
+## Explicitly not authorized
+
+- Product implementation, tests, Frozen Core v1.0.3 creation, Atlas or registry edits, query runtime or CLI edits.
+- Closing `H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED` or marking H3-B05 ready/verified.
+- Real query-local execution/adoption, provider/model use, archive/media work, or any T2 trust anchor.
+- Canonical-main integration or merge.
+
+Each future stage named in the plan—(A) owner-approved successor/Frozen Core, (B) controller authority-source implementation, (C) product query integration, (D) exact adversarial verification, and (E) controller adoption—requires separate explicit authorization. This record does not pre-authorize those stages.
+
+## Preserved runtime policy
+
+Until separately authorized and implemented against an approved contract, direct real-mode query-local remains fail-closed with `QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE`. An immutable `revoked=false` value is not a current revocation decision. If trusted current controller state or the controller invocation channel is unavailable or cannot be verified, the query must fail before runtime construction and engine dispatch.
+
+## Durable artifacts
+
+- Plan: `docs/superpowers/plans/2026-10-04-h3-b05-t1-query-authority-implementation-plan.md`
+- Design: `.orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/trust-root-refinement.md`
+- Problem: `.orchestration/remaining-work/runs/H3-B05/problems/H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED.json`
+- Machine-readable decision: `owner-decision-t1-approval-20261004.json`

@@ -1,0 +1,54 @@
+{
+  "schema_version": "h3-b05-owner-decision.v1",
+  "task_id": "H3-B05-T1-CONTROLLER-MEDIATED-AUTHORITY-OWNER-APPROVAL-AND-PLAN",
+  "decision_date": "2026-10-04",
+  "decision_source": "Owner launched the exact task prompt.",
+  "design_branch": "codex/h3-b05-query-policy-scope-reconciliation-20261004",
+  "design_head": "0c57402ff2fae3e713083f8e554ba5a7c9ae7b2c",
+  "design_artifact": ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/trust-root-refinement.md",
+  "core_version": "h3-b05-core-v1.0.2",
+  "owner_decision": "APPROVE_T1_AND_A1_A2_DIRECTION",
+  "supported_threat_model": {
+    "id": "T1",
+    "assumptions": [
+      "Ordinary query caller may control query inputs and caller-owned files.",
+      "Ordinary query caller may not select the trusted controller current launch snapshot.",
+      "Ordinary query caller may not substitute the controller-selected authority reference.",
+      "Ordinary query caller may not change the exact candidate identity used by the trusted invocation.",
+      "Ordinary query caller may not impersonate the trusted controller invocation/channel."
+    ]
+  },
+  "unsupported_threat_scope": {
+    "id": "T2",
+    "statement": "Not claimed solved. Replaying an older internally valid repository/controller snapshot as current is outside the approved authority model absent a separately approved non-rollbackable trust anchor."
+  },
+  "approved_design_direction": ["A1_CONTROLLER_MEDIATION", "A2_CURRENT_CONTROLLER_SNAPSHOT"],
+  "authorized_now": [
+    "Create the executable T1 implementation plan.",
+    "Record this owner decision.",
+    "Conduct independent plan review focused on caller control/substitution of authority context.",
+    "Commit and non-force push approved documentation to the exact design branch."
+  ],
+  "not_authorized": [
+    "Product source or test changes.",
+    "Frozen Core v1.0.3 creation.",
+    "Atlas, registry, runtime, or CLI changes.",
+    "Real query-local execution or controller adoption.",
+    "Closing the open Problem or marking H3-B05 ready/verified.",
+    "T2 trust anchor design or implementation.",
+    "Canonical-main integration or merge."
+  ],
+  "future_milestones_require_separate_authorization": [
+    "A_OWNER_APPROVED_CONTRACT_SUCCESSOR_AND_FROZEN_CORE",
+    "B_CONTROLLER_AUTHORITY_SOURCE_IMPLEMENTATION",
+    "C_PRODUCT_QUERY_INTEGRATION",
+    "D_EXACT_ADVERSARIAL_VERIFICATION",
+    "E_CONTROLLER_ADOPTION"
+  ],
+  "direct_real_query_cli_policy": "FAIL_CLOSED_WITH_QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE",
+  "current_state_unavailable_policy": "FAIL_CLOSED_BEFORE_RUNTIME_AND_ENGINE_QUERY",
+  "open_problem_id": "H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED",
+  "plan_path": "docs/superpowers/plans/2026-10-04-h3-b05-t1-query-authority-implementation-plan.md",
+  "review_status": "PENDING_INDEPENDENT_REVIEW",
+  "push_status": "PENDING"
+}
