@@ -224,6 +224,44 @@ def test_remote_compare_and_swap_rejects_advanced_replaced_and_non_fast_forward_
         core().check_remote_tip(repo, "origin", "refs/heads/root", expected_tip=first)
 
 
+def test_remote_pushurl_must_match_the_single_fetch_url_before_publication(tmp_path: Path):
+    fetch_remote = tmp_path / "fetch.git"
+    push_remote = tmp_path / "push.git"
+    for bare in (fetch_remote, push_remote):
+        bare.mkdir()
+        git(bare, "init", "--bare", "-q")
+    repo = tmp_path / "root"
+    tip = init_repo(repo)
+    git(repo, "remote", "add", "origin", str(fetch_remote))
+    git(repo, "push", "-q", "origin", f"{tip}:refs/heads/root")
+    git(repo, "config", "remote.origin.pushurl", str(push_remote))
+
+    with pytest.raises(core().HandoffPublicationError, match="fetch and push endpoints"):
+        core().check_remote_tip(repo, "origin", "refs/heads/root", expected_tip=tip)
+    assert subprocess.run(["git", "--git-dir", str(push_remote), "show-ref", "--verify", "refs/heads/root"], capture_output=True).returncode != 0
+
+
+def test_approved_target_ref_rejects_symbolic_branch_refs(tmp_path: Path):
+    repo = tmp_path / "root"
+    target = init_repo(repo)
+    git(repo, "branch", "real-target", target)
+    git(repo, "symbolic-ref", "refs/heads/approved-target", "refs/heads/real-target")
+
+    with pytest.raises(core().HandoffPublicationError, match="symbolic"):
+        core().validate_approved_target_ref(repo, "refs/heads/approved-target")
+
+
+def test_approved_target_identity_is_canonically_bound_to_exact_ref(tmp_path: Path):
+    repo = tmp_path / "root"
+    target = init_repo(repo)
+    git(repo, "branch", "other-target", target)
+
+    with pytest.raises(core().HandoffPublicationError, match="identity.*ref"):
+        core().validate_approved_target_ref(
+            repo, "refs/heads/other-target", expected_identity="approved-target"
+        )
+
+
 def test_remote_replacement_with_ancestor_between_check_and_push_loses_exact_cas(tmp_path: Path, monkeypatch):
     bare = tmp_path / "remote.git"
     bare.mkdir()

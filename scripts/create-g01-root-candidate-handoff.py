@@ -56,7 +56,10 @@ def main(argv: list[str] | None = None) -> int:
         data = _load_envelope(args.input)
         candidate_repository = Path(data["candidate_repository"]).resolve()
         approved_target_ref = data["approved_target_ref"]
-        validate_approved_target_ref(candidate_repository, approved_target_ref)
+        validate_approved_target_ref(
+            candidate_repository, approved_target_ref,
+            expected_identity=data["approved_target_identity"],
+        )
 
         def resolve_approved_target() -> str:
             result = subprocess.run(

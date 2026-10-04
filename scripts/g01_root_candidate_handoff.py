@@ -864,10 +864,37 @@ def durability_result(*, push_authorized: bool, pushed: bool, verified: bool) ->
     return "REMOTE_DURABLE"
 
 
+def _remote_endpoint(repo: str | Path, remote: str, *, push: bool) -> str:
+    args = ["git", "-C", str(repo), "remote", "get-url"]
+    if push:
+        args.append("--push")
+    args.extend(["--all", remote])
+    result = subprocess.run(args, capture_output=True, text=True)
+    if result.returncode:
+        raise HandoffPublicationError(f"could not resolve designated remote {'push' if push else 'fetch'} endpoint")
+    endpoints = result.stdout.splitlines()
+    if len(endpoints) != 1:
+        raise HandoffPublicationError(f"designated remote must have exactly one {'push' if push else 'fetch'} endpoint")
+    endpoint = endpoints[0]
+    # Normalize local paths while retaining the exact transport URL for non-local
+    # endpoints. Git itself resolves aliases such as insteadOf before reporting.
+    if "://" not in endpoint and not re.match(r"^[^/]+@[^:]+:", endpoint):
+        endpoint = str(Path(endpoint).expanduser().resolve())
+    return endpoint
+
+
+def _require_same_remote_endpoints(repo: str | Path, remote: str) -> None:
+    fetch_endpoint = _remote_endpoint(repo, remote, push=False)
+    push_endpoint = _remote_endpoint(repo, remote, push=True)
+    if fetch_endpoint != push_endpoint:
+        raise HandoffPublicationError("designated remote fetch and push endpoints differ")
+
+
 def check_remote_tip(repo: str | Path, remote: str, remote_ref: str, *, expected_tip: str) -> str:
     """Fetch and require exact remote CAS predecessor; ancestry alone is insufficient."""
     if not remote_ref.startswith("refs/heads/") or not expected_tip:
         raise HandoffPublicationError("remote CAS requires an explicit branch ref and expected prior tip")
+    _require_same_remote_endpoints(repo, remote)
     fetched = subprocess.run(["git", "-C", str(repo), "fetch", "--no-tags", remote, remote_ref], capture_output=True, text=True)
     if fetched.returncode:
         raise HandoffPublicationError(f"could not fetch designated remote branch {remote_ref}: {fetched.stderr.strip()}")
@@ -908,13 +935,18 @@ def push_and_verify(repo: str | Path, remote: str, remote_ref: str, *, expected_
     return resulting_tip
 
 
-def validate_approved_target_ref(repo: str | Path, ref: str) -> str:
+def validate_approved_target_ref(repo: str | Path, ref: str, *, expected_identity: str | None = None) -> str:
     """Require an exact, literal local branch ref (no revision expressions)."""
     if not isinstance(ref, str) or not ref.startswith("refs/heads/"):
         raise HandoffPublicationError("approved integration target must be a literal fully qualified branch ref")
     result = subprocess.run(["git", "-C", str(repo), "check-ref-format", ref], capture_output=True, text=True)
     if result.returncode:
         raise HandoffPublicationError("approved integration target must be a literal fully qualified branch ref")
+    symbolic = subprocess.run(["git", "-C", str(repo), "symbolic-ref", "--quiet", ref], capture_output=True, text=True)
+    if symbolic.returncode == 0:
+        raise HandoffPublicationError("approved integration target must not be a symbolic branch ref")
+    if expected_identity is not None and ref.removeprefix("refs/heads/") != expected_identity:
+        raise HandoffPublicationError("approved integration-target identity does not canonically match the exact branch ref")
     return ref
 
 
@@ -1115,6 +1147,7 @@ def publish_handoff(
         raise HandoffPublicationError("publisher task is outside the frozen root set")
     if approved_target_identity != handoff.get("stale_base", {}).get("target_identity"):
         raise HandoffPublicationError("approved integration-target identity differs from the verified handoff")
+    validate_approved_target_ref(repo, approved_target_ref, expected_identity=approved_target_identity)
     root_common, controller_common = _git_common_dir(repo), _git_common_dir(controller_repo)
     root_branch = _git(repo, "symbolic-ref", "HEAD")
     controller_branch = _git(controller_repo, "symbolic-ref", "HEAD")
