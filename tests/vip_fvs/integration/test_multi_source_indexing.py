@@ -284,6 +284,89 @@ def test_indexer_refuses_locator_change_after_snapshot_without_persisting_source
     assert committed_rows == 0
 
 
+def test_locator_change_at_association_write_is_not_committed_as_authorized_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    import numpy as np
+
+    from persistent_local_index import indexer as indexer_module
+    from persistent_local_index.media import SampledFrame, StreamInfo
+    from persistent_local_index.model_space import build_generation_spec
+    from persistent_local_index.storage import connect_db, open_or_create_generation
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine, SemanticSpace
+
+    source = tmp_path / "source.mp4"
+    authorized_bytes = b"manifest-authorized-before-association"
+    changed_bytes = b"replacement-between-validation-and-association"
+    source.write_bytes(authorized_bytes)
+    entry = _entry(source, "rev-race", authorized_bytes)
+    index_root = tmp_path / "index"
+
+    def probe_stream(snapshot):
+        assert Path(snapshot).read_bytes() == authorized_bytes
+        return StreamInfo(0, "synthetic", 16, 16, 1, 1, 1.0)
+
+    def sample_one_pass(snapshot, _interval, frames_dir):
+        frame = Path(frames_dir) / "000000.png"
+        frame.parent.mkdir(parents=True, exist_ok=True)
+        frame.write_bytes(Path(snapshot).read_bytes())
+        return [SampledFrame(0, 0.0, 1, 1, "00:00:00.000", frame)]
+
+    def make_thumbnail(frame, thumbnail, **_kwargs):
+        thumbnail.parent.mkdir(parents=True, exist_ok=True)
+        thumbnail.write_bytes(Path(frame).read_bytes())
+
+    monkeypatch.setattr(indexer_module, "probe_stream", probe_stream)
+    monkeypatch.setattr(indexer_module, "sample_one_pass", sample_one_pass)
+    monkeypatch.setattr(indexer_module, "make_thumbnail", make_thumbnail)
+    original_upsert = indexer_module._upsert_location
+
+    def replace_locator_then_upsert(conn, location, source_sha256):
+        # This seam is reached after the current final locator validation and
+        # immediately before _upsert_location stats and persists the path.
+        source.write_bytes(changed_bytes)
+        return original_upsert(conn, location, source_sha256)
+
+    monkeypatch.setattr(indexer_module, "_upsert_location", replace_locator_then_upsert)
+
+    space = SemanticSpace(
+        model_identity="synthetic-test",
+        frozen_revision="synthetic-revision",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        image_preprocessing_digest="3" * 64,
+        text_preprocessing_contract="synthetic-contract",
+        embedding_dim=768,
+        dtype="float32",
+        normalization="l2",
+    )
+    spec = build_generation_spec(space)
+
+    _api()(
+        _manifest((entry,)),
+        index_root=index_root,
+        engine=PersistentLocalSemanticIndexEngine(),
+        semantic_space=space,
+        image_embedder=lambda paths: np.tile(
+            np.eye(1, 768, 0, dtype=np.float32), (len(paths), 1)
+        ),
+        authorize_source=lambda _entry: True,
+    )
+    generation = open_or_create_generation(index_root, spec)
+    conn = connect_db(generation)
+    try:
+        location = conn.execute(
+            "SELECT source_sha256 FROM source_locations WHERE path=?", (str(source),)
+        ).fetchone()
+    finally:
+        conn.close()
+
+    current_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    assert location is None or location["source_sha256"] == current_digest, (
+        "source location was committed to the authorized digest after the locator changed"
+    )
+
+
 def test_source_digest_change_refuses_that_entry_without_touching_unrelated_complete_entries(tmp_path: Path):
     changed = tmp_path / "changed.bin"
     good = tmp_path / "good.bin"

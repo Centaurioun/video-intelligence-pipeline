@@ -3,7 +3,7 @@
   "task": "H3-C02-BATCH008-VERIFICATION-FINDINGS-BOUNDED-REPAIR",
   "run_id": "H3-C02-BATCH008-20261004",
   "lane_id": "ROOT-REPAIR-001",
-  "status": "IMPLEMENTED_WITH_REVIEW_RISK_OPEN",
+  "status": "NEEDS_CONTRACT_RECONCILIATION",
   "base_candidate": "33cfc22825970c1839e118a6f5769b593587245c",
   "base_tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed",
   "branch": "repair/h3-c02-batch008-findings-20261004",
@@ -107,5 +107,86 @@
     "canonical_main_local": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
     "canonical_main_origin": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
     "note": "A receipt-only commit will advance the execution branch; final fetch verification follows that commit."
+  },
+  "follow_on_repair": {
+    "task": "H3-C02-P008-LOCATOR-ASSOCIATION-RACE-BOUNDED-REPAIR",
+    "run_id": "H3-C02-P008-LOCATOR-ASSOCIATION-RACE-20261004",
+    "lane_id": "ROOT-REPAIR-P008-001",
+    "start_head": "21fa311e1a26e74fe2b1e0b2d957024e6d0438b4",
+    "start_tree": "72cb960550292b1d6dd58979da0f160198464346",
+    "status": "NEEDS_CONTRACT_RECONCILIATION",
+    "root_cause": {
+      "state": "CONFIRMED_FOR_CURRENT_REPAIR",
+      "summary": "Filesystem locator validation and SQLite source_locations commit are separate operations. A mutable path can change after validation and before the path-to-digest row is committed. The SQLite writer lock/transaction cannot prevent an external filesystem mutation.",
+      "new_object_order": "Snapshot bytes are ingested; locator is validated at indexer.py; source_objects/samples/committed counts are committed in append_source_segment; source_locations is upserted in a later SQLite transaction.",
+      "duplicate_reuse_order": "Locator is validated, then source_locations is upserted in a separate SQLite transaction.",
+      "evidence_refs": [
+        "experiments/persistent_local_index/indexer.py:228-243",
+        "experiments/persistent_local_index/indexer.py:283-303",
+        "experiments/persistent_local_index/indexer.py:329-339",
+        "experiments/persistent_local_index/storage.py:433-495",
+        "docs/architecture/CANONICAL_CONTRACTS.md:24-28,38-41",
+        "docs/architecture/ASTRA_DECISION_REGISTER.md:18",
+        "docs/implementation-spec-v1.1.md:48-51,73-77,313-315"
+      ]
+    },
+    "acceptance_invariant": "A mutable original locator must never be persisted as a valid path-to-authorized-digest association based on a check that can become stale before the association is committed.",
+    "red": {
+      "test": "tests/vip_fvs/integration/test_multi_source_indexing.py::test_locator_change_at_association_write_is_not_committed_as_authorized_digest",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py::test_locator_change_at_association_write_is_not_committed_as_authorized_digest",
+      "result": "1 failed as expected on exact starting HEAD; deterministic replacement occurs at _upsert_location after final locator validation; source_locations persisted the authorized digest while the original path contained a different digest."
+    },
+    "repair_disposition": {
+      "production_changes": "NOT_ATTEMPTED",
+      "reason": "No atomic filesystem-validation plus SQLite-commit boundary exists in the current contract. Revalidating closer to commit still leaves a filesystem mutation interval. Persisting a snapshot locator or changing location identity/storage semantics would require a contract decision and could not be silently introduced.",
+      "preserved": [
+        "private digest-verified snapshot ingestion",
+        "duplicate-byte reuse",
+        "per-source failure isolation",
+        "authorization before source/engine access",
+        "no source mutation",
+        "null refusal-only generation/space IDs"
+      ]
+    },
+    "persistence_oracle": "RED observed: source_locations[path] equals the manifest-authorized digest after the test changes that path to distinct bytes immediately before the upsert; current path digest differs from the committed association digest.",
+    "regressions": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/integration/test_local_semantic_synthetic.py tests/vip_fvs/integration/test_multi_source_indexing.py experiments/persistent_local_index/tests/test_indexer.py -k not locator_change_at_association_write_is_not_committed_as_authorized_digest",
+      "result": "49 passed, 1 deselected; the deselected test is the expected-red P008 race reproducer."
+    },
+    "parallel_read_only_lanes": {
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "status": "TERMINAL_INACTIVE",
+      "lanes": [
+        "P008-TXN-ORDER-001",
+        "P008-SQLITE-SEMANTICS-001",
+        "P008-ADVERSARIAL-SCHEDULE-001",
+        "P008-DUPLICATE-REUSE-001",
+        "P008-PROVENANCE-ASSOCIATION-001",
+        "P008-REGRESSION-MAP-001"
+      ],
+      "summary": "Confirmed separate duplicate/new-object association paths, the stale-check window, frozen locator/provenance semantics, and existing regression scope."
+    },
+    "code_review": "NOT_RUN; no BUILD_GREEN candidate exists, so the requested post-green exact-diff review was not triggered.",
+    "contract_deltas": [],
+    "problems": [
+      {
+        "problem_id": "H3-C02-P008-LOCATOR-ASSOCIATION-RACE",
+        "status": "OPEN_NEEDS_CONTRACT_RECONCILIATION",
+        "next_action": "Resolve whether source_locations must bind the mutable original locator, or authorize an immutable durable locator representation and required provenance/authorization joins; then resume repair and exact-candidate verification."
+      }
+    ],
+    "final_head": null,
+    "final_tree": null,
+    "durable_handoff": ".orchestration/remaining-work/runs/H3-C02/batch008-bounded-repair.json",
+    "push_status": "PENDING_NON_FORCE_PUSH_AND_FETCH_VERIFICATION",
+    "pre_push_checks": {
+      "workspace_verifier": {
+        "command": "bash scripts/verify-workspace.sh",
+        "result": "FAILED with 4 categories: current branch is not main; reference-pack source/map integrity check failed; prototype .env.local absent/not ignored; verifier source authorization classified src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py as unauthorized. These are checkout/portfolio-baseline conditions; this task changed only the test and run evidence.",
+        "tracked_secret_scan": "PASS; high-confidence secret scan has no tracked-file matches."
+      },
+      "diff_check": "PASS: git diff --cached --check"
+    }
   }
 }
