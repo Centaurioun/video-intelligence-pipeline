@@ -353,6 +353,31 @@ def _consume_n4a_primitive(
     return primitive
 
 
+def _claim_n4a_handoff(handoff: N4ASealHandoff) -> VerifiedRepositoryContext:
+    """Claim an exact registered handoff using its capability's registered context."""
+    if type(handoff) is not N4ASealHandoff:
+        raise _fail("N4B handoff must be the exact registered instance")
+    capability = handoff.capability
+    if type(capability) is not N4ASealCapability:
+        raise _fail("N4B handoff capability must be the exact opaque instance")
+    with _REGISTRY_LOCK:
+        record = _REGISTRY.get(id(capability))
+        source_record = _REGISTRY.get(id(handoff.source_application))
+        if (record is None or len(record) != 8 or record[0] is not capability
+                or record[3] != "seal-capability" or record[1] is None
+                or handoff.capability is not capability
+                or source_record is None or source_record[0] is not handoff.source_application
+                or source_record[1] is not record[1]
+                or source_record[2] != record[2]
+                or source_record[3] != "transient-app"):
+            raise _fail("N4B handoff has no exact registered repository context")
+        repository_context = record[1]
+    _claim_n4a_lifecycle(
+        capability, repository_context, claimant="n4b_seal", handoff=handoff,
+    )
+    return repository_context
+
+
 def _validate_destination_identity(
     destination: VerifierOwnedSealedDestination,
     repository_context: VerifiedRepositoryContext,
