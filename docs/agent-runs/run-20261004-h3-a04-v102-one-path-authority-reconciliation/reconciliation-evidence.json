@@ -1,7 +1,7 @@
 {
   "schema_version": "h3-a04-authority-reconciliation-evidence.v1",
   "task": "H3-A04-V1.0.2-ONE-PATH-WRITE-DOMAIN-AUTHORITY-RECONCILIATION",
-  "status": "CONTROL_PLANE_RECONCILED_PENDING_PACKET_PREFLIGHT_AND_INDEPENDENT_REVIEW",
+  "status": "AUTHORITY_RECONCILIATION_COMPLETE",
   "controller_base": {
     "branch": "codex/h3-e01-repaired-generation-reconciliation-20261004",
     "head": "a3fab5abc3ecdda40c2238626d6141e6518d6775"
@@ -64,12 +64,31 @@
       "passed": 99
     },
     "git_diff_check": "PASS",
-    "packet_preflight": "PENDING_COMMIT_BINDING",
-    "independent_review": "PENDING"
+    "packet_preflight": {
+      "status": "PASS",
+      "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+      "a03_dependency_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+      "authority_sha256": "d384980d26a7d521a049578dbbf48a575bae702594a2a2a795f6122662a15e27"
+    },
+    "independent_review": {
+      "status": "PASS",
+      "ref": "docs/agent-runs/run-20261004-h3-a04-v102-one-path-authority-reconciliation/independent-review.json",
+      "candidate_head_reviewed": "6e28e54a7ca3d47131d20d8081caf1be28718056"
+    },
+    "workspace_verifier": {
+      "status": "FAIL_WITH_EXISTING_ENVIRONMENTAL_LIMITATIONS",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ],
+      "high_confidence_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES"
+    }
   },
   "product_code_changed": false,
   "contract_deltas": [],
   "problems": [],
   "final_head": null,
-  "push_status": "PENDING"
+  "push_status": "PENDING_NON_FORCE_PUSH",
+  "candidate_generation": null,
+  "dispatch_performed": false
 }

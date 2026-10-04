@@ -1,0 +1,25 @@
+{
+  "schema_version": "h3-a04-authority-reconciliation-independent-review.v1",
+  "lane_id": "H3-A04-V1.0.2-RECONCILIATION-REVIEW-001",
+  "status": "PASS",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "base_sha": "a3fab5abc3ecdda40c2238626d6141e6518d6775",
+  "candidate_head_reviewed": "6e28e54a7ca3d47131d20d8081caf1be28718056",
+  "findings": {
+    "exactly_one_write_domain_path_added": [
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+    ],
+    "behavior_change": false,
+    "contract_change": false,
+    "v1_0_1_core_md_byte_immutable": true,
+    "v1_0_1_core_json_byte_immutable": true,
+    "v1_0_1_owner_record_byte_immutable": true,
+    "only_h3_a04_atlas_node_changed": true,
+    "a03_state_unchanged": true,
+    "other_atlas_nodes_and_task_state_unchanged": true,
+    "product_source_code_changed": false,
+    "validator_rejects_unauthorized_path": true
+  },
+  "review_note": "Candidate passed the requested authority, scope, immutability, and Atlas-state checks. Reviewer could not run pytest in its environment; root ran the focused suite using the existing project .venv and observed 99 passed."
+}
