@@ -298,6 +298,7 @@
     "history": {
       "type": "object",
       "additionalProperties": false,
+      "description": "For generation_ordinal greater than one, prior_generation_id MUST identify the immediate preceding ordinal for the same task_id, and prior_handoff_ref MUST be exactly equal to supersedes as a complete immutable evidence ref. The prior ledger head and publication checkpoint MUST establish continuity to that predecessor. Consumers MUST enforce these cross-field and historical bindings semantically.",
       "required": ["prior_generation_id", "prior_handoff_ref", "supersession_reason"],
       "properties": {
         "prior_generation_id": {"oneOf": [{"type": "null"}, {"type": "string", "pattern": "^g01-root-generation/H3-(?:A07|B05|C05|D05|E05|F03)/[0-9]{8}$"}]},

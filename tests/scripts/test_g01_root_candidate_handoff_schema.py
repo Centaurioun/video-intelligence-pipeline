@@ -83,6 +83,21 @@ def valid_document() -> dict:
     }
 
 
+def later_generation_document() -> dict:
+    document = valid_document()
+    document["generation_id"] = "g01-root-generation/H3-A07/00000002"
+    document["generation_ordinal"] = 2
+    document["prior_ledger_head_sha"] = "7" * 40
+    prior_ref = evidence_ref("prior-handoff")
+    document["supersedes"] = copy.deepcopy(prior_ref)
+    document["history"] = {
+        "prior_generation_id": "g01-root-generation/H3-A07/00000001",
+        "prior_handoff_ref": copy.deepcopy(prior_ref),
+        "supersession_reason": "synthetic later closure",
+    }
+    return document
+
+
 def errors(document: dict) -> list:
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     return list(Draft202012Validator(schema).iter_errors(document))
@@ -156,6 +171,9 @@ def test_generation_ordinal_binding_and_property_id_uniqueness_are_declared_sema
     assert "exactly equal the enclosing consumed_contracts or produced_contracts" in schema["$defs"]["contractSnapshot"]["description"]
     assert "MUST be CURRENT iff" in schema["$defs"]["staleBase"]["description"]
     assert "MUST exactly equal the enclosing handoff identity" in schema["$defs"]["featureReview"]["description"]
+    history_description = schema["$defs"]["history"]["description"]
+    assert "immediate preceding ordinal for the same task_id" in history_description
+    assert "MUST be exactly equal to supersedes" in history_description
     mismatch = valid_document()
     mismatch["generation_id"] = "g01-root-generation/H3-A07/00000002"
     assert errors(mismatch) == []
@@ -168,6 +186,10 @@ def test_generation_ordinal_binding_and_property_id_uniqueness_are_declared_sema
     contract_mismatch = valid_document()
     contract_mismatch["contract_snapshot_refs"]["consumed"]["contracts"][0]["fingerprint"] = "6" * 40
     assert errors(contract_mismatch) == []
+    predecessor_mismatch = later_generation_document()
+    predecessor_mismatch["history"]["prior_generation_id"] = "g01-root-generation/H3-B05/00000007"
+    predecessor_mismatch["history"]["prior_handoff_ref"] = evidence_ref("different-predecessor")
+    assert errors(predecessor_mismatch) == []
 
 
 @pytest.mark.parametrize("locator", [{"type": "URL", "object_id": "a" * 40, "path": "evidence/a.json"}, {"type": "GIT_BLOB", "object_id": "a" * 40, "path": "../mutable.json"}, {"type": "GIT_BLOB", "object_id": "a" * 40, "path": "/tmp/evidence.json"}, {"type": "GIT_BLOB", "object_id": "a" * 40, "path": "https://example.test/evidence.json"}])
