@@ -1,0 +1,72 @@
+{
+  "schema": "h3-b05-protected-host-collision-inventory.v1",
+  "task": "H3-B05-T1-PROTECTED-HOST-PHASE-A-READONLY-PREFLIGHT",
+  "observed_at_utc": "2026-10-04T19:17:41Z",
+  "plan_head": "d97ed96078ea5a9ff3f0bb2095be5227594b0b1c",
+  "host": "Yusuf-MacBook-Pro.local; macOS 26.6.2 (25G83); Darwin 25.6.0 arm64",
+  "scope": "Read-only, exact-string and B05-family probes only; no global resource cleanup or mutation.",
+  "items": [
+    {
+      "resource": "launchd label",
+      "proposed_identifier": "NOT_SPECIFIED_IN_PLAN/DESIGN",
+      "collision_status": "NOT_OBSERVED",
+      "evidence": "Read-only `/bin/launchctl print system` and `/bin/launchctl list` output searched for b05, video-intelligence, vip-fvs and supervisor patterns; no B05-specific match. Exact future label unset, so exact-name collision cannot be ruled out."
+    },
+    {
+      "resource": "service account name",
+      "proposed_identifier": "NOT_SPECIFIED_IN_PLAN/DESIGN",
+      "collision_status": "NOT_OBSERVED",
+      "evidence": "Directory Services user list searched for b05, vip, video, supervisor and service patterns; no corresponding account. Exact future account name unset."
+    },
+    {
+      "resource": "UID candidates",
+      "proposed_identifier": "NOT_SELECTED; no candidate range specified",
+      "collision_status": "NOT_OBSERVED",
+      "evidence": "Existing local users and UniqueIDs enumerated read-only. No candidate numeric ID selected by instruction; exact future UID collision cannot be assessed until proposed."
+    },
+    {
+      "resource": "GID candidates",
+      "proposed_identifier": "NOT_SELECTED; no candidate range specified",
+      "collision_status": "NOT_OBSERVED",
+      "evidence": "Existing local groups and PrimaryGroupIDs enumerated read-only. No candidate numeric ID selected by instruction; exact future GID collision cannot be assessed until proposed."
+    },
+    {
+      "resource": "protected root",
+      "proposed_identifier": "/Library/Application Support/Video Intelligence Pipeline/B05",
+      "collision_status": "NO_PATH_OBSERVED",
+      "evidence": "`/bin/ls -ldeO@` reported no such path for proposed root; parent metadata separately observed."
+    },
+    {
+      "resource": "state/revocation root",
+      "proposed_identifier": ".../B05/state and .../B05/state/revocations",
+      "collision_status": "NO_PATH_OBSERVED",
+      "evidence": "Descendants absent along with proposed root; no current/revocation source established in prior Milestone-A evidence."
+    },
+    {
+      "resource": "candidate release root",
+      "proposed_identifier": ".../B05/candidates/releases",
+      "collision_status": "NO_PATH_OBSERVED",
+      "evidence": "Proposed B05 root and descendants absent."
+    },
+    {
+      "resource": "runtime release root",
+      "proposed_identifier": ".../B05/runtimes/releases",
+      "collision_status": "NO_PATH_OBSERVED",
+      "evidence": "Proposed B05 root and descendants absent."
+    },
+    {
+      "resource": "model release root",
+      "proposed_identifier": ".../B05/models/releases",
+      "collision_status": "NO_PATH_OBSERVED",
+      "evidence": "Proposed root absent; no suitable local model candidate in bounded search."
+    },
+    {
+      "resource": "XPC/Mach service identifier",
+      "proposed_identifier": "NOT_SPECIFIED_IN_PLAN/DESIGN",
+      "collision_status": "NOT_OBSERVED",
+      "evidence": "No literal target MachService name frozen in plan/design. Read-only current launchd output and planned-name grep had no B05-specific match. Exact future service-name collision remains undecidable until selected."
+    }
+  ],
+  "summary": "No B05-named account, matching active service/process label, or proposed protected path observed. Exact label, account name, XPC/Mach name, and UID/GID candidates are unspecified, so exact collision state remains NOT_OBSERVED. No collision was removed or changed.",
+  "write_or_removal_performed": false
+}

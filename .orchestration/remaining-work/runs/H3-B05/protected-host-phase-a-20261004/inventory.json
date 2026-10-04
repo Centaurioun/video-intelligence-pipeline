@@ -1,0 +1,215 @@
+{
+  "schema": "h3-b05-protected-host-phase-a-inventory.v1",
+  "task": "H3-B05-T1-PROTECTED-HOST-PHASE-A-READONLY-PREFLIGHT",
+  "status": "PHASE_A_INVENTORY_COMPLETE",
+  "observed_at_utc": "2026-10-04T19:17:41Z",
+  "plan_branch": "execution/h3-b05-t1-provisioning-plan-20261004",
+  "plan_head": "d97ed96078ea5a9ff3f0bb2095be5227594b0b1c",
+  "approved_architecture_design_head": "4b1c418a5378cd27597a057abafdfa1188e74963",
+  "execution_branch": "execution/h3-b05-t1-protected-host-phase-a-20261004",
+  "execution_base_head": "d97ed96078ea5a9ff3f0bb2095be5227594b0b1c",
+  "host_identity": {
+    "host": {
+      "status": "OBSERVED",
+      "command": "/usr/bin/uname -a",
+      "output": "Darwin Yusuf-MacBook-Pro.local 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:19:08 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6050 arm64"
+    },
+    "product_version": {
+      "status": "OBSERVED",
+      "command": "/usr/bin/sw_vers",
+      "output": "ProductName: macOS\nProductVersion: 26.6.2\nBuildVersion: 25G83"
+    },
+    "darwin_kernel": {
+      "status": "OBSERVED",
+      "output": "Darwin 25.6.0; xnu-12377.161.14~5/RELEASE_ARM64_T6050"
+    },
+    "architecture": {
+      "status": "OBSERVED",
+      "command": "/usr/sbin/sysctl -n hw.machine",
+      "output": "arm64"
+    },
+    "interactive_identity": {
+      "status": "OBSERVED",
+      "username": "yusuf",
+      "uid": 501,
+      "primary_gid": 20,
+      "primary_group": "staff",
+      "groups_output": "uid=501(yusuf) gid=20(staff) groups=20(staff),12(everyone),61(localaccounts),79(_appserverusr),80(admin),81(_appserveradm),701(com.apple.sharepoint.group.1),33(_appstore),98(_lpadmin),100(_lpoperator),204(_developer),250(_analyticsusers),395(com.apple.access_ftp),398(com.apple.access_screensharing),399(com.apple.access_ssh),400(com.apple.access_remote_ae)",
+      "account_record_output": "NFSHomeDirectory: /Users/yusuf\nPrimaryGroupID: 20\nUniqueID: 501",
+      "admin_group_record_output": "GroupMembership: root yusuf _mbsetupuser",
+      "commands": [
+        "/usr/bin/id",
+        "/usr/bin/dscl . -read /Users/yusuf NFSHomeDirectory PrimaryGroupID UniqueID",
+        "/usr/bin/dscl . -read /Groups/admin GroupMembership"
+      ],
+      "admin_membership": true
+    },
+    "system_account_enumeration": {
+      "status": "OBSERVED",
+      "method": "Read-only `dscl . -list /Users UniqueID` and `dscl . -list /Groups PrimaryGroupID`; no B05/VIP/video/supervisor/service-like names matched. No future service account name or numeric UID/GID range is specified, and no final IDs were selected."
+    }
+  },
+  "local_toolchain": {
+    "status": "OBSERVED",
+    "xcode_select": "/Applications/Xcode.app/Contents/Developer",
+    "xcode": "Xcode 27.0; Build version 27A266a",
+    "sdk_path": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+    "sdk_version": "27.0",
+    "swift": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift",
+    "clang": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+    "caveat": "Installed macOS is 26.6.2 while selected SDK is 27.0; SDK declarations were checked for availability annotations and local host manuals preferred where installed. No compile or runtime API probe was performed."
+  },
+  "filesystem_security": {
+    "status": "OBSERVED",
+    "volume_facts": {
+      "root": "disk3s1s1 APFS sealed system snapshot, mounted read-only; 926 GiB size in `df -h`, 263 GiB available on shared container in `df`.",
+      "data": "/System/Volumes/Data is APFS, mounted read-write with `protect, root data` flags; 71% capacity used and 274610804 KiB available in `df -k`.",
+      "diskutil": "APFS container free space 282280087552 bytes (282.3 GB); volume owners enabled; FileVault reported off; root volume reports read-only.",
+      "sip": {
+        "status": "OBSERVED",
+        "command": "/usr/sbin/csrutil status",
+        "output": "System Integrity Protection status: disabled."
+      }
+    },
+    "candidate_parent_metadata": [
+      {
+        "path": "/Library",
+        "status": "OBSERVED",
+        "command": "/bin/ls -ldeO@ /Library",
+        "output": "drwxr-xr-x 71 root wheel sunlnk 2272 Sep 3 22:37 /Library",
+        "stat": "owner=root:wheel mode=drwxr-xr-x flags=sunlnk"
+      },
+      {
+        "path": "/Library/LaunchDaemons",
+        "status": "OBSERVED",
+        "command": "/bin/ls -ldeO@ /Library/LaunchDaemons",
+        "output": "drwxr-xr-x 11 root wheel - 352 Sep 19 09:47 /Library/LaunchDaemons",
+        "stat": "owner=root:wheel mode=drwxr-xr-x flags=-"
+      },
+      {
+        "path": "/Library/Application Support",
+        "status": "OBSERVED",
+        "command": "/bin/ls -ldeO@ '/Library/Application Support'",
+        "output": "drwxr-xr-x 17 root admin - 544 Sep 3 21:42 /Library/Application Support",
+        "stat": "owner=root:admin mode=drwxr-xr-x flags=-"
+      }
+    ],
+    "acl_observation": "`/bin/ls -ldeO@` displayed no ACL entries for these three parents. Metadata only; no effective-access/write test was attempted, no ancestor-wide ACL proof is claimed, and no attributes changed.",
+    "interpretation_limit": "Mode/owner metadata describes observed paths at observation time. The interactive user is admin-group member; no claim is made about behavior after admin/root elevation. SIP disabled is observed and not treated as proof of writability or exploitability."
+  },
+  "local_model_artifact": {
+    "status": "BLOCKER",
+    "blocker": "BLOCKED_TRUST_BOUNDARY_MODEL_ARTIFACT_NOT_OBSERVED",
+    "required_family": "SigLIP-compatible local artifact required by approved B05 design; no substitute used.",
+    "bounded_search_roots": [
+      {
+        "path": "/Users/yusuf/.cache/huggingface/hub",
+        "basis": "prior bounded inventory and standard local Hugging Face cache"
+      },
+      {
+        "path": "/Users/yusuf/.lmstudio/models",
+        "basis": "prior bounded inventory and project-known local model location"
+      },
+      {
+        "path": "/Users/yusuf/Repos/video-intelligence-pipeline",
+        "basis": "project/repository SigLIP references; maxdepth 5, matching names only"
+      }
+    ],
+    "commands": [
+      "/usr/bin/find /Users/yusuf/.cache/huggingface/hub -maxdepth 2 -iname '*siglip*' -print",
+      "/usr/bin/find /Users/yusuf/.lmstudio/models -maxdepth 5 -iname '*siglip*' -print",
+      "/usr/bin/find /Users/yusuf/Repos/video-intelligence-pipeline -maxdepth 5 -iname '*siglip*' -print"
+    ],
+    "result": "No matching SigLIP artifact path observed in bounded roots. Existing cache roots are caller-owned, mode 755; not protected B05 release roots.",
+    "artifact_path": "NOT_OBSERVED",
+    "file_manifest": "NOT_OBSERVED; no candidate artifact found",
+    "checkpoint_config_tokenizer_processor_completeness": "NOT_OBSERVED; no candidate artifact found",
+    "size": "NOT_OBSERVED; no candidate artifact found",
+    "digest": "NOT_OBSERVED; no candidate found; no multi-GB hashing performed",
+    "limitation": "No recursive home scan, model content read, model load, hash, download, or installation occurred. This bounded result is not host-wide absence."
+  },
+  "direct_query_local": {
+    "status": "OBSERVED",
+    "result": "FAIL_CLOSED_BY_STATIC_SOURCE_EVIDENCE",
+    "source": "src/vip_fvs/cli.py::_load_query_authorization",
+    "evidence": "After validating caller-supplied record, function unconditionally raises QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE before `_query_local` calls `_real_runtime` or constructs the query engine. Existing test source `tests/vip_fvs/integration/test_product_index_query.py::test_query_local_rejects_caller_generated_policy_scope_provenance_before_runtime` asserts runtime/query calls remain untouched; inspected but not executed.",
+    "runtime_test": "NOT_OBSERVED; no query, model load, or test execution performed."
+  },
+  "prior_milestone_a_baseline": {
+    "source": ".orchestration/remaining-work/runs/H3-B05/milestone-a-host-trust-20261004/inventory.json and host-observations.json at plan HEAD",
+    "status": "OBSERVED_FOR_PRIOR_OBSERVATION; RECONFIRMED_SCOPED_HOST_FACTS",
+    "facts": {
+      "ordinary_caller_can_mutate_observed_candidate_runtime_controller_paths": "OBSERVED in prior evidence: caller-owned worktree, controller-state JSON, Homebrew Python/runtime; this Phase A shell remains UID 501 in caller-owned repository worktree.",
+      "protected_b05_supervisor_active": "NOT_OBSERVED; no B05-specific launchd/process match in bounded probes.",
+      "protected_current_or_revocation_source": "NOT_OBSERVED; proposed state and revocation directories absent; no selector found in prior inventory.",
+      "private_authority_channel": "NOT_OBSERVED; prior/current evidence shows no B05 private IPC/one-use channel; no exhaustive system IPC audit claimed."
+    }
+  },
+  "mutation_audit": {
+    "status": "OBSERVED",
+    "mutations_performed_on_host": false,
+    "records": "No privileged/admin-authenticated command; no account or ACL write; no chmod/chown/chflags; no launchd registration or service lifecycle command; no XPC installation; no protected directories; no state/revocation publication; no model action; no provider/cloud call; no product source/core/Atlas edit. One repository Git fetch was performed for turn synchronization; only task evidence files and Git metadata were written. Host-state mutation was not performed."
+  },
+  "platform_capabilities": {
+    "launchd_system_domain": {
+      "status": "OBSERVED",
+      "source": "/usr/share/man/man1/launchctl.1",
+      "finding": "System domain is documented and read/query was used read-only."
+    },
+    "launchd_plist_semantics": {
+      "status": "OBSERVED",
+      "source": "/usr/share/man/man5/launchd.plist.5",
+      "finding": "Label, MachServices, UserName, GroupName documented; identity keys apply to privileged system domain."
+    },
+    "service_account_execution": {
+      "status": "OBSERVED",
+      "source": "/usr/share/man/man5/launchd.plist.5",
+      "finding": "UserName/GroupName supported for system services; account creation mechanism and chosen IDs NOT_OBSERVED."
+    },
+    "xpc_mach_listener": {
+      "status": "OBSERVED",
+      "source": "Xcode SDK 27.0 xpc/connection.h and launchd.plist.5",
+      "finding": "xpc_connection_create_mach_service declared available macOS 10.7; no listener installed/started."
+    },
+    "peer_code_requirement": {
+      "status": "OBSERVED",
+      "source": "Xcode SDK 27.0 xpc/connection.h",
+      "finding": "xpc_connection_set_peer_code_signing_requirement declared available macOS 12.0; installed macOS is 26.6.2."
+    },
+    "peer_credentials": {
+      "status": "OBSERVED",
+      "source": "Xcode SDK 27.0 xpc/connection.h",
+      "finding": "xpc_connection_get_pid/get_euid/get_egid declared; raw XPC audit-token getter NOT_OBSERVED in public headers."
+    },
+    "raw_xpc_audit_token_accessor": {
+      "status": "NOT_OBSERVED",
+      "source": "Xcode SDK 27.0 public xpc headers",
+      "finding": "No connection-to-audit-token getter declaration found; BSM token conversion functions exist but accessor binding is not established."
+    },
+    "code_requirement_apis": {
+      "status": "OBSERVED",
+      "source": "Security.framework SecRequirement.h, SecCode.h; /usr/share/man/man1/codesign.1",
+      "finding": "Requirement compile/validation and codesign requirement verification documented."
+    },
+    "process_identity": {
+      "status": "OBSERVED",
+      "source": "SDK libproc.h, sys/proc_info.h, bsm/libbsm.h",
+      "finding": "proc_pidinfo/proc_pidpath, PROC_PIDTBSDINFO start-time fields, and audit-token PID/PID-version converters declared; no process identity test performed."
+    },
+    "descriptor_inheritance": {
+      "status": "OBSERVED",
+      "source": "SDK sys/fcntl.h, sys/spawn.h, spawn manuals",
+      "finding": "O_CLOEXEC, FD_CLOEXEC, F_DUPFD_CLOEXEC, POSIX_SPAWN_CLOEXEC_DEFAULT and spawn dup2 actions declared/documented."
+    },
+    "filesystem_acl_ownership": {
+      "status": "OBSERVED",
+      "source": "APFS path metadata and SDK acl(3)",
+      "finding": "Parent owner/mode and visible ACL entries observed; effective access/inheritance behavior NOT_OBSERVED because no write/effective-access test was allowed."
+    },
+    "local_signing_identity_suitability": {
+      "status": "NOT_OBSERVED",
+      "source": "/usr/bin/security find-identity -v -p codesigning",
+      "finding": "One valid Apple Development identity is present, but final designated requirement, publisher identity and key custody are not fixed."
+    }
+  }
+}
