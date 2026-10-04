@@ -192,8 +192,8 @@
       }
     ],
     "current_batch_findings": "Recorded separately from implementation defects; no Atlas/registry/prompt/ledger changes made and no packets dispatched.",
-    "durable_handoff": "This reconciliation object records all Task15 commands and dispositions against the exact frozen candidate; current-batch fail-closed results and reviewer finding remain open.",
-    "push_status": "PENDING_FINAL_RECEIPT_COMMIT_AND_FAST_FORWARD_CHECK",
+    "durable_handoff": "Task15 verification record committed and pushed on the Task14 implementation branch; frozen implementation candidate remains 9a325bc8bee2ff164eb10583dc31e05ddcc73056. Current-batch fail-closed results and reviewer finding remain open.",
+    "push_status": "PASS: non-force fast-forward push of receipt-only Task15 commit 130a754b2bac65f72a265b732770aae93e8d7681 to origin/implementation/persistent-indexer-ledger-v1-task14-adversarial-20261004; canonical main unchanged and not integrated",
     "next_action": "ledger implementation complete"
   }
 }
