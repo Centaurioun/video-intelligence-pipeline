@@ -1,0 +1,39 @@
+{
+  "schema_version": "h4-oracle-memo.v1",
+  "run_id": "H3-A03-BUILD-20261003",
+  "lane_id": "H4-A03-ORACLE-01",
+  "status": "COMPLETE",
+  "base_sha": "26766b139725491a5b3cf2ef905fea9d873f9334",
+  "oracle": {
+    "kind": "independent_literal_bytes_from_frozen_successor_spec_git_blob",
+    "spec_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "extraction": "UTF-8 spec bytes; regex selects the single-line JSON code block immediately following '### Canonical fixture vector'; hash the captured line's UTF-8 bytes without newline",
+    "length_bytes": 2110,
+    "sha256": "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310",
+    "verified": true,
+    "independent_of_production_serializer": true
+  },
+  "evidence": [
+    {
+      "path": "tests/gate0/unit/test_evidence_projection.py",
+      "test": "test_capture_frozen_fixture_and_guarantee_limits",
+      "assertions": ["extract frozen fixture via git show <spec blob>", "fixture exists", "len(raw) == 2110", "sha256(raw) == expected digest", "JSON parses", "members count is 8", "source mapping ends with @[0,codeLimit)"]
+    },
+    {
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py",
+      "finding": "No identity.json expected-byte fixture or competing length/hash oracle found in this file."
+    },
+    {
+      "path": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+      "finding": "§3.3 and §9 confirm Task 5 owns canonical identity.json schema/serialization; amendment explicitly leaves Task 5 responsibility unchanged."
+    },
+    {
+      "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
+      "blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "finding": "Exact frozen predecessor plan object exists; repository working-tree pathname is absent at this lane base."
+    }
+  ],
+  "caveat": "The exact successor spec and plan pathnames are absent from this checkout; immutable bound Git blobs were used. The amended Task-4 document labels itself not implementation authority, while the assigned H3-A03 Frozen Core governs this BUILD lane and names the same successor spec/plan fingerprints. No tests were executed; this lane's task was read-only oracle identification and byte verification.",
+  "changed_paths": [".orchestration/remaining-work/runs/H3-A03/lanes/H4-A03-ORACLE-01.json"],
+  "open_issues": []
+}

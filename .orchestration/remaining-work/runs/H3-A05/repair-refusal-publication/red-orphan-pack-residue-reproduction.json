@@ -1,0 +1,13 @@
+{
+  "task": "H3-A05-REFUSAL-SAFE-GIT-PUBLICATION-BOUNDED-REPAIR",
+  "generation": 3,
+  "candidate_under_test": "5956fc205a9bce2ff4ef63af81c6c1809fcc1f10",
+  "test": "test_failed_object_index_publication_leaves_real_object_database_unchanged",
+  "injected_conditions": [
+    "fail the second publication link",
+    "fail cleanup unlink for the final pack path"
+  ],
+  "observed_red": "The seal refused and the complete object-id set remained unchanged, but the test found an unindexed final pack file left in the real repository pack directory.",
+  "repair": "Publish the index first and the pack last, making the pack link the single final publication point.",
+  "post_repair_focused_green": "3 passed, 17 deselected in 4.35s"
+}

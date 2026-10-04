@@ -1,0 +1,61 @@
+{
+  "schema_version": "h4-lane-audit.v1",
+  "run_id": "H3-A03-BUILD-20261003",
+  "lane_id": "H4-A03-SERIALIZER-01",
+  "status": "COMPLETE_READ_ONLY_AUDIT",
+  "base_sha": "26766b139725491a5b3cf2ef905fea9d873f9334",
+  "scope": "Canonical identity serializer and closed-schema contract only; no product/test edits and no tests run.",
+  "governing_contract": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+    "successor_spec": "planning/g0-v7-task9-successor-spec-plan-v1:docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md#section-8",
+    "successor_plan": "planning/g0-v7-task9-successor-spec-plan-v1:docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md#task-5",
+    "task4_amendment": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md#sections-3.3,4,9",
+    "fixture_source": "planning/g0-v7-task9-successor-spec-plan-v1:docs/handoffs/g0-v7-task9-successor-spec-plan-v1/TRACEABILITY_MATRIX.json#/canonical_identity_fixture",
+    "fixture_oracle": {
+      "encoding": "UTF-8 without BOM; no final LF",
+      "byte_length": 2110,
+      "sha256": "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
+    }
+  },
+  "deterministic_byte_rules": [
+    "Serialize the complete identity object as UTF-8 without BOM; emit no insignificant whitespace and no final LF.",
+    "Sort every object key lexicographically by its UTF-8 byte sequence; do not depend on insertion/dict order.",
+    "Preserve only contract-defined array orders: code slots as stored; seven special slots -1 through -7; fixed member mapping key/value inventory.",
+    "Use shortest valid JSON escapes for quote, reverse solidus and controls; emit other Unicode scalar values directly as UTF-8 without normalization.",
+    "Integers are base-10 with no leading zero except zero; booleans/null use lowercase JSON tokens; floating-point values are disallowed."
+  ],
+  "closed_schema": {
+    "top_level_exact_fields": ["schema_version", "members", "source_member_mapping", "code_directory_identity", "requirements_blob_sha256", "cms_signature_blob_sha256", "n4a_boundary_primitive"],
+    "nested_exactness": [
+      "schema_version is exactly G0_S9_IDENTITY_V1.",
+      "members and source_member_mapping each contain the same exact eight member keys; values are the frozen fixed filenames/descriptors, without caller-selected or absolute/temp paths.",
+      "code_directory_identity has exactly sha256, code_limit, page_size, code_slot_sha256, special_slot_sha256; slot arrays retain required order and special-slot null is allowed only for -4 and -6.",
+      "n4a_boundary_primitive contains exactly format, renderer_input_sha256, renderer_input_octets, signer_entitlements_sha256, signer_entitlements_octets; format is N4A_BOUNDARY_PRIMITIVE_V1 and values/types preserve the exact measured primitive."
+    ],
+    "reject": [
+      "Any missing, unknown, extra, renamed, duplicate, wrong-type or null field/value; duplicate primitive occurrence or any extra primitive member.",
+      "Wrong schema literal, member inventory/value, fixed mapping, slot count/order/labels, digest format/cross-field mismatch, or null in a field not explicitly nullable.",
+      "Standalone team identifier; personal name/email/certificate common name; designated-requirement text or digest proxy; Requirements/CMS preimage bytes.",
+      "Application/source paths; capability, registry, capture-registration or handoff tokens; B commit/tree/blob identity or any other post-B-only identity; provider/parser selectors."
+    ],
+    "privacy_qualification": "The team identifier is not a standalone identity.json field, but remains structurally embedded in retained CodeDirectory bytes; never claim it is absent. Only Requirements/CMS digests remain, not their preimages."
+  },
+  "current_surface": {
+    "parser": "src/gate0/feasibility/macos_stage_b_evidence_projection.py::_ParsedSignedImageProjection and _parse_signed_image_projection_source (lines 465-490, 568-575) supply the Task-5 private handoff; seven exact retained bytes, requirements/CMS digests, slot state, CodeDirectoryIdentity, and exact primitive reference are carried. Parser validates source value shapes/cross-field relationships (lines 496-566), but does not validate primitive fields beyond its exact class or serialize identity JSON.",
+    "types": "src/gate0/feasibility/macos_stage_b_evidence_constants.py defines frozen SignedImageProjection and CodeDirectoryIdentity. The current primitive runtime declaration has five fields; tests/gate0/unit/evidence_boundary.py interface manifest records Literal N4A_BOUNDARY_PRIMITIVE_V1, str digests, and int octet counts.",
+    "tests_and_fixture": "tests/gate0/unit/test_evidence_projection.py::test_capture_frozen_fixture_and_guarantee_limits (lines 977-993) currently checks the historical literal vector's length/hash and parses its contents; test_capture_retained_values_and_privacy_closed and Task-4 tests cover source-byte/privacy and exact parsed aliases/shape. No project_signed_image/identity_json serializer tests are present at this base. The seven named H3-A03 identity tests in core.md are the required serializer acceptance surface."
+  },
+  "test_exposure_map": [
+    {"case": "independent canonical bytes, length/hash, stable repeated call", "test": "test_identity_json_literal_fixture_bytes_and_sha256; test_identity_json_repeat_serialization_is_identical", "oracle": "literal_json in TRACEABILITY_MATRIX.json, 2110 bytes, pinned SHA-256"},
+    {"case": "missing/extra/wrong-type, nested closed schema and prohibited fields/values", "test": "test_identity_json_rejects_missing_extra_duplicate_and_wrong_type_fields; test_identity_json_excludes_prohibited_values_and_post_b_identity", "note": "Include top-level and nested/primitive mutations; booleans must not pass integer fields."},
+    {"case": "duplicate keys and primitive exactly once", "test": "test_identity_json_rejects_missing_extra_duplicate_and_wrong_type_fields; test_identity_json_contains_primitive_exactly_once", "note": "A normal dict cannot represent duplicate keys; exercise the serializer's explicit ordered-pairs/duplicate detection boundary or equivalent malformed-input surface."},
+    {"case": "seven retained bytes and Requirements/CMS elision", "test": "test_projected_members_match_retained_source_bytes; test_projected_requirements_and_cms_preimages_are_elided", "existing_context": "Task-3 source test_capture_retained_values_and_privacy_closed already proves capture excludes fixture preimages."}
+  ],
+  "open_issues": [
+    "Serializer/project_signed_image and the required seven Task-5 tests are absent at this base; implementation is the remaining work, not an observed defect in current serializer behavior.",
+    "Spec and plan direct serializer rejection requirements are clear, while duplicate object-member detection needs an explicit test seam because built-in mapping objects cannot retain duplicate keys.",
+    "Task-4 parser accepts an exact N4ABoundaryPrimitive instance but does not validate its member values; Task-5 serializer must enforce fixed format, lowercase 64-hex digest strings, exact integer octet-count types (not bool), and no unapproved fields while preserving those exact values."
+  ],
+  "changed_paths": [".orchestration/remaining-work/runs/H3-A03/lanes/H4-A03-SERIALIZER-01.json"],
+  "tests_run": []
+}

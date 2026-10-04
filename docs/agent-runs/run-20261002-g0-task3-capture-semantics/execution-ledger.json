@@ -1,0 +1,46 @@
+{
+  "run_id": "run-20261002-g0-task3-capture-semantics",
+  "disposition": "TASK3_CANDIDATE_READY_FOR_OWNER_DISPOSITION",
+  "candidate": {
+    "sha": "a4d8387ede30c158426dfb16ec84e3dd85f254ac",
+    "tree": "7d3e8b1ef1fe86fd4846f3311e13e1bd73cfd11d",
+    "product_test_bytes_frozen": true,
+    "changed_product_test_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py"
+    ]
+  },
+  "evidence_checkpoint": "4165cb0484187dfa1b00ac9316a4977664110085",
+  "publication": {
+    "branch": "codex/g0-task3-capture-semantics-execution-20261002",
+    "push_mode": "normal non-force push",
+    "fetch_verified_local_equals_origin_at_checkpoint": true,
+    "canonical_main_local_origin_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "final_evidence_commit_requires_a_final_push_and_fetch_equality_check": true
+  },
+  "owner_disposition": {
+    "task3_accepted": false,
+    "tasks_4_12_resumed": false,
+    "problem": "P-G0R-T9-PROJECTION-DATAFLOW=OPEN",
+    "gate_promoted": false
+  },
+  "prohibited_activity": {
+    "rejected_candidates_used_as_code_or_template": false,
+    "canonical_main_mutated": false,
+    "protected_media_used": false,
+    "live_stage_b_executed": false,
+    "provider_model_cloud_activity": false
+  },
+  "evidence": [
+    "preflight.json",
+    "registration-red-green.json",
+    "increment-3.1-review.json",
+    "capture-red-green.json",
+    "refusal-red-green.json",
+    "candidate-finding-register.json",
+    "verification.json"
+  ]
+}

@@ -1,0 +1,80 @@
+SPEC blob                                                                observed=dc5c2a33dec4766c20cdade384066cb6f838a4ba             expected=dc5c2a33dec4766c20cdade384066cb6f838a4ba             PASS
+SPEC sha256                                                              observed=d8460062c6e582057c41d4e4e52a28bdd5e33c677884fa6474f5 expected=d8460062c6e582057c41d4e4e52a28bdd5e33c677884fa6474f5 PASS
+SPEC lines                                                               observed=1328                                                 expected=1328                                                 PASS
+SPEC utf-8 strict decode ok                                              observed=True                                                 expected=True                                                 PASS
+§3.3 declared echoes                                                     observed={'Nodes': 12, 'Conditional nodes': 0, 'Stages': 9, ' expected=-                                                    INFO
+TABLE-NODES rows                                                         observed=12                                                   expected=12                                                   PASS
+conditional nodes declared 0 (§3.2)                                      observed=1                                                    expected=1                                                    PASS
+TABLE-STAGES rows                                                        observed=9                                                    expected=9                                                    PASS
+§4.2 sub-stage rows                                                      observed=5                                                    expected=5                                                    PASS
+TABLE-EDGES rows                                                         observed=28                                                   expected=28                                                   PASS
+TABLE-NONEDGES rows                                                      observed=3                                                    expected=3                                                    PASS
+TABLE-PREDICATES rows                                                    observed=29                                                   expected=29                                                   PASS
+TABLE-CODES rows                                                         observed=29                                                   expected=29                                                   PASS
+TABLE-VERIFICATION-CHECKS rows                                           observed=21                                                   expected=21                                                   PASS
+TABLE-TIER1-GATE rows                                                    observed=21                                                   expected=21                                                   PASS
+§17 table-directory rows                                                 observed=8                                                    expected=8                                                    PASS
+rank map from §4.3                                                       observed={'S0': 0, 'S1': 1, 'S3': 1, 'S4': 1, 'S2': 2, 'S7':  expected=-                                                    INFO
+rank groups (distinct ranks)                                             observed=10                                                   expected=10                                                   PASS
+rank values contiguous 0..9                                              observed=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]                       expected=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]                       PASS
+edges with CONSUMER_RANK <= CONSUMED_RANK                                observed=[]                                                   expected=[]                                                   PASS
+edges with CONSUMER == CONSUMED                                          observed=[]                                                   expected=[]                                                   PASS
+duplicate ordered pairs in TABLE-EDGES                                   observed=0                                                    expected=0                                                    PASS
+edge rank cells disagreeing with §4.3 rank map                           observed=[]                                                   expected=[]                                                   PASS
+edge endpoints absent from §4.3 rank map                                 observed=[]                                                   expected=[]                                                   PASS
+enumerated equal-rank pairs                                              observed=3                                                    expected=3                                                    PASS
+equal-rank pairs missing from TABLE-NONEDGES                             observed=[]                                                   expected=[]                                                   PASS
+TABLE-NONEDGES rows that are not equal-rank pairs                        observed=[]                                                   expected=[]                                                   PASS
+distinct code tokens in TABLE-CODES                                      observed=29                                                   expected=29                                                   PASS
+predicate ids (29 rows: P1-P25 plus a/b/c sub-ids)                       observed=['P1', 'P2', 'P3a', 'P3b', 'P4', 'P5a', 'P5b', 'P6', expected=['P1', 'P2', 'P3a', 'P3b', 'P4', 'P5a', 'P5b', 'P6', PASS
+predicates naming != 1 code                                              observed={}                                                   expected={}                                                   PASS
+predicates naming a code not in TABLE-CODES                              observed={}                                                   expected={}                                                   PASS
+TABLE-CODES rows named by >1 predicate                                   observed={}                                                   expected={}                                                   PASS
+TABLE-CODES rows named by no predicate (orphans)                         observed=[]                                                   expected=[]                                                   PASS
+predicate count == code count                                            observed=29                                                   expected=29                                                   PASS
+predicates classed MACHINE_REQUIRES_TIER1                                observed=29                                                   expected=29                                                   PASS
+predicates classed MACHINE_AVAILABLE_NOW                                 observed=[]                                                   expected=[]                                                   PASS
+predicates named by >=1 TIER1 gate row                                   observed=[]                                                   expected=[]                                                   PASS
+P22 named by row 19                                                      observed=True                                                 expected=True                                                 PASS
+P23 named by row 20                                                      observed=True                                                 expected=True                                                 PASS
+row 21 names no predicate                                                observed=set()                                                expected=set()                                                PASS
+P22 not in its own capability domain rows 1-18                           observed=[]                                                   expected=[]                                                   PASS
+P23 domain predicates unguarded                                          observed=[]                                                   expected=[]                                                   PASS
+P22 domain is exactly rows 1-18 predicate union                          observed=['P1', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P1 expected=['P1', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P1 PASS
+gate row count == declared                                               observed=21                                                   expected=21                                                   PASS
+gate rows 1..21 contiguous                                               observed=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,  expected=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,  PASS
+V ids contiguous V-1..V-21                                               observed=['V-1', 'V-2', 'V-3', 'V-4', 'V-5', 'V-6', 'V-7', 'V expected=['V-1', 'V-2', 'V-3', 'V-4', 'V-5', 'V-6', 'V-7', 'V PASS
+§15 declared count-bearing rows exist                                    observed=[]                                                   expected=[]                                                   PASS
+dangling own-document § references                                       observed=[]                                                   expected=[]                                                   PASS
+non-own § references (qualifier shown)                                   observed=[('11.5', 'EXTERNAL', 'n. Target safety remains gove expected=-                                                    INFO
+TABLE-* referenced but not in §17 directory                              observed=[]                                                   expected=[]                                                   PASS
+P-ids referenced but not defined in §5.2                                 observed=[]                                                   expected=[]                                                   PASS
+I-ids referenced but not defined in §6                                   observed=[]                                                   expected=[]                                                   PASS
+I-ids defined in §6                                                      observed=['I-1', 'I-2', 'I-3', 'I-4', 'I-5', 'I-6', 'I-7', 'I expected=['I-1', 'I-2', 'I-3', 'I-4', 'I-5', 'I-6', 'I-7', 'I PASS
+V-ids referenced but not defined in §15                                  observed=['V-24']                                             expected=['V-24']                                             PASS
+V-24 occurs only inside the §1.1 change-log table (lines 45-64)          observed=[]                                                   expected=[]                                                   PASS
+S-ids referenced but not defined in §3.1 (excl. declared-removed S5/S6)  observed=[]                                                   expected=[]                                                   PASS
+code-like tokens outside TABLE-CODES that look like failure codes        observed=[]                                                   expected=[]                                                   PASS
+lines containing the forbidden '→' token                                 observed=[274]                                                expected=-                                                    INFO
+placeholder markers                                                      observed=[]                                                   expected=[]                                                   PASS
+absolute local user paths                                                observed=[]                                                   expected=[]                                                   PASS
+absolute home paths                                                      observed=[]                                                   expected=[]                                                   PASS
+revision-2 closeout enumerates MB-1..MB-13                               observed=['1', '2', '3', '4', '5', '6', '7', '8', '9', '10',  expected=['1', '2', '3', '4', '5', '6', '7', '8', '9', '10',  PASS
+final-review closeout enumerates P-MB-1..P-MB-18                         observed=['1', '2', '3', '4', '5', '6', '7', '8', '9', '10',  expected=['1', '2', '3', '4', '5', '6', '7', '8', '9', '10',  PASS
+revision-4 changed sections (observed, by section-body diff)             observed=['1', '1.1', '11', '12.2', '12.3', '12.4', '12.5', ' expected=-                                                    INFO
+edit-1: changed sections absent from §1.1's declared list                observed=['1', '2.2', '3.2', '4.1']                           expected=[]                                                   FAIL
+edit-1: declared sections with no observed change                        observed=['4.2', '8.7']                                       expected=[]                                                   FAIL
+spec blob at subject commit                                              observed=dc5c2a33dec4766c20cdade384066cb6f838a4ba             expected=dc5c2a33dec4766c20cdade384066cb6f838a4ba             PASS
+spec blob at 3dd8e16 (pre-final candidate) differs from final            observed=True                                                 expected=True                                                 PASS
+commits whose spec blob == dc5c2a33                                      observed=['b3056550666bb683fb9715d691e2f05c75dc8d49']         expected=['b3056550666bb683fb9715d691e2f05c75dc8d49']         PASS
+dc5c2a33 occurs anywhere else in the object graph                        observed=['b3056550666bb683fb9715d691e2f05c75dc8d49']         expected=['b3056550666bb683fb9715d691e2f05c75dc8d49']         PASS
+spec blob history                                                        observed=[('a90ab35d', '33278b3b'), ('01d47944', '1c0bc3e9'), expected=-                                                    INFO
+design-ruling path exists at revision-3 end                              observed=True                                                 expected=-                                                    INFO
+design-ruling path exists at subject                                     observed=True                                                 expected=-                                                    INFO
+design-ruling path introduced by revision 3's turn                       observed=['6b4ee264']                                         expected=['6b4ee264']                                         PASS
+design-ruling path byte-unchanged by revision 4                          observed=[]                                                   expected=[]                                                   PASS
+
+PARENT_BATTERY: FAIL (2 failures)
+blob=dc5c2a33dec4766c20cdade384066cb6f838a4ba
+sha256=d8460062c6e582057c41d4e4e52a28bdd5e33c677884fa6474f573a9f90a8c55
+lines=1328

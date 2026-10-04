@@ -1,0 +1,49 @@
+{
+  "TASK": "H3-A05-REFUSAL-SAFE-GIT-PUBLICATION-BOUNDED-REPAIR",
+  "FAILED_CANDIDATE": {
+    "SHA": "484de9f0f5a57985fbe54bc88050eb0fd9d3a748",
+    "TREE": "c6dbaff64dbb6d1e94032a109e2f3da069a31e5c"
+  },
+  "REPAIR_GENERATIONS": [
+    {
+      "generation": 1,
+      "RED": {
+        "test": "test_refused_seal_leaves_real_object_database_unchanged",
+        "result": "refusal leaked 11 real repository objects",
+        "evidence": "red-real-odb-reproduction.json"
+      },
+      "initial_repair": "Build candidate objects in temporary ODB and promote a validated pack.",
+      "independent_review": "Found refusal-capable repository checks still ran after pack promotion."
+    },
+    {
+      "generation": 2,
+      "RED": {
+        "test": "test_failed_object_index_publication_leaves_real_object_database_unchanged",
+        "result": "injected final publication failure was ignored; seal returned success after adding 11 real objects",
+        "evidence": "red-partial-index-publication-reproduction.json"
+      },
+      "repair": "Validate and index the complete pack in the temporary ODB, stage pack and index files under unrecognized temporary names in the real pack directory, publish the pack first, and use the atomic index link as the visibility point. No refusal-capable validation runs after that link succeeds. If index publication fails, remove the newly linked pack before refusal.",
+      "GREEN": {
+        "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py",
+        "result": "20 passed in 25.51s",
+        "real_odb_refusal_tests": "Both path-set refusal and injected index-publication failure observed object-set equality before and after.",
+        "success_authority": "Success test rereads parent, tree, inherited entries, all eight blobs, and bytes from the actual synthetic repository ODB."
+      }
+    },
+    {
+      "generation": 3,
+      "RED": {
+        "test": "test_failed_object_index_publication_leaves_real_object_database_unchanged",
+        "result": "injected pack-publication refusal plus failed orphan-pack unlink left an unindexed pack file in the real repository pack directory; the object enumeration stayed unchanged",
+        "evidence": "red-orphan-pack-residue-reproduction.json"
+      },
+      "repair": "Build, validate, and index in the temporary ODB; stage both files in the real pack directory; link the index first and link the pack last. The final pack link is the only publication point after which the seal returns success, so failed pack-link cleanup can at most leave an orphan index, never an unindexed pack object.",
+      "GREEN": {
+        "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py -k 'failed_object_index_publication or refused_seal_leaves_real_object_database_unchanged or normal_b_tree_reads_back_exact_git_objects'",
+        "result": "3 passed, 17 deselected in 4.35s",
+        "real_odb_refusal_tests": "Path-set refusal and injected final pack-publication failure both assert complete object-set equality; injected unlink failure asserts the final .pack path was never exposed.",
+        "success_authority": "Success test rereads parent, tree, inherited entries, all eight independently enumerated blobs, and bytes from the actual synthetic repository ODB."
+      }
+    }
+  ]
+}

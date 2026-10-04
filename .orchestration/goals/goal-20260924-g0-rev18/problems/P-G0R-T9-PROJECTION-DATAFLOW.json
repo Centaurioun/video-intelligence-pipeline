@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "problem_id": "P-G0R-T9-PROJECTION-DATAFLOW",
+  "goal_id": "goal-20260924-g0-rev18",
+  "status": "OPEN",
+  "root_cause_family": "N4B_PROJECTION_INTERFACE_DATAFLOW",
+  "severity": "LOAD_BEARING",
+  "evidence": {
+    "frozen_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "frozen_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
+    "frozen_interface": "seal_n4b(s7: S7AnchorCreateResult, capability: N4ASealCapability) -> SealResult; SignedImageProjection has no executable_region, superblob_index, or identity-manifest member; N4AProductionResult exposes primitive, capability, transient_application, and renderer_output_s2 separately.",
+    "independent_feasibility_review": "docs/agent-runs/run-20260927-g0r/lanes/task9-dataflow-feasibility.md at commit 65cb0b10c23a899cd9c4db02e439cb742c48a17a concluded NO lawful data path exists under the frozen types/signatures, without shared schema change, excluded side channel, or recomputation.",
+    "candidate_head": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
+    "independent_tree_review": "docs/agent-runs/run-20260927-g0r/lanes/task9-tree-review.md at commit ab714fba247c718b5e1208df19997bde356bc26a; focused Task9 command yielded 6 failed, 1 passed.",
+    "independent_projection_review": "docs/agent-runs/run-20260927-g0r/lanes/task9-projection-review.md at commit 6e637e31edc4b5db11ce139a4af8dcd4409bfa9b.",
+    "parent_reproduction": {
+      "command": "PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "result": "6 failed, 1 passed in 0.32s",
+      "first_failure": "project_signed_image rejects the frozen SyntheticSignedImage because it has no superblob_index; the candidate cannot represent the required 52-byte member through the frozen type.",
+      "additional_observation": "The resulting frozen EvidenceDagError also produced FrozenInstanceError while contextlib attempted to restore its traceback; candidate is not behaviorally acceptable."
+    },
+    "candidate_defects": [
+      "seal_n4b reads registry slot 5 as projection even though accepted Task8 follow-up uses that slot for N4ABoundaryPrimitive, and no projection is bound to capability.",
+      "seal_n4b recomputes N4A primitive from S7 S1/S2 bytes instead of consuming the measured primitive.",
+      "Projection and seal use fabricated empty/zero defaults for missing executable-region and superblob-index members.",
+      "SyntheticSignedImage has no superblob_index; SignedImageProjection and the exact seal signature cannot transmit all required projection members."
+    ],
+    "independent_lawful_route_audit": "docs/agent-runs/run-20260927-g0r/lanes/task9-lawful-dataflow-audit.md at commit b113242ce1ce7a5fb067d28efab928f39d59deef confirms no compliant path; missing source bytes cannot be supplied by capability-private state, and transient application access is not a frozen projection contract."
+  },
+  "impact": "Task9 cannot produce a byte-exact lawful projection or serialize the measured N4A primitive into B through the frozen public handoff. Tasks 10\u201314 and 16 depend transitively on Task9; Task15 depends on Task14. No other V7 task after Task9 is READY.",
+  "remediation": "Requires explicit owner authorization for a V7 plan/spec/interface amendment that adds a lawful, verifier-owned projection and primitive dataflow, including missing retained-member representation. The narrow v1.1.1 erratum does not authorize this unrelated contract change. Preserve Task9 candidate as rejected/deferred evidence; do not integrate incomplete code.",
+  "attempts": 0,
+  "reconsideration_trigger": "Owner authorizes and freezes a plan/spec/interface amendment; then re-fetch current execution branch and launch a fresh Task9 candidate against the amended exact base.",
+  "boundary": "No build/sign/codesign, profile measurement, provider/model call, network egress, model download, protected media, Gate promotion, production activity, or canonical-main integration."
+}

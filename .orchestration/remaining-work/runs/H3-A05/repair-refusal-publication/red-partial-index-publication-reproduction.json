@@ -1,0 +1,51 @@
+{
+  "task": "H3-A05-REFUSAL-SAFE-GIT-PUBLICATION-BOUNDED-REPAIR",
+  "review_finding": "Post-index-pack repository checks can refuse after publishing B objects.",
+  "candidate_sha": "ecfe54a358e29a316f9483f59fe4137086edfd16",
+  "test": "tests/gate0/unit/test_evidence_seal.py::test_failed_object_index_publication_leaves_real_object_database_unchanged",
+  "fault_injection": "os.link failure on final pack-index publication",
+  "result": "RED: implementation did not use a two-file pack/index publication boundary; seal succeeded and real ODB gained objects",
+  "objects_before": [
+    "02ff64590eb6d13b2521296426950be9a01ae788",
+    "723b099491fcea41b3977789defffff3d4921bc3",
+    "84ce7d69b66440588065203b439f8bbd5fb672fc",
+    "9e26dfeeb6e641a33dae4961196235bdb965b21b",
+    "9f5c448d2080d9fd3232cc21244b827ed88c6314",
+    "ade9323ba47a2d9f9bcdae35b2dbc0ad4b8e9cf4",
+    "decca75fd9ae906b8cfcf0fe42dad3ddcdbde978"
+  ],
+  "objects_after": [
+    "02ff64590eb6d13b2521296426950be9a01ae788",
+    "1887cdd390a8258c4d97e806f8eae64eccd63266",
+    "20e5e81a1edf38bd666779e127a0e0580e023a3e",
+    "3f8fcc762deb7a0d8b856827d67007706965158b",
+    "60381221af2815b3d823d20f3b0c6a5e50bb81e5",
+    "723b099491fcea41b3977789defffff3d4921bc3",
+    "84ce7d69b66440588065203b439f8bbd5fb672fc",
+    "89b51de5848e29b98d2e4b15726a6923e6afc9e2",
+    "98b47a6fb0f19725b0525ca531088ca7810e8995",
+    "9e26dfeeb6e641a33dae4961196235bdb965b21b",
+    "9f5c448d2080d9fd3232cc21244b827ed88c6314",
+    "aa7790037a575fa5825b0656ddbbd54017e60e12",
+    "ac5a95568f7a593aed87f27f0b4efcf81b03d103",
+    "addf4360e94d58ae65b8134c812f68fccf208217",
+    "ade9323ba47a2d9f9bcdae35b2dbc0ad4b8e9cf4",
+    "c378cb42054421f482272f5bb105d8ef9c015d28",
+    "decca75fd9ae906b8cfcf0fe42dad3ddcdbde978",
+    "eb91bf5a9a3f2d31f397f204f47fc715dc4b944d"
+  ],
+  "new_objects": [
+    "1887cdd390a8258c4d97e806f8eae64eccd63266",
+    "20e5e81a1edf38bd666779e127a0e0580e023a3e",
+    "3f8fcc762deb7a0d8b856827d67007706965158b",
+    "60381221af2815b3d823d20f3b0c6a5e50bb81e5",
+    "89b51de5848e29b98d2e4b15726a6923e6afc9e2",
+    "98b47a6fb0f19725b0525ca531088ca7810e8995",
+    "aa7790037a575fa5825b0656ddbbd54017e60e12",
+    "ac5a95568f7a593aed87f27f0b4efcf81b03d103",
+    "addf4360e94d58ae65b8134c812f68fccf208217",
+    "c378cb42054421f482272f5bb105d8ef9c015d28",
+    "eb91bf5a9a3f2d31f397f204f47fc715dc4b944d"
+  ],
+  "missing_objects": []
+}

@@ -1,0 +1,83 @@
+{
+  "backend_id": "macos_app_sandbox_v1",
+  "bundle": {
+    "app_sandbox": true
+  },
+  "certified_stage_a_candidate_sha": "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428",
+  "child_inheritance": {
+    "no_orphaned_children": true,
+    "observed": true
+  },
+  "entitlements": {
+    "app_sandbox": true,
+    "inherit": false,
+    "network_client": false,
+    "network_server": false
+  },
+  "ffmpeg": {
+    "version": "6.0"
+  },
+  "filesystem": {
+    "allow": {
+      "outcome": "ALLOWED"
+    },
+    "deny": {
+      "outcome": "DENIED"
+    }
+  },
+  "lifecycle": {
+    "exit_status": 0,
+    "post_cleanup_alive": false,
+    "termination_reason": "NORMAL"
+  },
+  "model": {
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "network": {
+    "probes": {
+      "dns_udp": {
+        "boundary": "APP_SANDBOX",
+        "outcome": "DENIED",
+        "transmitted_bytes": 0
+      },
+      "loopback_tcp": {
+        "boundary": "APP_SANDBOX",
+        "outcome": "DENIED",
+        "transmitted_bytes": 0
+      },
+      "provider_shaped": {
+        "boundary": "APP_SANDBOX",
+        "outcome": "DENIED",
+        "transmitted_bytes": 0
+      },
+      "proxy_shaped": {
+        "boundary": "APP_SANDBOX",
+        "outcome": "DENIED",
+        "transmitted_bytes": 0
+      },
+      "remote_tcp": {
+        "boundary": "APP_SANDBOX",
+        "outcome": "DENIED",
+        "transmitted_bytes": 0
+      }
+    }
+  },
+  "prohibited_actions": {
+    "protected_media": false,
+    "provider_cloud": false
+  },
+  "repeatability": {
+    "attempts": 2
+  },
+  "run_id": "stage-b-v1-frozen-fixture",
+  "runtime_identity": {
+    "device": "cpu"
+  },
+  "schema_version": "stage-b-app-sandbox.v1",
+  "signing": {
+    "designated_requirement": "anchor apple generic",
+    "identity": "stage-b-dev",
+    "signature_status": "VALID"
+  },
+  "status": "SUCCEEDED"
+}
