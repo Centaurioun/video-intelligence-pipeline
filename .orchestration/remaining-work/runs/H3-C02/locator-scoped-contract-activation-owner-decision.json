@@ -1,0 +1,91 @@
+{
+  "task": "H3-C02-LOCATOR-SCOPED-CONTRACT-OWNER-APPROVAL-AND-ACTIVATION-PLAN",
+  "status": "SCOPED_CONTRACT_ACTIVATION_PLAN_READY",
+  "owner_decision": "APPROVED_OPTION_B_BY_EXACT_PROMPT_LAUNCH",
+  "approval_scope": "design approval and writing-plans only; no shared-state or product mutation",
+  "activation_execution_authorization": "NOT_GRANTED; separate explicit owner authorization is required before activation Milestones 0-5",
+  "product_repair_authorization": "NOT_GRANTED; separately authorize Milestone 3 of the H3-C02 product-repair execution plan only after activation equality verification",
+  "approved_design_branch": "codex/h3-c02-contract-transition-impact-design-20261004",
+  "design_head": "f9ef7fba324cd8d86d61bed1224db1d7d0253a0b",
+  "approved_source_semantics_amendment_commit": "a676167720d670dcf1f8c3b6cd890ec0d65cf21f",
+  "current_controller_head_to_reconcile": "940ac4ec3f2404b0b999688a3ce12c1724382d40",
+  "older_design_analysis_head_not_authoritative_for_current_state": "d888ddbed37eada58bfdf041295f02afdef4d9fd",
+  "contract_id": "locator_source_observation_semantics_v1",
+  "specimen_blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+  "future_normative_source_path": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md",
+  "existing_canonical_contracts_registry_pin": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+  "activation_set": [
+    "H3-C02",
+    "H3-C03",
+    "H3-C04",
+    "H3-C05"
+  ],
+  "separate_impact_set": [
+    "H3-E01",
+    "H3-E04",
+    "H3-E05"
+  ],
+  "separate_impact_rule": "separately authorized exact-head reconciliation is required before any conformance claim",
+  "global_canonical_policy": "preserve the existing canonical_contracts pin; do not globally advance canonical_contracts",
+  "plan_path": "docs/superpowers/plans/2026-10-04-h3-c02-scoped-locator-contract-activation-plan.md",
+  "immediate_mutation_allowlist": [
+    "docs/superpowers/plans/2026-10-04-h3-c02-scoped-locator-contract-activation-plan.md",
+    ".orchestration/remaining-work/runs/H3-C02/locator-scoped-contract-activation-owner-decision.json"
+  ],
+  "explicitly_not_authorized_now": [
+    "normative contract file creation",
+    "contract registry mutation",
+    "Atlas mutation",
+    "Frozen Core mutation",
+    "prompt index mutation",
+    "product or test changes",
+    "product repair Milestone 3 execution",
+    "historical verified node mutation",
+    "canonical-main integration"
+  ],
+  "controller_snapshot_at_940ac4e": {
+    "H3-C02": "VERIFY_READY",
+    "H3-C03": "DIRTY_BY_CONTRACT_DELTA",
+    "H3-C04": "PLANNED",
+    "H3-C05": "PLANNED",
+    "H3-E01": "VERIFIED",
+    "H3-E04": "PLANNED",
+    "H3-E05": "PLANNED"
+  },
+  "next_action": "resolve review findings, complete independent re-review and artifact verification, then non-force push on the approved design branch if fast-forward safe",
+  "code_review": {
+    "reviewer_lane": "H3-C02-ACTIVATION-PLAN-REVIEW-001",
+    "requested_model": "GPT-6 Luna Medium",
+    "disposition": "READY",
+    "scope": "independent read-only challenge of the plan and owner-decision evidence",
+    "challenge_topics": [
+      "global canonical transition",
+      "historical consumer invalidation",
+      "C03 V3 preservation",
+      "contract ID/version collision",
+      "E01/E04/E05 boundary",
+      "core/Atlas/registry equality"
+    ],
+    "initial_findings_resolved": [
+      "added separate owner authorization gate before activation Milestones 0-5",
+      "clarified product-repair Milestone 3 refers to the separate H3-C02 product-repair execution plan"
+    ],
+    "re_review": "READY; no remaining blocker; reviewer made no edits"
+  },
+  "verification": {
+    "staged_diff_check": "PASS",
+    "owner_decision_json_parse": "PASS",
+    "plan_required_literal_inventory": "PASS",
+    "product_tests": "NOT_RUN_NOT_APPLICABLE_PLAN_ONLY",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "status": "FAIL_WITH_TWO_EXISTING_ENVIRONMENT_OR_BRANCH_BASELINE_FINDINGS",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; no verified match"
+      ]
+    },
+    "high_confidence_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES_FROM_WORKSPACE_VERIFIER"
+  },
+  "push_status": "PENDING_POST_REVIEW_NON_FORCE_PUSH"
+}
