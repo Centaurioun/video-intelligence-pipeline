@@ -1,0 +1,24 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-E01-TIMEBASE-NUMERATOR-BINDING-001",
+  "run_id": "H3-E01-MEASURED-TIMEBASE-REPAIR-EXACT-VERIFICATION-20261004",
+  "status": "OPEN",
+  "severity": "HIGH",
+  "area": "source-native measured timebase binding",
+  "candidate_sha": "f23336790bd0e78cbc44d68a3d958749206839dd",
+  "candidate_tree": "06c2b1a243a2699d958ece0f78bf960a5c3e0712",
+  "parent_sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+  "finding": "A positive exact integer time_base numerator is not compared with independently measured source-native timebase facts. For a byte-measured 1/25 record with request expected_timebase null, changing the record time_base to 2/25 and recomputing its evidence digest still returns binding-eligible.",
+  "evidence": {
+    "reproduction": "Using tests/vip_fvs/unit/test_real_source_temporal_authority.py::_refine_named_source and gate3.authority.evidence_digest: baseline 1/25 => true; missing numerator => false; true => false; 0 => false; -1 => false; 1 => true; 2 => true.",
+    "review_memo": ".orchestration/remaining-work/runs/H3-E01/verification/exact-timebase-review-20261004.json",
+    "location": "src/gate3/refinement.py:_byte_authority_covers and _request_identity_matches_c2",
+    "impact": "The PTS integer coordinate can be bound to an incorrect tick duration, violating exact source-native temporal authority."
+  },
+  "scope": {
+    "authorized_followup": "Verification-only task did not authorize product repair.",
+    "product_paths_modified": [],
+    "controller_promotion_admissible": false
+  },
+  "required_resolution": "A separately authorized repair must bind the complete measured source-native rational (numerator and denominator) to the byte-derived facts and request comparison while preserving equivalent-rational request matching where valid, then rerun the exact verification matrix."
+}

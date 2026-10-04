@@ -1,0 +1,60 @@
+{
+  "run_id": "H3-E01-MEASURED-TIMEBASE-REPAIR-EXACT-VERIFICATION-20261004",
+  "lane_id": "VERIFY-INDEPENDENT-REVIEW",
+  "base_sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+  "candidate_head": "f23336790bd0e78cbc44d68a3d958749206839dd",
+  "expected_candidate_tree": "06c2b1a243a2699d958ece0f78bf960a5c3e0712",
+  "review_scope": [
+    "src/gate3/refinement.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "relevant real-source preparation/probe path"
+  ],
+  "commands_and_methods": [
+    "git status --short --branch; git rev-parse HEAD; git diff --stat BASE..HEAD",
+    "git diff BASE..HEAD -- requested source and test files",
+    "targeted source inspection of refinement predicates and real_source_service timestamp conversion",
+    "pytest -q tests/vip_fvs/unit/test_real_source_temporal_authority.py (could not start: pytest executable absent)",
+    "python3 -m pytest -q tests/vip_fvs/unit/test_real_source_temporal_authority.py (could not start: pytest module absent)",
+    "PYTHONPATH=src inline temporary-fixture probe calling _byte_authority_covers; no repository source or test edits"
+  ],
+  "mutation_matrix": {
+    "_byte_authority_covers_timebase_num": {
+      "1": "accepted (expected)",
+      "2": "accepted (finding: invalid source-native numerator accepted)",
+      "0": "rejected",
+      "-1": "rejected",
+      "true": "rejected",
+      "null": "rejected"
+    },
+    "denominator": "Static inspection: missing, non-integer, bool, zero, negative, and denominator unequal to measured media_timescale fail closed; valid measured denominator accepted.",
+    "equivalent_expected_rational": "Candidate test covers expected 2/50 vs measured 1/25 acceptance; cross multiplication is exact.",
+    "non_equivalent_expected_rational": "Candidate test covers 1/30 vs measured 1/25 rejection.",
+    "expected_timebase_null": "Allowed by request matcher when field is present with null; actual measured timebase still checked. Candidate test covers this.",
+    "expected_timebase_field_omitted": "Request identity exact-key validation rejects omission; inferred from code inspection, not runtime-tested.",
+    "request_identity_omitted": "Request identity failure path prevents binding; candidate test covers.",
+    "locator_source_mismatch": "Candidate test covers persisted measurement artifact with different request locator and rejects binding; named-container path also compares locator to container_path in matcher.",
+    "semantic_or_provider_timestamp": "Inspected pathway keeps semantic interval in semantic_seconds/display-only form; source PTS interval requires hit PTS to occur in measured presentation PTS and uses following observed PTS. No seconds × nominal-FPS conversion found in this path.",
+    "source_native_pts_and_vfr": "Locator/probe timebases are compared by exact rational cross multiplication; source PTS is not rescaled. No nominal-FPS-to-PTS conversion found in inspected path.",
+    "malformed_input_exceptions": "The exercised time_base numerator values returned booleans without exceptions. Full pytest exception matrix could not run because pytest is unavailable."
+  },
+  "findings": [
+    {
+      "severity": "HIGH",
+      "title": "Non-unit time-base numerator can bind as source-native timing",
+      "location": "src/gate3/refinement.py::_byte_authority_covers (around line 406)",
+      "evidence": "The predicate now requires positive exact integers and denominator == measured media_timescale, but it never requires numerator == 1. An inline fixture probe constructed a byte-measured 1/25 stream and showed _byte_authority_covers accepts record time_base 2/25 as well as 1/25. With request expected_timebase null, _request_identity_matches_c2 also only requires positive values. Thus source PTS ticks can be paired with a different tick duration while still receiving binding authority.",
+      "impact": "A consumer interpreting the bound tick coordinates using the declared rational can derive incorrect temporal positions; it violates exact source-native timebase binding.",
+      "suggestion": "Require the measured timebase numerator to match the authoritative source-native numerator (for the current container contract, 1), or independently derive and compare the full rational from measured facts. Apply the same invariant in request-to-C2 matching so expected_timebase=null cannot bypass it."
+    }
+  ],
+  "contract_deltas": [
+    "Candidate unconditionally requires a measured time_base mapping in request-to-C2 matching, including when expected_timebase is null.",
+    "Candidate unconditionally requires a positive exact integer numerator and denominator in byte authority; denominator is tied to measured media_timescale.",
+    "Remaining gap: measured numerator is only checked positive, not tied to source-native timebase."
+  ],
+  "recommendation": "FAIL",
+  "limitations": [
+    "Pytest suite could not execute because neither pytest command nor Python pytest module is installed in this worktree environment.",
+    "Review was read-only except for the assigned JSON memo; temporary media fixture was created and removed by TemporaryDirectory."
+  ]
+}

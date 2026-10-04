@@ -1,0 +1,75 @@
+{
+  "schema_version": "h3-e01-exact-verification-receipt.v1",
+  "task": "H3-E01-MEASURED-TIMEBASE-REPAIR-EXACT-VERIFICATION",
+  "status": "FAIL",
+  "candidate_sha": "f23336790bd0e78cbc44d68a3d958749206839dd",
+  "candidate_tree": "06c2b1a243a2699d958ece0f78bf960a5c3e0712",
+  "parent_sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+  "current_frozen_core": "h3-e01-core-v1.0.1",
+  "changed_product_test_paths": [
+    "src/gate3/refinement.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+  ],
+  "verification_worktree": {
+    "path": ".worktrees/h3-e01-timebase-verify-20261004",
+    "initial_state": "clean detached exact candidate"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_real_source_temporal_authority.py -k 'unconditional_invalid_measured_time_base or unconditional_valid_timebase or rejects_invalid_measured_time_base or malformed_request_identity'",
+    "result": "PASS: 22 passed, 102 deselected"
+  },
+  "regression_131": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -k 'not unconditional_invalid_measured_time_base and not unconditional_valid_timebase' tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "result": "PASS: 131 passed, 17 focused new matrix cases deselected; the 17 were run in FOCUSED_TESTS"
+  },
+  "temporal_authority_114": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -k 'not unconditional_invalid_measured_time_base and not unconditional_valid_timebase' tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "result": "PASS: 114 passed, 17 focused new matrix cases deselected; the 17 were run in FOCUSED_TESTS"
+  },
+  "full_regression_with_focused_cases": "PASS: seven-file command without deselection, 148 passed",
+  "relevant_refinement_adapter_fvs": "PASS: tests/vip_fvs/unit/test_refinement_adapter.py plus tests/gate3/test_fvs_synthetic.py, 4 passed",
+  "compileall": "PASS: python -m compileall -q src/gate3/refinement.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+  "diff_check": "PASS: git diff --check for exact parent-to-candidate diff",
+  "secret_audit": {
+    "candidate_commit_range": "PASS: gitleaks scanned 1 commit; 0 findings",
+    "high_confidence_workspace_scan": "PASS: scripts/verify-workspace.sh reported no tracked-file high-confidence secret matches",
+    "full_tree_gitleaks": "2 generic-api-key findings in unchanged historical documentation; neither is in the candidate diff. The redacted scanner output was retained outside the repository at /tmp/h3-e01-gitleaks.json for follow-up review."
+  },
+  "workspace_verifier": {
+    "result": "FAIL: scripts/verify-workspace.sh exit 1",
+    "failures": [
+      "local branch is not main (expected for the requested detached candidate worktree)",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored (ignored local file is absent from this clean worktree)"
+    ],
+    "scope": "No workspace/product files changed to remediate these unrelated conditions."
+  },
+  "null_malformed_matrix": {
+    "result": "PASS for enumerated structural malformed/null/non-mapping cases; see focused tests and independent review memo",
+    "coverage": ["null", "string", "list", "integer", "empty mapping", "missing numerator", "missing denominator", "bool numerator/denominator", "float/string numerator", "zero/negative numerator", "zero/negative denominator", "unrelated keys"]
+  },
+  "locator_regression": "PASS: locator mismatch remains rejected in the temporal-authority regression tests",
+  "vfr_authority_audit": {
+    "result": "FAIL for full requirement due to incorrect numerator remaining binding; source PTS enumeration remains byte-derived and no seconds × nominal FPS inference was found in inspected refinement/test path",
+    "static_search": "No nominal-rate field/conversion use found in the audited refinement path; tests guard r_frame_rate, avg_frame_rate, nb_frames, duration_ts from the endpoint authority helper."
+  },
+  "code_review": {
+    "result": "FAIL",
+    "reviewer": "independent Luna medium reviewer",
+    "memo": ".orchestration/remaining-work/runs/H3-E01/verification/exact-timebase-review-20261004.json",
+    "finding": "2/25 remains binding for a source whose measured timebase is 1/25 when expected_timebase is null"
+  },
+  "contract_deltas": [
+    "Candidate unconditionally requires a positive exact measured time_base mapping even when expected_timebase is null.",
+    "Unresolved: measured numerator is checked only as positive exact integer and is not bound to the source-native measured rational; candidate fails exact temporal authority."
+  ],
+  "problems": [".orchestration/remaining-work/runs/H3-E01/problems/H3-E01-TIMEBASE-NUMERATOR-BINDING-001.json"],
+  "controller_promotion_admissible": false,
+  "durable_handoff": [
+    ".orchestration/remaining-work/runs/H3-E01/verification/exact-timebase-review-20261004.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/exact-verification-receipt-20261004.json",
+    ".orchestration/remaining-work/runs/H3-E01/problems/H3-E01-TIMEBASE-NUMERATOR-BINDING-001.json"
+  ],
+  "push_status": "PENDING",
+  "next_action": "Repair and exact re-verification require a separately authorized product-edit task."
+}
