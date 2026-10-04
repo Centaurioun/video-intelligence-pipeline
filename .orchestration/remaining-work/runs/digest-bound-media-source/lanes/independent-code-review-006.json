@@ -1,0 +1,36 @@
+{
+  "task": "DIGEST-BOUND-MEDIA-SOURCE-IMPLEMENTATION-TASKS1-3",
+  "lane": "review/digest-bound-media-source-tasks1-3-r6",
+  "base_sha": "3c684851eda0a7039eb1855bd4363f5222114dba",
+  "candidate_sha": "212a00a96f100d94b741ad5c42cfe524e96ff853",
+  "candidate_tree": "473c6a5a200e4437b979e8200fb223ba13bd6ab1",
+  "model": "GPT-6 Luna",
+  "reasoning": "medium",
+  "verdict": "APPROVE",
+  "findings": [],
+  "evidence": {
+    "focused_tests": {
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_media_source.py tests/vip_fvs/unit/test_media_tool_input_binding.py",
+      "result": "31 passed in 0.32s"
+    },
+    "adversarial_rechecks": [
+      "ToolInvocationEvidence and ParserBoundEvidence constructors reject ordinary construction; blank object.__new__ invocation is rejected by parser binder.",
+      "Parser binding requires exit_code == 0 and parses captured stdout itself; supplied nested parser_output and both parser digests must equal parsed stdout; tool_stdout_sha256 must equal captured stdout digest.",
+      "Invocation records use frozen slotted types; executable identity and normalized config are recursively copied/frozen; argv recipe is a tuple. Parser input is JSON-detached then recursively frozen. Returned to_record dictionaries are detached; mutating nested parser_output in the returned record did not mutate the minted record.",
+      "Neither evidence type has __dict__. Ordinary construction, blank object.__new__, and record serialization do not mint live capabilities or parser-bound evidence.",
+      "Runner emits only closed ffprobe probe or ffmpeg decode-seek recipes; caller cannot supply argv. subprocess.run uses shell=False. Executable identity is hashed twice before launch and honestly labeled PRELAUNCH_PATH_OBSERVATION with executed_bytes_proven=false.",
+      "Snapshot code uses per-acquisition mkdtemp, explicit directory/file modes, exclusive/no-follow snapshot creation, bounded chunk copying and write loop, copied-byte digest, closed writer, read-only reopen and independent rehash, identity/mode checks, plus pre/post snapshot rehash around synchronous tool execution.",
+      "No durable evidence record contains the private snapshot path. Durable records remain descriptive and capability_from_record returns no live capability."
+    ],
+    "scope_and_contract": [
+      "No E04/E05 product integration, Gate promotion, real archive media, production rendering, or forbidden paths were found in candidate diff.",
+      "Implementation documents same-UID, root/admin, and host-compromise limits; no protection claim against those actors is made."
+    ],
+    "blocker_state": "No blocking finding for the authorized Tasks 1-3 candidate."
+  },
+  "contract_deltas": [
+    "Adds internal VIP FVS source acquisition and closed ffprobe/ffmpeg input/evidence binding modules and focused unit tests only."
+  ],
+  "problems": [],
+  "review_note": "Lease close is explicit and immediately expires/removes its snapshot. Callers must keep the lexical lease open until all synchronous runner uses and downstream parsing are complete; concurrent manual close during an in-flight runner causes a fail-closed post-use verification error, not a successful evidence record. This lifecycle assumption is consistent with the context-managed API and should be retained by future integrations."
+}

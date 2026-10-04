@@ -1,0 +1,47 @@
+{
+  "run_id": "digest-bound-media-source-tasks1-3-20261005",
+  "lane_id": "independent-code-review-002",
+  "base_sha": "3c684851eda0a7039eb1855bd4363f5222114dba",
+  "head_sha": "cf5ae7eac645f90ddb0dc0d236aafb752af8b541",
+  "tree_sha": "f48931731999a757646fd6cb72d52320ff760512",
+  "model": "GPT-6 Luna",
+  "reasoning": "medium",
+  "reviewed_paths": [
+    "src/vip_fvs/media_source.py",
+    "src/vip_fvs/media_tool_input_binding.py",
+    "tests/vip_fvs/unit/test_media_source.py",
+    "tests/vip_fvs/unit/test_media_tool_input_binding.py",
+    "docs/superpowers/specs/2026-10-05-digest-bound-media-source-design.md",
+    "docs/superpowers/plans/2026-10-05-digest-bound-media-source-plan.md",
+    "AGENTS.md"
+  ],
+  "findings": [
+    {
+      "severity": "BLOCKER",
+      "title": "Caller-created invocation evidence can be promoted to parser-bound evidence",
+      "location": "src/vip_fvs/media_tool_input_binding.py:42-60,241-267",
+      "trigger": "An ordinary caller constructs ToolInvocationEvidence directly with chosen source/acquisition/digest/count/invocation fields, then calls bind_parser_evidence with a mapping that repeats those values. The binder checks only isinstance and equality of caller-provided fields; it does not establish that run_tool minted the invocation, that the tool exited successfully, or that parser output was derived from stdout. The parser_digest is required to equal the media verified_sha256, so it is not a digest of parser output.",
+      "impact": "A caller can obtain a ParserBoundEvidence record that appears to join parser output to a real capability-backed tool run although no such run occurred. This invalidates the stated evidence-join guarantee if a consumer treats this record as sufficient for MEASURED evidence.",
+      "fix": "Make invocation evidence runner-minted and unforgeable through the ordinary API (for example, a private construction boundary plus provenance token or sealed internal record). Bind a digest of the actual parser input/output and require a successful exit code before emitting success-eligible evidence. Keep arbitrary parser payload descriptive unless verified by a named parser contract."
+    }
+  ],
+  "deferred_or_out_of_scope": [
+    "E04 and E05 consumer integration, integration tests, Tasks 4-7, E04/E05 parser schemas, archive media, and Gate promotion were not reviewed or authorized.",
+    "Same-UID/root or compromised-host mutation, malicious Python reflection/object.__setattr__ capability forgery, and path/database atomicity remain expressly outside the accepted threat model.",
+    "Target-tool/macOS compatibility was not tested; no ffprobe/ffmpeg installation or generated-media compatibility claim is made.",
+    "Crash-orphan reclamation, child process-group supervision, and independent E05 reacquisition remain later-task behavior."
+  ],
+  "verdict": "NEEDS_REPAIR",
+  "finding_counts": {"blocker": 1, "suggestion": 0, "nit": 0},
+  "test_commands": [
+    {
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_media_source.py tests/vip_fvs/unit/test_media_tool_input_binding.py",
+      "result": "collection failed because PYTHONPATH did not include src: ModuleNotFoundError: No module named vip_fvs"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_media_source.py tests/vip_fvs/unit/test_media_tool_input_binding.py",
+      "result": "PASS: 28 passed in 0.33s"
+    }
+  ],
+  "blocker_state": "One evidence-authority blocker is open; no repository/environment blocker."
+}

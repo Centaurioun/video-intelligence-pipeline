@@ -1,0 +1,185 @@
+{
+  "base_sha": "3c684851eda0a7039eb1855bd4363f5222114dba",
+  "capability": {
+    "cleanup": "remove only acquisition-owned snapshot/private directory after owned use; identity-checked; cleanup failures reported; no broad temp sweep or cross-attempt cache",
+    "lifetime": "valid only while lease is open; consumers keep lexical lease open through synchronous tool use and parse",
+    "model": "opaque context-managed live lease; constructor blocked; ordinary field construction and blank object rejected; no durable record recreates capability",
+    "threat_boundary": "does not protect against malicious same-UID private-file mutation, root/admin mutation, or host compromise"
+  },
+  "code_review": {
+    "lane_id": "review/digest-bound-media-source-tasks1-3-r6",
+    "memo_path": ".orchestration/remaining-work/runs/digest-bound-media-source/lanes/independent-code-review-006.json",
+    "reviewed_head": "212a00a96f100d94b741ad5c42cfe524e96ff853",
+    "reviewed_tree": "473c6a5a200e4437b979e8200fb223ba13bd6ab1",
+    "status": "APPROVED"
+  },
+  "contract_deltas": [
+    "No governing design/spec changes. Implementation defines the named ffprobe-json-v1 binding for Task 3 parser evidence."
+  ],
+  "design_head": "3c684851eda0a7039eb1855bd4363f5222114dba",
+  "design_status": "DIGEST_BOUND_MEDIA_SOURCE_DESIGN_READY",
+  "design_tree": "1820f674cb62f2982716a6945928a1b2e689c0ed",
+  "e04": {
+    "build_ready": false,
+    "core_version": "h3-e04-core-v1.0.1",
+    "preparation_branch": "codex/h3-e04-scoped-locator-successor-core-v101-20261004",
+    "sha256": "ec283383169bdab1d2d3b7523149efb30d021277449891f72b3e2ee0ac64f339"
+  },
+  "e05": {
+    "build_ready": false,
+    "core_version": "h3-e05-core-v1.0.1",
+    "preparation_branch": "codex/h3-e05-scoped-locator-successor-core-v101-20261004",
+    "sha256": "4dbe2426d73bfbd82f5f810b0f4c2a0eb2413e5d16cbb496206a727f0178d0a6"
+  },
+  "execution_branch": "implementation/digest-bound-media-source-tasks1-3-20261005",
+  "filesystem_policy": {
+    "copy": "bounded 1 MiB chunks; short writes completed; digest over copied bytes; max_bytes enforced during copy",
+    "original_source_mutated": false,
+    "private_directory_mode": "0700 explicit chmod/fchmod; independent attempt directory",
+    "reopen_rehash": "flush and close writer; reopen private snapshot read-only and independently rehash before capability mint",
+    "snapshot_file_mode": "0600 exclusive create with no-follow where supported; explicit chmod/fchmod",
+    "snapshot_verified_before_and_after_tool_use": true
+  },
+  "focused_tests": {
+    "compileall_src": "PASS",
+    "git_diff_check": "PASS",
+    "new_unit_tests": "31 passed",
+    "per_file_gitleaks": "PASS_NO_LEAKS",
+    "related_regressions": "11 passed",
+    "workspace_verifier": "FAIL_FOUR_CATEGORIES_WITH_HIGH_CONFIDENCE_SECRET_SCAN_PASS"
+  },
+  "implementation_candidate": {
+    "changed_paths": [
+      "src/vip_fvs/media_source.py",
+      "src/vip_fvs/media_tool_input_binding.py",
+      "tests/vip_fvs/unit/test_media_source.py",
+      "tests/vip_fvs/unit/test_media_tool_input_binding.py"
+    ],
+    "sha": "212a00a96f100d94b741ad5c42cfe524e96ff853",
+    "tree": "473c6a5a200e4437b979e8200fb223ba13bd6ab1"
+  },
+  "next_action": "separate exact-candidate verification before E04/E05 integration",
+  "problems": [
+    {
+      "id": "P-DIGEST-MEDIA-REVIEW-001",
+      "status": "RESOLVED",
+      "summary": "Review 001 constructor token, open argv surface, executable identity claim precision, and swallowed cleanup issues were repaired in candidate cf5ae7e."
+    },
+    {
+      "id": "P-DIGEST-MEDIA-REVIEW-002",
+      "status": "RESOLVED",
+      "summary": "Review 002 ordinary invocation evidence construction and success/stdout binding gaps repaired; review 003 required exact parsed payload derivation, implemented by named ffprobe-json-v1 in candidate 23de7f81."
+    },
+    {
+      "id": "P-DIGEST-MEDIA-REVIEW-003",
+      "status": "RESOLVED",
+      "summary": "Review 004 nested evidence and recipe mutability closed by recursive freeze and detached serialization in candidate 8451b43f; review 005 writable dataclass __dict__ closed by slotted records in candidate 212a00a9."
+    }
+  ],
+  "push_status": "PENDING",
+  "red": {
+    "focused_tests": [
+      "test_acquires_private_snapshot_with_explicit_permissions_and_cleans_own_paths",
+      "test_runner_accepts_only_live_capability_and_binds_private_input_without_shell"
+    ],
+    "result": "2 failed as expected with NotImplementedError from API scaffolds after pytest/import environment was resolved"
+  },
+  "regressions": [
+    "tests/vip_fvs/unit/test_real_source_probe.py",
+    "tests/vip_fvs/unit/test_local_preview.py"
+  ],
+  "repository_invocation_convention": {
+    "observed": "subprocess.run with argv sequence, shell=False; ffprobe/ffmpeg consume named paths",
+    "path": "src/vip_fvs/local_preview.py"
+  },
+  "review_history": [
+    {
+      "disposition": "REPAIRED_IN_cf5ae7eac645f90ddb0dc0d236aafb752af8b541",
+      "findings": 4,
+      "head": "b0615cbf9268924076d1f930dd30aed250906d19",
+      "lane_id": "independent-code-review-001",
+      "memo_path": ".orchestration/remaining-work/runs/digest-bound-media-source/lanes/independent-code-review-001.json",
+      "verdict": "NEEDS_REPAIR"
+    },
+    {
+      "disposition": "RUNNER_MINTING_EXIT_AND_OUTPUT_HASH_ADDED; FULL_PAYLOAD_DERIVATION_CLOSED_IN_23de7f817b3f3ff40d436572067e02045eeceed3",
+      "findings": 1,
+      "head": "cf5ae7eac645f90ddb0dc0d236aafb752af8b541",
+      "lane_id": "independent-code-review-002",
+      "memo_path": ".orchestration/remaining-work/runs/digest-bound-media-source/lanes/independent-code-review-002.json",
+      "verdict": "NEEDS_REPAIR"
+    },
+    {
+      "disposition": "CLOSED_BY_named_ffprobe-json-v1_BINDING_IN_23de7f817b3f3ff40d436572067e02045eeceed3",
+      "findings": 1,
+      "head": "9be279ed91e4db0bfa17b1953781352b2db719c7",
+      "lane_id": "independent-code-review-003",
+      "memo_path": ".orchestration/remaining-work/runs/digest-bound-media-source/lanes/independent-code-review-003.json",
+      "verdict": "NEEDS_REPAIR"
+    },
+    {
+      "disposition": "DEEP_FREEZE_AND_DETACHED_RECORDS_IN_8451b43f1f7458393aef473ef03fea906bac54cc",
+      "findings": 1,
+      "head": "23de7f817b3f3ff40d436572067e02045eeceed3",
+      "lane_id": "independent-code-review-004",
+      "memo_path": ".orchestration/remaining-work/runs/digest-bound-media-source/lanes/independent-code-review-004.json",
+      "verdict": "NEEDS_REPAIR"
+    },
+    {
+      "disposition": "SLOTTED_EVIDENCE_TYPES_IN_212a00a96f100d94b741ad5c42cfe524e96ff853",
+      "findings": 1,
+      "head": "8451b43f1f7458393aef473ef03fea906bac54cc",
+      "lane_id": "independent-code-review-005",
+      "memo_path": ".orchestration/remaining-work/runs/digest-bound-media-source/lanes/independent-code-review-005.json",
+      "verdict": "NEEDS_REPAIR"
+    },
+    {
+      "disposition": "ACCEPTED_EXACT_CANDIDATE",
+      "findings": 0,
+      "head": "212a00a96f100d94b741ad5c42cfe524e96ff853",
+      "lane_id": "independent-code-review-006",
+      "memo_path": ".orchestration/remaining-work/runs/digest-bound-media-source/lanes/independent-code-review-006.json",
+      "verdict": "APPROVE"
+    }
+  ],
+  "review_note": "Keep the context-managed lease open through all synchronous tool use and downstream parsing; concurrent manual close causes a fail-closed post-use snapshot verification error.",
+  "scoped_locator_contract_blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+  "status": "DIGEST_BOUND_MEDIA_SOURCE_TASKS1_3_GREEN",
+  "target_tools": {
+    "descriptor_or_pipe_transport": "NOT_USED",
+    "ffmpeg": {
+      "path": "/opt/homebrew/bin/ffmpeg",
+      "sha256": "1ede5c7fd4e97d832ec69c97c78231875de7d69c55423158f5f4a4d923227dd5",
+      "version": "9.0.2"
+    },
+    "ffmpeg_named_file_seek_decode": "PASS",
+    "ffprobe": {
+      "path": "/opt/homebrew/bin/ffprobe",
+      "sha256": "258fa480850eec6cf7b6831b2d3edd164cdd2f9ddb7a14965dc9fdaf9d175ff7",
+      "version": "9.0.2"
+    },
+    "ffprobe_named_file_open_and_parser_binding": "PASS",
+    "fixture_was_generated": true,
+    "generated_fixture": {
+      "description": "64x64 MPEG-4 testsrc2, 5 fps, 2 seconds",
+      "private_snapshot_byte_count": 22262,
+      "sha256": "f5eb9fbd9426b1b93b4cb06adeaaa6361a6544458021726975b3febf4a922c07"
+    },
+    "protected_or_archive_media_used": false,
+    "transport": "named private regular-file snapshot"
+  },
+  "task": "DIGEST-BOUND-MEDIA-SOURCE-IMPLEMENTATION-TASKS1-3",
+  "tool_input_and_evidence": {
+    "evidence": "source occurrence, attempt, acquisition, expected/verified SHA-256, verified bytes, role/slot, executable path/hash with PRELAUNCH_PATH_OBSERVATION scope, normalized configuration/argv recipe digest, actual invocation digest, parser evidence",
+    "parser_contract": "ffprobe-json-v1 consumes captured stdout; parser output must equal parsed captured JSON; stdout and canonical parser output digests checked; parser binding requires exit code 0",
+    "record_safety": "runner/binder minted slotted evidence records with recursively immutable nested values; to_record returns detached JSON-compatible copies; private snapshot path omitted",
+    "runner": "closed ffprobe probe and ffmpeg decode-seek operations; capability-only input; one symbolic source-media slot; shell=False argv list; no source fallback"
+  },
+  "transport": "named private regular-file snapshot",
+  "workspace_verifier_findings": [
+    "Local branch is not main; verifier is main-branch-specific.",
+    "Reference-pack source/map integrity check failed in existing workspace baseline.",
+    "Prototype .env.local is absent or not ignored in existing workspace baseline.",
+    "Static source-authorization check rejects the two new source paths even though the owner prompt directly authorizes those exact paths."
+  ]
+}

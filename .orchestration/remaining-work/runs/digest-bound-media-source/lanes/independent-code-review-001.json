@@ -1,0 +1,67 @@
+{
+  "run_id": "digest-bound-media-source-tasks1-3-20261005",
+  "lane_id": "independent-code-review-001",
+  "base_sha": "3c684851eda0a7039eb1855bd4363f5222114dba",
+  "head_sha": "b0615cbf9268924076d1f930dd30aed250906d19",
+  "tree": "04f9e9ec058430834c092e0199d89303ef367acd",
+  "model": "GPT-6 Luna Medium",
+  "reasoning": "medium",
+  "changed_paths_reviewed": [
+    "src/vip_fvs/media_source.py",
+    "src/vip_fvs/media_tool_input_binding.py",
+    "tests/vip_fvs/unit/test_media_source.py",
+    "tests/vip_fvs/unit/test_media_tool_input_binding.py"
+  ],
+  "verdict": "NEEDS_REPAIR",
+  "findings": [
+    {
+      "severity": "HIGH",
+      "file": "src/vip_fvs/media_source.py",
+      "line": 139,
+      "title": "Capability mint token is publicly retrievable",
+      "trigger": "Any ordinary in-process caller can import vip_fvs.media_source._MINT_TOKEN and pass it with caller-chosen path, stat identities, digest, count, and occurrence fields to MediaSourceCapability. The constructor checks only identity with that module-global object. A forged capability pointing at a caller-created file can pass verify_snapshot and be accepted by run_tool, defeating the contract that verified values cannot be caller-fabricated.",
+      "fix": "Remove the public constructor mint path. Have acquisition instantiate an internal implementation whose constructor cannot be called through the exported capability API; ensure the runner recognizes only factory-created instances (for example, factory-owned registry/opaque handle), and add an adversarial test that attempts to obtain or reuse module internals and fabricate metadata."
+    },
+    {
+      "severity": "HIGH",
+      "file": "src/vip_fvs/media_tool_input_binding.py",
+      "line": 125,
+      "title": "Recipe can select another media input through an alias or extra input",
+      "trigger": "run_tool only rejects exact raw/absolute locator substrings and requires one marker. A recipe can include a symlink/alternate spelling of the original source as an additional tool input, or otherwise configure the executable to consume a different file while evidence still binds the capability snapshot. The exact string guard does not prove the marker is the executable's sole media input.",
+      "fix": "Replace arbitrary argv recipes with a closed executable-specific argument builder/schema that identifies and permits exactly one media input slot; reject additional input options and locator aliases where they can be resolved, and test a symlink alias plus a second-input recipe."
+    },
+    {
+      "severity": "MEDIUM",
+      "file": "src/vip_fvs/media_tool_input_binding.py",
+      "line": 137,
+      "title": "Executable identity is subject to a hash-to-exec replacement race",
+      "trigger": "_tool_identity hashes a resolved executable path, then subprocess.run later reopens that pathname. If the executable is replaced between those operations, recorded sha256 and invocation digest identify the old bytes while the new executable runs, invalidating tool identity binding.",
+      "fix": "Execute a pinned immutable/configured binary object or revalidate the executable identity immediately at launch using a platform-supported race-resistant mechanism; if the runtime cannot provide that guarantee, record identity as pre-launch observation and do not claim it proves the executed bytes."
+    },
+    {
+      "severity": "MEDIUM",
+      "file": "src/vip_fvs/media_source.py",
+      "line": 117,
+      "title": "Cleanup failures are silently treated as success",
+      "trigger": "_safe_remove swallows OSError. On lease expiry or failed acquisition this can leave the snapshot/directory behind without any cleanup-failure signal, despite cleanup being part of the lease contract and orphan state being operationally relevant.",
+      "fix": "Return or raise a cleanup result and surface a cleanup-specific failure/diagnostic to the lease owner; preserve the original acquisition/tool exception while attaching cleanup failure details."
+    }
+  ],
+  "deferred_or_out_of_scope": [
+    "E04/E05 integration and consumer enforcement (plan Tasks 4\u20135), including output publication/evidence sealing.",
+    "Process-group supervision, owner-crash surviving-child handling, blocked-child cleanup and broader concurrency lifecycle tests (plan Task 6); subprocess.run waits for its direct child but is not proof of descendant supervision.",
+    "Gate promotion, archive/protected media execution, provider/cloud/model activity, and same-UID/root/kernel/filesystem attacker resistance remain explicitly unauthorized or excluded by the approved design threat model.",
+    "No same-UID/root protection is claimed by this review; private permissions and rehash checks do not provide that isolation."
+  ],
+  "tests_run": [
+    {
+      "command": "pytest -q tests/vip_fvs/unit/test_media_source.py tests/vip_fvs/unit/test_media_tool_input_binding.py",
+      "result": "NOT_RUN: pytest executable missing (command not found)."
+    },
+    {
+      "command": "python3 -m pytest -q tests/vip_fvs/unit/test_media_source.py tests/vip_fvs/unit/test_media_tool_input_binding.py",
+      "result": "NOT_RUN: pytest module unavailable in Python 3.14 environment."
+    }
+  ],
+  "blocker_state": "Review completed; focused tests unavailable due missing pytest prerequisite. No implementation/tests edited."
+}

@@ -1,0 +1,71 @@
+{
+  "lane": "review/digest-bound-media-source-tasks1-3-r4",
+  "base_sha": "3c684851eda0a7039eb1855bd4363f5222114dba",
+  "head_sha": "23de7f817b3f3ff40d436572067e02045eeceed3",
+  "head_tree": "e5364fa17c1f6f70a3eee4d884d179279e199b94",
+  "model": "GPT-6 Luna",
+  "reasoning": "medium",
+  "review_scope": [
+    "src/vip_fvs/media_source.py",
+    "src/vip_fvs/media_tool_input_binding.py",
+    "tests/vip_fvs/unit/test_media_source.py",
+    "tests/vip_fvs/unit/test_media_tool_input_binding.py",
+    "design spec and implementation plan"
+  ],
+  "verdict": "NEEDS_REPAIR",
+  "blocker_state": "One high-severity evidence-integrity finding blocks acceptance. Focused tests pass but do not check post-mint mutation of nested evidence values.",
+  "findings": [
+    {
+      "id": "R4-001",
+      "severity": "HIGH",
+      "title": "Binder-minted evidence remains mutable after validation",
+      "paths_and_lines": [
+        "src/vip_fvs/media_tool_input_binding.py:98-108",
+        "src/vip_fvs/media_tool_input_binding.py:239-258",
+        "src/vip_fvs/media_tool_input_binding.py:303-310"
+      ],
+      "reproduction": "Using the passing test helpers, acquire a lease, run the fake ffprobe and bind `_parser_evidence(invocation)`. Then execute `bound.parser_evidence['parser_output']['streams'].append({'codec_name':'invented'})`. The mutation succeeds even though `parser_digest` and `parser_output_sha256` still refer to the prior parsed stdout. Separately, `invocation.argv_recipe[0] = 'ATTACKER_CHANGED'` succeeds because `normalized_recipe` is a list assigned into the frozen record. The result's `to_record()` serializes the mutated values without revalidating their hashes.",
+      "why": "The records block ordinary constructor calls and the binder initially checks parsed stdout equality, but frozen dataclasses and a top-level MappingProxyType do not freeze nested lists/dicts. Any ordinary caller receiving these records can alter the descriptive provenance after validation, creating a durable parser output that was not parsed from captured stdout or an argv recipe inconsistent with the recorded invocation/configuration digest. This defeats the evidence-binding guarantee after the initial bind.",
+      "suggestion": "Store recursively immutable values (for example tuple/frozen nested records) and emit fresh JSON-compatible copies from `to_record()`, or revalidate all evidence against immutable captured inputs at serialization/publication. Add tests that attempt to mutate parser output, nested parser data, recipe/config, and serialized records and confirm the bound object remains internally consistent. Keep actual raw temp paths out of durable evidence.",
+      "ordinary_caller_reproducible": true
+    }
+  ],
+  "adversarial_checks": {
+    "ordinary_capability_field_construction": "PASS: MediaSourceCapability and lease constructors reject ordinary construction; uninitialized capability is rejected by runner.",
+    "ordinary_invocation_evidence_construction": "PASS: ToolInvocationEvidence constructor raises; an uninitialized object is rejected by binder.",
+    "source_locator_in_tool_argv": "PASS by inspection: closed operations/configs and symbolic input marker construct the sole source slot from private snapshot; no caller argv or source fallback.",
+    "snapshot_rehash_before_and_after_use": "PASS by inspection: verify_snapshot occurs before spawn and after process completion; it checks directory/file identity, type, modes, size, and digest.",
+    "symlink_and_source_races": "PASS within stated threat boundary by inspection/tests: lstat regular checks, O_NOFOLLOW where available, descriptor/path fingerprints around copy; post-acquisition source replacement cannot change snapshot input.",
+    "max_bytes_short_write_truncation": "PASS by inspection/tests: bounded reads, full short-write loop, copy digest/count and reopened snapshot rehash before mint.",
+    "attempt_isolation_cleanup_stale_path": "PASS by inspection/tests: unique mkdtemp per acquisition, identity-checked local cleanup, lease expiry, and expired-capability rejection; no broad sweep/cache.",
+    "temp_path_durable_authority": "PASS by inspection: invocation record omits private temp path and durable records do not recreate capabilities.",
+    "shell_invocation": "PASS by test: subprocess.run receives argv list with shell=False.",
+    "slot_acquisition_parser_digest_count": "PASS initially by tests/inspection: parser binder checks same occurrence/attempt/acquisition/slot/role/digests/count and exact captured stdout-derived parser output/digest; nonzero exit is rejected. Post-bind mutability is finding R4-001.",
+    "parser_output_derivation": "PASS at bind time: parser_output must equal JSON parsed from captured stdout, parser_contract is ffprobe-json-v1, and both parser output digests must equal its canonical digest. Arbitrary caller output cannot bind initially.",
+    "tool_identity_precision": "PASS as bounded evidence: hashes executable path before launch and records PRELAUNCH_PATH_OBSERVATION with executed_bytes_proven=false; exact executed bytes are honestly not claimed.",
+    "same_uid_root_limits": "PASS: module/spec explicitly exclude malicious same-UID private-file mutation, privileged/root and host compromise.",
+    "scope": "PASS: only Tasks 1-3 primitive/runner and named tests are in diff; no E04/E05 product integration or later-gate work."
+  },
+  "tests": [
+    {
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_media_source.py tests/vip_fvs/unit/test_media_tool_input_binding.py",
+      "result": "30 passed in 0.48s"
+    },
+    {
+      "command": "Focused post-bind mutation probe using existing project venv and test helpers",
+      "result": "CONFIRMED: nested parser_output mutation succeeds and creates parser_digest/output mismatch; argv_recipe element mutation also succeeds."
+    }
+  ],
+  "contract_deltas": [
+    "The exact stdout-derived ffprobe parser contract is implemented at initial binding.",
+    "Evidence values are not recursively immutable after mint/bind; this conflicts with the durable evidence binding contract until repaired."
+  ],
+  "problems": [
+    {
+      "id": "R4-001",
+      "status": "OPEN",
+      "summary": "Post-validation mutation of nested parser and invocation evidence invalidates their recorded digests without rejection."
+    }
+  ],
+  "memo_path": ".orchestration/remaining-work/runs/digest-bound-media-source/lanes/independent-code-review-004.json"
+}

@@ -1,0 +1,42 @@
+{
+  "lane_id": "review/digest-bound-media-source-tasks1-3-r3",
+  "task": "DIGEST-BOUND-MEDIA-SOURCE-IMPLEMENTATION-TASKS1-3",
+  "base_sha": "3c684851eda0a7039eb1855bd4363f5222114dba",
+  "head_sha": "9be279ed91e4db0bfa17b1953781352b2db719c7",
+  "head_tree": "dd4862be901a021d41077cab14d2a3dd171a5e96",
+  "model": "GPT-6 Luna Medium",
+  "reviewed_paths": [
+    "src/vip_fvs/media_source.py",
+    "src/vip_fvs/media_tool_input_binding.py",
+    "tests/vip_fvs/unit/test_media_source.py",
+    "tests/vip_fvs/unit/test_media_tool_input_binding.py"
+  ],
+  "verdict": "NEEDS_REPAIR",
+  "findings": [
+    {
+      "severity": "MEDIUM",
+      "file": "src/vip_fvs/media_tool_input_binding.py",
+      "line": 261,
+      "title": "Parser evidence is labeled bound without validating parser output against stdout",
+      "evidence": "bind_parser_evidence accepts any caller-supplied Mapping, then checks caller-asserted metadata fields (including tool_stdout_sha256) against invocation metadata and emits ParserBoundEvidence. It never parses invocation.stdout, validates a parser contract, or verifies a digest of the parser output. Reproducer: run the existing fake ffprobe test, construct all required fields from its invocation, add e.g. fake_result='invented parser result', and call bind_parser_evidence; it returns a bound record. The stdout hash proves which output a caller claims to have parsed, not that fake_result came from that stdout.",
+      "impact": "Downstream code could mistake arbitrary caller data for parser output established by this invocation. This undermines the requested parser-evidence association even though mismatched source digest/count/invocation/stdout-hash and nonzero exit are rejected.",
+      "recommendation": "Keep arbitrary parser payload descriptive unless it is produced and validated by a named parser contract. Either move binding behind such a parser function that consumes the invocation stdout bytes and records a canonical parsed-output digest, or rename/shape this result so it only validates provenance metadata and does not assert parser output binding. Add a negative test for arbitrary invented payload."
+    }
+  ],
+  "positive_findings": [
+    "Capability construction is blocked by normal constructors; runner evidence is likewise constructor-blocked and requires a runner-minted marker. Reflection-level bypass is within the design's explicit exclusion.",
+    "The acquisition path copies in bounded chunks, hashes actual writes, enforces the maximum, flushes/closes, reopens read-only, rehashes, and checks object identity. It verifies snapshots before and after tool use.",
+    "Runner operation/configuration is closed, media input is a private capability path, argv is a list with shell=False, and durable evidence omits raw private paths.",
+    "Executable evidence accurately states PRELAUNCH_PATH_OBSERVATION and executed_bytes_proven=false. The code and docs make no same-UID/root/host-compromise protection claim."
+  ],
+  "test_command": "PYTHONPATH=<review-worktree>/src:<review-worktree>/experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_media_source.py tests/vip_fvs/unit/test_media_tool_input_binding.py",
+  "test_result": "30 passed in 0.33s",
+  "scope_assessment": "The candidate diff changes only the two authorized source modules and two authorized unit-test files. No E04/E05 integration or other product scope change observed.",
+  "blocker_state": "One medium repair is recommended before acceptance; no critical/high issue found.",
+  "contract_deltas": [
+    "Parser binding currently provides provenance-field consistency, not verified parser-result association with captured stdout."
+  ],
+  "problems": [
+    "PARSER_RESULT_NOT_VALIDATED_AGAINST_STDOUT"
+  ]
+}
