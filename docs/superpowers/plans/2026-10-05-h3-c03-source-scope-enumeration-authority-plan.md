@@ -26,7 +26,7 @@
 - `PARTIAL`, `FAILED`, `CANCELLED`, `RUNNING`, missing attempts, and absent errors cannot yield current snapshot authority.
 - Existing `MultiSourceManifest` bytes/digest and non-empty invariant remain unchanged.
 - Populated `entry_set_digest` is the exact existing manifest digest; EMPTY uses only the fixed canonical zero-entry commitment.
-- Scope decisions are exact-scope `ENUMERATE_SOURCE_SCOPE` records; no revision substitution or wildcard scope is accepted.
+- Scope decisions bind one exact scope definition and stable source view under `ENUMERATE_SOURCE_SCOPE`; no revision substitution or wildcard scope is accepted.
 - Expiry, revocation, issuer/producer status, and registry pin are re-resolved at each use.
 - A mutable source scope without an immutable view/version or equivalent stable-mutation guarantee cannot yield `COMPLETE`; its completeness remains `NOT_OBSERVED`.
 - Producer identity is derived from trusted execution context. Receipt/policy issuer identity is assigned by the trusted authority/store and is never producer/request input.
@@ -158,9 +158,10 @@ The contract task must confirm final names/ownership before implementation. Prop
 
 **Interfaces:**
 - Consumes: existing `MultiSourceManifest`; durable receipt reference; composition-root-created service/verifier.
-- Produces: `SCOPED_POPULATED` or `EMPTY` only after independent resolution and exact entry-set binding.
+- Produces: `SCOPED_POPULATED` or `EMPTY` only after independent resolution and exact scope-definition, source-view, and entry-set binding. The successor snapshot envelope adds `scope_definition_digest`, `source_view_ref`, and `source_view_digest`; reconcile that delta with the accepted empty-snapshot design before implementation.
 
 - [ ] Add tests proving both variants require a trusted resolver-loaded receipt and that no public builder accepts resolver, registry, clock, verifier result, or trusted boolean parameters.
+- [ ] Add tests that mismatch any scope-definition or source-view field between policy, attempt, artifact, receipt, and snapshot envelope; every mismatch must fail before admitting either variant.
 - [ ] Add populated tests that preserve existing manifest body/digest and reject swapped manifest bytes/digest.
 - [ ] Add EMPTY tests that accept only the exact empty-set commitment and reject missing, failed, partial, or cross-scope evidence; continue to reject `MultiSourceManifest(entries=())`.
 - [ ] Add load/reconciliation tests that re-resolve policy, expiry, revocation, producer/config, source view, and registry state at use rather than trusting an earlier capability.
