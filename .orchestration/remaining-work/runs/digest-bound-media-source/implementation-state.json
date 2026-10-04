@@ -76,7 +76,7 @@
       "summary": "Review 004 nested evidence and recipe mutability closed by recursive freeze and detached serialization in candidate 8451b43f; review 005 writable dataclass __dict__ closed by slotted records in candidate 212a00a9."
     }
   ],
-  "push_status": "PENDING",
+  "push_status": "PUSHED_NON_FORCE_FAST_FORWARD",
   "red": {
     "focused_tests": [
       "test_acquires_private_snapshot_with_explicit_permissions_and_cleans_own_paths",
@@ -88,6 +88,12 @@
     "tests/vip_fvs/unit/test_real_source_probe.py",
     "tests/vip_fvs/unit/test_local_preview.py"
   ],
+  "remote_durability": {
+    "branch": "implementation/digest-bound-media-source-tasks1-3-20261005",
+    "canonical_main_local_and_origin_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "first_checkpoint_sha": "124fcbd68340f4185c0d549547c297abc11a422c",
+    "method": "non-force fast-forward push to origin"
+  },
   "repository_invocation_convention": {
     "observed": "subprocess.run with argv sequence, shell=False; ffprobe/ffmpeg consume named paths",
     "path": "src/vip_fvs/local_preview.py"
