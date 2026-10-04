@@ -1,8 +1,8 @@
 # Independent Review
 
-**Run/lane:** `H3-B05-C05-QUERY-INTERFACE-HANDOFF-AUDIT` / `review-01`  
-**Reviewed commit:** `206571200b128ee63e35dd31cd91304e8a291690`  
-**Review mode:** read-only review of the three committed handoff artifacts  
+**Run/lane:** `H3-B05-C05-QUERY-INTERFACE-HANDOFF-AUDIT` / `review-01`\
+**Reviewed commit:** `206571200b128ee63e35dd31cd91304e8a291690`\
+**Review mode:** read-only review of the three committed handoff artifacts\
 **Verdict:** `PASS`
 
 ## Summary
