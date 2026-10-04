@@ -104,7 +104,11 @@
     "reviewed_head": "a0937a867fb60fb9a10f0848dfc44550490e1f6b",
     "initial_verdict": "ACCEPT_BOUNDED_BLOCKED_DISPOSITION_WITH_IMPORTANT_DIAGNOSTIC_CLARIFICATION",
     "finding": "The immediate returned failure is the current batch-008 manifest not binding the new overlay; pinned overlay path/base incompatibility is a subsequent independent conflict.",
-    "action": "Receipt wording corrected; confirmation pending."
+    "action": "Receipt wording corrected and independently confirmed.",
+    "confirmation_head": "59cc2a481fdb9f447214a31fd326fe0dddb4c022",
+    "important_finding_resolved": true,
+    "final_verdict": "ACCEPT_BOUNDED_BLOCKED_DISPOSITION",
+    "new_critical_or_important_issues": 0
   },
-  "push_status": "PENDING_FINAL_REVIEW_AND_NON_FORCE_PUSH"
+  "push_status": "AUTHORIZED_NON_FORCE_PUSH_TO_integration/h3-e02-timebase-v101-controller-reconciliation-20261004"
 }
