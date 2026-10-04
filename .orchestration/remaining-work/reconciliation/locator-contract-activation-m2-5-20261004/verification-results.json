@@ -25,9 +25,30 @@
     "packet_preflight_c02_existing_overlay": "EXPECTED_REFUSAL: task_not_launchable:DIRTY_BY_CONTRACT_DELTA",
     "packet_preflight_state_probes": "EXPECTED_REFUSALS: C02/C03 dirty, C04/C05 planned; see packet-preflight-probe.json",
     "compileall_equality_audit": "PASS",
-    "git_diff_check": "PASS"
+    "git_diff_check": "PASS",
+    "workspace_verifier": "FAIL with two non-task failures: execution branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE. All other listed checks passed.",
+    "secret_audit": "PASS: workspace verifier high-confidence tracked-file secret scan had no matches; no tracked credential environment file."
   },
   "limitations": [
     "No compatible existing environment with jsonschema was found; dependency installation is explicitly disallowed by this task."
-  ]
+  ],
+  "workspace_verifier_exit_code": 1,
+  "workspace_verifier_failures": [
+    "local branch is not main (expected on the authorized integration execution branch)",
+    "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE (existing unavailable input; not a verified match)"
+  ],
+  "workspace_verifier_unauthorized_source_count": 0,
+  "independent_review": {
+    "status": "PASS",
+    "reviewer_lane": "REVIEW-01",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "base_sha": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
+    "candidate_head_sha": "02249bcf0d1bbbc7f5647b747c65052b2d572f58",
+    "review_commit": "9e4b151769b41bf1efaab8c43805bbd1de5de2a7",
+    "memo_ref": ".orchestration/remaining-work/reconciliation/locator-contract-activation-m2-5-20261004/independent-review.json",
+    "findings": []
+  },
+  "controller_frontier_sha": "6e8f4ce4b51ec7a0ee369126603129f48bf6679",
+  "controller_state_snapshot_sha": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b"
 }

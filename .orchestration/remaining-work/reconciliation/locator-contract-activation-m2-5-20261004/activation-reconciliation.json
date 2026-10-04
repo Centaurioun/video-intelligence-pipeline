@@ -1,7 +1,7 @@
 {
   "task": "H3-C02-SCOPED-LOCATOR-CONTRACT-ACTIVATION-MILESTONE2-5",
   "base_source_head": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
-  "controller_head": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
+  "controller_head": "6e8f4ce4b51ec7a0ee369126603129f48bf6679",
   "contract_id": "locator_source_observation_semantics_v1",
   "contract_fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
   "source_commit": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
@@ -103,5 +103,7 @@
       "version": "h3-c05-core-v1.0.3",
       "core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.3/core.md"
     }
-  }
+  },
+  "controller_state_snapshot_head": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b",
+  "controller_state_snapshot_note": "Atlas, registry, prompt-index, and C02-C05 predecessor core paths are byte-identical between the controller frontier and the source snapshot; the source commit adds the approved immutable locator semantics document."
 }
