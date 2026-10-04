@@ -1,0 +1,125 @@
+{
+  "schema_version": "h3-f02-fault-matrix.v1",
+  "task": "H3-F02-GENERATED-WORKLOAD-RECOVERY-PREBUILD-AUDIT",
+  "audit_status": "F02_PREBUILD_ORACLES_READY",
+  "candidate_binding": {
+    "core_version": "h3-f02-core-v1.0.0",
+    "core_sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+    "F01": {
+      "state": "VERIFIED",
+      "head": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+    },
+    "C04": {
+      "state": "PLANNED",
+      "head": null,
+      "candidate_generation": null,
+      "verification_ref": null
+    },
+    "E05": {
+      "state": "PLANNED",
+      "head": null,
+      "candidate_generation": null,
+      "verification_ref": null
+    }
+  },
+  "pass_rule": "Only HARNESSED cases with exact candidate bindings, a deterministic injected seam, observed expected assertions, and all no-side-effect sentinels satisfied may report PASS. NOT_YET_HARNESSED and UNREACHABLE never report or contribute PASS.",
+  "cases": [
+    {
+      "case_id": "crash_before_action",
+      "fault_class": "before_action",
+      "injection_point": "immediately before synthetic C04 operation adapter call",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["operation remains pending", "restart reconstructs from C04 journal and SQLite state", "retry produces one canonical effect"],
+      "pass_evidence": "attempt identity plus before/after state digest and operation effect count",
+      "fail_closed": true
+    },
+    {
+      "case_id": "crash_after_side_effect_before_completion",
+      "fault_class": "post_effect_pre_completion",
+      "injection_point": "after fake/idempotent operation effect and before C04 completion journal write",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["operation remains pending in C04 authority", "restart replays stable operation ID", "state converges without duplicate canonical write"],
+      "pass_evidence": "C04 journal snapshot, SQLite authoritative state digest, replay count, duplicate-effect count",
+      "fail_closed": true
+    },
+    {
+      "case_id": "restart_reconstruction",
+      "fault_class": "restart_reconstruction",
+      "injection_point": "between declared fault-schedule steps using synthetic exception boundary",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["exact dependency and input identities revalidate", "C04 journal and SQLite tail are reread", "reconstructed state matches uninterrupted reference digest"],
+      "pass_evidence": "candidate-bound uninterrupted/restarted state digest comparison",
+      "fail_closed": true
+    },
+    {
+      "case_id": "duplicate_action",
+      "fault_class": "duplicate_idempotency_key",
+      "injection_point": "submit the same stable logical operation twice under distinct attempt IDs",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["one logical effect only", "same workload identity retained", "attempt identities remain distinct and traceable"],
+      "pass_evidence": "logical operation ID, attempt IDs, C04 observation, and canonical state delta",
+      "fail_closed": true
+    },
+    {
+      "case_id": "concurrent_referential_fault",
+      "fault_class": "concurrent_or_referential_divergence",
+      "injection_point": "deterministic logical interleaving or injected dangling/mismatched reference in a generated fixture",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["conflicting/stale identity is detected before commit", "referential inconsistency is visible", "no partial canonical mutation or false success"],
+      "pass_evidence": "declared schedule, detected conflict/reference mismatch, unchanged or transactionally valid state digest",
+      "fail_closed": true,
+      "scope_note": "Do not create real concurrent writers. If an exact dependency seam cannot deterministically represent a named conflict after inspection, reclassify that subcase UNREACHABLE with evidence, never PASS."
+    },
+    {
+      "case_id": "corrupt_harness_state",
+      "fault_class": "corrupt_or_partial_f02_state",
+      "injection_point": "truncate or digest-mismatch an isolated generated harness checkpoint",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["corruption rejected", "no reconstruction from guessed fields", "dependent actions remain blocked"],
+      "pass_evidence": "corrupt checkpoint bytes/digest and observed refusal",
+      "fail_closed": true
+    },
+    {
+      "case_id": "stale_dependency_head",
+      "fault_class": "stale_F01_C04_E05_head",
+      "injection_point": "alter one recorded dependency commit/tree binding before resume",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["exact head mismatch detected", "run invalidated before action", "new head requires a new run identity"],
+      "pass_evidence": "expected/observed head comparison and zero action count",
+      "fail_closed": true
+    },
+    {
+      "case_id": "manifest_generation_space_mismatch",
+      "fault_class": "manifest_generation_space_mismatch",
+      "injection_point": "swap or alter synthetic manifest digest, generation_id, or space_id on resume",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["mismatch rejected", "old attempt is not reattached to new generation", "no side effect occurs"],
+      "pass_evidence": "expected/observed identity tuple and zero action count",
+      "fail_closed": true
+    },
+    {
+      "case_id": "receipt_identity_mismatch",
+      "fault_class": "receipt_identity_mismatch",
+      "injection_point": "replace/swizzle receipt source, output, verifier/QC attempt, or digest binding in generated fixture",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["E05 receipt rejected as nonmatching evidence", "technical success is not inferred", "no new F02 provenance/policy authority is created"],
+      "pass_evidence": "expected/observed receipt identity and independent refusal",
+      "fail_closed": true
+    }
+  ],
+  "terminal_nonpass_dispositions": {
+    "NOT_YET_HARNESSED": "The fault is representable in principle but no deterministic injector has been implemented and observed. It is a coverage gap; no PASS is permitted.",
+    "UNREACHABLE": "A documented structural boundary prevents this exact fault in the named synthetic scope. Record the boundary and inspected evidence; no PASS or success credit is permitted."
+  },
+  "no_side_effect_sentinels": {
+    "protected_archive_media_open_or_traversal_count": 0,
+    "provider_or_network_attempt_count": 0,
+    "model_download_count": 0,
+    "non_synthetic_model_runtime_execution_count": 0,
+    "synthetic_injected_model_seam_only": true,
+    "infrastructure_mechanisms_adopted": [],
+    "provenance_or_policy_authority_mutation_count": 0,
+    "violation_disposition": "FAIL_CLOSED_INVALIDATE_RUN"
+  }
+}
