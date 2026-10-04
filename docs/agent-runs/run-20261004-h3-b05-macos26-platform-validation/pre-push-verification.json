@@ -1,0 +1,30 @@
+{
+  "schema": "h3-b05-macos26-platform-validation-pre-push-verification.v1",
+  "task": "H3-B05-T1-MACOS-26-PROVISIONING-PRIMITIVES-VALIDATION",
+  "candidate_head": "b49f5ff249a3b28bf185501d98cd445388974bc6",
+  "workspace_verifier": {
+    "command": "PYTHONPYCACHEPREFIX=/private/tmp/h3-b05-python-cache bash scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "relevant_passes": [
+      "valid local Git repository",
+      "origin targets Centaurioun/video-intelligence-pipeline",
+      "reference configuration JSON parses",
+      "Python bootstrap and curation scripts compile",
+      "high-confidence secret scan has no tracked-file matches",
+      "no tracked credential environment file is present"
+    ],
+    "disposition": "Failures were preserved and left unchanged; no unrelated reference-pack or ignored local environment state was modified."
+  },
+  "artifact_checks": {
+    "staged_diff_check": "PASS",
+    "host_observations_json_parse": "PASS",
+    "receipt_required_labels": "PASS"
+  },
+  "tests": "NOT_RUN; documentation-only host capability validation; no software tests requested or needed",
+  "secret_audit": "PASS as reported by scripts/verify-workspace.sh high-confidence tracked-file scan"
+}

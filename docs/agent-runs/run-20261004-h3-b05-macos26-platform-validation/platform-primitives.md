@@ -93,10 +93,14 @@ Every item below is a hard precondition. None authorizes an operation by itself.
 | `LIFECYCLE_COMMANDS` | Documented candidate forms verified; no bootstrap/bootout executed; exact packet bootout path form rejected |
 | `UNRESOLVED_ITEMS` | Account provisioner/credential disablement, dynamic UID/GID allocator, SecureToken state, no-home behavior for chosen provisioner, effective membership and `InitGroups=false` runtime result, launcher/loader scrub proof, service process identity, Mach listener/peer checks |
 | `PRIVILEGED_OPERATIONS_EXECUTED` | `false` |
-| `CODE_REVIEW` | `PENDING` |
+| `CODE_REVIEW` | `PASS` (independent read-only review; memo in `code-review.json`) |
 | `PROBLEMS` | `B05-PROVISIONING-ACCOUNT-MECHANISM`; `B05-PROVISIONING-UID-GID-ALLOCATION`; `B05-PROVISIONING-LOGIN-SECURETOKEN`; `B05-PROVISIONING-ENVIRONMENT-SCRUB`; `B05-PROVISIONING-STAGING-IDENTITY` |
-| `PUSH_STATUS` | pending |
+| `PUSH_STATUS` | pending post-push synchronization verification |
 | `NEXT_ACTION` | Resolve the listed platform-specific Problems under a separately authorized staging plan before any host provisioning or service registration. |
+
+## Repository push gate
+
+`git diff --cached --check` passed. The workspace verifier completed with exit 1 and three failures: the local branch is not `main` (this task is intentionally on its requested execution branch), reference-pack source/map integrity, and absent local `prototypes/google-video-analyzer/.env.local`. The other verifier checks passed, including its high-confidence tracked-secret scan. These unrelated workspace conditions were left untouched; detailed result is in `pre-push-verification.json`.
 
 ## Evidence provenance
 
