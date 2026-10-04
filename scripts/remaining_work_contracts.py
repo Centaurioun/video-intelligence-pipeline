@@ -339,7 +339,11 @@ def _history_is_append_only(root: Path, ledger: dict) -> bool:
     if not isinstance(commit, str) or not GIT_COMMIT.fullmatch(commit):
         return False
     snapshot = _snapshot_from_git(root, commit)
-    if snapshot is None or snapshot.get("sequence") != sequence - 1:
+    if (
+        snapshot is None
+        or not _is_json_integer(snapshot.get("sequence"))
+        or snapshot.get("sequence") != sequence - 1
+    ):
         return False
     try:
         actual_digest = transition_ledger_digest(snapshot)
@@ -352,6 +356,10 @@ def _history_is_append_only(root: Path, ledger: dict) -> bool:
     return (
         isinstance(old_edges, list)
         and isinstance(new_edges, list)
+        and all(
+            isinstance(edge, dict) and _is_json_integer(edge.get("ordinal"))
+            for edge in old_edges
+        )
         and len(new_edges) >= len(old_edges)
         and new_edges[: len(old_edges)] == old_edges
         and snapshot.get("baseline") == ledger.get("baseline")

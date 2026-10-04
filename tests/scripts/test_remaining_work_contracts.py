@@ -959,6 +959,47 @@ def test_integer_ledger_control_passes_schema_and_runtime(tmp_path: Path) -> Non
     assert contracts.validate_transition_ledger(root, ledger, registry, atlas) == []
 
 
+@pytest.mark.parametrize("field", ["sequence", "ordinal"])
+def test_boolean_integer_in_persisted_snapshot_is_rejected(
+    tmp_path: Path, field: str
+) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    prior = contracts._snapshot_from_git(
+        root, ledger["previous_snapshot"]["commit_sha"]
+    )
+    assert prior is not None
+    if field == "sequence":
+        prior["sequence"] = True
+    else:
+        prior["edges"][0]["ordinal"] = True
+    prior["digest"] = contracts.transition_ledger_digest(prior)
+
+    snapshot_path = root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+    snapshot_path.write_bytes(contracts.canonical_transition_ledger_bytes(prior) + b"\n")
+    subprocess.run(["git", "-C", str(root), "add", str(snapshot_path)], check=True)
+    subprocess.run(
+        ["git", "-C", str(root), "commit", "--quiet", "-m", "boolean integer snapshot"],
+        check=True,
+    )
+    prior_commit = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    ledger["previous_snapshot"] = {"commit_sha": prior_commit, "digest": prior["digest"]}
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+
+    schema_path = Path(__file__).resolve().parents[2] / (
+        "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    assert list(jsonschema.Draft202012Validator(schema).iter_errors(prior))
+    assert "ledger_history_rewrite" in contracts.validate_transition_ledger(
+        root, ledger, registry, atlas
+    )
+
+
 def test_historical_producer_output_authorizes_exact_b01_edge(tmp_path: Path) -> None:
     fixture = make_linear_contract_history(tmp_path / "historical-producer-output")
     node = copy.deepcopy(fixture["atlas_by_id"]["H3-B01"])
