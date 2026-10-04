@@ -95,7 +95,7 @@ Every item below is a hard precondition. None authorizes an operation by itself.
 | `PRIVILEGED_OPERATIONS_EXECUTED` | `false` |
 | `CODE_REVIEW` | `PASS` (independent read-only review; memo in `code-review.json`) |
 | `PROBLEMS` | `B05-PROVISIONING-ACCOUNT-MECHANISM`; `B05-PROVISIONING-UID-GID-ALLOCATION`; `B05-PROVISIONING-LOGIN-SECURETOKEN`; `B05-PROVISIONING-ENVIRONMENT-SCRUB`; `B05-PROVISIONING-STAGING-IDENTITY` |
-| `PUSH_STATUS` | pending post-push synchronization verification |
+| `PUSH_STATUS` | `SUCCESS`; execution branch was pushed non-force; final receipt commit is included in the verified branch push. |
 | `NEXT_ACTION` | Resolve the listed platform-specific Problems under a separately authorized staging plan before any host provisioning or service registration. |
 
 ## Repository push gate
