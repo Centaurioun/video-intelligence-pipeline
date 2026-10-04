@@ -50,10 +50,38 @@
     }
   },
   "controller_verification": {
-    "atlas_verifier": "PENDING",
-    "contract_overlay_tests": "PENDING",
-    "e01_packet_preflight": "PENDING",
-    "e01_workspace_preflight": "PENDING"
+    "atlas_verifier": {
+      "status": "PASS",
+      "command": "python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata"
+    },
+    "contract_overlay_tests": {
+      "status": "PASS",
+      "count": 85,
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_preflight_remaining_work_launch.py",
+      "candidate_feature_tests_run": false
+    },
+    "e01_packet_preflight": {
+      "status": "PASS",
+      "command": "python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-E01 --overlay .orchestration/remaining-work/prompts/H3-E01/overlay-verify-repaired-001.json",
+      "candidate_sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+      "current_main_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+      "checks": [
+        "candidate_generation",
+        "contract_fingerprints",
+        "core_hash",
+        "dependencies",
+        "resource_lease",
+        "problems_and_deltas"
+      ]
+    },
+    "e01_workspace_preflight": {
+      "status": "PASS",
+      "command": "python3 scripts/preflight-remaining-work-launch.py workspace --task-id H3-E01 --overlay .orchestration/remaining-work/prompts/H3-E01/overlay-verify-repaired-001.json --worktree /Users/yusuf/.codex/worktrees/h3-e01-repaired-candidate-verification",
+      "candidate_sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+      "worktree_head": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+      "worktree_clean": true,
+      "detached_exact_candidate": true
+    }
   },
   "product_candidate_imported": false
 }
