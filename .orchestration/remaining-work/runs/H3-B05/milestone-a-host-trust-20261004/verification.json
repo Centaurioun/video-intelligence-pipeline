@@ -21,5 +21,19 @@
       "FAIL  GitHub repository privacy could not be verified"
     ]
   },
-  "candidate_failures_match_approved_head_baseline": true
+  "candidate_failures_match_approved_head_baseline": true,
+  "task_static_checks": {
+    "json_parse": "PASS for all committed evidence JSON",
+    "git_diff_check": "PASS",
+    "authorized_changed_paths": "Only Milestone A evidence directory changed from approved plan head",
+    "protected_paths_delta": "Empty for prompts/index.json, H3-B05 prompts, src, tests",
+    "secret_audit": "git grep --cached high-confidence patterns: exit 1, no matches; workspace verifier secret audit PASS",
+    "product_tests": "NOT_RUN; no product changes authorized",
+    "canonical_main_observation": "main == origin/main == 0f5b2c22965870578a4f57bd5fdcf84569c07a89 after fresh fetch",
+    "approved_plan_branch_observation": "local == origin == e1bf0ccf11668e27dd932325fc8102703597ee0e"
+  },
+  "git_warning": {
+    "observation": "Reviewer worktree switch returned exit 0 but emitted pack index unavailable warnings. Subsequent HEAD/status/diff/fetch succeeded. No pack/ref repair attempted.",
+    "disposition": "TRANSIENT_WARNING_NOT_REPRODUCED_IN_SUBSEQUENT_CHECKS"
+  }
 }

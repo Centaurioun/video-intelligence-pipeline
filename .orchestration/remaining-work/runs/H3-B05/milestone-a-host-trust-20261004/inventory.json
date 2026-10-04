@@ -124,7 +124,20 @@
     "Only evidence branch may be pushed. Approved plan branch and canonical main remain observational."
   ],
   "raw_evidence": "host-observations.json",
-  "review": "PENDING",
+  "review": {
+    "disposition": "SUPPORTED_WITH_LIMITATIONS",
+    "reviewed_head": "c93b9ec857a59ec29d1cb4da7296818b2e4547c8",
+    "review_commit": "184f78c9624eb4a4fdcbe5f98480d9a2687a39b9",
+    "integrated_review_commit": "33a2a9b0",
+    "evidence": "lanes/independent-trust-review.json",
+    "all_15_claims_challenged": true,
+    "scope": "Supports BLOCKED_TRUST_BOUNDARY for observed launch path, not a host-wide absence claim.",
+    "parent_acceptance": "INTEGRATED; exact parent/head/path ownership verified; findings preserve stop status; no enabling fix authorized.",
+    "lifecycle": "TERMINAL_INACTIVE",
+    "model_requested": "gpt-6-luna",
+    "reasoning_requested": "medium",
+    "effective_model_metadata": "NOT_OBSERVED; harness returns no effective-model metadata."
+  },
   "lanes": [
     {
       "lane": "host-boundary-inventory",
@@ -138,7 +151,13 @@
       "paths": [
         "lanes/host-boundary-inventory.json"
       ],
-      "ownership_check": "Only assigned path changed; base current; no contract delta."
+      "ownership_check": "Only assigned path changed; base current; no contract delta.",
+      "late_handoff": {
+        "head": "84b07adb5428e4be146dc094ddaa79a0384a4af4",
+        "disposition": "PARKED_REDUNDANT",
+        "reason": "After first handoff was integrated and review candidate frozen, lane added a redundant citation to root state evidence already in host-observations.json. No new host trust mechanism; not integrated or represented as reviewed."
+      }
     }
-  ]
+  ],
+  "next_action": "Owner identifies an existing independently protected supervisor/state/runtime/model/channel deployment for a separately scoped read-only evidence pass, or separately authorizes host provisioning/design work. No Milestone B until all T1 boundaries are concretely proven and successor contract approved; T2 remains unsupported."
 }
