@@ -1,0 +1,88 @@
+{
+  "schema_version": "h3-b05-batch008-repair-receipt.v1",
+  "task": "H3-B05-BATCH008-VERIFICATION-FINDINGS-BOUNDED-REPAIR",
+  "status": "NEEDS_CONTRACT_RECONCILIATION",
+  "base_candidate": {
+    "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd"
+  },
+  "repair_candidate": {
+    "sha": "38d68f92b52ab03e5c2feeba18bc807626778ef8",
+    "tree": "bb394edd86fe33743069955985bf329d25a2eae0",
+    "branch": "repair/h3-b05-batch008-findings-20261004"
+  },
+  "six_cycle_refinement": [
+    {
+      "cycle": 1,
+      "name": "root-cause confirmation",
+      "result": "Legacy require_pilot_authorization checks source/digest/path/model bindings but does not reject revoked; query_local_index converts non-Mapping engine output into empty hits. Query envelope hashes are caller-recomputable and do not establish owner provenance."
+    },
+    {
+      "cycle": 2,
+      "name": "RED/GREEN",
+      "result": "Observed RED for revoked extended index auth, caller-generated query policy/scope digests, non-Mapping engine result, and malformed mapping results. Repairs fail closed before runtime for revoked/query authorization and reject invalid engine results before success construction."
+    },
+    {
+      "cycle": 3,
+      "name": "authority/provenance audit",
+      "result": "Read-only query provenance lane found no owner-authorized immutable seam within frozen paths; no source contracts were edited and no provenance mechanism was invented. Real query-local now refuses the self-asserted envelope before runtime."
+    },
+    {
+      "cycle": 4,
+      "name": "regression/adversarial pass",
+      "result": "71 passed across the product query integration file, CLI acceptance, coordinator, semantic-index, pilot authorization, pre-runtime authorization, semantic identity, and real CLI isolation tests."
+    },
+    {
+      "cycle": 5,
+      "name": "independent review",
+      "result": "Review of candidate 1e3a11c4 returned NEEDS_WORK for malformed Mapping shapes; root verified against the B04 query protocol, added missing-key/None/list RED cases, fixed them in 38d68f92, and recorded receiving-review disposition."
+    },
+    {
+      "cycle": 6,
+      "name": "final verification",
+      "result": "Exact repair candidate 38d68f92 passed 71 regression tests, compileall, and diff check. Workspace verifier has four unrelated historical-base/worktree failures; staged gitleaks scan passed. This is build evidence only; do not mark VERIFIED."
+    }
+  ],
+  "red_green": {
+    "red_revoked_auth": "RED: command succeeded and crossed runtime/index dispatch for an otherwise matching revoked extended authorization; GREEN: PILOT_AUTHORIZATION_REVOKED and runtime spy count 0.",
+    "red_policy_scope_provenance": "RED: caller-created authorization with arbitrary valid-format policy/scope digests and recomputed record_digest crossed runtime/query; GREEN: QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE before runtime/query.",
+    "red_malformed_engine_result": "RED: list, empty mapping, missing query value, None, and list-valued query entries became successful empty hits or incidental TypeError; GREEN: stable refusal for non-Mapping and malformed query entry/value shapes."
+  },
+  "focused_green": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/unit/test_pilot_authorization.py tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py tests/vip_fvs/adversarial/test_v5_semantic_identity.py tests/vip_fvs/adversarial/test_real_cli_isolation.py",
+    "result": "71 passed",
+    "compileall": "passed for src/vip_fvs/cli.py and src/vip_fvs/coordinator.py",
+    "diff_check": "passed"
+  },
+  "code_review": {
+    "initial_candidate": "1e3a11c48c606104f370891f4ba3f78dd66cc545",
+    "initial_disposition": "NEEDS_WORK",
+    "finding": "Malformed mappings could omit the query key or map it to a non-iterable value.",
+    "disposition": "ACCEPTED_AND_FIXED_IN_38D68F92",
+    "final_candidate_re_review": "NOT_RUN"
+  },
+  "authority_provenance_disposition": {
+    "finding_1_revoked_index_authorization": "REPAIRED; revoked authorization fails before _real_runtime; existing path/source digest/model checks remain.",
+    "finding_2_query_policy_scope_provenance": "NEEDS_CONTRACT_RECONCILIATION; no owner-authorized immutable seam is in the allowed write domain. Real query-local fails closed before runtime.",
+    "finding_3_malformed_engine_result": "REPAIRED; non-Mapping result and malformed mapping entry shapes fail with stable errors."
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/batch008/dispatch.json",
+    ".orchestration/remaining-work/runs/H3-B05/batch008/lanes/cli-authority-audit.json",
+    ".orchestration/remaining-work/runs/H3-B05/batch008/lanes/query-provenance-audit.json",
+    ".orchestration/remaining-work/runs/H3-B05/batch008/problems/NEEDS_CONTRACT_RECONCILIATION_QUERY_POLICY_SCOPE.json",
+    ".orchestration/remaining-work/runs/H3-B05/batch008/review/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-B05/batch008/review/review-disposition.json",
+    ".orchestration/remaining-work/runs/H3-B05/batch008/repair-receipt.json",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "contract_deltas": [],
+  "problems": [
+    ".orchestration/remaining-work/runs/H3-B05/batch008/problems/NEEDS_CONTRACT_RECONCILIATION_QUERY_POLICY_SCOPE.json"
+  ],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-B05/batch008/repair-receipt.json",
+  "push_status": "PENDING_NON_FORCE_PUSH",
+  "next_action": "Resolve the owner-authorized immutable query policy/scope provenance seam through separate contract reconciliation, then run a separate exact-candidate VERIFY task."
+}
