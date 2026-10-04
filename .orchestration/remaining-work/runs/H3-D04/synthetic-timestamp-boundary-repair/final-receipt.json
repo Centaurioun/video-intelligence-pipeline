@@ -1,0 +1,61 @@
+{
+  "TASK": "H3-D04-SYNTHETIC-TIMESTAMP-BOUNDARY-REPAIR",
+  "STATUS": "BUILD_GREEN",
+  "VERIFICATION_QUALIFIER": "NOT VERIFIED",
+  "FAILED_CANDIDATE": {
+    "sha": "e50f00ece3e2a0bd5611d952e16f96864fac5082",
+    "tree": "b78f1b44785372c625e84fa1d52b5200399ed008",
+    "parent": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
+  },
+  "ROOT_CAUSE": "The identity-only projection test also asserted that SYNTHETIC verification accepts ISO timestamps, conflating volatile identity normalization with generated-fixture admissibility.",
+  "RED": {
+    "baseline": "The failed candidate test passed while setting occurred_at to 2026-10-04T00:00:00Z and 2026-10-04T00:00:01Z and calling verify_artifact_set in SYNTHETIC mode.",
+    "behavioral_regression": "The new real-timestamp refusal test failed with DID NOT RAISE for 2026-10-04T00:00:00Z before the verifier repair."
+  },
+  "SYNTHETIC_SENTINEL_RULE": {
+    "required_value": "SYNTHETIC_FIXED",
+    "valid_closure": "Accepted by verify_artifact_set in SYNTHETIC mode.",
+    "non_sentinel": "ISO timestamp 2026-10-04T00:00:00Z is refused with a specific VerificationError."
+  },
+  "IDENTITY_NORMALIZATION_PRESERVATION": {
+    "occurred_at": "Only failure_ledger.json.occurred_at remains excluded from identity_digest_map; the fixed sentinel itself does not enter the identity digest.",
+    "wall_time_ms": "Existing path-specific normalization for envelope.wall_time_ms and resource_observations.wall_time_ms is unchanged.",
+    "scientific_and_provenance_mutations": "Remain identity-relevant; existing mutation tests pass.",
+    "artifacts_py": "Unchanged."
+  },
+  "REAL_TIMESTAMP_REFUSAL": "PASS: SYNTHETIC verification rejects 2026-10-04T00:00:00Z.",
+  "STORED_BYTES": "PASS: separate artifact roots retain distinct occurred_at bytes before and after identity projection; serializer bytes are not rewritten.",
+  "RESOURCE_FIELD_DISPOSITION": {
+    "identity_only_volatile": ["wall_time_ms", "resource_observations.wall_time_ms"],
+    "identity_relevant": ["cpu_time_ms", "peak_memory_bytes", "bytes_read"]
+  },
+  "PRODUCT_CANDIDATE_SHA": "41aa675f3540dd496bfcadc596f729eaeba31734",
+  "PRODUCT_CANDIDATE_TREE": "c4d3ffda19d1b8e1ae4f1dfe85e92189afa266d8",
+  "FOCUSED_TESTS": [
+    "PYTHONPATH=src:. /Users/yusuf/.venvs/video-intelligence-pipeline-gate1-pytest833/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py — 44 passed",
+    "PYTHONPATH=src:. /Users/yusuf/.venvs/video-intelligence-pipeline-gate1-pytest833/bin/python -m pytest -q tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py tests/gate1/unit/test_canonical_json.py — 43 passed"
+  ],
+  "REGRESSIONS": [
+    "Independent two-root identity reconstruction: differing allowed occurred_at values yield equal identity_digest_map values while stored bytes remain distinct.",
+    "SYNTHETIC_FIXED valid generated closure passes; non-sentinel timestamp refuses.",
+    "Nested unrelated occurred_at remains identity-relevant.",
+    "cpu_time_ms, peak_memory_bytes, bytes_read remain identity-relevant.",
+    "python3 -m compileall -q src/gate1 — PASS.",
+    "scripts/verify-gate1.py --schemas — PASS.",
+    "git diff --check — PASS.",
+    "High-confidence secret scan on staged candidate — no matches."
+  ],
+  "CODE_REVIEW": {
+    "assessment": "READY",
+    "findings": [],
+    "reviewed_candidate_sha": "41aa675f3540dd496bfcadc596f729eaeba31734",
+    "review_memo": ".orchestration/remaining-work/runs/H3-D04/synthetic-timestamp-boundary-repair/review.json",
+    "review_commit": "db0cc063aff40767fd3263605f5c6340245d6180"
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    "The repository workspace verifier did not pass against available canonical-main worktrees: unrelated pre-existing staged/deleted state caused reference-pack integrity and prototype .env.local findings. Its high-confidence secret scan passed. No unrelated workspace state was modified."
+  ],
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH",
+  "NEXT_ACTION": "exact-candidate verification"
+}
