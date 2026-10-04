@@ -1,0 +1,25 @@
+{
+  "workspace_verifier": {
+    "command": "PYTHONPYCACHEPREFIX=<run>/.verifier-cache bash -c [export gh function returning 126; bash scripts/verify-workspace.sh]",
+    "exit_code": 1,
+    "provider_cloud_api": "Disabled gh repo view to honor read-only host/no-cloud scope; Git synchronization is separate authorized activity.",
+    "log": "workspace-verifier.log",
+    "limitations": "Historical verifier expects canonical main and old workspace state; no claim that evidence branch passes full workspace verification."
+  },
+  "product_tests": "NOT_RUN_NOT_AUTHORIZED",
+  "host_mutation_probes": "NOT_RUN_READ_ONLY_INVENTORY",
+  "approved_head_baseline_verifier": {
+    "head": "e1bf0ccf11668e27dd932325fc8102703597ee0e",
+    "exit_code": 1,
+    "log": "workspace-verifier-base.log",
+    "same_gh_network_block": true,
+    "failures": [
+      "FAIL  local branch is not main",
+      "FAIL  reference-pack source/map integrity check failed",
+      "FAIL  prototype .env.local is absent or not ignored",
+      "FAIL  unexpected source file exists outside authorized paths: \"src/vip_fvs/semantic_index.py\"",
+      "FAIL  GitHub repository privacy could not be verified"
+    ]
+  },
+  "candidate_failures_match_approved_head_baseline": true
+}

@@ -1,0 +1,390 @@
+{
+  "task": "H3-B05-T1-MILESTONE-A-HOST-TRUST-AND-V103-CONTRACT-SUCCESSOR",
+  "observed_at_utc": "2026-10-04T17:56:13.202649+00:00",
+  "base_head": "e1bf0ccf11668e27dd932325fc8102703597ee0e",
+  "caller_identity": {
+    "argv": [
+      "id"
+    ],
+    "exit_code": 0,
+    "stdout": "uid=501(yusuf) gid=20(staff) groups=20(staff),12(everyone),61(localaccounts),79(_appserverusr),80(admin),81(_appserveradm),701(com.apple.sharepoint.group.1),33(_appstore),98(_lpadmin),100(_lpoperator),204(_developer),250(_analyticsusers),395(com.apple.access_ftp),398(com.apple.access_screensharing),399(com.apple.access_ssh),400(com.apple.access_remote_ae)\n",
+    "stderr": ""
+  },
+  "platform": {
+    "argv": [
+      "sw_vers"
+    ],
+    "exit_code": 0,
+    "stdout": "ProductName:\t\tmacOS\nProductVersion:\t\t26.6.2\nBuildVersion:\t\t25G83\n",
+    "stderr": ""
+  },
+  "process_ancestry_no_arguments": [
+    {
+      "argv": [
+        "ps",
+        "-o",
+        "pid=,ppid=,uid=,gid=,comm=",
+        "-p",
+        "23888"
+      ],
+      "exit_code": 0,
+      "stdout": "23888 81737   501    20 /opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "ps",
+        "-o",
+        "pid=,ppid=,uid=,gid=,comm=",
+        "-p",
+        "81737"
+      ],
+      "exit_code": 0,
+      "stdout": "81737 81638   501    20 /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "ps",
+        "-o",
+        "pid=,ppid=,uid=,gid=,comm=",
+        "-p",
+        "81638"
+      ],
+      "exit_code": 0,
+      "stdout": "81638     1   501    20 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "ps",
+        "-o",
+        "pid=,ppid=,uid=,gid=,comm=",
+        "-p",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "    1     0     0     0 /sbin/launchd\n",
+      "stderr": ""
+    }
+  ],
+  "filesystem": [
+    {
+      "path": "/Users/yusuf",
+      "resolved": "/Users/yusuf",
+      "uid": 501,
+      "gid": 20,
+      "mode": "0o750",
+      "caller_readable": true,
+      "caller_writable": true,
+      "parent_caller_writable": false,
+      "flags": 0
+    },
+    {
+      "path": "/Users/yusuf/.codex",
+      "resolved": "/Users/yusuf/.codex",
+      "uid": 501,
+      "gid": 20,
+      "mode": "0o755",
+      "caller_readable": true,
+      "caller_writable": true,
+      "parent_caller_writable": true,
+      "flags": 0
+    },
+    {
+      "path": "/Users/yusuf/Repos/video-intelligence-pipeline",
+      "resolved": "/Users/yusuf/Repos/video-intelligence-pipeline",
+      "uid": 501,
+      "gid": 20,
+      "mode": "0o755",
+      "caller_readable": true,
+      "caller_writable": true,
+      "parent_caller_writable": true,
+      "flags": 0
+    },
+    {
+      "path": "/Users/yusuf/Repos/video-intelligence-pipeline/.orchestration/remaining-work/controller-state.json",
+      "resolved": "/Users/yusuf/Repos/video-intelligence-pipeline/.orchestration/remaining-work/controller-state.json",
+      "uid": 501,
+      "gid": 20,
+      "mode": "0o644",
+      "caller_readable": true,
+      "caller_writable": true,
+      "parent_caller_writable": true,
+      "flags": 0
+    },
+    {
+      "path": "/Users/yusuf/.codex/worktrees/b05-t1-milestone-a/video-intelligence-pipeline",
+      "resolved": "/Users/yusuf/.codex/worktrees/b05-t1-milestone-a/video-intelligence-pipeline",
+      "uid": 501,
+      "gid": 20,
+      "mode": "0o755",
+      "caller_readable": true,
+      "caller_writable": true,
+      "parent_caller_writable": true,
+      "flags": 0
+    },
+    {
+      "path": "/Users/yusuf/.codex/worktrees/b05-t1-milestone-a/video-intelligence-pipeline/.orchestration/remaining-work/controller-state.json",
+      "resolved": "/Users/yusuf/.codex/worktrees/b05-t1-milestone-a/video-intelligence-pipeline/.orchestration/remaining-work/controller-state.json",
+      "uid": 501,
+      "gid": 20,
+      "mode": "0o644",
+      "caller_readable": true,
+      "caller_writable": true,
+      "parent_caller_writable": true,
+      "flags": 0
+    },
+    {
+      "path": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+      "resolved": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+      "uid": 501,
+      "gid": 80,
+      "mode": "0o755",
+      "caller_readable": true,
+      "caller_writable": true,
+      "parent_caller_writable": true,
+      "flags": 0
+    },
+    {
+      "path": "/opt/homebrew/bin/python3",
+      "resolved": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+      "uid": 501,
+      "gid": 80,
+      "mode": "0o755",
+      "caller_readable": true,
+      "caller_writable": true,
+      "parent_caller_writable": true,
+      "flags": 0
+    },
+    {
+      "path": "/usr/bin/python3",
+      "resolved": "/usr/bin/python3",
+      "uid": 0,
+      "gid": 0,
+      "mode": "0o755",
+      "caller_readable": true,
+      "caller_writable": false,
+      "parent_caller_writable": false,
+      "flags": 524320
+    }
+  ],
+  "ownership_acl_flags": {
+    "argv": [
+      "ls",
+      "-ldOe",
+      "/Users/yusuf",
+      "/Users/yusuf/.codex",
+      "/Users/yusuf/Repos/video-intelligence-pipeline",
+      "/Users/yusuf/Repos/video-intelligence-pipeline/.orchestration/remaining-work/controller-state.json",
+      "/Users/yusuf/.codex/worktrees/b05-t1-milestone-a/video-intelligence-pipeline",
+      "/Users/yusuf/.codex/worktrees/b05-t1-milestone-a/video-intelligence-pipeline/.orchestration/remaining-work/controller-state.json",
+      "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+      "/opt/homebrew/bin/python3",
+      "/usr/bin/python3"
+    ],
+    "exit_code": 0,
+    "stdout": "drwxr-x---+ 122 yusuf  staff  -                       3904 Oct  4 20:52 /Users/yusuf\n 0: group:everyone deny delete\ndrwxr-xr-x@ 103 yusuf  staff  -                       3296 Oct  4 20:54 /Users/yusuf/.codex\ndrwxr-xr-x   20 yusuf  staff  -                        640 Oct  4 20:54 /Users/yusuf/.codex/worktrees/b05-t1-milestone-a/video-intelligence-pipeline\n-rw-r--r--    1 yusuf  staff  -                       2343 Oct  4 20:54 /Users/yusuf/.codex/worktrees/b05-t1-milestone-a/video-intelligence-pipeline/.orchestration/remaining-work/controller-state.json\ndrwxr-xr-x   29 yusuf  staff  -                        928 Oct  4 06:22 /Users/yusuf/Repos/video-intelligence-pipeline\n-rw-r--r--    1 yusuf  staff  -                       2343 Oct  4 06:22 /Users/yusuf/Repos/video-intelligence-pipeline/.orchestration/remaining-work/controller-state.json\nlrwxr-xr-x    1 yusuf  staff  -                         10 Sep 11 19:46 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -> python3.14\nlrwxr-xr-x    1 yusuf  admin  -                         40 Sep  6 22:21 /opt/homebrew/bin/python3 -> ../Cellar/python@3.14/3.14.7/bin/python3\n-rwxr-xr-x   78 root   wheel  restricted,compressed 118640 Aug 13 05:51 /usr/bin/python3\n",
+    "stderr": ""
+  },
+  "launch_inventory": [
+    {
+      "directory": "/Library/LaunchDaemons",
+      "names": [
+        "com.adobe.acc.installer.v2.plist",
+        "com.apphousekitchen.aldente-pro.helper.plist",
+        "com.docker.socket.plist",
+        "com.docker.vmnetd.plist",
+        "com.macpaw.CleanMyMac5.Agent.plist",
+        "com.microsoft.OneDriveStandaloneUpdaterDaemon.plist",
+        "com.microsoft.OneDriveUpdaterDaemon.plist",
+        "com.microsoft.autoupdate.helper.plist",
+        "com.microsoft.office.licensingV2.helper.plist"
+      ]
+    },
+    {
+      "directory": "/Library/LaunchAgents",
+      "names": [
+        "com.adobe.AdobeCreativeCloud.plist",
+        "com.adobe.AdobeDesktopService.plist",
+        "com.adobe.ccxprocess.plist",
+        "com.microsoft.OneDriveStandaloneUpdater.plist",
+        "com.microsoft.SyncReporter.plist",
+        "com.microsoft.update.agent.plist"
+      ]
+    },
+    {
+      "directory": "/Users/yusuf/Library/LaunchAgents",
+      "names": [
+        "ai.openclaw.gateway.plist",
+        "com.adobe.ccxprocess.plist",
+        "com.google.GoogleUpdater.wake.plist",
+        "com.google.keystone.agent.plist",
+        "com.google.keystone.xpcservice.plist",
+        "com.nodus.lmstudio-shim.plist",
+        "com.nodus.patch-watchdog.plist",
+        "com.quillbot.desktop.UninstallHelper.plist",
+        "com.yusuf.academic.humanities-local.plist",
+        "com.yusuf.academic.medsci-local-tunnel.plist",
+        "com.yusuf.academic.medsci-local.plist",
+        "com.yusuf.academic.runtime-orchestrator-tunnel.plist",
+        "com.yusuf.academic.runtime-orchestrator.plist",
+        "com.yusuf.academic.stack-watchdog.plist",
+        "com.yusuf.academic.write-coordinator-tunnel.plist",
+        "com.yusuf.academic.write-coordinator.plist",
+        "com.yusuf.asta-scientific-research-gateway.plist",
+        "com.yusuf.asta-scientific-research-tunnel.plist",
+        "com.yusuf.laya.broker.plist",
+        "com.yusuf.laya.tunnel.plist",
+        "com.yusuf.laya.updater.plist",
+        "com.yusuf.lmstudio-zotseek.plist",
+        "com.yusuf.manuscript-forge-local-tunnel.plist",
+        "com.yusuf.manuscript-forge-production.plist",
+        "com.yusuf.zotero-library-readonly.plist",
+        "com.yusuf.zotero-local-library-tunnel.plist",
+        "com.yusuf.zotseek-response-adapter.plist",
+        "com.yusuf.zotseek-tunnel.plist"
+      ]
+    },
+    {
+      "plist": {
+        "path": "/Users/yusuf/Library/LaunchAgents/com.yusuf.academic.runtime-orchestrator-tunnel.plist",
+        "resolved": "/Users/yusuf/Library/LaunchAgents/com.yusuf.academic.runtime-orchestrator-tunnel.plist",
+        "uid": 501,
+        "gid": 20,
+        "mode": "0o644",
+        "caller_readable": true,
+        "caller_writable": true,
+        "parent_caller_writable": true,
+        "flags": 0
+      },
+      "label": "com.yusuf.academic.runtime-orchestrator-tunnel",
+      "program": "/Users/yusuf/Zotero/zotseek-mcp-proxy/scripts/wait-for-local-mcp-and-run.sh",
+      "KeepAlive": true,
+      "RunAtLoad": true,
+      "UserName": null,
+      "not_B05_identity": true
+    },
+    {
+      "plist": {
+        "path": "/Users/yusuf/Library/LaunchAgents/com.yusuf.academic.runtime-orchestrator.plist",
+        "resolved": "/Users/yusuf/Library/LaunchAgents/com.yusuf.academic.runtime-orchestrator.plist",
+        "uid": 501,
+        "gid": 20,
+        "mode": "0o644",
+        "caller_readable": true,
+        "caller_writable": true,
+        "parent_caller_writable": true,
+        "flags": 0
+      },
+      "label": "com.yusuf.academic.runtime-orchestrator",
+      "program": "/Users/yusuf/Repos/manuscript-forge/.venv/bin/python",
+      "KeepAlive": true,
+      "RunAtLoad": true,
+      "UserName": null,
+      "not_B05_identity": true
+    },
+    {
+      "plist": {
+        "path": "/Users/yusuf/Library/LaunchAgents/com.yusuf.academic.stack-watchdog.plist",
+        "resolved": "/Users/yusuf/Library/LaunchAgents/com.yusuf.academic.stack-watchdog.plist",
+        "uid": 501,
+        "gid": 20,
+        "mode": "0o644",
+        "caller_readable": true,
+        "caller_writable": true,
+        "parent_caller_writable": true,
+        "flags": 0
+      },
+      "label": "com.yusuf.academic.stack-watchdog",
+      "program": "/Users/yusuf/Repos/academic-research-plugin/scripts/academic-stack-watchdog.sh",
+      "KeepAlive": null,
+      "RunAtLoad": true,
+      "UserName": null,
+      "not_B05_identity": true
+    },
+    {
+      "plist": {
+        "path": "/Users/yusuf/Library/LaunchAgents/com.yusuf.academic.write-coordinator-tunnel.plist",
+        "resolved": "/Users/yusuf/Library/LaunchAgents/com.yusuf.academic.write-coordinator-tunnel.plist",
+        "uid": 501,
+        "gid": 20,
+        "mode": "0o644",
+        "caller_readable": true,
+        "caller_writable": true,
+        "parent_caller_writable": true,
+        "flags": 0
+      },
+      "label": "com.yusuf.academic.write-coordinator-tunnel",
+      "program": "/Users/yusuf/Zotero/zotseek-mcp-proxy/scripts/wait-for-local-mcp-and-run.sh",
+      "KeepAlive": true,
+      "RunAtLoad": true,
+      "UserName": null,
+      "not_B05_identity": true
+    },
+    {
+      "plist": {
+        "path": "/Users/yusuf/Library/LaunchAgents/com.yusuf.academic.write-coordinator.plist",
+        "resolved": "/Users/yusuf/Library/LaunchAgents/com.yusuf.academic.write-coordinator.plist",
+        "uid": 501,
+        "gid": 20,
+        "mode": "0o644",
+        "caller_readable": true,
+        "caller_writable": true,
+        "parent_caller_writable": true,
+        "flags": 0
+      },
+      "label": "com.yusuf.academic.write-coordinator",
+      "program": "/Users/yusuf/Repos/manuscript-forge/.venv/bin/python",
+      "KeepAlive": true,
+      "RunAtLoad": true,
+      "UserName": null,
+      "not_B05_identity": true
+    }
+  ],
+  "clock": {
+    "observation": "Python datetime.now(timezone.utc), system wall clock; no controller-bound clock demonstrated",
+    "trusted_controller_clock": "NOT_OBSERVED"
+  },
+  "limitations": [
+    "Read-only metadata and process inventory only. No permission/descriptor theft/mutation probes, no restart, no model load, no product test.",
+    "Same UID writable candidates are concrete counterexamples to using these paths as protected trust roots. This does not prove no separate host facility could be provisioned.",
+    "launchd and unrelated services are not proof of a B05 supervisor or child channel.",
+    "No secrets, full command arguments or environment contents were recorded."
+  ],
+  "runtime_introspection": {
+    "executable": "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "resolved_executable": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/bin/python3.14",
+    "version": "3.14.7 (main, Aug  5 2026, 10:29:49) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "isolated": 0,
+    "ignore_environment": 0,
+    "safe_path": false,
+    "paths": {
+      "stdlib": "/opt/homebrew/opt/python@3.14/Frameworks/Python.framework/Versions/3.14/lib/python3.14",
+      "purelib": "/opt/homebrew/lib/python3.14/site-packages",
+      "platlib": "/opt/homebrew/lib/python3.14/site-packages"
+    },
+    "environment_presence_only": {
+      "PYTHONPATH": false,
+      "PYTHONHOME": false,
+      "VIRTUAL_ENV": false,
+      "CONDA_PREFIX": false
+    }
+  },
+  "runtime_path_metadata": [
+    {
+      "path": "/opt/homebrew/opt/python@3.14/Frameworks/Python.framework/Versions/3.14/lib/python3.14",
+      "uid": 501,
+      "gid": 80,
+      "mode": "0o755",
+      "caller_writable": true
+    },
+    {
+      "path": "/opt/homebrew/lib/python3.14/site-packages",
+      "uid": 501,
+      "gid": 80,
+      "mode": "0o755",
+      "caller_writable": true
+    }
+  ]
+}

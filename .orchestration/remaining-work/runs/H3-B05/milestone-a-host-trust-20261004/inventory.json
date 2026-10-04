@@ -1,0 +1,144 @@
+{
+  "task": "H3-B05-T1-MILESTONE-A-HOST-TRUST-AND-V103-CONTRACT-SUCCESSOR",
+  "status": "BLOCKED_TRUST_BOUNDARY",
+  "base_head": "e1bf0ccf11668e27dd932325fc8102703597ee0e",
+  "canonical_main_start": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "execution_branch": "codex/h3-b05-t1-milestone-a-host-trust-20261004",
+  "requirements": [
+    {
+      "number": 1,
+      "requirement": "trusted supervisor/controller process identity",
+      "status": "NOT_OBSERVED",
+      "evidence": "Measured tool ancestry: Python -> Codex CLI -> ChatGPT, all uid 501, then root launchd. Neither harness identity nor launchd establishes a B05 protected supervisor."
+    },
+    {
+      "number": 2,
+      "requirement": "caller-inaccessible durable current-state location",
+      "status": "FAILED_FOR_OBSERVED_STATE",
+      "evidence": "controller-state.json in checkout and approved worktree is uid 501 mode 0644 and caller writable; parent directories caller writable. No separate protected current selector demonstrated."
+    },
+    {
+      "number": 3,
+      "requirement": "ownership/mode or equivalent isolation",
+      "status": "FAILED_FOR_OBSERVED_PATHS",
+      "evidence": "uid 501 owns writable state, checkout and Homebrew Python. No B05-specific MAC/sandbox/service isolation evidenced. Same UID alone does not disprove possible MAC; measured write accessibility disproves protection of these observed paths."
+    },
+    {
+      "number": 4,
+      "requirement": "restart/reload semantics",
+      "status": "NOT_OBSERVED",
+      "evidence": "No protected B05 source or service restart/reload semantics established. Unrelated academic launch agents have KeepAlive/RunAtLoad metadata; they are not B05 state selectors. No service restart performed."
+    },
+    {
+      "number": 5,
+      "requirement": "trusted controller clock",
+      "status": "NOT_OBSERVED",
+      "evidence": "System wall time observed; no B05 supervisor-selected clock binding, clock policy or freshness checks demonstrated."
+    },
+    {
+      "number": 6,
+      "requirement": "controller-owned candidate materialization",
+      "status": "FAILED_FOR_OBSERVED_WORKTREE",
+      "evidence": "Approved commit materialized by Codex worktree tool into caller-writable uid 501 directory, not a protected controller-owned execution root."
+    },
+    {
+      "number": 7,
+      "requirement": "complete Git-tree verification including injected files",
+      "status": "NOT_OBSERVED",
+      "evidence": "Git object identity and ordinary status/diff checks do not prove a protected execution tree. No exact supervisor pre-import materialization verifier covering tracked/untracked/ignored/injected/alternate import bytes established."
+    },
+    {
+      "number": 8,
+      "requirement": "read-only protection through child exit",
+      "status": "FAILED_FOR_OBSERVED_WORKTREE",
+      "evidence": "Observed candidate is writable by caller. No read-only mount, protected snapshot or equivalent lifetime enforcement demonstrated."
+    },
+    {
+      "number": 9,
+      "requirement": "immutable runtime-image identity",
+      "status": "FAILED_FOR_OBSERVED_INTERPRETER",
+      "evidence": "Homebrew interpreter resolved from project .venv is uid 501 mode 0755 and caller writable. Root-owned restricted /usr/bin/python3 is a separate available binary, not a complete protected B05 runtime image."
+    },
+    {
+      "number": 10,
+      "requirement": "PYTHONPATH/PYTHONHOME/CWD/executable isolation",
+      "status": "NOT_OBSERVED",
+      "evidence": "No deployed B05 launcher fixes all executable/import/loader/CWD settings independently of caller. No environment substitution executed."
+    },
+    {
+      "number": 11,
+      "requirement": "protected one-use pipe/socket/descriptor",
+      "status": "NOT_OBSERVED",
+      "evidence": "No identified B05 authority channel/issuer endpoint. OS ability to create pipes does not prove a deployed protected one-use channel."
+    },
+    {
+      "number": 12,
+      "requirement": "handle inheritance and child identity binding",
+      "status": "NOT_OBSERVED",
+      "evidence": "No B05 descriptor with verified issuer/reader identities, closed unrelated handles or consumption/exit invalidation observed."
+    },
+    {
+      "number": 13,
+      "requirement": "resistance to caller duplicate/proxy/reassignment",
+      "status": "NOT_OBSERVED",
+      "evidence": "No live B05 authority handle to inventory or test. No theft/proxy attempts made. Python private naming and counters would be insufficient."
+    },
+    {
+      "number": 14,
+      "requirement": "already-available local model artifact identity",
+      "status": "NOT_OBSERVED",
+      "evidence": "Independent lane bounded top-level Hugging Face/depth-5 LM Studio SigLIP lookup found no matching artifact. This is not host-wide absence. No checkpoint/tokenizer/config digest or protected selection demonstrated. See lanes/host-boundary-inventory.json."
+    },
+    {
+      "number": 15,
+      "requirement": "current revocation-state persistence",
+      "status": "NOT_OBSERVED",
+      "evidence": "No caller-inaccessible B05 current revocation store or live selection demonstrated; ordinary repo JSON/Git refs cannot establish it."
+    }
+  ],
+  "T1_REQUIREMENTS_SATISFIED": false,
+  "T2_STATUS": "UNSUPPORTED",
+  "new_core": null,
+  "new_core_sha256": null,
+  "open_problems": [
+    "H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED",
+    "H3-B05-MILESTONE-A-HOST-TRUST-BOUNDARY-UNPROVEN"
+  ],
+  "stop_disposition": "Stop at Milestone A. No enabling/product/provisioning work or Frozen Core creation. Existing real query-local path left unchanged.",
+  "query_fail_closed_evidence": "Static inspection only: src/vip_fvs/cli.py:268 unconditionally raises QUERY_AUTHORIZATION_POLICY_SCOPE_PROVENANCE_UNAVAILABLE after real query authorization validation. No runtime behavioral test claimed. Earlier validation errors may precede this error.",
+  "future_acceptance_tests_not_implemented": [
+    "test_caller_cannot_read_or_duplicate_live_authority_handle",
+    "test_controller_rejects_proxied_or_reassigned_authority_handle",
+    "test_rejects_candidate_worktree_modified_after_candidate_selection",
+    "test_rejects_untracked_or_dirty_candidate_execution_root",
+    "test_controller_launch_ignores_caller_pythonpath_and_cwd",
+    "test_rejects_caller_selected_interpreter_or_imported_dependency_image",
+    "test_rejects_caller_model_cache_or_checkpoint_substitution",
+    "test_restart_reloads_current_controller_snapshot_and_revocations",
+    "test_rejects_context_from_previous_invocation_after_restart",
+    "test_rejects_consumed_context_replay"
+  ],
+  "rulings": [
+    "Owner-authorized writes override stock skills dependency setup, TDD/product test execution and scratch ledger paths; this evidence directory is the ledger. No installs or product tests.",
+    "Host trust absence is an authorization stop, not an invitation to implement/provision a fourth or any repair generation.",
+    "Only evidence branch may be pushed. Approved plan branch and canonical main remain observational."
+  ],
+  "raw_evidence": "host-observations.json",
+  "review": "PENDING",
+  "lanes": [
+    {
+      "lane": "host-boundary-inventory",
+      "base_head": "e1bf0ccf11668e27dd932325fc8102703597ee0e",
+      "head": "728dff19ca0f48ade983dcba2732ef3dbb5da02c",
+      "disposition": "INTEGRATED",
+      "lifecycle": "TERMINAL_INACTIVE",
+      "model_requested": "gpt-6-luna",
+      "reasoning_requested": "medium",
+      "effective_values": "No effective-model metadata returned by harness; no alternate model requested.",
+      "paths": [
+        "lanes/host-boundary-inventory.json"
+      ],
+      "ownership_check": "Only assigned path changed; base current; no contract delta."
+    }
+  ]
+}
