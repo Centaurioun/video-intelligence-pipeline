@@ -1,10 +1,10 @@
 # Independent Review — Digest-Bound Media Source Design
 
-**Run:** `run-20261005-digest-bound-media-source-design`  
-**Lane:** `design-review` (read-only)  
-**Final branch:** `codex/digest-bound-media-source-design-20261005`  
-**Final HEAD:** `595776bfeb721e92bf742d6f24069fd25c771db5`  
-**Review status:** `APPROVE_DESIGN`  
+**Run:** `run-20261005-digest-bound-media-source-design`
+**Lane:** `design-review` (read-only)
+**Final branch:** `codex/digest-bound-media-source-design-20261005`
+**Reviewed document HEAD:** `595776bfeb721e92bf742d6f24069fd25c771db5`
+**Review status:** `APPROVE_DESIGN`
 **Scope:** design artifacts only; no product implementation or tests.
 
 ## Strengths
