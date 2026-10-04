@@ -26,8 +26,8 @@
     },
     {
       "id": "source_digest_mismatch",
-      "acceptance": "Verifier independently binds exact consumed source bytes to sealed authorization/source digest and before/after byte counts; missing, unreadable, substituted, or changed bytes refuse.",
-      "current_evidence": "real_preview_verifier.py hashes source and compares authorization/artifact digests; test_verifier_rederives_source_authority_from_sealed_plan_and_evidence.",
+      "acceptance": "Verifier independently binds exact consumed source bytes to sealed authorization/source digest; its measured byte count must agree with the artifact's before/after counts. Missing, unreadable, substituted, or changed bytes refuse.",
+      "current_evidence": "real_preview_verifier.py reads/hashes source once, compares that measured digest with authorization/artifact digests, and compares that one measured byte count with both producer-recorded before/after counts; it does not independently measure source twice. test_verifier_rederives_source_authority_from_sealed_plan_and_evidence covers authority binding.",
       "future_matrix": "Test wrong source digest, changed bytes, missing source, unreadable source, and locator swap at probe time; latter must prove tool-consumed bytes are digest-bound."
     },
     {

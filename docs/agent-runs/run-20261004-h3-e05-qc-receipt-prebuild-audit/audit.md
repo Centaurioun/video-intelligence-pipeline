@@ -61,3 +61,5 @@ This audit made no edits outside the requested output directory. The future E05 
 ## Review and next action
 
 The independent review is recorded in [independent-review.md](independent-review.md). The E05 prebuild oracle package is prepared, but `H3-E04 HARD_BUILD` and scoped-contract successor reconciliation are launch prerequisites. Resolve those exact refs, publish the successor Core/hash if the owner workflow accepts the contract delta, then regenerate/reconcile the launch overlay before dispatch.
+
+The reviewer requested a wording correction to distinguish the future source-byte-count acceptance criterion from current code behavior. `oracle-map.json` now states that current verification reads/hashes the source once and compares that single measured size against both producer-recorded before/after counts; it does not claim two independent source measurements. The JSON parse and diff checks were rerun after this correction.
