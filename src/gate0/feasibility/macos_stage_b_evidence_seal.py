@@ -232,7 +232,7 @@ def _pack_payload(
 def _publish_object_pack(
     object_directory: Path, pack_sha: str, pack_bytes: bytes, index_bytes: bytes,
 ) -> None:
-    """Publish a validated pack; its index link is the single visibility point."""
+    """Publish the index first and the pack last as the visibility point."""
     pack_directory = object_directory / "pack"
     try:
         pack_directory.mkdir(parents=True, exist_ok=True)
@@ -256,15 +256,15 @@ def _publish_object_pack(
 
             staged_pack = stage(pack_bytes)
             staged_index = stage(index_bytes)
-            os.link(staged_pack, pack_path)
+            os.link(staged_index, index_path)
             try:
-                os.link(staged_index, index_path)
+                os.link(staged_pack, pack_path)
             except OSError:
                 try:
-                    pack_path.unlink()
+                    index_path.unlink()
                 except OSError:
                     pass
-                _fail("N4B validated pack index could not be published")
+                _fail("N4B validated pack could not be published")
         finally:
             for staged_path in (staged_pack, staged_index):
                 if staged_path is None:

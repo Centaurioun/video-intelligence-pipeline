@@ -422,15 +422,22 @@ def test_failed_object_index_publication_leaves_real_object_database_unchanged(
     module = _seal_module()
     objects_before = _repository_object_ids(n4b_case["root"])
     original_link = module.os.link
+    original_unlink = module.Path.unlink
     link_calls = []
 
-    def fail_index_link(source, destination, *args, **kwargs):
+    def fail_pack_link(source, destination, *args, **kwargs):
         link_calls.append((source, destination))
         if len(link_calls) == 2:
             raise OSError("synthetic index publication failure")
         return original_link(source, destination, *args, **kwargs)
 
-    monkeypatch.setattr(module.os, "link", fail_index_link)
+    def fail_orphan_index_cleanup(path, *args, **kwargs):
+        if path.suffix == ".idx" and path.name.startswith("pack-"):
+            raise OSError("synthetic orphan-index cleanup failure")
+        return original_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(module.os, "link", fail_pack_link)
+    monkeypatch.setattr(module.Path, "unlink", fail_orphan_index_cleanup)
     refused = False
     try:
         module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
@@ -438,12 +445,13 @@ def test_failed_object_index_publication_leaves_real_object_database_unchanged(
         refused = True
     objects_after = _repository_object_ids(n4b_case["root"])
     assert refused and len(link_calls) == 2, (
-        "seal did not refuse the injected final index-publication failure; "
+        "seal did not refuse the injected final pack-publication failure; "
         f"link_calls={len(link_calls)}; before={sorted(objects_before)!r}; "
         f"after={sorted(objects_after)!r}; "
         f"new={sorted(objects_after - objects_before)!r}"
     )
     assert objects_after == objects_before
+    assert not module.Path(link_calls[1][1]).exists()
 
 
 def test_normal_b_tree_reads_back_exact_git_objects(n4b_case):

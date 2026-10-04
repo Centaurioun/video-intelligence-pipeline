@@ -29,6 +29,21 @@
         "real_odb_refusal_tests": "Both path-set refusal and injected index-publication failure observed object-set equality before and after.",
         "success_authority": "Success test rereads parent, tree, inherited entries, all eight blobs, and bytes from the actual synthetic repository ODB."
       }
+    },
+    {
+      "generation": 3,
+      "RED": {
+        "test": "test_failed_object_index_publication_leaves_real_object_database_unchanged",
+        "result": "injected pack-publication refusal plus failed orphan-pack unlink left an unindexed pack file in the real repository pack directory; the object enumeration stayed unchanged",
+        "evidence": "red-orphan-pack-residue-reproduction.json"
+      },
+      "repair": "Build, validate, and index in the temporary ODB; stage both files in the real pack directory; link the index first and link the pack last. The final pack link is the only publication point after which the seal returns success, so failed pack-link cleanup can at most leave an orphan index, never an unindexed pack object.",
+      "GREEN": {
+        "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py -k 'failed_object_index_publication or refused_seal_leaves_real_object_database_unchanged or normal_b_tree_reads_back_exact_git_objects'",
+        "result": "3 passed, 17 deselected in 4.35s",
+        "real_odb_refusal_tests": "Path-set refusal and injected final pack-publication failure both assert complete object-set equality; injected unlink failure asserts the final .pack path was never exposed.",
+        "success_authority": "Success test rereads parent, tree, inherited entries, all eight independently enumerated blobs, and bytes from the actual synthetic repository ODB."
+      }
     }
   ]
 }
