@@ -23,7 +23,7 @@
     "vip_fvs_coordinator": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
     "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
     "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
-    "gate3_refinement": "a27f0081a94900ad3abc37f09e04d26345428062",
+    "gate3_refinement": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6",
     "gate3_plan": "b2d92277e8d433d738055787fd8fa73a3e86092f",
     "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
     "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
@@ -1733,10 +1733,10 @@
       "weight": 4,
       "state": "VERIFY_READY",
       "candidate_generation": {
-        "sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
-        "tree": "994030816eca9db050a3ba53945baeb31b6c11a3",
+        "sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+        "tree": "82028e54a1d681e90764f636262934f14846a021",
         "prompt_core_version": "h3-e01-core-v1.0.0",
-        "overlay_version": "h3-e01-overlay-v1.1.1",
+        "overlay_version": "h3-e01-verify-repaired-v1.0.0",
         "contract_fingerprints": {
           "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
           "gate3_refinement": "a27f0081a94900ad3abc37f09e04d26345428062",
@@ -1766,7 +1766,7 @@
       "produced_contracts": [
         {
           "id": "gate3_refinement",
-          "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062"
+          "fingerprint": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6"
         }
       ],
       "write_domain": [
@@ -1781,8 +1781,8 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/core.md",
       "prompt_core_sha256": "1e35e72f5854b3d51f74c495f671c925207953c514f9c196fab992986fcc7ecc",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/overlay.json",
-      "verification_ref": ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay-verify-repaired-001.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E01/verification/repaired-candidate-verification-001.json",
       "problem_ids": [],
       "unlocks": [
         "H3-E02",
@@ -1795,7 +1795,7 @@
       "title": "Generalize explicit human decision, revision binding, and editorial resume semantics",
       "parent_id": "H2-E1",
       "weight": 3,
-      "state": "READY",
+      "state": "STALE_IN_FLIGHT",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1841,7 +1841,9 @@
       "prompt_core_sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-E02-BOOTSTRAP-001"
+      ],
       "unlocks": [
         "H3-E03"
       ]

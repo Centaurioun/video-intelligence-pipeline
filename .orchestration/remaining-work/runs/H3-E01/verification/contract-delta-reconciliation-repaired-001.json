@@ -1,0 +1,59 @@
+{
+  "schema_version": "remaining-work-contract-transition-reconciliation.v1",
+  "problem_id": "H3-E01-CD-REPAIRED-001",
+  "status": "CLOSED",
+  "candidate_generation": {
+    "sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+    "tree": "82028e54a1d681e90764f636262934f14846a021"
+  },
+  "base_reconciliation_sha": "c5b9cf3fe410e66309a14a7b26b279da61c0700c",
+  "transition_rule": "Preserve candidate consumed_contracts and candidate_generation.contract_fingerprints as launch evidence; record outputs in produced_contracts; advance registry to exact candidate blobs; exempt only the producer whose candidate-pinned source provenance proves each same-ID output.",
+  "surface": {
+    "id": "gate3_refinement",
+    "consumed": "a27f0081a94900ad3abc37f09e04d26345428062",
+    "produced": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6",
+    "candidate_blob": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6",
+    "source": "src/gate3/refinement.py@98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+    "fingerprint_method": "git rev-parse <candidate>:src/gate3/refinement.py"
+  },
+  "semantic_disposition": {
+    "decision": "ACCEPT_NARROW_FAIL_CLOSED_REPAIR",
+    "scope": "Repair locator/timebase eligibility in persisted measurement-artifact binding.",
+    "contract_widening_authorized": false,
+    "candidate_change_summary": "Validate the declared timebase before rational comparison and require the resolved byte-source path to equal the request's strict-resolved source locator.",
+    "evidence": {
+      "requested_suite": "131 passed (repair evidence supplied with this task; not rerun here)",
+      "temporal_authority_suite": "114 passed (repair evidence supplied with this task; not rerun here)",
+      "independent_final_review": "PASS (repair evidence supplied with this task)",
+      "source_identity": "Authenticated directly from candidate commit/tree/blob."
+    }
+  },
+  "historical_records": {
+    "prior_delta_ref": ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation.json",
+    "prior_verification_ref": ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json",
+    "prior_review_ref": ".orchestration/remaining-work/runs/H3-E01/verification/feature-review-final.json",
+    "preserved_unchanged": true
+  },
+  "affected_consumers": {
+    "H3-E02": {
+      "state": "STALE_IN_FLIGHT",
+      "problem_id": "H3-E02-BOOTSTRAP-001",
+      "reason": "Existing launch materialization and attempt are bound to prior E01 candidate 5a092cd27f7eebfa61c6e2736e537aa0f2899d24/tree 994030816eca9db050a3ba53945baeb31b6c11a3; they do not contain new E01 candidate 98eb560b41c7c79fae7dc5b15e5cedb3072af6a0/tree 82028e54a1d681e90764f636262934f14846a021.",
+      "new_implementation_overlay_prepared": false
+    },
+    "H3-E03": {
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "open_problem_ids": [
+        "H3-E01-CD-001"
+      ],
+      "reason": "The historical overlay is still bound to the prior E01 output and H3-E02 candidate remains NOT_OBSERVED; both exact dependency lineages must be reconciled before READY."
+    }
+  },
+  "controller_verification": {
+    "atlas_verifier": "PENDING",
+    "contract_overlay_tests": "PENDING",
+    "e01_packet_preflight": "PENDING",
+    "e01_workspace_preflight": "PENDING"
+  },
+  "product_candidate_imported": false
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-E01",
+  "version": "h3-e01-verify-repaired-v1.0.0",
+  "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "branch": "verification/h3-e01-repaired-candidate-20261004",
+  "worktree": null,
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "c5b9cf3fe410e66309a14a7b26b279da61c0700c",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "candidate_generation": {
+    "sha": "98eb560b41c7c79fae7dc5b15e5cedb3072af6a0",
+    "tree": "82028e54a1d681e90764f636262934f14846a021",
+    "execution_branch": "repair/h3-e01-exact-verification-findings-20261004"
+  },
+  "candidate_source": {
+    "contract_id": "gate3_refinement",
+    "path": "src/gate3/refinement.py",
+    "blob": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6"
+  },
+  "dependency_heads": {},
+  "contract_deltas": [],
+  "reconciled_contract_deltas": [
+    {
+      "delta_id": "H3-E01-CD-REPAIRED-001",
+      "contract_id": "gate3_refinement",
+      "consumed_fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "produced_fingerprint": "c14464e13b7a09b8dfac42e16fa1c88ed2bd39b6",
+      "status": "PRODUCER_TRANSITION_RECONCILED; DESCENDANT_BINDINGS_STALE",
+      "evidence_ref": ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation-repaired-001.json"
+    }
+  ],
+  "open_problem_ids": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "requested_operation_class": "VERIFICATION_AND_EVIDENCE_ADOPTION",
+  "contract_transition_ref": ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation-repaired-001.json"
+}

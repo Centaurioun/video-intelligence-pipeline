@@ -9,7 +9,9 @@
   "current_launch_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
   "prompt_library_state": "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN",
   "progress_summary_ref": ".orchestration/remaining-work/atlas/progress.json",
-  "open_problem_refs": [],
+  "open_problem_refs": [
+    ".orchestration/remaining-work/runs/H3-E02/problems/H3-E02-BOOTSTRAP-001.json"
+  ],
   "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
   "next_chunk": "EXECUTION_BATCH_008",
   "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
