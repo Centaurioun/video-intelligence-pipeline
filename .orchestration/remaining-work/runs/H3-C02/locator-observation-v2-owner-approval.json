@@ -1,0 +1,86 @@
+{
+  "task": "H3-C02-LOCATOR-OBSERVATION-SEMANTICS-APPROVAL-AND-IMPLEMENTATION-PLAN",
+  "status": "PLAN_READY_FOR_OWNER_REVIEW",
+  "owner_decision": "APPROVED_BY_EXACT_PROMPT_LAUNCH",
+  "approved_design": {
+    "path": ".orchestration/remaining-work/runs/H3-C02/locator-provenance-design-reconciliation-v2.md",
+    "branch": "repair/h3-c02-batch008-findings-20261004",
+    "head": "41fc53f81e7b6d019bb44127f2f8379744238a11",
+    "core_version": "h3-c02-core-v1.0.1",
+    "problem_id": "H3-C02-P008-LOCATOR-ASSOCIATION-RACE"
+  },
+  "approved_semantics": [
+    "source_sha256 and verified snapshot bytes are immutable content authority",
+    "source_locations is an ingestion occurrence / last-observed locator projection and does not assert that a mutable external path still contains source_sha256",
+    "pre-association stat/fingerprint checks are change-detection guards and do not provide cross-system atomicity",
+    "_upsert_location persists already-captured T_obs metadata rather than re-statting replacement bytes",
+    "downstream external-media access re-verifies bytes/digest at use time",
+    "stale locators cannot produce MEASURED byte authority",
+    "storage schema remains unchanged unless planning proves expansion necessary"
+  ],
+  "authorized_scope": [
+    "record this approval",
+    "create docs/superpowers/plans/2026-10-04-h3-c02-locator-observation-semantics-implementation-plan.md",
+    "independent plan review",
+    "verify and push only these authorized design-recording artifacts non-force on the approved design branch"
+  ],
+  "explicitly_not_authorized": [
+    "Atlas mutation",
+    "Frozen Core mutation",
+    "canonical contract edits",
+    "product code changes",
+    "test changes",
+    "implementation or execution of future plan milestones"
+  ],
+  "plan_path": "docs/superpowers/plans/2026-10-04-h3-c02-locator-observation-semantics-implementation-plan.md",
+  "contract_amendments_proposed": [
+    "docs/architecture/CANONICAL_CONTRACTS.md §1 source occurrence / locator observation semantics",
+    "docs/architecture/ASTRA_DECISION_REGISTER.md D05 locator association clarification",
+    "docs/implementation-spec-v1.1.md source identity/provenance implementation rule"
+  ],
+  "implementation_steps": [
+    "contract amendment (separate owner authorization)",
+    "H3-C02/C03/C04/C05 Frozen Core successor and consumed-contract reconciliation (separate owner authorization)",
+    "product repair in the smallest consumer-complete write domain (separate owner authorization)",
+    "exact focused and cross-core verification (separate owner authorization)"
+  ],
+  "independent_plan_review": {
+    "reviewer_lane": "H3-C02-PLAN-REVIEW-001",
+    "model": "GPT-6 Luna Medium",
+    "disposition": "READY",
+    "focus": [
+      "TOCTOU honesty",
+      "evidence-class honesty",
+      "C03/C04/C05 compatibility",
+      "restart/removal behavior",
+      "at-use verification completeness",
+      "write-domain and authorization alignment"
+    ],
+    "findings_resolved": [
+      "clarified that separate hash-then-tool-open retains a TOCTOU window and MEASURED claims require verified snapshot/stable-handle input or refusal/no MEASURED claim",
+      "aligned conditional consumer write domain with all inventoried Gate-3 paths and requires separate exact-path authorization when outside later product-repair scope"
+    ],
+    "tests_run": false
+  },
+  "pre_push_verification": {
+    "staged_paths_exact": [
+      ".orchestration/remaining-work/runs/H3-C02/locator-observation-v2-owner-approval.json",
+      "docs/superpowers/plans/2026-10-04-h3-c02-locator-observation-semantics-implementation-plan.md"
+    ],
+    "json_parse": "PASS",
+    "staged_diff_check": "PASS",
+    "trailing_whitespace_check": "PASS",
+    "high_confidence_secret_scan": "PASS_NO_MATCHES",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "status": "FAIL_WITH_EXISTING_BRANCH_BASELINE_FINDINGS",
+      "findings": [
+        "local branch is not main",
+        "source authorization flags src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py as outside the current authorized path set"
+      ]
+    },
+    "product_tests_run": false
+  },
+  "design_recorded_at": "2026-10-04",
+  "next_action": "owner review before implementation authorization"
+}
