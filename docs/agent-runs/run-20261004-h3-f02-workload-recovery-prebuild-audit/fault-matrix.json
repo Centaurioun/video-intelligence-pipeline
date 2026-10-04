@@ -24,6 +24,15 @@
     }
   },
   "pass_rule": "Only HARNESSED cases with exact candidate bindings, a deterministic injected seam, observed expected assertions, and all no-side-effect sentinels satisfied may report PASS. NOT_YET_HARNESSED and UNREACHABLE never report or contribute PASS.",
+  "bounded_workload_dimensions": {
+    "source_count": {"minimum": 1, "maximum": 4, "type": "integer"},
+    "operations_per_source": {"minimum": 1, "maximum": 8, "type": "integer"},
+    "synthetic_payload_bytes_per_operation": {"minimum": 0, "maximum": 4096, "type": "integer"},
+    "repetitions": {"minimum": 1, "maximum": 3, "type": "integer"},
+    "attempt_ordinal": {"minimum": 1, "maximum": null, "type": "integer"},
+    "attempt_id_derivation": "sha256(canonical_json({attempt_identity_schema, workload_id, attempt_ordinal}))",
+    "note": "Test-harness bounds only; they do not grant resource-policy concurrency or performance authority."
+  },
   "cases": [
     {
       "case_id": "crash_before_action",
@@ -106,6 +115,36 @@
       "expected": ["E05 receipt rejected as nonmatching evidence", "technical success is not inferred", "no new F02 provenance/policy authority is created"],
       "pass_evidence": "expected/observed receipt identity and independent refusal",
       "fail_closed": true
+    },
+    {
+      "case_id": "h1bc_lifecycle_add_change_remove",
+      "fault_class": "lifecycle_plan_and_idempotent_reconciliation",
+      "injection_point": "generated source identity transitions across add/change/remove plans, including same-digest relocation and last-location removal",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["deterministic transition and stable action order", "same-digest reuse and last-location rules preserved", "no source bytes are rewritten or deleted", "no duplicate canonical operation effect"],
+      "pass_evidence": "generated manifest identities, C03/C04 plan, operation IDs, and before/after canonical state digest",
+      "fail_closed": true,
+      "scope_note": "Requires exact green current H1-B/C and C04 interfaces at launch; otherwise block this oracle as a dependency gap."
+    },
+    {
+      "case_id": "sqlite_vector_tail_authority_before_resume",
+      "fault_class": "vector_tail_reconstruction_disagreement",
+      "injection_point": "create bounded synthetic committed-row/tail discrepancy, then invoke the declared pre-resume recovery seam",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["SQLite committed rows/bytes determine recovery state", "harness checkpoint cannot override SQLite", "unreconcilable discrepancy blocks writer resume"],
+      "pass_evidence": "SQLite pre/post digest, harness checkpoint digest, recovery disposition, and writer-action count",
+      "fail_closed": true,
+      "scope_note": "Do not mutate real index data or implement a second tail journal."
+    },
+    {
+      "case_id": "e05_independent_verifier_and_technical_qc",
+      "fault_class": "verifier_qc_evidence_boundary",
+      "injection_point": "synthetic source/output/tool digest and measured-output fixtures supplied to exact E05 verifier/QC adapters",
+      "prebuild_status": "NOT_YET_HARNESSED",
+      "expected": ["verifier independently accepts matching bytes and rejects altered bytes/lineage", "TechnicalQC requires verifier PASS and measured output facts", "technical QC remains MEASURED", "visual/audio remain NOT_OBSERVED absent supplied observation", "production_eligible and export_eligible remain false"],
+      "pass_evidence": "exact E05 verifier/QC attempts, input/output digests, evidence classes, NOT_OBSERVED carriers, and eligibility fields",
+      "fail_closed": true,
+      "scope_note": "Requires an exact green E05 candidate; F02 consumes verifier/QC output and does not manufacture receipt or authority artifacts."
     }
   ],
   "terminal_nonpass_dispositions": {
