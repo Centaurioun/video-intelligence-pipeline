@@ -1,0 +1,136 @@
+{
+  "schema_version": "h3-e04-preview-prebuild-oracle-map.v1",
+  "task": "H3-E04-PREVIEW-RENDER-SCOPED-LOCATOR-PREBUILD-AUDIT",
+  "status": "E04_PREBUILD_ORACLES_READY",
+  "core": {
+    "version": "h3-e04-core-v1.0.0",
+    "sha256": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852",
+    "verified_file": ".orchestration/remaining-work/prompts/H3-E04/core.md"
+  },
+  "scoped_locator_contract": {
+    "git_blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "sha256": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "summary": "A path hash followed by a tool reopening a mutable locator does not bind consumed bytes; measured operations require verified private snapshot bytes or an equivalent stable consumption mechanism whose consumed bytes remain bound to the digest."
+  },
+  "audit_base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "dependency": {
+    "node": "H3-E03",
+    "kind": "HARD_BUILD_DEPENDENCY",
+    "atlas_state": "DIRTY_BY_CONTRACT_DELTA",
+    "candidate_generation": null,
+    "verification_ref": null,
+    "disposition": "NOT_READY_NO_ACCEPTED_CANDIDATE_EVIDENCE"
+  },
+  "oracles": [
+    {
+      "id": "non-preview-scope-rejects",
+      "status": "PRESENT_SINGLE_PLACEMENT_BASELINE",
+      "evidence": ["src/vip_fvs/local_preview.py:99-155", "src/vip_fvs/local_preview.py:257-272"],
+      "finding": "Authorization constructor requires exact NON_PRODUCTION_PREVIEW; renderer rejects production/export grants. Preserve this oracle in the generalized path."
+    },
+    {
+      "id": "production-export-flags-reject",
+      "status": "PRESENT",
+      "evidence": ["src/vip_fvs/local_preview.py:115-116", "src/vip_fvs/local_preview.py:146-147", "src/vip_fvs/local_preview.py:270-271"],
+      "finding": "Production/export true flags are rejected; artifact defaults remain false."
+    },
+    {
+      "id": "unsafe-output-path-rejects",
+      "status": "PRESENT_BASELINE_RETAIN",
+      "evidence": ["src/vip_fvs/local_preview.py:43-58", "src/vip_fvs/local_preview.py:278-285", "src/vip_fvs/local_preview.py:380-386"],
+      "finding": "Requires absolute local paths, authorized output root, safe plan ID, resolved containment, and source/output role separation."
+    },
+    {
+      "id": "plan-source-tool-digest-mismatch-rejects",
+      "status": "PRESENT_WITH_SOURCE_CONSUMPTION_GAP",
+      "evidence": ["src/vip_fvs/local_preview.py:270-296", "src/vip_fvs/local_preview.py:298-323", "src/vip_fvs/local_preview.py:353-359"],
+      "finding": "Plan/placement/mapping/source/tool/config digests are checked, but source digest is checked on a path later reopened by tools."
+    },
+    {
+      "id": "nonbinding-non-measured-plan-rejects",
+      "status": "PRESENT_UPSTREAM_NORMAL_BUILDER_PATH",
+      "evidence": ["src/vip_fvs/real_plan.py:168-197", "src/vip_fvs/real_plan.py:223-249"],
+      "finding": "Sealed builder checks refinement evidence and Gate-3 binding eligibility before pinning source PTS/timebase. Renderer relies on RealPlanArtifacts and does not reconstruct complete lineage independently."
+    },
+    {
+      "id": "timeline-gaps-overlaps-incompatible-domains-reject",
+      "status": "NOT_IMPLEMENTED_SINGLE_PLACEMENT_BASELINE",
+      "evidence": ["src/vip_fvs/real_plan.py:108-117", "src/vip_fvs/real_plan.py:258-282"],
+      "finding": "Current adapter consumes one placement/mapping. Multi-placement contiguous-only validation is future E04 work and is already required by the core."
+    },
+    {
+      "id": "unsupported-audio-stream-policy-rejects",
+      "status": "GAP_AUDIO_SILENTLY_DROPPED",
+      "evidence": ["src/vip_fvs/local_preview.py:369-379", "src/vip_fvs/local_preview.py:394-398"],
+      "finding": "Checks selected video stream, then maps it and passes -an; does not reject audio or require an explicit audio policy."
+    },
+    {
+      "id": "preexisting-output-collision-rejects",
+      "status": "PRESENT",
+      "evidence": ["src/vip_fvs/local_preview.py:384-392", "src/vip_fvs/local_preview.py:434-439"],
+      "finding": "Private staging and hard-link publication do not overwrite; existing final path raises OUTPUT_EXISTS."
+    },
+    {
+      "id": "ffmpeg-args-only-measured-pts-timebase",
+      "status": "PRESENT_SINGLE_PLACEMENT",
+      "evidence": ["src/vip_fvs/local_preview.py:303-348", "src/vip_fvs/local_preview.py:393-398"],
+      "finding": "Uses integer source_pts endpoints and mapping-compatible timebase directly in trim=start_pts/end_pts; no seconds × nominal FPS arithmetic found."
+    },
+    {
+      "id": "source-immutable-before-after",
+      "status": "PRESENT_AS_DIGEST_CHECK_ONLY",
+      "evidence": ["src/vip_fvs/local_preview.py:353-359", "src/vip_fvs/local_preview.py:430-432"],
+      "finding": "Hashes and byte counts before/after; checks detect persistent change but do not bind tool-consumed bytes."
+    },
+    {
+      "id": "source-mutation-during-render-refuses",
+      "status": "INCOMPLETE_TOCTOU_WINDOW",
+      "evidence": ["src/vip_fvs/local_preview.py:393-402", "src/vip_fvs/local_preview.py:430-432"],
+      "finding": "Persistent mutation at post-check refuses publication; mutate-then-restore can evade checks while tools read the external locator."
+    },
+    {
+      "id": "output-structural-facts-digest-byte-count",
+      "status": "PRESENT_BASELINE_RETAIN",
+      "evidence": ["src/vip_fvs/local_preview.py:405-429", "src/vip_fvs/local_preview.py:433-446"],
+      "finding": "Requires bounded nonempty output, one video stream, exact timebase/duration_ts and stores output SHA-256/byte count and provenance."
+    },
+    {
+      "id": "ffmpeg-input-byte-binding",
+      "status": "FAILS_SCOPED_LOCATOR_CONTRACT",
+      "evidence": ["src/vip_fvs/local_preview.py:353-359", "src/vip_fvs/local_preview.py:394-402"],
+      "finding": "ffmpeg receives mutable external source path after separate hash; no private snapshot or consumption-bound handle."
+    },
+    {
+      "id": "authorization-sealed-review-decision-lineage-required",
+      "status": "GAP_OPTIONAL_FIELDS",
+      "evidence": ["src/vip_fvs/local_preview.py:122-126", "src/vip_fvs/local_preview.py:142-145"],
+      "finding": "Authorization can be created with empty lineage digest/ref fields because those fields are optional; this violates an existing E04 core requirement and is a product repair."
+    },
+    {
+      "id": "subprocess-captured-output-bounded",
+      "status": "GAP_CAPTURE_LENGTH_UNCHECKED",
+      "evidence": ["src/vip_fvs/local_preview.py:363-366", "src/vip_fvs/local_preview.py:401-415"],
+      "finding": "Timeout is bounded and error excerpts are capped, but capture_output allocation has no authorized stdout/stderr byte cap; this violates the existing E04 bounded output requirement and is a product repair."
+    }
+  ],
+  "temporal_authority": "Measured integer source PTS endpoints and source timebase from binding-eligible evidence; no nominal FPS conversion.",
+  "source_byte_binding": "FAIL: hash-before/path-reopen-by-tools/hash-after is not a verified snapshot or stable consumed-byte binding.",
+  "scoped_contract_disposition": "CORE_SUCCESSOR_NEEDED",
+  "future_core_delta": [
+    "Require verified private source snapshots or equivalent mutation-protected consumption whose consumed bytes are bound to the authorized SHA-256.",
+    "State mutate-then-restore and external-locator replacement test oracles; before/after path hashes alone are insufficient."
+  ],
+  "product_repair_needed_for_future_e04": [
+    "Do not pass mutable source locator directly to ffprobe/ffmpeg after a separate hash.",
+    "Reject unsupported/ambiguous audio and stream layouts instead of silently dropping audio.",
+    "Require authorization review/decision lineage fields as already specified by the frozen core.",
+    "Implement deterministic multi-placement timeline/domain/gap/overlap validation.",
+    "Enforce bounded subprocess output capture as already specified by the frozen core."
+  ],
+  "verification": {
+    "ffmpeg_executed": false,
+    "ffprobe_executed": false,
+    "tests_run": false,
+    "method": "Targeted static source/contract/test inspection only."
+  }
+}
