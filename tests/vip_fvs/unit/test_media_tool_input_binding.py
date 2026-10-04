@@ -199,6 +199,22 @@ def test_parser_binding_requires_runner_minted_success_and_exact_stdout_digest(t
             media_tool_input_binding.bind_parser_evidence(failed, parsed)
 
 
+def test_minted_evidence_is_recursively_immutable_and_records_are_detached(tmp_path):
+    lease, _ = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
+    with lease as capability:
+        invocation = media_tool_input_binding.run_tool(capability, executable=executable)
+        bound = media_tool_input_binding.bind_parser_evidence(invocation, _parser_evidence(invocation))
+        with pytest.raises(TypeError):
+            bound.parser_evidence["parser_output"]["invented"] = "post-bind mutation"
+        with pytest.raises(AttributeError):
+            invocation.argv_recipe.append("attacker-added-arg")
+
+        record = bound.to_record()
+        record["parser_evidence"]["parser_output"]["streams"].append({"codec_name": "invented"})
+        assert bound.to_record()["parser_evidence"]["parser_output"]["streams"] == []
+
+
 def test_durable_record_is_descriptive_and_cannot_recreate_capability(tmp_path):
     lease, _ = _lease(tmp_path)
     executable = _fake_ffprobe(tmp_path)

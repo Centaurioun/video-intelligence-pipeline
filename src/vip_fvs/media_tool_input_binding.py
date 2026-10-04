@@ -39,6 +39,22 @@ def _digest_string(value: object) -> bool:
     return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
 
 
+def _deep_freeze(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _deep_freeze(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_deep_freeze(item) for item in value)
+    return value
+
+
+def _deep_thaw(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _deep_thaw(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_deep_thaw(item) for item in value]
+    return value
+
+
 def _mint_record(record_type: type, values: Mapping[str, Any], marker: str) -> Any:
     """Create immutable evidence without exposing a caller-facing constructor."""
     value = object.__new__(record_type)
@@ -84,9 +100,9 @@ class ToolInvocationEvidence:
             "byte_count": self.byte_count,
             "input_role": self.input_role,
             "input_slot": self.input_slot,
-            "executable_identity": dict(self.executable_identity),
+            "executable_identity": _deep_thaw(self.executable_identity),
             "operation": self.operation,
-            "normalized_config": dict(self.normalized_config),
+            "normalized_config": _deep_thaw(self.normalized_config),
             "argv_recipe": list(self.argv_recipe),
             "configuration_sha256": self.configuration_sha256,
             "actual_invocation_sha256": self.actual_invocation_sha256,
@@ -105,7 +121,7 @@ class ParserBoundEvidence:
         raise TypeError("ParserBoundEvidence is binder-minted")
 
     def to_record(self) -> dict[str, Any]:
-        return {"tool_invocation": self.invocation.to_record(), "parser_evidence": dict(self.parser_evidence)}
+        return {"tool_invocation": self.invocation.to_record(), "parser_evidence": _deep_thaw(self.parser_evidence)}
 
 
 def _tool_identity(executable: str | os.PathLike[str]) -> tuple[str, dict[str, Any]]:
@@ -245,10 +261,10 @@ def run_tool(capability: MediaSourceCapability, *, executable: str | os.PathLike
         "byte_count": capability.byte_count,
         "input_role": _INPUT_ROLE,
         "input_slot": _INPUT_SLOT,
-        "executable_identity": MappingProxyType(dict(executable_identity)),
+        "executable_identity": _deep_freeze(executable_identity),
         "operation": operation,
-        "normalized_config": MappingProxyType(dict(normalized_config)),
-        "argv_recipe": normalized_recipe,
+        "normalized_config": _deep_freeze(normalized_config),
+        "argv_recipe": tuple(normalized_recipe),
         "configuration_sha256": config_digest,
         "actual_invocation_sha256": actual_digest,
         "exit_code": completed.returncode,
@@ -306,5 +322,5 @@ def bind_parser_evidence(invocation: ToolInvocationEvidence,
         raise ToolInputError("PARSER_EVIDENCE_MISMATCH") from exc
     return _mint_record(ParserBoundEvidence, {
         "invocation": invocation,
-        "parser_evidence": MappingProxyType(detached),
+        "parser_evidence": _deep_freeze(detached),
     }, "_binder_minted")
