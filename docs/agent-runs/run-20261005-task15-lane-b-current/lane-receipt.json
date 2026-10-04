@@ -15,7 +15,7 @@
   "PROBLEMS": [
     "atlas_verifier_failed:ATLAS-VERIFY error=implementation_authorization_record_invalid for H3-A04"
   ],
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": "PUSHED_NON_FORCE",
   "REGISTRY_TIP": "8400a3fb52945a539995b041f72f1c1370f64d40",
   "STATUS": "TASK15_LANE_B_CURRENT_FAIL",
   "TASK": "PERSISTENT-INDEXER-LEDGER-TASK15-LANE-B-CURRENT-CONTROLLER",
@@ -49,7 +49,7 @@
   "problems": [
     "atlas_verifier_failed:ATLAS-VERIFY error=implementation_authorization_record_invalid for H3-A04"
   ],
-  "push_status": "NOT_PUSHED",
+  "push_status": "PUSHED_NON_FORCE",
   "registry_tip": "8400a3fb52945a539995b041f72f1c1370f64d40",
   "secret_audit": {
     "command": "git grep --cached -nE '(AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,})' -- ':!docs/audits/SECRET_SCAN.md'",
