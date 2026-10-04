@@ -41,7 +41,9 @@
           "type": "string",
           "unicode_normalization": "NFC",
           "empty_after_validation": "reject",
-          "legacy_adapter_input": "pass the accepted envelope text as the existing query string; do not coerce a reference to text"
+          "legacy_adapter_input": "legacy --query and retrieve(str | Sequence[str]) preserve historical query values and bypass typed NFC validation; no codepoint/whitespace rewrite",
+          "non_nfc_handling": "reject typed QueryEnvelope input; do not silently rewrite",
+          "empty_validation": "reject when text.strip() is empty; preserve all non-empty text verbatim without trimming or case folding"
         }
       },
       "IMAGE_REFERENCE": {
@@ -146,7 +148,10 @@
               "den"
             ],
             "integer_only": true,
-            "denominator_positive": true
+            "denominator_positive": true,
+            "booleans_are_integers": false,
+            "numerator_may_be_negative": true,
+            "end_denominator_must_be_positive": true
           },
           "interval_rule": "start < end; half-open [start,end)",
           "endpoint_semantics": "half_open",
@@ -171,7 +176,16 @@
       "model name",
       "provider family",
       "vector dimension"
-    ]
+    ],
+    "legacy_text_compatibility": {
+      "legacy_inputs": [
+        "str",
+        "Sequence[str]"
+      ],
+      "value_handling": "preserve values exactly as the pre-D02 adapter currently delivers them to the text embedder (including codepoints, case, and whitespace); retain existing per-item str coercion for non-string sequence items only if the current API continues to permit them",
+      "typed_path": "explicit QueryEnvelope TEXT input must already be NFC and is rejected if non-NFC",
+      "fallback": false
+    }
   },
   "capability_model": {
     "object_policy": "closed",
@@ -205,29 +219,6 @@
       "UNSUPPORTED",
       "NOT_OBSERVED"
     ],
-    "current_evidence_declarations": [
-      {
-        "query_modality": "TEXT",
-        "indexed_representation_modality": "IMAGE",
-        "availability": "DECLARED",
-        "execution": "EXECUTABLE",
-        "evidence_ref": "current text_embedder -> semantic-index query path; audit evidence only, rebind to exact H3-C05 output before D02 launch"
-      },
-      {
-        "query_modality": "IMAGE_REFERENCE",
-        "indexed_representation_modality": "IMAGE",
-        "availability": "DECLARED",
-        "execution": "UNSUPPORTED",
-        "evidence_ref": "D02 typed seam declaration only"
-      },
-      {
-        "query_modality": "VIDEO_REFERENCE",
-        "indexed_representation_modality": "IMAGE",
-        "availability": "DECLARED",
-        "execution": "UNSUPPORTED",
-        "evidence_ref": "D02 typed seam declaration only"
-      }
-    ],
     "support_must_be_explicit": true,
     "must_not_infer_from": [
       "model_identity_or_name",
@@ -244,7 +235,38 @@
       "canonical compatible space_id/representation semantics",
       "effective applicable policy and local boundary",
       "capability-specific validation evidence"
-    ]
+    ],
+    "space_id_rule": "required schema field; canonical non-empty space_id for EXECUTABLE; null for UNSUPPORTED or NOT_OBSERVED",
+    "current_evidence_declarations_not_schema_instances": [
+      {
+        "query_modality": "TEXT",
+        "indexed_representation_modality": "IMAGE",
+        "availability": "DECLARED",
+        "execution": "EXECUTABLE",
+        "evidence_ref": "current text_embedder -> semantic-index query path; audit evidence only, rebind to exact H3-C05 output before D02 launch",
+        "explicit_declaration_object_observed": "NOT_OBSERVED",
+        "note": "evidence finding only; not a capability declaration instance"
+      },
+      {
+        "query_modality": "IMAGE_REFERENCE",
+        "indexed_representation_modality": "IMAGE",
+        "availability": "DECLARED",
+        "execution": "UNSUPPORTED",
+        "evidence_ref": "D02 typed seam declaration only",
+        "explicit_declaration_object_observed": "NOT_OBSERVED",
+        "note": "evidence finding only; not a capability declaration instance"
+      },
+      {
+        "query_modality": "VIDEO_REFERENCE",
+        "indexed_representation_modality": "IMAGE",
+        "availability": "DECLARED",
+        "execution": "UNSUPPORTED",
+        "evidence_ref": "D02 typed seam declaration only",
+        "explicit_declaration_object_observed": "NOT_OBSERVED",
+        "note": "evidence finding only; not a capability declaration instance"
+      }
+    ],
+    "current_evidence_note": "The following are audit observations, not capability declaration objects; they are intentionally not claimed to validate as instances of required_fields. D02 must produce a closed explicit declaration object before capability support is used."
   },
   "unsupported_execution_firewall": {
     "refusal_code": "UNSUPPORTED_QUERY_MODALITY",
@@ -284,11 +306,9 @@
       "input": {
         "legacy_query": "target phrase"
       },
-      "expected_envelope": {
-        "schema_version": "vip-fvs.query-envelope.v1",
-        "modality": "TEXT",
-        "text": "target phrase"
-      },
+      "expected_legacy_query_values": [
+        "target phrase"
+      ],
       "expected_engine_query_values": [
         "target phrase"
       ],
@@ -318,6 +338,71 @@
         "query"
       ],
       "expected_text_mode_result_shape": "existing RetrievalResult"
+    },
+    {
+      "case_id": "text-legacy-decomposed-unicode-preserved",
+      "input": {
+        "legacy_query": "Café"
+      },
+      "expected_legacy_query_values": [
+        "Café"
+      ],
+      "expected_engine_query_values": [
+        "Café"
+      ],
+      "expected_note": "legacy path preserves exact historical codepoints; does not apply typed NFC rule"
+    },
+    {
+      "case_id": "text-typed-nfc-accepted",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "TEXT",
+        "text": "Café"
+      },
+      "expected_parse": "accepted",
+      "expected_engine_query_values": [
+        "Café"
+      ]
+    },
+    {
+      "case_id": "text-typed-non-nfc-refused",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "TEXT",
+        "text": "Café"
+      },
+      "expected_refusal": "TEXT_QUERY_NOT_NFC",
+      "expected_engine_query_values": []
+    },
+    {
+      "case_id": "text-typed-empty-refused",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "TEXT",
+        "text": ""
+      },
+      "expected_refusal": "TEXT_QUERY_EMPTY"
+    },
+    {
+      "case_id": "text-typed-whitespace-only-refused",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "TEXT",
+        "text": "   "
+      },
+      "expected_refusal": "TEXT_QUERY_EMPTY"
+    },
+    {
+      "case_id": "text-typed-trailing-space-preserved",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "TEXT",
+        "text": "target phrase "
+      },
+      "expected_parse": "accepted",
+      "expected_engine_query_values": [
+        "target phrase "
+      ]
     }
   ],
   "reference_oracles": [
@@ -415,6 +500,54 @@
         "embedding_dimension": 768
       },
       "expected": "no support declaration; remain UNSUPPORTED/NOT_DECLARED and refuse"
+    },
+    {
+      "case_id": "uri-only-reference-refused",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "VIDEO_REFERENCE",
+        "reference_id": "https://media.example/video.mp4"
+      },
+      "expected": "reject missing immutable provenance; URI is locator only"
+    },
+    {
+      "case_id": "digest-only-reference-refused",
+      "input": {
+        "schema_version": "vip-fvs.query-envelope.v1",
+        "modality": "IMAGE_REFERENCE",
+        "reference_id": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": "reject missing opaque registry reference and immutable provenance; content digest alone is not occurrence/revision identity"
+    },
+    {
+      "case_id": "boolean-rational-endpoint-refused",
+      "input": {
+        "time_domain": "semantic_seconds",
+        "start": {
+          "num": true,
+          "den": 1
+        },
+        "end": {
+          "num": 2,
+          "den": 1
+        }
+      },
+      "expected": "reject because booleans are not integer rational endpoints"
+    },
+    {
+      "case_id": "zero-rational-denominator-refused",
+      "input": {
+        "time_domain": "semantic_seconds",
+        "start": {
+          "num": 0,
+          "den": 1
+        },
+        "end": {
+          "num": 2,
+          "den": 0
+        }
+      },
+      "expected": "reject because denominator must be a positive integer"
     }
   ],
   "independent_fixture_source": {
