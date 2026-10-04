@@ -1,0 +1,47 @@
+{
+  "artifact_kind": "G01_HANDOFF_V1_OWNER_APPROVAL",
+  "task": "G01-ROOT-CANDIDATE-HANDOFF-V1-OWNER-APPROVAL-AND-IMPLEMENTATION-PLAN",
+  "owner_approval_source": "Exact user instruction in Codex task, 2026-10-04",
+  "approved_design_branch": "codex/g01-root-candidate-handoff-design-20261004",
+  "approved_design_head": "de3b14b7a960595900216f35f309b6670b88e848",
+  "approved_choice": "Family A: Dedicated immutable G01 Root Candidate Handoff v1 plus explicit six-root selection manifest",
+  "approved_invariants": [
+    "explicit generation_id",
+    "candidate SHA/tree/base binding",
+    "stale-base evidence",
+    "Problem/delta immutable binding",
+    "consumed/produced contract snapshot",
+    "feature-review evidence",
+    "per-root supersession history",
+    "six-root explicit selection"
+  ],
+  "unchanged_contracts": [
+    "convergence-matrix.v1",
+    "generic terminal receipt",
+    "Atlas evidence contract"
+  ],
+  "authorized_work": [
+    "record this approval",
+    "write and independently review the implementation plan"
+  ],
+  "explicitly_not_authorized": [
+    "schema edits",
+    "script edits",
+    "test edits",
+    "root evidence or handoffs",
+    "selection manifest instance",
+    "Atlas changes",
+    "matrix changes",
+    "canonical main integration"
+  ],
+  "root_candidates_must_not_be_fabricated": [
+    "H3-A07",
+    "H3-B05",
+    "H3-C05",
+    "H3-D05",
+    "H3-E05",
+    "H3-F03"
+  ],
+  "implementation_milestones_require_separate_authorization": true,
+  "status": "OWNER_APPROVAL_RECORDED_FOR_PLAN_ONLY"
+}
