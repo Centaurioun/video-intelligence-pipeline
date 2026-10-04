@@ -260,13 +260,21 @@ def run_tool(capability: MediaSourceCapability, *, executable: str | os.PathLike
 
 def bind_parser_evidence(invocation: ToolInvocationEvidence,
                          parser_evidence: Mapping[str, Any]) -> ParserBoundEvidence:
-    """Bind parser output to the invocation's acquisition and byte identity."""
+    """Validate a named ffprobe JSON parse against the exact captured stdout."""
     if (type(invocation) is not ToolInvocationEvidence
             or getattr(invocation, "_runner_minted", False) is not True
             or not isinstance(parser_evidence, Mapping)):
         raise ToolInputError("PARSER_EVIDENCE_MISMATCH")
-    if invocation.exit_code != 0 or not isinstance(invocation.stdout, bytes):
+    if invocation.exit_code != 0 or invocation.operation != "probe" or not isinstance(invocation.stdout, bytes):
         raise ToolInputError("PARSER_EVIDENCE_MISMATCH")
+    try:
+        parsed_stdout = json.loads(invocation.stdout)
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+        raise ToolInputError("PARSER_EVIDENCE_MISMATCH") from exc
+    if not isinstance(parsed_stdout, dict) or not isinstance(parsed_stdout.get("streams"), list):
+        raise ToolInputError("PARSER_EVIDENCE_MISMATCH")
+    canonical_output = json.dumps(parsed_stdout, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    parser_output_digest = hashlib.sha256(canonical_output).hexdigest()
     required = {
         "source_occurrence": invocation.source_occurrence,
         "attempt_id": invocation.attempt_id,
@@ -278,12 +286,19 @@ def bind_parser_evidence(invocation: ToolInvocationEvidence,
         "byte_count": invocation.byte_count,
         "actual_invocation_sha256": invocation.actual_invocation_sha256,
         "tool_stdout_sha256": invocation.stdout_sha256,
-        "parser_digest": invocation.verified_sha256,
+        "parser_contract": "ffprobe-json-v1",
+        "parser_output": parsed_stdout,
+        "parser_output_sha256": parser_output_digest,
+        "parser_digest": parser_output_digest,
     }
+    if set(parser_evidence) != set(required):
+        raise ToolInputError("PARSER_EVIDENCE_MISMATCH")
     for field, expected in required.items():
         if field not in parser_evidence or parser_evidence[field] != expected:
             raise ToolInputError("PARSER_EVIDENCE_MISMATCH")
-    if not _digest_string(parser_evidence.get("parser_digest")) or isinstance(parser_evidence.get("byte_count"), bool):
+    if (not _digest_string(parser_evidence.get("parser_digest"))
+            or not _digest_string(parser_evidence.get("tool_stdout_sha256"))
+            or isinstance(parser_evidence.get("byte_count"), bool)):
         raise ToolInputError("PARSER_EVIDENCE_MISMATCH")
     try:
         detached = json.loads(json.dumps(dict(parser_evidence), sort_keys=True, separators=(",", ":")))

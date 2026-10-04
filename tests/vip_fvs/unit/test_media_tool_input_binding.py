@@ -23,9 +23,30 @@ def _lease(tmp_path):
 
 def _fake_ffprobe(tmp_path):
     executable = tmp_path / "ffprobe"
-    executable.write_text(f"#!{sys.executable}\nimport pathlib,sys\nprint(pathlib.Path(sys.argv[-1]).read_bytes().hex())\n")
+    executable.write_text(f"#!{sys.executable}\nimport json\nprint(json.dumps({{'streams': []}}))\n")
     executable.chmod(0o700)
     return executable
+
+
+def _parser_evidence(invocation):
+    parsed_output = json.loads(invocation.stdout)
+    canonical = json.dumps(parsed_output, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    return {
+        "source_occurrence": invocation.source_occurrence,
+        "attempt_id": invocation.attempt_id,
+        "acquisition_id": invocation.acquisition_id,
+        "input_slot": invocation.input_slot,
+        "input_role": invocation.input_role,
+        "expected_sha256": invocation.expected_sha256,
+        "verified_sha256": invocation.verified_sha256,
+        "byte_count": invocation.byte_count,
+        "actual_invocation_sha256": invocation.actual_invocation_sha256,
+        "tool_stdout_sha256": hashlib.sha256(invocation.stdout).hexdigest(),
+        "parser_contract": "ffprobe-json-v1",
+        "parser_output": parsed_output,
+        "parser_output_sha256": hashlib.sha256(canonical).hexdigest(),
+        "parser_digest": hashlib.sha256(canonical).hexdigest(),
+    }
 
 
 def test_runner_accepts_only_live_capability_and_binds_private_input_without_shell(tmp_path):
@@ -107,21 +128,15 @@ def test_parser_evidence_must_bind_same_acquisition_digest_count_and_invocation(
         invocation = media_tool_input_binding.run_tool(
             capability, executable=executable, input_slot="media_input", input_role="source_media"
         )
-        parsed = {
-            "source_occurrence": invocation.source_occurrence,
-            "attempt_id": invocation.attempt_id,
-            "acquisition_id": invocation.acquisition_id,
-            "input_slot": invocation.input_slot,
-            "input_role": invocation.input_role,
-            "expected_sha256": invocation.expected_sha256,
-            "verified_sha256": invocation.verified_sha256,
-            "byte_count": invocation.byte_count,
-            "actual_invocation_sha256": invocation.actual_invocation_sha256,
-            "tool_stdout_sha256": hashlib.sha256(invocation.stdout).hexdigest(),
-            "parser_digest": invocation.verified_sha256,
-        }
+        parsed = _parser_evidence(invocation)
         bound = media_tool_input_binding.bind_parser_evidence(invocation, parsed)
-        assert bound.parser_evidence["parser_digest"] == invocation.verified_sha256
+        assert bound.parser_evidence["parser_digest"] == parsed["parser_digest"]
+
+        invented = dict(parsed, parser_output={"invented": "not from stdout"},
+                        parser_output_sha256=hashlib.sha256(b'{"invented":"not from stdout"}').hexdigest(),
+                        parser_digest=hashlib.sha256(b'{"invented":"not from stdout"}').hexdigest())
+        with pytest.raises(media_tool_input_binding.ToolInputError, match="PARSER_EVIDENCE_MISMATCH"):
+            media_tool_input_binding.bind_parser_evidence(invocation, invented)
 
         for field, wrong in (
             ("source_occurrence", "wrong-occurrence"),
@@ -134,6 +149,7 @@ def test_parser_evidence_must_bind_same_acquisition_digest_count_and_invocation(
             ("actual_invocation_sha256", "f" * 64),
             ("tool_stdout_sha256", "2" * 64),
             ("parser_digest", "1" * 64),
+            ("parser_output_sha256", "2" * 64),
         ):
             mismatch = dict(parsed, **{field: wrong})
             with pytest.raises(media_tool_input_binding.ToolInputError, match="PARSER_EVIDENCE_MISMATCH"):
@@ -168,19 +184,7 @@ def test_parser_binding_requires_runner_minted_success_and_exact_stdout_digest(t
     executable = _fake_ffprobe(tmp_path)
     with lease as capability:
         invocation = media_tool_input_binding.run_tool(capability, executable=executable)
-        parsed = {
-            "source_occurrence": invocation.source_occurrence,
-            "attempt_id": invocation.attempt_id,
-            "acquisition_id": invocation.acquisition_id,
-            "input_slot": invocation.input_slot,
-            "input_role": invocation.input_role,
-            "expected_sha256": invocation.expected_sha256,
-            "verified_sha256": invocation.verified_sha256,
-            "byte_count": invocation.byte_count,
-            "actual_invocation_sha256": invocation.actual_invocation_sha256,
-            "tool_stdout_sha256": hashlib.sha256(invocation.stdout).hexdigest(),
-            "parser_digest": invocation.verified_sha256,
-        }
+        parsed = _parser_evidence(invocation)
         forged = object.__new__(media_tool_input_binding.ToolInvocationEvidence)
         with pytest.raises(media_tool_input_binding.ToolInputError, match="PARSER_EVIDENCE_MISMATCH"):
             media_tool_input_binding.bind_parser_evidence(forged, parsed)
@@ -191,10 +195,8 @@ def test_parser_binding_requires_runner_minted_success_and_exact_stdout_digest(t
         failing_tool.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(3)\n")
         failing_tool.chmod(0o700)
         failed = media_tool_input_binding.run_tool(capability, executable=failing_tool)
-        failed_parsed = dict(parsed, actual_invocation_sha256=failed.actual_invocation_sha256,
-                             tool_stdout_sha256=failed.stdout_sha256)
         with pytest.raises(media_tool_input_binding.ToolInputError, match="PARSER_EVIDENCE_MISMATCH"):
-            media_tool_input_binding.bind_parser_evidence(failed, failed_parsed)
+            media_tool_input_binding.bind_parser_evidence(failed, parsed)
 
 
 def test_durable_record_is_descriptive_and_cannot_recreate_capability(tmp_path):
