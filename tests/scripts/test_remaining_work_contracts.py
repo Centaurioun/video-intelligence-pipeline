@@ -631,3 +631,13 @@ def test_schema_history_cannot_substitute_approved_producer_or_candidate(tmp_pat
     assert "ledger_candidate_commit_invalid" in contracts.validate_transition_ledger(
         root, ledger, registry, atlas
     )
+
+
+def test_schema_history_with_extra_edge_fails_closed_without_crashing(tmp_path: Path) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    ledger["edges"].append(copy.deepcopy(ledger["edges"][-1]))
+    ledger["edges"][-1]["edge_id"] = "persistent_index_indexer:3"
+    ledger["edges"][-1]["ordinal"] = 3
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+
+    assert "ledger_edge_missing" in contracts.validate_transition_ledger(root, ledger, registry, atlas)

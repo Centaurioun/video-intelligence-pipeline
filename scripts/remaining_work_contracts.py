@@ -151,15 +151,18 @@ def _validate_immutable_git_evidence(
             ("H3-B02", LEDGER_B02_COMMIT, LEDGER_B02_TREE, LEDGER_B02_RESULT),
         )
         if strict_approved_history:
-            expected_producer, approved_commit, approved_tree, approved_result = approved_sequence[index]
-            if producer != expected_producer:
-                errors.append("ledger_candidate_commit_invalid")
-            if candidate != approved_commit:
-                errors.append("ledger_candidate_commit_invalid")
-            if tree != approved_tree:
-                errors.append("ledger_candidate_tree_mismatch")
-            if edge.get("result_fingerprint") != approved_result or blob != approved_result:
-                errors.append("ledger_source_blob_mismatch")
+            if index >= len(approved_sequence):
+                errors.append("ledger_edge_missing")
+            else:
+                expected_producer, approved_commit, approved_tree, approved_result = approved_sequence[index]
+                if producer != expected_producer:
+                    errors.append("ledger_candidate_commit_invalid")
+                if candidate != approved_commit:
+                    errors.append("ledger_candidate_commit_invalid")
+                if tree != approved_tree:
+                    errors.append("ledger_candidate_tree_mismatch")
+                if edge.get("result_fingerprint") != approved_result or blob != approved_result:
+                    errors.append("ledger_source_blob_mismatch")
 
         if index == 0 and producer == "H3-B01":
             b01_overlay_path = ".orchestration/remaining-work/prompts/H3-B01/overlay.json"
