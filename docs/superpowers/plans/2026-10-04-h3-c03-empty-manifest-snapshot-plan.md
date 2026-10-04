@@ -44,7 +44,7 @@ The implementation also requires an accepted upstream producer/verifier contract
 - Create `tests/vip_fvs/unit/test_empty_multi_source_snapshot.py`: both variants' serialization, scope/provenance binding, canonicalization, and compatibility oracles.
 - Create `src/vip_fvs/multi_source_lifecycle.py`: deterministic plan/apply over the union and explicit generation/space context.
 - Create `tests/vip_fvs/integration/test_multi_source_lifecycle.py`: C03 operation planning and exact remove-all behavior.
-- Modify `src/vip_fvs/multi_source_recovery.py`: accept EMPTY in either journal manifest side and bind its exact digest plus generation/space.
+- Create `src/vip_fvs/multi_source_recovery.py`: implement journal validation for EMPTY on either side and bind its exact digest plus generation/space.
 - Create `tests/vip_fvs/integration/test_multi_source_recovery.py`: restart/replay coverage with empty current and empty-to-empty pairs.
 - Inspect `src/vip_fvs/real_source_service.py` and `src/vip_fvs/cli.py`: change a caller only if the authorized user-facing invocation is explicitly in the successor contract. The current service prepares one source and has no multi-source-manifest caller.
 - Update only the explicitly authorized contract registry/receipt after implementation acceptance; do not edit Frozen Core or Atlas files under this plan without the separate approval described above.
@@ -203,7 +203,7 @@ if isinstance(current, EmptyMultiSourceSnapshot):
 ### Task 3: Bind empty snapshots to restart journal replay
 
 **Files:**
-- Modify: `src/vip_fvs/multi_source_recovery.py`
+- Create: `src/vip_fvs/multi_source_recovery.py`
 - Create or modify: `tests/vip_fvs/integration/test_multi_source_recovery.py`
 - Read-only: `experiments/persistent_local_index/storage.py`
 
@@ -213,7 +213,7 @@ if isinstance(current, EmptyMultiSourceSnapshot):
 
 - [ ] **Step 1: Write failing journal tests** for same-scope populated-to-empty and empty-to-empty pairs, including refusal for cross-scope pairs, legacy unscoped prior state, changed snapshot revision/provenance, generation mismatch, or space mismatch.
 - [ ] **Step 2: Run each new test** and record the expected behavioral failure before changing recovery code.
-- [ ] **Step 3: Extend the existing journal input validation** to accept both scoped variants and use their canonical snapshot digests. Preserve closed fields, deterministic bytes, operation IDs, temp-write/fsync/replace behavior, and the existing SQLite-authoritative vector-tail check.
+- [ ] **Step 3: Implement journal input validation** to accept both scoped variants and use their canonical snapshot digests. Preserve closed fields, deterministic bytes, operation IDs, temp-write/fsync/replace behavior, and the existing SQLite-authoritative vector-tail check.
 
 The journal identity retains all domains separately:
 
