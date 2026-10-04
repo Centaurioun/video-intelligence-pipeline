@@ -1,0 +1,138 @@
+{
+  "atlas_verifier": {
+    "command": "PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "status": "PASS"
+  },
+  "bootstrap_problem": {
+    "closure_performed": false,
+    "id": "H3-E02-BOOTSTRAP-001",
+    "status": "OPEN"
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E02/reconciliation/final-rerun-after-routing-repair-20261005.json",
+    ".orchestration/remaining-work/controller-state.json"
+  ],
+  "code_review": {
+    "required_attacks": [
+      "fresh overlay routed through historical exception",
+      "legacy exception weakened",
+      "READY before preflight",
+      "bootstrap Problem closed prematurely",
+      "future review-bundle fingerprint fabricated",
+      "E03 changed",
+      "C02 activation regressed",
+      "stale controller base",
+      "candidate/evidence-head confusion"
+    ],
+    "status": "PENDING"
+  },
+  "compileall": {
+    "command": "python3 -m compileall -q scripts",
+    "status": "PASS"
+  },
+  "diff_check": {
+    "command": "git diff --check",
+    "status": "PASS"
+  },
+  "e01_dependency": {
+    "head": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+  },
+  "e02_candidate_generation": null,
+  "e02_core": {
+    "markdown_sha256": "014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585",
+    "metadata_sha256": "fe4f55bdafe4edfa37aa5506a52aab93410c9eb683ae48ff048f8fe6087c8787",
+    "version": "h3-e02-core-v1.0.1"
+  },
+  "e02_state": "DIRTY_BY_CONTRACT_DELTA",
+  "e03_modified": false,
+  "e03_state": "DIRTY_BY_CONTRACT_DELTA",
+  "gate3_refinement": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+  "next_action": "Milestone C only after separate authorization",
+  "overlay": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
+  "overlay_sha256": "88afc8e0ba9166341d03b07f606d1b1ab411fd7ee95c76476b3788f12dfc5031",
+  "preflight": {
+    "disposition": "READY transition avoided; E02 remains DIRTY_BY_CONTRACT_DELTA; bootstrap Problem remains OPEN",
+    "problems": [
+      "open_problems_present"
+    ],
+    "proposed_state": {
+      "candidate_generation": null,
+      "e02_state": "READY",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json"
+    },
+    "reason": "Fresh v1.0.1 overlay still lists H3-E02-BOOTSTRAP-001 in open_problem_ids. Preflight requires no open problems for READY/BUILD. Closing it before a passing preflight is prohibited; changing the overlay is outside authorized writes.",
+    "recommended_state": "BLOCKED",
+    "status": "FAIL"
+  },
+  "preservation": {
+    "C02": {
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "version": "1.0.2"
+    },
+    "C03": {
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "version": "1.0.2"
+    },
+    "C04": {
+      "state": "PLANNED",
+      "version": "1.0.1"
+    },
+    "C05": {
+      "state": "PLANNED",
+      "version": "1.0.3"
+    },
+    "E01": {
+      "head": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "state": "VERIFIED"
+    },
+    "E04": "PLANNED",
+    "E05": "PLANNED",
+    "historical_verified_nodes": "UNCHANGED",
+    "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "persistent_index_indexer": "8400a3fb52945a539995b041f72f1c1370f64d40"
+  },
+  "problems": [
+    "H3-E02-BOOTSTRAP-001 remains OPEN because launch preflight failed"
+  ],
+  "push_status": "PENDING",
+  "push_target": "integration/h3-e02-timebase-v101-controller-reconciliation-rerun-20261005",
+  "review_bundle": {
+    "current_fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+    "future_fingerprint": null,
+    "registry_transition": "NOT_AUTHORIZED_IN_MILESTONE_B"
+  },
+  "routing": {
+    "evidence": "test_materialized_base_validation and test_preflight_remaining_work_launch passed; proposed READY probe reached ordinary lane/core/dependency checks and failed on open_problems_present",
+    "fresh_overlay": "GENERIC_CURRENT_PREFLIGHT",
+    "historical_batch_008_overlay": "EXACT_PINNED_LEGACY_VALIDATOR_FAIL_CLOSED",
+    "legacy_exception_weakened": false
+  },
+  "routing_repair_candidate": "cfce6ae0d10c50fde285cc63ef2189380041c7ca",
+  "routing_repair_evidence_head": "962fb1d2a6af56cb290cec941b6c96a1215ead1f",
+  "routing_repair_evidence_head_used_as_implementation_authority": false,
+  "schema_version": "h3-e02-milestone-b-final-rerun.v1",
+  "start_sha": "cfce6ae0d10c50fde285cc63ef2189380041c7ca",
+  "start_tree": "b28ab0fd5df5f2a23925a2d248b7748e4cceb2cc",
+  "status": "BLOCKED_PREFLIGHT",
+  "task": "H3-E02-MILESTONE-B-FINAL-RERUN-AFTER-ROUTING-REPAIR",
+  "tests": {
+    "command": "PYTHONPATH=src:. /tmp/h3-e02-milestone-b-rerun-venv/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_remaining_work_contracts.py",
+    "environment": "/tmp/h3-e02-milestone-b-rerun-venv",
+    "jsonschema": "4.26.0",
+    "package_registry_network_used": true,
+    "pytest": "9.1.1",
+    "repository_dependency_files_changed": false,
+    "result": "206 passed in 218.43s"
+  },
+  "unlocks": [],
+  "workspace_verifier": {
+    "command": "scripts/verify-workspace.sh",
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+    ],
+    "secret_audit": "PASS: high-confidence tracked-file secret scan has no matches",
+    "status": "FAIL_UNRELATED_WORKSPACE_PRECONDITIONS"
+  }
+}
