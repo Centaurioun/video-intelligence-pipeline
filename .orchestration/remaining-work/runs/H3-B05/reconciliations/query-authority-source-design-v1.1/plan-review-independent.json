@@ -1,0 +1,48 @@
+{
+  "schema_version": "h3-b05-independent-plan-review.v1",
+  "run_id": "H3-B05-T1-CONTROLLER-MEDIATED-AUTHORITY-OWNER-APPROVAL-AND-PLAN",
+  "lane_id": "H3-B05-T1-PLAN-INDEPENDENT-REVIEW",
+  "lane_base_sha": "d28525a5c54b52ab903810813042a6ba12327794",
+  "compared_base": "0c57402ff2fae3e713083f8e554ba5a7c9ae7b2c",
+  "compared_head": "d28525a5c54b52ab903810813042a6ba12327794",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/owner-decision-t1-approval-20261004.json",
+    ".orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/owner-decision-t1-approval-20261004.md",
+    "docs/superpowers/plans/2026-10-04-h3-b05-t1-query-authority-implementation-plan.md"
+  ],
+  "findings": [
+    {
+      "id": "B05-T1-PLAN-001",
+      "severity": "BLOCKER",
+      "title": "Candidate commit identity is not bound to executed code bytes",
+      "evidence": "The plan says the ordinary caller controls caller-owned files including files in its working checkout (Global Constraints), while the record binds only candidate_sha and the channel child validates candidate binding (Record Contract and Trusted Invocation step 5). It does not require an immutable/protected checkout, verify a clean tree plus protected worktree against mutation, bind loaded executable bytes, or prevent check-to-execution modification. A commit SHA alone does not identify modified working-tree code. An ordinary caller could therefore preserve the selected HEAD while changing the query boundary code actually imported/executed, bypassing the intended candidate binding.",
+      "required_edit": "Define how the trusted supervisor binds the candidate identity to the actual executed code: e.g. execute from a supervisor-protected immutable checkout/artifact, or verify and protect the complete tree against mutation through process execution. Include dirty/untracked changes and TOCTOU in the rule. Add an adversarial test proving a changed working tree/code image cannot run under an unchanged selected candidate_sha. If the deployment cannot provide this boundary, remain fail-closed."
+    },
+    {
+      "id": "B05-T1-PLAN-002",
+      "severity": "MAJOR",
+      "title": "Required stale-context and restart-currentness cases are not explicit adversarial tests",
+      "evidence": "Trusted Invocation steps 1, 3, and 5 require rejecting a prior controller invocation/snapshot, reloading protected selection after restart, and validating one-use invocation identity. Milestone B mentions restart reload and channel isolation generically; the twelve named D cases cover unavailable state but do not exercise a stale previously valid invocation/channel context after restart, current snapshot replacement, or replay of a consumed context. These are central A1/A2 guarantees under T1 and can regress while the listed cases pass.",
+      "required_edit": "Add named tests for restart reload selecting the current snapshot/revocation view, rejection of a context issued for a previous invocation/snapshot, and rejection of a replayed/consumed channel capability. Assert runtime and engine counters remain zero for each rejection. Keep T2 whole-repository rollback explicitly unsupported as already stated."
+    },
+    {
+      "id": "B05-T1-PLAN-003",
+      "severity": "SUGGESTION",
+      "title": "Controller channel claims need concrete OS/supervisor acceptance criteria before implementation",
+      "evidence": "The plan appropriately says a private inherited descriptor or equivalent is not sufficient by itself and requires T1 isolation, but 'controller-authenticated' and 'one-use' are not operationalized in the record contract or tests. A private FD proves possession only if the supervisor controls creation/inheritance and caller cannot reuse or proxy it.",
+      "required_edit": "At milestone A, record the exact launch/FD ownership, inheritance restrictions, child identity check, descriptor lifecycle, and whether the caller can cause an authorized controller to serve attacker-chosen query/index arguments. Add acceptance criteria proving only controller-selected context crosses the seam; otherwise keep real query fail-closed."
+    }
+  ],
+  "positive_assessment": [
+    "Owner decision clearly limits approval to T1 and excludes T2 without pretending Git identity, signatures, or immutable revoked=false establish freshness.",
+    "The plan keeps direct real-mode CLI fail-closed and requires rejection before runtime construction/engine dispatch when current state or invocation channel is unavailable.",
+    "Authority selectors, policy/scope provenance, query/index/model bindings, revocation, validity, and exact query bytes are assigned to controller-selected context rather than caller arguments.",
+    "Future stages A-E are separately gated; no implementation, tests, Frozen Core successor, or Problem closure is authorized by this plan task."
+  ],
+  "disposition": "NEEDS_CHANGES",
+  "blocker_state": "BLOCKED_ON_PLAN_CORRECTIONS_BEFORE_APPROVAL",
+  "open_problem_id": "H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED",
+  "tests_run": false,
+  "test_note": "Tests were not run; review-only task.",
+  "review_scope_note": "Reviewed candidate diff, named design/core/problem artifacts, and relevant coordinator/CLI/test call sites. No product source or tests were modified."
+}

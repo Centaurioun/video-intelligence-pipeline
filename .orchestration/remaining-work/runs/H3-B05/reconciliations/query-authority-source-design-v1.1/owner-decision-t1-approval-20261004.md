@@ -43,3 +43,4 @@ Until separately authorized and implemented against an approved contract, direct
 - Design: `.orchestration/remaining-work/runs/H3-B05/reconciliations/query-authority-source-design-v1.1/trust-root-refinement.md`
 - Problem: `.orchestration/remaining-work/runs/H3-B05/problems/H3-B05-QUERY-AUTHORITY-SOURCE-UNRESOLVED.json`
 - Machine-readable decision: `owner-decision-t1-approval-20261004.json`
+- Initial independent review: `plan-review-independent.json` (candidate `d28525a5c54b52ab903810813042a6ba12327794`, disposition `NEEDS_CHANGES`). Its findings required binding the candidate identity to the actual executed code tree and adding explicit restart, stale-invocation, and consumed-context replay cases. The plan was revised to address those items; a fresh review is required before push.
