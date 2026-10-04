@@ -16,6 +16,11 @@
   "source_contracts": {
     "current_evidence_taxonomy": "docs/architecture/CANONICAL_CONTRACTS.md",
     "resource_policy": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+    "h3_f02_prebuild_audit": {
+      "ref": "origin/codex/h3-f02-workload-recovery-prebuild-audit-20261004@58f78abd1a34cef32d22518d639f37dffe60d002",
+      "status": "F02_PREBUILD_ORACLES_READY",
+      "finding": "read-only prebuild audit only; no H3-F02 BUILD_GREEN candidate or receipt; C04 and E05 remain PLANNED"
+    },
     "historical_gate2_branch_and_class_contract": {
       "ref": "origin/controller/gate2/portfolio-v1@2ff37268d032af7287fc1f685e0e76f5b7654d2d",
       "spec_path": "docs/superpowers/specs/2026-09-13-gate2-reliability-measurement-fault-injection-recovery-design.md",
@@ -234,13 +239,15 @@
     "positive_and_false_suggestion_case_required_per_class": true
   },
   "f02_future_requirements": [
-    "immutable workload/run identity and generated/synthetic scope",
+    "reconcile exact F01 candidate plus C04 and E05 BUILD_GREEN heads and consumed-contract fingerprints before F02 build; current prebuild audit reports C04/E05 unbound",
+    "canonical digest-bound workload/run identity including seed, generated/synthetic scope, exact dependency heads, manifest/generation/space identity, configuration, and ordered fault schedule",
+    "bounded integer-only generated fixture dimensions and explicit positive attempt ordinal; deterministic attempt identity derived from workload identity and ordinal",
     "immutable configuration and runtime/tool identity",
     "typed metric name, unit, direction, and preregistered numeric bound",
     "fault schedule, seed, and repetition plan bound before first attempt",
     "carrier availability and coverage represented separately from measured value",
     "per-repetition current-run MEASURED observation provenance and artifact reference",
-    "exact dependency candidate head and receipt bound into freeze digest",
+    "exact dependency candidate head and receipt bound into freeze digest; do not mark H3-F02 HARD_BUILD satisfied by its prebuild audit",
     "deterministic decision digest with all decision inputs verifiable",
     "closed branch vocabulary preserving BR-1 through BR-9 semantics and C1-C7 discrimination",
     "all infrastructure rows require adoption=false and cannot be caller-selected"
