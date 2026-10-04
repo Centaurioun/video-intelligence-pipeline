@@ -27,6 +27,6 @@
   },
   "staged_secret_scan": "PASS: exact workspace verifier high-confidence pattern set; no matches",
   "push_branch": "verification/task15-lane-d-independent-review-20261005",
-  "push_status": "PUSHED_NON_FORCE; initial evidence commit c3c1ed0c091af81716566886bb3b3e6106626599 published; receipt update to be fast-forward pushed and post-push checked.",
+  "push_status": "PUSHED_NON_FORCE; review artifacts published; final local HEAD equals origin review branch after post-push fetch; canonical main equals origin/main.",
   "next_action": "Task15 aggregation after controller-state reconciliation and remaining Task15 verification evidence"
 }
