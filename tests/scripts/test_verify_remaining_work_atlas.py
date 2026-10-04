@@ -1232,13 +1232,14 @@ def test_c03_v101_preparation_preserves_v100_and_stays_dirty():
     assert new_md.is_file()
     assert new_json.is_file()
     new_md_bytes = new_md.read_bytes()
+    new_json_bytes = new_json.read_bytes()
     assert new_md_bytes == old_md.read_bytes().replace(
         b"v1.0.0", b"v1.0.1"
     ).replace(old_fingerprint.encode(), new_fingerprint.encode())
     new_sha = hashlib.sha256(new_md_bytes).hexdigest()
 
     old_metadata = json.loads(old_json.read_text())
-    new_metadata = json.loads(new_json.read_text())
+    new_metadata = json.loads(new_json_bytes)
     expected_metadata = copy.deepcopy(old_metadata)
     expected_metadata["prompt_core"]["version"] = "h3-c03-core-v1.0.1"
     expected_metadata["prompt_core"]["sha256"] = new_sha
@@ -1258,17 +1259,34 @@ def test_c03_v101_preparation_preserves_v100_and_stays_dirty():
         if c["id"] != "persistent_index_indexer"
     ]
 
+    assert new_md.read_bytes() == new_md_bytes
+    assert new_json.read_bytes() == new_json_bytes
+
+
+def test_c03_v102_is_current_scoped_contract_activation():
+    remaining = ROOT / ".orchestration" / "remaining-work"
+    atlas = json.loads((remaining / "atlas" / "atlas.json").read_text())
+    node = next(item for item in atlas["nodes"] if item["id"] == "H3-C03")
     index = json.loads((remaining / "prompts" / "index.json").read_text())
     entry = next(item for item in index["entries"] if item["task_id"] == "H3-C03")
-    assert entry["version"] == "h3-c03-core-v1.0.1"
-    assert entry["core_ref"] == str(new_md.relative_to(ROOT))
-    assert entry["metadata_ref"] == str(new_json.relative_to(ROOT))
-    assert entry["sha256"] == new_sha
-    assert entry["atlas_state"] == "DIRTY_BY_CONTRACT_DELTA"
-    assert node["prompt_core_ref"] == str(new_md.relative_to(ROOT))
-    assert node["prompt_core_sha256"] == new_sha
+
+    core_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md"
+    metadata_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json"
+    core_path = ROOT / core_ref
+    digest = hashlib.sha256(core_path.read_bytes()).hexdigest()
+    metadata = json.loads((ROOT / metadata_ref).read_text())
+
+    assert metadata["prompt_core"]["version"] == "h3-c03-core-v1.0.2"
+    assert metadata["prompt_core"]["sha256"] == digest
+    assert node["prompt_core_ref"] == core_ref
+    assert node["prompt_core_sha256"] == digest
     assert node["state"] == "DIRTY_BY_CONTRACT_DELTA"
     assert node["candidate_generation"] is None
+    assert entry["version"] == "h3-c03-core-v1.0.2"
+    assert entry["core_ref"] == core_ref
+    assert entry["metadata_ref"] == metadata_ref
+    assert entry["sha256"] == digest
+    assert entry["atlas_state"] == "DIRTY_BY_CONTRACT_DELTA"
 
 
 def test_prompt_metadata_blocks_required_authority_without_owner_reference(tmp_path):

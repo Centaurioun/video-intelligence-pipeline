@@ -51,6 +51,19 @@ def test_a04_active_owner_authority_binds_the_exact_activated_core():
     assert digest == node["implementation_authorization_ref"]["sha256"]
 
 
+def test_fresh_e02_deferred_materialization_uses_ordinary_packet_preflight():
+    result = load_mod().packet_preflight(
+        ROOT,
+        "H3-E02",
+        ROOT / ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
+    )
+
+    assert result["status"] == "FAIL"
+    assert result["problems"] == ["task_not_launchable:DIRTY_BY_CONTRACT_DELTA"]
+    assert "materialized_base_manifest_binding_mismatch" not in result["problems"]
+    assert "materialized_base" not in result["checks"]
+
+
 def test_a04_v102_authority_addendum_binds_only_constants_path():
     spec = importlib.util.spec_from_file_location(
         "remaining_work_authority",

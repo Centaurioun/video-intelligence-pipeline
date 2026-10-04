@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -124,7 +125,13 @@ def test_unrelated_task_and_nonmaterialized_task_metadata_are_rejected(tmp_path)
 
 def test_legacy_reconciliation_on_other_task_is_not_the_e02_exception(tmp_path):
     module, _record_path, _record, overlay, node = fixture(tmp_path)
-    overlay["base_sha"] = "d6309b247a4336c65484d00c3c5a530aa7c3fe64"
+    overlay.update({
+        "base_sha": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+        "candidate_sha": "1" * 40,
+        "candidate_tree": "2" * 40,
+        "dependency_heads": {"H3-E01": "1" * 40},
+        "reconciled_at_head": "3" * 40,
+    })
     overlay["dependency_materialization_reconciliation_ref"] = {
         "disposition": "USE_WHOLE_FILE_CURRENT_CONTROLLER_RUN_RECORDS",
         "overrides": {},
@@ -145,3 +152,65 @@ def test_reconciliation_file_must_match_the_pinned_sha256(tmp_path):
     module, record_path, _record, overlay, node = fixture(tmp_path)
     record_path.write_bytes(b"{}\n")
     assert validate(module, tmp_path, overlay, node) == "materialized_base_reconciliation_digest_mismatch"
+
+
+def test_fresh_deferred_e02_overlay_is_not_a_historical_materialized_base():
+    module = load_module()
+    fresh = json.loads(
+        (ROOT / ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json")
+        .read_text(encoding="utf-8")
+    )
+    assert fresh["dependency_materialization"] == "DEFERRED_TO_FUTURE_BUILD_WORKTREE"
+    assert "dependency_materialization_reconciliation_ref" not in fresh
+    assert module.is_materialized_base_candidate("H3-E02", fresh) is False
+
+
+def test_exact_historical_e02_materialization_still_authenticates_all_pinned_checks(tmp_path):
+    module, _record_path, record, overlay, node = fixture(tmp_path)
+    assert module.is_materialized_base_candidate("H3-E02", overlay) is True
+    assert module.EXPECTED_OVERLAY == ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-004.json"
+    assert module.EXECUTION_BASE == "435050190ed520704d8b4d1cdd83718a0623b54c"
+    assert module.DEPENDENCY_SHA == "5a092cd27f7eebfa61c6e2736e537aa0f2899d24"
+    assert record["dependency_tree"] == "994030816eca9db050a3ba53945baeb31b6c11a3"
+
+    # The validator reads the pinned reconciliation record and Git graph from root.
+    # Reuse the current repository's Git database through a temporary worktree marker.
+    git_dir = subprocess.check_output(
+        ["git", "-C", str(ROOT), "rev-parse", "--absolute-git-dir"], text=True
+    ).strip()
+    (tmp_path / ".git").write_text(f"gitdir: {git_dir}\n", encoding="utf-8")
+    assert validate(module, tmp_path, overlay, node) is None
+
+
+@pytest.mark.parametrize(
+    ("strip", "expected"),
+    [
+        ("reconciliation_ref", "materialized_base_metadata_missing"),
+        ("candidate_sha", "materialized_base_dependency_tree_mismatch"),
+    ],
+)
+def test_partially_stripped_historical_metadata_fails_closed(tmp_path, strip, expected):
+    module, _record_path, _record, overlay, node = fixture(tmp_path)
+    if strip == "reconciliation_ref":
+        overlay.pop("dependency_materialization_reconciliation_ref")
+    else:
+        overlay.pop("candidate_sha")
+    assert module.is_materialized_base_candidate("H3-E02", overlay) is True
+    assert validate(module, tmp_path, overlay, node) == expected
+
+
+def test_non_e02_task_with_exact_e02_materialization_markers_is_refused(tmp_path):
+    module, _record_path, _record, overlay, node = fixture(tmp_path)
+    assert module.is_materialized_base_candidate("H3-A03", overlay) is True
+    assert validate(module, tmp_path, overlay, node, task_id="H3-A03") == \
+        "materialized_base_metadata_on_nonmaterialized_task"
+
+
+@pytest.mark.parametrize("field", ["path", "sha256"])
+def test_wrong_historical_reconciliation_refuses(tmp_path, field):
+    module, _record_path, _record, overlay, node = fixture(tmp_path)
+    overlay["dependency_materialization_reconciliation_ref"][field] = (
+        "untrusted.json" if field == "path" else "0" * 64
+    )
+    assert validate(module, tmp_path, overlay, node) == \
+        "materialized_base_reconciliation_binding_mismatch"

@@ -18,16 +18,19 @@ EXPECTED_OVERLAY = ".orchestration/remaining-work/prompts/H3-E02/overlay-success
 
 
 def is_materialized_base_candidate(task_id: str, overlay: dict) -> bool:
-    """Identify the pinned E02 exception without classifying legacy records as one."""
+    """Identify records carrying a pinned marker for the one historical E02 exception."""
     refs = overlay.get("dependency_materialization_reconciliation_ref")
-    return (
-        task_id == TASK_ID
-        or overlay.get("base_sha") == EXECUTION_BASE
-        or (
-            isinstance(refs, dict)
-            and (refs.get("path") == RECONCILIATION_REF or refs.get("sha256") == RECONCILIATION_SHA256)
-        )
-    )
+    if task_id == TASK_ID and "dependency_materialization_reconciliation_ref" in overlay:
+        return True
+    return any((
+        overlay.get("base_sha") == EXECUTION_BASE,
+        overlay.get("candidate_sha") == DEPENDENCY_SHA,
+        overlay.get("candidate_tree") == "994030816eca9db050a3ba53945baeb31b6c11a3",
+        overlay.get("dependency_heads") == {"H3-E01": DEPENDENCY_SHA},
+        overlay.get("reconciled_at_head") == EXECUTION_BASE,
+        isinstance(refs, dict)
+        and (refs.get("path") == RECONCILIATION_REF or refs.get("sha256") == RECONCILIATION_SHA256),
+    ))
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
