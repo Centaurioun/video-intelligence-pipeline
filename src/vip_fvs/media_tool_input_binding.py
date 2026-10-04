@@ -1,22 +1,26 @@
-"""Capability-only local media-tool launch and descriptive evidence binding."""
+"""Closed-operation, capability-only local ffprobe/ffmpeg input binding."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
+import re
 import stat
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping
 
 from .media_source import MediaSourceCapability, MediaSourceError
 
 
 _INPUT_SLOT = "media_input"
 _INPUT_ROLE = "source_media"
+_INPUT_MARKER = "{media_input}"
+_INTERVAL_RE = re.compile(r"\d+(?:\.\d+)?(?:%[+-]\d+(?:\.\d+)?)?\Z")
 
 
 class ToolInputError(RuntimeError):
@@ -46,6 +50,8 @@ class ToolInvocationEvidence:
     input_role: str
     input_slot: str
     executable_identity: Mapping[str, Any]
+    operation: str
+    normalized_config: Mapping[str, Any]
     argv_recipe: tuple[str, ...]
     configuration_sha256: str
     actual_invocation_sha256: str
@@ -65,6 +71,8 @@ class ToolInvocationEvidence:
             "input_role": self.input_role,
             "input_slot": self.input_slot,
             "executable_identity": dict(self.executable_identity),
+            "operation": self.operation,
+            "normalized_config": dict(self.normalized_config),
             "argv_recipe": list(self.argv_recipe),
             "configuration_sha256": self.configuration_sha256,
             "actual_invocation_sha256": self.actual_invocation_sha256,
@@ -93,51 +101,113 @@ def _tool_identity(executable: str | os.PathLike[str]) -> tuple[str, dict[str, A
             while chunk := stream.read(1024 * 1024):
                 digest.update(chunk)
                 size += len(chunk)
-        return str(path), {"path": str(path), "sha256": digest.hexdigest(), "byte_count": size}
+        return str(path), {
+            "path": str(path),
+            "sha256": digest.hexdigest(),
+            "byte_count": size,
+            "identity_scope": "PRELAUNCH_PATH_OBSERVATION",
+            "executed_bytes_proven": False,
+        }
     except ToolInputError:
         raise
     except OSError as exc:
         raise ToolInputError("EXECUTABLE_UNAVAILABLE") from exc
 
 
-def run_tool(capability: MediaSourceCapability, *, executable: str | os.PathLike[str],
-             argv_recipe: Sequence[str], input_slot: str = _INPUT_SLOT,
-             input_role: str = _INPUT_ROLE, timeout: float = 60.0) -> ToolInvocationEvidence:
-    """Run a local executable with exactly one live capability input slot.
+def _build_recipe(operation: str, config: Mapping[str, Any] | None, executable_name: str) -> tuple[dict[str, Any], tuple[str, ...]]:
+    if config is None:
+        config = {}
+    if not isinstance(config, Mapping):
+        raise ToolInputError("TOOL_CONFIG_INVALID")
+    if operation == "probe" and executable_name == "ffprobe":
+        if set(config) - {"read_intervals"}:
+            raise ToolInputError("TOOL_CONFIG_INVALID")
+        normalized: dict[str, Any] = {}
+        recipe = ["-v", "error", "-of", "json", "-show_streams"]
+        if "read_intervals" in config:
+            interval = config["read_intervals"]
+            if not isinstance(interval, str) or not _INTERVAL_RE.fullmatch(interval):
+                raise ToolInputError("TOOL_CONFIG_INVALID")
+            normalized["read_intervals"] = interval
+            recipe.extend(["-read_intervals", interval])
+        recipe.append(_INPUT_MARKER)
+    elif operation == "decode-seek" and executable_name == "ffmpeg":
+        if set(config) != {"seek_seconds"}:
+            raise ToolInputError("TOOL_CONFIG_INVALID")
+        seek = config["seek_seconds"]
+        if isinstance(seek, bool) or not isinstance(seek, (int, float)) or not math.isfinite(float(seek)) or seek < 0:
+            raise ToolInputError("TOOL_CONFIG_INVALID")
+        normalized = {"seek_seconds": format(float(seek), ".9g")}
+        recipe = ("-v", "error", "-nostdin", "-ss", normalized["seek_seconds"], "-i", _INPUT_MARKER,
+                  "-frames:v", "1", "-f", "null", "-")
+    else:
+        raise ToolInputError("TOOL_OPERATION_UNSUPPORTED")
+    return normalized, tuple(recipe)
 
-    ``argv_recipe`` contains ``{media_input}`` as one complete argument. The
-    external locator is never used as a fallback input.
+
+def _reject_source_aliases(capability: MediaSourceCapability, recipe: tuple[str, ...]) -> None:
+    for arg in recipe:
+        if arg == _INPUT_MARKER:
+            continue
+        if any(locator and locator in arg for locator in capability._source_locators):
+            raise ToolInputError("SOURCE_LOCATOR_IN_RECIPE")
+        try:
+            candidate = Path(arg)
+            info = candidate.stat()
+        except (OSError, ValueError):
+            continue
+        if stat.S_ISREG(info.st_mode) and (info.st_dev, info.st_ino) == capability._source_identity:
+            raise ToolInputError("ALTERNATE_MEDIA_INPUT")
+
+
+def run_tool(capability: MediaSourceCapability, *, executable: str | os.PathLike[str],
+             operation: str = "probe", config: Mapping[str, Any] | None = None,
+             input_slot: str = _INPUT_SLOT, input_role: str = _INPUT_ROLE,
+             timeout: float = 60.0) -> ToolInvocationEvidence:
+    """Run one closed ffprobe/ffmpeg operation using a live snapshot capability.
+
+    Probe accepts only ffprobe and one named source slot. Decode-seek accepts
+    only one ffmpeg ``-i`` source slot and emits to the null muxer. The caller
+    cannot supply argv, a second media path, a filter that opens media, or a
+    fallback locator.
     """
-    if not isinstance(capability, MediaSourceCapability):
+    if type(capability) is not MediaSourceCapability:
         raise ToolInputError("LIVE_CAPABILITY_REQUIRED")
     try:
         capability._require_live()
-    except MediaSourceError as exc:
-        raise ToolInputError(exc.code) from exc
+    except (MediaSourceError, AttributeError) as exc:
+        raise ToolInputError("CAPABILITY_EXPIRED") from exc
     if input_slot != _INPUT_SLOT or input_role != _INPUT_ROLE:
-        raise ToolInputError("INPUT_SLOT_INVALID")
-    if not isinstance(argv_recipe, Sequence) or isinstance(argv_recipe, (str, bytes)):
-        raise ToolInputError("ARGV_RECIPE_INVALID")
-    recipe = tuple(argv_recipe)
-    marker = "{media_input}"
-    if not recipe or any(not isinstance(arg, str) or "\x00" in arg for arg in recipe):
-        raise ToolInputError("ARGV_RECIPE_INVALID")
-    if any(locator and locator in arg for locator in capability._source_locators for arg in recipe):
-        raise ToolInputError("SOURCE_LOCATOR_IN_RECIPE")
-    if sum(arg == marker for arg in recipe) != 1:
         raise ToolInputError("INPUT_SLOT_INVALID")
     if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
         raise ToolInputError("TIMEOUT_INVALID")
+    executable_path, executable_identity = _tool_identity(executable)
+    executable_name = Path(executable_path).name
+    normalized_config, recipe = _build_recipe(operation, config, executable_name)
+    _reject_source_aliases(capability, recipe)
+    if operation == "probe":
+        if recipe[-1] != _INPUT_MARKER or "-i" in recipe:
+            raise ToolInputError("ALTERNATE_MEDIA_INPUT")
+    elif recipe.count("-i") != 1 or recipe[recipe.index("-i") + 1] != _INPUT_MARKER:
+        raise ToolInputError("ALTERNATE_MEDIA_INPUT")
 
     path = capability._tool_input_path()
     try:
         capability.verify_snapshot()
     except MediaSourceError as exc:
         raise ToolInputError(exc.code) from exc
-    executable_path, executable_identity = _tool_identity(executable)
-    argv = [executable_path, *(str(path) if arg == marker else arg for arg in recipe)]
-    recipe_digest = _canonical_digest({"executable_sha256": executable_identity["sha256"], "argv_recipe": list(recipe)})
+    argv = [executable_path, *(str(path) if arg == _INPUT_MARKER else arg for arg in recipe)]
+    normalized_recipe = ["{executable}", *recipe]
+    config_digest = _canonical_digest({
+        "operation": operation,
+        "config": normalized_config,
+        "executable_sha256": executable_identity["sha256"],
+        "argv_recipe": normalized_recipe,
+    })
     actual_digest = _canonical_digest({"executable_sha256": executable_identity["sha256"], "argv": argv})
+    _, launch_identity = _tool_identity(executable_path)
+    if launch_identity["sha256"] != executable_identity["sha256"]:
+        raise ToolInputError("EXECUTABLE_CHANGED_BEFORE_LAUNCH")
     try:
         completed = subprocess.run(argv, shell=False, capture_output=True, check=False, timeout=timeout)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -157,8 +227,10 @@ def run_tool(capability: MediaSourceCapability, *, executable: str | os.PathLike
         input_role=_INPUT_ROLE,
         input_slot=_INPUT_SLOT,
         executable_identity=MappingProxyType(dict(executable_identity)),
-        argv_recipe=recipe,
-        configuration_sha256=recipe_digest,
+        operation=operation,
+        normalized_config=MappingProxyType(dict(normalized_config)),
+        argv_recipe=normalized_recipe,
+        configuration_sha256=config_digest,
         actual_invocation_sha256=actual_digest,
         exit_code=completed.returncode,
         stdout=completed.stdout,

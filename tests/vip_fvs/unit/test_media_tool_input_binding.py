@@ -21,17 +21,20 @@ def _lease(tmp_path):
     ), source
 
 
-def _recipe():
-    return ["-c", "import pathlib,sys; print(pathlib.Path(sys.argv[1]).read_bytes().hex())", "{media_input}"]
+def _fake_ffprobe(tmp_path):
+    executable = tmp_path / "ffprobe"
+    executable.write_text(f"#!{sys.executable}\nimport pathlib,sys\nprint(pathlib.Path(sys.argv[-1]).read_bytes().hex())\n")
+    executable.chmod(0o700)
+    return executable
 
 
 def test_runner_accepts_only_live_capability_and_binds_private_input_without_shell(tmp_path):
     lease, source = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
     with lease as capability:
         evidence = media_tool_input_binding.run_tool(
             capability,
-            executable=sys.executable,
-            argv_recipe=_recipe(),
+            executable=executable,
             input_slot="media_input",
             input_role="source_media",
         )
@@ -49,37 +52,60 @@ def test_runner_accepts_only_live_capability_and_binds_private_input_without_she
 @pytest.mark.parametrize("invalid", ["locator", "path", "expired"])
 def test_runner_rejects_bare_locator_arbitrary_path_or_expired_capability(tmp_path, invalid):
     lease, source = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
     if invalid == "locator":
         value = str(source)
         with pytest.raises(media_tool_input_binding.ToolInputError, match="LIVE_CAPABILITY_REQUIRED"):
-            media_tool_input_binding.run_tool(value, executable=sys.executable, argv_recipe=_recipe())
+            media_tool_input_binding.run_tool(value, executable=executable)
     elif invalid == "path":
         value = Path("/arbitrary/media.mp4")
         with pytest.raises(media_tool_input_binding.ToolInputError, match="LIVE_CAPABILITY_REQUIRED"):
-            media_tool_input_binding.run_tool(value, executable=sys.executable, argv_recipe=_recipe())
+            media_tool_input_binding.run_tool(value, executable=executable)
     else:
         with lease as capability:
             pass
         with pytest.raises(media_tool_input_binding.ToolInputError, match="CAPABILITY_EXPIRED"):
-            media_tool_input_binding.run_tool(capability, executable=sys.executable, argv_recipe=_recipe())
+            media_tool_input_binding.run_tool(capability, executable=executable)
+
+
+def test_runner_rejects_uninitialized_capability_object(tmp_path):
+    executable = _fake_ffprobe(tmp_path)
+    forged = object.__new__(media_source.MediaSourceCapability)
+    with pytest.raises(media_tool_input_binding.ToolInputError, match="CAPABILITY_EXPIRED"):
+        media_tool_input_binding.run_tool(forged, executable=executable)
 
 
 def test_runner_rejects_wrong_slot_or_locator_leak_in_recipe(tmp_path):
     lease, source = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
     with lease as capability:
         with pytest.raises(media_tool_input_binding.ToolInputError, match="INPUT_SLOT_INVALID"):
-            media_tool_input_binding.run_tool(capability, executable=sys.executable, argv_recipe=_recipe(), input_slot="other")
-        recipe = _recipe()
-        recipe[-1] = str(source)
-        with pytest.raises(media_tool_input_binding.ToolInputError, match="SOURCE_LOCATOR_IN_RECIPE"):
-            media_tool_input_binding.run_tool(capability, executable=sys.executable, argv_recipe=recipe)
+            media_tool_input_binding.run_tool(capability, executable=executable, input_slot="other")
+        with pytest.raises(media_tool_input_binding.ToolInputError, match="TOOL_CONFIG_INVALID"):
+            media_tool_input_binding.run_tool(capability, executable=executable, config={"read_intervals": str(source)})
+
+
+def test_runner_rejects_symlink_alias_or_second_media_input(tmp_path):
+    lease, source = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
+    alias = tmp_path / "source-alias.bin"
+    alias.symlink_to(source)
+    with lease as capability:
+        with pytest.raises(media_tool_input_binding.ToolInputError, match="TOOL_CONFIG_INVALID"):
+            media_tool_input_binding.run_tool(capability, executable=executable, config={"read_intervals": f"0%+{alias}"})
+        ffmpeg = tmp_path / "ffmpeg"
+        ffmpeg.write_text(f"#!{sys.executable}\npass\n")
+        ffmpeg.chmod(0o700)
+        with pytest.raises(media_tool_input_binding.ToolInputError, match="TOOL_CONFIG_INVALID"):
+            media_tool_input_binding.run_tool(capability, executable=ffmpeg, operation="decode-seek", config={"seek_seconds": 0, "extra_input": str(alias)})
 
 
 def test_parser_evidence_must_bind_same_acquisition_digest_count_and_invocation(tmp_path):
     lease, _ = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
     with lease as capability:
         invocation = media_tool_input_binding.run_tool(
-            capability, executable=sys.executable, argv_recipe=_recipe(), input_slot="media_input", input_role="source_media"
+            capability, executable=executable, input_slot="media_input", input_role="source_media"
         )
         parsed = {
             "source_occurrence": invocation.source_occurrence,
@@ -114,11 +140,41 @@ def test_parser_evidence_must_bind_same_acquisition_digest_count_and_invocation(
 
 def test_durable_record_is_descriptive_and_cannot_recreate_capability(tmp_path):
     lease, _ = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
     with lease as capability:
         evidence = media_tool_input_binding.run_tool(
-            capability, executable=sys.executable, argv_recipe=_recipe(), input_slot="media_input", input_role="source_media"
+            capability, executable=executable, input_slot="media_input", input_role="source_media"
         )
         serialized = json.loads(json.dumps(evidence.to_record()))
         assert "private_path" not in serialized
         assert "tool_input_path" not in serialized
         assert media_source.capability_from_record(serialized) is None
+
+
+def test_executable_evidence_is_labeled_as_prelaunch_path_observation(tmp_path):
+    lease, _ = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
+    with lease as capability:
+        evidence = media_tool_input_binding.run_tool(capability, executable=executable)
+        assert evidence.executable_identity["identity_scope"] == "PRELAUNCH_PATH_OBSERVATION"
+        assert evidence.executable_identity["executed_bytes_proven"] is False
+
+
+def test_tool_execution_uses_argv_with_shell_disabled(tmp_path, monkeypatch):
+    lease, _ = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
+    real_run = media_tool_input_binding.subprocess.run
+    seen = {}
+
+    def inspect_run(argv, **kwargs):
+        seen["argv"] = argv
+        seen["shell"] = kwargs.get("shell")
+        return real_run(argv, **kwargs)
+
+    monkeypatch.setattr(media_tool_input_binding.subprocess, "run", inspect_run)
+    with lease as capability:
+        evidence = media_tool_input_binding.run_tool(capability, executable=executable)
+        assert evidence.exit_code == 0
+    assert seen["shell"] is False
+    assert isinstance(seen["argv"], list)
+    assert len(seen["argv"]) > 1

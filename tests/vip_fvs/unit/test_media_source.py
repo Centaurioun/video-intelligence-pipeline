@@ -188,6 +188,15 @@ def test_capability_is_not_forgeable_or_mutable_by_field_assignment(tmp_path):
             capability._path = Path("/tmp/fake")
 
 
+def test_no_module_mint_token_or_uninitialized_instance_can_create_tool_authority(tmp_path):
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"factory-only authority")
+    assert not hasattr(media_source, "_MINT_TOKEN")
+    blank = object.__new__(media_source.MediaSourceCapability)
+    with pytest.raises(media_source.MediaSourceError, match="CAPABILITY_EXPIRED"):
+        blank._require_live()
+
+
 def test_distinct_attempts_receive_independent_snapshots_and_cleanup(tmp_path):
     source = tmp_path / "source.bin"
     source.write_bytes(b"one source, two isolated attempts")
@@ -203,6 +212,45 @@ def test_distinct_attempts_receive_independent_snapshots_and_cleanup(tmp_path):
         first.close()
         assert not first_path.exists()
         assert second_path.exists()
+
+
+def test_cleanup_failure_is_reported_to_lease_owner(tmp_path, monkeypatch):
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"cleanup should not silently fail")
+    lease = media_source.acquire_media_source(**_request(source), temp_root=tmp_path)
+    cap = lease.__enter__()
+    real_unlink = Path.unlink
+
+    def deny_snapshot_remove(path, *args, **kwargs):
+        if path.name == "source.snapshot":
+            raise PermissionError("injected cleanup denial")
+        return real_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", deny_snapshot_remove)
+    with pytest.raises(media_source.MediaSourceError, match="CLEANUP_FAILED"):
+        lease.close()
+    with pytest.raises(media_source.MediaSourceError, match="CAPABILITY_EXPIRED"):
+        cap.verify_snapshot()
+
+
+def test_acquisition_failure_preserves_primary_error_and_notes_cleanup_failure(tmp_path, monkeypatch):
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"preserve acquisition failure")
+
+    def fail_copy(*args, **kwargs):
+        raise media_source.MediaSourceError("INJECTED_COPY_FAILURE")
+
+    def fail_unlink(self, *args, **kwargs):
+        if self.name == "source.snapshot":
+            raise PermissionError("injected cleanup denial")
+        return original_unlink(self, *args, **kwargs)
+
+    original_unlink = Path.unlink
+    monkeypatch.setattr(media_source, "_copy_bounded", fail_copy)
+    monkeypatch.setattr(Path, "unlink", fail_unlink)
+    with pytest.raises(media_source.MediaSourceError, match="INJECTED_COPY_FAILURE") as caught:
+        media_source.acquire_media_source(**_request(source), temp_root=tmp_path)
+    assert any("CLEANUP_FAILED" in note for note in getattr(caught.value, "__notes__", []))
 
 
 def test_private_snapshot_corruption_is_detected_before_tool_use(tmp_path):

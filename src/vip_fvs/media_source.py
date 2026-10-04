@@ -17,9 +17,6 @@ from pathlib import Path
 
 
 _CHUNK_SIZE = 1024 * 1024
-_MINT_TOKEN = object()
-
-
 class MediaSourceError(RuntimeError):
     """A media source could not be safely acquired or used."""
 
@@ -101,22 +98,42 @@ def _read_and_hash(fd: int, *, max_bytes: int) -> tuple[str, int]:
     return digest.hexdigest(), size
 
 
-def _safe_remove(path: Path, expected_identity: tuple[int, int] | None, *, directory: bool) -> None:
+def _safe_remove(path: Path | None, expected_identity: tuple[int, int] | None, *, directory: bool) -> str | None:
+    if path is None:
+        return None
     if expected_identity is None:
-        return
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            return None
+        except OSError:
+            return "CLEANUP_STAT_FAILED"
+        return "CLEANUP_IDENTITY_UNAVAILABLE"
     try:
         observed = path.lstat()
         if (observed.st_dev, observed.st_ino) != expected_identity:
-            return
+            return "CLEANUP_TARGET_CHANGED"
         if directory:
             path.rmdir()
         else:
             path.unlink()
+        return None
     except FileNotFoundError:
-        return
-    except OSError:
-        # Cleanup is deliberately limited to this acquisition's exact paths.
-        return
+        return None
+    except OSError as exc:
+        return "CLEANUP_FAILED_" + exc.__class__.__name__.upper()
+
+
+def _cleanup_paths(path: Path | None, path_identity: tuple[int, int] | None,
+                   directory: Path | None, directory_identity: tuple[int, int] | None) -> tuple[str, ...]:
+    errors = []
+    path_error = _safe_remove(path, path_identity, directory=False)
+    if path_error:
+        errors.append(path_error)
+    directory_error = _safe_remove(directory, directory_identity, directory=True)
+    if directory_error:
+        errors.append(directory_error)
+    return tuple(errors)
 
 
 class MediaSourceCapability:
@@ -125,31 +142,14 @@ class MediaSourceCapability:
     __slots__ = (
         "_path", "_source_locators", "_snapshot_identity", "_directory", "_directory_identity",
         "_live", "_secret", "_source_occurrence", "_attempt_id", "_acquisition_id",
-        "_expected_sha256", "_verified_sha256", "_byte_count",
+        "_expected_sha256", "_verified_sha256", "_byte_count", "_source_identity",
     )
 
     def __setattr__(self, name: str, value: object) -> None:
         raise AttributeError("MediaSourceCapability is immutable")
 
-    def __init__(self, token: object, *, path: Path, source_locators: tuple[str, ...],
-                 snapshot_identity: tuple[int, int], directory: Path,
-                 directory_identity: tuple[int, int], source_occurrence: str,
-                 attempt_id: str, acquisition_id: str, expected_sha256: str,
-                 verified_sha256: str, byte_count: int):
-        if token is not _MINT_TOKEN:
-            raise TypeError("MediaSourceCapability can only be minted by acquisition")
-        object.__setattr__(self, "_path", path)
-        object.__setattr__(self, "_source_locators", source_locators)
-        object.__setattr__(self, "_snapshot_identity", snapshot_identity)
-        object.__setattr__(self, "_directory", directory)
-        object.__setattr__(self, "_directory_identity", directory_identity)
-        object.__setattr__(self, "_live", True)
-        object.__setattr__(self, "_source_occurrence", source_occurrence)
-        object.__setattr__(self, "_attempt_id", attempt_id)
-        object.__setattr__(self, "_acquisition_id", acquisition_id)
-        object.__setattr__(self, "_expected_sha256", expected_sha256)
-        object.__setattr__(self, "_verified_sha256", verified_sha256)
-        object.__setattr__(self, "_byte_count", byte_count)
+    def __init__(self, *args, **kwargs):
+        raise TypeError("MediaSourceCapability instances are minted only by acquisition")
 
     @property
     def source_occurrence(self) -> str:
@@ -182,7 +182,7 @@ class MediaSourceCapability:
         return self._byte_count
 
     def _require_live(self) -> None:
-        if not self._live:
+        if getattr(self, "_live", False) is not True:
             raise MediaSourceError("CAPABILITY_EXPIRED")
 
     def _tool_input_path(self) -> Path:
@@ -221,12 +221,11 @@ class MediaSourceCapability:
             raise MediaSourceError("SNAPSHOT_CORRUPTED")
         return digest, count
 
-    def _expire(self) -> None:
+    def _expire(self) -> tuple[str, ...]:
         if not self._live:
-            return
+            return ()
         object.__setattr__(self, "_live", False)
-        _safe_remove(self._path, self._snapshot_identity, directory=False)
-        _safe_remove(self._directory, self._directory_identity, directory=True)
+        return _cleanup_paths(self._path, self._snapshot_identity, self._directory, self._directory_identity)
 
 
 class MediaSourceLease:
@@ -234,27 +233,35 @@ class MediaSourceLease:
 
     __slots__ = ("_capability", "_entered", "_closed")
 
-    def __init__(self, token: object, capability: MediaSourceCapability):
-        if token is not _MINT_TOKEN:
-            raise TypeError("MediaSourceLease can only be minted by acquisition")
-        self._capability = capability
-        self._entered = False
-        self._closed = False
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError("MediaSourceLease is immutable")
+
+    def __init__(self, *args, **kwargs):
+        raise TypeError("MediaSourceLease instances are minted only by acquisition")
 
     def __enter__(self) -> MediaSourceCapability:
         if self._entered or self._closed:
             raise MediaSourceError("LEASE_NOT_REUSABLE")
-        self._entered = True
+        object.__setattr__(self, "_entered", True)
         return self._capability
 
     def __exit__(self, exc_type, exc, tb) -> None:
-        self.close()
+        try:
+            self.close()
+        except MediaSourceError as cleanup_exc:
+            if exc is None:
+                raise
+            if hasattr(exc, "add_note"):
+                exc.add_note(str(cleanup_exc))
+            return None
 
     def close(self) -> None:
         if self._closed:
             return
-        self._closed = True
-        self._capability._expire()
+        object.__setattr__(self, "_closed", True)
+        cleanup_errors = self._capability._expire()
+        if cleanup_errors:
+            raise MediaSourceError("CLEANUP_FAILED: " + ",".join(cleanup_errors))
 
 
 def acquire_media_source(*, source_occurrence: str, external_locator: str | os.PathLike[str],
@@ -282,6 +289,7 @@ def acquire_media_source(*, source_occurrence: str, external_locator: str | os.P
     directory_identity = None
     snapshot_identity = None
     published = False
+    failure: BaseException | None = None
     try:
         try:
             source_fd = _open_source(source)
@@ -342,35 +350,49 @@ def acquire_media_source(*, source_occurrence: str, external_locator: str | os.P
             raise MediaSourceError("SNAPSHOT_REHASH_MISMATCH")
 
         acquisition_id = uuid.uuid4().hex
-        capability = MediaSourceCapability(
-            _MINT_TOKEN,
-            path=snapshot,
-            source_locators=source_locators,
-            snapshot_identity=snapshot_identity,
-            directory=directory,
-            directory_identity=directory_identity,
-            source_occurrence=source_occurrence,
-            attempt_id=str(attempt_id),
-            acquisition_id=acquisition_id,
-            expected_sha256=expected_sha256,
-            verified_sha256=private_sha,
-            byte_count=private_count,
-        )
+        capability = object.__new__(MediaSourceCapability)
+        for name, value in (
+            ("_path", snapshot), ("_source_locators", source_locators),
+            ("_source_identity", (opened.st_dev, opened.st_ino)),
+            ("_snapshot_identity", snapshot_identity), ("_directory", directory),
+            ("_directory_identity", directory_identity), ("_live", True),
+            ("_source_occurrence", source_occurrence), ("_attempt_id", str(attempt_id)),
+            ("_acquisition_id", acquisition_id), ("_expected_sha256", expected_sha256),
+            ("_verified_sha256", private_sha), ("_byte_count", private_count),
+        ):
+            object.__setattr__(capability, name, value)
+        lease = object.__new__(MediaSourceLease)
+        object.__setattr__(lease, "_capability", capability)
+        object.__setattr__(lease, "_entered", False)
+        object.__setattr__(lease, "_closed", False)
         published = True
-        return MediaSourceLease(_MINT_TOKEN, capability)
-    except MediaSourceError:
+        return lease
+    except MediaSourceError as exc:
+        failure = exc
         raise
     except OSError as exc:
-        raise MediaSourceError("SOURCE_ACQUISITION_FAILED") from exc
+        failure = MediaSourceError("SOURCE_ACQUISITION_FAILED")
+        raise failure from exc
     finally:
         if source_fd >= 0:
             os.close(source_fd)
         if snapshot_fd >= 0:
             os.close(snapshot_fd)
         if not published and snapshot is not None:
-            _safe_remove(snapshot, snapshot_identity, directory=False)
-        if not published and directory is not None:
-            _safe_remove(directory, directory_identity, directory=True)
+            cleanup_errors = _cleanup_paths(snapshot, snapshot_identity, directory, directory_identity)
+            if cleanup_errors:
+                cleanup_message = "snapshot acquisition cleanup: " + ",".join(cleanup_errors)
+                if failure is not None and hasattr(failure, "add_note"):
+                    failure.add_note(cleanup_message)
+                elif failure is None:
+                    raise MediaSourceError("CLEANUP_FAILED: " + ",".join(cleanup_errors))
+        elif not published and directory is not None:
+            cleanup_errors = _cleanup_paths(None, None, directory, directory_identity)
+            if cleanup_errors:
+                if failure is not None and hasattr(failure, "add_note"):
+                    failure.add_note("snapshot acquisition cleanup: " + ",".join(cleanup_errors))
+                elif failure is None:
+                    raise MediaSourceError("CLEANUP_FAILED: " + ",".join(cleanup_errors))
 
 
 def capability_from_record(_record: object) -> None:
