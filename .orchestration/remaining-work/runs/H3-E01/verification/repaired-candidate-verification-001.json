@@ -108,7 +108,7 @@
     "initial_evidence_commit": "88239b76478d5861d04714b02893c10064d59776",
     "method": "git push -u origin <branch>; no force option",
     "remote_equality_at_initial_push": true,
-    "final_receipt_commit": "pending"
+    "final_receipt_contents_pushed": true
   },
   "NEXT_ACTION": "Run a separate authorized H3-E01 repair task for H3-E01-REPAIRED-CANDIDATE-001, then repeat exact-candidate verification. Do not launch or implement H3-E02 or H3-E03.",
   "WORKSPACE_VERIFIER": {
