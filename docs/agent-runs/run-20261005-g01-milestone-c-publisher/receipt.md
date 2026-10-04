@@ -25,5 +25,5 @@ PROBLEMS=Workspace verifier reports two pre-existing environment/repository find
 REAL_ROOT_HANDOFFS_CREATED=false
 REAL_CHECKPOINTS_CREATED=false
 CHANGED_PATHS=Implementation candidate: scripts/create-g01-root-candidate-handoff.py; scripts/g01_root_candidate_handoff.py; tests/scripts/test_create_g01_root_candidate_handoff.py; tests/scripts/test_g01_root_candidate_handoff.py. Evidence: this receipt.
-PUSH_STATUS=SUCCESS; non-force push to implementation/g01-root-candidate-handoff-v1-milestone-c-20261005; post-push fetch confirmed exact remote tip equals local HEAD (receipt commit a92b7f1c7bd52a92e3f305ed3ff0046daee3d13a; final receipt update is being pushed separately)
+PUSH_STATUS=SUCCESS; non-force push to implementation/g01-root-candidate-handoff-v1-milestone-c-20261005; post-push fetch confirmed exact remote tip equals local HEAD, including the final receipt update
 NEXT_ACTION=Milestone D only after independent receipt verification
