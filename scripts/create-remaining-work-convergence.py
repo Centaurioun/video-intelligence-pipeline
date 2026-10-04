@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Create a G01 matrix from one immutable, committed evidence manifest."""
+
+from __future__ import annotations
+
+import argparse
+import errno
+import hashlib
+import json
+import os
+import sys
+import tempfile
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.remaining_work_convergence import (
+    ConvergenceMatrixError,
+    ROOT_TASK_IDS,
+    _verified_bytes,
+)
+from scripts.remaining_work_convergence_canonical import canonical_json_bytes, compute_matrix_digest
+from scripts.remaining_work_convergence_evidence import _run_git, require_commit
+from scripts.remaining_work_convergence_pairs import verify_complete_matrix
+
+
+def _fail(code: str, message: str) -> None:
+    raise ConvergenceMatrixError(code, message)
+
+
+def _load_committed_record(repo_root: Path, reference: object, label: str) -> Mapping[str, object]:
+    if not isinstance(reference, Mapping):
+        _fail("WRITER_INPUT_INVALID", f"{label} must be a typed immutable Git evidence reference")
+    try:
+        raw = _verified_bytes(repo_root, reference)
+        value = json.loads(
+            raw.decode("utf-8"),
+            parse_constant=lambda item: _fail("WRITER_EVIDENCE_INVALID", f"non-finite JSON value: {item}"),
+            object_pairs_hook=_unique_object,
+        )
+    except ConvergenceMatrixError:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError, OSError, ValueError) as exc:
+        _fail("WRITER_EVIDENCE_INVALID", f"{label} is not valid committed UTF-8 JSON: {exc}")
+    if not isinstance(value, Mapping):
+        _fail("WRITER_EVIDENCE_INVALID", f"{label} must contain a JSON object")
+    return value
+
+
+def _load_records(repo_root: Path, references: object, label: str) -> list[Mapping[str, object]]:
+    if not isinstance(references, Sequence) or isinstance(references, (str, bytes, bytearray)):
+        _fail("WRITER_INPUT_INVALID", f"{label} must be a sequence of committed evidence references")
+    return [_load_committed_record(repo_root, reference, f"{label}[{index}]") for index, reference in enumerate(references)]
+
+
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def build_matrix_document(
+    candidate_records: Sequence[Mapping[str, object]],
+    pair_records: Sequence[Mapping[str, object]],
+    adjudications: Sequence[Mapping[str, object]],
+    constraints: Sequence[Mapping[str, object]],
+    frozen_core_ref: Mapping[str, object],
+    repo_root: Path,
+) -> dict[str, object]:
+    """Build and fully verify a canonical matrix from committed JSON record refs.
+
+    Every sequence item is an immutable evidence reference to a committed JSON
+    object. Pair, adjudication, and constraint rows are materialized by reading
+    those exact Git blobs; callers cannot substitute mutable branch or path data.
+    """
+
+    root = Path(repo_root)
+    candidates = _load_records(root, candidate_records, "candidate_records")
+    if len(candidates) != len(ROOT_TASK_IDS) or [row.get("task_id") for row in candidates] != list(ROOT_TASK_IDS):
+        _fail("CANDIDATE_ROOT_SET_MISMATCH", "candidate evidence must provide the exact six roots once and in frozen order")
+    pairs = _load_records(root, pair_records, "pair_records")
+    expected_pair_count = len(ROOT_TASK_IDS) * (len(ROOT_TASK_IDS) - 1) // 2
+    if len(pairs) != expected_pair_count:
+        _fail("PAIR_VECTOR_MISMATCH", "pair evidence must contain the exact 15-root-pair vector")
+    adjudication_rows = _load_records(root, adjudications, "adjudications")
+    constraint_rows = _load_records(root, constraints, "constraints")
+    if not isinstance(frozen_core_ref, Mapping):
+        _fail("WRITER_INPUT_INVALID", "frozen_core_ref must be immutable committed evidence")
+
+    document: dict[str, object] = {
+        "schema_version": "convergence-matrix.v1",
+        "artifact_kind": "G01_CONVERGENCE_MATRIX",
+        "frozen_core": {"ref": dict(frozen_core_ref), "sha256": frozen_core_ref.get("sha256")},
+        "root_task_ids": list(ROOT_TASK_IDS),
+        "candidates": [dict(row) for row in candidates],
+        "pairwise": [dict(row) for row in pairs],
+        "adjudications": [dict(row) for row in adjudication_rows],
+        "integration_order": {"constraints": [dict(row) for row in constraint_rows]},
+        "matrix_digest": "",
+    }
+    try:
+        document["matrix_digest"] = compute_matrix_digest(document)
+        raw = canonical_json_bytes(document)
+    except (TypeError, ValueError) as exc:
+        _fail("MATRIX_DIGEST_MISMATCH", f"matrix cannot be canonically serialized: {exc}")
+    verify_complete_matrix(document, raw, root)
+    return document
+
+
+def write_matrix(
+    *,
+    candidate_records: Sequence[Mapping[str, object]],
+    pair_records: Sequence[Mapping[str, object]],
+    adjudications: Sequence[Mapping[str, object]],
+    constraints: Sequence[Mapping[str, object]],
+    frozen_core_ref: Mapping[str, object],
+    repo_root: Path,
+    output_path: Path,
+) -> dict[str, object]:
+    """Verify all inputs, then atomically create output without replacing it."""
+
+    document = build_matrix_document(
+        candidate_records,
+        pair_records,
+        adjudications,
+        constraints,
+        frozen_core_ref,
+        repo_root,
+    )
+    raw = canonical_json_bytes(document)
+    # Reverify the exact bytes immediately before any output-directory mutation.
+    verify_complete_matrix(document, raw, Path(repo_root))
+
+    destination = Path(output_path)
+    if destination.exists():
+        try:
+            existing = destination.read_bytes()
+        except OSError as exc:
+            _fail("OUTPUT_READ_FAILED", str(exc))
+        if existing == raw:
+            return document
+        _fail("OUTPUT_EXISTS", "output already exists with different canonical bytes; choose a new attempt path")
+
+    parent = destination.parent
+    try:
+        parent.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        _fail("OUTPUT_CREATE_FAILED", str(exc))
+
+    temporary_path: Path | None = None
+    try:
+        fd, temporary_name = tempfile.mkstemp(prefix=f".{destination.name}.", suffix=".tmp", dir=parent)
+        temporary_path = Path(temporary_name)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            # Hard-link creation is atomic and fails if destination already exists.
+            os.link(temporary_path, destination)
+        except FileExistsError:
+            existing = destination.read_bytes()
+            if existing == raw:
+                return document
+            _fail("OUTPUT_EXISTS", "output already exists with different canonical bytes; choose a new attempt path")
+        try:
+            directory_fd = os.open(parent, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except OSError:
+            # The exclusive final link already exists; directory fsync support is
+            # platform-dependent and does not change its verified contents.
+            pass
+        return document
+    except ConvergenceMatrixError:
+        raise
+    except OSError as exc:
+        code = "OUTPUT_EXISTS" if exc.errno == errno.EEXIST else "OUTPUT_CREATE_FAILED"
+        _fail(code, str(exc))
+    finally:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def _read_manifest(repo_root: Path, revision: str, path: str) -> Mapping[str, object]:
+    commit = require_commit(repo_root, revision, "input_commit")
+    if not isinstance(path, str) or not path or path.startswith("/") or ".." in path.split("/"):
+        _fail("WRITER_INPUT_INVALID", "input_path must be repository-relative")
+    try:
+        blob = _run_git(repo_root, "rev-parse", "--verify", f"{commit}:{path}").decode("ascii").strip()
+        if _run_git(repo_root, "cat-file", "-t", blob).decode("ascii").strip() != "blob":
+            _fail("WRITER_INPUT_INVALID", "input_path must resolve to a committed blob")
+        raw = _run_git(repo_root, "cat-file", "blob", blob)
+        value = json.loads(raw.decode("utf-8"), parse_constant=lambda item: _fail("WRITER_INPUT_INVALID", f"non-finite JSON value: {item}"), object_pairs_hook=_unique_object)
+    except ConvergenceMatrixError:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError, OSError, ValueError) as exc:
+        _fail("WRITER_INPUT_INVALID", f"committed evidence manifest is invalid: {exc}")
+    if not isinstance(value, Mapping):
+        _fail("WRITER_INPUT_INVALID", "committed evidence manifest must be a JSON object")
+    return value
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo-root", required=True, type=Path)
+    parser.add_argument("--input-commit", required=True)
+    parser.add_argument("--input-path", required=True)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args(argv)
+    try:
+        manifest = _read_manifest(args.repo_root, args.input_commit, args.input_path)
+        write_matrix(
+            candidate_records=manifest["candidate_records"],
+            pair_records=manifest["pair_records"],
+            adjudications=manifest["adjudications"],
+            constraints=manifest["constraints"],
+            frozen_core_ref=manifest["frozen_core_ref"],
+            repo_root=args.repo_root,
+            output_path=args.output,
+        )
+        return 0
+    except ConvergenceMatrixError as exc:
+        print(
+            json.dumps(
+                {"error_code": exc.code, "message": exc.message, "status": "BLOCKED"},
+                separators=(",", ":"),
+            ),
+            file=sys.stderr,
+        )
+        return 2
+    except (KeyError, TypeError, ValueError, OSError) as exc:
+        print(
+            json.dumps(
+                {"error_code": "WRITER_INPUT_INVALID", "message": str(exc), "status": "BLOCKED"},
+                separators=(",", ":"),
+            ),
+            file=sys.stderr,
+        )
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
