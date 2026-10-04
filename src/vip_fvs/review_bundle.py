@@ -19,7 +19,9 @@ import re
 
 
 RECORD_TYPE = "vip_fvs.review_bundle"
-SCHEMA_VERSION = "vip_fvs.review_bundle.v1"
+SCHEMA_VERSION_V1 = "vip_fvs.review_bundle.v1"
+SCHEMA_VERSION_V2 = "vip_fvs.review_bundle.v2"
+SCHEMA_VERSION = SCHEMA_VERSION_V2
 _RECORD_FIELDS = {"record_id", "record_type", "record_schema_version", "record_digest", "payload"}
 _DIGEST = lambda value: hashlib.sha256(value).hexdigest()
 _HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
@@ -101,7 +103,7 @@ def _require_keys(value: Mapping[str, Any], required: set[str], name: str) -> No
         raise ValueError(f"{name} keys mismatch (missing={missing}, extra={extra})")
 
 
-def _validate_payload(payload: Mapping[str, Any]) -> None:
+def _validate_payload(payload: Mapping[str, Any], *, schema_version: str = SCHEMA_VERSION_V1) -> None:
     keys = {"bundle_id", "run_id", "created_at", "review_status", "source", "authorization",
             "query", "generation", "candidate", "refinement", "presentation", "dependency_digest", "decision"}
     _require_keys(payload, keys, "payload")
@@ -135,6 +137,8 @@ def _validate_payload(payload: Mapping[str, Any]) -> None:
     _integer(source["source_byte_count"], "source.source_byte_count")
     _integer(source["selected_stream_index"], "source.selected_stream_index")
     _timebase(source["timebase"], "source.timebase")
+    if schema_version == SCHEMA_VERSION_V2 and source["timebase"]["num"] != 1:
+        raise ValueError("source.timebase.num must be 1 for ReviewBundle v2")
     _id(source["probe_artifact_ref"], "source.probe_artifact_ref")
     _digest(source["probe_digest"], "source.probe_digest")
 
@@ -169,6 +173,8 @@ def _validate_payload(payload: Mapping[str, Any]) -> None:
     _integer(refinement["selected_stream_index"], "refinement.selected_stream_index")
     _interval(refinement["source_pts_interval"], "refinement.source_pts_interval", pts=True)
     _timebase(refinement["timebase"], "refinement.timebase")
+    if schema_version == SCHEMA_VERSION_V2 and refinement["timebase"]["num"] != 1:
+        raise ValueError("refinement.timebase.num must be 1 for ReviewBundle v2")
     _id(refinement["attempt_id"], "refinement.attempt_id")
     _id(refinement["evidence_artifact_ref"], "refinement.evidence_artifact_ref")
     _digest(refinement["evidence_digest"], "refinement.evidence_digest")
@@ -236,18 +242,19 @@ def _validate_record_envelope(record: Mapping[str, Any]) -> None:
     if not isinstance(record, Mapping) or set(record) != _RECORD_FIELDS:
         raise ValueError("record envelope has exactly five fields")
     _id(record["record_id"], "record_id")
-    if record["record_type"] != RECORD_TYPE or record["record_schema_version"] != SCHEMA_VERSION:
+    if record["record_type"] != RECORD_TYPE or record["record_schema_version"] not in (SCHEMA_VERSION_V1, SCHEMA_VERSION_V2):
         raise ValueError("unexpected ReviewBundle record type or schema version")
     _digest(record["record_digest"], "record_digest")
     if not isinstance(record["payload"], Mapping):
         raise ValueError("payload must be an object")
-    _validate_payload(record["payload"])
+    _validate_payload(record["payload"], schema_version=record["record_schema_version"])
 
 
 @dataclass(frozen=True)
 class ReviewBundle:
     _payload: dict[str, Any]
     record_digest: str
+    _record_schema_version: str = SCHEMA_VERSION_V2
 
     @classmethod
     def create(cls, payload: Mapping[str, Any], *, run_id: str, bundle_id: str, created_at: str) -> "ReviewBundle":
@@ -255,7 +262,7 @@ class ReviewBundle:
             raise TypeError("payload must be an object")
         value = copy.deepcopy(dict(payload))
         value.update({"run_id": run_id, "bundle_id": bundle_id, "created_at": created_at})
-        _validate_payload(value)
+        _validate_payload(value, schema_version=SCHEMA_VERSION_V2)
         dependency = dependency_digest(value)
         if value["dependency_digest"] not in {dependency, "0" * 64}:
             raise ValueError("dependency_digest does not match payload dependencies")
@@ -263,7 +270,7 @@ class ReviewBundle:
         record = {"record_id": bundle_id, "record_type": RECORD_TYPE,
                   "record_schema_version": SCHEMA_VERSION, "payload": value}
         digest = record_digest({**record, "record_digest": ""})
-        return cls(value, digest)
+        return cls(value, digest, SCHEMA_VERSION_V2)
 
     @classmethod
     def from_record(cls, record: Mapping[str, Any]) -> "ReviewBundle":
@@ -276,7 +283,7 @@ class ReviewBundle:
         dependency = dependency_digest(record["payload"])
         if record["payload"]["dependency_digest"] != dependency:
             raise ValueError("dependency digest mismatch")
-        return cls(copy.deepcopy(dict(record["payload"])), expected)
+        return cls(copy.deepcopy(dict(record["payload"])), expected, record["record_schema_version"])
 
     @property
     def dependency_digest(self) -> str:
@@ -288,13 +295,15 @@ class ReviewBundle:
 
     def to_record(self) -> dict[str, Any]:
         return {"record_id": self._payload["bundle_id"], "record_type": RECORD_TYPE,
-                "record_schema_version": SCHEMA_VERSION, "record_digest": self.record_digest,
+                "record_schema_version": self._record_schema_version, "record_digest": self.record_digest,
                 "payload": self.payload}
 
 
 def save_review_bundle(bundle: ReviewBundle, path: str | os.PathLike[str]) -> Path:
     if not isinstance(bundle, ReviewBundle):
         raise TypeError("bundle must be a ReviewBundle")
+    if bundle._record_schema_version != SCHEMA_VERSION_V2:
+        raise ValueError("historical ReviewBundle v1 objects cannot be republished")
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     data = _canonical(bundle.to_record()) + b"\n"

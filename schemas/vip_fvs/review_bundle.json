@@ -1,17 +1,36 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://video-intelligence-pipeline.invalid/schema/vip_fvs/review_bundle.v1.json",
+  "$id": "https://video-intelligence-pipeline.invalid/schema/vip_fvs/review_bundle.json",
   "title": "VIP FVS ReviewBundle",
+  "description": "Version-specific structural constraints are expressed below. Runtime validation also requires source and refinement timebases to be exactly equal; JSON Schema 2020-12 has no standard keyword for comparing sibling instance values.",
   "type": "object",
   "additionalProperties": false,
   "required": ["record_id", "record_type", "record_schema_version", "record_digest", "payload"],
   "properties": {
     "record_id": {"$ref": "#/$defs/id"},
     "record_type": {"const": "vip_fvs.review_bundle"},
-    "record_schema_version": {"const": "vip_fvs.review_bundle.v1"},
+    "record_schema_version": {"enum": ["vip_fvs.review_bundle.v1", "vip_fvs.review_bundle.v2"]},
     "record_digest": {"$ref": "#/$defs/digest"},
     "payload": {"$ref": "#/$defs/payload"}
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"record_schema_version": {"const": "vip_fvs.review_bundle.v2"}},
+        "required": ["record_schema_version"]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "source": {"properties": {"timebase": {"properties": {"num": {"const": 1}}}}},
+              "refinement": {"properties": {"timebase": {"properties": {"num": {"const": 1}}}}}
+            }
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "id": {"type": "string", "minLength": 1, "maxLength": 256},
     "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},

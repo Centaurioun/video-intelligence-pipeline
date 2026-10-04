@@ -6,8 +6,11 @@ import json
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator
 
-from vip_fvs.review_bundle import ReviewBundle
+from vip_fvs.review_bundle import (ReviewBundle, _dependency_projection,
+                                   _sha, _timebase, dependency_digest,
+                                   record_digest)
 
 
 ZERO = "0" * 64
@@ -73,6 +76,104 @@ def test_dependency_digest_excludes_locator_display_creation_and_host_metadata()
     changed = payload(); changed["presentation"]["start_seconds"] = 8.0; changed["created_at"] = "different"; changed["source"]["probe_artifact_ref"] = "other"
     replacement = ReviewBundle.create(changed, run_id="run-2", bundle_id="bundle-2", created_at="different")
     assert replacement.dependency_digest == original.dependency_digest
+
+
+@pytest.mark.parametrize("field", ["source", "refinement"])
+def test_v2_create_rejects_noncanonical_timebase_numerator(field):
+    value = payload()
+    value["source"]["timebase"] = {"num": 2, "den": 50}
+    value["refinement"]["timebase"] = {"num": 2, "den": 50}
+    assert value[field]["timebase"] == {"num": 2, "den": 50}
+    with pytest.raises(ValueError, match="timebase.*num|canonical"):
+        ReviewBundle.create(value, run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+
+
+def test_v2_create_rejects_mismatched_source_and_refinement_timebases():
+    value = payload()
+    value["source"]["timebase"] = {"num": 1, "den": 25}
+    value["refinement"]["timebase"] = {"num": 1, "den": 50}
+    with pytest.raises(ValueError, match="timebase|identity"):
+        ReviewBundle.create(value, run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+
+
+@pytest.mark.parametrize("denominator", [0, True, 1.5])
+def test_v2_create_rejects_invalid_timebase_denominator(denominator):
+    value = payload()
+    value["source"]["timebase"] = {"num": 1, "den": denominator}
+    value["refinement"]["timebase"] = {"num": 1, "den": denominator}
+    with pytest.raises(ValueError, match="timebase.den"):
+        ReviewBundle.create(value, run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+
+
+def test_generic_timebase_shape_helper_keeps_accepting_exact_positive_rationals():
+    assert _timebase({"num": 2, "den": 50}, "timebase") is None
+
+
+@pytest.mark.parametrize("field", ["source", "refinement"])
+def test_dependency_digest_changes_when_timebase_denominator_changes(field):
+    original = payload()
+    changed = payload()
+    original[field]["timebase"] = {"num": 1, "den": 25}
+    changed[field]["timebase"] = {"num": 1, "den": 50}
+    other = "refinement" if field == "source" else "source"
+    original[other]["timebase"] = original[field]["timebase"].copy()
+    changed[other]["timebase"] = changed[field]["timebase"].copy()
+    assert _sha(_dependency_projection(original)) != _sha(_dependency_projection(changed))
+
+
+@pytest.mark.parametrize("field", ["source", "refinement"])
+def test_dependency_projection_commits_each_timebase_independently(field):
+    original = payload()
+    original["source"]["timebase"] = {"num": 1, "den": 25}
+    original["refinement"]["timebase"] = {"num": 1, "den": 25}
+    changed = copy.deepcopy(original)
+    changed[field]["timebase"] = {"num": 1, "den": 50}
+    assert _sha(_dependency_projection(original)) != _sha(_dependency_projection(changed))
+
+
+def test_dependency_digest_does_not_normalize_equivalent_looking_rationals():
+    canonical = payload()
+    unreduced = payload()
+    canonical["source"]["timebase"] = {"num": 1, "den": 25}
+    canonical["refinement"]["timebase"] = {"num": 1, "den": 25}
+    unreduced["source"]["timebase"] = {"num": 2, "den": 50}
+    unreduced["refinement"]["timebase"] = {"num": 2, "den": 50}
+    assert _sha(_dependency_projection(canonical)) != _sha(_dependency_projection(unreduced))
+
+
+def test_review_bundle_schema_dispatch_keeps_v1_readable_and_v2_contextual():
+    schema_path = Path(__file__).resolve().parents[3] / "schemas/vip_fvs/review_bundle.json"
+    schema = json.loads(schema_path.read_text())
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    v1 = _legacy_v1_record()
+    v1["payload"]["source"]["timebase"] = {"num": 2, "den": 50}
+    v1["payload"]["refinement"]["timebase"] = {"num": 2, "den": 50}
+    v1["payload"]["dependency_digest"] = dependency_digest(v1["payload"])
+    v1["record_digest"] = record_digest(v1)
+    assert validator.is_valid(v1)
+    assert ReviewBundle.from_record(v1).to_record() == v1
+
+    v2 = ReviewBundle.create(payload(), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z").to_record()
+    assert v2["record_schema_version"] == "vip_fvs.review_bundle.v2"
+    assert validator.is_valid(v2)
+    noncanonical = copy.deepcopy(v2)
+    noncanonical["payload"]["source"]["timebase"] = {"num": 2, "den": 50}
+    assert not validator.is_valid(noncanonical)
+
+
+def _legacy_v1_record():
+    value = payload()
+    value["dependency_digest"] = dependency_digest(value)
+    record = {
+        "record_id": "bundle-1",
+        "record_type": "vip_fvs.review_bundle",
+        "record_schema_version": "vip_fvs.review_bundle.v1",
+        "record_digest": "",
+        "payload": value,
+    }
+    record["record_digest"] = record_digest(record)
+    return record
 
 
 def test_dependency_change_never_reuses_sealed_bundle(tmp_path: Path):
