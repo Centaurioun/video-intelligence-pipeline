@@ -20,7 +20,7 @@ The historical exact candidate is `google/siglip-base-patch16-224@7fd15f0689c79d
 |---|---|---|---|
 | `google/siglip-base-patch16-224` | `HISTORICAL_PILOT_ONLY` | `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed` observed historically | Not selected or authorized as exact B05 model |
 | Unnamed SigLIP-compatible artifact | `INSUFFICIENT_EVIDENCE` | `EXACT_REVISION_NOT_OBSERVED` | Family constraint only |
-| `vip-fvs-fake-embedder`, `vip-fvs-test-embedder`, `local-test-model`, `model-1`, `model-v4`, `local` | `TEST_FIXTURE_ONLY` | Not applicable | Synthetic/test labels |
+| `vip-fvs-fake-embedder`, `vip-fvs-test-embedder`, `local-test-model`, `model-1`, `model-v4`, `local`, `synthetic-test` | `TEST_FIXTURE_ONLY` | Not applicable | Synthetic/test labels |
 | `other/model` | `INCOMPATIBLE` | Not applicable | Negative mismatch fixture; not a candidate |
 
 No exact model is `CURRENTLY_MANDATED` or `CURRENTLY_PERMITTED` by current B05 authority. The full machine-readable inventory, including identities, hashes, statuses, and bounded-root observations, is in [candidate-matrix.json](candidate-matrix.json).

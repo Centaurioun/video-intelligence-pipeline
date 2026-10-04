@@ -137,9 +137,29 @@
       "exact_identity": "Synthetic helper/test identity; no production artifact."
     },
     {
-      "candidate_id": "local-test-model / model-1 / model-v4 / local",
+      "candidate_id": "local-test-model",
       "classification": "TEST_FIXTURE_ONLY",
-      "exact_identity": "Test labels only; no production artifact."
+      "exact_identity": "Synthetic local semantic test label; no production artifact."
+    },
+    {
+      "candidate_id": "model-1",
+      "classification": "TEST_FIXTURE_ONLY",
+      "exact_identity": "Review-bundle test label; no production artifact."
+    },
+    {
+      "candidate_id": "model-v4",
+      "classification": "TEST_FIXTURE_ONLY",
+      "exact_identity": "Adversarial authorization test label; no production artifact."
+    },
+    {
+      "candidate_id": "local",
+      "classification": "TEST_FIXTURE_ONLY",
+      "exact_identity": "Gate-0 ranking-test label; no production artifact."
+    },
+    {
+      "candidate_id": "synthetic-test",
+      "classification": "TEST_FIXTURE_ONLY",
+      "exact_identity": "Synthetic multi-source integration-test label; no production artifact."
     },
     {
       "candidate_id": "other/model",
@@ -151,7 +171,7 @@
     "CURRENTLY_MANDATED": 0,
     "CURRENTLY_PERMITTED": 0,
     "HISTORICAL_PILOT_ONLY": 1,
-    "TEST_FIXTURE_ONLY": 3,
+    "TEST_FIXTURE_ONLY": 7,
     "INCOMPATIBLE": 1,
     "INSUFFICIENT_EVIDENCE": 1
   },
