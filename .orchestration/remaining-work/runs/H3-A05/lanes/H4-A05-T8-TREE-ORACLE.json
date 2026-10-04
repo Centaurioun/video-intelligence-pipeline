@@ -1,0 +1,39 @@
+{
+  "task": "H4-A05-T8-TREE-ORACLE",
+  "run": "H3-A05",
+  "base_sha": "56e6b975840a067c9ee66e15086d24d1a660d78e",
+  "base_tree": "ec8b12370f72d1dce351860e612614304987fb50",
+  "mode": "read-only test design",
+  "contract_delta": "None. Frozen Task-8 contract restated as test oracles only.",
+  "available_api_map": {
+    "projection_source": "src/gate0/feasibility/macos_stage_b_evidence_projection.py:project_signed_image(source, measured_primitive) -> SignedImageProjection",
+    "projection_fields": "src/gate0/feasibility/macos_stage_b_evidence_constants.py:SignedImageProjection exposes seven bytes members plus canonical_identity_json_bytes; N4ASealHandoff has measured_primitive, capability, projection, source_application.",
+    "git_helpers": "src/gate0/feasibility/macos_stage_b_evidence_git.py provides commit_parent, commit_tree, blob_id_at, read_blob_at, additive_mdrt_paths, and private bounded _run_git.",
+    "precedent": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py:create_s7_anchor uses hash-object -w, mktree, commit-tree then verify_s7_anchor; verifier checks parent and closed tree membership. Task-8 seal module is absent at this base."
+  },
+  "test_oracles": [
+    {
+      "name": "test_b_parent_is_exact_s7",
+      "assertions": ["B is one-parent commit", "git commit_parent(B) == exact S7 commit supplied to seal", "reported SealResult parent equals that exact S7"]
+    },
+    {
+      "name": "test_b_adds_exact_eight_fixed_projection_paths",
+      "paths": ["executable-code-region.bin", "Info.plist", "CodeResources", "superblob-index.bin", "CodeDirectory", "Entitlements.blob", "DER-Entitlements.blob", "identity.json"],
+      "assertions": ["recursive tree path delta S7->B equals this set", "all eight entries are regular blobs", "no other addition, deletion, type change, or modification"]
+    },
+    {
+      "name": "test_inherited_s7_entries_are_unchanged",
+      "assertions": ["enumerate recursive S7 and B trees with mode/type/object-id tuples", "for every S7 path, B contains identical mode, object type, and blob/tree identity", "S7 paths remain present"]
+    },
+    {
+      "name": "test_b_contains_no_commit_tree_or_post_b_self_reference",
+      "assertions": ["scan all B tree blob bytes and identity document values for B commit SHA and B tree SHA; neither occurs", "identity has no post-B identity fields per frozen contract"]
+    },
+    {
+      "name": "test_refused_seal_leaves_no_partial_b",
+      "assertions": ["for pre-commit validation refusals, no SealResult/B identifier is returned and no ref or S7 tree changes", "exercise invalid handoff/projection and injected Git-stage failure", "if implementation writes unreachable Git objects before refusal, distinguish object-database residue from published/returned B; require no partial B publication"]
+    }
+  ],
+  "test_entrypoints": ["PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py", "git diff --check"],
+  "limitations": ["At exact base, macos_stage_b_evidence_seal.py and tests/gate0/unit/test_evidence_seal.py are absent; cannot map the forthcoming A04 seal API.", "Successor spec and implementation plan named in H3-A05 read scope are absent in this checkout; test details rely on frozen core packet and existing S7 Git verifier precedent.", "No implementation or behavior validation performed."]
+}
