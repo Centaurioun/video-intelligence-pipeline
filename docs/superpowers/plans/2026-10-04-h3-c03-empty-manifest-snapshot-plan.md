@@ -1,6 +1,6 @@
 # H3-C03 Empty Multi-Source Snapshot Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use the repository-approved execution workflow after the successor C03 contract is authorized. This plan is design output only; it does not authorize implementation.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` after the successor C03 contract is authorized. This plan is design output only; it does not authorize implementation.
 
 **Goal:** Add a provenance-bound EMPTY snapshot variant so C03 can deterministically reconcile a complete zero-entry current source snapshot, including remove-all and restart replay.
 
@@ -36,7 +36,7 @@
 
 Do not start this plan until an owner-authorized successor C03 contract exists and the exact current C03 core, C02 candidate, and B02 removal contract have been reconciled. The supplied task identity names C03 v1.0.2 (`b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c`), while the audited checked-in core at the requested base is v1.0.0. The accepted empty-snapshot design must be incorporated into the authorized contract and dependency fingerprints first.
 
-The implementation also requires an accepted upstream producer for immutable completed-enumeration provenance for both variants. If that producer cannot supply the scope, snapshot revision, completion, exact entry-set digest, artifact digest, and applicable policy reference, stop before constructing either scoped snapshot; C03 must not fabricate the evidence. Legacy unscoped populated manifests remain usable by existing C02 callers but cannot be reconciled with EMPTY until an authorized producer supplies a valid scope binding.
+The implementation also requires an accepted upstream producer/verifier contract for both variants, plus passing upstream verifier tests. Its closed `CompletedEnumerationAttempt` record contains `attempt_id`, `source_scope_id`, `entry_set_digest`, `producer_id`, `configuration_digest`, and terminal `state`; its `ScopePolicyDecision` contains `decision_id`, `source_scope_id`, `purpose=ENUMERATE_SOURCE_SCOPE`, `decision`, `effective_at_use`, `expires_at`, `revocation_ref`, and the registered issuer reference. The receipt binds the scope, snapshot revision, `enumeration_status=COMPLETE`, exact entry-set digest, scope-decision reference, and attempt ID. The verifier resolves the durable receipt, digest-bound `ArtifactEnvelope`, terminal COMPLETE attempt, registry-accepted producer/configuration digest, and effective/unrevoked scope-level ALLOW decision. The current revision-based `PolicyDecision` cannot authorize an empty scope, and current artifact digests do not authenticate their issuer. If this upstream contract does not exist, stop before constructing either scoped snapshot; C03 must not fabricate the evidence. Legacy unscoped populated manifests remain usable by existing C02 callers but cannot be reconciled with EMPTY until an authorized producer/verifier supplies a valid scope binding.
 
 ## Files and responsibilities
 
@@ -60,7 +60,7 @@ class ScopedPopulatedSnapshot:
     source_scope_id: str
     enumeration_artifact_id: str
     enumeration_artifact_digest: str
-    policy_decision_ref: str
+    scope_decision_ref: str
     manifest: MultiSourceManifest
     snapshot_digest: str
 
@@ -70,22 +70,35 @@ class EmptyMultiSourceSnapshot:
     source_scope_id: str
     enumeration_artifact_id: str
     enumeration_artifact_digest: str
-    policy_decision_ref: str
+    scope_decision_ref: str
     snapshot_digest: str
 
 MultiSourceSnapshot = ScopedPopulatedSnapshot | EmptyMultiSourceSnapshot
 
+@dataclass(frozen=True)
+class VerifiedSourceScopeEnumeration:
+    source_scope_id: str
+    snapshot_revision_id: str
+    entry_set_digest: str
+    enumeration_artifact_id: str
+    enumeration_artifact_digest: str
+    scope_decision_ref: str
+    producer_attempt_id: str
+
 def build_scoped_populated_snapshot(
-    *, manifest: MultiSourceManifest, snapshot_revision_id: str,
-    source_scope_id: str, enumeration_artifact_id: str,
-    enumeration_artifact_digest: str, policy_decision_ref: str,
+    *, manifest: MultiSourceManifest,
+    verified_enumeration: VerifiedSourceScopeEnumeration,
 ) -> ScopedPopulatedSnapshot: ...
 
 def build_empty_multi_source_snapshot(
-    *, snapshot_revision_id: str, source_scope_id: str,
-    enumeration_artifact_id: str, enumeration_artifact_digest: str,
-    policy_decision_ref: str,
+    *, verified_enumeration: VerifiedSourceScopeEnumeration,
 ) -> EmptyMultiSourceSnapshot: ...
+
+def verify_source_scope_enumeration(
+    receipt_ref: str, *,
+    resolver: TrustedEnumerationEvidenceResolver,
+    now: str,
+) -> VerifiedSourceScopeEnumeration: ...
 
 def plan_multi_source_reconciliation(
     previous: MultiSourceSnapshot,
@@ -95,7 +108,41 @@ def plan_multi_source_reconciliation(
 ) -> MultiSourceReconciliationPlan: ...
 ```
 
-The artifact reference must be validated against the accepted producer/provenance contract, not accepted as an arbitrary string or minted by these constructors. The verified producer artifact binds `source_scope_id`, `snapshot_revision_id`, completeness, policy reference, and the exact inner manifest digest for POPULATED or canonical empty-set digest for EMPTY. Each serialized envelope body includes a schema discriminator and a canonical `snapshot_digest`; the generation/space context is run identity and does not enter the source snapshot digest. C03 refuses pairs unless both verified envelopes name the same scope.
+`TrustedEnumerationEvidenceResolver` is an upstream-owned application capability with these methods: `load_receipt(receipt_ref) -> (closed_payload, ArtifactEnvelope)`, `load_attempt(attempt_id) -> CompletedEnumerationAttempt`, `load_scope_decision(decision_ref) -> ScopePolicyDecision`, and `is_registered_producer(producer_id, configuration_digest) -> bool`. It resolves durable records from the accepted local provenance/policy stores; callers do not provide replacement records or a registry. `verify_source_scope_enumeration` is an upstream prerequisite, not a function C03 may stub with caller-provided values. It checks the receipt's closed schema and canonical digest, exact `ArtifactEnvelope.binds(receipt_payload)`, agreement between envelope and completed attempt IDs, attempt input scope/output entry-set digest and terminal `COMPLETE` state, exact registered enumerator/configuration identity, and the scope decision's trusted authority, ID, scope, purpose, status, expiry, and revocation. `ScopePolicyDecision` is a new typed scope-level policy record; do not pass the existing non-empty revision-scoped `PolicyDecision` for EMPTY. Snapshot builders take only the verifier result and check `entry_set_digest` against the populated inner manifest digest or fixed canonical empty-set digest. Each serialized envelope body includes a schema discriminator and canonical `snapshot_digest`; the generation/space context is run identity and does not enter the source snapshot digest. C03 refuses pairs unless both verified envelopes name the same scope.
+
+The EMPTY entry-set commitment uses the existing manifest schema with exactly zero entry objects, but remains invalid as a standalone `MultiSourceManifest`:
+
+```python
+EMPTY_ENTRY_SET_DIGEST = hashlib.sha256(
+    _canonical_manifest_bytes({
+        "entries": [],
+        "schema_version": "vip_fvs.multi_source_manifest.v1",
+    })
+).hexdigest()
+```
+
+The envelope digest body has this fixed shape (the union tag is `POPULATED` or `EMPTY`; omit `inner_manifest_digest` for EMPTY and include the fixed empty-set digest as `entry_set_digest`):
+
+```python
+entry_set_digest = manifest.manifest_digest if manifest else EMPTY_ENTRY_SET_DIGEST
+if verified.entry_set_digest != entry_set_digest:
+    raise ValueError("ENTRY_SET_DIGEST_MISMATCH")
+body = {
+    "schema_version": "vip_fvs.source_scope_snapshot.v1",
+    "variant": "EMPTY" if isinstance(snapshot, EmptyMultiSourceSnapshot) else "POPULATED",
+    "snapshot_revision_id": verified.snapshot_revision_id,
+    "source_scope_id": verified.source_scope_id,
+    "enumeration_artifact_id": verified.enumeration_artifact_id,
+    "enumeration_artifact_digest": verified.enumeration_artifact_digest,
+    "scope_decision_ref": verified.scope_decision_ref,
+    "entry_set_digest": entry_set_digest,
+}
+if manifest is not None:
+    body["inner_manifest_digest"] = manifest.manifest_digest
+snapshot_digest = hashlib.sha256(_canonical_snapshot_bytes(body)).hexdigest()
+```
+
+`_canonical_snapshot_bytes` uses the same existing serializer settings as `_canonical_manifest_bytes`: `json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")`.
 
 ### Task 1: Add the explicit EMPTY snapshot value and serializer
 
@@ -104,12 +151,12 @@ The artifact reference must be validated against the accepted producer/provenanc
 - Create: `tests/vip_fvs/unit/test_empty_multi_source_snapshot.py`
 
 **Interfaces:**
-- Consumes: the accepted completed-enumeration provenance value from the authorized upstream contract.
-- Produces: `ScopedPopulatedSnapshot`, `EmptyMultiSourceSnapshot`, `MultiSourceSnapshot`, explicit builders, and round-trip save/load support.
+- Consumes: `VerifiedSourceScopeEnumeration` from the accepted upstream verifier and (for POPULATED) an unchanged `MultiSourceManifest`.
+- Produces: `ScopedPopulatedSnapshot`, `EmptyMultiSourceSnapshot`, `MultiSourceSnapshot`, evidence-only builders, and round-trip save/load support.
 
-- [ ] **Step 1: Write focused failing tests** for canonical round trip of both variants, distinct digests for distinct snapshot revisions/provenance, explicit EMPTY discriminator, artifact binding to the exact inner digest, cross-scope rejection, and rejection of missing/incomplete/malformed provenance. Also assert the populated builder still rejects `()` and a populated manifest's existing bytes/digest remain unchanged.
+- [ ] **Step 1: Write focused failing tests** for canonical round trip of both variants, distinct digests for distinct snapshot revisions/provenance, explicit EMPTY discriminator, verified-evidence binding to the exact inner digest, cross-scope rejection, and rejection of wrong/mismatched verifier output. Also assert the populated builder still rejects `()` and a populated manifest's existing bytes/digest remain unchanged.
 - [ ] **Step 2: Run the new tests** with `PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_empty_multi_source_snapshot.py`. Confirm failure is behavioral, not collection/environment.
-- [ ] **Step 3: Implement the frozen envelope types and closed serialization** in `source_adapter.py`. Reuse the existing canonical UTF-8 JSON settings and duplicate-key/canonical-file checks. Use distinct POPULATED/EMPTY variant tags, bind the verified producer artifact to the exact entry-set digest, include all scope/provenance identity in envelope digest input, and never read/enumerate source paths.
+- [ ] **Step 3: Implement the frozen envelope types and closed serialization** in `source_adapter.py`. Reuse the existing canonical UTF-8 JSON settings and duplicate-key/canonical-file checks. Accept only verifier-produced evidence values, require distinct POPULATED/EMPTY variant tags, bind the evidence entry-set digest to the exact inner manifest/empty-set digest, include all scope/provenance identity in envelope digest input, and never read/enumerate source paths.
 - [ ] **Step 4: Run the focused tests** and the existing `tests/vip_fvs/unit/test_source_adapter.py`; verify old populated manifest bytes and digests remain byte-identical.
 - [ ] **Step 5: Review source ownership and compatibility** against the exact authorized upstream evidence producer. If provenance can only be fabricated by the builder, stop and return the producer contract delta rather than weakening validation.
 
@@ -127,6 +174,27 @@ The artifact reference must be validated against the accepted producer/provenanc
 - [ ] **Step 1: Add RED oracles** for same-scope populated-to-empty planning and cross-scope refusal. The same-scope plan orders each prior exact locator as REMOVED, carries its revision/content/digest/provenance, and preserves both envelope digests, scope, and caller generation/space. A different-scope pair must fail before any operation is planned.
 - [ ] **Step 2: Run the focused test** `PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py::test_populated_to_empty_plans_every_exact_locator_removal`. Confirm it fails because the union plan/apply surface is absent.
 - [ ] **Step 3: Implement pure deterministic planning** first. Require verified completion evidence and equal source-scope IDs on both snapshot envelopes before planning. EMPTY-to-EMPTY returns no operations. Same-scope populated-to-EMPTY returns one REMOVED operation per prior exact locator, ordered by the repository's frozen UTF-8 operation key. Refuse bare legacy populated manifests. Do not infer changes from paths or digest identity and do not touch persistent state while planning.
+
+The EMPTY branch of the pure planner follows this shape:
+
+```python
+if previous.source_scope_id != current.source_scope_id:
+    raise ValueError("SOURCE_SCOPE_MISMATCH")
+if isinstance(current, EmptyMultiSourceSnapshot):
+    prior_entries = () if isinstance(previous, EmptyMultiSourceSnapshot) else previous.manifest.entries
+    removals = tuple(
+        Removal(entry=entry)
+        for entry in sorted(prior_entries, key=lambda e: str(e.source_path).encode("utf-8"))
+    )
+    return MultiSourceReconciliationPlan(
+        previous_snapshot_digest=previous.snapshot_digest,
+        current_snapshot_digest=current.snapshot_digest,
+        source_scope_id=current.source_scope_id,
+        generation_id=generation_id,
+        space_id=space_id,
+        removals=removals,
+    )
+```
 - [ ] **Step 4: Add a RED apply test** with a synthetic accepted removal adapter; assert the selected existing generation is identity-checked before the first removal, no index call occurs for EMPTY, every prior association is removed, and no source path is opened, rewritten, normalized, or deleted.
 - [ ] **Step 5: Implement the narrow apply loop** that uses only exact B02 removal. Require same-scope proof plus pre-existing matching generation/space; refuse absent/mismatched context before any operation and never use removal as a way to create a generation for EMPTY.
 - [ ] **Step 6: Verify remove-all state** by checking all old exact location rows absent, last-reference object/sample visibility deactivated, historical rows/vector bytes unchanged, and generation/space unchanged. Add EMPTY-to-EMPTY zero-call/no-mutation assertions.
@@ -146,6 +214,18 @@ The artifact reference must be validated against the accepted producer/provenanc
 - [ ] **Step 1: Write failing journal tests** for same-scope populated-to-empty and empty-to-empty pairs, including refusal for cross-scope pairs, legacy unscoped prior state, changed snapshot revision/provenance, generation mismatch, or space mismatch.
 - [ ] **Step 2: Run each new test** and record the expected behavioral failure before changing recovery code.
 - [ ] **Step 3: Extend the existing journal input validation** to accept both scoped variants and use their canonical snapshot digests. Preserve closed fields, deterministic bytes, operation IDs, temp-write/fsync/replace behavior, and the existing SQLite-authoritative vector-tail check.
+
+The journal identity retains all domains separately:
+
+```python
+journal_identity = {
+    "previous_snapshot_digest": previous.snapshot_digest,
+    "current_snapshot_digest": current.snapshot_digest,
+    "source_scope_id": current.source_scope_id,
+    "generation_id": generation_id,
+    "space_id": space_id,
+}
+```
 - [ ] **Step 4: Inject a crash after one exact removal commits but before its COMPLETE journal write.** Close all handles, reopen the same generation/space, resume the unchanged pair, and assert pending removal replay reports an idempotent no-op without changing locations, rows, vectors, or lifecycle state.
 - [ ] **Step 5: Run** `PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_storage.py`.
 
