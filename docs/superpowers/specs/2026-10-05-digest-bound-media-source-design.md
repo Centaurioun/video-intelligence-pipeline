@@ -78,6 +78,12 @@ The primitive has two conceptual opaque values:
 
 Use repository naming conventions during later implementation; these are role descriptions, not settled exported class names.
 
+| Conceptual value | Required fields / roles | Trust status |
+|---|---|---|
+| Acquisition request (not a verified value) | Source occurrence identity, external source locator, expected SHA-256, maximum bytes, attempt/run identity. | Untrusted inputs; possession conveys no byte authority. |
+| Live digest-bound tool input | Source occurrence identity, expected SHA-256, verified SHA-256, copied byte count, private tool-input reference, acquisition ID, attempt/run ID, lifetime token. | Minted only by the source module after copy and private-file verification; valid only while the owning lease is live. |
+| Durable invocation/evidence record | Source occurrence identity, expected/verified digest, byte count, acquisition and attempt IDs, symbolic input slot, executable identity/digest, actual invocation digest and normalized config/argv recipe, parser evidence reference. | Descriptive evidence; cannot be loaded or used to recreate the live capability. |
+
 ### Ownership / construction boundary
 
 Public E04/E05 callers may request acquisition using untrusted locator data and the expected digest. They cannot instantiate a verified value from fields or load one from a JSON record. The source module owns creation, close, cleanup, and capability validation. Constructors should be non-public and require an unexported module token/creator path; serialized evidence is descriptive provenance and can never recreate a live capability. The subprocess launcher accepts only a live digest-bound tool-input capability for input slots and rejects bare source-path strings. Arbitrary malicious Python reflection or same-process code execution is outside the threat model.
