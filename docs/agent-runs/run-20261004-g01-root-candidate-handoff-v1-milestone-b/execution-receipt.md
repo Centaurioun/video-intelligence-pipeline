@@ -28,7 +28,7 @@ CODE_REVIEW: APPROVE (review v5; no findings)
 CONTRACT_DELTAS: none
 PROBLEMS: none
 CHANGED_PATHS: scripts/g01_root_candidate_handoff.py; tests/scripts/test_g01_root_candidate_handoff.py; this receipt; review/independent-review-v1.md through review/independent-review-v5.md
-PUSH_STATUS: non-force push to implementation/g01-root-candidate-handoff-v1-milestone-b-20261004 is the remaining durability step
+PUSH_STATUS: PASS (non-force push to implementation/g01-root-candidate-handoff-v1-milestone-b-20261004; final branch tip is recorded in the task receipt)
 NEXT_ACTION: Milestone C only after independent receipt verification
 
 ## Verification details
