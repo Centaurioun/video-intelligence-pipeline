@@ -1,0 +1,58 @@
+{
+  "status": "PASS",
+  "note": "Verified nodes are terminal; E02 preserved stale materialization is correctly refused; no launches performed.",
+  "checks": [
+    {
+      "task": "H3-A03",
+      "expected_launch_refusal": true,
+      "result": {
+        "task_id": "H3-A03",
+        "status": "FAIL",
+        "recommended_state": "BLOCKED",
+        "checks": {},
+        "problems": [
+          "task_not_launchable:VERIFIED"
+        ]
+      }
+    },
+    {
+      "task": "H3-A04",
+      "expected_launch_refusal": true,
+      "result": {
+        "task_id": "H3-A04",
+        "status": "FAIL",
+        "recommended_state": "BLOCKED",
+        "checks": {},
+        "problems": [
+          "task_not_launchable:VERIFIED"
+        ]
+      }
+    },
+    {
+      "task": "H3-E01",
+      "expected_launch_refusal": true,
+      "result": {
+        "task_id": "H3-E01",
+        "status": "FAIL",
+        "recommended_state": "BLOCKED",
+        "checks": {},
+        "problems": [
+          "task_not_launchable:VERIFIED"
+        ]
+      }
+    },
+    {
+      "task": "H3-E02",
+      "expected_launch_refusal": true,
+      "result": {
+        "task_id": "H3-E02",
+        "status": "FAIL",
+        "recommended_state": "STALE_IN_FLIGHT",
+        "checks": {},
+        "problems": [
+          "materialized_base_manifest_binding_mismatch"
+        ]
+      }
+    }
+  ]
+}

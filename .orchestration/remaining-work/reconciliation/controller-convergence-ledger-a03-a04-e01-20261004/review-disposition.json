@@ -1,0 +1,14 @@
+{
+  "schema_version": "controller-review-disposition.v1",
+  "review_head": "c309a3665c97a05b23d93b220c9dc6cb4c26b432",
+  "review_base_ledger": "d888ddbed37eada58bfdf041295f02afdef4d9fd",
+  "review_authority_parent": "53bea4feb3b64ab009b1ccfce5ad8167ff838018",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "review_status": "PASS",
+  "findings": [],
+  "root_disposition": "ACCEPTED",
+  "reviewer_lifecycle": "TERMINAL_INACTIVE; never reused",
+  "final_additions_scope": "Only review/disposition/preflight/verification evidence; no reviewed controller fields changed.",
+  "milestone_status": "CONTROLLER_CONVERGENCE_VERIFIED"
+}

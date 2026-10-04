@@ -1,0 +1,47 @@
+{
+  "schema_version": "h3-controller-convergence-verification.v1",
+  "review_candidate": "c309a3665c97a05b23d93b220c9dc6cb4c26b432",
+  "atlas_verifier": {
+    "status": "PASS",
+    "command": "PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata"
+  },
+  "tests": {
+    "status": "PASS",
+    "count": 181,
+    "command": "PYTHONPATH=src:. PYTHONDONTWRITEBYTECODE=1 /private/tmp/vip-ledger-seq1-bugfix-venv/bin/python -m pytest -q -p no:cacheprovider tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_remaining_work_contracts.py",
+    "post_adoption_result": "181 passed in 102.27s",
+    "baseline_merged_pre_adoption_result": "181 passed in 103.02s",
+    "existing_environment_only": true,
+    "installs_downloads": false,
+    "a04_authority_regressions_included": true
+  },
+  "environment_diagnostics": {
+    "initial_attempt": "Collection failed: .venv lacks jsonschema; missing PYTHONPATH for gate0",
+    "recovery": "Reused existing /private/tmp/vip-ledger-seq1-bugfix-venv with PYTHONPATH=src:.",
+    "behavioral_red": "NOT_OBSERVED; no new product/helper behavior implemented"
+  },
+  "lost_update_audit": "PASS; audit.py and lost-update-audit.json",
+  "preflight": "PASS_EXPECTED_TERMINAL_AND_STALE_REFUSALS; see preflight.json",
+  "workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "status": "FAIL_OUT_OF_SCOPE_WORKSPACE_CHECKS",
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match"
+    ],
+    "high_confidence_tracked_secret_scan": "PASS",
+    "tracked_credential_environment_files": "NONE",
+    "note": "Isolated controller integration branch; missing ignored external inputs. No canonical integration or third-party retrieval authorized."
+  },
+  "canonical_main_observation": {
+    "local": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "origin": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "integration_authorized": false
+  },
+  "current_problems": [
+    "H3-E02-BOOTSTRAP-001"
+  ],
+  "no_open_e01_repair_problem": true,
+  "unlocks": "A03/A04/E01 verified evidence available to separate owner tasks; no task dispatched",
+  "next_action": "Separate fresh E02 reconciliation. A05 remains separate PLANNED work; E03 remains dirty."
+}
