@@ -119,6 +119,128 @@ def test_valid_atlas_passes(tmp_path):
     assert "ATLAS-VERIFY status=PASS" in p.stdout
 
 
+def test_no_ledger_generic_candidate_bound_self_transition_keeps_legacy_behavior(tmp_path):
+    root, atlas, old, produced, _ = _candidate_contract_repo(tmp_path)
+    assert not (root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json").exists()
+    atlas["nodes"][1]["consumed_contracts"][0]["id"] = "generic-undeclared-contract"
+    atlas["nodes"][1]["candidate_generation"]["contract_fingerprints"] = {
+        "generic-undeclared-contract": old
+    }
+    atlas["nodes"][1]["produced_contracts"] = [
+        {"id": "generic-undeclared-contract", "fingerprint": produced[0]["fingerprint"]}
+    ]
+    atlas["contract_registry"] = {"generic-undeclared-contract": produced[0]["fingerprint"]}
+    provenance = root / ".orchestration/remaining-work/atlas/contract-registry.json"
+    content = json.loads(provenance.read_text(encoding="utf-8"))
+    content["entries"][0]["id"] = "generic-undeclared-contract"
+    write_json(root, ".orchestration/remaining-work/atlas/contract-registry.json", content)
+    write_json(root, ATLAS_REL, atlas)
+
+    result = run_verify(root)
+    assert result.returncode == 0, result.stderr + result.stdout
+
+
+def test_transition_ledger_opt_in_is_scoped_to_its_contract_id(tmp_path):
+    root, ledger, registry, history_nodes = schema_shaped_repository_history(tmp_path)
+    assert ledger["contract_id"] == "persistent_index_indexer"
+    generic_id = "generic-undeclared-contract"
+    generic_fingerprint = "a" * 40
+    p_ref, p_sha = core(root, "H3-GENERIC")
+    atlas = {
+        "schema_version": "remaining-work-atlas.v1",
+        "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+        "baseline_total_weight": 100.0,
+        "contract_registry": {generic_id: generic_fingerprint},
+        "resource_leases": {"LIGHTWEIGHT_CPU_TEST": 1},
+        "nodes": [
+            node("H0", state="BUILDING", weight=100.0),
+            node("H3-GENERIC", state="READY", weight=100.0, prompt_ref=p_ref,
+                 prompt_sha=p_sha,
+                 consumed=[{"id": generic_id, "fingerprint": "b" * 40}]),
+        ],
+    }
+    write_json(root, ATLAS_REL, atlas)
+    write_json(root, ".orchestration/remaining-work/atlas/contract-registry.json",
+               {"entries": [{"id": generic_id, "fingerprint": generic_fingerprint,
+                             "kind": "GIT_BLOB", "source": "src/generic.py@" + "1" * 40}]})
+    write_json(root, ".orchestration/remaining-work/atlas/contract-transition-ledger.json", ledger)
+
+    result = run_verify(root)
+    assert result.returncode == 2
+    assert f"contract fingerprint mismatch for H3-GENERIC: {generic_id}" in result.stderr
+
+
+def test_projected_v3_registry_preserves_b01_b02_v1_consumption_and_generation(tmp_path):
+    _, ledger, registry, history_nodes = schema_shaped_repository_history(tmp_path)
+    assert registry["persistent_index_indexer"]["fingerprint"] == ledger["edges"][-1]["result_fingerprint"]
+    v1_by_task = {
+        "H3-B01": ledger["baseline"]["fingerprint"],
+        "H3-B02": ledger["baseline"]["fingerprint"],
+    }
+    for task_id, expected_v1 in v1_by_task.items():
+        generation = history_nodes[task_id]
+        assert generation["consumed_contracts"] == [
+            {"id": "persistent_index_indexer", "fingerprint": expected_v1}
+        ]
+        assert generation["candidate_generation"]["contract_fingerprints"] == {
+            "persistent_index_indexer": expected_v1
+        }
+
+
+def test_historical_atlas_inputs_have_pinned_sha256(tmp_path):
+    expected = {
+        ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/prompts/H3-B01/core.json"): "6396f880adbe145b52f80861100137a55da21eb77b3215a24c58e6e57d6e746c",
+        ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/prompts/H3-B01/core.md"): "b3edce675ab69373cee9b994f5e8c54ce402c8baaa6b46128b6619b8e03dcc32",
+        ("a0936efd6a53cbca230ba45f68f720f8e05457e3", ".orchestration/remaining-work/prompts/H3-B02/core.json"): "f7d9ef48c6dfda3ce6418033b06a93fe1c1cff5c615095c649e4a97c01cd2f5a",
+        ("a0936efd6a53cbca230ba45f68f720f8e05457e3", ".orchestration/remaining-work/prompts/H3-B02/core.md"): "7e532821f894e1355ec476e9b5c8b45b1bc8d4e9bae5dc34990b813c990c93ae",
+        ("f3d6968592278b84d2b8b82fe331a3e3d2ccc8a4", ".orchestration/remaining-work/prompts/H3-B02/overlay.json"): "8f2450269563cd29e5dca9146847b450b5eb9fc92afab18d37465266b4be25b3",
+        ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/runs/H3-B01/evidence.json"): "0183d6fe8866e9bf57032c438f7d263b5b7634358c00039458d7ee76355cba2f",
+        ("a0936efd6a53cbca230ba45f68f720f8e05457e3", ".orchestration/remaining-work/runs/H3-B02/run.json"): "2295961ec709ef87270ddb107e19d2b125336386acd29b0933e067e6d6921ba7",
+        ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/prompts/H3-C03/core.json"): "59924210bcd5ab2c5931d5a8fa11fb4893119e2bbf032376f975215d9a451daf",
+        ("54297577c6f8c18a8e7636ac53beb016af98d3ff", ".orchestration/remaining-work/prompts/H3-C03/core.md"): "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+    }
+    source_candidates = [ROOT]
+    worktrees = subprocess.run(
+        ["git", "-C", str(ROOT), "worktree", "list", "--porcelain"],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    source_candidates.extend(
+        Path(line.removeprefix("worktree "))
+        for line in worktrees.splitlines()
+        if line.startswith("worktree ") and Path(line.removeprefix("worktree ")).exists()
+    )
+    commit_sources = {}
+    for commit in {commit for commit, _ in expected}:
+        commit_sources[commit] = next(
+            (candidate for candidate in source_candidates if subprocess.run(
+                ["git", "-C", str(candidate), "cat-file", "-e", f"{commit}^{{commit}}"],
+                capture_output=True,
+            ).returncode == 0),
+            None,
+        )
+    repo = tmp_path / "historical-oracle"
+    repo.mkdir()
+    subprocess.run(["git", "-C", str(repo), "init", "--quiet"], check=True)
+    for commit, source_root in sorted(commit_sources.items()):
+        if source_root is None:
+            continue
+        subprocess.run(
+            ["git", "-C", str(repo), "fetch", "--quiet", "--no-tags", str(source_root), commit],
+            check=True,
+        )
+    verified = 0
+    for (commit, path), digest in expected.items():
+        if commit_sources[commit] is None:
+            continue
+        blob = subprocess.run(
+            ["git", "-C", str(repo), "show", f"{commit}:{path}"],
+            check=True, capture_output=True,
+        ).stdout
+        assert hashlib.sha256(blob).hexdigest() == digest, f"{commit}:{path}"
+        verified += 1
+    assert verified >= 8, f"only {verified} historical inputs were available locally"
+
+
 def test_duplicate_ids_refuse(tmp_path):
     a = valid_atlas(tmp_path)
     a["nodes"].append(dict(a["nodes"][1]))
