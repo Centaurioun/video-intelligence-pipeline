@@ -179,7 +179,7 @@
     "final_head": null,
     "final_tree": null,
     "durable_handoff": ".orchestration/remaining-work/runs/H3-C02/batch008-bounded-repair.json",
-    "push_status": "PENDING_NON_FORCE_PUSH_AND_FETCH_VERIFICATION",
+    "push_status": "NON_FORCE_PUSHED_AND_FETCH_VERIFIED",
     "pre_push_checks": {
       "workspace_verifier": {
         "command": "bash scripts/verify-workspace.sh",
@@ -187,6 +187,15 @@
         "tracked_secret_scan": "PASS; high-confidence secret scan has no tracked-file matches."
       },
       "diff_check": "PASS: git diff --cached --check"
+    },
+    "candidate_head": "84ade3fd03679b08f67354a74d1eba0f546364fa",
+    "candidate_tree": "f52ed537dded431ea078e7d08a6f999d39bce3b6",
+    "execution_branch_sync": {
+      "local_head": "84ade3fd03679b08f67354a74d1eba0f546364fa",
+      "origin_head_after_fetch": "84ade3fd03679b08f67354a74d1eba0f546364fa",
+      "canonical_main_local": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+      "canonical_main_origin": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+      "disposition": "EQUAL_READ_ONLY"
     }
   }
 }
