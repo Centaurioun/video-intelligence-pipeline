@@ -598,3 +598,36 @@ def test_b02_overlay_cannot_be_substituted_by_another_commit(tmp_path: Path) -> 
     assert "ledger_dependency_blob_mismatch" in contracts.validate_transition_ledger(
         root, ledger, registry, atlas
     )
+
+
+def test_schema_history_cannot_substitute_approved_producer_or_candidate(tmp_path: Path) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    first = ledger["edges"][0]
+    alternate_commit = subprocess.run(
+        [
+            "git", "-C", str(root), "commit-tree", first["candidate_tree_sha"],
+            "-p", "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+            "-m", "substitute V2 producer candidate",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    first["producer_task"] = "H3-OTHER"
+    first.pop("producer_task_id")
+    first["candidate_commit_sha"] = alternate_commit
+    first["verification_ref"]["commit_sha"] = alternate_commit
+    atlas["H3-OTHER"] = atlas.pop("H3-B01")
+    atlas["H3-OTHER"]["id"] = "H3-OTHER"
+    atlas["H3-OTHER"]["candidate_generation"]["sha"] = alternate_commit
+    registry["persistent_index_indexer"]["source"] = f'{first["source_path"]}@{alternate_commit}'
+    ledger["edges"] = [first]
+    ledger["sequence"] = 1
+    ledger["previous_snapshot"] = None
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+    registry["persistent_index_indexer"]["fingerprint"] = first["result_fingerprint"]
+    atlas.pop("H3-B02")
+
+    assert "ledger_candidate_commit_invalid" in contracts.validate_transition_ledger(
+        root, ledger, registry, atlas
+    )

@@ -86,7 +86,12 @@ def _is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
 
 
 def _validate_immutable_git_evidence(
-    root: Path, baseline: dict, edges: list, atlas_by_id: dict
+    root: Path,
+    baseline: dict,
+    edges: list,
+    atlas_by_id: dict,
+    *,
+    strict_approved_history: bool = False,
 ) -> list[str]:
     errors: list[str] = []
     for path, expected_blob in LEDGER_ANCHOR_BLOBS.items():
@@ -141,13 +146,14 @@ def _validate_immutable_git_evidence(
             errors.append("ledger_candidate_commit_invalid")
         if not isinstance(generation, dict) or generation.get("tree") != tree:
             errors.append("ledger_candidate_tree_mismatch")
-        schema_shape = "producer_task_id" in edge
-        approved = {
-            "H3-B01": (LEDGER_B01_COMMIT, LEDGER_B01_TREE, LEDGER_B01_RESULT),
-            "H3-B02": (LEDGER_B02_COMMIT, LEDGER_B02_TREE, LEDGER_B02_RESULT),
-        }.get(producer)
-        if schema_shape and approved is not None:
-            approved_commit, approved_tree, approved_result = approved
+        approved_sequence = (
+            ("H3-B01", LEDGER_B01_COMMIT, LEDGER_B01_TREE, LEDGER_B01_RESULT),
+            ("H3-B02", LEDGER_B02_COMMIT, LEDGER_B02_TREE, LEDGER_B02_RESULT),
+        )
+        if strict_approved_history:
+            expected_producer, approved_commit, approved_tree, approved_result = approved_sequence[index]
+            if producer != expected_producer:
+                errors.append("ledger_candidate_commit_invalid")
             if candidate != approved_commit:
                 errors.append("ledger_candidate_commit_invalid")
             if tree != approved_tree:
@@ -421,7 +427,28 @@ def validate_transition_ledger(
         ):
             errors.append("ledger_edge_missing")
 
-    errors.extend(_validate_immutable_git_evidence(root, baseline, edges, atlas_by_id))
+    strict_approved_history = (
+        isinstance(baseline, dict)
+        and "commit_sha" in baseline
+        and isinstance(edges, list)
+        and bool(edges)
+        and isinstance(edges[0], dict)
+        and "candidate_commit_sha" in edges[0]
+    )
+    if strict_approved_history:
+        sequence = ledger.get("sequence")
+        expected_edge_count = 1 if sequence == 1 else 2
+        if len(edges) != expected_edge_count:
+            errors.append("ledger_edge_missing")
+    errors.extend(
+        _validate_immutable_git_evidence(
+            root,
+            baseline,
+            edges,
+            atlas_by_id,
+            strict_approved_history=strict_approved_history,
+        )
+    )
     errors.extend(_validate_dependency_evidence(root, edges))
 
     prior_result = baseline.get("fingerprint")
