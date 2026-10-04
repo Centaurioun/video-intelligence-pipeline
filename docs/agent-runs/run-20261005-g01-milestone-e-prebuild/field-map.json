@@ -1,0 +1,178 @@
+{
+  "artifact_kind": "G01_MILESTONE_E_PREBUILD_FIELD_MAP",
+  "status": "G01_E_PREBUILD_READY",
+  "scope": "READ_ONLY_MAPPING; no implementation or runtime evidence",
+  "authority": {
+    "approved_plan_sha": "e3385f99571590fe72319524775781e3df68c192",
+    "approved_plan_path": "docs/superpowers/plans/2026-10-04-g01-root-candidate-handoff-v1-implementation-plan.md",
+    "matrix_schema": "schemas/orchestration/convergence-matrix.v1.schema.json",
+    "matrix_spec": "docs/superpowers/specs/2026-10-03-g01-convergence-matrix-v1.md",
+    "code_snapshot_sha": "32e84943f0ae2d21417f418e6ac90d4e32534f5a",
+    "code_snapshot_ref": "implementation/g01-convergence-matrix-v1-task09-finalization-20261004",
+    "canonical_main_observation": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "milestone_d": "NOT_YET_PRESENT; required dependency; no selection artifact assumed"
+  },
+  "root_order": ["H3-A07", "H3-B05", "H3-C05", "H3-D05", "H3-E05", "H3-F03"],
+  "matrix_v1_change": "NO_CHANGE",
+  "mappings": [
+    {
+      "handoff_field": "generation_id",
+      "matrix_field": "candidates[].candidate_generation",
+      "mapping": "Copy explicit non-empty generation_id string byte-for-byte; never derive from branch/SHA/tree/time.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_candidate_bindings",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Reject missing, non-string, empty, duplicated-across-history, or mismatched generation identity; G02 also rejects selected handoff that is no longer current leaf."
+    },
+    {
+      "handoff_field": "candidate_sha",
+      "matrix_field": "candidates[].candidate_sha",
+      "mapping": "Copy exact full commit object ID; preserve the schema's candidate_sha name.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::verify_matrix_identity_and_evidence",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Resolve as a commit and bind to task, tree, and selected immutable handoff; do not accept a branch tip or substitute candidate."
+    },
+    {
+      "handoff_field": "tree_sha",
+      "matrix_field": "candidates[].tree_sha",
+      "mapping": "Copy exact full tree object ID.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::verify_matrix_identity_and_evidence",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Reject if candidate commit resolves to a different tree or selected binding requests a different tree."
+    },
+    {
+      "handoff_field": "base_sha",
+      "matrix_field": "candidates[].base_sha",
+      "mapping": "Copy exact full base commit ID.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_candidate_bindings",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding; scripts/preflight-remaining-work-launch.py::_validate_g02_convergence_matrix",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Reject matrix-to-handoff mismatch; before G02 mutation also require selected closure target/base to match the re-resolved approved target head under the frozen stale-base rule."
+    },
+    {
+      "handoff_field": "changed_paths",
+      "matrix_field": "candidates[].changed_paths",
+      "mapping": "Copy verified sorted unique repository-relative path array exactly.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_candidate_bindings; scripts/remaining_work_convergence.py::verify_matrix_identity_and_evidence",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Reject any mismatch against immutable handoff or independently verified base-to-candidate diff; preserve path order contract."
+    },
+    {
+      "handoff_field": "consumed_contracts",
+      "matrix_field": "candidates[].consumed_contracts",
+      "mapping": "Copy fingerprint array from the handoff's immutable launch-input snapshot, including explicit empty snapshot semantics.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_candidate_bindings",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Reject fingerprint/snapshot mismatch or omitted proof for empty contracts; no lookup of mutable Atlas/registry during normalization."
+    },
+    {
+      "handoff_field": "produced_contracts",
+      "matrix_field": "candidates[].produced_contracts",
+      "mapping": "Copy fingerprint array from the handoff's immutable candidate-output snapshot, including explicit empty snapshot semantics.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_candidate_bindings",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Reject fingerprint/snapshot mismatch or omitted proof for empty contracts; no lookup of mutable Atlas/registry during normalization."
+    },
+    {
+      "handoff_field": "review_state (status plus immutable review ref/digest)",
+      "matrix_field": "candidates[].feature_review.{status,ref,sha256}",
+      "mapping": "Copy exact review status and typed immutable review ref/digest; preserve explicit PENDING/NOT_OBSERVED only where frozen core allows it.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_all_evidence_refs; scripts/remaining_work_convergence.py::_verify_candidate_bindings",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Reject absent/ambiguous state, missing evidence, changed digest, or review tied to any other task/SHA/tree/generation; absence is not approval."
+    },
+    {
+      "handoff_field": "stale_base.status; compared_integration_head_sha; stale_base.evidence_ref",
+      "matrix_field": "candidates[].stale_base.{status,compared_integration_head_sha,evidence_ref}; candidates[].compared_integration_head_sha",
+      "mapping": "Copy closure-time status and compared head into both schema locations as currently required; copy exact immutable comparison evidence ref.",
+      "classification": ["WRITER", "VERIFIER", "TASK8/G02_PREFLIGHT"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_candidate_bindings; scripts/remaining_work_convergence.py::verify_matrix_identity_and_evidence",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding; scripts/preflight-remaining-work-launch.py::_validate_g02_convergence_matrix",
+      "refusal": "G01 preserves historical CURRENT/STALE; CURRENT is closure-time exact equality only. G02 refuses if selected base/compared head is stale or approved target has moved since selection. Never refresh matrix fields in place."
+    },
+    {
+      "handoff_field": "problems[] (problem_id, immutable locator, sha256)",
+      "matrix_field": "candidates[].problems[] {problem_id,ref,sha256}",
+      "mapping": "Map each complete inventory item exactly; empty list is supported only with handoff proof of complete empty inventory.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_all_evidence_refs; scripts/remaining_work_convergence.py::_verify_candidate_bindings",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Reject changed bytes under a stable ID, missing/extra inventory row, wrong scope/task, or absent proof for empty inventory."
+    },
+    {
+      "handoff_field": "deltas[] (delta_id, immutable locator, sha256)",
+      "matrix_field": "candidates[].deltas[] {delta_id,ref,sha256}",
+      "mapping": "Map each complete contract-delta inventory item exactly; empty list requires explicit complete empty inventory proof.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_all_evidence_refs; scripts/remaining_work_convergence.py::_verify_candidate_bindings",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Reject changed bytes under a stable ID, missing/extra inventory row, wrong scope/task, or absent proof for empty inventory."
+    },
+    {
+      "handoff_field": "immutable_evidence_refs (including handoff blob, review, stale-base proof, inventory/snapshot refs)",
+      "matrix_field": "candidates[].evidence_refs[] plus the field-specific refs above",
+      "mapping": "Union/deduplicate only by exact typed ref identity while preserving all mandatory direct refs; include the handoff itself so the normalized row is traceable to its source.",
+      "classification": ["WRITER", "VERIFIER", "TASK8/G02_PREFLIGHT"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::_load_committed_record; build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_all_evidence_refs; _verify_candidate_bindings",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::_read_and_verify; validate_g02_candidate_binding",
+      "refusal": "Require exact immutable object identity and digest; no mutable paths/current refs as substitutes; reject missing refs or altered bytes."
+    },
+    {
+      "handoff_field": "owner; allowed_mechanical_action",
+      "matrix_field": "candidates[].owner; candidates[].allowed_mechanical_action",
+      "mapping": "Copy explicit owner and authorized action vocabulary without inferring authority from action absence or repository state.",
+      "classification": ["WRITER", "VERIFIER"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence_pairs.py::verify_complete_matrix (mechanical-action evidence); scripts/remaining_work_convergence.py::_verify_candidate_bindings",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding",
+      "preflight_classification": "TASK8/G02_PREFLIGHT",
+      "refusal": "Reject absent owner/action evidence or unsupported action; no mutation authority is implied by mapping."
+    },
+    {
+      "handoff_field": "selection_manifest_ref/digest; selected root_ledger_head_sha; publication_checkpoint_ref/digest",
+      "matrix_field": "candidates[].evidence_refs[] (direct immutable refs); common selection binding evidence through frozen_core or existing matrix evidence-capable fields only if already specified",
+      "mapping": "Bind the same exact committed six-root selection manifest, and per-root exact ledger/checkpoint refs/digests, as direct candidate evidence refs where matrix v1 permits; do not add fields or reinterpret closed matrix schema. D-produced selection bytes are the snapshot boundary.",
+      "classification": ["WRITER", "VERIFIER", "TASK8/G02_PREFLIGHT"],
+      "writer_owner": "scripts/create-remaining-work-convergence.py::build_matrix_document",
+      "verifier_owner": "scripts/remaining_work_convergence.py::_verify_all_evidence_refs; _verify_candidate_bindings",
+      "preflight_owner": "scripts/remaining_work_convergence_consumer.py::validate_g02_candidate_binding; scripts/preflight-remaining-work-launch.py::_validate_g02_convergence_matrix",
+      "refusal": "Reject any mismatch between manifest selection, matrix rows, checkpoint/ledger histories, or digests. G02 compares exact selected history with current authoritative history and refuses advancement/supersession without substitution."
+    },
+    {
+      "handoff_field": "matrix.v1 schema / generic terminal receipt / Atlas / frozen cores / product roots",
+      "matrix_field": "unchanged contract boundaries",
+      "mapping": "No edit in Milestone E; consume approved selection/handoff contracts from prior milestones without widening their schemas or editing root/task evidence.",
+      "classification": ["NO_CHANGE"],
+      "owner": "approved Milestone E global constraints"
+    }
+  ],
+  "note": "Function and path ownership is grounded in the Task 09 finalization source snapshot named above; Milestone E must revalidate these exact paths and signatures against its authorized base before writing."
+}

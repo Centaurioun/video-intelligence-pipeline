@@ -1,0 +1,78 @@
+{
+  "artifact_kind": "G01_MILESTONE_E_SERIAL_WRITE_MAP",
+  "status": "G01_E_PREBUILD_READY",
+  "authority_sha": "e3385f99571590fe72319524775781e3df68c192",
+  "source_snapshot_sha": "32e84943f0ae2d21417f418e6ac90d4e32534f5a",
+  "rule": "One designated Milestone E integrator owns all shared writer/verifier/G02 preflight paths serially. Do not overlap writers on any shared path. New files from accepted Milestones A-D are inputs; this map does not assign them to E.",
+  "shared_serial_owner": "one designated Milestone E integrator",
+  "write_sets": [
+    {
+      "classification": "WRITER",
+      "paths": [
+        "scripts/create-remaining-work-convergence.py",
+        "tests/scripts/test_create_remaining_work_convergence.py"
+      ],
+      "functions": ["_read_manifest", "_load_committed_record", "_load_records", "build_matrix_document", "write_matrix", "main"],
+      "required_behavior": "Take committed selection manifest as sole root-selection authority and map exactly its six selected handoffs to existing matrix v1 fields."
+    },
+    {
+      "classification": "VERIFIER",
+      "paths": [
+        "scripts/remaining_work_convergence.py",
+        "scripts/remaining_work_convergence_pairs.py",
+        "scripts/verify-remaining-work-convergence.py",
+        "tests/scripts/test_remaining_work_convergence.py",
+        "tests/scripts/test_remaining_work_convergence_pairs.py",
+        "tests/scripts/test_verify_remaining_work_convergence_cli.py"
+      ],
+      "functions": [
+        "_verify_all_evidence_refs",
+        "_verify_candidate_bindings",
+        "verify_matrix_identity_and_evidence",
+        "verify_complete_matrix",
+        "verify_matrix_path",
+        "main"
+      ],
+      "required_behavior": "Bind all normalized candidate fields and every immutable selection/handoff/checkpoint/ledger reference to exact source bytes; preserve canonical matrix v1 and verify-before-consume behavior."
+    },
+    {
+      "classification": "TASK8/G02_PREFLIGHT",
+      "paths": [
+        "scripts/remaining_work_convergence_consumer.py",
+        "scripts/preflight-remaining-work-launch.py",
+        "tests/scripts/test_remaining_work_convergence_consumer.py",
+        "tests/scripts/test_preflight_remaining_work_launch.py"
+      ],
+      "functions": [
+        "_read_and_verify",
+        "validate_g02_candidate_binding",
+        "_validate_g02_convergence_matrix",
+        "packet_preflight",
+        "workspace_preflight"
+      ],
+      "required_behavior": "Bind G02 request to exact matrix plus selected manifest; re-resolve target and current root histories/checkpoints; refuse moved target or selected handoff supersession before any mutation. Preserve existing Task8 authority and validation checks."
+    },
+    {
+      "classification": "NO_CHANGE",
+      "paths": [
+        "schemas/orchestration/convergence-matrix.v1.schema.json",
+        "schemas/orchestration/g01-root-candidate-handoff.v1.schema.json",
+        "schemas/orchestration/g01-root-selection-manifest.v1.schema.json",
+        "generic terminal receipt templates/contracts",
+        "Atlas schemas/data and Frozen Cores",
+        "six G01 root task definitions and product roots"
+      ],
+      "functions": [],
+      "required_behavior": "Consume only accepted prior contracts; preserve all frozen shapes and authorities. The two G01 schemas are prior-milestone inputs and are not created or edited by E."
+    }
+  ],
+  "serial_order": ["WRITER", "VERIFIER", "TASK8/G02_PREFLIGHT", "joint exact-head regression and adversarial verification"],
+  "prohibited": [
+    "parallel edits to any shared path in these write sets",
+    "changing convergence-matrix.v1 schema or adding fields",
+    "mutating Atlas, Frozen Cores, terminal receipt templates, root tasks, or product roots",
+    "selecting by latest mutable state, glob, or branch tip",
+    "running G01 selection or G02 product integration"
+  ],
+  "dependency_gate": "Do not start E until Milestone D is present and accepted, its exact manifest/handoff contracts are frozen, and E has separate authorization."
+}

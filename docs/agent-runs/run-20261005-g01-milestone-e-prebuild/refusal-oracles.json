@@ -1,0 +1,52 @@
+{
+  "artifact_kind": "G01_MILESTONE_E_REFUSAL_ORACLES",
+  "status": "G01_E_PREBUILD_READY",
+  "basis": {
+    "approved_plan_sha": "e3385f99571590fe72319524775781e3df68c192",
+    "source_snapshot_sha": "32e84943f0ae2d21417f418e6ac90d4e32534f5a",
+    "milestone_d": "NOT_YET_PRESENT"
+  },
+  "oracles": [
+    {
+      "id": "E-REFUSE-STALE-AT-CLOSURE",
+      "condition": "selected handoff says STALE, or its base_sha is not exactly the approved target head observed at closure",
+      "writer_expected": "Matrix analysis may preserve the explicit historical STALE value only if the approved G01 contract permits stale analysis; it must not relabel as CURRENT or derive a replacement head.",
+      "verifier_expected": "Accept only exact handoff-to-matrix agreement and valid immutable stale-base proof; mismatch refuses matrix verification.",
+      "g02_expected": "Refuse integration before mutation because stale candidate cannot be treated as current.",
+      "observable_invariant": "No field refresh, implicit recalc, or mutation; failure identifies stale-base/target relation and exact selected refs."
+    },
+    {
+      "id": "E-REFUSE-TARGET-MOVEMENT",
+      "condition": "approved integration-target identity resolves to a head different from the selected manifest's frozen target head at G02 preflight time",
+      "writer_expected": "Keep the already selected historical snapshot unchanged; do not refresh selection or candidate base.",
+      "verifier_expected": "Validate snapshot-internal consistency only; do not call current target movement a reason to rewrite historical matrix bytes.",
+      "g02_expected": "Re-resolve the exact approved target identity and refuse before any G02 mutation when current head differs. Require a new closure/selection/matrix attempt under authorized workflow; never substitute the new head in-place.",
+      "observable_invariant": "Preflight result is blocked/stale, no integration surface changed, old manifest/matrix bytes remain identical."
+    },
+    {
+      "id": "E-REFUSE-POST-SELECTION-SUPERSESSION",
+      "condition": "a later accepted root handoff supersedes any handoff selected by the manifest, or the selected record is no longer the unique eligible leaf of the pinned complete history",
+      "writer_expected": "Consume only the manifest's named handoff; refuse if selection-time history/checkpoint bindings are internally inconsistent. Never look up a newer handoff.",
+      "verifier_expected": "Prove that matrix row points to the exact selected handoff and its digest, not merely a same-SHA or same-tree record.",
+      "g02_expected": "Compare the selected per-root handoff with complete current history and append-only controller checkpoint; refuse before mutation on advancement/supersession. Do not auto-select the successor.",
+      "observable_invariant": "Old selection/matrix remain immutable; no rewritten candidate_generation or substituted evidence; refusal names affected root and both exact generation refs."
+    },
+    {
+      "id": "E-REFUSE-LEDGER-CHECKPOINT-MOVEMENT",
+      "condition": "root ledger head, publication checkpoint, ancestry chain, or immutable object/digest differs from the values pinned in the selection manifest",
+      "writer_expected": "Require manifest's exact selected head/checkpoint and handoff refs; fail before output creation on missing, replaced, shortened, divergent, or mismatched history.",
+      "verifier_expected": "Resolve every typed immutable ref and recompute each blob digest; enforce shared manifest identity across all six candidate rows.",
+      "g02_expected": "Re-resolve current authoritative ledger/checkpoint state and refuse movement, rollback, replacement, missing checkpoint, or broken ancestry before mutation.",
+      "observable_invariant": "No branch-name/latest fallback and no ordinal reset or evidence substitution; prior matrix bytes remain unchanged."
+    },
+    {
+      "id": "E-REFUSE-SELECTION-OR-EVIDENCE-SUBSTITUTION",
+      "condition": "missing/extra/duplicate/wrong-task root, mixed manifest refs, wrong root order, generation-ID reuse, or any changed/missing handoff/review/contract/Problem/delta/stale-base bytes",
+      "writer_expected": "Accept exactly six explicit roots in frozen order; validate selection and each handoff/evidence before creating output.",
+      "verifier_expected": "Require row-to-handoff equality for every mapped field and exact source digest; validate complete empty inventory/snapshot proofs.",
+      "g02_expected": "Require request binding to exact matrix and selection digests plus exact root vector and evidence; refuse before mutation on mismatch.",
+      "observable_invariant": "Stable fail-closed result; no output or integration mutation on refusal; no inference from branch, SHA, tree, run label, timestamp, or absent field."
+    }
+  ],
+  "verification_boundary": "These are design oracles only. No runtime cases or future root evidence were created by this prebuild audit."
+}
