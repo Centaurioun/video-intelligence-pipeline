@@ -21,6 +21,16 @@
     "normalization": "l2",
     "source_ref": "experiments/persistent_local_index/model_space.py"
   },
+  "fresh_local_search_observation": {
+    "observed_at_local": "2026-10-05",
+    "huggingface_method": "Enumerated immediate models--* directories and immediate snapshots; read only config.json files <= 1048576 bytes and recorded model_type/architectures plus nested vision/text model_type/hidden_size/projection_dim; searched those fields and entry names for SigLIP.",
+    "huggingface_result": {"root_exists": true, "model_entry_count": 14, "small_snapshot_config_count": 7, "siglip_matches": 0},
+    "lmstudio_method": "Checked root existence and searched path names only through maxdepth 5 for *siglip*.",
+    "lmstudio_result": {"root_exists": true, "siglip_named_matches": 0},
+    "repository_method": "Checked filesystem path names only through maxdepth 5 for *siglip*; interpreted matches by path and did not search outside this root.",
+    "repository_result": {"root_exists": true, "matches": ["docs/agent-runs/run-20260921-local-semantic-pilot-implementation/lanes/A-siglip.md", "src/gate0/adapters/siglip_local.py", ".git/worktrees/A-siglip"], "complete_model_release_found": false},
+    "limitations": "This current observation supersedes prior cache counts only for these bounded checks. It does not claim host-wide absence."
+  },
   "candidates": [
     {
       "candidate_id": "google/siglip-base-patch16-224",
@@ -129,42 +139,79 @@
     {
       "candidate_id": "vip-fvs-fake-embedder",
       "classification": "TEST_FIXTURE_ONLY",
-      "exact_identity": "Fixture label in synthetic retrieval adapter; no production artifact."
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Fixture label in synthetic retrieval adapter; no production artifact.",
+      "evidence_ref": "src/vip_fvs/retrieval_adapter.py:80"
     },
     {
       "candidate_id": "vip-fvs-test-embedder",
       "classification": "TEST_FIXTURE_ONLY",
-      "exact_identity": "Synthetic helper/test identity; no production artifact."
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Synthetic helper/test identity; no production artifact.",
+      "evidence_ref": "tests/vip_fvs/helpers.py:35,51"
     },
     {
       "candidate_id": "local-test-model",
       "classification": "TEST_FIXTURE_ONLY",
-      "exact_identity": "Synthetic local semantic test label; no production artifact."
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Synthetic local semantic test label; no production artifact.",
+      "evidence_ref": "tests/vip_fvs/unit/test_local_semantic.py:26"
     },
     {
       "candidate_id": "model-1",
       "classification": "TEST_FIXTURE_ONLY",
-      "exact_identity": "Review-bundle test label; no production artifact."
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Review-bundle test label; no production artifact.",
+      "evidence_ref": "tests/vip_fvs/unit/test_review_bundle.py:27"
     },
     {
       "candidate_id": "model-v4",
       "classification": "TEST_FIXTURE_ONLY",
-      "exact_identity": "Adversarial authorization test label; no production artifact."
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Adversarial authorization test label; no production artifact.",
+      "evidence_ref": "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py:34,52"
     },
     {
       "candidate_id": "local",
       "classification": "TEST_FIXTURE_ONLY",
-      "exact_identity": "Gate-0 ranking-test label; no production artifact."
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Gate-0 ranking-test label; no production artifact.",
+      "evidence_ref": "tests/gate0/unit/test_ranking.py:14"
     },
     {
       "candidate_id": "synthetic-test",
       "classification": "TEST_FIXTURE_ONLY",
-      "exact_identity": "Synthetic multi-source integration-test label; no production artifact."
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Synthetic multi-source integration-test label; no production artifact.",
+      "evidence_ref": "tests/vip_fvs/integration/test_multi_source_indexing.py:164,245,333"
     },
     {
       "candidate_id": "other/model",
       "classification": "INCOMPATIBLE",
-      "exact_identity": "Negative compatibility-test value used to prove semantic-space mismatch rejection; not a selectable model."
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Negative compatibility-test value used to prove semantic-space mismatch rejection; not a selectable model.",
+      "evidence_ref": "experiments/persistent_local_index/tests/test_model_space.py:47"
+    },
+    {
+      "candidate_id": "other-model",
+      "classification": "INCOMPATIBLE",
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Negative model-identity mismatch used in a scope-rejection test; not a selectable model.",
+      "evidence_ref": "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py:73"
+    },
+    {
+      "candidate_id": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "classification": "INCOMPATIBLE",
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Historical B05 local-root inventory name; nonmatching family/artifact format, explicitly not a SigLIP substitute.",
+      "evidence_ref": "88b412d8a3dfcf3fff78eb3c29ea916bd216ce79:docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/local-artifact-inventory.json"
+    },
+    {
+      "candidate_id": "unsloth/Muse-Glimmer-30B-GGUF",
+      "classification": "INCOMPATIBLE",
+      "exact_immutable_revision": "EXACT_REVISION_NOT_OBSERVED",
+      "exact_identity": "Historical B05 local-root inventory name; nonmatching family/artifact format, explicitly not a SigLIP substitute.",
+      "evidence_ref": "88b412d8a3dfcf3fff78eb3c29ea916bd216ce79:docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/local-artifact-inventory.json"
     }
   ],
   "classification_counts": {
@@ -172,9 +219,21 @@
     "CURRENTLY_PERMITTED": 0,
     "HISTORICAL_PILOT_ONLY": 1,
     "TEST_FIXTURE_ONLY": 7,
-    "INCOMPATIBLE": 1,
+    "INCOMPATIBLE": 4,
     "INSUFFICIENT_EVIDENCE": 1
   },
+  "non_candidate_identity_sentinels": [
+    {
+      "value": "NOT_OBSERVED",
+      "treatment": "NOT_A_MODEL_IDENTITY_SENTINEL",
+      "evidence_ref": "config/gate0/default.json"
+    },
+    {
+      "value": "unknown",
+      "treatment": "NOT_A_MODEL_IDENTITY_SENTINEL",
+      "evidence_ref": "src/vip_fvs/real_source_service.py:100,504"
+    }
+  ],
   "exact_revisions_observed": [
     {
       "model_identity": "google/siglip-base-patch16-224",

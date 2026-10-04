@@ -21,7 +21,8 @@ The historical exact candidate is `google/siglip-base-patch16-224@7fd15f0689c79d
 | `google/siglip-base-patch16-224` | `HISTORICAL_PILOT_ONLY` | `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed` observed historically | Not selected or authorized as exact B05 model |
 | Unnamed SigLIP-compatible artifact | `INSUFFICIENT_EVIDENCE` | `EXACT_REVISION_NOT_OBSERVED` | Family constraint only |
 | `vip-fvs-fake-embedder`, `vip-fvs-test-embedder`, `local-test-model`, `model-1`, `model-v4`, `local`, `synthetic-test` | `TEST_FIXTURE_ONLY` | Not applicable | Synthetic/test labels |
-| `other/model` | `INCOMPATIBLE` | Not applicable | Negative mismatch fixture; not a candidate |
+| `other/model`, `other-model` | `INCOMPATIBLE` | Not applicable | Negative mismatch fixtures; not candidates |
+| `Qwen/Qwen3-Embedding-0.6B-GGUF`, `unsloth/Muse-Glimmer-30B-GGUF` | `INCOMPATIBLE` | Not applicable | Historical B05 local-root inventory entries; nonmatching family and explicitly not substitutes |
 
 No exact model is `CURRENTLY_MANDATED` or `CURRENTLY_PERMITTED` by current B05 authority. The full machine-readable inventory, including identities, hashes, statuses, and bounded-root observations, is in [candidate-matrix.json](candidate-matrix.json).
 
@@ -42,7 +43,7 @@ License evidence is locally referenced but remains `LICENSE_AUDIT_CONDITIONAL`: 
 
 ## Current bounded local-artifact observations
 
-Search scope is exactly the three roots already authorized by the Phase-A/model-admission evidence:
+Search scope is exactly the three roots already authorized by the Phase-A/model-admission evidence. The exact bounded methods and fresh 2026-10-05 counts are captured in `candidate-matrix.json` under `fresh_local_search_observation`:
 
 1. `/Users/yusuf/.cache/huggingface/hub`: root observed; 14 immediate `models--*` entries and 7 small snapshot `config.json` files were seen; zero SigLIP config matches. Only small config metadata was read. No candidate config/tokenizer digest was observed.
 2. `/Users/yusuf/.lmstudio/models`: bounded maximum-depth-5 name search found no SigLIP candidate. The previously recorded GGUF names are nonmatching family artifacts and are not substitutes.
@@ -58,7 +59,7 @@ The historical acquisition path `/Users/yusuf/.codex/model-acquisition/...` is o
 
 **Risk:** It remains historical authority only; the bounded roots contain no current complete artifact, the prior license disposition is conditional, and B05 still needs an owner-bound selection record plus a fresh protected-byte admission and independent verification.
 
-**Exact owner sentence:** “I authorize `google/siglip-base-patch16-224` at immutable revision `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed` as the single exact B05 semantic-model selection, with historical expected weights SHA-256 `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8` and processor digest `4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980`; this selection does not authorize acquisition, network access, model loading, provider use, host provisioning, or protected execution.”
+**Exact owner sentence:** “I authorize `google/siglip-base-patch16-224` at immutable revision `7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed` as the single exact B05 semantic-model selection, using only `model.safetensors` plus the six processor/config assets and recorded per-file digests in this dossier, with expected weights SHA-256 `2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8`, processor digest `4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980`, image-preprocessing digest `d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a`, and semantic-space ID `3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a`; this selection does not authorize acquisition, network access, model loading, provider use, host provisioning, or protected execution.”
 
 **Acquisition required:** Yes under the present bounded-root observation unless the exact authorized bytes are separately supplied offline and then verified.
 
