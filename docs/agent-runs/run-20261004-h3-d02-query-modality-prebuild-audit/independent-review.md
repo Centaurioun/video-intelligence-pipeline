@@ -57,4 +57,16 @@ The candidate was revised after the review:
 
 ## Final review round
 
-A second independent review of the revised candidate is pending. Its exact candidate SHA and findings will be appended here before final push.
+**Reviewed candidate:** `9095573c3090700859a8c7f445b545f2daa9a358..7787c61fe4882c5bd30dfbb3db8ca5dd05865121`
+**Assessment:** Ready for disposition as a prebuild audit; not D02 implementation-ready.
+
+The final reviewer confirmed that the round-1 schema and text findings were resolved. It verified the explicit closed capability descriptor schema and non-instance status for code observations; typed NFC rejection versus legacy pass-through; additional Unicode, URI/digest identity, boolean/zero-denominator cases; the side-effect firewall; non-binding interval authority; and the C05/core-version launch gates. No blocker was found.
+
+The reviewer identified one minor precision gap: there was no literal attempted-promotion case for a coarse interval. The oracle now includes `coarse-interval-measured-promotion-refused`, which attempts to relabel a `semantic_seconds` hint as `source_pts`/`MEASURED` and expects `NON_BINDING_REFERENCE_INTERVAL_CANNOT_AUTHORIZE_MEASURED_REFINEMENT`, with no measured/edit artifact. The audit was amended to list this case. This final additive oracle case was not separately re-reviewed.
+
+### Declined to judge
+
+- Runtime behavior and fixture independence of a future D02 implementation; this candidate contains audit artifacts only.
+- Current H3-C05 output and disposition beyond the audit-base observations.
+
+The final review does not imply D02 `READY`.

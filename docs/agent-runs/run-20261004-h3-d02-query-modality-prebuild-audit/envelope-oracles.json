@@ -548,6 +548,33 @@
         }
       },
       "expected": "reject because denominator must be a positive integer"
+    },
+    {
+      "case_id": "coarse-interval-measured-promotion-refused",
+      "input": {
+        "reference_interval": {
+          "time_domain": "semantic_seconds",
+          "start": {
+            "num": 3,
+            "den": 2
+          },
+          "end": {
+            "num": 7,
+            "den": 2
+          },
+          "endpoint_semantics": "half_open",
+          "authority": "REFERENCE_HINT_NON_BINDING"
+        },
+        "attempted_promotion": {
+          "target_time_domain": "source_pts",
+          "evidence_class": "MEASURED",
+          "binding_eligible": true,
+          "edit_boundary": true
+        }
+      },
+      "expected_refusal": "NON_BINDING_REFERENCE_INTERVAL_CANNOT_AUTHORIZE_MEASURED_REFINEMENT",
+      "expected_authority_after_refusal": "REFERENCE_HINT_NON_BINDING",
+      "expected_measured_or_edit_artifact_created": false
     }
   ],
   "independent_fixture_source": {
