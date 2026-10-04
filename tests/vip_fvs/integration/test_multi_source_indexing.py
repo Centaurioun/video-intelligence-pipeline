@@ -190,6 +190,104 @@ def test_mutation_after_wrapper_precheck_refuses_before_index_persistence(tmp_pa
     assert not index_root.exists(), "digest refusal must precede generation/index persistence"
 
 
+def test_indexer_persists_only_verified_snapshot_if_locator_changes_after_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    import numpy as np
+
+    from persistent_local_index import indexer as indexer_module
+    from persistent_local_index.media import SampledFrame, StreamInfo
+    from persistent_local_index.model_space import build_generation_spec
+    from persistent_local_index.storage import connect_db, open_or_create_generation, read_committed_counts
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine, SemanticSpace
+
+    source = tmp_path / "source.mp4"
+    authorized_bytes = b"manifest-authorized-snapshot"
+    changed_bytes = b"changed-after-engine-snapshot"
+    source.write_bytes(authorized_bytes)
+    entry = _entry(source, "rev-a", authorized_bytes)
+    index_root = tmp_path / "index"
+    embedded_payloads = []
+
+    def probe_stream(snapshot):
+        assert Path(snapshot).read_bytes() == authorized_bytes
+        return StreamInfo(0, "synthetic", 16, 16, 1, 1, 1.0)
+
+    def sample_one_pass(snapshot, _interval, frames_dir):
+        frame = Path(frames_dir) / "000000.png"
+        frame.parent.mkdir(parents=True, exist_ok=True)
+        payload = Path(snapshot).read_bytes()
+        frame.write_bytes(payload)
+        return [SampledFrame(0, 0.0, 1, 1, "00:00:00.000", frame)]
+
+    def make_thumbnail(frame, thumbnail, **_kwargs):
+        thumbnail.parent.mkdir(parents=True, exist_ok=True)
+        thumbnail.write_bytes(Path(frame).read_bytes())
+
+    monkeypatch.setattr(indexer_module, "probe_stream", probe_stream)
+    monkeypatch.setattr(indexer_module, "sample_one_pass", sample_one_pass)
+    monkeypatch.setattr(indexer_module, "make_thumbnail", make_thumbnail)
+    original_open_generation = indexer_module.open_or_create_generation
+
+    def mutate_locator_after_snapshot(root, spec):
+        source.write_bytes(changed_bytes)
+        return original_open_generation(root, spec)
+
+    monkeypatch.setattr(indexer_module, "open_or_create_generation", mutate_locator_after_snapshot)
+
+    def embedder(paths):
+        embedded_payloads.extend(Path(path).read_bytes() for path in paths)
+        vectors = np.zeros((len(paths), 768), dtype=np.float32)
+        vectors[:, 0] = 1.0
+        return vectors
+
+    space = SemanticSpace(
+        model_identity="synthetic-test",
+        frozen_revision="synthetic-revision",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        image_preprocessing_digest="3" * 64,
+        text_preprocessing_contract="synthetic-contract",
+        embedding_dim=768,
+        dtype="float32",
+        normalization="l2",
+    )
+    engine = PersistentLocalSemanticIndexEngine()
+    spec = build_generation_spec(space)
+    result = _api()(
+        _manifest((entry,)),
+        index_root=index_root,
+        engine=engine,
+        semantic_space=space,
+        image_embedder=embedder,
+        authorize_source=lambda _entry: True,
+    )
+
+    assert result.results[0].disposition == "INDEXED"
+    assert result.results[0].source_sha256 == entry.source_sha256
+    assert embedded_payloads == [authorized_bytes]
+    changed_digest = hashlib.sha256(changed_bytes).hexdigest()
+    generation = open_or_create_generation(index_root, spec)
+    conn = connect_db(generation)
+    try:
+        objects = conn.execute("SELECT source_sha256, state FROM source_objects").fetchall()
+        locations = conn.execute("SELECT path, source_sha256 FROM source_locations").fetchall()
+        samples = conn.execute("SELECT source_sha256 FROM samples").fetchall()
+        committed_rows, _committed_bytes = read_committed_counts(conn)
+    finally:
+        conn.close()
+
+    assert [(row["source_sha256"], row["state"]) for row in objects] == [
+        (entry.source_sha256, "COMPLETE")
+    ]
+    assert [(row["path"], row["source_sha256"]) for row in locations] == [
+        (str(source), entry.source_sha256)
+    ]
+    assert [row["source_sha256"] for row in samples] == [entry.source_sha256]
+    assert changed_digest not in {row["source_sha256"] for row in objects + samples}
+    assert committed_rows == 1
+
+
 def test_source_digest_change_refuses_that_entry_without_touching_unrelated_complete_entries(tmp_path: Path):
     changed = tmp_path / "changed.bin"
     good = tmp_path / "good.bin"

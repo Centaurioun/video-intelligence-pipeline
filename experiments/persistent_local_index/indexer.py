@@ -26,8 +26,10 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
+import tempfile
 import traceback
 import uuid
 from dataclasses import dataclass
@@ -161,6 +163,23 @@ def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
     )
 
 
+def _copy_source_snapshot(source: Path, destination: Path) -> str:
+    """Copy a source and return the digest of exactly the copied bytes."""
+    source = Path(source)
+    destination = Path(destination)
+    before = _source_stat_fingerprint(source)
+    digest = hashlib.sha256()
+    with source.open("rb") as reader, destination.open("xb") as writer:
+        for chunk in iter(lambda: reader.read(1 << 20), b""):
+            digest.update(chunk)
+            writer.write(chunk)
+        writer.flush()
+        os.fsync(writer.fileno())
+    if _source_stat_fingerprint(source) != before:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    return digest.hexdigest()
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
@@ -168,10 +187,12 @@ def index_one_source(
     image_embedder: Callable[[Sequence[Path]], np.ndarray],
     *,
     expected_source_sha256: str | None = None,
+    source_location_path: Path | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
     video = Path(video)
-    display_path = str(video)
+    location_path = Path(source_location_path) if source_location_path is not None else video
+    display_path = str(location_path)
     try:
         initial_fingerprint = _source_stat_fingerprint(video)
         source_sha256 = sha256_file(video)
@@ -202,11 +223,11 @@ def index_one_source(
                     display_path, source_sha256, "FAILED", None, None,
                     "SOURCE_CHANGED_DURING_INDEXING",
                 )
-            disposition = "REUSED_DUPLICATE" if _is_new_location(conn, video, source_sha256) else "SKIPPED_UNCHANGED"
+            disposition = "REUSED_DUPLICATE" if _is_new_location(conn, location_path, source_sha256) else "SKIPPED_UNCHANGED"
             with conn:
                 if expected_source_sha256 is not None:
                     reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
-                _upsert_location(conn, video, source_sha256)
+                _upsert_location(conn, location_path, source_sha256)
             return SourceIndexResult(
                 display_path, source_sha256, disposition,
                 int(existing["row_start"]), int(existing["row_end"]), None,
@@ -264,7 +285,7 @@ def index_one_source(
                 stream_index=stream.stream_index,
             )
             with conn:
-                _upsert_location(conn, video, source_sha256)
+                _upsert_location(conn, location_path, source_sha256)
                 _supersede_unreferenced_objects(conn, source_sha256)
         finally:
             conn.close()
@@ -457,26 +478,33 @@ def index_inputs(
     """Index every authorized input under ONE writer lock for the invocation."""
     expected_source_sha256 = getattr(input_path, "expected_source_sha256", None)
     videos = discover_inputs(input_path)
+    source_location_path = None
+    snapshot_context = None
     if expected_source_sha256 is not None:
-        # This caller is binding one explicit manifest entry to one source.
-        # Validate before generation creation/reconciliation, which can repair
-        # durable vector tails even when no source is ultimately indexed.
+        # Pin the manifest-authorized bytes before generation creation. All
+        # probe/sample/embed reads below use this private snapshot, so a later
+        # path replacement cannot change bytes eligible for index persistence.
         if len(videos) != 1:
             raise ValueError("EXPECTED_SOURCE_DIGEST_REQUIRES_SINGLE_FILE")
-        video = videos[0]
-        try:
-            fingerprint = _source_stat_fingerprint(video)
-            observed = sha256_file(video)
-            if _source_stat_fingerprint(video) != fingerprint:
-                raise ValueError("SOURCE_CHANGED_DURING_HASH")
-        except (OSError, ValueError) as exc:
+        source_location_path = videos[0]
+        if source_location_path.is_symlink() or not source_location_path.is_file():
             observed = ""
-            error = f"SOURCE_UNREADABLE:{exc}"
+            error = "SOURCE_NOT_REGULAR_FILE"
         else:
-            error = "EXPECTED_SOURCE_DIGEST_MISMATCH"
+            snapshot_context = tempfile.TemporaryDirectory(prefix="persistent-index-source-")
+            snapshot_path = Path(snapshot_context.name) / source_location_path.name
+            try:
+                observed = _copy_source_snapshot(source_location_path, snapshot_path)
+            except (OSError, ValueError) as exc:
+                observed = ""
+                error = f"SOURCE_UNREADABLE:{exc}"
+            else:
+                error = "EXPECTED_SOURCE_DIGEST_MISMATCH"
         if observed != expected_source_sha256:
+            if snapshot_context is not None:
+                snapshot_context.cleanup()
             failed = SourceIndexResult(
-                str(video), observed, "FAILED", None, None, error,
+                str(source_location_path), observed, "FAILED", None, None, error,
             )
             return IndexSummary(
                 generation_id=spec.generation_id,
@@ -486,29 +514,35 @@ def index_inputs(
                 failed=1,
                 results=(failed,),
             )
+        videos = (snapshot_path,)
 
-    generation = open_or_create_generation(index_root, spec)
-    with WriterLock(generation.lock):
-        # A manifest-bound source is checked again in index_one_source before
-        # its DB connection/reconciliation. The ordinary bulk path retains the
-        # invocation-level repair behavior.
-        if expected_source_sha256 is None:
-            conn = connect_db(generation)
-            try:
-                reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
-            finally:
-                conn.close()
+    try:
+        generation = open_or_create_generation(index_root, spec)
+        with WriterLock(generation.lock):
+            # A manifest-bound source is checked against the private snapshot
+            # in index_one_source before source-specific DB changes. The
+            # ordinary bulk path keeps invocation-level repair behavior.
+            if expected_source_sha256 is None:
+                conn = connect_db(generation)
+                try:
+                    reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
+                finally:
+                    conn.close()
 
-        results = tuple(
-            index_one_source(
-                video,
-                generation,
-                spec,
-                image_embedder,
-                expected_source_sha256=expected_source_sha256,
+            results = tuple(
+                index_one_source(
+                    video,
+                    generation,
+                    spec,
+                    image_embedder,
+                    expected_source_sha256=expected_source_sha256,
+                    source_location_path=source_location_path,
+                )
+                for video in videos
             )
-            for video in videos
-        )
+    finally:
+        if snapshot_context is not None:
+            snapshot_context.cleanup()
 
     return IndexSummary(
         generation_id=spec.generation_id,
