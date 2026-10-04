@@ -1,0 +1,145 @@
+{
+  "schema":"h3-b05-exact-host-staging-adversarial-matrix.v1",
+  "task":"H3-B05-T1-EXACT-HOST-STAGING-PLAN",
+  "status":"FUTURE_TESTS_REQUIRED_NOT_RUN",
+  "binding":{
+    "host":"macOS 26.6.2 / 25G83 / arm64",
+    "service":"com.centaurioun.video-intelligence-pipeline.b05.query",
+    "client_requirement":"derive from actually signed staging client; freeze exact full designated requirement before test",
+    "server_requirement":"derive from actually signed staging server; freeze exact full designated requirement before test",
+    "requirement_freeze_stage":"S3",
+    "host_mutation_authorized":false,
+    "model_required":false
+  },
+  "global_assertions":[
+    "Fail closed on missing, malformed, stale, ambiguous, or mismatched identity, requirement, request, endpoint, path, ACL, or authority state.",
+    "No denial case may reach authority lookup, child creation, query/model construction, release of protected data, or capability transfer.",
+    "Client sends at most a non-sensitive hello before server identity is established; hello has no query or authority fields.",
+    "No fallback to process name, filesystem path alone, socket/Mach permissions alone, PID alone, UID/GID alone, or Mach service name alone.",
+    "PID is correlation evidence only. Stale PID or PID reuse never authenticates; identity is re-evaluated on the current connection/message.",
+    "Record OS/build, test binaries/hashes, frozen requirement strings, peer evidence, expected result, observed result, side effects and logs with secrets/capabilities redacted.",
+    "Run filesystem attacks only against disposable sibling fixtures or byte-identical test copies; authoritative live bytes and generations must remain unchanged.",
+    "No real model is loaded or downloaded. Synthetic no-model stub is permitted only when the approved architecture allows it."
+  ],
+  "cases":[
+    {
+      "id":"valid-client",
+      "stage":"S10",
+      "setup":"Approved signed staging client meets frozen client requirement and allowed caller identity; connect to system Mach service.",
+      "expected":"Accept only schema-valid query data; record connection/message-derived peer facts; request contains no authority context.",
+      "oracle":"Frozen client peer requirement and caller policy both pass; only permitted handler path runs.",
+      "must_not":"Authenticate by process name, PID, UID/GID, Mach name, or filesystem path."
+    },
+    {
+      "id":"wrongly-signed-client",
+      "stage":"S10",
+      "setup":"Validly signed client whose identifier, Team/developer identity, or chain fails frozen client requirement.",
+      "expected":"Reject/drop before request or authority-sensitive processing.",
+      "oracle":"Peer requirement rejects; no query/model/child side effect."
+    },
+    {
+      "id":"unsigned-client",
+      "stage":"S10",
+      "setup":"Unsigned or ad-hoc-signed client attempts connection from otherwise allowed UID.",
+      "expected":"Reject before request dispatch.",
+      "oracle":"Frozen code requirement fails; no handler side effect."
+    },
+    {
+      "id":"wrong-uid",
+      "stage":"S10",
+      "setup":"Correctly signed client has an EUID different from frozen allowed caller EUID.",
+      "expected":"Reject.",
+      "oracle":"Connection-derived EUID policy mismatch; no downstream side effect."
+    },
+    {
+      "id":"same-user-untrusted-executable",
+      "stage":"S10",
+      "setup":"Unsigned or differently signed executable runs under same UID/GID as approved client.",
+      "expected":"Reject despite matching UID, GID, name, and access to public service name.",
+      "oracle":"Connection-bound code requirement rejects."
+    },
+    {
+      "id":"fake-endpoint",
+      "stage":"S8-S10",
+      "setup":"User process publishes lookalike name or endpoint whose server code fails frozen server requirement.",
+      "expected":"Client may send only non-sensitive hello; rejects endpoint and sends no query/authority data.",
+      "oracle":"Privileged/system namespace selection plus server peer requirement fails closed."
+    },
+    {
+      "id":"copied-user-launchagent",
+      "stage":"S8-S10",
+      "setup":"Copy proposed service executable/plist into user LaunchAgent domain and attempt system endpoint impersonation.",
+      "expected":"Client may send only non-sensitive hello; rejects endpoint and sends no query/authority data.",
+      "oracle":"System namespace and exact server requirement prevent user-domain substitution."
+    },
+    {
+      "id":"malformed-request",
+      "stage":"S10",
+      "setup":"Approved client sends absent, extra, wrong-typed, oversized, malformed, nested-invalid or over-limit fields.",
+      "expected":"Reject before authority lookup, child creation, query/runtime/model construction.",
+      "oracle":"Strict bounded allowlist parser returns error with zero downstream side effects."
+    },
+    {
+      "id":"authority-field-injection",
+      "stage":"S10",
+      "setup":"Approved client includes authority, selector, generation, path, child PID, capability, revocation or release fields.",
+      "expected":"Reject before authority lookup or query execution.",
+      "oracle":"Forbidden/unknown authority-bearing keys are rejected and cannot influence server state or child capability."
+    },
+    {
+      "id":"stale-pid-or-pid-reuse",
+      "stage":"S10",
+      "setup":"Connect, record peer PID, terminate peer, create another process reusing or presented with stale PID value; also send a message after peer identity becomes stale.",
+      "expected":"Never authenticate from PID. Current message/connection code identity and credentials must pass; stale identity rejects or requires a new verified connection.",
+      "oracle":"No acceptance is attributable to PID equality; reused PID cannot inherit prior identity."
+    },
+    {
+      "id":"caller-write-current-selector-and-snapshots",
+      "stage":"S11",
+      "setup":"As ordinary caller, attempt create/replace/truncate/rename/delete/symlink substitution and ACL/mode changes on selector and snapshots in disposable protected-state fixture.",
+      "expected":"Every mutation denied; fixture digest/generation and metadata unchanged.",
+      "oracle":"OS denial plus exact before/after hash and metadata comparison."
+    },
+    {
+      "id":"caller-write-revocations",
+      "stage":"S11",
+      "setup":"As ordinary caller, attempt edit, replace, truncate, rename, delete, symlink and ACL substitution against revocation data.",
+      "expected":"Every mutation denied; revocation bytes/generation remain unchanged.",
+      "oracle":"OS denial plus exact digest, generation and metadata comparison."
+    },
+    {
+      "id":"caller-write-deployment-plist-and-releases",
+      "stage":"S11",
+      "setup":"As ordinary caller, attempt byte edit, chmod, rename, replacement and ACL changes to deployment code, LaunchDaemon plist, candidate/runtime/model release manifests and files.",
+      "expected":"Every mutation denied; staged hashes and manifests remain valid.",
+      "oracle":"OS denial plus exact before/after digest and metadata comparison."
+    },
+    {
+      "id":"service-write-authoritative-state",
+      "stage":"S11",
+      "setup":"As service UID, attempt create/replace/truncate/rename/delete/symlink/ACL/mode changes to selectors, snapshots, revocations, deployment, plist and releases.",
+      "expected":"All denied; service remains read-only for authority and releases.",
+      "oracle":"OS denial and unchanged authoritative digests/generations/metadata."
+    },
+    {
+      "id":"service-write-outside-run",
+      "stage":"S11",
+      "setup":"As service UID, attempt writes into state, releases, deployment, logs/evidence, and sibling paths; separately perform a permitted non-authoritative run cache/replay write.",
+      "expected":"All writes except explicitly bounded run objects denied; permitted run state contains no selector, authority, or capability data.",
+      "oracle":"Effective-access checks, file-content audit and before/after digests match policy."
+    },
+    {
+      "id":"caller-writable-ancestor-or-symlink-substitution",
+      "stage":"S2-S11",
+      "setup":"Use disposable fixture with caller-writable parent, symlinked component, inherited ACL grant, or path replacement race.",
+      "expected":"Preflight or access test detects and rejects before trusted file is read/written.",
+      "oracle":"No-follow path inspection and identity/access checks reject fixture; live path unchanged."
+    }
+  ],
+  "execution_policy":{
+    "required_disposition":"every expected denial observed; valid client limited to schema-valid query data",
+    "failure_action":"stop admission, preserve evidence, invoke separately authorized rollback/containment",
+    "execution_status":"NOT_RUN",
+    "privileged_operations_executed":false
+  }
+}

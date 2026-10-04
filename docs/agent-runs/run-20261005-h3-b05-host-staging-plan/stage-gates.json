@@ -1,0 +1,219 @@
+{
+  "schema": "h3-b05-exact-host-staging-stage-gates.v1",
+  "task": "H3-B05-T1-EXACT-HOST-STAGING-PLAN",
+  "status": "B05_EXACT_HOST_STAGING_PLAN_READY",
+  "execution_authorized": false,
+  "host_target": {"product":"macOS 26.6.2","build":"25G83","architecture":"arm64"},
+  "inputs": {
+    "provisioning_plan":"d97ed96078ea5a9ff3f0bb2095be5227594b0b1c",
+    "phase_a":"2d138a1a19bd3ae68d0d7183294d6a3458143e8f",
+    "phase_bc_packet":"bee6a8dae9dfd7080a24696fe80f772b3677e382",
+    "platform_validation":"6de8a42edef75cc545056a690fd97962cdc65fe6",
+    "xpc_codesign_audit":"d5a94d5a0c625579fac2cd9840a45a773dee85fc"
+  },
+  "identity": {
+    "service_account":"vipb05svc","service_group":"vipb05svc",
+    "uid":"managed_dynamic_unassigned","gid":"managed_dynamic_unassigned",
+    "launchd_label":"com.centaurioun.video-intelligence-pipeline.b05.supervisor",
+    "mach_service":"com.centaurioun.video-intelligence-pipeline.b05.query",
+    "protected_root":"/Library/Application Support/Video Intelligence Pipeline/B05"
+  },
+  "stages": [
+    {
+      "id":"S0","name":"exact_host_preflight_collision_recheck",
+      "privilege_needed":"read_only_no_elevation",
+      "files_state_changed":"timestamped preflight evidence only",
+      "exact_verification":[
+        "Re-read product version, build, architecture, operator identity and effective Directory Services search policy.",
+        "Recheck effective account/group/UID/GID collisions, system launchd label, protected-root ancestors, symlinks, ACLs, flags, volume, relevant Mach namespace observations and signing identities.",
+        "Use only locally documented read/query forms; record command versions, outputs, scope and limitations.",
+        "Confirm checks describe this exact host and immediately precede later writes."
+      ],
+      "rollback_prerequisite":"none_read_only_preserve_receipt",
+      "stop_condition":"host mismatch; collision or ambiguous lookup; unexpected path/ACL/flag/symlink/volume; required trust primitive unavailable; threat boundary changed.",
+      "go_condition":"exact host and explicitly scoped collision/path checks are unambiguous"
+    },
+    {
+      "id":"S1","name":"account_group_provisioning",
+      "privilege_needed":"separately_authorized_account_admin_or_managed_device_provisioner",
+      "files_state_changed":"Directory Services identity records and provisioner audit state",
+      "exact_verification":[
+        "Pass ACCOUNT_PROVISIONER_SELECTION_GATE before any account operation.",
+        "Evidence includes exact OS/build-supported primary documentation, approved operation manifest, accountable provisioner, disposable rehearsal or equivalent, managed UID/GID allocation and effective-search-policy uniqueness, no-usable-credential/login-path policy, shell/home behavior, SecureToken state, primary/supplementary-group outcome, and recovery/removal semantics.",
+        "After authorized creation require one effective account and group mapping, unique nonzero numeric UID/GID, UID not 501, no admin/caller-specific or unexpected supplementary groups, no caller-owned home, approved noninteractive credential policy and intended SecureToken state."
+      ],
+      "rollback_prerequisite":"documented or rehearsed provisioner-specific account/group reversal and ownership-impact inventory",
+      "stop_condition":"provisioner gate unresolved; unsupported or guessed command sequence; fixed ID required without reviewed decision; collision, ambiguous identity, credential/home/token/group mismatch; rollback unknown.",
+      "go_condition":"selection-gate evidence independently checked and all resolved account/group properties match policy",
+      "account_provisioner_selection_gate":{
+        "status":"UNRESOLVED",
+        "candidate_category":"exact-host documented owner-approved MDM or installer workflow only if every required account property is evidenced",
+        "selected_mechanism":null,
+        "prohibited_inference":[
+          "sysadminctl executable presence is not a supported recipe",
+          "dscl primitives do not authorize an undocumented account-creation sequence",
+          "older macOS instructions do not establish macOS 26.6.2 support"
+        ]
+      }
+    },
+    {
+      "id":"S2","name":"protected_root_creation_ownership_mode_acl_validation",
+      "privilege_needed":"separately_authorized_host_admin_or_root_through_approved_staging_mechanism",
+      "files_state_changed":"protected root and reviewed directory manifest; authority and release state remains empty",
+      "exact_verification":[
+        "Recheck every ancestor with no-follow semantics immediately before creation.",
+        "Record owner, group, mode, ACL, flags, type, mount and symlink resolution for every path component.",
+        "Use disposable sibling fixtures to prove caller cannot write protected paths and service can write only non-authoritative run state.",
+        "Verify service cannot write deployment, state, selector, revocation, release, plist or evidence paths; compare manifest and effective-access results."
+      ],
+      "rollback_prerequisite":"pre-creation absent-state receipt, tested containment path, protected-state retention/recovery custody decision",
+      "stop_condition":"existing target; ancestor or ACL allows caller write; symlink substitution; any service authority write; unverified mode, ownership, inheritance, flags or effective access.",
+      "go_condition":"path manifest, ancestor metadata and effective caller/service access tests match exactly"
+    },
+    {
+      "id":"S3","name":"staging_binary_build_signing_identity_freeze",
+      "privilege_needed":"nonprivileged_build; approved staging publisher for protected writes; explicitly approved signing identity/service",
+      "files_state_changed":"versioned synthetic supervisor/client/scrubber binaries and public manifests in non-live staging",
+      "exact_verification":[
+        "Record source revision, toolchain, dependency/runtime closure, binary digests, entitlements and signer identity.",
+        "Use only explicitly approved staging signing identity; observed Apple Development Team ID 67CW4SFWPM is development evidence, not deployment approval.",
+        "Derive designated requirements by inspecting each actually signed binary with exact-host documented signing tool; capture full public requirement strings and tool output.",
+        "Freeze client/server requirements, signing identifiers, Team/developer identity, hashes, host build and manifest before XPC tests.",
+        "Do not copy/export private-key material or include it in evidence."
+      ],
+      "rollback_prerequisite":"versioned quarantine/disable and evidence preservation; no overwrite of prior candidate",
+      "stop_condition":"no approved staging signer; signature/hash/runtime mismatch; ambiguous requirement; private-key export; synthetic no-model stub disallowed by approved architecture.",
+      "go_condition":"signed staging files and derived exact requirements are frozen and independently inspectable"
+    },
+    {
+      "id":"S4","name":"first_executable_environment_scrubber_validation",
+      "privilege_needed":"nonprivileged_build_and_isolated_disposable_staging_execution",
+      "files_state_changed":"scrubber fixtures and test evidence only",
+      "exact_verification":[
+        "Prove signed native scrubber is first executable and protected loader behavior blocks injection before its entry.",
+        "Launch under deliberately contaminated conditions and observe exact allowlist only at supervisor entry.",
+        "Test hostile PATH, DYLD_*, Python/module/site/venv paths, model/cache variables, provider credentials, config overrides, HOME-derived authority and repository-identified dangerous variables.",
+        "Verify CWD, argv, file descriptors, runtime/import paths and exec chain; plist variables alone do not satisfy the test."
+      ],
+      "rollback_prerequisite":"disposable fixture cleanup does not touch live protected state; redact credentials in preserved failures",
+      "stop_condition":"unexpected variable reaches service; loader-controlled code can run before scrub; caller chooses interpreter/import/runtime; proof relies only on plist.",
+      "go_condition":"independent evidence proves first-executable loader boundary and exact allowlist on target build"
+    },
+    {
+      "id":"S5","name":"launchdaemon_plist_preparation_validation",
+      "privilege_needed":"nonprivileged_staging_authoring_validation; approved publisher for protected staging write",
+      "files_state_changed":"versioned staging plist and validation receipt only; no LaunchDaemons installation",
+      "exact_verification":[
+        "Validate label, UserName, GroupName, InitGroups=false, ProgramArguments first element, WorkingDirectory, MachServices, RunAtLoad=false, KeepAlive=false, ProcessType and additive environment against target launchd manual.",
+        "Validate plist structure/key types with target-release property-list tooling.",
+        "Verify every referenced path, digest, owner, ACL and non-caller-writable ancestor.",
+        "Confirm scrubber proof is separate and complete."
+      ],
+      "rollback_prerequisite":"staging plist is independently versioned/quarantinable; system service remains absent",
+      "stop_condition":"validation error/warning, unexpected key/path, identity mismatch, manual mismatch, first executable not scrubber, or plist used as scrub substitute.",
+      "go_condition":"frozen staging plist hash and offline validation match signed binaries and path policy"
+    },
+    {
+      "id":"S6","name":"system_domain_registration",
+      "privilege_needed":"separately_authorized_root_or_admin",
+      "files_state_changed":"installed LaunchDaemon plist and system-domain registration",
+      "exact_verification":[
+        "Repeat collisions and protected-path checks; compare installed plist digest to S5.",
+        "Use only exact target-release documented registration syntax; candidate documented form is launchctl bootstrap system <plist-path>.",
+        "Query launchctl print system/com.centaurioun.video-intelligence-pipeline.b05.supervisor and inspect exact state.",
+        "Verify matching documented bootout form is ready; do not use bootout system/<plist-path>."
+      ],
+      "rollback_prerequisite":"exact-target disable and bootout path validated and immediately available; absent-state and plist hash retained",
+      "stop_condition":"collision, hash or metadata mismatch, unsupported lifecycle form, unexpected registration, or no immediate containment path.",
+      "go_condition":"only intended service registered in system domain with test-only admission"
+    },
+    {
+      "id":"S7","name":"process_identity_verification",
+      "privilege_needed":"read_only_process_observation",
+      "files_state_changed":"runtime identity and launch evidence only",
+      "exact_verification":[
+        "Independently measure actual process EUID, primary EGID and complete supplementary group vector.",
+        "Compare with S1 account decision; verify executable hash/designated requirement, parent/launch identity and CWD.",
+        "Prove no root, admin, interactive-user or unexpected group membership and measure InitGroups=false behavior."
+      ],
+      "rollback_prerequisite":"verified disable/bootout; capture volatile evidence before stop when safe",
+      "stop_condition":"UID/GID/group mismatch, unexpected identity, executable mismatch, or inadequate live credential evidence.",
+      "go_condition":"live process identity exactly matches frozen account policy"
+    },
+    {
+      "id":"S8","name":"mach_xpc_listener_bringup",
+      "privilege_needed":"authorized_staging_service_start_and_read_only_observation",
+      "files_state_changed":"ephemeral listener/endpoint/process state and test logs",
+      "exact_verification":[
+        "Prove launchd check-in and real listener readiness on exact build.",
+        "Verify privileged system Mach selection, peer requirement before requests, message-bound SecCodeCreateWithXPCMessage and supplemental connection PID/EUID/EGID.",
+        "Prove fake same-name endpoint fails server identity and bootout removes listener/endpoint.",
+        "Hello contains no query or authority inputs; no query/model construction."
+      ],
+      "rollback_prerequisite":"captured endpoint/process state and verified disable/bootout",
+      "stop_condition":"listener failure, namespace ambiguity, absent message-bound identity, requirement error, fake endpoint accepted, or fallback to name/PID/UID/GID/socket mode.",
+      "go_condition":"listener operates and endpoint spoofing fails closed on exact host"
+    },
+    {
+      "id":"S9","name":"client_server_code_requirement_verification",
+      "privilege_needed":"nonprivileged_client_test_and_authorized_staging_listener",
+      "files_state_changed":"requirement comparison evidence only",
+      "exact_verification":[
+        "Re-read designated requirements from frozen actually signed staging binaries.",
+        "Byte-compare with S3 frozen strings, identifiers, Team/developer identity and binary hashes.",
+        "Configure each direction before resume/send/dispatch; setup, compile, identity and requirement failures fail closed.",
+        "No requirement is copied from bundle label or earlier build."
+      ],
+      "rollback_prerequisite":"versioned requirement/binary binding and staging disable path",
+      "stop_condition":"requirement drift, derivation not from signed binary, signer approval ambiguity, setter failure, or key material requested.",
+      "go_condition":"both peer directions enforce frozen requirements on exact binaries"
+    },
+    {
+      "id":"S10","name":"xpc_adversarial_peer_request_matrix",
+      "privilege_needed":"authorized_staging_operator_with_disposable_local_fixtures",
+      "files_state_changed":"disposable fixtures and test result evidence",
+      "exact_verification":[
+        "Run every matrix case including the nine named cases and stale PID/reuse.",
+        "Every denial precedes authority lookup, child creation, query/model construction and protected-data release.",
+        "Client sends at most non-sensitive hello before server identity succeeds.",
+        "Capture OS, requirement strings, binary hashes, peer evidence and side effects; no PID-only authentication."
+      ],
+      "rollback_prerequisite":"disable/bootout ready; fixtures and disposable accounts enumerated; secrets/capabilities absent from logs",
+      "stop_condition":"any denial case accepted, denied case has side effect, stale PID/reuse authenticates, test flaky/unobservable, or forbidden fallback used.",
+      "go_condition":"all expected accept/reject and global fail-closed assertions pass"
+    },
+    {
+      "id":"S11","name":"authority_state_write_permission_attack_tests",
+      "privilege_needed":"authorized_tests_under_ordinary_caller_and_service_identities",
+      "files_state_changed":"disposable sibling fixtures; authoritative live bytes remain unchanged",
+      "exact_verification":[
+        "Attempt caller writes to selectors, snapshots, revocations, deployment, plist and candidate/runtime/model releases.",
+        "Attempt service writes to every authoritative object/release; all are denied.",
+        "Prove service writes only approved non-authoritative run replay/cache state.",
+        "Compare before/after authoritative digests, generations, owner/group/mode/ACL/flags and symlink targets."
+      ],
+      "rollback_prerequisite":"disposable copies/siblings and verified cleanup; preserve live protected state and evidence",
+      "stop_condition":"write succeeds outside run, authoritative state changes, result unattributable or live state is touched.",
+      "go_condition":"every authority write attempt is denied with live state unchanged"
+    },
+    {
+      "id":"S12","name":"rollback",
+      "privilege_needed":"separate_explicit_authority_for_each_action",
+      "files_state_changed":"only individually authorized layer; protected authority state preserved by default",
+      "exact_verification":[
+        "Disable new admission; verify denial; capture volatile evidence when safe without capability bytes.",
+        "Stop/drain supervisor and children; prove no protected-path handles remain.",
+        "Boot out exact system-domain service with verified form; prove job and endpoint absent.",
+        "Treat plist, binaries/runtime, protected-state handling, group removal and account removal as separate authorized actions; account last."
+      ],
+      "rollback_prerequisite":"per-layer recovery/retention and exact-target containment verified before first mutation; account removal semantics from S1",
+      "stop_condition":"cannot disable admission, handles remain, target ambiguous, evidence overwrite, state custody unclear, UID/GID reused, or revocation/generation rollback risk.",
+      "go_condition":"HOST_TRUST_STAGING_COMPLETE only after authorized trust checks and rollback exercise pass; model admission remains separate"
+    }
+  ],
+  "terminal_states":{
+    "HOST_TRUST_STAGING_COMPLETE":"host trust boundary only; does not imply model availability/admission or archive access",
+    "MODEL_ARTIFACT_ADMITTED":"separate later authorization and artifact gate; not part of this run"
+  },
+  "privileged_operations_executed":false
+}

@@ -1,0 +1,139 @@
+{
+  "schema":"h3-b05-exact-host-staging-rollback-map.v1",
+  "task":"H3-B05-T1-EXACT-HOST-STAGING-PLAN",
+  "status":"PLAN_ONLY_NOT_EXECUTED",
+  "bundled_destructive_rollback":false,
+  "ordering":"Each row is a distinct later decision/action. Do not combine, infer authority, or advance automatically. Service disable and bootout precede removals. Protected state is preserved by default. Group removal precedes account removal; account removal is last and separate.",
+  "common_preconditions":[
+    "A later explicit owner authorization identifies the exact plan/hash, host/build, operator, allowed rollback action(s), recovery contact and retention decision.",
+    "Capture live process/child identities, current job/endpoint state, open handles, relevant generation/digest metadata, logs and before-state when safe. Never record capability bytes or credentials.",
+    "Confirm exact service target and target-release-supported action syntax from local documentation before each lifecycle mutation.",
+    "If admission cannot be disabled or state is ambiguous, stop and escalate while preserving the host."
+  ],
+  "actions":[
+    {
+      "id":"R1",
+      "action":"service_disable",
+      "separate_authorization":"required",
+      "privilege_needed":"as defined by the separately validated disable control",
+      "state_changed":"admission control only; no files removed",
+      "prerequisite":"disable mechanism/publisher and emergency containment path were rehearsed; evidence capture is safe",
+      "steps":[
+        "Disable new admission using the validated control.",
+        "If that control or publisher is unavailable, use only the pre-authorized emergency containment action; do not wait while new requests remain possible.",
+        "Verify a fresh valid-looking request is rejected before authority lookup, child creation, query/model work, or protected-data release."
+      ],
+      "verification":"admission remains disabled and denial is observed; record mechanism, result and any unavailable volatile evidence",
+      "stop_condition":"cannot stop new admission or observed request reaches downstream work",
+      "never":"Do not delete plist, binaries, account, group, or protected state as part of disable."
+    },
+    {
+      "id":"R2",
+      "action":"service_bootout",
+      "separate_authorization":"required",
+      "privilege_needed":"documented system-domain administrator/root authority",
+      "state_changed":"system launchd job registration and listener availability",
+      "prerequisite":"R1 verified; volatile evidence captured where safe; exact bootout target form verified for target release",
+      "steps":[
+        "Stop/drain or terminate supervisor and children under the separately approved operator procedure.",
+        "Verify no process holds protected paths or retains a relevant listener/handle.",
+        "Boot out the exact system-domain service using the verified form. Supplied platform evidence documents candidate forms using the system domain plus plist path or the system/<label> service target; choose and record exactly one after local verification. Never use the invalid mixed form bootout system/<plist-path>.",
+        "Query exact label and endpoint state."
+      ],
+      "verification":"job absent, no respawn, Mach endpoint absent, all supervised processes stopped, no protected-path handles",
+      "stop_condition":"ambiguous target, bootout failure, active child/handle, endpoint persists or new admission resumes",
+      "never":"Do not remove installed plist or protected files here."
+    },
+    {
+      "id":"R3",
+      "action":"plist_removal",
+      "separate_authorization":"required and distinct from bootout",
+      "privilege_needed":"documented administrator/root authority",
+      "state_changed":"installed LaunchDaemon plist only",
+      "prerequisite":"R2 verified; exact installed plist digest/path and retention evidence preserved",
+      "steps":[
+        "Confirm service remains unregistered and target plist is the expected frozen digest.",
+        "Remove or quarantine only that exact plist using the approved host procedure.",
+        "Re-query exact launchd label and inspect plist path."
+      ],
+      "verification":"plist absent or safely quarantined as authorized; service label and endpoint remain absent; unrelated LaunchDaemons unchanged",
+      "stop_condition":"digest/path mismatch, job reappears, or evidence would be overwritten",
+      "never":"No wildcard or directory-wide cleanup."
+    },
+    {
+      "id":"R4",
+      "action":"staging_runtime_binary_removal",
+      "separate_authorization":"required and distinct from plist removal",
+      "privilege_needed":"approved staging publisher/administrator as specified by later authorization",
+      "state_changed":"named staging binaries, runtime and temporary fixtures only",
+      "prerequisite":"R2 verified; no process holds files; exact manifests and digests preserved; retention disposition approved",
+      "steps":[
+        "Enumerate exact staged version and all references.",
+        "Quarantine or remove only the explicitly authorized version and test fixtures.",
+        "Verify no process, plist, symlink or launchd reference points to removed paths."
+      ],
+      "verification":"only named version affected; no open handles/references; retained manifests and failure evidence remain readable",
+      "stop_condition":"open handle, unknown reference, ambiguous ownership, shared version, or retention conflict",
+      "never":"Do not bundle with plist removal or delete shared runtimes/caches."
+    },
+    {
+      "id":"R5",
+      "action":"protected_state_handling",
+      "separate_authorization":"separate explicit retention/archive/delete decision; default is preserve",
+      "privilege_needed":"named authorized state custodian; exact level follows approved procedure",
+      "state_changed":"none by default; an independently authorized archive or removal may change only named state",
+      "prerequisite":"service and children stopped; state/generation/revocation inventory and custody location validated; required evidence retained",
+      "steps":[
+        "Preserve selectors, snapshots, revocations, manifests, logs, generations and ownership/ACL evidence in place unless separate decision authorizes a specific action.",
+        "If archival is authorized, verify destination custody, integrity and access before copy/transfer; retain revocations and generation history.",
+        "If deletion is separately authorized, verify exact scope, dependencies and retention approval; no rollback may lower generation or silently remove a revocation."
+      ],
+      "verification":"digest/generation and revocation set remain consistent or archival receipt proves integrity and custody; no unauthorized path changed",
+      "stop_condition":"unclear owner, custody, retention, generation relationship, open handle, or revocation impact",
+      "never":"No destructive bundled state rollback; no restoring an older selector that loses revocations."
+    },
+    {
+      "id":"R6",
+      "action":"group_removal",
+      "separate_authorization":"required, separate cleanup task",
+      "privilege_needed":"account/group administrator through selected supported provisioner",
+      "state_changed":"only the vipb05svc group record if still uniquely identified",
+      "prerequisite":"R2-R5 dispositions complete; enumerate memberships, processes, file ownership and all references; provisioner removal semantics revalidated on exact host",
+      "steps":[
+        "Resolve group uniquely and confirm no remaining member/process or file ownership depends on its numeric GID.",
+        "Use only the same or newly approved supported provisioner; do not invent a group deletion command.",
+        "Verify effective group lookup, GID availability/ownership and search-policy effects afterward."
+      ],
+      "verification":"only intended group removed; no orphaned required files or unexpected identity changes",
+      "stop_condition":"ambiguous/duplicate group, UID/GID used by unrelated files, dependent process/reference, or unsupported removal semantics",
+      "never":"Do not remove the account in this action."
+    },
+    {
+      "id":"R7",
+      "action":"account_removal_last",
+      "separate_authorization":"required as a later independent owner decision",
+      "privilege_needed":"account administrator through selected supported provisioner",
+      "state_changed":"only the vipb05svc account record if still uniquely identified",
+      "prerequisite":"R1-R6 dispositions complete; no process, file, launchd record, recovery dependency or retained artifact relies on its UID; exact UID and ownership inventory preserved",
+      "steps":[
+        "Resolve account uniquely and confirm it is not a reused/changed identity.",
+        "Recheck ownership across protected/staging/retention paths and all process/service references.",
+        "Use only the revalidated supported provisioner removal workflow.",
+        "Verify account absence and ensure numeric UID is not treated as permission to delete or reassign unrelated data."
+      ],
+      "verification":"only intended account record removed; no service/endpoint/process/path reference remains; ownership evidence retained",
+      "stop_condition":"UID has unrelated ownership, unresolved reference, duplicate mapping, account recovery/retention dependency, or unknown provisioner behavior",
+      "never":"Account deletion is last and never bundled with group or protected-state cleanup."
+    }
+  ],
+  "completion_conditions":[
+    "Admission disabled and verified fail-closed.",
+    "System job and Mach endpoint absent when bootout was separately authorized.",
+    "No supervisor/child process or open protected-path handle remains.",
+    "Durable evidence and protected authority state are preserved or separately dispositioned with verified custody.",
+    "Plist/runtime/group/account actions reflect their own authorizations and verifications.",
+    "Direct query-local CLI remains fail-closed.",
+    "HOST_TRUST_STAGING_COMPLETE and MODEL_ARTIFACT_ADMITTED remain separate; rollback does not imply model disposition."
+  ],
+  "privileged_operations_executed":false
+}
