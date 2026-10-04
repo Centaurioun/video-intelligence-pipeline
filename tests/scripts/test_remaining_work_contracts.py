@@ -917,6 +917,48 @@ def test_concrete_b01_b02_history() -> None:
     assert contracts.validate_transition_ledger(root, ledger, projected_registry, atlas_by_id) == []
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "expected_error"),
+    [
+        ("ordinal", True, "ledger_ordinal_invalid"),
+        ("ordinal", False, "ledger_ordinal_invalid"),
+        ("sequence", True, "ledger_history_rewrite"),
+        ("sequence", False, "ledger_history_rewrite"),
+    ],
+)
+def test_boolean_ledger_integers_are_rejected_by_schema_and_runtime(
+    tmp_path: Path, field: str, value: bool, expected_error: str
+) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    ledger = copy.deepcopy(ledger)
+    if field == "ordinal":
+        ledger["edges"][0]["ordinal"] = value
+    else:
+        ledger["sequence"] = value
+        if value is True:
+            # Exercise Python's True == 1 branch with an otherwise valid genesis form.
+            ledger["previous_snapshot"] = None
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+
+    schema_path = Path(__file__).resolve().parents[2] / (
+        "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    assert list(jsonschema.Draft202012Validator(schema).iter_errors(ledger))
+    assert expected_error in contracts.validate_transition_ledger(root, ledger, registry, atlas)
+
+
+def test_integer_ledger_control_passes_schema_and_runtime(tmp_path: Path) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    schema_path = Path(__file__).resolve().parents[2] / (
+        "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+
+    jsonschema.Draft202012Validator(schema).validate(ledger)
+    assert contracts.validate_transition_ledger(root, ledger, registry, atlas) == []
+
+
 def test_historical_producer_output_authorizes_exact_b01_edge(tmp_path: Path) -> None:
     fixture = make_linear_contract_history(tmp_path / "historical-producer-output")
     node = copy.deepcopy(fixture["atlas_by_id"]["H3-B01"])

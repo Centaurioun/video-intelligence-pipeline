@@ -323,12 +323,16 @@ def _snapshot_from_git(root: Path, commit: str) -> dict | None:
     return snapshot if isinstance(snapshot, dict) else None
 
 
+def _is_json_integer(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _history_is_append_only(root: Path, ledger: dict) -> bool:
     sequence = ledger.get("sequence")
     previous = ledger.get("previous_snapshot")
-    if sequence == 1:
+    if _is_json_integer(sequence) and sequence == 1:
         return previous is None
-    if not isinstance(sequence, int) or sequence < 2 or not isinstance(previous, dict):
+    if not _is_json_integer(sequence) or sequence < 2 or not isinstance(previous, dict):
         return False
     commit = _field(previous, "commit_sha", "commit")
     expected_digest = previous.get("digest")
@@ -422,10 +426,12 @@ def validate_transition_ledger(
     if any(len(candidates) > 1 for candidates in successors.values()):
         errors.append("ledger_competing_successor")
     ordinals = [edge.get("ordinal") if isinstance(edge, dict) else None for edge in edges]
-    if ordinals != list(range(1, len(edges) + 1)):
+    if any(not _is_json_integer(ordinal) for ordinal in ordinals) or ordinals != list(
+        range(1, len(edges) + 1)
+    ):
         errors.append("ledger_ordinal_invalid")
         if not ordinals or ordinals[0] != 1 or any(
-            not isinstance(ordinal, int) or ordinal != index
+            not _is_json_integer(ordinal) or ordinal != index
             for index, ordinal in enumerate(ordinals, start=1)
         ):
             errors.append("ledger_edge_missing")
@@ -478,7 +484,10 @@ def validate_transition_ledger(
             if not isinstance(candidate_generation, dict) or candidate_generation.get("sha") != candidate:
                 errors.append("ledger_predecessor_mismatch")
 
-    if ledger.get("sequence") == 1:
+    sequence = ledger.get("sequence")
+    if not _is_json_integer(sequence):
+        errors.append("ledger_history_rewrite")
+    elif sequence == 1:
         if ledger.get("previous_snapshot") is not None:
             errors.append("ledger_history_rewrite")
     elif not _history_is_append_only(root, ledger):
