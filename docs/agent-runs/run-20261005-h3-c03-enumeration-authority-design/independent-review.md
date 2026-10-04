@@ -95,3 +95,28 @@ The revision now defines immutable scope-definition and source-view digests, req
 ### Declined scope and limits
 
 No implementation, schema, core, Atlas, or controller review/change was performed. No tests were run because the reviewed delta is documentation-only. This review does not authorize implementation or constitute acceptance. The design remains bounded by its trusted local application/store principal and honest registered producer/source adapter assumptions.
+
+## Final review — 2026-10-05 (independent review 2)
+
+**Run/lane:** `run-20261005-h3-c03-enumeration-authority-design` / `final-review-2-h3-c03-enumeration-authority`
+**Base:** `262bbe556ab60fafb8b269a59c65666fccf83df9`
+**Head reviewed:** `5d22911bdefeef515adbc0625e4f9f8787f13dac`
+**Status:** `READY`
+
+### Disposition
+
+The full base-to-head design and plan revision resolves the prior load-bearing source-view authorization finding. No remaining load-bearing inconsistency was found for this design-only contract. This is a review disposition, not implementation or successor-contract approval.
+
+- **Policy/view authorization and sequencing:** design §4.3 makes `source_view_ref` and `source_view_digest` required paired fields in `ScopePolicyDecision`, alongside exact scope and definition. It explicitly requires acquiring the stable view first and durably issuing/resolving the view-bound ALLOW before member enumeration. Plan Task 4 independently asserts no members are enumerated before that decision.
+- **End-to-end expected tuple:** design §6 includes expected definition digest and source-view ref/digest in `verify_source_scope_enumeration(...)`; verification requires equality across policy, attempt, artifact, receipt, registry evidence, and caller-expected tuple. The successor snapshot envelope is explicitly required to carry `scope_definition_digest`, `source_view_ref`, and `source_view_digest` for both variants and use-time re-verification. Plan Task 7 covers mismatch at each link.
+- **Artifact binding:** design §4.1.1 lists the closed result-artifact body fields, including attempt, scope, definition, view ref/digest, revision, status, count, entry-set digest, producer/configuration, and policy decision ref/digest. The envelope binds body digest, artifact type/schema, and producer attempt. Verifier step 2 requires all listed fields and their binding; a digest alone is not treated as issuer authentication.
+- **No stable view / mutable source:** design §4.1, §9 and matrix §10, plus plan constraints/Tasks 4–5, deny COMPLETE/receipt/snapshot authority and retain completeness as `NOT_OBSERVED` when a stable view or equivalent no-mutation guarantee is unavailable. Mutation during scan is explicitly covered. The assurance remains appropriately limited to the accepted producer against its bound stable view; a compromised producer or dishonest adapter is outside the stated trust boundary.
+- **Identity and freshness:** execution-derived producer identity, store-authenticated receipt issuer principal, distinct policy issuer, and denial when deployment cannot enforce the trusted principal boundary are explicit. Registry/revocation state is read at one serializable monotonic authority generation and compare-and-admitted immediately before use; a changed generation forces re-resolution/denial.
+- **Inventory and case coverage:** the current-authority inventory preserves assertion-level classifications and gaps. The fail-closed matrix covers source-view, policy, identity, replay, mutation, revocation/generation race, and empty-after-error cases; the plan maps rows to future focused tests.
+- **Accepted populated/EMPTY contract:** the exact existing populated `MultiSourceManifest.manifest_digest` preimage and non-empty invariant remain unchanged. EMPTY uses only the fixed canonical zero-entry commitment, with no empty `MultiSourceManifest` constructed. Both variants use the same proof path.
+- **Exact C03 v1.0.2:** remains `NOT_OBSERVED`; no fallback to earlier core evidence was used.
+- **Scope:** no implementation, schema, core, Atlas, controller, tests, or product changes were made or authorized by this review. No tests were run for this documentation-only review.
+
+### Remaining limits
+
+The design intentionally does not independently observe source membership. Its `COMPLETE` claim depends on the trusted registered producer and stable-view adapter operating correctly. Same-principal compromise, trusted release/store rewrite, compromised producer, and dishonest adapter remain outside its guarantee, as stated in the design. Those bounds are internally consistent with the proposed local process trust model.
