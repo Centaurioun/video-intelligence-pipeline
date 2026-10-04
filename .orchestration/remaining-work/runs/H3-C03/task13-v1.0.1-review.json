@@ -1,0 +1,23 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-V1-TASK13-C03-V101-V3-CORE-PREPARATION",
+  "lane_id": "task13-review-001",
+  "review_mode": "INDEPENDENT_READ_ONLY",
+  "requested_model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "base_sha": "49276fec3cbbec238c3b1dc3ca38ccb32cccb0ae",
+  "reviewed_head": "02269c5b4b3fa4b12aeb1fd556a88635fa4c7a42",
+  "assessment": "NOT_READY",
+  "finding": "The Atlas prompt metadata verifier compares consumed_contracts exactly. The requested v1.0.1 V3 core conflicts with leaving Atlas C03 consumed_contracts at V1 under the explicitly restricted Atlas write fields.",
+  "confirmed": [
+    "v1.0.0 JSON and Markdown pre-task Git blobs and SHA-256 values are unchanged",
+    "v1.0.1 changes only the indexer fingerprint plus expected version and hash bindings",
+    "only H3-C03 prompt_core_ref and prompt_core_sha256 changed in the Atlas",
+    "H3-C03 remains DIRTY_BY_CONTRACT_DELTA with candidate_generation null",
+    "Task12 contract registry and transition ledger remain byte-identical",
+    "changed paths remain inside authorized scope and git diff --check passes"
+  ],
+  "set_aside": [
+    "External V3 fingerprint provenance and runtime behavior were outside frozen-core preparation review."
+  ],
+  "reviewer_ran_tests": false
+}

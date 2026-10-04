@@ -51,5 +51,7 @@
     ".orchestration/remaining-work/prompts/index.json",
     "tests/scripts/test_verify_remaining_work_atlas.py"
   ],
-  "review_status": "PENDING"
+  "review_status": "NOT_READY",
+  "reviewed_head": "02269c5b4b3fa4b12aeb1fd556a88635fa4c7a42",
+  "review_finding": "scripts/verify-remaining-work-atlas.py requires prompt_core.consumed_contracts to equal Atlas node consumed_contracts. v1.0.1 uses indexer V3 while Atlas C03 remains V1 because this task permits only prompt_core_ref and prompt_core_sha256 edits. Resolving requires expanded authority."
 }
