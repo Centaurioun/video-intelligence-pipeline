@@ -1,0 +1,75 @@
+{
+  "schema": "h3-b05-xpc-codesign-independent-review.v1",
+  "task": "H3-B05-T1-XPC-CODESIGN-PEER-IDENTITY-SUITABILITY-AUDIT",
+  "lane_id": "VERIFY-XPC-CODESIGN-PEER-IDENTITY",
+  "base_sha": "2ab20cb7f38c9464d784a2d3abaf39bf1c575fb1",
+  "candidate_sha": "2ab20cb7f38c9464d784a2d3abaf39bf1c575fb1",
+  "disposition": "ACCEPT_WITH_LIMITATIONS",
+  "review_scope": [
+    "capability-map.md",
+    "peer-policy.json",
+    "acceptance-test-matrix.json",
+    "2026-10-04-h3-b05-t1-protected-host-design.md",
+    "2026-10-04-h3-b05-t1-protected-host-provisioning-plan.md",
+    "local Xcode 27.0 macOS SDK headers"
+  ],
+  "findings": [
+    {
+      "severity": "PASS",
+      "topic": "SecCodeCreateWithXPCMessage semantics",
+      "finding": "Local SecCode.h documents this API as creating a SecCode reference for the process that sent a received XPC message, using that message's associated audit token. It requires an XPC dictionary message associated with a connection. This supports message-bound code identity; it does not expose raw audit-token fields.",
+      "evidence": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/Security.framework/Headers/SecCode.h, SecCodeCreateWithXPCMessage documentation and declaration"
+    },
+    {
+      "severity": "PASS",
+      "topic": "XPC peer requirement and listener enforcement",
+      "finding": "Local connection.h documents xpc_connection_set_peer_code_signing_requirement as checking all messages received on the connection; nonmatching listener requests are dropped and client-side reply waits receive XPC_ERROR_PEER_CODE_SIGNING_REQUIREMENT. It returns an error for invalid requirement text and is declared available from macOS 12.0. Candidate correctly treats this as a code-identity gate and still requires exact release requirements and runtime validation.",
+      "evidence": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/xpc/connection.h, requirement API documentation/declaration"
+    },
+    {
+      "severity": "PASS",
+      "topic": "Privileged Mach-service endpoint selection",
+      "finding": "Local connection.h says XPC_CONNECTION_MACH_SERVICE_PRIVILEGED selects the advertised job in the privileged Mach bootstrap, typically via a LaunchDaemon plist under /Library/LaunchDaemons. This supports system-service namespace selection. Candidate correctly does not treat service name or namespace selection alone as server authentication and pairs it with a server peer requirement.",
+      "evidence": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/xpc/connection.h, XPC_CONNECTION_MACH_SERVICE_PRIVILEGED documentation"
+    },
+    {
+      "severity": "PASS",
+      "topic": "PID and credentials",
+      "finding": "Local XPC headers expose peer PID, EUID, and EGID at connection time. The PID documentation explicitly warns it may go stale and be reused; candidate limits PID to correlation and does not rely on PID/name alone. EUID/EGID alone are correctly treated as insufficient against a same-user untrusted process.",
+      "evidence": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/xpc/connection.h, xpc_connection_get_pid/get_euid/get_egid documentation"
+    },
+    {
+      "severity": "PASS",
+      "topic": "Requested future test cases",
+      "finding": "The matrix includes all nine required categories: valid client, wrongly signed client, unsigned client, wrong UID, same-user untrusted executable, fake endpoint, copied user LaunchAgent, malformed request, and authority-field injection. It appropriately marks them future tests, not observed results.",
+      "evidence": "acceptance-test-matrix.json cases array"
+    },
+    {
+      "severity": "LOW",
+      "topic": "Runtime and SDK/OS boundary",
+      "finding": "Feasibility is supported by local SDK declarations, but the inspected SDK is Xcode 27.0 and the target OS is macOS 26.6.2. No compile or runtime XPC test established behavior on the exact target build. Keep B05_XPC_IDENTITY_POLICY_FEASIBLE explicitly limited to documented API suitability, and require exact-host adversarial acceptance tests before implementation admission/deployment.",
+      "evidence": "candidate capability-map.md, SDK declarations, and absence of runtime test evidence"
+    },
+    {
+      "severity": "LOW",
+      "topic": "Identity policy must be frozen from release binaries",
+      "finding": "No final B05 service/client binaries, designated requirements, publisher approval, or production identity were observed. Apple Development identity facts are accurately limited to a valid development-signing identity and candidate Team ID; it is not approved for deployment. Preserve this distinction when any requirement strings are later frozen.",
+      "evidence": "candidate capability-map.md and peer-policy.json observed_identity_suitability"
+    },
+    {
+      "severity": "LOW",
+      "topic": "Credential test coverage",
+      "finding": "The required matrix covers wrong UID as requested but has no negative EGID case despite policy comparing EGID. Consider adding a wrong-EGID test when the implementation's frozen caller policy requires group identity; this is not a blocker for the requested nine-case matrix.",
+      "evidence": "peer-policy.json peer_euid_egid; acceptance-test-matrix.json wrong-uid case"
+    }
+  ],
+  "limitations": [
+    "Read-only header/document review only; no compile, connection, launchd registration, signing, service installation, or adversarial runtime tests.",
+    "The API declarations establish documented platform capability, not exact-host runtime behavior.",
+    "No raw public XPC connection audit-token accessor was established; SecCodeCreateWithXPCMessage supports message-bound code identity only.",
+    "No final B05 code-signing requirements, service/client binary identities, deployment publisher approval, or production certificate suitability was established.",
+    "No private signing-key material was accessed."
+  ],
+  "blockers": [],
+  "privileged_operations_executed": false
+}
