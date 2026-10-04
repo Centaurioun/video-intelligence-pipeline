@@ -79,6 +79,6 @@
   "pre_push_gitleaks": "PASS: one candidate commit scanned, no leaks found.",
   "contract_deltas": [],
   "problems": ["H3-E01-TIMEBASE-NUMERATOR-BINDING-001"],
-  "push_status": "PENDING",
+  "push_status": "CODE_CANDIDATE_PUSHED_NON_FORCE: branch codex/h3-e01-timebase-numerator-binding-repair-20261004; code candidate fe8bb575866522939d93a535ff1dab132bd25c4f is remotely durable; final receipt checkpoint follows.",
   "next_action": "Push the frozen repair candidate non-force; then run separate exact verification against the pushed SHA/tree."
 }
