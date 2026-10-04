@@ -429,6 +429,113 @@ def test_same_id_has_one_authenticated_linear_history(tmp_path: Path) -> None:
     )
 
 
+def _historical_producer_inputs(fixture: dict, producer_id: str) -> tuple[dict, dict, str]:
+    node = fixture["atlas_by_id"][producer_id]
+    contract = {"id": "persistent_index_indexer", "fingerprint": fixture["v1_blob"]}
+    current_fingerprint = fixture["v3_blob"]
+    return node, contract, current_fingerprint
+
+
+def _authorize_historical_input(*args) -> bool:
+    authorizer = getattr(contracts, "ledger_authorizes_historical_input", None)
+    assert callable(authorizer), "frozen historical producer authorization API is missing"
+    return authorizer(*args)
+
+
+def test_historical_producers_authorize_exact_b01_and_b02_edges(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "historical-producers")
+    assert contracts.validate_transition_ledger(
+        fixture["root"], fixture["ledger"], fixture["registry_by_id"], fixture["atlas_by_id"]
+    ) == []
+
+    for producer_id in ("H3-B01", "H3-B02"):
+        node, contract, current_fingerprint = _historical_producer_inputs(fixture, producer_id)
+        assert _authorize_historical_input(
+            fixture["root"],
+            node,
+            contract,
+            current_fingerprint,
+            fixture["registry_by_id"],
+            fixture["ledger"],
+        ) is True
+
+    # B02 consumed V1 at launch even though its ordered ledger edge starts at V2.
+    assert fixture["ledger"]["edges"][1]["predecessor_fingerprint"] == fixture["v2_blob"]
+    assert fixture["atlas_by_id"]["H3-B02"]["consumed_contracts"][0]["fingerprint"] == fixture["v1_blob"]
+
+
+def test_historical_input_does_not_authorize_an_ordinary_stale_consumer(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "ordinary-stale-consumer")
+    node, contract, current_fingerprint = _historical_producer_inputs(fixture, "H3-B02")
+    node = copy.deepcopy(node)
+    node["id"] = "ordinary-stale-consumer"
+
+    assert _authorize_historical_input(
+        fixture["root"], node, contract, current_fingerprint,
+        fixture["registry_by_id"], fixture["ledger"]
+    ) is False
+
+
+@pytest.mark.parametrize(
+    ("mutation", "contract_mutation"),
+    [
+        ("wrong_candidate_commit", None),
+        ("wrong_candidate_tree", None),
+        ("another_producer_edge", None),
+        ("duplicate_matching_edge", None),
+        ("wrong_consumed_fingerprint", "wrong_contract_fingerprint"),
+        ("candidate_consumption_mismatch", None),
+        ("wrong_contract_id", "wrong_contract_id"),
+        ("wrong_current_fingerprint", None),
+        ("registry_not_tip", "registry_not_tip"),
+        ("source_blob_mismatch", None),
+        ("branch_candidate_identity", None),
+        ("malformed_candidate_sha", None),
+        ("missing_edge", None),
+    ],
+)
+def test_historical_input_rejects_unbound_or_ambiguous_evidence(
+    tmp_path: Path, mutation: str, contract_mutation: str | None
+) -> None:
+    fixture = make_linear_contract_history(tmp_path / mutation)
+    node, contract, current_fingerprint = _historical_producer_inputs(fixture, "H3-B02")
+    ledger = copy.deepcopy(fixture["ledger"])
+    registry = copy.deepcopy(fixture["registry_by_id"])
+    node = copy.deepcopy(node)
+
+    if mutation == "wrong_candidate_commit":
+        node["candidate_generation"]["sha"] = fixture["b01_commit"]
+    elif mutation == "wrong_candidate_tree":
+        node["candidate_generation"]["tree"] = fixture["b01_tree"]
+    elif mutation == "another_producer_edge":
+        ledger["edges"][1]["producer_task"] = "H3-OTHER"
+    elif mutation == "duplicate_matching_edge":
+        ledger["edges"].append(copy.deepcopy(ledger["edges"][1]))
+    elif mutation == "candidate_consumption_mismatch":
+        node["candidate_generation"]["contract_fingerprints"]["persistent_index_indexer"] = fixture["v2_blob"]
+    elif mutation == "wrong_current_fingerprint":
+        current_fingerprint = fixture["v2_blob"]
+    elif mutation == "source_blob_mismatch":
+        ledger["edges"][1]["source_blob"] = fixture["v2_blob"]
+    elif mutation == "branch_candidate_identity":
+        node["candidate_generation"]["sha"] = "main"
+    elif mutation == "malformed_candidate_sha":
+        node["candidate_generation"]["sha"] = "a" * 39
+    elif mutation == "missing_edge":
+        ledger["edges"] = ledger["edges"][:1]
+
+    if contract_mutation == "wrong_contract_fingerprint":
+        contract["fingerprint"] = fixture["v2_blob"]
+    elif contract_mutation == "wrong_contract_id":
+        contract["id"] = "another_contract"
+    elif contract_mutation == "registry_not_tip":
+        registry["persistent_index_indexer"]["fingerprint"] = fixture["v2_blob"]
+
+    assert _authorize_historical_input(
+        fixture["root"], node, contract, current_fingerprint, registry, ledger
+    ) is False
+
+
 def schema_shaped_repository_history(tmp_path: Path) -> tuple[Path, dict, dict, dict]:
     source_root = Path(__file__).resolve().parents[2]
     old_ledger, registry, atlas = repository_transition_history(source_root)
