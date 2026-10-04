@@ -1,9 +1,9 @@
 # Independent Review — H3-A05 Publication Reconsideration
 
-**Run/lane:** `H3-A05-PUB-REVIEW-20261005`  
-**Review base:** `3c9d9beac8874c29832cee397565256f130998de`  
-**Reviewed documentation range:** `0f5b2c22965870578a4f57bd5fdcf84569c07a89..3c9d9beac8874c29832cee397565256f130998de`  
-**Candidate source identity:** `bcbbb3b7e6c57e8e516c986bbdd2ede01d81835d`  
+**Run/lane:** `H3-A05-PUB-REVIEW-20261005`<br>
+**Review base:** `3c9d9beac8874c29832cee397565256f130998de`<br>
+**Reviewed documentation range:** `0f5b2c22965870578a4f57bd5fdcf84569c07a89..3c9d9beac8874c29832cee397565256f130998de`<br>
+**Candidate source identity:** `bcbbb3b7e6c57e8e516c986bbdd2ede01d81835d`
 **Disposition:** `NEEDS_REVISION` for the architecture memo before it is treated as an implementation-ready contract. Owner-decision hold is justified; no fourth repair should begin under either unresolved contract choice.
 
 ## Summary
