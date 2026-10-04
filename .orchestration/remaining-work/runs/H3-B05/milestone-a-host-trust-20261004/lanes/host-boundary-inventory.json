@@ -1,0 +1,80 @@
+{
+  "schema": "h3-b05-milestone-a-host-boundary-inventory.v1",
+  "goal": "H3-B05-T1-MILESTONE-A-HOST-TRUST-AND-V103-CONTRACT-SUCCESSOR",
+  "lane": "host-boundary-inventory",
+  "observed_at_utc": "2026-10-04T17:56:39Z",
+  "base_sha": "e1bf0ccf11668e27dd932325fc8102703597ee0e",
+  "scope": {
+    "host": "Yusuf-MacBook-Pro.local, Darwin 25.6.0, arm64",
+    "caller_identity": "uid 501 (yusuf), gid 20 (staff); groups include admin",
+    "execution_context": "Codex-managed worktree shell; ordinary local user caller",
+    "methods": "Read-only filesystem metadata/listing, Git status/tree observations, Python runtime introspection; no model load, product query, test, install, download, provider request, or host mutation"
+  },
+  "stop_condition": {
+    "status": "ESTABLISHED",
+    "finding": "This observed execution path has no demonstrated trusted supervisor or immutable runtime boundary. The candidate checkout, interpreter, standard library, package tree, and model-store directories are owned by the ordinary caller and writable by that caller. The shell inherits caller-selected PATH and is not isolated (Python reports ignore_environment=0 and isolated=0). The matching SigLIP artifact was not found in the bounded standard model stores inspected. Do not proceed to enablement from these observations.",
+    "limitation": "This establishes the failure of this observed Codex-shell path; it does not prove that no separate supervisor/runtime or model artifact exists elsewhere on the host."
+  },
+  "observations": [
+    {
+      "id": "host-runtime-caller-shell",
+      "status": "MEASURED",
+      "claim": "Current lane commands ran as local user yusuf on Darwin 25.6 arm64. The command shell process is under the Codex task process tree. PATH includes caller-writable/user and Homebrew locations. PYTHONPATH, PYTHONHOME, VIRTUAL_ENV, and CONDA_PREFIX were unset in the inspected shell environment.",
+      "evidence": ["uname -a", "id", "pwd", "env filtered for PYTHONPATH/PYTHONHOME/VIRTUAL_ENV/CONDA_PREFIX/PATH", "ps -o pid,ppid,user,comm -p $$"],
+      "result": "Ordinary caller-controlled shell; no supervisor launch identity or protected authority channel observed."
+    },
+    {
+      "id": "runtime-image",
+      "status": "MEASURED",
+      "claim": "The default python3 resolves to /opt/homebrew/opt/python@3.14/bin/python3.14, reporting Python 3.14.7. It reports stdlib /opt/homebrew/opt/python@3.14/Frameworks/Python.framework/Versions/3.14/lib/python3.14, purelib /opt/homebrew/lib/python3.14/site-packages, prefix equal to the Homebrew framework prefix, and flags isolated=0, ignore_environment=0, no_site=0, safe_path=False.",
+      "owner_mode": "python3.14 is a symlink owned by yusuf:admin; stdlib and purelib directories are yusuf:admin, mode drwxr-xr-x (owner writable).",
+      "digest": "NOT_OBSERVED; no immutable image or whole-runtime digest mechanism was present in this launch context.",
+      "immutability_through_exit": "NOT_OBSERVED; caller owns and can write the runtime directories, and no supervisor/mount protection was demonstrated.",
+      "evidence": ["command -v python3", "python3 runtime introspection", "stat -f on executable, stdlib and purelib paths"]
+    },
+    {
+      "id": "candidate-materialization",
+      "status": "MEASURED",
+      "claim": "The lane checkout is a Git worktree at /Users/yusuf/.codex/worktrees/b05-t1-host-inventory-lane/video-intelligence-pipeline, on codex/b05-t1-host-inventory-lane-20261004, at base commit e1bf0ccf11668e27dd932325fc8102703597ee0e, whose tree is 8aba29374b86b0dde07d4c49093a469d02726839. At inspection, tracked diff was empty and git status showed no untracked files; git ls-files counted 1081 paths.",
+      "owner_mode": "Worktree directory is owned by yusuf:staff, mode drwxr-xr-x; the ordinary caller can modify it.",
+      "complete_materialization": "NOT_OBSERVED; Git status and tree identify this checkout state but do not prove a trusted clean materialization procedure or exclude all runtime import substitution.",
+      "read_only_through_exit": "NOT_OBSERVED; checkout is caller-owned and writable. No OS-enforced read-only mount or immutable snapshot binding was observed.",
+      "evidence": ["git rev-parse HEAD", "git rev-parse HEAD^{tree}", "git diff --quiet HEAD --", "git status --porcelain=v1 --untracked-files=all", "git ls-files | wc -l", "stat -f on worktree directory"]
+    },
+    {
+      "id": "semantic-model-artifact",
+      "status": "NOT_OBSERVED",
+      "claim": "No google/siglip-base-patch16-224 or other SigLIP directory was found at the top level of /Users/yusuf/.cache/huggingface/hub or within /Users/yusuf/.lmstudio/models to depth 5. The Hugging Face and LM Studio model directories inspected are owned by yusuf and caller-writable. No exact checkpoint, tokenizer, configuration set, artifact revision, digest, protected owner/mode, or read-only-through-inference mechanism was established.",
+      "search_scope": ["/Users/yusuf/.cache/huggingface/hub, model-store directories at max depth 1 matching *siglip*", "/Users/yusuf/.lmstudio/models, paths at max depth 5 matching *siglip*"],
+      "limitation": "This bounded search does not establish host-wide absence. No file contents were opened and no model was loaded."
+    },
+    {
+      "id": "protected-state-and-authority-channel",
+      "status": "NOT_OBSERVED",
+      "claim": "No trusted controller/supervisor entrypoint, protected durable current-state selector or revocation source, restart reload mechanism, trusted clock, anonymous one-use IPC handle, descriptor inheritance policy, child binding, caller theft/proxy/reassignment denial, or OS-enforced source/runtime/model protection was identified in the observed launch context.",
+      "limitation": "No exhaustive host process/service or system configuration audit was performed. Absence of evidence here is not proof that no separate mechanism exists."
+    },
+    {
+      "id": "launch-variable-isolation",
+      "status": "MEASURED",
+      "claim": "PYTHONPATH and PYTHONHOME were unset in the inspected parent shell. Python reports ignore_environment=0, isolated=0, safe_path=False. The process used its current worktree as CWD and PATH-selected Homebrew Python; no trusted fixed executable/import path or sanitized child environment was observed.",
+      "evidence": ["filtered env inspection", "python3 runtime introspection", "pwd", "command -v python3"]
+    }
+  ],
+  "remaining_requirements": {
+    "status": "NOT_OBSERVED",
+    "items": [
+      "Identify any separately deployed trusted supervisor/controller and prove its OS identity and ordinary-caller separation.",
+      "Inventory the protected current snapshot/revocation source, ownership, restart reload and currentness behavior.",
+      "Identify an exact already-available SigLIP checkpoint/tokenizer/configuration artifact and verify its bytes, ownership, mode and protection without loading or downloading it.",
+      "Identify an immutable execution image that binds launcher, interpreter, standard library, installed packages, native extensions and import/loader configuration, with protection through child exit.",
+      "Prove candidate source materialization completeness and read-only protection through process exit, including untracked/ignored/import substitution resistance.",
+      "Prove sanitized executable/import/environment/CWD selection and the one-use channel ownership, inheritance, child binding, anti-theft and anti-proxy properties using host-specific evidence."
+    ]
+  },
+  "policy": {
+    "real_query_local": "Keep fail-closed; no runtime or engine execution was performed.",
+    "model_policy": "No model load, download or inference.",
+    "host_changes": "None."
+  }
+}
