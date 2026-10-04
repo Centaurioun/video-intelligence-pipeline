@@ -667,11 +667,14 @@ def test_same_s1_renderer_s2_signer_object_chain(n4a_lineage, monkeypatch):
     def render(s1):
         seen_s1.append(s1)
         return real_render(s1)
+    real_invoke = boundary.invoke_stage_b_build_app
+    def fake_process(s2, build_context, private_s2_file, env):
+        write_capture_bundle(build_context.sealed_destination.application_path)
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
     def invoke(s2, build_context):
         seen_s2.append(s2)
-        return N4ATransientApplication(build_context.generation_identity,
-            build_context.sealed_destination.application_path,
-            build_context.repository_context._registration_token, object(), object())
+        return real_invoke(s2, build_context)
     monkeypatch.setattr(snapshot_mod, "render_s2_from_s1", render)
     monkeypatch.setattr(boundary, "invoke_stage_b_build_app", invoke)
     s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
@@ -767,7 +770,7 @@ def test_destination_absent_before_build_and_same_after_checkpoint(n4a_lineage, 
     calls = []
     def fake_process(s2, context, private_s2_file, env):
         calls.append((s2, context))
-        context.sealed_destination.application_path.mkdir()
+        write_capture_bundle(context.sealed_destination.application_path)
         return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
     monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
     s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
@@ -1170,3 +1173,155 @@ def test_capture_lifecycle_loss_and_cleanup_attempt_refuse(capture_registered, m
     record = boundary._REGISTRY[id(case["application"])]
     assert record[0] is case["application"] and record[3] == "transient-app"
     boundary._validate_registered_handle(case["application"], case["context"])
+
+
+def test_n4a_result_legacy_fields_and_additive_handoff_are_exact():
+    result_type = getattr(constants_mod, "N4AProductionResult")
+    field_names = tuple(f.name for f in fields(result_type))
+    assert field_names == (
+        "primitive",
+        "seal_capability",
+        "transient_application",
+        "renderer_output_s2",
+        "n4b_handoff",
+    )
+    assert getattr(result_type, "__dataclass_params__").frozen is True
+    # Verify no default values: all 5 fields must be required
+    with pytest.raises(TypeError):
+        result_type(object(), object(), object(), object())
+
+
+def test_successor_interface_manifest_matches_frozen_spec():
+    expected_result_fields = [
+        {"name": "primitive", "type": "N4ABoundaryPrimitive"},
+        {"name": "seal_capability", "type": "N4ASealCapability"},
+        {"name": "transient_application", "type": "N4ATransientApplication"},
+        {"name": "renderer_output_s2", "type": "FrozenArtifact"},
+        {"name": "n4b_handoff", "type": "N4ASealHandoff"},
+    ]
+    result_entry = next(
+        (row for row in INTERFACE_MANIFEST["dataclasses"]
+         if row["module"] == "macos_stage_b_evidence_constants"
+         and row["name"] == "N4AProductionResult"),
+        None,
+    )
+    assert result_entry is not None, "N4AProductionResult missing from interface manifest"
+    assert result_entry["fields"] == expected_result_fields
+    assert result_entry["frozen"] is True
+    fn_entry = next(
+        (fn for fn in INTERFACE_MANIFEST["callables"]
+         if fn["module"] == "macos_stage_b_evidence_boundary"
+         and fn["name"] == "measure_and_handoff_n4a"),
+        None,
+    )
+    assert fn_entry is not None, "measure_and_handoff_n4a missing from interface manifest"
+    assert fn_entry["return_annotation"] == "N4AProductionResult"
+
+
+def test_n4a_boundary_returns_exact_primitive_capability_application_aliases(n4a_lineage, monkeypatch):
+    boundary = _boundary()
+    build_context = n4a_lineage["build_context"]
+
+    def fake_process(s2, context, private_s2_file, env):
+        write_capture_bundle(context.sealed_destination.application_path)
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
+    signed_bytes = b"synthetic entitlements for aliases test"
+    s8._run_codesign_entitlements = lambda application: subprocess.CompletedProcess(
+        ("synthetic-codesign",), 0, signed_bytes, b"",
+    )
+    monkeypatch.setitem(sys.modules, "gate0.feasibility.macos_stage_b_evidence_s8", s8)
+
+    result = boundary.measure_and_handoff_n4a(
+        n4a_lineage["anchored_s1"], n4a_lineage["s2"], build_context,
+    )
+    assert type(result) is constants_mod.N4AProductionResult
+    assert hasattr(result, "n4b_handoff")
+    assert type(result.n4b_handoff) is N4ASealHandoff
+
+    # Exact 'is' identity aliases
+    assert result.primitive is result.n4b_handoff.measured_primitive
+    assert result.seal_capability is result.n4b_handoff.capability
+    assert result.transient_application is result.n4b_handoff.source_application
+
+    # Registry weak-reference check
+    record = boundary._REGISTRY[id(result.seal_capability)]
+    assert record[3] == "seal-capability"
+    handoff_reg = record[6]
+    assert handoff_reg is not None and len(handoff_reg) == 2
+    assert handoff_reg[0]() is result.n4b_handoff
+    assert handoff_reg[1] is record[7]
+    assert handoff_reg[1] is result.seal_capability._lifecycle_token
+
+
+def test_n4a_measurement_leaf_runs_once_and_same_object_enters_handoff(n4a_lineage, monkeypatch):
+    boundary = _boundary()
+    build_context = n4a_lineage["build_context"]
+
+    def fake_process(s2, context, private_s2_file, env):
+        write_capture_bundle(context.sealed_destination.application_path)
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
+    signed_bytes = b"synthetic entitlements leaf once test"
+    leaf_calls = []
+
+    def mock_leaf(application):
+        leaf_calls.append(application)
+        return subprocess.CompletedProcess(("synthetic-codesign",), 0, signed_bytes, b"")
+
+    s8._run_codesign_entitlements = mock_leaf
+    monkeypatch.setitem(sys.modules, "gate0.feasibility.macos_stage_b_evidence_s8", s8)
+
+    result = boundary.measure_and_handoff_n4a(
+        n4a_lineage["anchored_s1"], n4a_lineage["s2"], build_context,
+    )
+    assert len(leaf_calls) == 1
+    assert leaf_calls[0] is result.transient_application
+    assert result.primitive is result.n4b_handoff.measured_primitive
+    assert result.primitive.signer_entitlements_sha256 == hashlib.sha256(signed_bytes).hexdigest()
+    assert result.primitive.signer_entitlements_octets == len(signed_bytes)
+
+
+def test_n4a_boundary_has_no_second_primitive_constructor_or_measurement_path():
+    boundary_path = Path("src/gate0/feasibility/macos_stage_b_evidence_boundary.py")
+    tree = ast.parse(boundary_path.read_text(encoding="utf-8"), filename=str(boundary_path))
+
+    target_fn = next(
+        (node for node in ast.walk(tree)
+         if isinstance(node, ast.FunctionDef) and node.name == "measure_and_handoff_n4a"),
+        None,
+    )
+    assert target_fn is not None, "measure_and_handoff_n4a function definition not found in boundary.py"
+
+    primitive_calls = [
+        node for node in ast.walk(target_fn)
+        if isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id == "N4ABoundaryPrimitive")
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "N4ABoundaryPrimitive")
+        )
+    ]
+    assert len(primitive_calls) == 1, (
+        f"Expected exactly one N4ABoundaryPrimitive call in measure_and_handoff_n4a, found {len(primitive_calls)}"
+    )
+
+    result_calls = [
+        node for node in ast.walk(target_fn)
+        if isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id == "N4AProductionResult")
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "N4AProductionResult")
+        )
+    ]
+    assert len(result_calls) == 1, (
+        f"Expected exactly one N4AProductionResult call in measure_and_handoff_n4a, found {len(result_calls)}"
+    )
+
+    # Ensure result_call has 5 arguments and the 5th argument is the handoff variable
+    assert len(result_calls[0].args) == 5, (
+        f"Expected N4AProductionResult to be called with 5 positional arguments, got {len(result_calls[0].args)}"
+    )

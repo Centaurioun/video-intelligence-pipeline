@@ -1029,6 +1029,10 @@ INTERFACE_MANIFEST = json.loads(r'''{
         {
           "name": "renderer_output_s2",
           "type": "FrozenArtifact"
+        },
+        {
+          "name": "n4b_handoff",
+          "type": "N4ASealHandoff"
         }
       ],
       "frozen": true

@@ -578,6 +578,7 @@ def measure_and_handoff_n4a(
     application = invoke_stage_b_build_app(produced_s2, build_context)
     try:
         from gate0.feasibility.macos_stage_b_evidence_s8 import _run_codesign_entitlements
+        from gate0.feasibility import macos_stage_b_evidence_projection as projection
         signed_observation = _run_codesign_entitlements(application)
         if (type(signed_observation) is not subprocess.CompletedProcess
                 or signed_observation.returncode != 0 or type(signed_observation.stdout) is not bytes):
@@ -585,14 +586,18 @@ def measure_and_handoff_n4a(
         signer_entitlements = signed_observation.stdout
         s1 = anchor_mod._extract_registered_anchored_s1(anchored_s1, build_context.repository_context)
         primitive = N4ABoundaryPrimitive(
-            "N4A_BOUNDARY_V1", hashlib.sha256(s1.data).hexdigest(), len(s1.data),
+            "N4A_BOUNDARY_PRIMITIVE_V1", hashlib.sha256(s1.data).hexdigest(), len(s1.data),
             hashlib.sha256(signer_entitlements).hexdigest(), len(signer_entitlements),
         )
         capability = N4ASealCapability(build_context.generation_identity,
             build_context.repository_context._registration_token, object(), object())
-        result = N4AProductionResult(primitive, capability, application, produced_s2)
         _register(capability, build_context.repository_context, build_context.generation_identity,
                   "seal-capability", primitive=primitive, lifecycle_token=capability._lifecycle_token)
+        source = projection.capture_signed_image_projection_source(application)
+        projected = projection.project_signed_image(source, primitive)
+        handoff = N4ASealHandoff(primitive, capability, projected, application)
+        _bind_n4a_handoff(capability, handoff)
+        result = N4AProductionResult(primitive, capability, application, produced_s2, handoff)
         with _REGISTRY_LOCK:
             for consumed in (build_context.repository_context, anchored_s1):
                 record = _REGISTRY[id(consumed)]
