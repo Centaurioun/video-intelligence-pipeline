@@ -16,7 +16,7 @@
 - E02 validates and preserves E01 producer evidence; it never rationally normalizes or rewrites it.
 - Preserve `source.timebase == refinement.timebase` for exact E01-bound ReviewBundles.
 - Keep generic `_timebase()` as positive-integer shape validation; implement the canonical rule in refinement-context validation.
-- Preserve read-only historical ReviewBundle v1 readback; noncanonical legacy data gains no new E01 binding authority.
+- Preserve immutable ReviewBundle v1 readback without v1 re-save/republish. A canonical v1 bundle may be consumed by a new decision/plan only after exact current E01 evidence revalidation; noncanonical v1 data is historical-display-only.
 - E02 is a consumer and successor producer of `vip_fvs_review_bundle`; record both fingerprints and the self-transition.
 - Explicitly consume `gate3_refinement @ 78d6c3b26ee877e11cfadc94a4ba0643a4ad8044` in the successor Frozen Core and retain the hard dependency on exact E01 candidate head.
 - No automatic source mutation, rational normalization, external provider activity, model downloads, cloud egress, or Gate promotion.
@@ -90,7 +90,7 @@
 - [ ] Add a positive producer test for `{num: 1, den: 25}` whose den matches measured media timescale; assert byte-identical values in both bundle contexts and evidence artifact.
 - [ ] Add dependency-digest tests showing each stored timebase change changes the dependency digest; add tests proving no rational normalization occurs.
 - [ ] Introduce a distinct v2 schema `$id` and envelope version for newly created canonical records. Add per-version tests: v1 `from_record()` keeps the unchanged v1 structural and digest checks; v2 `from_record()` enforces contextual canonical timebases; `to_record()` preserves each version; `save_review_bundle()` refuses v1 republishing and writes v2 only.
-- [ ] Add tests that an old sealed v1 `2/50` record still parses for read/display but cannot enter new human-decision or E03 plan authority when current E01 binding rejects it. A canonical v1 bundle that passes current E01 revalidation retains existing compatibility.
+- [ ] Add tests that an old sealed v1 `2/50` record still parses for read/display but cannot enter new human-decision or E03 plan authority when current E01 binding rejects it. Add a canonical v1 fixture that passes current E01 revalidation and can still be consumed without mutating or republishing the sealed bundle.
 - [ ] Run each focused test RED before implementation, implement the smallest change, then rerun to GREEN. Do not record chronological RED if environment/import setup failed before behavior executed.
 - [ ] Run review-bundle persistence tests and schema/runtime parity checks; verify valid canonical create/save/load preserves exact record and dependency digests.
 
@@ -102,7 +102,7 @@
 
 - [ ] Dispatch independently READY E02 H4 tasks concurrently with exclusive writers, exact base SHA, model `gpt-6-luna` / medium, read/write scopes, and lane IDs. Keep the root as sole integrator.
 - [ ] Preserve existing H3-E02 behaviors from v1.0.0: sealed bundle dependency digest, human-only real decisions, ACCEPT/REJECT/MODIFY distinctions, deterministic append-only resume lineage, and exact plan-revision binding.
-- [ ] Add explicit legacy-v1 readback behavior and ensure any authority-granting path revalidates current exact E01 evidence; read/display paths cannot upgrade a legacy bundle.
+- [ ] Add explicit legacy-v1 readback behavior: `from_record()` and `to_record()` preserve the sealed v1 record, but saving/republishing v1 is refused. A canonical v1 bundle may still feed a new decision after exact E01 revalidation; noncanonical v1 remains historical-display-only.
 - [ ] Build full E02 across its frozen deliverables, including required refusal and lineage fixtures, without widening provider/archive/Gate authority.
 - [ ] Run the full E02 focused suite listed by the accepted successor core and `git diff --check`; expected result: complete BUILD evidence and a recorded candidate SHA/tree, with feature review queued asynchronously on VERIFY.
 
@@ -131,7 +131,7 @@
 - Create: E02 adoption and E03 reconciliation/overlay evidence under their run paths
 
 - [ ] Adopt the verified E02 candidate and exact produced `vip_fvs_review_bundle` fingerprint in controller state; close `H3-E02-BOOTSTRAP-001` only after the fresh overlay and full reconciliation invariants pass.
-- [ ] Reconcile E03 from the old ReviewBundle fingerprint to the E02 successor and preserve its hard E02 dependency. Test that sealed v1 ReviewBundles/plans remain readable, existing single-selection `build_real_edit_plan` behavior remains compatible for canonical v1 bundles that pass current E01 validation, v2 bundles work on the same path, and noncanonical v1 records remain historical/read-only when E01 binding rejects them.
+- [ ] Reconcile E03 from the old ReviewBundle fingerprint to the E02 successor and preserve its hard E02 dependency. Test that sealed v1 ReviewBundles/plans remain readable and immutable, existing single-selection `build_real_edit_plan` behavior remains compatible for canonical v1 bundles that pass current E01 validation, v2 bundles work on the same path, and noncanonical v1 records remain historical-display-only when E01 binding rejects them.
 - [ ] If any pre-existing sealed-v1 readback behavior must be broken, stop E03 adoption and request a separate, explicitly versioned migration authorization; do not fold that break into ordinary reconciliation.
 - [ ] Keep E03 dirty until its own exact contract/core/overlay reconciliation completes; do not dispatch E03 from E02 adoption alone.
 - [ ] Run controller/Atlas consistency, contract fingerprint, E03 overlay readiness, and full E02 verification checks; record E02 adoption and E03 disposition separately.
@@ -142,6 +142,6 @@
 - The stored denominator equals the media timescale measured from the exact named bytes; the producer owns this evidence and E02 never normalizes it.
 - `source.timebase` and `refinement.timebase` remain exactly equal, and both remain covered by `dependency_digest`.
 - Generic timebase shape validation remains capable of representing equivalent positive integer rationals where its context permits them.
-- v1 records remain read-only historical evidence; current decision and E03 plan paths require exact E01 evidence revalidation before granting authority.
+- v1 bundles remain immutable and are never re-saved or republished. Canonical v1 inputs may retain current decision/plan behavior only after exact E01 evidence revalidation; noncanonical v1 inputs remain historical-display-only.
 - E02 publishes a new contract fingerprint under the existing `vip_fvs_review_bundle` ID and records the self-transition; E03 consumes the successor before becoming READY.
 - Each milestone A–F has its own explicit authorization, exact base/head, branch, checks, and durable receipt. This plan itself is not execution authority.
