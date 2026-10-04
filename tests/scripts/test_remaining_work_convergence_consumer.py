@@ -204,16 +204,6 @@ def test_valid_matrix_for_another_generation_is_rejected_against_requested_gener
         ).stdout
         return json.loads(data.decode("utf-8"))
 
-    receipt = read_json(candidate["evidence_refs"][0])
-    receipt["candidate_generation"] = generation
-    receipt_ref, _ = evidence(
-        matrix_fixture["repo"],
-        "evidence/H3-A07/generation-002/terminal-receipt.json",
-        receipt,
-        "alternate candidate generation receipt",
-    )
-    candidate["evidence_refs"] = [receipt_ref]
-
     review = read_json(candidate["feature_review"]["ref"])
     review["candidate_generation"] = generation
     review_ref, _ = evidence(
@@ -251,6 +241,18 @@ def test_valid_matrix_for_another_generation_is_rejected_against_requested_gener
         )
         item["ref"] = updated_ref
         item["sha256"] = updated_ref["sha256"]
+
+    receipt = read_json(candidate["evidence_refs"][0])
+    receipt["candidate_generation"] = generation
+    receipt["problems"] = candidate["problems"]
+    receipt["deltas"] = candidate["deltas"]
+    receipt_ref, _ = evidence(
+        matrix_fixture["repo"],
+        "evidence/H3-A07/generation-002/terminal-receipt.json",
+        receipt,
+        "alternate candidate generation receipt",
+    )
+    candidate["evidence_refs"] = [receipt_ref]
 
     raw = seal(document)
     verify_complete_matrix(document, raw, matrix_fixture["repo"])
