@@ -1,0 +1,43 @@
+{
+  "base_sha": "85c154e044a109742c9e806aee2ea8515068887d",
+  "contract_deltas": [
+    "New writes use vip_fvs.review_bundle.v2; v1 readback preserves the original version and record digest semantics.",
+    "V2 contextual rule requires both timebase numerators to be 1 and source/refinement timebases to be exactly equal; generic _timebase remains broad.",
+    "Schema ID changed to the version-dispatch schema URI and admits v1/v2 with version-conditioned v2 numerator constraints."
+  ],
+  "coverage": {
+    "contextual_v2_numerator_and_denominator_validation": "PASS",
+    "dependency_digest_includes_both_exact_timebases": "PASS",
+    "generic_timebase_helper_remains_shape_only": "PASS",
+    "no_rational_normalization": "PASS",
+    "persistence_roundtrip_and_digest_stability_tests_present": "PASS",
+    "schema_runtime_sibling_equality": "RUNTIME_ONLY_BY_JSON_SCHEMA_LIMITATION",
+    "schema_v1_backward_readability_and_v2_numerator_rule": "PASS",
+    "source_refinement_timebase_equality_runtime": "PASS",
+    "unknown_partial_mixed_version_rejection": "PASS",
+    "v1_readback_and_record_version_preservation": "PASS",
+    "v1_republish_refusal_before_filesystem_side_effects": "PASS",
+    "v2_create_dispatch": "PASS"
+  },
+  "disposition": "APPROVE_WITH_SCHEMA_LIMITATION_NOTED",
+  "findings": [],
+  "next_action": "C1 code review accepted; this does not establish full Milestone C green.",
+  "problems": [],
+  "product_candidate_sha": "b3a10892f08114d213113babd9b6f4e39b9ae0cd",
+  "product_candidate_tree": "88c05d0c6be06b9aac8949b40471578cad01b773",
+  "reviewed_paths": [
+    "src/vip_fvs/review_bundle.py",
+    "schemas/vip_fvs/review_bundle.json",
+    "tests/vip_fvs/unit/test_review_bundle.py",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py"
+  ],
+  "reviewer": "independent-final-review",
+  "schema_limitation": "Standard JSON Schema 2020-12 cannot compare source.timebase with refinement.timebase. The schema documents this limitation and validates each v2 numerator; runtime _validate_payload enforces exact equality for both v1 and v2. This is an intentional documented schema/runtime boundary, not a review blocker.",
+  "task": "H3-E02-MILESTONE-C1-REVIEW-BUNDLE-V2-CORE",
+  "verification": {
+    "candidate_head_matched": true,
+    "candidate_tree_matched": true,
+    "git_diff_check": "PASS",
+    "method": "independent diff and source/test inspection; no tests executed"
+  }
+}
