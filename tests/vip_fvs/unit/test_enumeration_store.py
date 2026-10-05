@@ -18,6 +18,7 @@ from vip_fvs.enumeration_store import (
     load_production_registry,
     verify_registry_pin,
 )
+import vip_fvs.enumeration_store as enumeration_store_module
 from vip_fvs.enumeration_contracts import canonical_json_bytes, registry_body
 from vip_fvs import enumeration_contracts as contracts
 
@@ -164,7 +165,7 @@ def test_public_revocation_identity_conflicts_and_one_per_decision_policy(tmp_pa
 
 @pytest.mark.parametrize("iteration", range(5))
 def test_concurrent_distinct_revocations_for_one_decision_commit_once(tmp_path, monkeypatch, iteration):
-    from threading import Barrier, BrokenBarrierError
+    from threading import Barrier, current_thread, main_thread
 
     root = tmp_path / f"race-{iteration}"
     first_store = authorized_store(root, monkeypatch)
@@ -182,13 +183,16 @@ def test_concurrent_distinct_revocations_for_one_decision_commit_once(tmp_path, 
     def gated_glob(path, pattern):
         matches = list(original_glob(path, pattern))
         if path.resolve() == records_dir and pattern == "*.json":
-            try:
-                barrier.wait(timeout=0.1)
-            except BrokenBarrierError:
-                # With correct serialization, the first writer times out here
-                # while holding the authority lock; the next sees the broken
-                # barrier and then scans the newly published record.
-                pass
+            authority_lock = getattr(
+                enumeration_store_module, "_AUTHORITY_THREAD_LOCKS", {}
+            ).get(str((root / "store").resolve()))
+            if (current_thread() is not main_thread()
+                    and (authority_lock is None or not authority_lock._is_owned())):
+                # On the failed candidate, rendezvous after both writers have
+                # taken their snapshots. With the repair, scanning happens
+                # inside the per-root lock, so the second writer must wait and
+                # should scan only after the first publication.
+                barrier.wait(timeout=5)
         return iter(matches)
 
     monkeypatch.setattr(Path, "glob", gated_glob)
