@@ -18,7 +18,6 @@
     }
   ],
   "active_tasks": [
-    "C03-LIFECYCLE-V102",
     "C05-B05-RECHECK-RECEIPT-REVIEW"
   ],
   "dependency_waits": [
@@ -39,6 +38,12 @@
       "status": "CONTRACT_QUERY_OPEN",
       "evidence_ref": ".orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0002.json",
       "note": "B05 adoption record is present and bound to candidate 31c195f/tree386c3cdd; candidate coordinator blob 7af1f967 differs from integration blob a4ed02c. Preserve C05 PLANNED state and await authorized base/staging guidance."
+    },
+    {
+      "node": "C03-LIFECYCLE-V102 bounded implementation lane",
+      "status": "NEEDS_CONTEXT_WAITING_CONTRACT_QUERY",
+      "evidence_ref": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json",
+      "note": "Peer terminated without product/test changes. Resume only after authorized staging/base guidance for accepted B02 indexer 8400a3fb... versus integration blob b61db242...; successor authority remains separately unresolved."
     }
   ],
   "open_outbound_request_ids": [
@@ -55,7 +60,7 @@
     ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json",
     ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json"
   ],
-  "updated_at": "2026-10-06T00:33:00+03:00",
+  "updated_at": "2026-10-06T00:35:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
