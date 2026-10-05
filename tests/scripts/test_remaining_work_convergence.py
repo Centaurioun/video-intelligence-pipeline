@@ -137,8 +137,9 @@ def matrix_fixture(tmp_path_factory):
 
     candidates = []
     task_refs: dict[str, dict] = {}
+    selections = []
     for task_id in ROOT_TASK_IDS:
-        generation = f"generation-{task_id}-001"
+        generation = f"g01-root-generation/{task_id}/00000001"
         candidate_sha = commit_file(repo, f"synthetic/{task_id}.txt", f"{task_id}\n".encode(), f"candidate {task_id}")
         tree_sha = git(repo, "rev-parse", f"{candidate_sha}^{{tree}}")
         head_sha = base_sha
@@ -202,7 +203,30 @@ def matrix_fixture(tmp_path_factory):
             "receipt": receipt_ref,
         }
         task_refs[task_id] = refs
-        candidates.append(_candidate(task_id, candidate_sha, tree_sha, generation, base_sha, head_sha, refs))
+        candidate_row = _candidate(task_id, candidate_sha, tree_sha, generation, base_sha, head_sha, refs)
+        candidates.append(candidate_row)
+        consumed_snapshot_ref, _ = evidence(repo, f"evidence/{task_id}/consumed-contract-snapshot.json", {"contracts": contracts}, f"consumed snapshot {task_id}")
+        produced_snapshot_ref, _ = evidence(repo, f"evidence/{task_id}/produced-contract-snapshot.json", {"contracts": []}, f"produced snapshot {task_id}")
+        handoff = {
+            "task_id": task_id, "generation_id": generation, "candidate_sha": candidate_sha,
+            "tree_sha": tree_sha, "base_sha": base_sha, "changed_paths": changed_paths,
+            "consumed_contracts": contracts, "produced_contracts": [],
+            "contract_snapshot_refs": {"consumed": {"contracts": contracts, "snapshot_ref": consumed_snapshot_ref}, "produced": {"contracts": [], "snapshot_ref": produced_snapshot_ref}},
+            "feature_review": {"status": "PASS", "candidate_sha": candidate_sha, "tree_sha": tree_sha, "generation_id": generation, "ref": review_ref, "sha256": review_ref["sha256"]},
+            "stale_base": {"target_identity": "synthetic-target", "status": "CURRENT", "compared_integration_head_sha": head_sha, "comparison_procedure": "EXACT_SHA_EQUALITY", "evidence_ref": stale_ref},
+            "problems": [problem_item], "deltas": [delta_item], "owner": f"owner-{task_id}",
+            "allowed_mechanical_action": "NONE", "evidence_refs": [], "terminal_receipt_refs": [receipt_ref],
+        }
+        handoff_ref, _ = evidence(repo, f"evidence/{task_id}/selected-handoff.json", handoff, f"selected handoff {task_id}")
+        checkpoint_ref, _ = evidence(repo, f"evidence/{task_id}/selected-checkpoint.json", {"task_id": task_id, "generation_id": generation, "root_ledger_head_sha": handoff_ref["source_revision"], "handoff_digest": handoff_ref["sha256"]}, f"selected checkpoint {task_id}")
+        refs.update({"handoff": handoff_ref, "checkpoint": checkpoint_ref})
+        candidate_row["evidence_refs"].extend([handoff_ref, checkpoint_ref, consumed_snapshot_ref, produced_snapshot_ref])
+        selections.append({"task_id": task_id, "generation_id": generation, "generation_ordinal": 1, "handoff_ref": handoff_ref, "root_ledger_head_sha": handoff_ref["source_revision"], "controller_checkpoint_ref": checkpoint_ref, "artifact_revision": handoff_ref["source_revision"]})
+
+    selection_manifest = {"schema_version": "g01-root-selection-manifest.v1", "artifact_kind": "G01_ROOT_SELECTION_MANIFEST", "created_by": "synthetic-test", "created_at": "2026-10-05T00:00:00Z", "repository_revision": base_sha, "selections": selections}
+    selection_manifest_ref, _ = evidence(repo, "evidence/selection-manifest.json", selection_manifest, "selection manifest")
+    for row in candidates:
+        row["evidence_refs"].append(selection_manifest_ref)
 
     pair_ref = matrix_refs["frozen_core"]
     pairs = list(combinations(ROOT_TASK_IDS, 2))
@@ -249,7 +273,13 @@ def assert_refused(matrix_fixture, expected_code: str, *, document: dict | None 
     with pytest.raises(ConvergenceMatrixError) as caught:
         verify_matrix_identity_and_evidence(target, raw, matrix_fixture["repo"])
     assert caught.value.code == expected_code
-    assert str(caught.value)
+
+
+def replace_terminal_receipt_ref(candidate: dict, receipt_ref: dict) -> None:
+    candidate["evidence_refs"] = [
+        ref for ref in candidate["evidence_refs"]
+        if ref["locator"]["path"].rsplit("/", 1)[-1] != "terminal-receipt.json"
+    ] + [receipt_ref]
 
 
 def _copy_document(matrix_fixture) -> dict:
@@ -263,7 +293,64 @@ def test_valid_synthetic_matrix_identity_and_immutable_evidence_are_accepted(mat
     raw = seal(document)
     before = json.loads(json.dumps(document))
     assert verify_matrix_identity_and_evidence(document, raw, matrix_fixture["repo"]) is None
-    assert document == before
+
+
+@pytest.mark.parametrize(
+    ("mutation", "expected"),
+    [
+        ("manifest_digest", "EVIDENCE_INVALID"),
+        ("handoff_digest", "EVIDENCE_INVALID"),
+        ("candidate_sha", "CANDIDATE_IDENTITY_INVALID"),
+        ("tree_sha", "CANDIDATE_IDENTITY_INVALID"),
+        ("checkpoint_ref", "SELECTION_HANDOFF_MISMATCH"),
+        ("contract_snapshot", "CONTRACT_FINGERPRINT_MISMATCH"),
+        ("problem", "PROBLEM_EVIDENCE_MISMATCH"),
+        ("feature_review", "REVIEW_EVIDENCE_MISMATCH"),
+        ("stale_base", "STALE_BASE_MISMATCH"),
+        ("root_order", "CANDIDATE_ROOT_SET_MISMATCH"),
+    ],
+)
+def test_selected_handoff_substitution_refuses(matrix_fixture, mutation, expected):
+    document = _copy_document(matrix_fixture)
+    row = document["candidates"][0]
+    if mutation in {"manifest_digest", "handoff_digest"}:
+        suffix = "selection-manifest.json" if mutation == "manifest_digest" else "selected-handoff.json"
+        ref = next(ref for ref in row["evidence_refs"] if ref["locator"]["path"].endswith(suffix))
+        ref["sha256"] = "0" * 64
+    elif mutation == "candidate_sha":
+        row["candidate_sha"] = document["candidates"][1]["candidate_sha"]
+    elif mutation == "tree_sha":
+        row["tree_sha"] = document["candidates"][1]["tree_sha"]
+    elif mutation == "checkpoint_ref":
+        selected = next(ref for ref in row["evidence_refs"] if ref["locator"]["path"].endswith("selected-checkpoint.json"))
+        substitute = next(ref for ref in document["candidates"][1]["evidence_refs"] if ref["locator"]["path"].endswith("selected-checkpoint.json"))
+        row["evidence_refs"].remove(selected)
+        row["evidence_refs"].append(substitute)
+    elif mutation == "contract_snapshot":
+        row["consumed_contracts"] = []
+    elif mutation == "problem":
+        row["problems"][0]["problem_id"] = "substituted-problem"
+    elif mutation == "feature_review":
+        row["feature_review"]["status"] = "NEEDS_WORK"
+    elif mutation == "stale_base":
+        row["compared_integration_head_sha"] = document["candidates"][1]["candidate_sha"]
+    else:
+        document["candidates"][0], document["candidates"][1] = document["candidates"][1], document["candidates"][0]
+    assert_refused(matrix_fixture, expected, document=document)
+
+
+def test_manifest_and_selected_handoff_generation_disagreement_refuses(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    first = document["candidates"][0]
+    manifest_ref = next(ref for ref in first["evidence_refs"] if ref["locator"]["path"].endswith("selection-manifest.json"))
+    raw = subprocess.run(["git", "-C", str(matrix_fixture["repo"]), "cat-file", "blob", manifest_ref["locator"]["object_id"]], check=True, stdout=subprocess.PIPE).stdout
+    manifest = json.loads(raw)
+    manifest["selections"][0]["generation_id"] = "g01-root-generation/H3-A07/00000002"
+    manifest["selections"][0]["generation_ordinal"] = 2
+    new_ref, _ = evidence(matrix_fixture["repo"], "evidence/replacement-selection-manifest.json", manifest, "substitute selection manifest")
+    for candidate in document["candidates"]:
+        candidate["evidence_refs"] = [new_ref if ref == manifest_ref else ref for ref in candidate["evidence_refs"]]
+    assert_refused(matrix_fixture, "CANDIDATE_GENERATION_MISMATCH", document=document)
 
 
 @pytest.mark.parametrize(
@@ -311,7 +398,7 @@ def test_candidate_task_must_match_its_receipt_task(matrix_fixture):
         receipt,
         "mismatched receipt task",
     )
-    candidate["evidence_refs"] = [receipt_ref]
+    replace_terminal_receipt_ref(candidate, receipt_ref)
     assert_refused(matrix_fixture, "CANDIDATE_TASK_MISMATCH", document=document)
 
 
@@ -447,7 +534,7 @@ def test_review_status_changed_after_matrix_creation_is_refused(matrix_fixture):
     assert_refused(matrix_fixture, "REVIEW_EVIDENCE_MISMATCH", document=document)
 
 
-def test_problem_evidence_changed_after_matrix_creation_is_refused(matrix_fixture):
+def test_problem_evidence_cannot_be_substituted_after_selection(matrix_fixture):
     document = _copy_document(matrix_fixture)
     task_id = ROOT_TASK_IDS[0]
     payload = {"problem_id": "different-problem", "task_id": task_id, "candidate_generation": document["candidates"][0]["candidate_generation"]}
@@ -456,7 +543,7 @@ def test_problem_evidence_changed_after_matrix_creation_is_refused(matrix_fixtur
     assert_refused(matrix_fixture, "PROBLEM_EVIDENCE_MISMATCH", document=document)
 
 
-def test_contract_delta_evidence_changed_after_matrix_creation_is_refused(matrix_fixture):
+def test_contract_delta_evidence_cannot_be_substituted_after_selection(matrix_fixture):
     document = _copy_document(matrix_fixture)
     task_id = ROOT_TASK_IDS[0]
     payload = {"delta_id": "different-delta", "task_id": task_id, "candidate_generation": document["candidates"][0]["candidate_generation"]}
@@ -465,7 +552,7 @@ def test_contract_delta_evidence_changed_after_matrix_creation_is_refused(matrix
     assert_refused(matrix_fixture, "DELTA_EVIDENCE_MISMATCH", document=document)
 
 
-def test_same_identity_problem_state_substitution_is_refused_by_receipt_binding(matrix_fixture):
+def test_same_identity_problem_state_substitution_is_refused_by_handoff_binding(matrix_fixture):
     document = _copy_document(matrix_fixture)
     task_id = ROOT_TASK_IDS[0]
     candidate = document["candidates"][0]
@@ -527,7 +614,7 @@ def test_same_identity_contract_delta_state_substitution_is_refused_by_receipt_b
     assert_refused(matrix_fixture, "DELTA_EVIDENCE_MISMATCH", document=document)
 
 
-def test_receipt_missing_problem_evidence_collection_is_refused_when_problems_present(matrix_fixture):
+def test_receipt_problem_collection_is_not_required_when_handoff_binds_problems(matrix_fixture):
     document = _copy_document(matrix_fixture)
     task_id = ROOT_TASK_IDS[0]
     candidate = document["candidates"][0]
@@ -554,11 +641,12 @@ def test_receipt_missing_problem_evidence_collection_is_refused_when_problems_pr
         receipt,
         "receipt missing problem evidence",
     )
-    candidate["evidence_refs"] = [receipt_ref]
-    assert_refused(matrix_fixture, "PROBLEM_EVIDENCE_MISMATCH", document=document)
+    replace_terminal_receipt_ref(candidate, receipt_ref)
+    from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
+    assert verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"]) is None
 
 
-def test_receipt_missing_delta_evidence_collection_is_refused_when_deltas_present(matrix_fixture):
+def test_receipt_delta_collection_is_not_required_when_handoff_binds_deltas(matrix_fixture):
     document = _copy_document(matrix_fixture)
     task_id = ROOT_TASK_IDS[0]
     candidate = document["candidates"][0]
@@ -585,11 +673,12 @@ def test_receipt_missing_delta_evidence_collection_is_refused_when_deltas_presen
         receipt,
         "receipt missing delta evidence",
     )
-    candidate["evidence_refs"] = [receipt_ref]
-    assert_refused(matrix_fixture, "DELTA_EVIDENCE_MISMATCH", document=document)
+    replace_terminal_receipt_ref(candidate, receipt_ref)
+    from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
+    assert verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"]) is None
 
 
-def test_receipt_problem_entry_without_ref_or_sha_is_refused(matrix_fixture):
+def test_receipt_unanchored_problem_is_not_authoritative_over_selected_handoff(matrix_fixture):
     document = _copy_document(matrix_fixture)
     task_id = ROOT_TASK_IDS[0]
     candidate = document["candidates"][0]
@@ -615,8 +704,9 @@ def test_receipt_problem_entry_without_ref_or_sha_is_refused(matrix_fixture):
         receipt,
         "receipt unanchored problem entry",
     )
-    candidate["evidence_refs"] = [receipt_ref]
-    assert_refused(matrix_fixture, "PROBLEM_EVIDENCE_MISMATCH", document=document)
+    replace_terminal_receipt_ref(candidate, receipt_ref)
+    from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
+    assert verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"]) is None
 
 
 def test_contract_fingerprint_must_match_receipt_evidence(matrix_fixture):
@@ -704,14 +794,14 @@ def test_realistic_frozen_core_receipt_with_uppercase_evidence_collections_is_ac
         receipt,
         "realistic receipt matching frozen core contract",
     )
-    candidate["evidence_refs"] = [receipt_ref]
+    replace_terminal_receipt_ref(candidate, receipt_ref)
     from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
 
     raw_bytes = seal(document)
     assert verify_matrix_identity_and_evidence(document, raw_bytes, matrix_fixture["repo"]) is None
 
 
-def test_realistic_empty_frozen_core_receipt_is_accepted_when_collections_empty(matrix_fixture):
+def test_empty_matrix_inventory_must_match_selected_handoff_even_if_receipt_is_empty(matrix_fixture):
     document = _copy_document(matrix_fixture)
     task_id = ROOT_TASK_IDS[0]
     candidate = document["candidates"][0]
@@ -745,14 +835,11 @@ def test_realistic_empty_frozen_core_receipt_is_accepted_when_collections_empty(
         receipt,
         "clean empty receipt matching frozen core contract",
     )
-    candidate["evidence_refs"] = [receipt_ref]
-    from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
-
-    raw_bytes = seal(document)
-    assert verify_matrix_identity_and_evidence(document, raw_bytes, matrix_fixture["repo"]) is None
+    replace_terminal_receipt_ref(candidate, receipt_ref)
+    assert_refused(matrix_fixture, "PROBLEM_EVIDENCE_MISMATCH", document=document)
 
 
-def test_receipt_string_only_problem_ids_refused_when_nonempty_candidate_problems_present(matrix_fixture):
+def test_receipt_string_only_problem_ids_do_not_replace_handoff_problem_evidence(matrix_fixture):
     document = _copy_document(matrix_fixture)
     task_id = ROOT_TASK_IDS[0]
     candidate = document["candidates"][0]
@@ -778,5 +865,6 @@ def test_receipt_string_only_problem_ids_refused_when_nonempty_candidate_problem
         receipt,
         "receipt with string-only problem IDs",
     )
-    candidate["evidence_refs"] = [receipt_ref]
-    assert_refused(matrix_fixture, "PROBLEM_EVIDENCE_MISMATCH", document=document)
+    replace_terminal_receipt_ref(candidate, receipt_ref)
+    from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
+    assert verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"]) is None

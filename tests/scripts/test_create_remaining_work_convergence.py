@@ -83,11 +83,31 @@ def _inputs(matrix_fixture, *, candidates=None, pairs=None, adjudications=None, 
     pairs = document["pairwise"] if pairs is None else pairs
     adjudications = document["adjudications"] if adjudications is None else adjudications
     constraints = document["integration_order"]["constraints"] if constraints is None else constraints
+    selections = []
+    for i, row in enumerate(candidates):
+        task_id = row["task_id"]
+        generation = row["candidate_generation"]
+        refs = matrix_fixture["task_refs"][task_id]
+        contract_ref = _committed_ref(repo, f"writer-input/contracts/{task_id}.json", {"task_id": task_id, "contracts": row["consumed_contracts"]})
+        produced_ref = _committed_ref(repo, f"writer-input/produced/{task_id}.json", {"task_id": task_id, "contracts": []})
+        handoff = {
+            "task_id": task_id, "generation_id": generation, "candidate_sha": row["candidate_sha"],
+            "tree_sha": row["tree_sha"], "base_sha": row["base_sha"], "changed_paths": row["changed_paths"],
+            "consumed_contracts": row["consumed_contracts"], "produced_contracts": row["produced_contracts"],
+            "contract_snapshot_refs": {"consumed": {"contracts": row["consumed_contracts"], "snapshot_ref": contract_ref}, "produced": {"contracts": [], "snapshot_ref": produced_ref}},
+            "feature_review": {"status": row["feature_review"]["status"], "candidate_sha": row["candidate_sha"], "tree_sha": row["tree_sha"], "generation_id": generation, "ref": row["feature_review"]["ref"], "sha256": row["feature_review"]["sha256"]},
+            "stale_base": {"target_identity": "synthetic-target", "status": row["stale_base"]["status"], "compared_integration_head_sha": row["compared_integration_head_sha"], "comparison_procedure": "EXACT_SHA_EQUALITY", "evidence_ref": row["stale_base"]["evidence_ref"]},
+            "problems": row["problems"], "deltas": row["deltas"], "owner": row["owner"],
+            "allowed_mechanical_action": row["allowed_mechanical_action"], "evidence_refs": [],
+            "terminal_receipt_refs": [refs["receipt"]],
+        }
+        handoff_ref = _committed_ref(repo, f"writer-input/handoffs/{task_id}.json", handoff)
+        checkpoint_ref = _committed_ref(repo, f"writer-input/checkpoints/{task_id}.json", {"task_id": task_id, "generation_id": generation, "root_ledger_head_sha": handoff_ref["source_revision"], "handoff_digest": handoff_ref["sha256"]})
+        selections.append({"task_id": task_id, "generation_id": generation, "generation_ordinal": 1, "handoff_ref": handoff_ref, "root_ledger_head_sha": handoff_ref["source_revision"], "controller_checkpoint_ref": checkpoint_ref, "artifact_revision": handoff_ref["source_revision"]})
+    selection_manifest = {"schema_version": "g01-root-selection-manifest.v1", "artifact_kind": "G01_ROOT_SELECTION_MANIFEST", "created_by": "synthetic-test", "created_at": "2026-10-05T00:00:00Z", "repository_revision": matrix_fixture["base_sha"], "selections": selections}
+    selection_manifest_ref = _committed_ref(repo, "writer-input/selection-manifest.json", selection_manifest)
     return {
-        "candidate_records": [
-            _committed_ref(repo, f"writer-input/candidates/{i:02d}.json", row)
-            for i, row in enumerate(candidates)
-        ],
+        "selection_manifest_ref": selection_manifest_ref,
         "pair_records": [
             _committed_ref(repo, f"writer-input/pairs/{i:02d}.json", row)
             for i, row in enumerate(pairs)
@@ -134,7 +154,7 @@ def test_one_missing_root_is_refused_before_output_creation(tmp_path, matrix_fix
     rows = matrix_fixture["document"]["candidates"][:-1]
     inputs = _inputs(matrix_fixture, candidates=rows)
     output = tmp_path / "not-created" / "matrix.json"
-    _assert_code(lambda: write_matrix(output_path=output, **inputs), "CANDIDATE_ROOT_SET_MISMATCH")
+    _assert_code(lambda: write_matrix(output_path=output, **inputs), "SELECTION_MANIFEST_INVALID")
     assert not output.parent.exists()
 
 
@@ -144,27 +164,36 @@ def test_duplicate_root_is_refused_before_output_creation(tmp_path, matrix_fixtu
     rows[-1] = {**rows[-1], "task_id": rows[0]["task_id"]}
     inputs = _inputs(matrix_fixture, candidates=rows)
     output = tmp_path / "not-created" / "matrix.json"
-    _assert_code(lambda: write_matrix(output_path=output, **inputs), "CANDIDATE_ROOT_SET_MISMATCH")
+    _assert_code(lambda: write_matrix(output_path=output, **inputs), "SELECTION_MANIFEST_INVALID")
     assert not output.parent.exists()
 
 
 def test_branch_name_without_immutable_candidate_is_refused(tmp_path, matrix_fixture):
     write_matrix = _writer_module().write_matrix
     inputs = _inputs(matrix_fixture)
-    inputs["candidate_records"][0] = "refs/heads/H3-A07"
+    inputs["selection_manifest_ref"] = "refs/heads/H3-A07"
     output = tmp_path / "not-created" / "matrix.json"
     _assert_code(lambda: write_matrix(output_path=output, **inputs), "WRITER_INPUT_INVALID")
     assert not output.parent.exists()
 
 
-def test_candidate_evidence_mismatch_is_refused_before_output_creation(tmp_path, matrix_fixture):
-    write_matrix = _writer_module().write_matrix
-    rows = list(matrix_fixture["document"]["candidates"])
-    rows[0] = {**rows[0], "changed_paths": ["synthetic/forged-path.txt"]}
-    inputs = _inputs(matrix_fixture, candidates=rows)
-    output = tmp_path / "not-created" / "matrix.json"
-    _assert_code(lambda: write_matrix(output_path=output, **inputs), "CANDIDATE_EVIDENCE_MISMATCH")
-    assert not output.parent.exists()
+def test_writer_manifest_has_no_independent_candidate_record_source(tmp_path, matrix_fixture):
+    """A candidate_records list beside selection evidence must not override selection."""
+    writer = _writer_module()
+    manifest = {
+        "schema_version": "g01-root-selection-manifest.v1",
+        "artifact_kind": "G01_ROOT_SELECTION_MANIFEST",
+        "created_by": "synthetic-test",
+        "created_at": "2026-10-05T00:00:00Z",
+        "repository_revision": matrix_fixture["base_sha"],
+        "selections": [],
+        "candidate_records": [{"task_id": "H3-A07"}],
+    }
+    path = "writer-input/selection-with-substitute-candidates.json"
+    ref = _committed_ref(matrix_fixture["repo"], path, manifest)
+    with pytest.raises(writer.ConvergenceMatrixError) as caught:
+        writer._validate_selection_manifest(matrix_fixture["repo"], manifest, ref)
+    assert caught.value.code == "SELECTION_MANIFEST_INVALID"
 
 
 def test_incomplete_fifteen_pair_set_is_refused_before_output_creation(tmp_path, matrix_fixture):

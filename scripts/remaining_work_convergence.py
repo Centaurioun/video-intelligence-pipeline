@@ -20,6 +20,7 @@ from scripts.remaining_work_convergence_evidence import (
     verify_evidence_ref,
 )
 from scripts.remaining_work_convergence_git import resolve_candidate_identity
+from scripts import g01_root_selection as selection_core
 
 
 ROOT_TASK_IDS = (
@@ -124,6 +125,70 @@ def _receipt_ref(candidate: Mapping[str, object]) -> Mapping[str, object]:
 def _check_equal(actual: object, expected: object, code: str, label: str) -> None:
     if actual != expected:
         _refuse(code, f"{label} does not match its immutable evidence")
+
+
+def _selection_manifest_for_matrix(
+    candidates: Sequence[Mapping[str, object]],
+    evidence_cache: Mapping[tuple[object, ...], bytes],
+) -> Mapping[str, object]:
+    shared_ref: Mapping[str, object] | None = None
+    for candidate in candidates:
+        matches = []
+        for ref in candidate["evidence_refs"]:  # type: ignore[index]
+            if not isinstance(ref, Mapping):
+                continue
+            raw = evidence_cache.get(_evidence_cache_key(ref))
+            if raw is None:
+                continue
+            try:
+                value = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                continue
+            if isinstance(value, Mapping) and value.get("artifact_kind") == "G01_ROOT_SELECTION_MANIFEST":
+                matches.append((ref, raw))
+        if len(matches) != 1:
+            _refuse("SELECTION_MANIFEST_MISSING", "each candidate must reference exactly one selection manifest")
+        ref, raw = matches[0]
+        if shared_ref is None:
+            shared_ref = ref
+        elif dict(ref) != dict(shared_ref):
+            _refuse("SELECTION_MANIFEST_MISMATCH", "all six candidates must bind the same exact selection manifest")
+        try:
+            selection_core.parse_selection_manifest(raw)
+        except selection_core.SelectionValidationError as exc:
+            _refuse("SELECTION_MANIFEST_INVALID", str(exc))
+    assert shared_ref is not None
+    raw = evidence_cache[_evidence_cache_key(shared_ref)]
+    return selection_core.parse_selection_manifest(raw)
+
+
+def _selected_handoff(
+    repo_root: Path,
+    candidate: Mapping[str, object],
+    selection: Mapping[str, object],
+    evidence_cache: Mapping[tuple[object, ...], bytes],
+) -> Mapping[str, object]:
+    handoff_ref = selection.get("handoff_ref")
+    checkpoint_ref = selection.get("controller_checkpoint_ref")
+    refs = candidate.get("evidence_refs")
+    if not isinstance(handoff_ref, Mapping) or not isinstance(checkpoint_ref, Mapping) or not isinstance(refs, list):
+        _refuse("SELECTION_HANDOFF_MISMATCH", "selected handoff/checkpoint refs are malformed")
+    for selected_ref in (handoff_ref, checkpoint_ref):
+        if not any(isinstance(ref, Mapping) and dict(ref) == dict(selected_ref) for ref in refs):
+            _refuse("SELECTION_HANDOFF_MISMATCH", "candidate does not carry its exact selected handoff and checkpoint refs")
+    _check_equal(selection.get("task_id"), candidate["task_id"], "CANDIDATE_TASK_MISMATCH", "selected root task")
+    _check_equal(selection.get("generation_id"), candidate["candidate_generation"], "CANDIDATE_GENERATION_MISMATCH", "selected generation")
+    _check_equal(selection.get("root_ledger_head_sha"), handoff_ref.get("source_revision"), "SELECTION_HANDOFF_MISMATCH", "selected ledger head")
+    _check_equal(selection.get("artifact_revision"), handoff_ref.get("source_revision"), "SELECTION_HANDOFF_MISMATCH", "selected artifact revision")
+    handoff = _binding_json(repo_root, handoff_ref, f"{candidate['task_id']} selected handoff", evidence_cache)
+    checkpoint = _binding_json(repo_root, checkpoint_ref, f"{candidate['task_id']} selected checkpoint", evidence_cache)
+    _check_equal(checkpoint.get("task_id"), candidate["task_id"], "SELECTION_CHECKPOINT_MISMATCH", "checkpoint task")
+    _check_equal(checkpoint.get("generation_id"), selection.get("generation_id"), "SELECTION_CHECKPOINT_MISMATCH", "checkpoint generation")
+    _check_equal(checkpoint.get("root_ledger_head_sha"), selection.get("root_ledger_head_sha"), "SELECTION_CHECKPOINT_MISMATCH", "checkpoint ledger head")
+    _check_equal(checkpoint.get("handoff_digest"), handoff_ref.get("sha256"), "SELECTION_CHECKPOINT_MISMATCH", "checkpoint handoff digest")
+    _check_equal(handoff.get("task_id"), candidate["task_id"], "SELECTION_HANDOFF_MISMATCH", "handoff task")
+    _check_equal(handoff.get("generation_id"), selection.get("generation_id"), "SELECTION_HANDOFF_MISMATCH", "handoff generation")
+    return handoff
 
 
 def _evidence_cache_key(evidence_ref: Mapping[str, object]) -> tuple[object, ...]:
@@ -244,6 +309,7 @@ def _verify_candidate_bindings(
     repo_root: Path,
     candidate: Mapping[str, object],
     evidence_cache: Mapping[tuple[object, ...], bytes],
+    selection: Mapping[str, object],
 ) -> None:
     task_id = str(candidate["task_id"])
     receipt_ref = _receipt_ref(candidate)
@@ -252,42 +318,40 @@ def _verify_candidate_bindings(
     _check_equal(receipt.get("task_id"), task_id, "CANDIDATE_TASK_MISMATCH", f"{task_id} receipt task_id")
     _check_equal(receipt.get("candidate_sha"), candidate["candidate_sha"], "CANDIDATE_EVIDENCE_MISMATCH", f"{task_id} candidate_sha")
     _check_equal(receipt.get("tree_sha"), candidate["tree_sha"], "CANDIDATE_EVIDENCE_MISMATCH", f"{task_id} tree_sha")
-    _check_equal(
-        receipt.get("candidate_generation"),
-        candidate["candidate_generation"],
-        "CANDIDATE_GENERATION_MISMATCH",
-        f"{task_id} candidate_generation",
-    )
-    _check_equal(receipt.get("base_sha"), candidate["base_sha"], "STALE_BASE_MISMATCH", f"{task_id} base_sha")
-    _check_equal(
-        receipt.get("compared_integration_head_sha"),
-        candidate["compared_integration_head_sha"],
-        "STALE_BASE_MISMATCH",
-        f"{task_id} compared integration head",
-    )
-    _check_equal(receipt.get("changed_paths"), candidate["changed_paths"], "CANDIDATE_EVIDENCE_MISMATCH", f"{task_id} changed_paths")
-    _check_equal(receipt.get("consumed_contracts"), candidate["consumed_contracts"], "CONTRACT_FINGERPRINT_MISMATCH", f"{task_id} consumed contract fingerprints")
-    _check_equal(receipt.get("produced_contracts"), candidate["produced_contracts"], "CONTRACT_FINGERPRINT_MISMATCH", f"{task_id} produced contract fingerprints")
-    _verify_receipt_evidence_collection(
-        task_id=task_id,
-        candidate_items=candidate["problems"],  # type: ignore[arg-type]
-        receipt=receipt,
-        keys=("problems", "PROBLEMS"),
-        id_field="problem_id",
-        ids_key="problem_ids",
-        code="PROBLEM_EVIDENCE_MISMATCH",
-        label="Problem",
-    )
-    _verify_receipt_evidence_collection(
-        task_id=task_id,
-        candidate_items=candidate["deltas"],  # type: ignore[arg-type]
-        receipt=receipt,
-        keys=("deltas", "contract_deltas", "CONTRACT_DELTAS"),
-        id_field="delta_id",
-        ids_key="delta_ids",
-        code="DELTA_EVIDENCE_MISMATCH",
-        label="contract delta",
-    )
+    handoff = _selected_handoff(repo_root, candidate, selection, evidence_cache)
+    for source_field, matrix_field, code in (
+        ("generation_id", "candidate_generation", "CANDIDATE_GENERATION_MISMATCH"),
+        ("candidate_sha", "candidate_sha", "CANDIDATE_EVIDENCE_MISMATCH"),
+        ("tree_sha", "tree_sha", "CANDIDATE_EVIDENCE_MISMATCH"),
+        ("base_sha", "base_sha", "STALE_BASE_MISMATCH"),
+        ("changed_paths", "changed_paths", "CANDIDATE_EVIDENCE_MISMATCH"),
+        ("consumed_contracts", "consumed_contracts", "CONTRACT_FINGERPRINT_MISMATCH"),
+        ("produced_contracts", "produced_contracts", "CONTRACT_FINGERPRINT_MISMATCH"),
+        ("problems", "problems", "PROBLEM_EVIDENCE_MISMATCH"),
+        ("deltas", "deltas", "DELTA_EVIDENCE_MISMATCH"),
+        ("owner", "owner", "CANDIDATE_EVIDENCE_MISMATCH"),
+        ("allowed_mechanical_action", "allowed_mechanical_action", "CANDIDATE_EVIDENCE_MISMATCH"),
+    ):
+        _check_equal(handoff.get(source_field), candidate[matrix_field], code, f"{task_id} selected handoff {source_field}")
+    stale = handoff.get("stale_base")
+    review = handoff.get("feature_review")
+    if not isinstance(stale, Mapping) or not isinstance(review, Mapping):
+        _refuse("SELECTION_HANDOFF_MISMATCH", f"{task_id} selected handoff lacks review or stale-base snapshot")
+    selected_review = review
+    _check_equal(stale.get("status"), candidate["stale_base"]["status"], "STALE_BASE_MISMATCH", f"{task_id} stale status")  # type: ignore[index]
+    _check_equal(stale.get("compared_integration_head_sha"), candidate["compared_integration_head_sha"], "STALE_BASE_MISMATCH", f"{task_id} compared head")
+    snapshots = handoff.get("contract_snapshot_refs")
+    if not isinstance(snapshots, Mapping):
+        _refuse("CONTRACT_FINGERPRINT_MISMATCH", f"{task_id} handoff lacks contract snapshot references")
+    for key, field in (("consumed", "consumed_contracts"), ("produced", "produced_contracts")):
+        snapshot = snapshots.get(key)
+        if not isinstance(snapshot, Mapping) or snapshot.get("contracts") != candidate[field]:
+            _refuse("CONTRACT_FINGERPRINT_MISMATCH", f"{task_id} {key} contract snapshot differs from matrix")
+        snapshot_ref = snapshot.get("snapshot_ref")
+        if not isinstance(snapshot_ref, Mapping) or not any(isinstance(ref, Mapping) and dict(ref) == dict(snapshot_ref) for ref in candidate["evidence_refs"]):  # type: ignore[index]
+            _refuse("CONTRACT_FINGERPRINT_MISMATCH", f"{task_id} {key} contract snapshot ref is not carried by the matrix")
+        snapshot_artifact = _binding_json(repo_root, snapshot_ref, f"{task_id} {key} contract snapshot", evidence_cache)
+        _check_equal(snapshot_artifact.get("contracts"), snapshot.get("contracts"), "CONTRACT_FINGERPRINT_MISMATCH", f"{task_id} {key} contract snapshot bytes")
 
     feature_review = candidate["feature_review"]
     assert isinstance(feature_review, Mapping)
@@ -297,10 +361,16 @@ def _verify_candidate_bindings(
     for field in ("task_id", "candidate_sha", "tree_sha", "candidate_generation"):
         _check_equal(
             review.get(field),
-            candidate[field],
+            candidate["candidate_generation"] if field == "candidate_generation" else candidate[field],
             "REVIEW_GENERATION_MISMATCH",
             f"{task_id} feature review {field}",
         )
+    matrix_review = candidate["feature_review"]
+    assert isinstance(matrix_review, Mapping)
+    for source_field, matrix_field in (("status", "status"), ("ref", "ref"), ("sha256", "sha256")):
+        actual = review.get("status") if source_field == "status" else review_ref if source_field == "ref" else review_ref.get("sha256")
+        _check_equal(actual, matrix_review.get(matrix_field), "REVIEW_EVIDENCE_MISMATCH", f"{task_id} feature review {source_field}")
+        _check_equal(selected_review.get(source_field), matrix_review.get(matrix_field), "REVIEW_EVIDENCE_MISMATCH", f"{task_id} selected review {source_field}")
     _check_equal(review.get("status"), feature_review["status"], "REVIEW_EVIDENCE_MISMATCH", f"{task_id} feature review status")
     _check_equal(feature_review["sha256"], review_ref["sha256"], "REVIEW_EVIDENCE_MISMATCH", f"{task_id} feature review digest")
 
@@ -368,11 +438,17 @@ def verify_matrix_identity_and_evidence(
     # Resolve every ordinary evidence reference to its exact committed blob.
     evidence_cache = _verify_all_evidence_refs(repo_root, document)
 
+    selection_manifest = _selection_manifest_for_matrix(candidates, evidence_cache)
+    selections = selection_manifest.get("selections")
+    if not isinstance(selections, list) or len(selections) != len(ROOT_TASK_IDS):
+        _refuse("SELECTION_MANIFEST_INVALID", "selection manifest must contain the exact six-root vector")
+
     # The candidate receipt, review, stale-base proof, Problems, deltas, and
-    # contract fingerprints are all cross-bound to the same immutable generation.
-    for candidate in candidates:
+    # contract fingerprints are all cross-bound to the selected immutable generation.
+    for candidate, selection in zip(candidates, selections, strict=True):
         assert isinstance(candidate, Mapping)
-        _verify_candidate_bindings(repo_root, candidate, evidence_cache)
+        assert isinstance(selection, Mapping)
+        _verify_candidate_bindings(repo_root, candidate, evidence_cache, selection)
 
     frozen_core = document["frozen_core"]
     assert isinstance(frozen_core, Mapping)

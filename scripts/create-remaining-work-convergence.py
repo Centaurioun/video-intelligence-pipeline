@@ -23,6 +23,7 @@ from scripts.remaining_work_convergence import (
 from scripts.remaining_work_convergence_canonical import canonical_json_bytes, compute_matrix_digest
 from scripts.remaining_work_convergence_evidence import _run_git, require_commit
 from scripts.remaining_work_convergence_pairs import verify_complete_matrix
+from scripts import g01_root_selection as selection_core
 
 
 def _fail(code: str, message: str) -> None:
@@ -63,8 +64,91 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def _validate_selection_manifest(
+    repo_root: Path, manifest: Mapping[str, object], manifest_ref: Mapping[str, object]
+) -> list[Mapping[str, object]]:
+    """Validate the frozen selection contract and return its sole root vector."""
+    try:
+        raw = _verified_bytes(Path(repo_root), manifest_ref)
+        parsed = selection_core.parse_selection_manifest(raw)
+    except (ConvergenceMatrixError, selection_core.SelectionValidationError, OSError, ValueError) as exc:
+        _fail("SELECTION_MANIFEST_INVALID", f"committed selection manifest is invalid: {exc}")
+    if dict(manifest) != parsed:
+        _fail("SELECTION_MANIFEST_INVALID", "selection object differs from its exact committed bytes")
+    selections = parsed.get("selections")
+    if not isinstance(selections, list):
+        _fail("SELECTION_MANIFEST_INVALID", "selection manifest has no ordered selections")
+    return selections
+
+
+def _selection_candidates(
+    repo_root: Path, selection_manifest_ref: Mapping[str, object]
+) -> list[dict[str, object]]:
+    manifest = _load_committed_record(repo_root, selection_manifest_ref, "selection_manifest")
+    try:
+        raw = _verified_bytes(repo_root, selection_manifest_ref)
+        parsed = selection_core.parse_selection_manifest(raw)
+    except (ConvergenceMatrixError, selection_core.SelectionValidationError, OSError, ValueError) as exc:
+        _fail("SELECTION_MANIFEST_INVALID", f"committed selection manifest is invalid: {exc}")
+    if dict(manifest) != parsed:
+        _fail("SELECTION_MANIFEST_INVALID", "selection object differs from its exact committed bytes")
+    selections = _validate_selection_manifest(repo_root, parsed, selection_manifest_ref)
+    rows: list[dict[str, object]] = []
+    for task_id, selection in zip(ROOT_TASK_IDS, selections, strict=True):
+        if selection.get("task_id") != task_id:
+            _fail("SELECTION_MANIFEST_INVALID", "selection roots are missing, extra, or reordered")
+        handoff_ref = selection["handoff_ref"]
+        checkpoint_ref = selection["controller_checkpoint_ref"]
+        if not isinstance(handoff_ref, Mapping) or not isinstance(checkpoint_ref, Mapping):
+            _fail("SELECTION_MANIFEST_INVALID", f"{task_id} selection refs are malformed")
+        handoff = _load_committed_record(repo_root, handoff_ref, f"{task_id} selected handoff")
+        generation = selection["generation_id"]
+        for field, expected in (("task_id", task_id), ("generation_id", generation),
+                                ("candidate_sha", handoff.get("candidate_sha")),
+                                ("tree_sha", handoff.get("tree_sha"))):
+            if handoff.get(field) != expected:
+                _fail("SELECTION_HANDOFF_MISMATCH", f"{task_id} selected handoff {field} differs from selection")
+        if selection.get("root_ledger_head_sha") != handoff_ref.get("source_revision"):
+            _fail("SELECTION_HANDOFF_MISMATCH", f"{task_id} selected ledger head differs from exact handoff revision")
+        review = handoff.get("feature_review")
+        stale = handoff.get("stale_base")
+        if not isinstance(review, Mapping) or not isinstance(stale, Mapping):
+            _fail("SELECTION_HANDOFF_MISMATCH", f"{task_id} selected handoff lacks review or stale-base evidence")
+        evidence_refs = [selection_manifest_ref, handoff_ref, checkpoint_ref]
+        evidence_refs.extend(handoff.get("evidence_refs", []))
+        evidence_refs.extend(handoff.get("terminal_receipt_refs", []))
+        evidence_refs.extend(handoff.get("contract_snapshot_refs", {}).get(key, {}).get("snapshot_ref")
+                             for key in ("consumed", "produced"))
+        evidence_refs.extend([review.get("ref"), stale.get("evidence_ref")])
+        evidence_refs.extend(item.get("ref") for item in handoff.get("problems", []))
+        evidence_refs.extend(item.get("ref") for item in handoff.get("deltas", []))
+        if any(not isinstance(ref, Mapping) for ref in evidence_refs):
+            _fail("SELECTION_HANDOFF_MISMATCH", f"{task_id} selected handoff has incomplete immutable evidence refs")
+        unique_refs = {json.dumps(ref, sort_keys=True, separators=(",", ":")): dict(ref) for ref in evidence_refs}  # type: ignore[arg-type]
+        ordered_refs = [unique_refs[key] for key in sorted(unique_refs)]
+        rows.append({
+            "task_id": task_id,
+            "candidate_sha": handoff["candidate_sha"],
+            "tree_sha": handoff["tree_sha"],
+            "candidate_generation": generation,
+            "base_sha": handoff["base_sha"],
+            "feature_review": {"status": review["status"], "ref": review["ref"], "sha256": review["sha256"]},
+            "changed_paths": handoff["changed_paths"],
+            "consumed_contracts": handoff["consumed_contracts"],
+            "produced_contracts": handoff["produced_contracts"],
+            "stale_base": {"status": stale["status"], "compared_integration_head_sha": stale["compared_integration_head_sha"], "evidence_ref": stale["evidence_ref"]},
+            "compared_integration_head_sha": stale["compared_integration_head_sha"],
+            "problems": handoff["problems"],
+            "deltas": handoff["deltas"],
+            "evidence_refs": ordered_refs,
+            "owner": handoff["owner"],
+            "allowed_mechanical_action": handoff["allowed_mechanical_action"],
+        })
+    return rows
+
+
 def build_matrix_document(
-    candidate_records: Sequence[Mapping[str, object]],
+    selection_manifest_ref: Mapping[str, object],
     pair_records: Sequence[Mapping[str, object]],
     adjudications: Sequence[Mapping[str, object]],
     constraints: Sequence[Mapping[str, object]],
@@ -79,9 +163,7 @@ def build_matrix_document(
     """
 
     root = Path(repo_root)
-    candidates = _load_records(root, candidate_records, "candidate_records")
-    if len(candidates) != len(ROOT_TASK_IDS) or [row.get("task_id") for row in candidates] != list(ROOT_TASK_IDS):
-        _fail("CANDIDATE_ROOT_SET_MISMATCH", "candidate evidence must provide the exact six roots once and in frozen order")
+    candidates = _selection_candidates(root, selection_manifest_ref)
     pairs = _load_records(root, pair_records, "pair_records")
     expected_pair_count = len(ROOT_TASK_IDS) * (len(ROOT_TASK_IDS) - 1) // 2
     if len(pairs) != expected_pair_count:
@@ -113,7 +195,7 @@ def build_matrix_document(
 
 def write_matrix(
     *,
-    candidate_records: Sequence[Mapping[str, object]],
+    selection_manifest_ref: Mapping[str, object],
     pair_records: Sequence[Mapping[str, object]],
     adjudications: Sequence[Mapping[str, object]],
     constraints: Sequence[Mapping[str, object]],
@@ -124,7 +206,7 @@ def write_matrix(
     """Verify all inputs, then atomically create output without replacing it."""
 
     document = build_matrix_document(
-        candidate_records,
+        selection_manifest_ref,
         pair_records,
         adjudications,
         constraints,
@@ -220,7 +302,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         manifest = _read_manifest(args.repo_root, args.input_commit, args.input_path)
         write_matrix(
-            candidate_records=manifest["candidate_records"],
+            selection_manifest_ref=manifest["selection_manifest_ref"],
             pair_records=manifest["pair_records"],
             adjudications=manifest["adjudications"],
             constraints=manifest["constraints"],
