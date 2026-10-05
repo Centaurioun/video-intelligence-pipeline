@@ -297,6 +297,11 @@ def _measured_timebase(authoritative: Mapping[str, Any]) -> dict[str, int]:
     for value in (num, den):
         if type(value) is not int or value <= 0:
             raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
+    # Gate-3 byte measurements define source PTS as 1/media_timescale. Preserve
+    # that exact stored representation here as an additional producer boundary;
+    # rationally equivalent forms such as 2/25 or 2/50 are not normalized.
+    if num != 1:
+        raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
     return {"num": num, "den": den}
 
 

@@ -626,7 +626,7 @@ def test_get_lying_timebase_mapping_refuses_instead_of_contradicting_the_artifac
     """
     source = _source(tmp_path)
     probe = _probe(source, tmp_path / "run", frames=(40, 80))
-    measured = _measured_base(source, time_base=_GetLiarMapping({"num": 5, "den": 7}))
+    measured = _measured_base(source, time_base=_GetLiarMapping({"num": 1, "den": 7}))
     with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH"):
         _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
     assert not (tmp_path / "out" / "review-bundle.json").exists()

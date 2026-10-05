@@ -230,12 +230,16 @@ def test_binding_eligibility_rejects_self_consistent_1_over_50_against_measured_
     ("missing_named_byte_authority", "AUTHORITATIVE_REFINEMENT_NOT_BINDING_ELIGIBLE"),
     ("probe_only_agreement", "AUTHORITATIVE_REFINEMENT_NOT_BINDING_ELIGIBLE"),
     ("two_over_fifty", "AUTHORITATIVE_REFINEMENT_NOT_BINDING_ELIGIBLE"),
+    ("two_over_twenty_five", "AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"),
     ("measurement_artifact_mismatch", "AUTHORITATIVE_REFINEMENT_NOT_BINDING_ELIGIBLE"),
 ])
 def test_binding_authority_attacks_refuse_before_publication(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, attack: str, reason: str
 ) -> None:
-    source, _timing, output_root, request = _install_generated_prepare(monkeypatch, tmp_path)
+    timebase = (2, 25) if attack == "two_over_twenty_five" else (1, 25)
+    source, _timing, output_root, request = _install_generated_prepare(
+        monkeypatch, tmp_path, probe_timebase=timebase, hit_timebase=timebase,
+    )
     from vip_fvs.refinement_adapter import refine_retrieval_candidate
 
     def attacked_adapter(*args, **kwargs):
@@ -262,6 +266,8 @@ def test_binding_authority_attacks_refuse_before_publication(
             entry.pop("byte_authority")
         elif attack == "two_over_fifty":
             record["time_base"] = {"num": 2, "den": 50}
+        elif attack == "two_over_twenty_five":
+            record["time_base"] = {"num": 2, "den": 25}
         elif attack == "measurement_artifact_mismatch":
             from gate3.container import parse_iso_bmff_timing
             facts = parse_iso_bmff_timing(source, selected_stream_index=0)
