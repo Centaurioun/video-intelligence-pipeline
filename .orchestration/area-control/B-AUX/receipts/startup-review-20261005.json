@@ -1,0 +1,37 @@
+{
+  "schema_version": "area-receipt-v1",
+  "area": "B-AUX",
+  "task_packet_id": "B-AUX-STARTUP-REVIEW-20261005",
+  "worker_mode": "SUBAGENT",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_model": null,
+  "observed_reasoning": null,
+  "base_sha": "36a4ed242c5c3cde3ff4e48d941862ffa5df78af",
+  "write_domain": [],
+  "candidate": null,
+  "verification_disposition": "NOT_APPLICABLE",
+  "review_disposition": "APPROVE",
+  "consumed_contracts": [
+    "c770348578b43ca0729bce0aa271e0c37800c19:docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md",
+    "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
+    "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/BOOTSTRAP.md",
+    "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/roles/README.md",
+    "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/roles/reviewer.toml",
+    "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/roles/implementer.toml",
+    "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/_schemas/area-state-v1.schema.json",
+    "36a4ed242c5c3cde3ff4e48d941862ffa5df78af:.orchestration/area-control/B-AUX/state.json",
+    "refs/heads/main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "refs/heads/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a"
+  ],
+  "produced_contracts": [],
+  "problems": [
+    "EFFECTIVE_MODEL_AND_REASONING_NOT_OBSERVED; requested gpt-6-luna/medium explicitly through the supported spawn parameters"
+  ],
+  "unlocks": [
+    "FIRST_PRODUCT_WRITER_GATE"
+  ],
+  "cross_area_event_refs": [],
+  "user_intervention_count": 0,
+  "created_at": "2026-10-05T23:24:36+03:00"
+}

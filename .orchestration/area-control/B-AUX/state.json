@@ -21,8 +21,10 @@
   "dependency_waits": [],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
-  "latest_receipt_refs": [],
-  "updated_at": "2026-10-05T23:21:40+03:00",
+  "latest_receipt_refs": [
+    ".orchestration/area-control/B-AUX/receipts/startup-review-20261005.json"
+  ],
+  "updated_at": "2026-10-05T23:24:36+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "c770348578b43ca0729bce0aa271e0c37800c19e"
