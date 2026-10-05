@@ -3,7 +3,7 @@
   "area": "C",
   "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R5",
   "worker_generation": "areaC-v2-20261006-0001",
-  "status": "PREPARED",
+  "status": "DISPATCHED_TO_PEER",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -46,5 +46,17 @@
     "No merges/cherry-picks, contract substitution, C03 implementation, C04/C05 launch, owner decision, or R4 receipt modification.",
     "No provider/cloud/media/export/model/Gate work, force push, reset, clean, or canonical-main integration."
   ],
-  "created_at": "2026-10-06T01:47:20+03:00"
+  "created_at": "2026-10-06T01:47:20+03:00",
+  "dispatch": {
+    "accepted": true,
+    "tool": "mcp__codex_app__create_thread",
+    "projectless_peer": true,
+    "thread_id": "01a10e41-f20b-7611-8477-47b67e1129e4",
+    "host_id": "local",
+    "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-06/c03-contract-transition-proposal-review-r5/outputs",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "accepted_at": "2026-10-06T01:49:31+03:00",
+    "completion_transport": "Git candidate branch and immutable terminal receipt; do not wait for chat."
+  }
 }
