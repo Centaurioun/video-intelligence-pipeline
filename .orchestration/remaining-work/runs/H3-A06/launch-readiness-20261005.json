@@ -1,0 +1,37 @@
+{
+  "schema_version": "remaining-work-launch-readiness.v1",
+  "task": "H3-A06-LAUNCH-READINESS-AFTER-A05-VERIFIED",
+  "status": "A06_READY",
+  "controller_commit_sha": "9659be2493d152bfb9beb68e53d3f445d8b863cd",
+  "controller_parent_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "task_id": "H3-A06",
+  "atlas_state": "READY",
+  "candidate_generation": null,
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-after-a05-verified-20261005.json",
+  "overlay_sha256": "9637e15b082323077c41f5eb501d3230ee5e66147f232783dfd653d489ab09e4",
+  "atlas_sha256": "a3a9bfd2a87ab4de4f15778ccfa3bd0ea41e000eaff04293aa512026a95696f7",
+  "prompt_core": {
+    "version": "h3-a06-core-v1.0.0",
+    "sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9"
+  },
+  "dependency_bindings": {
+    "H3-A05": {
+      "sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+      "tree": "4f9437b53f99e53d73a7678a863c812f5e59b23a"
+    },
+    "H3-A04": {
+      "sha": "56e6b975840a067c9ee66e15086d24d1a660d78e"
+    }
+  },
+  "preflight": {
+    "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-A06 --overlay .orchestration/remaining-work/prompts/H3-A06/overlay-after-a05-verified-20261005.json",
+    "status": "PASS",
+    "current_main_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "problems": []
+  },
+  "atlas_verification": {
+    "command": "PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "status": "PASS"
+  },
+  "readiness_scope": "A06 launch readiness only; no candidate generation or product candidate promoted."
+}
