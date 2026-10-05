@@ -1,0 +1,52 @@
+{
+  "schema_version": "b-aux-peer-review-terminal-receipt-v1",
+  "task_id": "B-AUX-F4R-REVIEW",
+  "task_packet_id": "B-AUX-F4R-REVIEW-20261006",
+  "worker_generation": "g01-20261006",
+  "status": "DONE",
+  "created_at": "2026-10-06",
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "commit": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
+    "tree": "aef58764852445614f49fbc033e948f4d881e158",
+    "base": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "base_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "changed_paths": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "scripts/verify-protected-model-release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+    ]
+  },
+  "disposition": "REVIEW=APPROVE",
+  "findings": [],
+  "review_checks": {
+    "correctness": "PASS: private staging and complete content/digest verification precede atomic no-replace rename; rename is the commit point; post-commit diagnostic failure preserves namespace and reports no admission.",
+    "scope_and_write_ownership": "PASS: candidate diff changes exactly the four T4R-authorized product paths; review worktree is clean before receipt; receipt is the sole authorized write.",
+    "stale_base": "PASS: candidate parent is exact authorized F3 base 547bffd0bb819bf31ad23b592ac7dac985ef0525; review is against immutable candidate SHA/tree, excluding later receipt commits.",
+    "publication_state_semantics": "PASS: implementation conforms to the reconciliation state machine and keeps publication distinct from admission, license/use approval, runtime execution, and gate promotion.",
+    "tests_and_evidence": "PASS by inspection: all nine required publication test names are present; CLI tests assert success digests, published path, verify-only behavior, and diagnostic/refusal output. Writer receipt records 107 focused passes and 286 full-suite passes with 10 skips; this review did not rerun tests.",
+    "six_cycle_refinement": [
+      {"cycle": 1, "focus": "authority, scope, accuracy, traceability", "disposition": "PASS: exact base, candidate identity, T4R write domain, and reconciliation contract agree."},
+      {"cycle": 2, "focus": "completeness, structure, ownership, dependencies", "disposition": "PASS: all four authorized implementation/test paths are present; downstream T5 remains locked pending both F4R gates."},
+      {"cycle": 3, "focus": "verification and evidence discipline", "disposition": "PASS: required behavioral cases and CLI output assertions are present; receipt distinguishes actual test outcomes and TDD replay limitations."},
+      {"cycle": 4, "focus": "architecture and integration consistency", "disposition": "PASS: no-replace rename commit and non-withdrawing diagnostic failure follow the amended state machine."},
+      {"cycle": 5, "focus": "repository safety, provenance, execution readiness", "disposition": "PASS: no protected/runtime/provider activity implied; source identity checks and exact-path ownership are covered; verifier caveats are recorded."},
+      {"cycle": 6, "focus": "strategic refinement and handoff usability", "disposition": "PASS: candidate and test evidence are recoverable from durable receipts, and independent verification remains a separate gate."}
+    ]
+  },
+  "verification_performed": {
+    "exact_candidate_and_base_identity": "PASS: git reports candidate SHA eca56a54a542b6383d2eeebf934cdacbb59f8261/tree aef58764852445614f49fbc033e948f4d881e158 and base SHA 547bffd0bb819bf31ad23b592ac7dac985ef0525.",
+    "changed_paths": "PASS: exact four authorized product paths.",
+    "diff_whitespace": "PASS: git diff --check reported no output/errors.",
+    "tests": "NOT_RUN_BY_REVIEWER; relied on writer's command/outcome receipt and inspected test coverage."
+  },
+  "blocker": "NONE",
+  "receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g01-20261006.json"
+}
