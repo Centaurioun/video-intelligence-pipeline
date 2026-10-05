@@ -1,0 +1,43 @@
+{
+  "task": "H3-B05-224-CANDIDATE-IDENTITY-INPUT-AVAILABILITY-AUDIT",
+  "type": "READ_ONLY_PREPARATORY",
+  "status": "COMPLETE_NO_IDENTITY_COMPUTED",
+  "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
+  "base_sha": "59e8a4795d03b733e67d799215f617bed81c5e93",
+  "active_branch": "integration/h3-a07-verified-adoption-20261005",
+  "canonical_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "execution_remote_start": "origin/integration/h3-a07-verified-adoption-20261005",
+  "authorized_write_scope": "docs/agent-runs/run-20261005-h3-b05-224-candidate-identity-input-availability-audit/**",
+  "contract_changed": false,
+  "hash_computation_performed": false,
+  "model_execution_performed": false,
+  "external_lookup_performed": false,
+  "answer_can_compute_approved_candidate_identity_today": "NO",
+  "status_reason": [
+    "Proposed h3-b05-candidate-identity.v1 recipe is not approved and no existing approved composite construction was found.",
+    "No validated current 224 Manifest-v2 instance or current-byte verification exists in inspected evidence.",
+    "224 processor binding explicitly remains incomplete."
+  ],
+  "key_evidence": {
+    "candidate_register_and_bindings": "cab6a51e9018330012c77d495ddcc9b0955a9e8f:docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/",
+    "identity_contract_resolution": "docs/agent-runs/run-20261005-h3-b05-candidate-identity-contract-resolution/architecture-gap-proposal.md",
+    "manifest_v2_schema_freeze": "2f5f89d5a5a22af5f33f422fe2f6c2434bff41b9:docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/schema-freeze.json",
+    "manifest_v2_parser_candidate": "a90f9d6b16d170c7f6a2f4c3f7ad01f14afe6673:experiments/persistent_local_index/model_release_manifest.py",
+    "manifest_t4_preflight": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t4-preflight/receipt.md",
+    "trust_license_owner_decision": "docs/decisions/2026-10-05-h3-b05-local-synthetic-model-trust-license-owner-decision.md",
+    "trust_license_evidence_classification": "docs/agent-runs/run-20261005-h3-b05-trust-license-plan/evidence-classification.json",
+    "manifest_v2_plan": "734d85b9bbb7e975af231240488907135fbd2856:docs/superpowers/plans/2026-10-05-h3-b05-protected-model-release-manifest-v2-implementation-plan.md"
+  },
+  "problems": [
+    "P-H3-B05-CANDIDATE-IDENTITY-CONSTRUCTION-UNSPECIFIED",
+    "P-H3-B05-CANDIDATE-IDENTITY-MANIFEST-BINDING-UNRESOLVED",
+    "P-H3-B05-224-CURRENT-BYTES-NOT-OBSERVED",
+    "P-H3-B05-224-PROCESSOR-BINDING-INCOMPLETE",
+    "P-T4-DEPENDENCY-F3-UNVERIFIED",
+    "P-H3-B05-224-TRUST-LICENSE-DISPOSITION-PENDING"
+  ],
+  "durable_handoff": "docs/agent-runs/run-20261005-h3-b05-224-candidate-identity-input-availability-audit/audit.md",
+  "push_status": "PENDING_NON_FORCE_PUSH",
+  "pre_push_checks": {"workspace_verifier": "EXIT_1_EXPECTED_BRANCH_NOT_MAIN_ONLY; all other checks including embedded tracked-file secret scan passed", "scoped_secret_scan": "NO_MATCHES", "json_parse": "PASS", "git_diff_check": "PASS"},
+  "next_action": "Obtain explicit architecture approval of a versioned exact identity construction; separately establish F3 exact VERIFIED_PASS and complete the authorized manifest evidence path before any hash computation."
+}
