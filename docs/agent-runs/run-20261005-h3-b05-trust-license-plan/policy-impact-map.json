@@ -1,0 +1,68 @@
+{
+  "schema": "h3-b05-trust-license-policy-impact-map.v1",
+  "task": "H3-B05-SOURCE-TRUST-LICENSE-OWNER-DECISION-AND-IMPLEMENTATION-PLAN",
+  "status": "IMPACT_MAPPED_PLAN_ONLY",
+  "design_head": "232989409126152fb076e9516b01be693607353f",
+  "changes": [
+    {
+      "path": "docs/decisions/2026-10-05-h3-b05-local-synthetic-model-trust-license-owner-decision.md",
+      "action": "CREATE",
+      "purpose": "Immutable owner policy disposition for B+D and local synthetic license scope.",
+      "implementation_scope": "Direct governing decision; candidate-specific trust root still required.",
+      "not_authorized": ["224 final admission", "production", "redistribution", "download", "execution"]
+    },
+    {
+      "path": "docs/superpowers/specs/2026-10-05-h3-b05-model-selection-benchmark.md#3.1",
+      "action": "MODIFY_IN_FUTURE_IMPLEMENTATION",
+      "purpose": "Express owner-approved evidence sufficiency and independent gate aggregation for B05 local synthetic candidates.",
+      "reason": "The frozen candidate gate currently says conflicting/ambiguous trust/license evidence blocks and does not express the newly approved B+D sufficiency threshold or training-data exception."
+    },
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json",
+      "action": "VERSION_IN_FUTURE_IMPLEMENTATION",
+      "purpose": "Add explicit independent processor, manifest-v2, source-trust, license/use statuses and immutable evidence refs.",
+      "reason": "Existing record has trust/license fields but no independent typed outcomes or candidate-specific owner-record references. Preserve prior version as history."
+    },
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json",
+      "action": "CREATE_IN_FUTURE_IMPLEMENTATION",
+      "purpose": "Minimal B05-scoped strict record schema for candidate-specific B+D owner trust root."
+    },
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json",
+      "action": "CREATE_IN_FUTURE_IMPLEMENTATION",
+      "purpose": "Candidate record slot/fixture with pending status; no 224 owner trust-root approval asserted."
+    },
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition.schema.json",
+      "action": "CREATE_IN_FUTURE_IMPLEMENTATION",
+      "purpose": "Minimal scope-specific evidence/disposition schema, including components, unresolved items, restrictions, notices and training-data status."
+    },
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json",
+      "action": "CREATE_IN_FUTURE_IMPLEMENTATION",
+      "purpose": "224 historical evidence map with current gaps pending; not an admission or completed terms disposition."
+    },
+    {
+      "path": "scripts/verify_h3_b05_candidate_admission.py",
+      "action": "CREATE_IN_FUTURE_IMPLEMENTATION",
+      "purpose": "Minimal final aggregation verifier because repository scan found no current B05 admission verifier; consume independent processor and manifest results without owning those verifiers."
+    },
+    {
+      "path": "tests/scripts/test_verify_h3_b05_candidate_admission.py",
+      "action": "CREATE_IN_FUTURE_IMPLEMENTATION",
+      "purpose": "Refusal and independence tests for the narrow B05 admission aggregation verifier."
+    },
+    {
+      "path": "docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/model-admission-manifest-schema.json",
+      "action": "NO_CHANGE",
+      "purpose": "Closed artifact release and byte/semantic identity are distinct from source trust and license/use disposition; manifest v2 has its own approved design."
+    },
+    {
+      "path": ".orchestration/remaining-work/atlas/atlas.json",
+      "action": "NO_CHANGE",
+      "purpose": "Explicitly prohibited Atlas/controller mutation; task is bounded policy and implementation planning."
+    }
+  ],
+  "design_conclusion": "Changes belong in the B05 admission policy/record and a narrow B05 admission aggregator plus candidate-specific trust/license records. Do not alter the protected release manifest schema for these concerns, and do not introduce generic trust infrastructure absent repository evidence. Processor and manifest-v2 remain independent gates."
+}

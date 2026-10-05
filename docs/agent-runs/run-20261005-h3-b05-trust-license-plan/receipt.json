@@ -1,0 +1,84 @@
+{
+  "schema": "h3-b05-source-trust-license-plan-receipt.v1",
+  "task": "H3-B05-SOURCE-TRUST-LICENSE-OWNER-DECISION-AND-IMPLEMENTATION-PLAN",
+  "status": "B05_SOURCE_TRUST_LICENSE_PLAN_READY",
+  "design_head": "232989409126152fb076e9516b01be693607353f",
+  "owner_trust_model": "B+D; C optional corroboration; A optional higher assurance or separate higher-risk policy requirement",
+  "owner_license_scope": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION only; required applicable model/assets/code/dependency/notices evidence with explicit owner disposition; unknown training-data terms alone not an automatic blocker absent known restriction or explicit policy requirement",
+  "trust_root_record": {
+    "planned_path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json",
+    "status": "PLANNED_SCHEMA_AND_CANDIDATE_RECORD_SLOT; 224 owner trust root not approved by this task",
+    "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+    "download_authority_for_absent_bytes": false,
+    "protected_media_authority": false,
+    "deployment_authority": false,
+    "redistribution_authority": false,
+    "immutable_candidate_specific": true
+  },
+  "license_disposition_record": {
+    "planned_path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json",
+    "status": "PLANNED_SCOPE_SPECIFIC_RECORD; 224 current candidate disposition remains open",
+    "global_license_name_clearance": false
+  },
+  "already_evidenced": [
+    "224 exact identity/revision and historical immutable acquisition receipt, artifact manifest, and per-file hashes",
+    "Historical model-card digest and retained Big Vision license bytes/digest",
+    "Historical license-integrity reconciliation and narrow prior-use authority record",
+    "Existing dossier states runtime dependency/license coverage unresolved"
+  ],
+  "owner_disposition_sufficient": [
+    "B+D as minimum project trust basis for local synthetic benchmark candidate admission",
+    "C optional; A optional higher assurance",
+    "Local license evidence categories and training-data unknown exception",
+    "No implied production, redistribution, or protected-media authority"
+  ],
+  "required_external_evidence": [
+    "Candidate/platform-specific current revision semantics and identity/account controls when relied upon, to be reviewed in a separately authorized candidate review",
+    "Applicable current candidate license/use terms and coverage where retained local evidence does not establish them"
+  ],
+  "not_required_for_local_scope": [
+    "Cryptographic publisher signature under ordinary B+D policy",
+    "Independent C corroboration as a universal hard gate",
+    "Unknown training-data provenance/terms alone absent known restriction or explicit policy requirement",
+    "Production deployment and redistribution clearance as part of local synthetic admission",
+    "Current 224 byte rehash or final 224 admission as part of this planning task"
+  ],
+  "policy_impact": "B05 benchmark admission policy and candidate-admission record gain explicit B+D/license sufficiency and four independent gate outcomes; add candidate-specific trust/license record schemas and narrow admission aggregation verifier; leave protected model release manifest schema separate; no generic trust infrastructure; no Atlas/controller changes.",
+  "task_dag": "docs/agent-runs/run-20261005-h3-b05-trust-license-plan/task-dag.json",
+  "parallelizable_tasks": ["T2_TRUST_RECORD", "T3_LICENSE_RECORD"],
+  "serial_tasks": ["T1_POLICY_CONTRACT", "T4_ADMISSION_AGGREGATOR_TDD", "T5_FREEZE_REVIEW_RERUN"],
+  "code_review": "APPROVE_AFTER_PLAN_REVISIONS; two actionable ownership/classification findings resolved; no remaining blocking findings",
+  "problems": [],
+  "verification": {
+    "json_parse": "PASS for evidence-classification.json, policy-impact-map.json, task-dag.json, and receipt.json using python3 -m json.tool",
+    "git_diff_check": "PASS",
+    "implementation_tests": "NOT_RUN; planning-only task and no product behavior implemented"
+  },
+  "side_effects": {
+    "network_lookup": false,
+    "model_download": false,
+    "model_execution": false,
+    "admission_override": false,
+    "atlas_controller_mutation": false,
+    "protected_media": false
+  },
+  "push_status": "NOT_PUSHED; no commit/push performed",
+  "repository_sync": {
+    "execution_branch_at_final_observation": "design/h3-e02-c02-real-source-service-transition-20261005",
+    "execution_head_at_final_observation": "9105ed502898c455ef105e8569d98e70bf5e19d7",
+    "execution_upstream_at_final_observation": "origin/main",
+    "execution_branch_status": "SYNCHRONIZED at final fetch; this task's deliverables remain uncommitted workspace files",
+    "prior_active_branch_observation": {
+      "branch": "codex/h3-b05-224-offline-output-smoke-20261005",
+      "local_head": "3592992e81be68b0193706f32af6fe28e8efa12b",
+      "remote_head": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+      "note": "A concurrent protected-manifest-v2 plan commit was observed on the earlier active branch. This task did not create, modify, or push that commit."
+    },
+    "canonical_main_local_at_final_observation": "9105ed502898c455ef105e8569d98e70bf5e19d7",
+    "canonical_main_remote_at_final_observation": "9105ed502898c455ef105e8569d98e70bf5e19d7",
+    "canonical_main_status": "SYNCHRONIZED; no canonical-main mutation performed",
+    "end_sync": "FINAL_FETCH_COMPLETED; active upstream and canonical main compared equal"
+  },
+  "next_action": "execute approved bounded implementation tasks",
+  "224_final_admission_decision": "NOT_MADE"
+}

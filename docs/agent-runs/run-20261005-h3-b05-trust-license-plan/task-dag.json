@@ -1,0 +1,66 @@
+{
+  "schema": "h3-b05-trust-license-implementation-task-dag.v1",
+  "task": "H3-B05-SOURCE-TRUST-LICENSE-OWNER-DECISION-AND-IMPLEMENTATION-PLAN",
+  "status": "PLAN_READY_NOT_EXECUTED",
+  "design_head": "232989409126152fb076e9516b01be693607353f",
+  "implementation_base_required": "Reconcile synchronized canonical main and active execution-branch state at implementation Goal start; bind exact base SHA before any lane dispatch.",
+  "global_no_go": ["model download", "model execution", "external evidence lookup", "admission override", "Atlas/controller mutation", "protected media", "production", "redistribution"],
+  "nodes": [
+    {
+      "id": "T1_POLICY_CONTRACT",
+      "depends_on": [],
+      "status": "READY_AFTER_PLAN_APPROVAL",
+      "paths_owned": ["docs/superpowers/specs/2026-10-05-h3-b05-model-selection-benchmark.md", "docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json"],
+      "authority": ["owner decision 2026-10-05 H3-B05 local synthetic trust/license", "approved design HEAD 232989409126152fb076e9516b01be693607353f"],
+      "actions": ["Encode B+D and non-cryptographic limits", "Encode local license evidence categories and training-data exception", "Define independent processor, manifest-v2, source-trust, license-use statuses and all-pass aggregate", "Version candidate admission contract without rewriting historical version"],
+      "verification": ["python3 -m json.tool on candidate-admission JSON", "git diff --check", "policy-to-record field-name consistency search"],
+      "parallelizable_with": []
+    },
+    {
+      "id": "T2_TRUST_RECORD",
+      "depends_on": ["T1_POLICY_CONTRACT"],
+      "status": "READY_AFTER_T1",
+      "paths_owned": ["docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json", "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json"],
+      "authority": ["T1 contract", "owner decision"],
+      "actions": ["Define candidate/revision/digest-specific immutable B+D record", "Set purpose LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION", "Set download authority false for already-present bytes, protected media false, deployment false, redistribution false", "Record compromise assumptions and revocation/supersession semantics", "Keep 224 instance pending, not approved"],
+      "verification": ["strict JSON Schema validation", "refusal fixture matrix for mismatch, missing evidence, widened scope and signature overclaim"],
+      "parallelizable_with": ["T3_LICENSE_RECORD"]
+    },
+    {
+      "id": "T3_LICENSE_RECORD",
+      "depends_on": ["T1_POLICY_CONTRACT"],
+      "status": "READY_AFTER_T1",
+      "paths_owned": ["docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition.schema.json", "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json"],
+      "authority": ["T1 contract", "owner decision", "existing retained 224 evidence only"],
+      "actions": ["Separate observed terms, unknown evidence, owner disposition, restrictions, notices, training-data status, assets and dependencies", "Record historic 224 evidence and current gaps without external lookup", "Ensure license names are not global clearance markers"],
+      "verification": ["strict JSON Schema validation", "training-data unknown allowed only as explicit residual unknown", "known prohibition or unmet required notice blocks"],
+      "parallelizable_with": ["T2_TRUST_RECORD"]
+    },
+    {
+      "id": "T4_ADMISSION_AGGREGATOR_TDD",
+      "depends_on": ["T1_POLICY_CONTRACT", "T2_TRUST_RECORD", "T3_LICENSE_RECORD"],
+      "status": "READY_AFTER_RECORD_INTERFACES_FROZEN",
+      "paths_owned": ["scripts/verify_h3_b05_candidate_admission.py", "tests/scripts/test_verify_h3_b05_candidate_admission.py"],
+      "authority": ["T1-T3 schemas/contracts", "local synthetic scope only"],
+      "actions": ["Write refusal tests before implementation", "Validate candidate identity consistency and each gate independently", "Aggregate admission only when processor, manifest-v2, source-trust and license-use all pass", "Do not inspect or load model bytes"],
+      "verification": ["pytest -q tests/scripts/test_verify_h3_b05_candidate_admission.py", "CLI help and fixture-only invocation", "expect 224 not admitted with independent unresolved gates"],
+      "parallelizable_with": [],
+      "test_classes": ["malformed/missing records", "candidate/revision/digest substitution", "scope widening", "hash is not publisher attestation", "Apache label alone refuses", "unknown training-data alone does not block", "known prohibition blocks", "notice obligation fails when unmet", "each of four gates closes independently", "all-pass is necessary for admission"]
+    },
+    {
+      "id": "T5_FREEZE_REVIEW_RERUN",
+      "depends_on": ["T4_ADMISSION_AGGREGATOR_TDD"],
+      "status": "SERIAL_FINAL_GATE",
+      "paths_owned": ["docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/candidate-freeze.json", "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/admission-result.json", "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/independent-review.md", "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/receipt.json"],
+      "authority": ["exact implementation candidate SHA", "no final 224 decision"],
+      "actions": ["Freeze exact candidate inputs and digests", "Run verifier on frozen inputs and retain complete result", "Perform feature-level code review", "Repair findings, then rerun tests and verifier", "Complete workspace verifier and secret audit before any authorized branch checkpoint"],
+      "verification": ["review covers requirements and changed paths", "receipt states 224_final_admission_decision NOT_MADE", "final verifier output and exit code retained"],
+      "parallelizable_with": []
+    }
+  ],
+  "serial_constraints": ["T1 contract must freeze before T2/T3", "T2/T3 record interfaces freeze before T4", "T4 integrates only after both gate record types exist", "T5 freeze and final rerun occur after integration/review fixes", "candidate admission aggregation is last"],
+  "candidate_freeze": {"required_before_final_rerun": true, "binds": ["implementation commit", "candidate record digest", "trust root digest", "license disposition digest", "processor result digest", "manifest result digest", "verifier version"], "224_decision": "NOT_MADE"},
+  "independent_gates": ["PROCESSOR_BINDING", "MANIFEST_V2", "SOURCE_TRUST", "LICENSE_USE"],
+  "final_candidate_admission_rerun": {"required": true, "expected_224_status": "NOT_ADMITTED_WHILE_ANY_GATE_OR_CANDIDATE_DISPOSITION_IS_UNRESOLVED", "does_not_authorize_execution": true},
+  "write_overlap": "none; T2 and T3 may proceed concurrently only after T1 with isolated path ownership; T4 and T5 are serial integration gates"
+}
