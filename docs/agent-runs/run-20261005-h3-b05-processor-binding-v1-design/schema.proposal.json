@@ -1,0 +1,656 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "h3-b05-processor-binding.v1",
+  "title": "H3-B05 processor binding digest payload proposal",
+  "description": "Closed owner-review proposal only. This schema is not adopted and does not authorize digest computation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "model_binding",
+    "asset_digest_refs",
+    "processor_load_policy",
+    "classes",
+    "tokenizer_contract",
+    "image_contract",
+    "feature_interface",
+    "implementation_identities",
+    "runtime_compatibility"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "h3-b05-processor-binding.v1"
+    },
+    "model_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_identity",
+        "immutable_revision"
+      ],
+      "properties": {
+        "model_identity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "immutable_revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      }
+    },
+    "asset_digest_refs": {
+      "type": "object",
+      "description": "Cross-check references to existing projections; does not redefine either digest.",
+      "additionalProperties": false,
+      "required": [
+        "processor_digest",
+        "image_preprocessing_digest"
+      ],
+      "properties": {
+        "processor_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "image_preprocessing_digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "classes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "configured_processor",
+        "runtime_processor",
+        "configured_image_processor",
+        "runtime_image_processor",
+        "configured_tokenizer",
+        "runtime_tokenizer"
+      ],
+      "properties": {
+        "configured_processor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime_processor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configured_image_processor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime_image_processor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configured_tokenizer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime_tokenizer": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "tokenizer_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend",
+        "model_max_length",
+        "padding",
+        "padding_side",
+        "truncation",
+        "max_length",
+        "add_special_tokens",
+        "stride",
+        "is_split_into_words",
+        "pad_to_multiple_of",
+        "return_tensors",
+        "return_token_type_ids",
+        "return_attention_mask",
+        "return_overflowing_tokens",
+        "return_special_tokens_mask",
+        "return_offsets_mapping",
+        "return_length",
+        "effective_defaults"
+      ],
+      "properties": {
+        "backend": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_max_length": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "padding": {
+          "enum": [
+            true,
+            false,
+            "longest",
+            "max_length",
+            "do_not_pad"
+          ]
+        },
+        "padding_side": {
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "truncation": {
+          "type": "boolean"
+        },
+        "max_length": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "add_special_tokens": {
+          "type": "boolean"
+        },
+        "stride": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "is_split_into_words": {
+          "type": "boolean"
+        },
+        "pad_to_multiple_of": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "return_tensors": {
+          "enum": [
+            "pt",
+            "np",
+            "tf",
+            "jax"
+          ]
+        },
+        "return_token_type_ids": {
+          "type": "boolean"
+        },
+        "return_attention_mask": {
+          "type": "boolean"
+        },
+        "return_overflowing_tokens": {
+          "type": "boolean"
+        },
+        "return_special_tokens_mask": {
+          "type": "boolean"
+        },
+        "return_offsets_mapping": {
+          "type": "boolean"
+        },
+        "return_length": {
+          "type": "boolean"
+        },
+        "effective_defaults": {
+          "$ref": "#/$defs/closedEffectiveValues"
+        }
+      }
+    },
+    "image_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "do_convert_rgb",
+        "do_resize",
+        "size",
+        "resample",
+        "default_to_square",
+        "do_center_crop",
+        "crop_size",
+        "do_rescale",
+        "rescale_factor",
+        "do_normalize",
+        "image_mean",
+        "image_std",
+        "do_pad",
+        "pad_size",
+        "input_data_format",
+        "data_format",
+        "disable_grouping",
+        "return_tensors",
+        "effective_defaults"
+      ],
+      "properties": {
+        "do_convert_rgb": {
+          "type": "boolean"
+        },
+        "do_resize": {
+          "type": "boolean"
+        },
+        "size": {
+          "$ref": "#/$defs/imageSize"
+        },
+        "resample": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "default_to_square": {
+          "type": "boolean"
+        },
+        "do_center_crop": {
+          "type": "boolean"
+        },
+        "crop_size": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/imageSize"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "do_rescale": {
+          "type": "boolean"
+        },
+        "rescale_factor": {
+          "type": "number"
+        },
+        "do_normalize": {
+          "type": "boolean"
+        },
+        "image_mean": {
+          "$ref": "#/$defs/channelValues"
+        },
+        "image_std": {
+          "$ref": "#/$defs/channelValues"
+        },
+        "do_pad": {
+          "type": "boolean"
+        },
+        "pad_size": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/imageSize"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "input_data_format": {
+          "enum": [
+            "channels_first",
+            "channels_last"
+          ]
+        },
+        "data_format": {
+          "enum": [
+            "channels_first",
+            "channels_last"
+          ]
+        },
+        "disable_grouping": {
+          "type": "boolean"
+        },
+        "return_tensors": {
+          "enum": [
+            "pt",
+            "np",
+            "tf",
+            "jax"
+          ]
+        },
+        "effective_defaults": {
+          "$ref": "#/$defs/closedEffectiveValues"
+        }
+      }
+    },
+    "feature_interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text_method",
+        "text_input_keys",
+        "image_method",
+        "image_input_keys",
+        "tensor_framework"
+      ],
+      "properties": {
+        "text_method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text_input_keys": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "image_method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "image_input_keys": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "tensor_framework": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "implementation_identities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adapter_code",
+        "preprocessing_code",
+        "postprocessing_code",
+        "processor_implementation",
+        "image_processor_implementation",
+        "tokenizer_implementation",
+        "tokenizers_backend",
+        "sentencepiece_backend",
+        "pillow_image_transform",
+        "torch_tensor_conversion"
+      ],
+      "properties": {
+        "adapter_code": {
+          "$ref": "#/$defs/sha256"
+        },
+        "preprocessing_code": {
+          "$ref": "#/$defs/sha256"
+        },
+        "postprocessing_code": {
+          "$ref": "#/$defs/sha256"
+        },
+        "processor_implementation": {
+          "$ref": "#/$defs/sha256"
+        },
+        "image_processor_implementation": {
+          "$ref": "#/$defs/sha256"
+        },
+        "tokenizer_implementation": {
+          "$ref": "#/$defs/sha256"
+        },
+        "tokenizers_backend": {
+          "$ref": "#/$defs/optionalImplementation"
+        },
+        "sentencepiece_backend": {
+          "$ref": "#/$defs/optionalImplementation"
+        },
+        "pillow_image_transform": {
+          "$ref": "#/$defs/sha256"
+        },
+        "torch_tensor_conversion": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "runtime_compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "python",
+        "transformers",
+        "torch",
+        "pillow",
+        "tokenizers",
+        "sentencepiece",
+        "torchvision"
+      ],
+      "properties": {
+        "python": {
+          "$ref": "#/$defs/runtimeLine"
+        },
+        "transformers": {
+          "$ref": "#/$defs/runtimeLine"
+        },
+        "torch": {
+          "$ref": "#/$defs/runtimeLine"
+        },
+        "pillow": {
+          "$ref": "#/$defs/runtimeLine"
+        },
+        "tokenizers": {
+          "$ref": "#/$defs/optionalRuntimeLine"
+        },
+        "sentencepiece": {
+          "$ref": "#/$defs/optionalRuntimeLine"
+        },
+        "torchvision": {
+          "$ref": "#/$defs/optionalRuntimeLine"
+        }
+      }
+    },
+    "processor_load_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "local_files_only",
+        "trust_remote_code"
+      ],
+      "properties": {
+        "local_files_only": {
+          "type": "boolean"
+        },
+        "trust_remote_code": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "imageSize": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "height",
+        "width"
+      ],
+      "properties": {
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "channelValues": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 4,
+      "items": {
+        "type": "number"
+      }
+    },
+    "closedEffectiveValues": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text_pair",
+        "verbose",
+        "config_derived_behavior"
+      ],
+      "properties": {
+        "text_pair": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verbose": {
+          "type": "boolean"
+        },
+        "config_derived_behavior": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text_max_position_embeddings",
+            "text_projection_size",
+            "vision_image_size",
+            "vision_hidden_size",
+            "vocab_size",
+            "model_type",
+            "text_hidden_size",
+            "vision_patch_size",
+            "resize_behavior",
+            "crop_behavior",
+            "rescale_behavior",
+            "normalization_behavior"
+          ],
+          "properties": {
+            "text_max_position_embeddings": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "text_projection_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "vision_image_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "vision_hidden_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "vocab_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "model_type": {
+              "type": "string",
+              "minLength": 1
+            },
+            "text_hidden_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "vision_patch_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "resize_behavior": {
+              "type": "string",
+              "minLength": 1
+            },
+            "crop_behavior": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rescale_behavior": {
+              "type": "string",
+              "minLength": 1
+            },
+            "normalization_behavior": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "optionalImplementation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "implementation_digest"
+          ],
+          "properties": {
+            "state": {
+              "const": "PRESENT"
+            },
+            "implementation_digest": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "implementation_digest"
+          ],
+          "properties": {
+            "state": {
+              "const": "ABSENT"
+            },
+            "implementation_digest": {
+              "const": "NOT_APPLICABLE"
+            }
+          }
+        }
+      ]
+    },
+    "runtimeLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "implementation",
+        "major",
+        "minor"
+      ],
+      "properties": {
+        "implementation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "major": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minor": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "optionalRuntimeLine": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/runtimeLine"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state"
+          ],
+          "properties": {
+            "state": {
+              "const": "ABSENT"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

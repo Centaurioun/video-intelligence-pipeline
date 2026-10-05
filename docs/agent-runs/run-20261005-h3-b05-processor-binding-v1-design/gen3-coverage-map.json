@@ -1,0 +1,305 @@
+{
+  "schema": "h3-b05-processor-binding-gen3-coverage-map.v1",
+  "authority": "Design-only classification against the frozen Gen3 evidence; no model execution or hash computation performed.",
+  "evidence_anchor": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+  "evidence_root": "docs/agent-runs/run-20261005-h3-b05-224-processor-binding-clean-certification-gen3/",
+  "classification_vocabulary": [
+    "OBSERVED_IN_GEN3",
+    "DERIVABLE_FROM_IMMUTABLE_REPO",
+    "NOT_OBSERVED",
+    "NEEDS_NEW_CANDIDATE_SPECIFIC_EVIDENCE"
+  ],
+  "fields": [
+    {
+      "field": "schema_version",
+      "classification": "NOT_OBSERVED",
+      "basis": "This proposal's version label is new and requires owner approval."
+    },
+    {
+      "field": "model_binding.model_identity",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "frozen-config.json#/model/identity"
+    },
+    {
+      "field": "model_binding.immutable_revision",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "frozen-config.json#/model/revision"
+    },
+    {
+      "field": "asset_digest_refs.processor_digest",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "frozen-config.json#/model/processor_digest; six required asset hashes recorded"
+    },
+    {
+      "field": "asset_digest_refs.image_preprocessing_digest",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "frozen-config.json#/model/image_preprocessing_digest"
+    },
+    {
+      "field": "classes.configured_processor",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/processor_class"
+    },
+    {
+      "field": "classes.runtime_processor",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Execution record identifies actual processor instance/class family; exact serialized fully-qualified runtime name must be normalized for proposed schema."
+    },
+    {
+      "field": "classes.configured_image_processor",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "frozen-config.json#/model/configured_image_processor_class"
+    },
+    {
+      "field": "classes.runtime_image_processor",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/runtime_image_processor_class"
+    },
+    {
+      "field": "tokenizer_contract.backend",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/tokenizer_config/backend"
+    },
+    {
+      "field": "tokenizer_contract.model_max_length",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/tokenizer_config/model_max_length"
+    },
+    {
+      "field": "tokenizer_contract.padding",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/text_kwargs/padding"
+    },
+    {
+      "field": "tokenizer_contract.padding_side",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/text_kwargs/padding_side"
+    },
+    {
+      "field": "tokenizer_contract.truncation",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/text_kwargs/truncation"
+    },
+    {
+      "field": "tokenizer_contract.max_length",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/text_kwargs/max_length"
+    },
+    {
+      "field": "tokenizer_contract.add_special_tokens",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/text_kwargs/add_special_tokens"
+    },
+    {
+      "field": "tokenizer_contract.stride/is_split_into_words/pad_to_multiple_of",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "All three explicit kwargs recorded in exact call contract and execution record."
+    },
+    {
+      "field": "tokenizer_contract.return_tensors",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/text_kwargs/return_tensors"
+    },
+    {
+      "field": "tokenizer_contract.return flags",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "All token type, attention, overflow, special-mask, offset, and length flags are recorded."
+    },
+    {
+      "field": "tokenizer_contract.effective_defaults",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "frozen-config.json and defaults-vs-explicit.json record library defaults and config-derived values; exact closed v1 mapping still needs schema normalization."
+    },
+    {
+      "field": "image_contract.do_convert_rgb",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/image_kwargs/do_convert_rgb"
+    },
+    {
+      "field": "image_contract.do_resize/size/resample/default_to_square",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "All four settings recorded in frozen-config.json and execution-record.json."
+    },
+    {
+      "field": "image_contract.do_center_crop/crop_size",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Explicitly disabled with crop_size null."
+    },
+    {
+      "field": "image_contract.do_rescale/rescale_factor",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Explicit values recorded in image kwargs and frozen config."
+    },
+    {
+      "field": "image_contract.do_normalize/image_mean/image_std",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Explicit values recorded in image kwargs and frozen config."
+    },
+    {
+      "field": "image_contract.do_pad/pad_size",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Explicitly false/null in image kwargs."
+    },
+    {
+      "field": "image_contract.input_data_format/data_format/disable_grouping",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "All recorded in exact image kwargs."
+    },
+    {
+      "field": "image_contract.return_tensors",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/image_kwargs/return_tensors"
+    },
+    {
+      "field": "image_contract.effective_defaults",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Configured values/default dispositions recorded; proposed closed normalized map may need further extraction from frozen files."
+    },
+    {
+      "field": "feature_interface.text_method/image_method",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "embedding-contract.json records SiglipModel.get_text_features and get_image_features pathways."
+    },
+    {
+      "field": "feature_interface.text_input_keys/image_input_keys",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution tensor records show input_ids and pixel_values."
+    },
+    {
+      "field": "feature_interface.tensor_framework",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "return_tensors=pt and torch tensor dtype recorded."
+    },
+    {
+      "field": "implementation_identities.adapter_code",
+      "classification": "DERIVABLE_FROM_IMMUTABLE_REPO",
+      "basis": "Gate-0 adapter source path is in immutable repository; exact source revision must be bound to Gen3 execution before accepting the derivation."
+    },
+    {
+      "field": "implementation_identities.preprocessing_code",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "frozen-config.json#/code_identity/harness and normalization include SHA-256 and Git blob OID."
+    },
+    {
+      "field": "implementation_identities.postprocessing_code",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Normalization implementation identity and algorithm are recorded; digest binds normalization behavior."
+    },
+    {
+      "field": "implementation_identities.processor_implementation",
+      "classification": "NOT_OBSERVED",
+      "basis": "No separate complete processor implementation digest or closed loaded-source file set."
+    },
+    {
+      "field": "implementation_identities.image_processor_implementation",
+      "classification": "NOT_OBSERVED",
+      "basis": "Runtime class/version observed, but no complete implementation digest for dispatched image processor."
+    },
+    {
+      "field": "implementation_identities.tokenizer_implementation",
+      "classification": "NOT_OBSERVED",
+      "basis": "Tokenizer class/backend/package versions observed, but no complete implementation digest."
+    },
+    {
+      "field": "implementation_identities.tokenizers_backend",
+      "classification": "NOT_OBSERVED",
+      "basis": "Backend and version observed; proposed implementation digest is absent."
+    },
+    {
+      "field": "implementation_identities.sentencepiece_backend",
+      "classification": "NOT_OBSERVED",
+      "basis": "Backend/version observed; proposed implementation digest is absent."
+    },
+    {
+      "field": "implementation_identities.pillow_image_transform",
+      "classification": "NOT_OBSERVED",
+      "basis": "Pillow version observed but no implementation code digest."
+    },
+    {
+      "field": "implementation_identities.torch_tensor_conversion",
+      "classification": "NOT_OBSERVED",
+      "basis": "Torch version and tensor output observed, but conversion code implementation digest is absent."
+    },
+    {
+      "field": "runtime_compatibility.python",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Python version and implementation evidence recorded; exact major/minor can be projected."
+    },
+    {
+      "field": "runtime_compatibility.transformers",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Exact package version recorded."
+    },
+    {
+      "field": "runtime_compatibility.torch",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Exact package version recorded."
+    },
+    {
+      "field": "runtime_compatibility.pillow",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Exact package version recorded."
+    },
+    {
+      "field": "runtime_compatibility.tokenizers",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Exact package version recorded."
+    },
+    {
+      "field": "runtime_compatibility.sentencepiece",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Exact package version recorded."
+    },
+    {
+      "field": "runtime_compatibility.torchvision",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Explicitly absent in frozen runtime inventory."
+    },
+    {
+      "field": "runtime_compatibility.version_scope_policy",
+      "classification": "NEEDS_NEW_CANDIDATE_SPECIFIC_EVIDENCE",
+      "basis": "Version-line policy is proposed design; owner decision is needed to establish the normative rule."
+    },
+    {
+      "field": "output shape/dtype/normalization semantic cross-check",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Embedding contract records [1,768], float32, L2 output and smoke evidence; identity membership is outside this proposed digest."
+    },
+    {
+      "field": "smoke/repeatability evidence",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "Two evaluations and tolerances recorded; supporting gate evidence, not digest payload."
+    },
+    {
+      "field": "complete implementation closure at the exact candidate runtime",
+      "classification": "NEEDS_NEW_CANDIDATE_SPECIFIC_EVIDENCE",
+      "basis": "Requires a complete authenticated digest of loaded processor/tokenizer and behavior-affecting dependency implementation bytes tied to the Gen3 execution; may be recoverable without model rerun only if immutable package/source artifacts survive."
+    },
+    {
+      "field": "classes.configured_tokenizer",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "frozen-config.json#/processor_load/tokenizer_class and processor_config.json/tokenizer_class evidence."
+    },
+    {
+      "field": "classes.runtime_tokenizer",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "execution-record.json#/processor/tokenizer_class."
+    },
+    {
+      "field": "processor_load_policy.local_files_only",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "frozen-config.json#/processor_load/explicit_kwargs/local_files_only."
+    },
+    {
+      "field": "processor_load_policy.trust_remote_code",
+      "classification": "OBSERVED_IN_GEN3",
+      "basis": "frozen-config.json#/processor_load/explicit_kwargs/trust_remote_code."
+    }
+  ],
+  "current_224_sufficiency": {
+    "can_satisfy_all_proposed_fields_from_existing_gen3_records_alone": false,
+    "can_existing_records_support_behavioral_fields_without_model_rerun": true,
+    "remaining_blocker": "Processor/tokenizer and dependency implementation code identities are incomplete; exact artifact availability and binding to the historical run must be established.",
+    "model_rerun_required": "NOT_DETERMINED; do not run a model under this design task."
+  }
+}
