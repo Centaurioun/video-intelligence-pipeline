@@ -136,6 +136,7 @@
   "current_aggregate_admission": "NOT_ADMITTED",
   "broader_authority": {
     "production_authority": false,
+    "deployment_authority": false,
     "redistribution_authority": false,
     "download_authority": false,
     "protected_media_authority": false
