@@ -1,0 +1,61 @@
+{
+  "schema": "h3-b05-public-model-224-case-study.v1",
+  "task": "H3-B05-PUBLIC-MODEL-SOURCE-TRUST-AND-LICENSE-EVIDENCE-DESIGN",
+  "status": "EVIDENCE_CASE_STUDY_ONLY_NO_ADMISSION_DECISION",
+  "model_identity": "google/siglip-base-patch16-224",
+  "immutable_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "existing_evidence": {
+    "local_model_card_digest_sha256": "86c231c4a7bf0ee2435295413ad5c7cf567c9426f00b79711ce8eda884b7a8d3",
+    "big_vision_license_digest_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+    "historical_acquisition_receipt": "docs/model-acquisition/gate0/siglip-base-patch16-224/acquisition-receipt.md (blob 61723f17a96227a886fe6b5bfe42f1be0c9bf279)",
+    "historical_artifact_manifest": "docs/model-acquisition/gate0/siglip-base-patch16-224/artifact-manifest.json (blob f801383f406fae7aa6a9b4916ad16df4bc245f8c)",
+    "weights_sha256_historical": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+    "processor_digest_historical": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+    "semantic_space_id_historical": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+    "license_declaration": "Historical model card says apache-2.0; separate Google Big Vision license text retained.",
+    "license_audit_status": "LICENSE_AUDIT_CONDITIONAL"
+  },
+  "source_trust_interpretation": {
+    "historical_channel_observed": "The receipt records official Hugging Face REST model metadata (including sha), revision-bound tree endpoint and revision-bound artifact URL form; per-file byte digests and an acquisition receipt were retained.",
+    "evidence_strength": "Supports a historical platform-mediated acquisition record and byte-to-receipt integrity chain, subject to the recorded process and endpoint assumptions.",
+    "not_proven": [
+      "cryptographic publisher signature or proof of signing-key binding",
+      "publisher authorship/intent solely from the google namespace",
+      "current platform guarantees or account security",
+      "current local artifact presence or byte identity",
+      "current B05 owner selection/authorization"
+    ],
+    "current_source_trust_status": "SOURCE_TRUST_UNRESOLVED"
+  },
+  "license_scope_interpretation": {
+    "model_card_and_license_text": "Two retained evidence items with different provenance/coverage roles; their digests do not establish that every artifact, tokenizer asset, implementation, or dependency is covered.",
+    "training_data_provenance_or_terms": "Not settled by cited acquisition evidence.",
+    "runtime_dependency_licenses": "Not certified by cited acquisition evidence.",
+    "acceptable_use_or_other_terms": "Unresolved in current dossier.",
+    "current_license_status": "LICENSE_USE_UNRESOLVED"
+  },
+  "current_benchmark_admission_status": "B05_224_BENCHMARK_CANDIDATE_NOT_ADMITTED",
+  "limitations_from_current_dossier": [
+    "Historical file digests are not current local-byte re-verification.",
+    "No B05 protected release manifest/current artifact-path verification is present in the dossier.",
+    "The old acquisition receipt is historical provenance, not current B05 owner authority.",
+    "No current training-data/acceptable-use or runtime dependency license disposition exists."
+  ],
+  "actions_performed_by_this_task": {
+    "new_network_or_provider_call": false,
+    "new_artifact_acquisition": false,
+    "model_download": false,
+    "model_byte_rehash": false,
+    "model_load_or_execution": false,
+    "benchmark": false,
+    "admission_override_or_decision": false,
+    "protected_release": false
+  },
+  "source_refs": [
+    "docs/audits/2026-09-13-gate0-model-acquisition-reconciliation.md",
+    "docs/agent-runs/run-20261005-h3-b05-model-selection-dossier/candidate-matrix.json#/candidates/0",
+    "docs/agent-runs/run-20261005-h3-b05-model-selection-dossier/authority-gaps.json#/gaps",
+    "docs/agent-runs/run-20261005-h3-b05-model-selection-dossier/decision-dossier.md",
+    "docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json"
+  ]
+}

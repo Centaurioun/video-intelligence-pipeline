@@ -1,0 +1,81 @@
+{
+  "schema": "h3-b05-public-model-source-trust-alternatives.v1",
+  "task": "H3-B05-PUBLIC-MODEL-SOURCE-TRUST-AND-LICENSE-EVIDENCE-DESIGN",
+  "status": "B05_SOURCE_TRUST_LICENSE_DESIGN_READY",
+  "evidence_base_head": "46261c365a024cfe487cf64df3f0345f142f4710",
+  "current_rule": {
+    "source_trust": "Record publisher, canonical source repository, immutable revision, provenance reference/digest, and byte chain-of-custody; hashes establish integrity but not publisher identity or authorization.",
+    "explicit_signature_requirement": false,
+    "assessment": "The frozen rule does not literally require cryptographic publisher attestation. The sufficient identity/channel trust basis is underspecified; a requirement to prove publisher authorship without an accepted platform/owner trust path could become a de facto unattainable signature gate.",
+    "license": "Candidate-specific license/use evidence for the exact artifact and intended benchmark use; badge alone, permissive code license, namespace, or missing restriction is insufficient; conflict/ambiguity is LICENSE_USE_UNRESOLVED and blocks admission/execution. Scope-specific unknowns are not distinguished."
+  },
+  "alternatives": [
+    {
+      "id": "A",
+      "name": "Cryptographically signed publisher release required",
+      "security_guarantee": "If the signature verifies against a correctly bound publisher key and covers the exact immutable revision plus complete file manifest/digests, it authenticates that the signing key endorsed those bytes/metadata and detects subsequent change.",
+      "does_not_prove": ["legal permission or license applicability", "benign or non-malicious contents", "publisher identity unless key binding is independently trusted", "that the key was not compromised", "owner authorization for this project or intended use"],
+      "replay_substitution_risk": "Low when signature covers exact revision and closed file manifest; remains material if signature covers a mutable tag, incomplete manifest, or untyped metadata. Old signed releases can be replayed unless policy pins the intended revision and revocation state.",
+      "platform_compromise_assumption": "Signature verification can remain valid offline if the signed payload and trusted key binding are retained; platform compromise may still mislead key discovery, serve a replay, or disrupt availability.",
+      "publisher_account_compromise_assumption": "A platform account compromise alone need not forge a publisher key signature, but a compromised signing key or signer process defeats attribution.",
+      "offline_reproducibility": "High if signed manifest, signature, certificate/key binding, revocation snapshot, verifier identity, and bytes are retained.",
+      "practical_availability": "Not established for public model releases generally or for the 224 case. Requiring it universally risks rejecting otherwise auditable public-platform releases without improving assurance when key binding is weak.",
+      "disposition": "Optional high-assurance channel or a higher-risk policy requirement, not the default minimum for local synthetic benchmarking."
+    },
+    {
+      "id": "B",
+      "name": "Official platform identity + immutable revision + TLS-fetched revision-bound metadata + exact hashes + retained receipt",
+      "security_guarantee": "The retained record identifies the platform endpoint used at acquisition, the immutable revision metadata/tree observed over TLS, the exact closed set of bytes received, and later detects byte changes against per-file hashes and receipt.",
+      "does_not_prove": ["publisher intent or cryptographic authorship", "that a namespace occupant is the expected human/legal publisher", "legal rights", "absence of malicious code or poisoned weights", "owner authorization"],
+      "replay_substitution_risk": "Low for post-acquisition substitution when revision, file list, sizes, hashes, and receipt are bound and independently rechecked. Initial endpoint compromise, malicious platform response, namespace takeover, or omitted files remain risks.",
+      "platform_compromise_assumption": "Relies on correct TLS endpoint identification, platform metadata/revision behavior, and uncompromised acquisition path at acquisition time. Retained artifacts permit later offline integrity checks but cannot undo a malicious initial response.",
+      "publisher_account_compromise_assumption": "A compromised or transferred publisher/platform account may publish attacker-chosen content under the expected namespace; the receipt faithfully records that content but does not prove it was legitimate.",
+      "offline_reproducibility": "High if receipt, revision-bound metadata, closed manifest, verification procedure, and exact bytes are retained; a fresh admission must use retained evidence and must not depend on mutable aliases.",
+      "practical_availability": "A historical 224 acquisition receipt documents this method. That example does not establish current or universal guarantees for any platform; candidate-specific current semantics remain subject to evidence.",
+      "disposition": "Recommended ordinary public-platform channel when paired with D and explicit compromise assumptions."
+    },
+    {
+      "id": "C",
+      "name": "Independent publisher-controlled source corroboration + immutable platform revision + hashes",
+      "security_guarantee": "Adds a second publisher-controlled channel corroborating the same repository/revision or exact release digest, reducing dependence on one platform account when the corroborator is operationally independent.",
+      "does_not_prove": ["legal permission", "benign contents", "independence of the channels without evidence", "publisher identity if both channels share compromised controls", "owner authorization"],
+      "replay_substitution_risk": "Lower when corroboration names the same immutable revision and exact closed-manifest digest. Remains if corroboration is stale, mutable, incomplete, copied from the platform, or independently compromised.",
+      "platform_compromise_assumption": "Platform compromise can be detected only if the corroborating source is genuinely separate, current, and binds the same bytes/revision.",
+      "publisher_account_compromise_assumption": "A second publisher-controlled channel may catch a compromise limited to one platform account; it does not help against shared identity/control-plane compromise.",
+      "offline_reproducibility": "High if corroborating statement, source identity, timestamp, revision/digest and bytes are retained.",
+      "practical_availability": "Publisher-specific. No universal availability or independence claim is made; external evidence is required when a candidate relies on this channel.",
+      "disposition": "Preferred corroboration when available and genuinely independent; not a universal blocker for local synthetic benchmarking."
+    },
+    {
+      "id": "D",
+      "name": "Explicit owner trust decision for a named platform/repository/revision as bounded trust root",
+      "security_guarantee": "Makes the project trust choice, accepted compromise assumptions, exact scope, evidence basis, owner, validity period, and revocation path explicit and auditable.",
+      "does_not_prove": ["cryptographic publisher identity", "truth of supplied evidence", "legal rights", "artifact safety", "authorization beyond the named scope"],
+      "replay_substitution_risk": "Controlled by binding the decision to the exact platform, canonical repository, immutable revision and closed-manifest/receipt digests; applying it to a different revision, use, or artifact is invalid.",
+      "platform_compromise_assumption": "Owner explicitly accepts the named platform/endpoint assumptions for this bounded purpose; compromise triggers hold/revocation and re-review.",
+      "publisher_account_compromise_assumption": "Owner explicitly accepts the residual account/namespace risk unless C or A corroborates; credible compromise triggers hold/revocation.",
+      "offline_reproducibility": "High when the signed/approved decision record, evidence references/digests, receipt, manifest and bytes are retained; approval process identity should be auditable.",
+      "practical_availability": "Available as a project governance mechanism, but requires an owner decision and cannot be inferred from a repository namespace or hash.",
+      "disposition": "Required governance record for the recommended B channel; not an authentication substitute."
+    }
+  ],
+  "recommendation": {
+    "model": "B_PLUS_D; C_WHEN_AVAILABLE; A_OPTIONAL_HIGH_ASSURANCE",
+    "minimum": ["exact canonical platform and repository", "full immutable revision", "revision-bound metadata and closed tree/file manifest retained", "TLS acquisition source/method/time recorded", "per-file path/size/SHA-256 and retained acquisition receipt", "independent later hash verification", "bounded owner trust-root decision with explicit account/platform assumptions and revocation rules"],
+    "must_not_be_inferred": ["hash means publisher authentication", "organization namespace means cryptographic publisher proof", "model-card badge means complete license clearance"],
+    "owner_approval_required": true,
+    "admission_changed": false,
+    "224_admission_decision_made": false
+  },
+  "source_refs": [
+    "docs/superpowers/specs/2026-10-05-h3-b05-model-selection-benchmark.md#3.1",
+    "docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/model-admission-manifest-schema.json#/properties/selection_authority",
+    "docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/independent-review.json#/review_challenges/selection_authority_binding",
+    "docs/audits/2026-09-13-gate0-model-acquisition-reconciliation.md"
+  ],
+  "independent_lane_memos": [
+    "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/lanes/source-channel-threat-model.md",
+    "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/lanes/public-model-ecosystem-feasibility.md",
+    "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/lanes/owner-trust-root-revocation.md"
+  ]
+}
