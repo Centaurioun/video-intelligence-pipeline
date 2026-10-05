@@ -1,0 +1,10 @@
+{
+  "schema": "h3-b05-224-gen3-warning-disposition.v1",
+  "status": "FROZEN_BEFORE_SINGLE_MODEL_PROCESS",
+  "fallback_warning_must_remain_visible": true,
+  "bos_eos_warnings_must_remain_visible": true,
+  "warned_model_config_ids": [49406, 49407],
+  "record_actual_input_token_ids": true,
+  "record_tokenizer_bos_eos": true,
+  "observed": "NOT_YET_RUN"
+}

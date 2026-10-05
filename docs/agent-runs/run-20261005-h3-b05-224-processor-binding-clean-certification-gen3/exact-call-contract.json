@@ -1,0 +1,125 @@
+{
+  "schema": "h3-b05-224-gen3-exact-call-contract.v1",
+  "frozen_before_model_process": true,
+  "model_identity": "google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "model_root": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+  "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+  "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+  "processor_load": {
+    "processor_class": "SiglipProcessor",
+    "tokenizer_class": "SiglipTokenizer",
+    "configured_image_processor_class": "SiglipImageProcessor",
+    "expected_runtime_image_processor_class": "SiglipImageProcessorPil",
+    "explicit_arguments": {
+      "pretrained_path": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "local_files_only": true,
+      "trust_remote_code": false
+    }
+  },
+  "text_call": {
+    "api": "SiglipProcessor.__call__",
+    "text": "A blue square beside an orange circle.",
+    "explicit_kwargs": {
+      "padding": "max_length",
+      "truncation": true,
+      "max_length": 64,
+      "return_tensors": "pt",
+      "add_special_tokens": true,
+      "stride": 0,
+      "is_split_into_words": false,
+      "pad_to_multiple_of": null,
+      "padding_side": "right",
+      "return_token_type_ids": false,
+      "return_attention_mask": false,
+      "return_overflowing_tokens": false,
+      "return_special_tokens_mask": false,
+      "return_offsets_mapping": false,
+      "return_length": false,
+      "verbose": true
+    },
+    "library_defaults": {
+      "text_pair": null,
+      "tokenizer_kwargs": "omitted; not accepted by the processor text call contract"
+    },
+    "config_derived_values": {
+      "model_max_length": 64,
+      "vocab_size": 32000,
+      "tokenizer_bos_token_id": null,
+      "tokenizer_eos_token_id": 1,
+      "model_config_bos_token_id": 49406,
+      "model_config_eos_token_id": 49407,
+      "tokenizer_special_token_values": "same values are recorded and asserted at runtime in warning-disposition.json"
+    }
+  },
+  "image_call": {
+    "api": "SiglipProcessor.__call__",
+    "synthetic_image": {
+      "mode": "RGB",
+      "canvas_size_wh": [
+        320,
+        240
+      ],
+      "recipe": "light gray canvas (236,238,240); blue rectangle (36,28,171,185) fill (40,120,220); orange ellipse (184,54,278,148) fill (230,142,30); dark green line (20,210,300,210), width 7"
+    },
+    "explicit_kwargs": {
+      "return_tensors": "pt",
+      "do_convert_rgb": true,
+      "do_resize": true,
+      "size": {
+        "height": 224,
+        "width": 224
+      },
+      "resample": 3,
+      "default_to_square": true,
+      "crop_size": null,
+      "do_center_crop": false,
+      "do_rescale": true,
+      "rescale_factor": 0.00392156862745098,
+      "do_normalize": true,
+      "image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "image_std": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "do_pad": false,
+      "pad_size": null,
+      "data_format": "channels_first",
+      "input_data_format": "channels_last",
+      "disable_grouping": true
+    },
+    "library_defaults": {
+      "unlisted_image_call_kwargs": "left at installed Transformers defaults; every supported transform-related kwarg is explicitly listed above"
+    },
+    "config_derived_values": {
+      "resize": "224x224 exactly, resample 3",
+      "crop": "disabled; crop_size=null and do_center_crop=false",
+      "rescale": "multiply by 1/255",
+      "normalize": "(pixel - 0.5) / 0.5 per channel"
+    }
+  },
+  "execution": {
+    "device": "cpu",
+    "repeat_evaluations_total": 2,
+    "normalization": "persistent_local_index.embedding.l2_normalize",
+    "network": "offline environment plus socket and urllib guards; zero attempts required",
+    "downloads": false,
+    "protected_media": false,
+    "provider": false
+  },
+  "warning_capture": {
+    "structured_logger_records": true,
+    "logger": "transformers",
+    "expected_warned_ids": [
+      49406,
+      49407
+    ],
+    "matching_rule": "Model config validation messages; exact got integer field only; expected token names bos_token_id/eos_token_id"
+  }
+}

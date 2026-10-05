@@ -1,0 +1,30 @@
+{
+  "TASK": "H3-B05-224-PROCESSOR-BINDING-CLEAN-CERTIFICATION-GEN3",
+  "STATUS": "PHASE0_REVIEW_PENDING",
+  "GEN2_PRESERVED": true,
+  "GEN3_HARNESS": "docs/agent-runs/run-20261005-h3-b05-224-processor-binding-clean-certification-gen3/harness.py",
+  "ROOT_CAUSE": "Gen2 collapsed declarative configured class SiglipImageProcessor and runtime backend SiglipImageProcessorPil",
+  "CONFIGURED_IMAGE_PROCESSOR_CLASS": "SiglipImageProcessor",
+  "RUNTIME_IMAGE_PROCESSOR_CLASS": "EXPECTED SiglipImageProcessorPil; not instantiated in Phase 0",
+  "TORCHVISION_STATUS": "ABSENT by model-free find_spec inspection",
+  "PHASE0": "STATIC_PASS; awaiting fresh independent review",
+  "MODEL_PROCESS_INVOCATIONS": 0,
+  "MODEL_LOAD_EVENTS": 0,
+  "REPEAT_EVALUATIONS": 0,
+  "TEXT_SHAPE": "NOT_RUN",
+  "IMAGE_SHAPE": "NOT_RUN",
+  "RAW_DTYPE": "NOT_RUN",
+  "FINAL_DTYPE": "NOT_RUN",
+  "NORMALIZATION": "NOT_RUN",
+  "REPEATABILITY": "NOT_RUN",
+  "NETWORK_ATTEMPTS": "NOT_RUN; no model process",
+  "DOWNLOADS": false,
+  "PROTECTED_MEDIA": false,
+  "WARNING_DISPOSITION": "Fallback expectation frozen; warnings configured unsuppressed; runtime observation pending",
+  "CODE_REVIEW": "PENDING",
+  "PROBLEMS": [
+    "P-H3-B05-224-GEN2-001 preserved as confirmed historical Gen2 root cause; no Gen3 Problem opened yet"
+  ],
+  "PUSH_STATUS": "NOT_PUSHED",
+  "NEXT_ACTION": "Complete independent Phase 0 review; launch once only if PASS"
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "h3-b05-224-gen3-process-launch-plan.v1",
+  "authorization": "Exactly one model process; no retry",
+  "model_process_started_before_phase0_pass": false,
+  "supervisor": "supervise_once.py; standard library only; one subprocess.Popen and one wait; harness does not write invocation count",
+  "command": [
+    "/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python",
+    "harness.py"
+  ],
+  "model_root": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "network": "Offline environment and socket/urllib guards installed before Transformers/model imports; local_files_only=true; trust_remote_code=false",
+  "device": "cpu",
+  "processor_loads": 1,
+  "model_loads": 1,
+  "repeat_evaluations_same_process": 2,
+  "protected_media": false,
+  "downloads": false,
+  "post_exit_supervisor_fields": [
+    "MODEL_PROCESS_INVOCATIONS",
+    "pid",
+    "command",
+    "start_timestamp_utc",
+    "end_timestamp_utc",
+    "process_exit",
+    "model_load_events",
+    "repeat_evaluations"
+  ],
+  "launch_gate": "Independent Phase 0 review must be PASS on the exact frozen candidate commit before invoking supervise_once.py."
+}

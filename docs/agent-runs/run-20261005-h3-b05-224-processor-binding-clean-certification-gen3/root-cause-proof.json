@@ -1,0 +1,20 @@
+{
+  "schema": "h3-b05-224-gen3-root-cause-proof.v1",
+  "confirmed": true,
+  "gen2_commit": "9382eabec591fede0ae73eb8c3346f919ed0dff7",
+  "gen2_harness_behavior": "configured_image_class = SiglipImageProcessor.__name__; then compared the imported symbol name to SiglipImageProcessor",
+  "immutable_preprocessor_config": {
+    "path": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed/preprocessor_config.json",
+    "sha256": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+    "json_pointer": "/image_processor_type",
+    "configured_value": "SiglipImageProcessor"
+  },
+  "runtime_evidence": {
+    "gen2_stderr_fallback": "SiglipImageProcessor requires torchvision (not installed); falling back to SiglipImageProcessorPil for backward compatibility",
+    "expected_runtime_class": "SiglipImageProcessorPil",
+    "torchvision": "ABSENT by importlib.util.find_spec; no import or installation"
+  },
+  "failure_mechanism": "The exact runtime imported symbol resolved to SiglipImageProcessorPil, so Gen2 compared this runtime backend name as though it were the configured declarative class and stopped before processor/model load.",
+  "proof_method": "Static source/config/log comparison only; no model process or ML framework import",
+  "gen3_correction": "Read configured identity from SHA256-verified preprocessor_config.json#/image_processor_type, cross-check against frozen Gen3 evidence, then independently read type(processor.image_processor).__name__ and compare against the frozen runtime expectation."
+}

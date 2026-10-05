@@ -1,0 +1,352 @@
+{
+  "schema": "h3-b05-224-clean-certification-frozen-config.v1",
+  "task": "H3-B05-224-PROCESSOR-BINDING-CLEAN-CERTIFICATION-GEN3",
+  "generation": 3,
+  "model": {
+    "identity": "google/siglip-base-patch16-224",
+    "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "root": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "weights_file": "model.safetensors",
+    "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+    "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+    "processor_assets": {
+      "config.json": "cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688",
+      "preprocessor_config.json": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+      "tokenizer.json": "c6e405cb7c670d56636a9402c81023a55bc6c3c53d89cf02b92f5c5005bfe920",
+      "tokenizer_config.json": "d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb",
+      "special_tokens_map.json": "2b6a1ff67a27e0df9ac0c7d93250fc0d87431c7b366b3d5669217104f9088a26",
+      "spiece.model": "1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec"
+    },
+    "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+    "configured_image_processor_class": "SiglipImageProcessor",
+    "expected_runtime_image_processor_class": "SiglipImageProcessorPil",
+    "configured_class_evidence": {
+      "file": "preprocessor_config.json",
+      "sha256": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+      "json_pointer": "/image_processor_type"
+    },
+    "model_class": "SiglipModel"
+  },
+  "processor_load": {
+    "processor_class": "SiglipProcessor",
+    "tokenizer_class": "SiglipTokenizer",
+    "explicit_kwargs": {
+      "local_files_only": true,
+      "trust_remote_code": false
+    }
+  },
+  "text": {
+    "value": "A blue square beside an orange circle.",
+    "api": "SiglipProcessor.__call__(text=..., **kwargs)",
+    "explicit_kwargs": {
+      "padding": "max_length",
+      "truncation": true,
+      "max_length": 64,
+      "return_tensors": "pt",
+      "add_special_tokens": true,
+      "stride": 0,
+      "is_split_into_words": false,
+      "pad_to_multiple_of": null,
+      "padding_side": "right",
+      "return_token_type_ids": false,
+      "return_attention_mask": false,
+      "return_overflowing_tokens": false,
+      "return_special_tokens_mask": false,
+      "return_offsets_mapping": false,
+      "return_length": false,
+      "verbose": true
+    },
+    "library_defaults": {
+      "text_pair": null,
+      "tokenizer_kwargs": "not passed; unsupported by this processor text call contract",
+      "text_max_position_embeddings": 64,
+      "text_projection_size": 768,
+      "vision_image_size": 224,
+      "vision_hidden_size": 768
+    },
+    "config_derived": {
+      "vocab_size": 32000,
+      "model_max_length": 64,
+      "model_type": "siglip",
+      "text_hidden_size": 768,
+      "vision_patch_size": 16,
+      "token_ids": "resolved from exact local tokenizer assets and recorded at runtime"
+    }
+  },
+  "image": {
+    "api": "SiglipProcessor.__call__(images=..., **kwargs)",
+    "input": {
+      "mode": "RGB",
+      "canvas_size_wh": [
+        320,
+        240
+      ],
+      "recipe": {
+        "background_rgb": [
+          236,
+          238,
+          240
+        ],
+        "operations": [
+          {
+            "shape": "rectangle",
+            "bounds_xyxy": [
+              36,
+              28,
+              171,
+              185
+            ],
+            "fill_rgb": [
+              40,
+              120,
+              220
+            ]
+          },
+          {
+            "shape": "ellipse",
+            "bounds_xyxy": [
+              184,
+              54,
+              278,
+              148
+            ],
+            "fill_rgb": [
+              230,
+              142,
+              30
+            ]
+          },
+          {
+            "shape": "line",
+            "points_xy": [
+              20,
+              210,
+              300,
+              210
+            ],
+            "fill_rgb": [
+              30,
+              70,
+              45
+            ],
+            "width": 7
+          }
+        ]
+      },
+      "recipe_implementation": "harness.py::_synthetic_image"
+    },
+    "explicit_kwargs": {
+      "return_tensors": "pt",
+      "do_convert_rgb": true,
+      "do_resize": true,
+      "size": {
+        "height": 224,
+        "width": 224
+      },
+      "resample": 3,
+      "default_to_square": true,
+      "crop_size": null,
+      "do_center_crop": false,
+      "do_rescale": true,
+      "rescale_factor": 0.00392156862745098,
+      "do_normalize": true,
+      "image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "image_std": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "do_pad": false,
+      "pad_size": null,
+      "data_format": "channels_first",
+      "input_data_format": "channels_last",
+      "disable_grouping": true
+    },
+    "config_derived": {
+      "configured_class": "SiglipImageProcessor",
+      "configured_size": {
+        "height": 224,
+        "width": 224
+      },
+      "configured_resample": 3,
+      "configured_rescale_factor": 0.00392156862745098,
+      "configured_image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "configured_image_std": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "tokenizer_config": {
+        "tokenizer_class": "SiglipTokenizer",
+        "processor_class": "SiglipProcessor",
+        "model_max_length": 64,
+        "do_lower_case": true,
+        "clean_up_tokenization_spaces": true,
+        "eos_token": "</s>",
+        "pad_token": "</s>",
+        "unk_token": "<unk>"
+      },
+      "tokenizer_bos_token_id": null,
+      "tokenizer_eos_token_id": 1,
+      "model_config_bos_token_id": 49406,
+      "model_config_eos_token_id": 49407,
+      "resize_behavior": "resize to exact configured 224x224 dimensions using resample=3",
+      "crop_behavior": "disabled explicitly; crop_size=null and do_center_crop=false",
+      "rescale_behavior": "multiply image values by 1/255",
+      "normalization_behavior": "per-channel (pixel - 0.5) / 0.5",
+      "runtime_class_expected_from_prior_observation": "SiglipImageProcessorPil"
+    }
+  },
+  "embedding": {
+    "text_method": "SiglipModel.get_text_features(input_ids=...)",
+    "image_method": "SiglipModel.get_image_features(pixel_values=...)",
+    "expected_shape": [
+      1,
+      768
+    ],
+    "raw_dtype": "float32",
+    "final_dtype": "float32",
+    "normalization": {
+      "implementation": "persistent_local_index.embedding.l2_normalize",
+      "algorithm": "row-wise L2 normalization; compute norm after float64 cast; divide original array by norm; contiguous float32 output",
+      "zero_vector": "fail closed",
+      "non_finite": "fail closed"
+    }
+  },
+  "code_identity": {
+    "harness": {
+      "path": "docs/agent-runs/run-20261005-h3-b05-224-processor-binding-clean-certification-gen3/harness.py",
+      "git_blob_oid": "b0135aac607bc2e265260a5415efc0c6acf89167",
+      "sha256": "b4b6eb491a50af32d292946fe27b2593c941c25786aa1ad703f72d7c317b79c0",
+      "git_commit": null
+    },
+    "normalization": {
+      "implementation": "persistent_local_index.embedding.l2_normalize",
+      "path": "experiments/persistent_local_index/embedding.py",
+      "git_commit": "fe1960b7646e6ed4dfd155eb540fecb244d87169",
+      "git_blob_oid": "d7981ba7038c45250ec46a405ee776610d164788",
+      "sha256": "eae41af856a4083b64270b8bdadee686e2f69963671d6760233a7ab5d41fc7a7",
+      "imported": true
+    }
+  },
+  "runtime": {
+    "executable": "/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python",
+    "python_version_tuple": [3, 14, 7],
+    "torchvision_status": "ABSENT",
+    "environment_identity": {
+      "python_version": [3, 14, 7],
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "torchvision_status": "ABSENT",
+      "package_versions": {
+        "torch": "2.14.0",
+        "transformers": "5.17.0",
+        "numpy": "2.5.3",
+        "Pillow": "12.3.0",
+        "sentencepiece": "0.2.2",
+        "tokenizers": "0.23.2"
+      }
+    },
+    "expected_versions": {
+      "python": "3.14.7",
+      "torch": "2.14.0",
+      "transformers": "5.17.0",
+      "numpy": "2.5.3",
+      "Pillow": "12.3.0",
+      "sentencepiece": "0.2.2",
+      "tokenizers": "0.23.2"
+    }
+  },
+  "execution": {
+    "device": "cpu",
+    "repeat_evaluations_total": 2,
+    "max_abs_repeat_difference_tolerance": 1e-06,
+    "normalization_l2_error_tolerance": 1e-05,
+    "deterministic_algorithms": true,
+    "torch_num_threads": 1,
+    "offline_environment": {
+      "DO_NOT_TRACK": "1",
+      "HF_DATASETS_OFFLINE": "1",
+      "HF_HUB_DISABLE_TELEMETRY": "1",
+      "HF_HUB_OFFLINE": "1",
+      "TRANSFORMERS_OFFLINE": "1"
+    },
+    "downloads_allowed": false,
+    "protected_media_allowed": false,
+    "provider_allowed": false,
+    "network_fallback_allowed": false,
+    "warning_capture": {
+      "mechanism": "attach non-suppressing WARNING-level logging handler to transformers logger immediately after import and before model load; retain complete LogRecord logger/message; existing handlers continue normal emission",
+      "expected_records": [
+        {
+          "logger": "transformers.configuration_utils",
+          "message_pattern": "Model config: bos_token_id ... got 49406."
+        },
+        {
+          "logger": "transformers.configuration_utils",
+          "message_pattern": "Model config: eos_token_id ... got 49407."
+        }
+      ],
+      "warned_ids_are_parsed_from_complete_got_integer_field": true,
+      "warning_source_file": "transformers/configuration_utils.py",
+      "warning_source_sha256": "02826ac9e987487b645135d8f1d747f60a7e567d1b8f72327de8514d02b6f15d"
+    },
+    "process_count_evidence": {
+      "writer": "one-shot outer supervisor after harness exits",
+      "invocation_count_source": "actual single shell launch and wait result",
+      "harness_does_not_write_process_count": true,
+      "post_run_evidence_parser": "model-free standard-library-only command"
+    }
+  },
+  "output_schema": {
+    "execution-record.json": [
+      "status",
+      "runtime",
+      "inputs",
+      "processor",
+      "warnings",
+      "network_attempts",
+      "downloads",
+      "protected_media",
+      "model_load_events",
+      "repeat_evaluations"
+    ],
+    "embedding-contract.json": [
+      "raw_embeddings",
+      "final_embeddings",
+      "shapes",
+      "dtypes",
+      "finite",
+      "nonzero",
+      "normalization",
+      "repeatability"
+    ],
+    "process-count.json": [
+      "MODEL_PROCESS_INVOCATIONS",
+      "supervisor_observed_launches",
+      "pid",
+      "start_timestamp_utc",
+      "end_timestamp_utc",
+      "command",
+      "harness_sha256",
+      "model_load_events",
+      "repeat_evaluations",
+      "process_exit"
+    ],
+    "warning-disposition.json": [
+      "warning_stream",
+      "warned_ids",
+      "input_token_ids",
+      "configured_bos_eos",
+      "contract_effect_disposition"
+    ]
+  }
+}
