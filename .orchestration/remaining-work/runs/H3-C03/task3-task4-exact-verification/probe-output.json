@@ -1,0 +1,34 @@
+{
+  "authority_events": 1,
+  "cross_process_race": {
+    "authority_events": 1,
+    "fresh_store_status": "REVOKED",
+    "hang": false,
+    "identity_conflict_refusals": 1,
+    "outcomes": [
+      [
+        "refusal",
+        "IDENTITY_PAYLOAD_CONFLICT"
+      ],
+      [
+        "success",
+        "c03:policy-revocation:00000000-0000-4000-8000-000000017ed4"
+      ]
+    ],
+    "revocation_records": 1,
+    "successes": 1
+  },
+  "fabricated_lease_refused_before_store": true,
+  "fresh_store_status": "REVOKED",
+  "immutable_snapshot_policy_allow": true,
+  "member_enumeration_calls": 0,
+  "public_put_revocation_policy_refusal": "DECISION_REVOKED",
+  "revocation_records": 1,
+  "stability_lease_supported": false,
+  "typed_identity": {
+    "attempt": "attempt_id",
+    "decision": "decision_id",
+    "receipt": "receipt_id",
+    "revocation": "revocation_id"
+  }
+}
