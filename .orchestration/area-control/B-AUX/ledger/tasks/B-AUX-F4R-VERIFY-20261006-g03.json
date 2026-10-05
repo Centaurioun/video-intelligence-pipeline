@@ -1,0 +1,38 @@
+{
+  "schema_version": "b-aux-peer-task-v1",
+  "task_packet_id": "B-AUX-F4R-VERIFY-20261006-g03",
+  "task_id": "B-AUX-F4R-VERIFY",
+  "status": "READY_FOR_DISPATCH",
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "explicit_at_thread_creation": true,
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+    "tree": "20dbdccd98ea3828044c570f9691e83ef57af05f",
+    "exact_f3_base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "candidate_branch": "implementation/baux-manifest-v2-t4r-repair-20261006-g01",
+    "remote_branch_tip_with_receipt": "679646864c2ce4f2268464ec916350ac736d875c",
+    "repair_parent": "eca56a54a542b6383d2eeebf934cdacbb59f8261"
+  },
+  "worktree": {
+    "path": "/private/tmp/baux-f4r-verify-20261006-g03",
+    "branch": "evidence/baux-f4r-verify-20261006-g03"
+  },
+  "write_domain": [".orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g03-20261006.json"],
+  "receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g03-20261006.json",
+  "required_result": "VERIFICATION=VERIFIED_PASS",
+  "forbidden": ["product_code_writes", "candidate_mutation", "canonical_authority_mutation", "force_push"],
+  "required_checks": ["exact_sha_tree_and_parentage", "cumulative_changed_paths", "all_nine_required_tests_plus_NUL_regression", "full_persistent_index_suite", "publication_contract", "CLI_outputs", "provenance_and_secrets", "static_and_syntax_checks"],
+  "authority_refs": [
+    "planning/baux-manifest-v2-t4-publication-protocol-reconciliation-20261006@8e800d4f6c7b93c5652134b74799ec0bd87685ca",
+    "runtime policy at 7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "B-AUX-MANIFEST-V2-T4R-REPAIR-20261006-g01 packet on refs/heads/controller/area/B-AUX"
+  ],
+  "lifecycle": "PEER_WORKER_LIFECYCLE_V2",
+  "allowed_actions": ["read_exact_candidate", "run_tests_and_static_checks", "write_unique_receipt"]
+}

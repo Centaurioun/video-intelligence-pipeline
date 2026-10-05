@@ -3,12 +3,12 @@
   "candidate_id": "F4R",
   "area": "B-AUX",
   "task_id": "B-AUX-MANIFEST-V2-T4R",
-  "status": "REPAIR_IN_PROGRESS",
+  "status": "FROZEN_PENDING_POST_REPAIR_GATES",
   "candidate": {
-    "branch": "implementation/baux-manifest-v2-t4r-20261006-g01",
-    "candidate_sha": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
-    "candidate_tree": "aef58764852445614f49fbc033e948f4d881e158",
-    "receipt_commit": "d7751d67a572a5ae914fc3d11099c97193f52651",
+    "branch": "implementation/baux-manifest-v2-t4r-repair-20261006-g01",
+    "candidate_sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+    "candidate_tree": "20dbdccd98ea3828044c570f9691e83ef57af05f",
+    "receipt_commit": "679646864c2ce4f2268464ec916350ac736d875c",
     "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
     "base_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
     "product_paths": [
@@ -18,16 +18,16 @@
       "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
     ]
   },
-  "writer_receipt": ".orchestration/worker-receipts/B-AUX/B-AUX-MANIFEST-V2-T4R/g01-20261006.json",
+  "writer_receipt": ".orchestration/worker-receipts/B-AUX/B-AUX-MANIFEST-V2-T4R-REPAIR-20261006-g01/g01-20261006.json",
   "writer_mode": "PEER_THREAD",
   "writer_terminal_status": "DONE",
   "required_gates": {
     "independent_peer_review": {
-      "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-F4R-REVIEW-20261006-g02.json",
+      "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-F4R-REVIEW-20261006-g03.json",
       "required_result": "REVIEW=APPROVE"
     },
     "exact_candidate_verification": {
-      "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-F4R-VERIFY-20261006-g02.json",
+      "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-F4R-VERIFY-20261006-g03.json",
       "required_result": "VERIFICATION=VERIFIED_PASS"
     }
   },
@@ -46,6 +46,14 @@
     "acceptance_disposition": "DIAGNOSTIC_ONLY_REPAIR_SUPERSEDES_CANDIDATE"
   },
   "repair_task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-MANIFEST-V2-T4R-REPAIR-20261006-g01.json",
+  "repair_disposition": {
+    "finding": "NUL generation input refused before staging.",
+    "worker_product_candidate": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+    "worker_tree": "20dbdccd98ea3828044c570f9691e83ef57af05f",
+    "remote_branch_tip": "679646864c2ce4f2268464ec916350ac736d875c",
+    "remote_push_verified_by_controller": true,
+    "writer_receipt_push_field": "CANDIDATE_BRANCH_PUSH_PENDING_IN_RECEIPT; remote branch tip independently observed to contain product commit and receipt"
+  },
   "downstream": {
     "T5": "LOCKED_PENDING_F4R",
     "F4R_verified": false
