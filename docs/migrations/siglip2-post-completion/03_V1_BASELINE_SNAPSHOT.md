@@ -1,9 +1,10 @@
 # V1 Baseline Snapshot
 
-**Information state:** `VERIFIED_CURRENT` + `SNAPSHOT` + `REVERIFY_AT_V1_COMPLETION`  
+**Information state:** `VERIFIED_CURRENT` + `SNAPSHOT` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`  
+**Authority parent:** `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`  
 **Snapshot canonical main:** `e9eeaf939c7ab233b34d5c03298fd1399fa15c47`  
 **Captured:** 2026-10-05  
-**Purpose:** migration-relevant orientation only; this is not the final V1 completion record.
+**Purpose:** migration-relevant orientation only; this is not the final V1 completion record and does not authorize migration execution.
 
 ## Baseline Representation
 
