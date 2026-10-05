@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "area-message-v1",
+  "title": "VIP Area Controller Immutable Message",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "message_id",
+    "from_area",
+    "to_area",
+    "type",
+    "created_from_controller_ref",
+    "created_from_controller_sha",
+    "created_at",
+    "evidence_refs",
+    "forbidden_scope"
+  ],
+  "properties": {
+    "schema_version": {"const": "area-message-v1"},
+    "message_id": {"type": "string", "pattern": "^(REQ|RESP)-[0-9]{8}-[A-Z0-9-]+-[A-Z0-9-]+-[0-9]{4}$"},
+    "from_area": {"$ref": "#/$defs/area"},
+    "to_area": {"$ref": "#/$defs/area"},
+    "type": {"enum": ["PROBLEM_HANDOFF", "CONTRACT_QUERY", "SHARED_SEAM", "MILESTONE_NOTICE", "RESPONSE"]},
+    "created_from_controller_ref": {"type": "string", "minLength": 1},
+    "created_from_controller_sha": {"$ref": "#/$defs/git_sha"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "blocking": {"type": "boolean"},
+    "subject": {"type": "string", "minLength": 1},
+    "evidence_refs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "requested_outcome": {"type": "string", "minLength": 1},
+    "forbidden_scope": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "in_reply_to": {"type": "string", "pattern": "^REQ-[0-9]{8}-[A-Z0-9-]+-[A-Z0-9-]+-[0-9]{4}$"},
+    "disposition": {"enum": ["ACCEPTED", "REJECTED", "NEEDS_MORE_EVIDENCE", "DEFERRED_TO_SEAM", "NOT_OWNED"]},
+    "next_action": {"type": "string", "minLength": 1}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"type": {"const": "RESPONSE"}}, "required": ["type"]},
+      "then": {"required": ["in_reply_to", "disposition", "next_action"]}
+    },
+    {
+      "if": {"not": {"properties": {"type": {"const": "RESPONSE"}}, "required": ["type"]}},
+      "then": {"required": ["blocking", "subject", "requested_outcome"]}
+    }
+  ],
+  "$defs": {
+    "area": {"enum": ["B-AUX", "C", "D", "E", "F", "G", "SEAM"]},
+    "git_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+  },
+  "description": "Immutable append-only area-controller message. Requests are never mutated to represent lifecycle status; closure is derived from separate RESPONSE events."
+}
