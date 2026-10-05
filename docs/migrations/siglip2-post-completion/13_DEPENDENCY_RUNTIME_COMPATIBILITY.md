@@ -1,0 +1,207 @@
+# Dependency and Runtime Compatibility Preparation
+
+**Information state:** `VERIFIED_CURRENT` + `OFFICIAL_EXTERNAL` + `SNAPSHOT` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`  
+**Repository snapshot:** `main@34106df55fc07a18fd8594f379cd143710ad0127`  
+**External-source check date:** 2026-10-05
+
+## Purpose
+
+Record what is known, what is not locked, and what must be frozen before future SigLIP2 execution.
+
+This document deliberately does not choose future package versions now. Doing so before V1 completion would create stale dependency work.
+
+## Current Repository State
+
+### Root packaging
+
+At this snapshot, no root `pyproject.toml` was found.
+
+### `requirements/gate0.lock`
+
+Current content contains only:
+
+`pytest==8.3.3`
+
+Therefore the current repository does **not** provide a complete exact lock for the semantic-model runtime stack such as:
+
+- Transformers;
+- PyTorch;
+- NumPy;
+- Pillow;
+- tokenizer/runtime dependencies.
+
+This is a migration-readiness gap to close later, not evidence that the current local pilot lacked those packages.
+
+### Historical Gate-0 Python control
+
+Historical Gate-0 configuration records Python `3.11.9`.
+
+That historical control must not automatically become the future SigLIP2 runtime choice. The completed V1 runtime actually used at activation should be measured/frozen separately.
+
+### Current adapter API statement
+
+`src/gate0/adapters/siglip_local.py` currently describes itself as targeting a “frozen Transformers 5.17 API.”
+
+That code-level statement is a V1 snapshot, not an exact dependency lock in the repository.
+
+## Official SigLIP2 Compatibility Evidence
+
+### Hugging Face model repository
+
+Current official SigLIP2 model pages expose standard Transformers loading examples based on `AutoModel` and processor assets in the repository.
+
+For `google/siglip2-base-patch16-224`, the current upstream repository includes:
+
+- `config.json`;
+- `model.safetensors`;
+- `preprocessor_config.json`;
+- `special_tokens_map.json`;
+- `tokenizer.json`;
+- `tokenizer.model`;
+- `tokenizer_config.json`.
+
+This directly demonstrates that the current V1 fixed processor-asset list containing `spiece.model` must not be copied blindly to V2.
+
+Official source:
+
+`https://huggingface.co/google/siglip2-base-patch16-224/tree/main`
+
+### Checkpoint config version metadata
+
+The current V2 Base upstream `config.json` records:
+
+`"transformers_version": "4.49.0.dev0"`
+
+Treat this as serialization/config provenance, **not** as a statement that VIP must run exactly Transformers 4.49.0.dev0 or that it is the minimum supported version.
+
+Official source:
+
+`https://huggingface.co/google/siglip2-base-patch16-224/blob/main/config.json`
+
+### PyTorch MPS
+
+Current PyTorch documentation continues to expose the `mps` device and recommends explicitly checking whether MPS is built and available before use.
+
+This aligns with the existing VIP fail-closed device discipline.
+
+Official source:
+
+`https://docs.pytorch.org/docs/stable/notes/mps.html`
+
+## Why We Should Not Pin Future Versions Now
+
+The V1 project is still evolving.
+
+Pinning a future migration environment today would create at least three avoidable risks:
+
+1. the completed V1 runtime may differ;
+2. Transformers/PyTorch support matrices may change before activation;
+3. future exact SigLIP2 checkpoints may require or work best with a different validated combination.
+
+The preparation objective is to define the **freeze procedure**, not prematurely choose the result.
+
+## Required Runtime Freeze at Migration Activation
+
+Before first V2 Base model execution, create an exact environment receipt containing at minimum:
+
+- OS/macOS version/build;
+- architecture;
+- Python version and executable digest/path;
+- Transformers exact version;
+- PyTorch exact version;
+- NumPy exact version;
+- Pillow exact version;
+- tokenizer-related package versions actually imported;
+- any SentencePiece dependency if actually required by the selected processor path;
+- FFmpeg/ffprobe identity where index generation uses them;
+- MPS build/availability result;
+- model ID;
+- immutable model revision;
+- model weights digest;
+- processor/tokenizer asset inventory and digest;
+- offline environment controls;
+- code SHA.
+
+Prefer a reproducible exact lock/receipt over prose-only version notes.
+
+## Compatibility Probe Sequence
+
+### Probe A — import/load compatibility
+
+Using only the separately authorized frozen local model bundle:
+
+- import the exact selected libraries;
+- instantiate the intended AutoModel/AutoProcessor-compatible path locally;
+- require `local_files_only=True`;
+- disable remote-code trust;
+- prove no network fallback is needed;
+- verify processor/tokenizer assets resolve locally.
+
+### Probe B — output contract
+
+On bounded fixture inputs:
+
+- text feature output exists;
+- image feature output exists;
+- output widths match profile expectation;
+- outputs are finite;
+- VIP normalization produces valid unit vectors;
+- repeated deterministic fixture execution is characterized.
+
+### Probe C — device behavior
+
+For CPU and/or MPS targets actually selected:
+
+- requested device is explicit;
+- MPS unavailable → fail, not silent CPU fallback;
+- model and tensor device movement is verified;
+- any unsupported operation/fallback behavior is recorded rather than hidden.
+
+### Probe D — persistence compatibility
+
+With synthetic vectors first:
+
+- profile-derived row width works;
+- write/recovery/search use the same geometry;
+- dtype remains exact;
+- semantic-space mismatch fails closed.
+
+## Version-Change Rule
+
+Changing any of the following after a benchmark candidate is frozen should produce a new runtime identity/receipt and may require revalidation:
+
+- Python minor version;
+- Transformers version;
+- PyTorch version;
+- tokenizer implementation materially affecting preprocessing;
+- model revision;
+- model weights bytes;
+- processor asset bytes;
+- preprocessing contract;
+- device class if performance results are compared.
+
+Do not silently compare benchmark runs produced under different runtime identities.
+
+## Future Dependency Artifact
+
+The post-completion migration should create a concrete exact dependency artifact appropriate to the final project structure.
+
+This preparation document does not mandate whether that artifact is:
+
+- a requirements lock;
+- a uv/Poetry lock;
+- another reproducible environment manifest.
+
+The requirement is reproducibility and attributable exact versions, not a specific package manager.
+
+## Current Unknowns
+
+As of this preparation snapshot:
+
+- exact future Python version: `NOT_OBSERVED`;
+- exact future Transformers version: `NOT_OBSERVED`;
+- exact future PyTorch version: `NOT_OBSERVED`;
+- exact future SigLIP2 Base runtime compatibility on the target Mac/MPS environment: `NOT_OBSERVED`;
+- exact future So400m runtime compatibility/memory envelope: `NOT_OBSERVED`.
+
+These are intentionally deferred to post-completion verification.

@@ -62,27 +62,27 @@ artifacts:
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/10_TARGET_MODEL_PROFILE_DESIGN.md
     role: bounded future model-profile design
-    state: PLANNED
+    state: CREATED_BATCH_3
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/11_V1_TO_V2_BASE_RUNBOOK.md
     role: future V1 Base to V2 Base runbook
-    state: PLANNED
+    state: CREATED_BATCH_3
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/12_V2_BASE_TO_SO400M_RUNBOOK.md
     role: future V2 Base to V2 So400m runbook
-    state: PLANNED
+    state: CREATED_BATCH_3
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/13_DEPENDENCY_RUNTIME_COMPATIBILITY.md
     role: dependency and runtime compatibility record
-    state: PLANNED
+    state: CREATED_BATCH_3
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/14_TEST_AND_ACCEPTANCE_MATRIX.md
     role: future TDD regression and acceptance map
-    state: PLANNED
+    state: CREATED_BATCH_3
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/15_SEMANTIC_SPACE_INDEX_STRATEGY.md
