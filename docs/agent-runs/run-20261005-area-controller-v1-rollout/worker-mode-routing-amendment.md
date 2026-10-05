@@ -27,6 +27,10 @@ No silent fallback from required peer worker to native subagent is permitted.
 
 Already-completed or currently-running read-only helper subagents remain valid and are not restarted solely for routing purity.
 
+A startup-review gate already completed or started before this amendment is grandfathered for the current controller generation and must be recorded as `SUBAGENT / GRANDFATHERED_PRE_AMENDMENT_STARTUP_REVIEW`.
+
+If a substantial native-subagent task has already started before steer delivery, checkpoint it durably and continue the remaining work in a peer/top-level worker rather than discarding completed work.
+
 ## Live-controller migration
 
 B-AUX, C, and E already claimed their operational coordination refs before this amendment.
