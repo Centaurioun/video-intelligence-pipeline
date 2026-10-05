@@ -37,3 +37,20 @@ Validation:
 - current-E01 numerator-1/exact-timebase/reject-not-normalize rules: PASS;
 - reconciled E02-R product/test write domain contains exactly seven paths including v2 schema: PASS;
 - v1 schema and all E03 write surfaces remain unauthorized: PASS.
+
+## Task 3
+
+Status: complete.
+
+Validation:
+- MAT1 and H3-E02-R are strictly serial writers: PASS;
+- MAT1 exact seven-path write domain: PASS;
+- H3-E02-R exact seven-path write domain including v2 schema: PASS;
+- historical v1 schema is forbidden from E02-R writes: PASS;
+- MAT1 pre-dispatch guards cover authority-ref, E01-dependency, and root-blob staleness: PASS;
+- both substantial workers require peer/top-level Luna Medium: PASS;
+- H3-E02-R template is non-launchable until exact reviewed/verified MAT1 SHA/tree is bound: PASS;
+- old E02 base and dirty pre-v2 worktree cannot satisfy either new task base: PASS;
+- successor fingerprint cannot be predicted: PASS;
+- E03 remains locked for separate consumer reconciliation: PASS;
+- B-Minimal+ E02-vNext remains separate: PASS.
