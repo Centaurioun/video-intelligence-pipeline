@@ -35,6 +35,9 @@
     "license_use_evidence_ref_field": "candidate_specific_license_use_evidence",
     "license_use_evidence_status_vocabulary": ["OBSERVED", "NOT_OBSERVED", "UNRESOLVED", "NOT_APPLICABLE"],
     "license_use_owner_disposition_field": "local_scope_owner_disposition",
+    "owner_disposition_required_fields": ["status", "owner_decision_ref", "candidate_identity_sha256", "purpose"],
+    "owner_disposition_status_vocabulary": ["APPROVED_FOR_EXACT_LOCAL_PURPOSE", "DECLINED", "PENDING", "REVOKED", "UNRESOLVED"],
+    "owner_disposition_pass_requirement": "status == APPROVED_FOR_EXACT_LOCAL_PURPOSE and candidate_identity_sha256 matches all four gate results and purpose == LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
     "required_notice_fulfillment_vocabulary": ["FULFILLED", "UNFULFILLED", "NOT_APPLICABLE"],
     "aggregate_rule": {
       "admitted_only_if": [
@@ -44,7 +47,8 @@
         "license_use_gate.status == PASS",
         "all four gate results bind the same frozen candidate_identity_sha256",
         "candidate identity, immutable revision, and exact artifact/semantic digest set are frozen and match across all gate evidence",
-        "local_scope_owner_disposition is present, valid, and explicitly scoped to LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"
+        "local_scope_owner_disposition.status == APPROVED_FOR_EXACT_LOCAL_PURPOSE",
+        "local_scope_owner_disposition binds the same candidate_identity_sha256 and exact purpose LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"
       ],
       "otherwise": "NOT_ADMITTED",
       "independence": "No gate may set, infer, upgrade, or substitute for another gate; any missing or malformed gate result is not PASS."
