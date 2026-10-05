@@ -1,0 +1,82 @@
+{
+  "schema_version": "area-controller-owner-action-receipt.v1",
+  "receipt_id": "E02-peer-dispatch-owner-action-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "controller_generation": "E-main-20261005T232713+0300",
+  "goal_id": "E02_RECONCILED_LAUNCH_AND_AREA_CONTINUATION",
+  "status": "OWNER_ACTION_REQUIRED",
+  "blocker_code": "PEER_THREAD_DISPATCH_BLOCKED",
+  "failed_gate": "E02-MAT1-AUTHORITY-REVIEW-20261006",
+  "dispatch_primitive": "mcp__codex_app__create_thread",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "tool_model_identifier": "gpt-6-luna",
+    "tool_thinking": "medium"
+  },
+  "project_context": {
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "project_label": "Video Intelligence Pipeline",
+    "project_kind": "local",
+    "is_git_repository": true
+  },
+  "task_context": {
+    "packet": ".orchestration/area-control/E/tasks/E02-MAT1-authority-review-20261006.json",
+    "packet_commit": "8ec7105c30e4f00dce4cc532522e77d2b96beb8f",
+    "review_branch": "review/e02-mat1-authority-20261006-g01",
+    "review_branch_remote_sha": "1afa7d4ba275d3833ab8d26ff92ab0ccf987c1e4",
+    "review_subject_sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "review_subject_tree": "90eaa3f2761402c3c406bda58574bac9fc959945"
+  },
+  "systematic_debugging": {
+    "reproduction": "Five create_thread attempts all returned exactly `create_thread received invalid arguments.` and no thread/clientThreadId/operationId.",
+    "variants_tested": [
+      "project + worktree + exact existing branch + onMissing=error + title",
+      "project + worktree + exact existing branch, omitting title/onMissing",
+      "project + worktree with no startingState",
+      "project + worktree + exact branch with a shortened prompt",
+      "project + worktree + exact base SHA as starting ref"
+    ],
+    "validated_inputs": [
+      "list_projects returned the project id, local project, and Git-repository status",
+      "review branch was pushed and confirmed by git ls-remote at the exact requested base",
+      "the exposed create_thread schema lists gpt-6-luna and medium as supported",
+      "no native subagent was used as a fallback",
+      "no list_threads polling or chat waiting occurred"
+    ],
+    "failure_boundary": "The exposed Codex App create_thread call rejects all valid-shaped project/worktree requests with a generic argument error before returning a task handle. Available diagnostics do not identify which server-side argument validation fails; no compliant alternative peer-creation primitive is exposed in this runtime."
+  },
+  "pre_push_checks": {
+    "git_diff_check": "PASS",
+    "state_and_receipt_json_parse": "PASS",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL_WITH_TWO_BASELINE_ENVIRONMENT_CHECKS",
+      "failures": [
+        "local branch is not main (current ref is the required controller/area/E operational ref)",
+        "reference-pack source/map integrity is INPUT_NOT_AVAILABLE in this isolated area worktree"
+      ],
+      "secret_scan": "PASS; high-confidence scan of staged files returned no matches",
+      "credential_environment_scan": "PASS; no tracked credential environment file"
+    }
+  },
+  "area_frontier_reconciliation": {
+    "integration_ref": "refs/heads/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a",
+    "h3_e01": "VERIFIED@fe8bb575866522939d93a535ff1dab132bd25c4f/tree=63688e31fb063509ad23c64551dee519e2997b14",
+    "h3_e02": "READY but no MAT1 writer may launch until independent launch-authority review APPROVE",
+    "h3_e03": "DIRTY_BY_CONTRACT_DELTA; hard dependency on E02 and separate consumer reconciliation",
+    "h3_e04": "PLANNED; hard dependency H3-E03",
+    "h3_e05": "PLANNED; hard dependency H3-E04",
+    "other_independent_e_work": "NONE_IDENTIFIED"
+  },
+  "preservation": {
+    "old_area_blocked_receipt_preserved": true,
+    "old_pre_v2_e02_worktree_touched": false,
+    "old_pre_v2_e02_branch_reassigned": false,
+    "canonical_main_mutated": false,
+    "shared_atlas_or_controller_mutated": false,
+    "product_paths_changed": false
+  },
+  "minimum_owner_action": "Restore or diagnose the Codex App create_thread argument-validation/dispatch failure for a local Git project worktree so this task can be created as an independent top-level Luna Medium peer. No worker prompt relay, routine receipt relay, technical ruling, or Superpowers approval is requested. After the peer primitive is available, resume this same E controller and continue from the committed packet and branch without restarting or touching the historical pre-v2 worktree."
+}
