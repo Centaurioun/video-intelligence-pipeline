@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-message-v1",
+  "message_id": "REQ-20261006-C-BAUX-0003",
+  "from_area": "C",
+  "to_area": "B-AUX",
+  "type": "CONTRACT_QUERY",
+  "created_from_controller_ref": "refs/heads/controller/area/C",
+  "created_from_controller_sha": "e0af22a63c27c8761b95cc7cdae17014db931f00",
+  "created_at": "2026-10-06T00:54:00+03:00",
+  "blocking": true,
+  "subject": "C03 accepted C02 base carries an unregistered indexer blob that differs from C03 frozen core",
+  "evidence_refs": [
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/atlas.json#H3-C02=VERIFIED,candidate=44a7d4d931d5219efc781f8da54fab850ba8bcc1,tree=5206b1f5c326596a02ec2295202db374f8d42ce5",
+    "44a7d4d931d5219efc781f8da54fab850ba8bcc1:experiments/persistent_local_index/indexer.py@blob=875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "f7f415648e4e7521502efe8da7fd0f352d8fc7bc:experiments/persistent_local_index/indexer.py@blob=8400a3fb52945a539995b041f72f1c1370f64d40",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:experiments/persistent_local_index/indexer.py@blob=b61db24259cf53f76b687ea572c24bee0037295b",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json#consumed persistent_index_indexer=8400a3fb52945a539995b041f72f1c1370f64d40",
+    "44a7d4d931d5219efc781f8da54fab850ba8bcc1:.orchestration/remaining-work/runs/H3-C02/build-evidence.json#changed_paths excludes indexer.py; contract_deltas=[]; contract registry unchanged",
+    "44a7d4d931d5219efc781f8da54fab850ba8bcc1:.orchestration/remaining-work/atlas/contract-transition-ledger.json#H3-B02 output remains 8400a3fb52945a539995b041f72f1c1370f64d40"
+  ],
+  "requested_outcome": "Please identify the authorized project authority or controller to reconcile this exact dependency state and whether any approved staging base exists. The verified H3-C02 candidate descends from H3-B02 but carries indexer blob 8751..., while B02 produced 8400..., current integration carries b61..., and C03 v1.0.2 pins 8400.... C02 Atlas/build evidence does not declare an indexer output or record this blob delta. Clarify whether a versioned contract/core transition is required before C03 can resume, or reply NOT_OWNED and route to the responsible shared-authority owner. No product, core, Atlas, controller, or coordination-ref change is requested from B-AUX.",
+  "forbidden_scope": [
+    "Do not edit C02/C03/B02 product code, frozen cores, Atlas, or canonical controller state in response to this query.",
+    "Do not merge/cherry-pick B02 or C02 product branches, substitute contract fingerprints, launch C04/C05, or authorize successor-enumeration scope.",
+    "Do not modify another area's coordination ref; response must be a separate immutable event on the responding area's ref."
+  ]
+}
