@@ -1,0 +1,56 @@
+{
+  "TASK": "H3-A05-REFUSAL-SAFE-PUBLICATION-FOURTH-REPAIR",
+  "STATUS": "BUILD_GREEN; NOT VERIFIED",
+  "OWNER_DECISION": "COMPLETE_PACK_MAY_REMAIN_AS_PUBLICATION_INDETERMINATE; fourth bounded repair generation explicitly authorized",
+  "ARCHITECTURE_REVIEW": {
+    "disposition": "CLEAR",
+    "critical_or_high_contradiction": false,
+    "reviewed_authority_head": "3c3c31147f5505fbb4214fb7e52203f765ec9b58",
+    "note": "A stale owner-decision request remains in spec wording; it is nonblocking under the explicit owner decision and was not changed."
+  },
+  "ANALYSIS_LANES": {
+    "lane_a_real_odb": "Gen3 returned before production reread of published objects; staged-object and alternate-ODB checks were insufficient.",
+    "lane_b_publication_order": "Gen3 linked idx before pack, but exact order/durability was not fully tested; final-path rollback could remove a shared index and no directory fsync was present.",
+    "lane_c_reader_semantics": "No typed publication-indeterminate state or stable cooperating-publisher lock; ordinary readers require absent-or-complete visibility around the final pack link."
+  },
+  "GEN3_CANDIDATE": {
+    "commit": "bcbbb3b7e6c57e8e516c986bbdd2ede01d81835d",
+    "tree": "3501f62250f0b56d9d4a7eb153cadece501ab6a4",
+    "root_cause": "A SealResult could be constructed without rereading the final candidate through the production repository object database. Pack/index publication failures were not separated into refusal versus indeterminate outcomes, and final-name cleanup could act on shared state."
+  },
+  "ROOT_CAUSE": "Success was not gated by real-ODB post-publication verification; publication visibility and durability failures were collapsed instead of preserving an explicit indeterminate state.",
+  "PUBLICATION_BOUNDARY": "The final-name .pack hard link is the candidate-object visibility boundary. The .idx final link is created first and does not make candidate objects resolvable by ordinary Git readers.",
+  "REFUSAL_SEMANTICS": "REFUSED produces no SealResult, no candidate ref, and no newly resolvable candidate object. Before pack visibility, final pack publication failure preserves any final idx whose exclusive ownership is uncertain.",
+  "PUBLICATION_INDETERMINATE": "After pack visibility, post-publication verification or pack-directory sync failure produces typed PUBLICATION_INDETERMINATE; no SealResult or candidate ref is created, and no final pack/index deletion is attempted. The complete visible pack and diagnostics are preserved.",
+  "REAL_ODB_POSTCONDITION": "Before SUCCESS, production rereads the commit, exact sole S7 parent, tree, independent fixed eight-path S9 set, inherited entries, all eight handoff blob bytes, and prohibited self-reference condition through the real ODB with no temporary object directory or alternate.",
+  "IDX_PACK_ORDER": "Tested exact order: final .idx link, pack-directory fsync, final .pack link, pack-directory fsync. The stable advisory lock is held through the real-ODB reread.",
+  "PREPUBLICATION_FAILURE": "Index-directory-sync and pack-link failure tests return REFUSED and leave the real-ODB candidate object set unchanged; the pack-link case preserves the final index residue. The pre-pack state is not resolvable as candidate objects.",
+  "POSTPUBLICATION_FAILURE": "Injected real-ODB commit-read and post-pack directory-sync failures return PUBLICATION_INDETERMINATE, preserve the complete pack, create no ref, and make no final pack/index cleanup attempt.",
+  "READER_RACE": "Synthetic concurrent ordinary Git readers observed the baseline object set while only the index was visible and the full indexed/readable candidate set after the pack link. A competing thread publishing the matching pack while the losing link reports OSError is followed by exact real-ODB reread before success.",
+  "PRODUCT_CANDIDATE_SHA": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+  "PRODUCT_CANDIDATE_TREE": "4f9437b53f99e53d73a7678a863c812f5e59b23a",
+  "FOCUSED_TESTS": {
+    "tdd_red": "Task 1/2 missing fixed-path oracle and post-publication indeterminate behavior failed as expected before implementation; Task 3 missing sync/lock/residue behavior failed as expected before implementation.",
+    "final_exact_candidate_race_review_tests": "2 passed, 25 deselected",
+    "final_exact_candidate_regression": "346 passed in 226.44 seconds across test_evidence_seal.py, test_evidence_boundary.py, test_evidence_projection.py, and test_evidence_constants.py; includes interface-manifest tests."
+  },
+  "FULL_REGRESSION": "Specified regression set PASS (346 tests); python3 -m compileall -q src/gate0 tests/gate0 exit 0; git diff --check PASS. This is not repository-wide certification.",
+  "CODE_REVIEW": {
+    "disposition": "CLEAR",
+    "candidate_sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+    "critical_or_high_blocker": false,
+    "first_review_medium_gap": "Same-pack competing-publisher coverage was requested and added in tests/gate0/unit/test_evidence_seal.py; fresh final review confirmed the case and reran the two race tests successfully."
+  },
+  "CONTRACT_DELTAS": [
+    "Added explicit REFUSED, PUBLICATION_INDETERMINATE, and SUCCESS outcome values.",
+    "Added typed refusal and indeterminate publication errors; indeterminate diagnostic fields are immutable and expose no cleanup authority.",
+    "SealResult retains its existing result fields and reports SUCCESS only after real-ODB postconditions pass."
+  ],
+  "PROBLEMS": [
+    "No product Critical/High review blocker remains.",
+    "scripts/verify-workspace.sh exited nonzero: it requires branch main; failed reference-pack source/map integrity and prototype .env.local checks; and source authorization classified seven existing H3 source paths as unauthorized because this isolated worktree had current-write-root NONE. The high-confidence tracked-file secret scan passed with no matches. These verifier findings were preserved and not changed within this task.",
+    "The specification retains stale owner-decision-request wording as a documentation follow-up; the architecture reviewer found no contradiction requiring a stop."
+  ],
+  "PUSH_STATUS": "Product candidate 805dfc07c5813a44d2ae211622f59edc3bf3f704 was pushed successfully by non-force fast-forward to repair/h3-a05-refusal-safe-publication-gen4-20261005; this receipt is a subsequent evidence commit for the same branch.",
+  "NEXT_ACTION": "exact-candidate verification"
+}
