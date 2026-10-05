@@ -1,0 +1,30 @@
+{
+  "accepted_shard_receipts": {
+    "A": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-A/receipt-attempt-3.json",
+      "sha256": "054cc80a8b172ecafedb642aba131a111577bb8afc03590b5b48fc0556321a01",
+      "status": "PASS"
+    },
+    "B": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-B/receipt-attempt-3.json",
+      "sha256": "ba82e4977e632f30a3220c8a6b6393600fb112ed29ea3ad41219c1a46e1ceba8",
+      "status": "PASS"
+    },
+    "C": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/receipt-attempt-3.json",
+      "sha256": "a2d96482c59c8fd50b9a6c4cff815e0a58dac9eb64b3a036239a40cec01090c7",
+      "status": "PASS"
+    },
+    "D": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/receipt-attempt-3.json",
+      "sha256": "afcedb541cadee84462c1575aa1c74969605e610c336918e011b7eb691c9c072",
+      "status": "PASS"
+    }
+  },
+  "candidate_generation": "h3-a07-task12-g1-90af719c",
+  "d_invocation_count": 1,
+  "nonaccepted_historical_receipt_attempts": [
+    "receipt.json",
+    "receipt-attempt-2.json"
+  ]
+}

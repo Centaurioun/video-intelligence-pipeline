@@ -1,0 +1,62 @@
+{
+  "AGGREGATE_RECEIPT_REF": ".orchestration/remaining-work/runs/H3-A07/task12-verification/aggregate-receipt-attempt-3.json",
+  "AGGREGATE_RECEIPT_SHA256": "0dd0e3bceafa62e70089d77e8c5c681ebe9a84aea0d949cc5a657a343efac209",
+  "BASE_SHA": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+  "CANDIDATE_GENERATION": "h3-a07-task12-g1-90af719c",
+  "CANDIDATE_SHA": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "CANDIDATE_TREE_SHA": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-A07/task11/changed-paths.json",
+    ".orchestration/remaining-work/runs/H3-A07/task11/oracle-results.json",
+    ".orchestration/remaining-work/runs/H3-A07/task11/task11-receipt.json",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "CONTRACT_DELTAS": [],
+  "DURABLE_HANDOFF": "Task12 aggregate receipt and evidence committed on execution/h3-a07-task12-verification-20261005; candidate remains the frozen 90af719c commit.",
+  "FOCUSED_TESTS": {
+    "SHARD-A": "320 passed; 0 failed/skipped/xfail/xpass",
+    "SHARD-B": "38 passed; both required interface assertions passed",
+    "SHARD-C": "diff check, path/prohibited audit, AST parse 91 files passed",
+    "SHARD-D": "1560 passed; 0 failed/skipped/xfail/xpass; one invocation"
+  },
+  "HEAD_SHA": "65239fe4f39a788fe8bf30f0439223cb992f622b",
+  "NEXT_ACTION": "Exact-candidate feature verification before A07 controller adoption.",
+  "PROBLEMS": [],
+  "PRODUCT_TEST_MANIFEST_SHA256": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH",
+  "SHARD_RECEIPTS": {
+    "SHARD-A": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-A/receipt-attempt-3.json",
+      "sha256": "054cc80a8b172ecafedb642aba131a111577bb8afc03590b5b48fc0556321a01",
+      "status": "PASS"
+    },
+    "SHARD-B": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-B/receipt-attempt-3.json",
+      "sha256": "ba82e4977e632f30a3220c8a6b6393600fb112ed29ea3ad41219c1a46e1ceba8",
+      "status": "PASS"
+    },
+    "SHARD-C": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/receipt-attempt-3.json",
+      "sha256": "a2d96482c59c8fd50b9a6c4cff815e0a58dac9eb64b3a036239a40cec01090c7",
+      "status": "PASS"
+    },
+    "SHARD-D": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/receipt-attempt-3.json",
+      "sha256": "afcedb541cadee84462c1575aa1c74969605e610c336918e011b7eb691c9c072",
+      "status": "PASS"
+    },
+    "SHARD-E": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-E/receipt-attempt-2.json",
+      "sha256": "814a3d4bb92289d5988af81dec01aeaf8d27ca65af48fd24706f476aeb7525c3",
+      "status": "PASS"
+    }
+  },
+  "STATUS": "BUILD_GREEN",
+  "TASK": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION",
+  "UNLOCKS": "One asynchronous exact-candidate H3-A07 feature-level review on VERIFY; does not mark A07 VERIFIED or authorize controller adoption.",
+  "aggregation_attempt_disposition": "attempt 3 accepted; prior digest-invalid serialization attempts preserved as historical evidence",
+  "handoff_sha256": "bb3e75679f7595f272b32bb248a71e828b8805c8f217828539acb95d22f0cc5c"
+}

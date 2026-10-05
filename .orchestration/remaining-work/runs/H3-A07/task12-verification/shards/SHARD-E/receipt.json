@@ -1,0 +1,160 @@
+{
+  "candidate_generation": "h3-a07-task12-g1-90af719c",
+  "candidate_head_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_tree_sha": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+  "commands": [],
+  "completed_at_utc": "2026-10-05T05:25:47.353Z",
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "environment_identity": {
+    "environment_fingerprint": "read-only deterministic Python/Git aggregation",
+    "environment_ref": "not_used_by_SHARD-E",
+    "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "pytest_version": "8.3.3",
+    "python_version": "3.14.7"
+  },
+  "evidence_refs": [
+    {
+      "media_type": "application/json",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-A/receipt-attempt-3.json",
+      "role": "A_accepted_shard_receipt",
+      "sha256": "054cc80a8b172ecafedb642aba131a111577bb8afc03590b5b48fc0556321a01"
+    },
+    {
+      "media_type": "application/json",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-B/receipt-attempt-3.json",
+      "role": "B_accepted_shard_receipt",
+      "sha256": "ba82e4977e632f30a3220c8a6b6393600fb112ed29ea3ad41219c1a46e1ceba8"
+    },
+    {
+      "media_type": "application/json",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/receipt-attempt-3.json",
+      "role": "C_accepted_shard_receipt",
+      "sha256": "a2d96482c59c8fd50b9a6c4cff815e0a58dac9eb64b3a036239a40cec01090c7"
+    },
+    {
+      "media_type": "application/json",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/receipt-attempt-3.json",
+      "role": "D_accepted_shard_receipt",
+      "sha256": "afcedb541cadee84462c1575aa1c74969605e610c336918e011b7eb691c9c072"
+    },
+    {
+      "media_type": "application/json",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/candidate-barrier.json",
+      "role": "candidate-barrier.json",
+      "sha256": "b849d8b0d2cc51db978fffef9f2288e80b7755b57d386557090e2ed45652320a"
+    },
+    {
+      "media_type": "application/json",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/candidate-manifest.json",
+      "role": "candidate-manifest.json",
+      "sha256": "9e8493b11e8c077d35b6dafa7e83cc3c36e8e74e60ffcf20df062bcbfc1ae0c8"
+    },
+    {
+      "media_type": "application/json",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/consumed-contract-revalidation.json",
+      "role": "consumed-contract-revalidation.json",
+      "sha256": "fa6204a6e562a86c014024302f38fc5d891af98801f15c5617a3359a50d0d809"
+    },
+    {
+      "media_type": "application/json",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/task11-candidate-equivalence.json",
+      "role": "task11-candidate-equivalence.json",
+      "sha256": "cdc386e9fc8bbbe870fc12c7e98ab40d606702a539ddd5fccef3a789f086425e"
+    },
+    {
+      "media_type": "application/json",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/accepted-receipts.json",
+      "role": "accepted-receipts.json",
+      "sha256": "7e4d73582e3080fd13be49ae142d88e4d3bf79b6bb95f5b7b1ac6a6f3400b926"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/changed-paths.stderr.txt",
+      "role": "changed-paths.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/diff-check.stderr.txt",
+      "role": "diff-check.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/ast.stdout.txt",
+      "role": "ast.stdout.txt",
+      "sha256": "f265a35ac07ae5dbf3301ed92780742356dd1b532aa2497f5d6f6d9fe7754e7f"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/changed-paths.stdout.txt",
+      "role": "changed-paths.stdout.txt",
+      "sha256": "67fbe98177b93bfbabaeff1cda8f62d03de69ddbcc5f91074e6ca57cc02c2dd7"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/ast.stderr.txt",
+      "role": "ast.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/diff-check.stdout.txt",
+      "role": "diff-check.stdout.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "product_test_manifest_sha256": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "receipt_sha256": "4aecf4396d16ff8e7fac29efa759b3976afb0ef900a030197dc84c3b53dde6ad",
+  "result": {
+    "candidate_checkout_status_at_check": "",
+    "candidate_manifest_rows": 92,
+    "candidate_worktree_head_at_check": "65239fe4f39a788fe8bf30f0439223cb992f622b",
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-A07/task11/changed-paths.json",
+      ".orchestration/remaining-work/runs/H3-A07/task11/oracle-results.json",
+      ".orchestration/remaining-work/runs/H3-A07/task11/task11-receipt.json",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "checks": {
+      "candidate_checkout_clean": "PASS",
+      "candidate_head_tree_rehash": "PASS",
+      "candidate_manifest_rehash": "PASS",
+      "changed_path_scope_prohibited_scope": "PASS",
+      "common_generation_candidate_tree_manifest_contracts": "PASS",
+      "exactly_one_D_invocation": "PASS",
+      "handoff_candidate_aggregate_path_binding": "PASS",
+      "open_blocking_problems": "NONE",
+      "receipt_evidence_refs_hash_validation": "PASS",
+      "receipt_schema_and_self_digest_validation": "PASS",
+      "task11_candidate_equivalence": "PASS"
+    },
+    "checks_failed": 0,
+    "checks_passed": 10,
+    "checks_total": 11,
+    "failure_class": null,
+    "failure_summary": null,
+    "handoff_binding": "path-bound to candidate and aggregate receipt; aggregate digest is bound in compact handoff",
+    "open_problem_ids": []
+  },
+  "runner_identity": {
+    "branch_or_worktree": "execution/h3-a07-task12-verification-20261005 @ /Users/yusuf/.codex/worktrees/h3-a07-task12-verification/video-intelligence-pipeline",
+    "executor": "Codex root aggregator",
+    "lane_id": "SHARD-E",
+    "pid_or_run_id": "H3-A07-TASK12-SHARD-E"
+  },
+  "schema_version": "h3-a07-task12-shard-receipt.v1",
+  "shard_id": "SHARD-E",
+  "started_at_utc": "2026-10-05T05:25:47.353Z",
+  "status": "PASS",
+  "task_id": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION"
+}

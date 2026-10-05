@@ -1,0 +1,85 @@
+{
+  "aggregate_receipt_sha256": "97c8827ec5170a446fde4017a7581c22907015eead496b882812bf6e6fbd4fee",
+  "aggregator_identity": {
+    "branch": "execution/h3-a07-task12-verification-20261005",
+    "executor": "Codex root aggregator",
+    "pre_aggregate_head": "65239fe4f39a788fe8bf30f0439223cb992f622b",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-a07-task12-verification/video-intelligence-pipeline"
+  },
+  "broad_regression_invocation_count": 1,
+  "candidate_cleanliness_result": "PASS",
+  "candidate_generation": "h3-a07-task12-g1-90af719c",
+  "candidate_head_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_rehash_result": "PASS",
+  "candidate_tree_sha": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+  "changed_paths_result": {
+    "paths": [
+      ".orchestration/remaining-work/runs/H3-A07/task11/changed-paths.json",
+      ".orchestration/remaining-work/runs/H3-A07/task11/oracle-results.json",
+      ".orchestration/remaining-work/runs/H3-A07/task11/task11-receipt.json",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "status": "PASS",
+    "write_domain": "H3-A07 exact core write_domain"
+  },
+  "completed_at_utc": "2026-10-05T05:26:38.785Z",
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "contract_deltas": [],
+  "evidence_binding_result": {
+    "candidate_generation_common": true,
+    "receipt_schema_and_digest_validation": "PASS",
+    "status": "PASS",
+    "validated_refs": 34
+  },
+  "handoff_ref": ".orchestration/remaining-work/runs/H3-A07/task12-verification/h3-a07-handoff.json",
+  "open_problem_ids": [],
+  "product_test_manifest_sha256": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "prohibited_scope_result": "PASS",
+  "schema_version": "h3-a07-task12-aggregate-receipt.v1",
+  "shard_receipts": {
+    "SHARD-A": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-A/receipt-attempt-3.json",
+      "sha256": "054cc80a8b172ecafedb642aba131a111577bb8afc03590b5b48fc0556321a01",
+      "status": "PASS"
+    },
+    "SHARD-B": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-B/receipt-attempt-3.json",
+      "sha256": "ba82e4977e632f30a3220c8a6b6393600fb112ed29ea3ad41219c1a46e1ceba8",
+      "status": "PASS"
+    },
+    "SHARD-C": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/receipt-attempt-3.json",
+      "sha256": "a2d96482c59c8fd50b9a6c4cff815e0a58dac9eb64b3a036239a40cec01090c7",
+      "status": "PASS"
+    },
+    "SHARD-D": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/receipt-attempt-3.json",
+      "sha256": "afcedb541cadee84462c1575aa1c74969605e610c336918e011b7eb691c9c072",
+      "status": "PASS"
+    },
+    "SHARD-E": {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-E/receipt.json",
+      "sha256": "5d7dda66f15cf7c070679011ebff9d1c13c8630aee179ecf753025af00ad5590",
+      "status": "PASS"
+    }
+  },
+  "shard_statuses": {
+    "SHARD-A": "PASS",
+    "SHARD-B": "PASS",
+    "SHARD-C": "PASS",
+    "SHARD-D": "PASS",
+    "SHARD-E": "PASS"
+  },
+  "started_at_utc": "2026-10-05T05:26:38.785Z",
+  "status": "BUILD_GREEN",
+  "task_id": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION"
+}
