@@ -1,0 +1,56 @@
+{
+  "TASK": "H3-A06-H4-A-TASK9",
+  "STATUS": "COMPLETE",
+  "GOAL": "H3-A06",
+  "LANE": "H4-A-TASK9",
+  "MODEL": "gpt-6-luna",
+  "REASONING": "medium",
+  "CONTROLLER_SNAPSHOT": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
+  "BASE_SHA": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+  "BRANCH": "agent/h3-a06/task9",
+  "WRITE_SCOPE": [
+    "tests/gate0/unit/test_h3_a06_task9_adversarial.py",
+    ".orchestration/remaining-work/runs/H3-A06/lanes/task9.json"
+  ],
+  "CHANGED_PATHS": [
+    "tests/gate0/unit/test_h3_a06_task9_adversarial.py",
+    ".orchestration/remaining-work/runs/H3-A06/lanes/task9.json"
+  ],
+  "FOCUSED_TESTS": {
+    "environment_health": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -c 'import pytest; import gate0.feasibility.macos_stage_b_evidence_boundary; print(\"pytest\", pytest.__version__, \"imports=ok\")'",
+    "baseline_existing_seal_suite": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py",
+      "result": "27 passed in 38.78s"
+    },
+    "task9_module": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_h3_a06_task9_adversarial.py",
+      "result": "3 passed in 4.06s"
+    },
+    "full_focused_suite": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_h3_a06_task9_adversarial.py",
+      "result": "312 passed in 179.83s"
+    }
+  },
+  "FALSIFIER_FINDINGS": {
+    "reconstructed_value_equal": "Added end-to-end equal-but-distinct dataclasses.replace handoff refusal, confirms capability stays unused and weakref still points to exact original, then exact original seals successfully.",
+    "cross_context_application": "Added two independently registered synthetic context/app/projection pairs; mixed app/projection with the other context refuses before consuming either exact capability, then original A seals.",
+    "slot_poisoning": "Added a different well-formed N4ABoundaryPrimitive to compatibility slot 5 while preserving registered handoff; resulting identity primitive bytes equal the handoff projection and independently reconstructed synthetic S1/entitlement literal vector.",
+    "no_projection_or_primitive_byte_fallback": "Existing trap tests prove N4B does not read compatibility slot 5 or invoke legacy consume/reprojection; new slot poison test asserts the wrong valid slot value cannot alter emitted bytes.",
+    "copied_handoff": "Existing seal tests preserve copied handoff refusal without consuming original.",
+    "dead_referent": "Existing boundary test proves dead weakref plus reconstruction refuses and legacy exact primitive remains available.",
+    "stale_handoff": "Existing tests preserve stale generation refusal and post-claim replay refusal.",
+    "unrelated_equal_value": "Existing boundary test preserves unrelated value-equal handoff rejection and exact original claim.",
+    "exact_registered_identity": "Existing boundary test asserts weakref referent is the registered handoff by `is`; no id reuse assumption.",
+    "legacy_then_seal": "Existing seal test proves valid legacy claim blocks N4B.",
+    "seal_then_legacy": "Existing seal test proves valid N4B claim blocks legacy consumption.",
+    "concurrent_claim_race": "Existing barrier-controlled threaded race proves exactly one successful legacy/N4B claimant and one refusal.",
+    "other_n4a_invocation": "UNREACHABLE_BY_VALID_FIXTURE. Public measure_and_handoff_n4a consumes repository context and anchored-S1 handles after a successful invocation, so a second successful public invocation cannot share that exact context. The available private _direct_n4a_handoff helper creates registered value objects only; it does not establish a real invocation's capture binding/session or independently measured source/projection lineage. Recombining its synthetic objects would therefore be a forged fixture, not two independently valid N4A invocation outputs. Evidence: audit at codex/h3-a06-prebuild-adversarial-audit-20261004:docs/agent-runs/run-20261004-h3-a06-prebuild-adversarial-audit/audit.md, CONTEXT_INVOCATION_MODEL and FALSE_GREEN_FINDINGS #6."
+  },
+  "PROBLEMS": [],
+  "BLOCKERS": [],
+  "CONTRACT_DELTAS": [],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-A06/lanes/task9.json",
+  "UNLOCKS": [],
+  "PUSH_STATUS": "NOT_APPLICABLE_CHILD_LANE_NO_PUSH_AUTHORITY",
+  "CANDIDATE_GENERATION": "A06-TASK9-TEST-ONLY"
+}
