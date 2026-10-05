@@ -180,7 +180,6 @@ def _walk_names(root_fd: int) -> set[str]:
                 _refuse("SCAN", "ENTRY_CHANGED_DURING_SCAN")
             if stat.S_ISLNK(st.st_mode):
                 _refuse("SCAN", "SYMLINK")
-            found.add(rel)
             if stat.S_ISDIR(st.st_mode):
                 try:
                     sub = os.open(name, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0), dir_fd=fd)
@@ -190,7 +189,9 @@ def _walk_names(root_fd: int) -> set[str]:
                     visit(sub, rel)
                 finally:
                     os.close(sub)
-            elif not stat.S_ISREG(st.st_mode):
+            elif stat.S_ISREG(st.st_mode):
+                found.add(rel)
+            else:
                 _refuse("SCAN", "SPECIAL_FILE")
 
     visit(root_fd, "")

@@ -46,6 +46,12 @@ def test_exact_closed_set_and_provenance(tmp_path):
     assert result.files[0].device and result.files[0].inode and result.files[0].link_count == 1
 
 
+def test_nested_declared_file_does_not_treat_parent_directory_as_extra(tmp_path):
+    root = tree(tmp_path, {"weights/part.bin": b"synthetic"})
+    result = inspect_closed_file_set(root, [record("weights/part.bin", b"synthetic")], unicode_data_version=unicodedata.unidata_version)
+    assert [entry.path for entry in result.files] == ["weights/part.bin"]
+
+
 @pytest.mark.parametrize("declared,files,reason", [
     ([record("a")], {"a": b"x", "extra": b"z"}, "UNDECLARED_EXTRA_FILE"),
     ([record("a"), record("b")], {"a": b"x"}, "MISSING_DECLARED_FILE"),
