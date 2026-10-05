@@ -110,6 +110,10 @@ def test_content_role_and_unicode_version_checks(tmp_path):
     refusal(root, [FileRecord("weights.bin", "runtime_weight", 6, "0" * 64)], "SHA256_MISMATCH")
     refusal(root, [record("config.json", b"x", "runtime_weight")], "ROLE_PATH_MISMATCH")
     refusal(root, [record("other.json", b"x", "runtime_processor_tokenizer_asset")], "PROCESSOR_PATH_MISMATCH")
+    processor_base = tmp_path / "processor"
+    processor_base.mkdir()
+    processor_root = tree(processor_base, {"preprocessor_config.json": b"real"})
+    refusal(processor_root, [record("preprocessor_config.json", b"fakefake", "runtime_processor_tokenizer_asset")], "BYTE_SIZE_MISMATCH")
     refusal(root, [record("weights.bin", b"actual")], "UNICODE_VERSION_UNAVAILABLE", "0.0-test")
 
 
@@ -138,6 +142,27 @@ def test_file_mutation_during_hash_is_detected(tmp_path, monkeypatch):
 
     monkeypatch.setattr(verifier.os, "read", racing_read)
     refusal(root, [record("a")], "FILE_CHANGED_DURING_HASH")
+
+
+def test_source_root_path_replacement_during_scan_is_detected(tmp_path, monkeypatch):
+    import persistent_local_index.protected_model_release as verifier
+    root = tree(tmp_path, {"a": b"x"})
+    original_walk = verifier._walk_names
+    replaced = False
+
+    def racing_walk(fd):
+        nonlocal replaced
+        names = original_walk(fd)
+        if not replaced:
+            replaced = True
+            old = tmp_path / "old-tree"
+            root.rename(old)
+            root.mkdir()
+            (root / "a").write_bytes(b"x")
+        return names
+
+    monkeypatch.setattr(verifier, "_walk_names", racing_walk)
+    refusal(root, [record("a")], "SOURCE_ROOT_IDENTITY_CHANGED")
 
 
 def test_transform_requires_independent_digest_authority_and_complete_accounting():
