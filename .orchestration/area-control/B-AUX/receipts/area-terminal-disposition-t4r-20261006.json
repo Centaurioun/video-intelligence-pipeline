@@ -1,0 +1,77 @@
+{
+  "schema_version": "b-aux-area-terminal-disposition-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "coordination_ref": "refs/heads/controller/area/B-AUX",
+  "terminal_status": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+  "runtime_package": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "adopted_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "later_branch_head_observed": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "branch_head_adopted": false,
+    "reason": "The steer pinned this Goal to runtime package SHA 7ccc298f9750df835f98e5bb5347343ccbb34dc8; the later branch advancement was not adopted as a Goal/runtime change."
+  },
+  "t4r": {
+    "status": "F4R_VERIFIED",
+    "candidate_ref": "refs/heads/implementation/baux-manifest-v2-t4r-repair-20261006-g01",
+    "candidate_sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+    "candidate_tree": "20dbdccd98ea3828044c570f9691e83ef57af05f",
+    "candidate_receipt_branch_tip": "679646864c2ce4f2268464ec916350ac736d875c",
+    "writer_receipt_ref": "refs/heads/implementation/baux-manifest-v2-t4r-repair-20261006-g01:.orchestration/worker-receipts/B-AUX/B-AUX-MANIFEST-V2-T4R-REPAIR-20261006-g01/g01-20261006.json",
+    "review": {
+      "result": "REVIEW=APPROVE",
+      "receipt_ref": "refs/heads/evidence/baux-f4r-review-20261006-g03:.orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g03-20261006.json",
+      "receipt_commit": "df5234565d0a47495cf493c9837d1247043ef38c"
+    },
+    "verification": {
+      "result": "VERIFICATION=VERIFIED_PASS",
+      "receipt_ref": "refs/heads/evidence/baux-f4r-verify-20261006-g03:.orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g03-20261006.json",
+      "receipt_commit": "1ccdee9b505408c7c26331899f794852a357f72a",
+      "receipt_tree": "98ddf9594fec4e72b8afc3438c750f1e09e97c73"
+    }
+  },
+  "frontier_reconciliation": {
+    "fresh_project_authority": {
+      "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "t4_publication_reconciliation": "8e800d4f6c7b93c5652134b74799ec0bd87685ca",
+      "p0a_authority_bootstrap": "c0e46c8cc8cdef9ba1cd441c622966e271cc28df",
+      "area_c_coordination_observed": "8f597acc25455f59f43665d96ef0c2aeb8620b11",
+      "area_e_coordination_observed": "ac7e07785a7bdcfca389bb4c23876415ed95bb7a",
+      "area_c_status": "OWNER_ACTION_REQUIRED; its B-AUX contract queries are closed and only C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains open",
+      "area_e_status": "OWNER_ACTION_REQUIRED; E02-MAT1 authority review peer dispatch is blocked"
+    },
+    "remaining_b_aux_work": [
+      {
+        "node": "B05-CANDIDATE-IDENTITY-AND-TRUST-T4",
+        "disposition": "WAITING_EXTERNAL_AUTHORITY",
+        "blocker": "No owner-approved versioned processor-binding/candidate-identity contracts or reconciled trust/license T4 execution authority. Do not compute candidate-224 identity."
+      },
+      {
+        "node": "B-MINIMAL-PLUS-E02-VNEXT",
+        "disposition": "DEFERRED_SEAM",
+        "blocker": "P0A remains blocked on expected-old/remote authority and accepted-root uniqueness; C/E ownership remains active or owner-blocked. No B-AUX product writer may cross these boundaries."
+      }
+    ],
+    "cross_area_contract_queries": {
+      "requests": [
+        "REQ-20261006-C-BAUX-0001",
+        "REQ-20261006-C-BAUX-0002",
+        "REQ-20261006-C-BAUX-0003"
+      ],
+      "responses": [
+        "RESP-20261006-C-BAUX-0001",
+        "RESP-20261006-C-BAUX-0002",
+        "RESP-20261006-C-BAUX-0003"
+      ],
+      "disposition": "NOT_OWNED responses were committed on B-AUX; C's latest state no longer lists these requests as open."
+    }
+  },
+  "downstream": {
+    "T5": "LOCKED_PENDING_IDENTITY_AND_SEPARATE_AUTHORIZATION",
+    "t5_dispatch_authorized": false,
+    "canonical_atlas_or_controller_mutation": false,
+    "canonical_main_mutation": false
+  },
+  "created_at": "2026-10-06T02:00:53+03:00"
+}

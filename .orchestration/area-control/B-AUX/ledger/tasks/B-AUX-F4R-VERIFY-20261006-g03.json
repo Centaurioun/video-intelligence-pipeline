@@ -2,7 +2,7 @@
   "schema_version": "b-aux-peer-task-v1",
   "task_packet_id": "B-AUX-F4R-VERIFY-20261006-g03",
   "task_id": "B-AUX-F4R-VERIFY",
-  "status": "DISPATCHED",
+  "status": "COMPLETE",
   "worker": {
     "mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
@@ -41,5 +41,13 @@
     "model_override_at_creation": "gpt-6-luna",
     "reasoning_override_at_creation": "medium",
     "dispatch_recorded_at": "2026-10-06T01:52:04+03:00"
+  },
+  "terminal": {
+    "status": "DONE",
+    "result": "VERIFICATION=VERIFIED_PASS",
+    "candidate_sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+    "candidate_tree": "20dbdccd98ea3828044c570f9691e83ef57af05f",
+    "receipt_ref": "refs/heads/evidence/baux-f4r-verify-20261006-g03:.orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g03-20261006.json",
+    "receipt_commit": "1ccdee9b505408c7c26331899f794852a357f72a"
   }
 }

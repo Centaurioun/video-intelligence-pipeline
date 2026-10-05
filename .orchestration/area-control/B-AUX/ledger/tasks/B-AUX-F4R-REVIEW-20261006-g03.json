@@ -2,7 +2,7 @@
   "schema_version": "b-aux-peer-task-v1",
   "task_packet_id": "B-AUX-F4R-REVIEW-20261006-g03",
   "task_id": "B-AUX-F4R-REVIEW",
-  "status": "DISPATCHED",
+  "status": "COMPLETE",
   "worker": {
     "mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
@@ -42,5 +42,11 @@
     "model_override_at_creation": "gpt-6-luna",
     "reasoning_override_at_creation": "medium",
     "dispatch_recorded_at": "2026-10-06T01:52:04+03:00"
+  },
+  "terminal": {
+    "status": "DONE",
+    "result": "REVIEW=APPROVE",
+    "receipt_ref": "refs/heads/evidence/baux-f4r-review-20261006-g03:.orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g03-20261006.json",
+    "receipt_commit": "df5234565d0a47495cf493c9837d1247043ef38c"
   }
 }
