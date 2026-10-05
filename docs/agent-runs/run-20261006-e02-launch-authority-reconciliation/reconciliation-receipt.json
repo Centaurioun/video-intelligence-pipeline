@@ -1,0 +1,79 @@
+{
+  "schema_version": "e02-launch-authority-reconciliation-receipt-v1",
+  "task": "H3-E02-LAUNCH-AUTHORITY-RECONCILIATION",
+  "status": "READY_FOR_E02_MAT1_EXECUTION",
+  "review_mode": "SELF_REVIEW_NO_SUBAGENT_TOOL",
+  "review_disposition": "NO_REMAINING_CRITICAL_OR_IMPORTANT_FINDINGS",
+  "approved_authority": {
+    "spec": {
+      "path": "docs/superpowers/specs/2026-10-06-e02-launch-authority-reconciliation-design.md",
+      "blob_sha": "3840015ecb0ab335ebe62787a617f17119931dcb"
+    },
+    "plan": {
+      "path": "docs/superpowers/plans/2026-10-06-e02-launch-authority-reconciliation-plan.md",
+      "blob_sha": "813c03ade9719c74254f2dfd780c603971218f51"
+    }
+  },
+  "package_artifacts": {
+    "authority_map_blob": "f6d95378a0dfaf2fbf7bddb298dcf83d88884e94",
+    "materialization_blob_map_blob": "17ba0d356a0a281a619a454e6e8442e2eed10efc",
+    "historical_launch_disposition_blob": "b6e7946b7fff3b75b495e71348d874747233493b",
+    "review_bundle_v2_contract_blob": "284a19badcfb30a3e2a3d658916a69897dfae793",
+    "e02_write_domain_amendment_blob": "fa8830e0a13fbb0e3088bc246b870a245c94d0f6",
+    "task_dag_amendment_blob": "bfc21498be0d1d3c444759a5e67fb4d070b29aa7",
+    "e02_mat1_execution_packet_blob": "99b32eb30de9510712e8a9d488088ef82274089f",
+    "e02_r_execution_packet_blob": "3719afa68f59dcd7b33bf78199cfa9931cbd2016",
+    "e_main_resume_handoff_blob": "9f74240a99efdabf618fd907da083ff6e84e6d03",
+    "final_self_review_blob": "61881b47b7dd39deb756536cb39cf752f0968a46"
+  },
+  "runtime_policy": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "head": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
+  },
+  "materialization_authority": {
+    "task_id": "E02-MAT1",
+    "exact_root_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact_e01_sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "exact_e01_tree": "63688e31fb063509ad23c64551dee519e2997b14",
+    "changed_path_count": 7,
+    "review_required": true,
+    "exact_verification_required": true
+  },
+  "reconciled_e02_authority": {
+    "task_id": "H3-E02-R",
+    "base_binding": "EXACT_REVIEWED_VERIFIED_E02_MAT1_SHA_TREE_REQUIRED_AT_RUNTIME",
+    "historical_v1_schema_path": "schemas/vip_fvs/review_bundle.json",
+    "historical_v1_schema_blob": "040d19f2770795e19cc2d2452a4101e07245ac12",
+    "successor_v2_schema_path": "schemas/vip_fvs/review_bundle.v2.json",
+    "successor_fingerprint_policy": "MEASURE_FROM_EXACT_VERIFIED_CANDIDATE_NEVER_PREDICT"
+  },
+  "historical_launch": {
+    "old_e02_base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "disposition": "DIAGNOSTIC_ONLY_NOT_LAUNCH_AUTHORITY",
+    "dirty_pre_v2_worktree_reuse_authorized": false,
+    "destructive_cleanup_authorized": false
+  },
+  "scope_audit": {
+    "product_source_changed": false,
+    "product_tests_changed": false,
+    "checked_in_product_schema_changed": false,
+    "atlas_or_controller_authority_changed": false,
+    "canonical_main_changed": false,
+    "dirty_pre_v2_worktree_changed": false,
+    "gate_promoted": false,
+    "protected_or_archive_media_used": false,
+    "provider_or_cloud_called": false,
+    "model_acquired_or_executed": false
+  },
+  "downstream": {
+    "e03_state": "DIRTY_BY_CONTRACT_DELTA",
+    "e03_writer_authorized": false,
+    "e03_unlock_requires": [
+      "EXACT_VERIFIED_H3_E02_R",
+      "ACTUAL_VIP_FVS_REVIEW_BUNDLE_SUCCESSOR_FINGERPRINT",
+      "SEPARATE_E03_CONSUMER_RECONCILIATION"
+    ]
+  },
+  "review_limitation": "No fresh Codex reviewer/subagent dispatch primitive is exposed in this ChatGPT harness. Final package review is author self-review; future MAT1 and E02-R product candidates still require independent peer review and exact-candidate peer verification.",
+  "next_action": "Start one new Goal in the existing terminal E Main Controller instance and execute E02-MAT1, then bind and execute H3-E02-R if MAT1 review and exact verification pass."
+}
