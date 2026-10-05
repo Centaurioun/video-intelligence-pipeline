@@ -1,5 +1,7 @@
 # SigLIP2 Post-Completion Preparation Pack Implementation Plan
 
+**Execution status:** COMPLETE — Tasks 1–8 were executed and final-audited through canonical `main@aac950c8d12438b61755dcf53e3521ce3e5eede1`. A later owner-authorized hardening pass is supplemental to this completed plan.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: follow the repository's current execution authority in `AGENTS.md`. For this documentation-only plan, prefer native execution in small sequential batches; use Superpowers skills when their trigger applies. Do not use stock `subagent-driven-development` merely because multiple artifacts exist.
 
 **Goal:** Create the documentation, machine-readable templates, future handoffs, and benchmark-preparation artifacts needed to accelerate the post-V1 SigLIP2 migration without changing current product code, tests, model assets, runtime behavior, or execution authorization.
@@ -9,6 +11,14 @@
 **Tech Stack:** Markdown, YAML, JSON, CSV, Git/GitHub; current repository evidence; official Hugging Face/Transformers/SigLIP2 primary sources where external facts are required.
 
 **Spec:** `docs/superpowers/specs/2026-10-05-siglip2-post-completion-preparation-pack-design.md`
+
+## Execution Reconciliation
+
+All original Tasks 1–8 are complete. Checkboxes below are historical execution receipts and are marked complete in this reconciliation.
+
+During Batches 2–7, the current-state package manifest was also updated in the same docs-only PR so it would not remain stale. Where a task said "only N new files changed," the actual safe scope was "N new files plus the package-manifest state update." This was an intentional documentation-state correction, not production/test scope expansion.
+
+Original execution culminated in PR #51. The subsequent six-cycle hardening request is tracked in `docs/migrations/siglip2-post-completion/29_SIX_CYCLE_HARDENING_AUDIT.md` and is not a reopening of migration implementation authority.
 
 ## Global Constraints
 
@@ -109,40 +119,40 @@ Create under `docs/benchmarks/siglip-three-way/`:
 - Consumes: ADR-0002, approved preparation-pack spec, current canonical `main`, official primary model sources.
 - Produces: stable entrypoint and authority surface used by all later batches.
 
-- [ ] **Step 1: Refresh canonical repository state before writing**
+- [x] **Step 1: Refresh canonical repository state before writing**
   - Read `AGENTS.md`, `docs/INDEX.md`, ADR-0002, the approved design spec, and current `main` SHA.
   - Record the observed SHA in the V1 snapshot as `SNAPSHOT`, not as final V1 completion identity.
 
-- [ ] **Step 2: Create `00_README_AND_ENTRYPOINT.md`**
+- [x] **Step 2: Create `00_README_AND_ENTRYPOINT.md`**
   - Define package purpose, read order, authority parent, candidate set, activation trigger, and information-state labels.
   - Explicitly state that preparation does not authorize migration execution.
 
-- [ ] **Step 3: Create `01_AUTHORITY_SCOPE_AND_ACTIVATION.md`**
+- [x] **Step 3: Create `01_AUTHORITY_SCOPE_AND_ACTIVATION.md`**
   - Separate current allowed documentation work from deferred model acquisition, real-media execution, migration implementation, benchmark execution, and full-archive indexing.
   - Include fail-closed behavior when authorization is unclear.
 
-- [ ] **Step 4: Create `02_PACKAGE_MANIFEST.yaml`**
+- [x] **Step 4: Create `02_PACKAGE_MANIFEST.yaml`**
   - Include all migration and benchmark artifact paths from this plan.
   - For every entry record: `path`, `role`, `state`, `refresh_at_v1_completion`, and `authority_parent`.
   - Mark future artifacts not yet created as `PLANNED`.
 
-- [ ] **Step 5: Create `03_V1_BASELINE_SNAPSHOT.md`**
+- [x] **Step 5: Create `03_V1_BASELINE_SNAPSHOT.md`**
   - Capture only verified current V1 facts relevant to model migration.
   - Label file paths, symbols, dependency/runtime observations, and hard-coded values as `SNAPSHOT` / `REVERIFY_AT_V1_COMPLETION`.
   - Do not restate unrelated project history.
 
-- [ ] **Step 6: Create `04_MODEL_CONTRACTS.md`**
+- [x] **Step 6: Create `04_MODEL_CONTRACTS.md`**
   - Compare SigLIP1 Base, SigLIP2 Base, and SigLIP2 So400m.
   - Distinguish repository-measured facts, official external facts, and future unresolved acquisition values.
   - Do not claim local SigLIP2 runtime evidence.
 
-- [ ] **Step 7: Verify Batch 1 scope**
+- [x] **Step 7: Verify Batch 1 scope**
   - Confirm the branch diff contains exactly the five new Batch-1 files.
   - Confirm no production/test path changed.
   - Confirm every snapshot-derived statement has an explicit refresh marker.
   - Confirm no future model revision/hash is fabricated.
 
-- [ ] **Step 8: Commit, open PR, merge, and read back from canonical `main`**
+- [x] **Step 8: Commit, open PR, merge, and read back from canonical `main`**
   - Use a docs-only commit message.
   - After merge, re-fetch all five files from `main` and record the merge SHA in the batch receipt/report to the owner.
 
@@ -161,14 +171,14 @@ Create under `docs/benchmarks/siglip-three-way/`:
 - Consumes: Batch 1 contracts/authority, current repository code/tests/configuration.
 - Produces: exact future migration-surface map and no-touch boundary.
 
-- [ ] **Step 1: Refresh `main` and read Batch 1**
-- [ ] **Step 2: Create machine-readable `05_model-contracts.yaml` without unresolved values being guessed**
-- [ ] **Step 3: Create compatibility matrix separating V2 Base changes from So400m-only changes**
-- [ ] **Step 4: Audit current code/test/config paths and create migration-surface snapshot**
-- [ ] **Step 5: Register hard-coded/model-specific assumptions with impact and reverify status**
-- [ ] **Step 6: Document preserve/no-touch boundaries for temporal, provenance, source, editing, rendering, and QC layers**
-- [ ] **Step 7: Verify only five new Batch-2 files changed and all current-code references are labeled snapshots**
-- [ ] **Step 8: Commit, PR, merge, and canonical-main readback**
+- [x] **Step 1: Refresh `main` and read Batch 1**
+- [x] **Step 2: Create machine-readable `05_model-contracts.yaml` without unresolved values being guessed**
+- [x] **Step 3: Create compatibility matrix separating V2 Base changes from So400m-only changes**
+- [x] **Step 4: Audit current code/test/config paths and create migration-surface snapshot**
+- [x] **Step 5: Register hard-coded/model-specific assumptions with impact and reverify status**
+- [x] **Step 6: Document preserve/no-touch boundaries for temporal, provenance, source, editing, rendering, and QC layers**
+- [x] **Step 7: Verify only five new Batch-2 files changed and all current-code references are labeled snapshots**
+- [x] **Step 8: Commit, PR, merge, and canonical-main readback**
 
 ---
 
@@ -185,13 +195,13 @@ Create under `docs/benchmarks/siglip-three-way/`:
 - Consumes: Batches 1-2.
 - Produces: migration design target and future execution/test skeleton.
 
-- [ ] **Step 1: Define minimal future model-profile boundary; reject unrelated generic-provider abstraction**
-- [ ] **Step 2: Draft V1->V2 Base runbook with explicit preconditions, verification gates, and non-authorizations**
-- [ ] **Step 3: Draft V2 Base->So400m runbook with 224->384 and 768->1152 impacts**
-- [ ] **Step 4: Record dependency/runtime evidence and mandatory migration-day revalidation**
-- [ ] **Step 5: Map future TDD/regression/acceptance checks to migration concerns without editing tests now**
-- [ ] **Step 6: Verify no runbook step silently authorizes model download or protected-media execution**
-- [ ] **Step 7: Commit, PR, merge, and canonical-main readback**
+- [x] **Step 1: Define minimal future model-profile boundary; reject unrelated generic-provider abstraction**
+- [x] **Step 2: Draft V1->V2 Base runbook with explicit preconditions, verification gates, and non-authorizations**
+- [x] **Step 3: Draft V2 Base->So400m runbook with 224->384 and 768->1152 impacts**
+- [x] **Step 4: Record dependency/runtime evidence and mandatory migration-day revalidation**
+- [x] **Step 5: Map future TDD/regression/acceptance checks to migration concerns without editing tests now**
+- [x] **Step 6: Verify no runbook step silently authorizes model download or protected-media execution**
+- [x] **Step 7: Commit, PR, merge, and canonical-main readback**
 
 ---
 
@@ -210,15 +220,15 @@ Create under `docs/benchmarks/siglip-three-way/`:
 - Consumes: prior migration batches, current repository evidence, primary external sources.
 - Produces: safe refresh/evidence mechanism used immediately after V1 completion.
 
-- [ ] **Step 1: Define semantic-space and index-root isolation rules**
-- [ ] **Step 2: Define immutable V1/V2 candidate preservation and rollback rules**
-- [ ] **Step 3: Build risk register with triggers, consequences, mitigations, and evidence state**
-- [ ] **Step 4: Build staleness register covering all pre-completion repository facts**
-- [ ] **Step 5: Write the exact post-completion refresh protocol**
-- [ ] **Step 6: Build primary external evidence digest**
-- [ ] **Step 7: Create machine-readable source receipts with assertion mapping and retrieval dates**
-- [ ] **Step 8: Verify external claims remain distinguishable from local measured evidence**
-- [ ] **Step 9: Commit, PR, merge, and canonical-main readback**
+- [x] **Step 1: Define semantic-space and index-root isolation rules**
+- [x] **Step 2: Define immutable V1/V2 candidate preservation and rollback rules**
+- [x] **Step 3: Build risk register with triggers, consequences, mitigations, and evidence state**
+- [x] **Step 4: Build staleness register covering all pre-completion repository facts**
+- [x] **Step 5: Write the exact post-completion refresh protocol**
+- [x] **Step 6: Build primary external evidence digest**
+- [x] **Step 7: Create machine-readable source receipts with assertion mapping and retrieval dates**
+- [x] **Step 8: Verify external claims remain distinguishable from local measured evidence**
+- [x] **Step 9: Commit, PR, merge, and canonical-main readback**
 
 ---
 
@@ -237,15 +247,15 @@ Create under `docs/benchmarks/siglip-three-way/`:
 - Consumes: entire migration preparation pack.
 - Produces: durable future execution/orchestration handoff without authorizing execution now.
 
-- [ ] **Step 1: Preserve rejected alternatives and explicit reconsideration triggers**
-- [ ] **Step 2: Specify synthetic 768/1152 compatibility rehearsal without writing code**
-- [ ] **Step 3: Draft future Codex packet with mandatory refresh-before-execution**
-- [ ] **Step 4: Draft future ChatGPT orchestration handoff with Superpowers design/plan gates**
-- [ ] **Step 5: Create V1 completion/migration readiness checklist**
-- [ ] **Step 6: Create post-migration verification checklist**
-- [ ] **Step 7: Initialize preparation-pack changelog**
-- [ ] **Step 8: Verify future handoffs cannot bypass ADR-0002 activation or separate authorization**
-- [ ] **Step 9: Commit, PR, merge, and canonical-main readback**
+- [x] **Step 1: Preserve rejected alternatives and explicit reconsideration triggers**
+- [x] **Step 2: Specify synthetic 768/1152 compatibility rehearsal without writing code**
+- [x] **Step 3: Draft future Codex packet with mandatory refresh-before-execution**
+- [x] **Step 4: Draft future ChatGPT orchestration handoff with Superpowers design/plan gates**
+- [x] **Step 5: Create V1 completion/migration readiness checklist**
+- [x] **Step 6: Create post-migration verification checklist**
+- [x] **Step 7: Initialize preparation-pack changelog**
+- [x] **Step 8: Verify future handoffs cannot bypass ADR-0002 activation or separate authorization**
+- [x] **Step 9: Commit, PR, merge, and canonical-main readback**
 
 ---
 
@@ -265,16 +275,16 @@ Create under `docs/benchmarks/siglip-three-way/`:
 - Consumes: ADR-0002, migration authority package.
 - Produces: frozen-comparison design independent of model implementation details.
 
-- [ ] **Step 1: Define benchmark purpose, non-claims, and three required arms**
-- [ ] **Step 2: Define representative 10-20-video corpus selection and freeze rules**
-- [ ] **Step 3: Create corpus manifest template without real protected-media identifiers**
-- [ ] **Step 4: Define balanced Turkish/English query taxonomy**
-- [ ] **Step 5: Create query-set CSV template**
-- [ ] **Step 6: Define relevance annotation rules before model outputs are inspected**
-- [ ] **Step 7: Create relevance-judgment CSV template**
-- [ ] **Step 8: Define metrics, aggregation, missing-hit handling, and ranking evaluation**
-- [ ] **Step 9: Verify no benchmark artifact contains real protected corpus data**
-- [ ] **Step 10: Commit, PR, merge, and canonical-main readback**
+- [x] **Step 1: Define benchmark purpose, non-claims, and three required arms**
+- [x] **Step 2: Define representative 10-20-video corpus selection and freeze rules**
+- [x] **Step 3: Create corpus manifest template without real protected-media identifiers**
+- [x] **Step 4: Define balanced Turkish/English query taxonomy**
+- [x] **Step 5: Create query-set CSV template**
+- [x] **Step 6: Define relevance annotation rules before model outputs are inspected**
+- [x] **Step 7: Create relevance-judgment CSV template**
+- [x] **Step 8: Define metrics, aggregation, missing-hit handling, and ranking evaluation**
+- [x] **Step 9: Verify no benchmark artifact contains real protected corpus data**
+- [x] **Step 10: Commit, PR, merge, and canonical-main readback**
 
 ---
 
@@ -294,16 +304,16 @@ Create under `docs/benchmarks/siglip-three-way/`:
 - Consumes: Benchmark Batch 1 and migration contracts.
 - Produces: complete future benchmark execution/evaluation envelope.
 
-- [ ] **Step 1: Define indexing, cold/warm query, memory, and storage measurement procedures**
-- [ ] **Step 2: Define identical-arm execution order and contamination controls**
-- [ ] **Step 3: Create valid JSON result schema**
-- [ ] **Step 4: Create reproducibility run-manifest template**
-- [ ] **Step 5: Create benchmark report template**
-- [ ] **Step 6: Define winner decision rules before results exist**
-- [ ] **Step 7: Create bias/failure checklist**
-- [ ] **Step 8: Create post-run benchmark audit checklist**
-- [ ] **Step 9: Validate JSON syntax and CSV/YAML templates structurally**
-- [ ] **Step 10: Commit, PR, merge, and canonical-main readback**
+- [x] **Step 1: Define indexing, cold/warm query, memory, and storage measurement procedures**
+- [x] **Step 2: Define identical-arm execution order and contamination controls**
+- [x] **Step 3: Create valid JSON result schema**
+- [x] **Step 4: Create reproducibility run-manifest template**
+- [x] **Step 5: Create benchmark report template**
+- [x] **Step 6: Define winner decision rules before results exist**
+- [x] **Step 7: Create bias/failure checklist**
+- [x] **Step 8: Create post-run benchmark audit checklist**
+- [x] **Step 9: Validate JSON syntax and CSV/YAML templates structurally**
+- [x] **Step 10: Commit, PR, merge, and canonical-main readback**
 
 ---
 
@@ -317,16 +327,16 @@ Create under `docs/benchmarks/siglip-three-way/`:
 - Consumes: Tasks 1-7.
 - Produces: internally consistent preparation package ready to wait for V1 completion.
 
-- [ ] **Step 1: Read the package in declared entrypoint order**
-- [ ] **Step 2: Check every planned path in `02_PACKAGE_MANIFEST.yaml` exists**
-- [ ] **Step 3: Check every current-state claim is labeled by evidence/staleness state**
-- [ ] **Step 4: Check model identifiers and dimensionality/resolution facts are consistent across all files**
-- [ ] **Step 5: Check all future unknown revisions/hashes/timings remain unresolved rather than guessed**
-- [ ] **Step 6: Check all handoffs require post-completion refresh before execution**
-- [ ] **Step 7: Check benchmark corpus/query/metric/winner freeze ordering prevents post-hoc goalpost changes**
-- [ ] **Step 8: Confirm repository diff/history shows no production/test change caused by the preparation project**
-- [ ] **Step 9: Record any corrections in `28_CHANGELOG.md`**
-- [ ] **Step 10: Commit/PR/merge only if corrections were necessary, then read back canonical `main`**
+- [x] **Step 1: Read the package in declared entrypoint order**
+- [x] **Step 2: Check every planned path in `02_PACKAGE_MANIFEST.yaml` exists**
+- [x] **Step 3: Check every current-state claim is labeled by evidence/staleness state**
+- [x] **Step 4: Check model identifiers and dimensionality/resolution facts are consistent across all files**
+- [x] **Step 5: Check all future unknown revisions/hashes/timings remain unresolved rather than guessed**
+- [x] **Step 6: Check all handoffs require post-completion refresh before execution**
+- [x] **Step 7: Check benchmark corpus/query/metric/winner freeze ordering prevents post-hoc goalpost changes**
+- [x] **Step 8: Confirm repository diff/history shows no production/test change caused by the preparation project**
+- [x] **Step 9: Record any corrections in `28_CHANGELOG.md`**
+- [x] **Step 10: Commit/PR/merge only if corrections were necessary, then read back canonical `main`**
 
 ---
 
