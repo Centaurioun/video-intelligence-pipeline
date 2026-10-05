@@ -509,6 +509,29 @@ def test_digest_helpers_sort_by_utf8_path_and_use_their_distinct_projections():
     )
 
 
+@pytest.mark.parametrize("helper,records", [
+    ("compute_weight_set_manifest_digest", [
+        {"relative_path": "same.bin", "byte_size": 1, "sha256": "a" * 64},
+        {"relative_path": "same.bin", "byte_size": 2, "sha256": "b" * 64},
+    ]),
+    ("compute_role_assignment_digest", [
+        {"relative_path": "same.bin", "role": "runtime_weight"},
+        {"relative_path": "same.bin", "role": "auxiliary_evidence"},
+    ]),
+    ("compute_source_file_set_digest", [
+        {"relative_path": "same.bin", "role": "runtime_weight", "byte_size": 1, "sha256": "a" * 64},
+        {"relative_path": "same.bin", "role": "runtime_weight", "byte_size": 2, "sha256": "b" * 64},
+    ]),
+    ("compute_release_file_set_digest", [
+        {"relative_path": "same.bin", "role": "runtime_weight", "byte_size": 1, "sha256": "a" * 64},
+        {"relative_path": "same.bin", "role": "runtime_weight", "byte_size": 2, "sha256": "b" * 64},
+    ]),
+])
+def test_digest_helpers_reject_repeated_paths_with_conflicting_records(helper, records):
+    with pytest.raises(ValueError, match="DUPLICATE_DIGEST_PATH"):
+        getattr(release_manifest, helper)(records)
+
+
 def test_canonical_manifest_json_matches_model_space_contract():
     value = {"é": [1, True], "a": {"b": "value"}}
     assert release_manifest.canonical_manifest_json(value) == (

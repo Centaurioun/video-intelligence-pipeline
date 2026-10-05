@@ -143,6 +143,9 @@ def _ordered_records(records: object, fields: tuple[str, ...]) -> list[dict[str,
             raise ValueError("DIGEST_RECORD_PATH_INVALID_UTF8") from exc
         projection.append(item)
     projection.sort(key=lambda record: record["relative_path"].encode("utf-8"))
+    paths = [record["relative_path"] for record in projection]
+    if len(paths) != len(set(paths)):
+        raise ValueError("DUPLICATE_DIGEST_PATH")
     return projection
 
 
