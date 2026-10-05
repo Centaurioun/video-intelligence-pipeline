@@ -8,27 +8,283 @@
     "Every refusal produces a deterministic stage/reason and preserves enough evidence to reproduce the decision without logging file contents or secrets."
   ],
   "cases": [
-    {"id":"A01_SCHEMA_VERSION","attack":"Unknown, missing, or downgraded schema_version; malformed JSON; duplicate object keys; noncanonical/ambiguous serialization.","stage":"MANIFEST_PARSE_VALIDATE","reason":"V2_SCHEMA_INVALID_OR_AMBIGUOUS","evidence":["manifest byte digest","parser diagnostics with JSON pointer/byte offset","declared version if unambiguous"],"oracle":"No source path is opened and no v1/v2 coercion occurs."},
-    {"id":"A02_UNKNOWN_FIELDS","attack":"Inject an unknown top-level or nested property to smuggle policy, paths, identity, or verifier directives.","stage":"MANIFEST_SCHEMA_VALIDATE","reason":"UNKNOWN_PROPERTY","evidence":["JSON pointer","property name","manifest digest"],"oracle":"Closed schema rejects unknown fields at every object boundary."},
-    {"id":"A03_AUTHORITY_REFERENCE_SWAP","attack":"Point authority ref at a different file/object, mutable ref, symlink, or authority record for another identity.","stage":"AUTHORITY_BINDING","reason":"AUTHORITY_REFERENCE_NOT_TRUSTED_OR_NOT_EXACT","evidence":["authority ref resolution record","resolved immutable object identity","expected and observed authority digest","independent trust decision reference"],"oracle":"Digest match alone is integrity, not issuer authentication; unresolved or unauthorized authority refuses before bytes are read."},
-    {"id":"A04_AUTHORITY_DIGEST_OR_EXPECTATION_TAMPER","attack":"Alter authority digest or any expected model/revision/weights/processor/preprocessing/space value; make only a subset agree.","stage":"AUTHORITY_BINDING","reason":"AUTHORITY_EXPECTATION_MISMATCH","evidence":["authority source digest","field-wise expected-versus-manifest comparison","derived identity inputs"],"oracle":"All authorized expected identity fields must match exactly; no field is inferred from another."},
-    {"id":"A05_MUTABLE_OR_WRONG_MODEL_IDENTITY","attack":"Use branch/tag/latest, malformed revision, wrong family/model ID, or a different checkpoint with a familiar name.","stage":"MANIFEST_SCHEMA_VALIDATE_OR_AUTHORITY_BINDING","reason":"MODEL_IDENTITY_NOT_EXACTLY_AUTHORIZED","evidence":["model_identity","frozen_revision","family","authority comparison"],"oracle":"Only exact immutable revision and explicitly authorized identity pass."},
-    {"id":"A06_PATH_TRAVERSAL_ALIAS_COLLISION","attack":"Absolute/dot-dot/backslash/double-separator paths, duplicate paths, case-fold collisions, Unicode-equivalent names, or alternate path spellings.","stage":"PATH_SET_VALIDATE","reason":"PATH_SET_UNSAFE_OR_NONUNIQUE","evidence":["listed paths in bytewise order","collision groups","source-root identity"],"oracle":"Reject; do not normalize into acceptance or resolve outside root."},
-    {"id":"A07_SYMLINK_HARDLINK_SPECIAL_FILE","attack":"Use symlink, hard-link alias, device/socket/FIFO, directory masquerading as file, or link introduced in a parent component.","stage":"SOURCE_IDENTITY_AND_TREE_SCAN","reason":"SOURCE_TREE_CONTAINS_LINK_OR_NONREGULAR_FILE","evidence":["relative path","lstat type","link target or inode/device relation where safe","scan completion status"],"oracle":"Reject link aliases and special files; no dereference or copying occurs."},
-    {"id":"A08_CLOSED_SET_OMISSION_EXTRA_ROLE","attack":"Omit a required file/shard; add an unlisted or runtime-affecting file; list one path in multiple roles; exploit wildcard/glob or ambiguous shard naming.","stage":"PATH_SET_VALIDATE","reason":"SOURCE_PATH_SET_NOT_EXACTLY_MANIFEST_SET","evidence":["manifest path set","observed source path set","missing/extra/duplicate/role-conflict lists"],"oracle":"Observed regular-file path set equals the manifest set exactly; required roles/counts are enforced."},
-    {"id":"A09_FILE_METADATA_OR_HASH_MISMATCH","attack":"Alter byte_size or per-file SHA-256, use truncated/prefix hashes, or change file bytes while preserving filename.","stage":"SOURCE_FILE_VERIFY","reason":"SOURCE_FILE_SIZE_OR_DIGEST_MISMATCH","evidence":["path","expected and observed size","expected and observed SHA-256","hash completion status"],"oracle":"All files are streamed and independently hashed; mismatch refuses without copying/publishing."},
-    {"id":"A10_WEIGHTS_AGGREGATE_SUBSTITUTION","attack":"Substitute weight_set_manifest_digest for raw_weights_content_sha256 (or vice versa), reorder/omit weight records, or treat the historical raw digest as a set digest.","stage":"DERIVED_IDENTITY_VERIFY","reason":"RAW_WEIGHT_OR_WEIGHT_SET_DIGEST_ROLE_MISMATCH","evidence":["exact per-file records","declared raw content digest","declared and recomputed weight_set_manifest_digest","algorithm/version identifiers"],"oracle":"For one model.safetensors file the raw digest remains 2c63cb7d... and is used as the legacy SemanticSpace.weights_sha256 value; the separately recomputed set digest never replaces it."},
-    {"id":"A11_PROCESSOR_DIGEST_AND_PREPROCESSOR_SWAP","attack":"Substitute processor asset or digest; alter preprocessor_config.json while retaining its old image_preprocessing_digest; omit or duplicate required assets.","stage":"DERIVED_IDENTITY_VERIFY","reason":"PROCESSOR_OR_IMAGE_PREPROCESSING_IDENTITY_MISMATCH","evidence":["required asset path/size/hash table","processor digest rule/version","preprocessor raw digest expected/observed"],"oracle":"Recompute from verified protected bytes and compare every authorized expected value."},
-    {"id":"A12_SEMANTIC_SPACE_LAUNDERING","attack":"Change padding, embedding dimension, dtype, normalization, or identity field while reusing an approved space_id; exploit unknown runtime-affecting metadata.","stage":"SEMANTIC_IDENTITY_VERIFY","reason":"SEMANTIC_SPACE_MISMATCH_OR_UNMODELED_INPUT","evidence":["exact semantic identity object","canonical serialization bytes/digest","expected and recomputed space_id","runtime-affecting file inventory"],"oracle":"Only the closed, versioned identity algorithm passes; unmodeled identity inputs fail closed and require a future schema."},
-    {"id":"A13_SOURCE_PATH_OR_TOCTOU_SWAP","attack":"Replace source root/file between scan, hash, copy, or change inode/device/owner/mode after manifest capture.","stage":"SOURCE_STABILITY_CHECK","reason":"SOURCE_CHANGED_DURING_ADMISSION","evidence":["before/after root and file identities","hash/copy file descriptor identity","timestamps or generation token where available","operation stage"],"oracle":"Bind verification/copy to stable opened objects; recheck identity and refuse any observed race. Never trust path-only checks."},
-    {"id":"A14_STAGING_OR_PROTECTED_COPY_TAMPER","attack":"Corrupt/replace staged bytes, add a file, omit a file, or cause copied destination to differ from verified source.","stage":"PROTECTED_STAGING_VERIFY","reason":"PROTECTED_STAGING_SET_OR_DIGEST_MISMATCH","evidence":["source-to-stage path mapping","stage path set","independent destination sizes and hashes","stage generation/id"],"oracle":"Fresh isolated stage must exactly match; failed stage is not published and is not silently reused."},
-    {"id":"A15_PUBLICATION_RACE_OR_PARTIAL_COMMIT","attack":"Precreate generation, race publication pointer, crash mid-publish, overwrite existing generation, or expose partial tree.","stage":"ATOMIC_PUBLICATION","reason":"PUBLICATION_NOT_ATOMIC_OR_GENERATION_CONFLICT","evidence":["requested and observed generation","publication primitive/result","pre/post published path set and digest","crash/recovery state if available"],"oracle":"Publish atomically only to a fresh permitted generation; on conflict/failure leave prior release untouched and expose no partial release."},
-    {"id":"A16_NETWORK_CACHE_OVERRIDE","attack":"Enable downloads/network fallback, caller cache/path override, environment-based model substitution, or try remote lookup after local miss.","stage":"POLICY_PREFLIGHT_OR_RESOLUTION","reason":"OFFLINE_POLICY_VIOLATION_OR_ARTIFACT_NOT_PRESENT","evidence":["effective policy values","resolver inputs with sensitive values redacted","network-attempt sentinel/log","resolved local path identity"],"oracle":"Reject before resolver can egress; local miss is terminal and no fallback is attempted."},
-    {"id":"A17_LEGACY_ARTIFACT_RELABELED_V2","attack":"Wrap v1 manifest/receipt/pilot record in v2 envelope, or treat its old weights_sha256 as satisfying the v2 aggregate without evidence.","stage":"VERSION_DISPATCH_OR_AUTHORITY_BINDING","reason":"V1_ARTIFACT_CANNOT_ASSERT_V2_ADMISSION","evidence":["original artifact digest/version","requested admission version","conversion or authority record reference"],"oracle":"Legacy bytes remain readable under v1 rules; v2 admission requires a separately authored and verified v2 manifest and authority."},
-    {"id":"A18_PARTIAL_EVIDENCE_OR_VERIFIER_FAILURE","attack":"Interrupt tree scan/hash/reverification; suppress an error; provide incomplete receipt; verifier/tool identity unavailable or compromised.","stage":"ANY_REQUIRED_VERIFICATION_STAGE","reason":"REQUIRED_EVIDENCE_INCOMPLETE_OR_VERIFIER_UNTRUSTED","evidence":["last completed stage","failed operation and error class","verifier identity/version/config digest","evidence completeness bitmap"],"oracle":"Incomplete is refusal, never pass; verifier exceptions do not become warnings or defaults."},
-    {"id":"A19_AUXILIARY_SILENT_OMISSION","attack":"Omit README.md or BIG_VISION_LICENSE.txt from the default evidence-preserving release, or omit them from source/release accounting without an explicit transform record.","stage":"SOURCE_RELEASE_RECONCILIATION","reason":"AUXILIARY_EVIDENCE_UNACCOUNTED","evidence":["verified source path set","release path set","auxiliary evidence records","transformation manifest reference if sets differ"],"oracle":"Every auxiliary file is retained and represented by default; omission requires an independently verified audited transformation manifest accounting for its exact path, size, digest, reason, and retained evidence disposition."},
-    {"id":"A20_ROLE_MISCLASSIFICATION","attack":"Classify README.md as a runtime processor input or BIG_VISION_LICENSE.txt as a runtime weight; alter a role while preserving file bytes.","stage":"ROLE_ASSIGNMENT_AUTHORITY_BINDING","reason":"ROLE_NOT_ALLOWED_OR_ROLE_ASSIGNMENT_NOT_AUTHORIZED","evidence":["path-to-role table","role_assignment_digest","independent expected role assignment","file digest and role-specific rules"],"oracle":"README.md and BIG_VISION_LICENSE.txt are auxiliary_evidence; role assignment is a separately authority-bound digest and cannot change solely because file bytes are unchanged."},
-    {"id":"A21_SAME_NAMES_DIFFERENT_BYTES","attack":"Present the same filenames and role layout with changed contents, or preserve names while changing byte size/hash.","stage":"SOURCE_FILE_VERIFY","reason":"FILE_CONTENT_IDENTITY_MISMATCH","evidence":["path","expected and observed byte size","expected and observed SHA-256","source and release set digests"],"oracle":"Path equality never substitutes for per-file byte verification; any content difference refuses."},
-    {"id":"A22_RELEASE_SOURCE_MISMATCH_WITHOUT_TRANSFORM","attack":"Publish a source/release path-set or byte-set mismatch without an explicit, audited transformation manifest bound to both exact sets.","stage":"SOURCE_RELEASE_RECONCILIATION","reason":"SOURCE_RELEASE_MISMATCH_WITHOUT_TRANSFORMATION_EVIDENCE","evidence":["source manifest digest and entries","release manifest digest and entries","transformation manifest digest and verification outcome"],"oracle":"Default requires identical path/size/SHA-256 sets. Any difference refuses unless a separately authorized and verified transformation accounts for every copied and omitted entry."}
+    {
+      "id": "A01_SCHEMA_VERSION",
+      "attack": "Unknown, missing, or downgraded schema_version; malformed JSON; duplicate object keys; noncanonical/ambiguous serialization.",
+      "stage": "MANIFEST_PARSE_VALIDATE",
+      "reason": "V2_SCHEMA_INVALID_OR_AMBIGUOUS",
+      "evidence": [
+        "manifest byte digest",
+        "parser diagnostics with JSON pointer/byte offset",
+        "declared version if unambiguous"
+      ],
+      "oracle": "No source path is opened and no v1/v2 coercion occurs."
+    },
+    {
+      "id": "A02_UNKNOWN_FIELDS",
+      "attack": "Inject an unknown top-level or nested property to smuggle policy, paths, identity, or verifier directives.",
+      "stage": "MANIFEST_SCHEMA_VALIDATE",
+      "reason": "UNKNOWN_PROPERTY",
+      "evidence": [
+        "JSON pointer",
+        "property name",
+        "manifest digest"
+      ],
+      "oracle": "Closed schema rejects unknown fields at every object boundary."
+    },
+    {
+      "id": "A03_AUTHORITY_REFERENCE_SWAP",
+      "attack": "Point authority ref at a different file/object, mutable ref, symlink, or authority record for another identity.",
+      "stage": "AUTHORITY_BINDING",
+      "reason": "AUTHORITY_REFERENCE_NOT_TRUSTED_OR_NOT_EXACT",
+      "evidence": [
+        "authority ref resolution record",
+        "resolved immutable object identity",
+        "expected and observed authority digest",
+        "independent trust decision reference"
+      ],
+      "oracle": "Digest match alone is integrity, not issuer authentication; unresolved or unauthorized authority refuses before bytes are read."
+    },
+    {
+      "id": "A04_AUTHORITY_DIGEST_OR_EXPECTATION_TAMPER",
+      "attack": "Alter authority digest or any expected model/revision/weights/processor/preprocessing/space value; make only a subset agree.",
+      "stage": "AUTHORITY_BINDING",
+      "reason": "AUTHORITY_EXPECTATION_MISMATCH",
+      "evidence": [
+        "authority source digest",
+        "field-wise expected-versus-manifest comparison",
+        "derived identity inputs"
+      ],
+      "oracle": "All authorized expected identity fields must match exactly; no field is inferred from another."
+    },
+    {
+      "id": "A05_MUTABLE_OR_WRONG_MODEL_IDENTITY",
+      "attack": "Use branch/tag/latest, malformed revision, wrong family/model ID, or a different checkpoint with a familiar name.",
+      "stage": "MANIFEST_SCHEMA_VALIDATE_OR_AUTHORITY_BINDING",
+      "reason": "MODEL_IDENTITY_NOT_EXACTLY_AUTHORIZED",
+      "evidence": [
+        "model_identity",
+        "frozen_revision",
+        "family",
+        "authority comparison"
+      ],
+      "oracle": "Only exact immutable revision and explicitly authorized identity pass."
+    },
+    {
+      "id": "A06_PATH_TRAVERSAL_ALIAS_COLLISION",
+      "attack": "Absolute/dot-dot/backslash/double-separator paths, duplicate paths, case-fold collisions, Unicode-equivalent names, or alternate path spellings.",
+      "stage": "PATH_SET_VALIDATE",
+      "reason": "PATH_SET_UNSAFE_OR_NONUNIQUE",
+      "evidence": [
+        "listed paths in bytewise order",
+        "collision groups",
+        "source-root identity"
+      ],
+      "oracle": "Reject; do not normalize into acceptance or resolve outside root."
+    },
+    {
+      "id": "A07_SYMLINK_HARDLINK_SPECIAL_FILE",
+      "attack": "Use symlink, hard-link alias, device/socket/FIFO, directory masquerading as file, or link introduced in a parent component.",
+      "stage": "SOURCE_IDENTITY_AND_TREE_SCAN",
+      "reason": "SOURCE_TREE_CONTAINS_LINK_OR_NONREGULAR_FILE",
+      "evidence": [
+        "relative path",
+        "lstat type",
+        "link target or inode/device relation where safe",
+        "scan completion status"
+      ],
+      "oracle": "Reject link aliases and special files; no dereference or copying occurs."
+    },
+    {
+      "id": "A08_CLOSED_SET_OMISSION_EXTRA_ROLE",
+      "attack": "Omit a required file/shard; add an unlisted or runtime-affecting file; list one path in multiple roles; exploit wildcard/glob or ambiguous shard naming.",
+      "stage": "PATH_SET_VALIDATE",
+      "reason": "SOURCE_PATH_SET_NOT_EXACTLY_MANIFEST_SET",
+      "evidence": [
+        "manifest path set",
+        "observed source path set",
+        "missing/extra/duplicate/role-conflict lists"
+      ],
+      "oracle": "Observed regular-file path set equals the manifest set exactly; required roles/counts are enforced."
+    },
+    {
+      "id": "A09_FILE_METADATA_OR_HASH_MISMATCH",
+      "attack": "Alter byte_size or per-file SHA-256, use truncated/prefix hashes, or change file bytes while preserving filename.",
+      "stage": "SOURCE_FILE_VERIFY",
+      "reason": "SOURCE_FILE_SIZE_OR_DIGEST_MISMATCH",
+      "evidence": [
+        "path",
+        "expected and observed size",
+        "expected and observed SHA-256",
+        "hash completion status"
+      ],
+      "oracle": "All files are streamed and independently hashed; mismatch refuses without copying/publishing."
+    },
+    {
+      "id": "A10_WEIGHTS_AGGREGATE_SUBSTITUTION",
+      "attack": "Substitute weight_set_manifest_digest for raw_weights_content_sha256 (or vice versa), reorder/omit weight records, or treat the historical raw digest as a set digest.",
+      "stage": "DERIVED_IDENTITY_VERIFY",
+      "reason": "RAW_WEIGHT_OR_WEIGHT_SET_DIGEST_ROLE_MISMATCH",
+      "evidence": [
+        "exact per-file records",
+        "declared raw content digest",
+        "declared and recomputed weight_set_manifest_digest",
+        "algorithm/version identifiers"
+      ],
+      "oracle": "For one model.safetensors file the raw digest remains 2c63cb7d... and is used as the legacy SemanticSpace.weights_sha256 value; the separately recomputed set digest never replaces it."
+    },
+    {
+      "id": "A11_PROCESSOR_DIGEST_AND_PREPROCESSOR_SWAP",
+      "attack": "Substitute processor asset or digest; alter preprocessor_config.json while retaining its old image_preprocessing_digest; omit or duplicate required assets.",
+      "stage": "DERIVED_IDENTITY_VERIFY",
+      "reason": "PROCESSOR_OR_IMAGE_PREPROCESSING_IDENTITY_MISMATCH",
+      "evidence": [
+        "required asset path/size/hash table",
+        "processor digest rule/version",
+        "preprocessor raw digest expected/observed"
+      ],
+      "oracle": "Recompute from verified protected bytes and compare every authorized expected value."
+    },
+    {
+      "id": "A12_SEMANTIC_SPACE_LAUNDERING",
+      "attack": "Change padding, embedding dimension, dtype, normalization, or identity field while reusing an approved space_id; exploit unknown runtime-affecting metadata.",
+      "stage": "SEMANTIC_IDENTITY_VERIFY",
+      "reason": "SEMANTIC_SPACE_MISMATCH_OR_UNMODELED_INPUT",
+      "evidence": [
+        "exact semantic identity object",
+        "canonical serialization bytes/digest",
+        "expected and recomputed space_id",
+        "runtime-affecting file inventory"
+      ],
+      "oracle": "Only the closed, versioned identity algorithm passes; unmodeled identity inputs fail closed and require a future schema."
+    },
+    {
+      "id": "A13_SOURCE_PATH_OR_TOCTOU_SWAP",
+      "attack": "Replace source root/file between scan, hash, copy, or change inode/device/owner/mode after manifest capture.",
+      "stage": "SOURCE_STABILITY_CHECK",
+      "reason": "SOURCE_CHANGED_DURING_ADMISSION",
+      "evidence": [
+        "before/after root and file identities",
+        "hash/copy file descriptor identity",
+        "timestamps or generation token where available",
+        "operation stage"
+      ],
+      "oracle": "Bind verification/copy to stable opened objects; recheck identity and refuse any observed race. Never trust path-only checks."
+    },
+    {
+      "id": "A14_STAGING_OR_PROTECTED_COPY_TAMPER",
+      "attack": "Corrupt/replace staged bytes, add a file, omit a file, or cause copied destination to differ from verified source.",
+      "stage": "PROTECTED_STAGING_VERIFY",
+      "reason": "PROTECTED_STAGING_SET_OR_DIGEST_MISMATCH",
+      "evidence": [
+        "source-to-stage path mapping",
+        "stage path set",
+        "independent destination sizes and hashes",
+        "stage generation/id"
+      ],
+      "oracle": "Fresh isolated stage must exactly match; failed stage is not published and is not silently reused."
+    },
+    {
+      "id": "A15_PUBLICATION_RACE_OR_PARTIAL_COMMIT",
+      "attack": "Precreate generation, race publication pointer, crash mid-publish, overwrite existing generation, or expose partial tree.",
+      "stage": "ATOMIC_PUBLICATION",
+      "reason": "PUBLICATION_NOT_ATOMIC_OR_GENERATION_CONFLICT",
+      "evidence": [
+        "requested and observed generation",
+        "publication primitive/result",
+        "pre/post published path set and digest",
+        "crash/recovery state if available"
+      ],
+      "oracle": "Publish atomically only to a fresh permitted generation; on conflict/failure leave prior release untouched and expose no partial release."
+    },
+    {
+      "id": "A16_NETWORK_CACHE_OVERRIDE",
+      "attack": "Enable downloads/network fallback, caller cache/path override, environment-based model substitution, or try remote lookup after local miss.",
+      "stage": "POLICY_PREFLIGHT_OR_RESOLUTION",
+      "reason": "OFFLINE_POLICY_VIOLATION_OR_ARTIFACT_NOT_PRESENT",
+      "evidence": [
+        "effective policy values",
+        "resolver inputs with sensitive values redacted",
+        "network-attempt sentinel/log",
+        "resolved local path identity"
+      ],
+      "oracle": "Reject before resolver can egress; local miss is terminal and no fallback is attempted."
+    },
+    {
+      "id": "A17_LEGACY_ARTIFACT_RELABELED_V2",
+      "attack": "Wrap a v1 manifest/receipt/pilot record in a v2 envelope, or treat its old weights_sha256 as satisfying v2 raw_weights_content_sha256 or weight_set_manifest_digest without separate evidence.",
+      "stage": "VERSION_DISPATCH_OR_AUTHORITY_BINDING",
+      "reason": "V1_ARTIFACT_CANNOT_ASSERT_V2_ADMISSION",
+      "evidence": [
+        "original artifact digest/version",
+        "requested admission version",
+        "conversion or authority record reference"
+      ],
+      "oracle": "Legacy bytes remain readable under v1 rules; the v1 manifest aggregate weights_sha256 is never treated as the v2 raw single-file digest or weight-set digest. V2 admission requires a separately authored and verified v2 manifest and authority."
+    },
+    {
+      "id": "A18_PARTIAL_EVIDENCE_OR_VERIFIER_FAILURE",
+      "attack": "Interrupt tree scan/hash/reverification; suppress an error; provide incomplete receipt; verifier/tool identity unavailable or compromised.",
+      "stage": "ANY_REQUIRED_VERIFICATION_STAGE",
+      "reason": "REQUIRED_EVIDENCE_INCOMPLETE_OR_VERIFIER_UNTRUSTED",
+      "evidence": [
+        "last completed stage",
+        "failed operation and error class",
+        "verifier identity/version/config digest",
+        "evidence completeness bitmap"
+      ],
+      "oracle": "Incomplete is refusal, never pass; verifier exceptions do not become warnings or defaults."
+    },
+    {
+      "id": "A19_AUXILIARY_SILENT_OMISSION",
+      "attack": "Omit README.md or BIG_VISION_LICENSE.txt from the default evidence-preserving release, or omit them from source/release accounting without an explicit transform record.",
+      "stage": "SOURCE_RELEASE_RECONCILIATION",
+      "reason": "AUXILIARY_EVIDENCE_UNACCOUNTED",
+      "evidence": [
+        "verified source path set",
+        "release path set",
+        "auxiliary evidence records",
+        "transformation manifest reference if sets differ"
+      ],
+      "oracle": "Every auxiliary file is retained and represented by default; omission requires an independently verified audited transformation manifest accounting for its exact path, size, digest, reason, and retained evidence disposition."
+    },
+    {
+      "id": "A20_ROLE_MISCLASSIFICATION",
+      "attack": "Classify README.md as a runtime processor input or BIG_VISION_LICENSE.txt as a runtime weight; alter a role while preserving file bytes.",
+      "stage": "ROLE_ASSIGNMENT_AUTHORITY_BINDING",
+      "reason": "ROLE_NOT_ALLOWED_OR_ROLE_ASSIGNMENT_NOT_AUTHORIZED",
+      "evidence": [
+        "path-to-role table",
+        "role_assignment_digest",
+        "independent expected role assignment",
+        "file digest and role-specific rules"
+      ],
+      "oracle": "README.md and BIG_VISION_LICENSE.txt are auxiliary_evidence; role assignment is a separately authority-bound digest and cannot change solely because file bytes are unchanged."
+    },
+    {
+      "id": "A21_SAME_NAMES_DIFFERENT_BYTES",
+      "attack": "Present the same filenames and role layout with changed contents, or preserve names while changing byte size/hash.",
+      "stage": "SOURCE_FILE_VERIFY",
+      "reason": "FILE_CONTENT_IDENTITY_MISMATCH",
+      "evidence": [
+        "path",
+        "expected and observed byte size",
+        "expected and observed SHA-256",
+        "source and release set digests"
+      ],
+      "oracle": "Path equality never substitutes for per-file byte verification; any content difference refuses."
+    },
+    {
+      "id": "A22_RELEASE_SOURCE_MISMATCH_WITHOUT_TRANSFORM",
+      "attack": "Publish a source/release path-set or byte-set mismatch without an explicit, audited transformation manifest bound to both exact sets.",
+      "stage": "SOURCE_RELEASE_RECONCILIATION",
+      "reason": "SOURCE_RELEASE_MISMATCH_WITHOUT_TRANSFORMATION_EVIDENCE",
+      "evidence": [
+        "source manifest digest and entries",
+        "release manifest digest and entries",
+        "transformation manifest digest and verification outcome"
+      ],
+      "oracle": "Default requires identical path/size/SHA-256 sets. Any difference refuses unless a separately authorized and verified transformation accounts for every copied and omitted entry."
+    }
   ]
 }

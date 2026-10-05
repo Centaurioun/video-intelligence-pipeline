@@ -13,7 +13,7 @@
   },
   "digest_roles": {
     "raw_weights_content_sha256": {
-      "meaning": "SHA-256 of exact bytes of one weight file, with no filename, size, manifest, or metadata included.",
+      "meaning": "SHA-256 of exact bytes of one weight file, with no filename, size, manifest, or metadata included. For multi-file sets this value is null, and semantic admission fails closed until a separately authorized identity rule specifies the projection.",
       "known_historical_value": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
       "known_file": "model.safetensors",
       "rule": "Preserve this recorded value as the raw content digest for the one model.safetensors. It is historical evidence, not a current rehash or B05 authorization. If exact bytes are later independently verified, raw_weights_content_sha256 remains the SHA-256 of those bytes."
@@ -22,13 +22,13 @@
       "meaning": "Binds the explicit ordered set of weight file paths, byte sizes, and per-file content digests. It is a manifest-of-weights digest, not a raw file digest.",
       "input_projection": "Array of weight_shards records, each exactly {relative_path, byte_size, sha256}; records sorted by UTF-8 bytewise relative_path. No unrelated manifest fields.",
       "algorithm": "SHA-256(UTF-8(canonical_json(input_projection))).",
-      "single_file_rule": "For the one model.safetensors case, preserve weights_sha256/semantic-space weights_sha256 as the recorded raw_weights_content_sha256 value above for historical space_id compatibility; record weight_set_manifest_digest separately. Do not substitute the set digest into SemanticSpace.weights_sha256. For any future multi-shard identity semantics that require set digest in SemanticSpace, that is a separately versioned identity change and cannot be silently introduced by manifest v2."
+      "single_file_rule": "For the one model.safetensors case, the separately constructed historical SemanticSpace projection uses the recorded raw_weights_content_sha256 value under its existing weights_sha256 key to preserve space_id. This does not read, rewrite, or reinterpret the frozen v1 manifest's weights_sha256 field, which has its own aggregate-manifest rule. Record weight_set_manifest_digest separately and never substitute it into the SemanticSpace projection. For multi-file weight sets, raw_weights_content_sha256 is null and semantic admission fails closed until a separately authorized identity rule specifies the projection; manifest v2 does not define one."
     },
     "role_assignment_digest": {
       "meaning": "Binds the authorized classification of every release path, independently of its bytes.",
       "input_projection": "Array of exactly {relative_path, role} pairs for every release file; sorted by ascending UTF-8 bytewise relative_path. Role is one of runtime_weight, runtime_processor_tokenizer_asset, auxiliary_evidence.",
       "algorithm": "SHA-256(UTF-8(canonical_json(input_projection))).",
-      "authority_rule": "The independently verified selection authority must bind expected_role_assignment_digest; integrity of the manifest alone cannot authorize reclassification."
+      "authority_rule": "The independently verified selection authority must bind expected_role_assignment_digest, expected_source_file_set_digest, expected_release_file_set_digest, and expected_transformation_manifest_sha256 (null only for identity-preserving releases); integrity of the manifest alone cannot authorize reclassification or set changes."
     },
     "processor_digest": {
       "meaning": "Existing semantic processor asset identity; preserve its established algorithm.",
@@ -53,7 +53,13 @@
       "algorithm": "SHA-256(UTF-8(canonical_json(input_projection))).",
       "self_inclusion": "The digest field is omitted, not set to null, empty string, placeholder, or an all-zero value. Verifier rejects a missing digest in a published instance and recomputes over the omission projection."
     },
-    "space_id_release_separation": "space_id may remain equal for releases whose non-semantic release metadata differs; full_release_manifest_digest changes when any included release-manifest content changes."
+    "space_id_release_separation": "space_id may remain equal for releases whose non-semantic release metadata differs; full_release_manifest_digest changes when any included release-manifest content changes.",
+    "source_file_set_digest_and_release_file_set_digest": {
+      "meaning": "Bind each complete role-tagged source or release file set, respectively.",
+      "input_projection": "Array of exactly {relative_path, role, byte_size, sha256} records for the named set, sorted by ascending UTF-8 bytewise relative_path. Role is one of runtime_weight, runtime_processor_tokenizer_asset, auxiliary_evidence.",
+      "algorithm": "For each named set independently, SHA-256(UTF-8(canonical_json(input_projection))).",
+      "source_release_equality": "Default acceptance requires the two projections to be byte-for-byte equal after canonical serialization. Any mismatch requires a separate audited transformation manifest whose immutable digest is included in the full release manifest and independently bound by authority."
+    }
   },
   "release_identity": {
     "space_id": "Copied from recomputed existing SemanticSpace identity; identifies query/index encoding compatibility.",
