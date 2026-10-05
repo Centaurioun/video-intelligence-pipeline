@@ -65,6 +65,20 @@ Native subagents run Luna Medium and must not become hidden product writers.
 
 A completed or currently running read-only helper subagent that predates this amendment does not need to be restarted merely to become a peer worker.
 
+### Live-controller migration exception
+
+For a controller generation that was already running when this amendment became authoritative:
+
+- a startup-review gate already completed or already started before the amendment may be accepted without rerun;
+- record its actual mode as `SUBAGENT` and annotate it `GRANDFATHERED_PRE_AMENDMENT_STARTUP_REVIEW`;
+- this exception applies only to that startup-review gate, not to later gating reviews/verifications.
+
+If a native subagent had already begun substantial write-capable work before the steer arrives:
+- do not widen or discard that work;
+- bring it to the nearest safe durable checkpoint/receipt;
+- stop further substantial execution in that subagent;
+- re-dispatch the remaining task from durable state as a peer/top-level Luna Medium worker.
+
 ### Receipt truthfulness
 
 Every worker receipt must report the actual execution mode:
