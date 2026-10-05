@@ -69,5 +69,6 @@
     "scoped_secret_scan": "PASS: no high-confidence secret patterns in staged repository content",
     "git_diff_check": "PASS: git diff --cached --check; staged paths are exactly the two authorized documentation files"
   },
-  "push_status": "NON_FORCE_PUSH_PENDING"
+  "push_status": "NON_FORCE_PUSH_SUCCEEDED",
+  "remote_checkpoint_sha": "2c03d203 (initial docs-only checkpoint; final receipt update is pushed as a fast-forward successor)"
 }
