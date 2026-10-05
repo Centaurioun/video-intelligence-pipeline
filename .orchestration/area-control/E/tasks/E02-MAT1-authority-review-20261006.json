@@ -1,0 +1,63 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "E02-MAT1-AUTHORITY-REVIEW-20261006",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "role": "reviewer",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "worktree_base": {
+    "sha": "1afa7d4ba275d3833ab8d26ff92ab0ccf987c1e4",
+    "tree": "a201c072a693238a1d180ef69a54e92a48843229"
+  },
+  "review_subject": {
+    "ref": "refs/heads/planning/e02-launch-authority-reconciliation-20261006",
+    "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "tree": "90eaa3f2761402c3c406bda58574bac9fc959945",
+    "required_receipt_status": "READY_FOR_E02_MAT1_EXECUTION"
+  },
+  "candidate_branch": "review/e02-mat1-authority-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-AUTHORITY-REVIEW/20261006-g01.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/E02-MAT1-AUTHORITY-REVIEW/20261006-g01.json"
+  ],
+  "review_scope": [
+    "approved reconciliation design and implementation plan",
+    "authority map, historical launch disposition, exact seven-path blob map",
+    "ReviewBundle v2 contract and explicit E02 write-domain amendment",
+    "serial task DAG, MAT1 packet, non-launchable E02-R packet, reconciliation receipt, handoff, and final self-review",
+    "current exact integration/E01 guard evidence and immutable old pre-v2-worktree boundary",
+    "whether Area E may start exactly one MAT1 writer after all required gates"
+  ],
+  "required_checks": [
+    "independently verify package status, package/tree identities, and internal cross-artifact consistency",
+    "check all three MAT1 guards against refs/remotes/origin/integration/h3-a07-verified-adoption-20261005 and its H3-E01 node",
+    "confirm seven exact path/blob pairs, no history merge/cherry-pick, and no shared authority mutation",
+    "confirm old v1 schema immutability and explicit v2 schema authority/write-domain path",
+    "confirm no product implementation begins before E02-MAT1 peer writer plus candidate review and exact verification",
+    "confirm E02-R cannot launch before exact MAT1 freeze and E03 remains locked for separate consumer reconciliation",
+    "report all material Critical/Important findings with exact file/field evidence"
+  ],
+  "disposition": "APPROVE or REQUEST_CHANGES",
+  "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+  "allowed_actions": [
+    "read current project/package refs",
+    "write only the exact terminal receipt path",
+    "commit and non-force push the review evidence branch and terminal receipt"
+  ],
+  "forbidden_actions": [
+    "product/test/schema changes",
+    "changes to shared Atlas/controller/project authority",
+    "touch old pre-v2 E02 worktree or branch",
+    "force push",
+    "provider/cloud call, model download/change, protected/archive media execution, production render/export, Gate promotion",
+    "wait for chat or request same-thread recovery"
+  ],
+  "receipt_requirements": [
+    "record actual worker mode PEER_THREAD and requested routing Luna/Medium",
+    "separate observed routing as NOT_EXPOSED if the harness does not expose it",
+    "include review subject exact SHA/tree and review disposition",
+    "include evidence refs, findings, and exact branch/receipt commit SHA/tree",
+    "use terminal status DONE, NEEDS_CONTEXT, BLOCKED, or FAILED"
+  ]
+}

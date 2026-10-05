@@ -1,0 +1,75 @@
+{
+  "schema_version": "e02-launch-authority-adoption-receipt-v1",
+  "receipt_id": "E02-launch-authority-adoption-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "controller_generation": "E-main-20261005T232713+0300",
+  "goal_id": "E02_RECONCILED_LAUNCH_AND_AREA_CONTINUATION",
+  "status": "RUNNING",
+  "previous_goal_terminal": {
+    "area_status": "AREA_BLOCKED_INTERNAL",
+    "receipt_preserved": ".orchestration/area-control/E/receipts/E02-pre-v2-peer-rescue-20261006.json",
+    "historical_pre_v2_worktree_touched": false
+  },
+  "coordination_ownership": {
+    "ref": "refs/heads/controller/area/E",
+    "expected_pre_adoption_head": "1afa7d4ba275d3833ab8d26ff92ab0ccf987c1e4",
+    "observed_pre_adoption_head": "1afa7d4ba275d3833ab8d26ff92ab0ccf987c1e4",
+    "controller_generation_unchanged": true,
+    "writer_ownership": "CLAIMED"
+  },
+  "runtime_package": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "tree": "aaed3403921f315f1ce5ac1850d311fafea7d39f"
+  },
+  "reconciliation_authority": {
+    "ref": "refs/heads/planning/e02-launch-authority-reconciliation-20261006",
+    "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "tree": "90eaa3f2761402c3c406bda58574bac9fc959945",
+    "receipt_status": "READY_FOR_E02_MAT1_EXECUTION",
+    "review_mode": "SELF_REVIEW_NO_SUBAGENT_TOOL"
+  },
+  "fresh_project_authority": {
+    "canonical_main": {
+      "ref": "refs/heads/main",
+      "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+    },
+    "materialization_root": {
+      "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a"
+    }
+  },
+  "mat1_pre_dispatch_guards": {
+    "guard_1_integration_authority": "PASS",
+    "guard_2_h3_e01_authority_on_exact_integration_ref": {
+      "status": "VERIFIED",
+      "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "tree": "63688e31fb063509ad23c64551dee519e2997b14",
+      "result": "PASS"
+    },
+    "guard_3_exact_root_and_source_blobs": {
+      "path_count": 7,
+      "result": "PASS"
+    },
+    "canonical_main_observation": "origin/main remains at 9f95b25f93cf6e5011b966209d882bc0fb2e60e6; its H3-E01 VERIFY_READY/5a092cd snapshot is not substituted for the exact integration authority pinned by this MAT1 packet"
+  },
+  "startup_gate": {
+    "task_packet": ".orchestration/area-control/E/tasks/E02-MAT1-authority-review-20261006.json",
+    "status": "PENDING_INDEPENDENT_PEER_REVIEW",
+    "product_writer_dispatch_allowed": false
+  },
+  "frontier": {
+    "next": "E02-MAT1 after independent authority-review APPROVE",
+    "h3_e02_r": "LOCKED_UNTIL_EXACT_MAT1_REVIEW_AND_VERIFICATION_FREEZE",
+    "e03": "DIRTY_BY_CONTRACT_DELTA; separate consumer reconciliation required",
+    "e04": "PLANNED; hard dependency H3-E03",
+    "e05": "PLANNED; hard dependency H3-E04",
+    "b_minimal_plus_e02_vnext": "SEPARATE_UNCHANGED_AUTHORITY_STREAM"
+  },
+  "shared_authority_mutated": false,
+  "canonical_main_mutated": false,
+  "protected_or_archive_media_used": false,
+  "provider_or_cloud_called": false,
+  "model_acquired_or_executed": false
+}
