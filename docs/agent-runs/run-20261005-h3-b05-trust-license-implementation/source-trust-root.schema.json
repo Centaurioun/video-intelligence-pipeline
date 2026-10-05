@@ -645,6 +645,63 @@
           "$ref": "#/$defs/sha256"
         }
       }
+    },
+    "historicalDigestEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "algorithm",
+        "value",
+        "time_scope",
+        "candidate_identity_sha256"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "OBSERVED",
+            "NOT_OBSERVED"
+          ]
+        },
+        "algorithm": {
+          "const": "SHA-256"
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "time_scope": {
+          "const": "HISTORICAL_EVIDENCE_ONLY"
+        },
+        "candidate_identity_sha256": {
+          "type": "null"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "status": {
+              "const": "OBSERVED"
+            },
+            "value": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "NOT_OBSERVED"
+            },
+            "value": {
+              "type": "null"
+            }
+          }
+        }
+      ]
     }
   },
   "allOf": [
@@ -709,6 +766,15 @@
                 }
               }
             ]
+          },
+          "closed_file_list_digest": {
+            "$ref": "#/$defs/historicalDigestEvidence"
+          },
+          "artifact_digest": {
+            "$ref": "#/$defs/historicalDigestEvidence"
+          },
+          "semantic_digest": {
+            "$ref": "#/$defs/historicalDigestEvidence"
           }
         }
       }
