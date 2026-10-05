@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-frontier-reconciliation-v1",
+  "area": "C",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority_refs": {
+    "refs/heads/main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "refs/heads/integration/h3-a07-verified-adoption-20261005": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "refs/heads/controller/area/B-AUX": "a4ee32ee242b3bba37a8183dc16c08b4ff84b22e"
+  },
+  "C03": {
+    "lifecycle_lane": {
+      "task_packet_id": "C03-LIFECYCLE-V102",
+      "pre_v2_rescue": "QUIESCENT_NO_DURABLE_CANDIDATE; exact branch/base/worktree inspection recorded in pre-v2-rescue-inspection-20261006.json",
+      "v2_terminal_status": "NEEDS_CONTEXT",
+      "receipt_head": "a57abcf514a2b9f617ea76e4bd177571ae95850a",
+      "candidate_sha": "b73618e53b3456d8ff979752bca2982d0a340cb2",
+      "product_or_test_changes": false,
+      "blocker": "Exact dependency-complete C03 base unavailable pending B-AUX responses REQ-20261006-C-BAUX-0001 and -0003."
+    },
+    "contract_transition_proposal": {
+      "proposal": ".orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-r2-20261006.json",
+      "review_r1": "DONE_WITH_ACTIONABLE_CORRECTIONS; incorporated in r2",
+      "review_r2": "PEER_EXECUTION_UNOBSERVED; only untracked local receipt, preserved untouched",
+      "review_r3": "PEER_THREAD_DISPATCH_BLOCKED; packet and exact debug evidence recorded; no reviewer started"
+    },
+    "successor_authority": "UNRESOLVED; C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains open, separate from lifecycle/contract-source routing."
+  },
+  "C04": {
+    "state": "PLANNED",
+    "launch": "FORBIDDEN_UNTIL_FULL_C03_EXACTLY_RECONCILED"
+  },
+  "C05": {
+    "state": "PLANNED",
+    "launch": "FORBIDDEN_UNTIL_C04_EXACTLY_COMPLETE_AND_B05_SOURCE_AVAILABLE",
+    "open_request": "REQ-20261006-C-BAUX-0002"
+  },
+  "cross_area_reconciliation": {
+    "B-AUX_current_state": "RUNNING; active F4R reviewer/verifier tasks; outbox empty",
+    "responses_to_C_open_requests": [],
+    "open_requests": [
+      "REQ-20261006-C-BAUX-0001",
+      "REQ-20261006-C-BAUX-0002",
+      "REQ-20261006-C-BAUX-0003"
+    ]
+  },
+  "terminal_disposition": {
+    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "active_tasks": [],
+    "independent_authorized_work_exhausted": true,
+    "why": "No dependency-safe implementation or gating review can proceed: C03 lacks the accepted source/base route, C04 depends on full C03, and C05 depends on C04 plus B05 staging. The separate successor-authority decision remains open and is not treated as resolved. Peer review R3 is retained but undispatched because create_thread rejected four managed-worktree variants; no native fallback was used."
+  },
+  "created_at": "2026-10-06T01:25:35+03:00"
+}

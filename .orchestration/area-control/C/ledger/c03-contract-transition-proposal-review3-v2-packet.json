@@ -3,7 +3,7 @@
   "area": "C",
   "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3",
   "worker_generation": "areaC-v2-20261006-0001",
-  "status": "PREPARED",
+  "status": "PEER_THREAD_DISPATCH_BLOCKED",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -47,5 +47,14 @@
     "No provider/cloud/media/export/model/Gate work, force-push, reset, clean, or canonical-main integration."
   ],
   "prior_attempt_context": "A prior R2 review peer left a DONE receipt only as an untracked local file in its own worktree; no remote candidate/receipt exists. Parent preserved that worktree and file unchanged. This R3 task has a distinct task ID, branch, and receipt path and must perform a fresh independent review.",
-  "created_at": "2026-10-06T01:20:05+03:00"
+  "created_at": "2026-10-06T01:20:05+03:00",
+  "dispatch": {
+    "accepted": false,
+    "tool": "mcp__codex_app__create_thread",
+    "attempts": 4,
+    "result": "create_thread received invalid arguments",
+    "thread_handle": null,
+    "worktree_handle": null,
+    "resolution": "No native-subagent fallback; packet retained for resumption after peer-dispatch configuration is recoverable."
+  }
 }

@@ -1,0 +1,52 @@
+{
+  "schema_version": "area-peer-dispatch-debug.v1",
+  "area": "C",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3",
+  "classification": "PEER_THREAD_DISPATCH_BLOCKED",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "creation_tool": "mcp__codex_app__create_thread",
+  "attempts": [
+    {
+      "target": "project worktree starting at integration/h3-a07-verified-adoption-20261005",
+      "model": "gpt-6-luna",
+      "thinking": "medium",
+      "title": "provided",
+      "result": "create_thread received invalid arguments"
+    },
+    {
+      "target": "project worktree default starting state",
+      "model": "gpt-6-luna",
+      "thinking": "medium",
+      "title": "provided",
+      "result": "create_thread received invalid arguments"
+    },
+    {
+      "target": "project worktree starting at integration/h3-a07-verified-adoption-20261005",
+      "model": "gpt-6-luna",
+      "thinking": "medium",
+      "title": "omitted",
+      "result": "create_thread received invalid arguments"
+    },
+    {
+      "target": "project worktree default starting state",
+      "model": "gpt-6-luna",
+      "thinking": "medium",
+      "title": "omitted",
+      "result": "create_thread received invalid arguments; isError=true"
+    }
+  ],
+  "investigation": {
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "project_is_git_repository": true,
+    "project_checkout": "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "project_target_verified_from_list_projects": true,
+    "runtime_creation_schema": "project target with managed worktree is exposed by the current create_thread tool definition",
+    "prior_success_evidence": "Earlier C peer dispatches returned task/worktree handles through the same tool; no exact successful call arguments were preserved in the durable area ledger.",
+    "safe_alternatives": "Native subagents are prohibited for this gating review; same-directory fork/local task risks shared checkout and does not establish requested Luna Medium peer routing."
+  },
+  "root_cause": "NOT_IDENTIFIED; create_thread rejects all four managed-worktree request variants before returning a task or worktree handle. The tool response provides no validation detail.",
+  "disposition": "PEER_THREAD_DISPATCH_BLOCKED; do not silently fall back or start a writer in a shared checkout. Continue external-dependency reconciliation at the next bounded checkpoint.",
+  "owner_boundary": "This dispatch issue does not alter or close C-OWNER-C03-SUCCESSOR-AUTHORITY-01.",
+  "created_at": "2026-10-06T01:25:35+03:00"
+}
