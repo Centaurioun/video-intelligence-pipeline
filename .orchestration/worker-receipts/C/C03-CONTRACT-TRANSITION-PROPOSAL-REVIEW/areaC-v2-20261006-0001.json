@@ -1,0 +1,60 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "status": "DONE",
+  "area": "C",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "reviewed_proposal": {
+    "id": "C03-INDEXER-TRANSITION-AFTER-C02-P008-20261006",
+    "path": ".orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-20261006.json",
+    "controller_commit": "2da3d79fcfd2442ea6996022359efb96b0cdeb7f"
+  },
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "verified_facts": [
+    {
+      "claim": "H3-B02 verified candidate f7f4156 has indexer output 8400a3; its candidate tree is bf65b43.",
+      "evidence": "2cd6095:.orchestration/remaining-work/atlas/atlas.json#H3-B02; 2cd6095:.orchestration/remaining-work/atlas/contract-transition-ledger.json#persistent_index_indexer:2; git ls-tree f7f4156 experiments/persistent_local_index/indexer.py"
+    },
+    {
+      "claim": "H3-C02 P008 candidate 44a7d4d has exact tree 5206b1f and parent 9fda590; its indexer blob is 875122c. Its recorded verification is VERIFIED_PASS for that exact candidate/tree and 59 focused tests.",
+      "evidence": "2cd6095:.orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md; 2cd6095:.orchestration/remaining-work/runs/H3-C02/controller-adoption-p008-verified-20261005.json; git show -s --format=%H%n%T%n%P 44a7d4d; git ls-tree 44a7d4d experiments/persistent_local_index/indexer.py"
+    },
+    {
+      "claim": "Current integration tree indexer blob is b61db24, and neither the B02 nor C02 candidate commit is an ancestor of current integration 2cd6095.",
+      "evidence": "git ls-tree 2cd6095 experiments/persistent_local_index/indexer.py; git merge-base --is-ancestor f7f4156 2cd6095 (false); git merge-base --is-ancestor 44a7d4d 2cd6095 (false)"
+    },
+    {
+      "claim": "C02 exact candidate parent tree has indexer blob 4ff898d. This is a cumulative C02-era indexer state descended from B02's 8400a3, but it is the immediate Git parent blob of 875122c; candidate 44a7d4d is a descendant of B02 candidate f7f4156.",
+      "evidence": "git ls-tree 9fda590 experiments/persistent_local_index/indexer.py; git diff 33cfc22 9fda590 -- experiments/persistent_local_index/indexer.py; git merge-base --is-ancestor f7f4156 44a7d4d (true)"
+    },
+    {
+      "claim": "C02 verification receipt covers the exact candidate's behavior and scoped locator contract, but says CONTRACT_DELTAS=NONE for that scoped contract; Atlas C02 declares no persistent_index_indexer produced or consumed contract. C03 frozen core v1.0.2 consumes 8400a3 and Atlas C03 remains DIRTY_BY_CONTRACT_DELTA with candidate_generation null.",
+      "evidence": "2cd6095:.orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md; 2cd6095:.orchestration/remaining-work/atlas/atlas.json#H3-C02,H3-C03; 2cd6095:.orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "ACTION_REQUIRED",
+      "finding": "The proposal correctly distinguishes the B02 verified output, the exact C02 candidate blob, and the current integration blob, and correctly makes shared-authority confirmation a prerequisite. However, action 1's edge wording 8400a3 -> 875122c can be read as an immediate source-state transition. It is not: the exact C02 candidate parent has blob 4ff898d. That blob is a cumulative C02-era state descended from the B02 output. Also, C02's exact verification establishes task behavior/scoped locator semantics, not adoption of an indexer contract transition; Atlas has no C02 indexer contract declaration. The narrow correction is to label 8400a3 as the prior approved contract fingerprint and 4ff898d as the exact candidate-parent blob/intermediate provenance, and require shared authority to explicitly determine whether the cumulative 875122c candidate can be recorded as the next logical contract result with the existing verification evidence or needs additional exact contract verification. Do not assert direct byte-parentage or that the current integration already contains either candidate.",
+      "evidence": "git ls-tree 9fda590 and 44a7d4d for experiments/persistent_local_index/indexer.py; git diff 33cfc22..9fda590 for cumulative C02 change from 8400a3 to 4ff898d; 2cd6095 C02 verification receipt CONTRACT_DELTAS=NONE; 2cd6095 Atlas H3-C02 produced_contracts/consumed_contracts; 2cd6095 contract-transition-ledger.json edge 2"
+    },
+    {
+      "severity": "ACTION_REQUIRED",
+      "finding": "Action 4 appropriately reserves staging-base creation to shared authority and forbids C from merging another area's candidate. It should additionally state that if composing accepted C02 with current authority changes any verified C02 path or yields a different indexer blob, the resulting exact composed candidate requires its own verification/adoption and contract provenance before C03 is launchable. Exact verification is bound to 44a7d4d/tree 5206b1f, which is not an ancestor of current integration 2cd6095; the current integration still has b61db24. This is a conditional sufficiency clause, not authority to resolve the owner boundary or perform the composition.",
+      "evidence": "C02 verification receipt CANDIDATE_SHA/CANDIDATE_TREE and candidate hygiene; git merge-base --is-ancestor 44a7d4d 2cd6095 (false); git ls-tree 2cd6095 experiments/persistent_local_index/indexer.py"
+    }
+  ],
+  "authority_assessment": {
+    "proposal_only_non_authoritative": true,
+    "actions_1_to_3": "Valid only as requests for separately authorized shared-controller interpretation and updates; they do not authorize C edits or execution.",
+    "action_4": "Correctly assigns exact staging/integration-base creation to shared authority; clarify re-verification condition if composition changes verified paths or resulting indexer blob.",
+    "owner_boundary": "C03 successor-enumeration authority remains unresolved and must not be decided by this review. C03/C04/C05 launch is not authorized."
+  },
+  "review_disposition": "DONE_WITH_ACTIONABLE_CORRECTIONS",
+  "receipt_identity_note": "This immutable receipt cannot include its own containing commit SHA/tree or the post-push branch tip without self-reference or a later amendment. Those values are recorded in the parent handoff after commit/push; receipt content is not amended.",
+  "created_at": "2026-10-06T02:00:00+03:00"
+}
