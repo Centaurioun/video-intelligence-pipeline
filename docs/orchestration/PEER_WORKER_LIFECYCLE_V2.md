@@ -1,0 +1,176 @@
+# Peer Worker Lifecycle v2
+
+## Purpose
+
+Make substantial peer-worker execution correct even when the Codex App returns only an unresolved `clientThreadId` and the Main Controller cannot reliably list, wait for, or resume the peer chat.
+
+Chat/thread lifecycle is an acceleration mechanism, not authority.
+
+Durable Git state is the completion transport.
+
+## Applicability
+
+Use this lifecycle for every substantial task that already requires a peer/top-level Luna Medium worker under `AREA_CONTROLLER_RUNTIME_POLICY.md`.
+
+This includes:
+- implementation writers;
+- candidate-producing tasks;
+- gating verifiers;
+- gating reviewers;
+- seam-resolution workers.
+
+Native subagents remain limited to lightweight read-only helpers.
+
+## Hard rule
+
+After a peer task is successfully created, the Main Controller MUST NOT block on:
+- `Waiting for chat`;
+- repeated `list_threads` calls;
+- resolving `clientThreadId` to a real thread ID;
+- same-thread follow-up.
+
+If a real thread ID is immediately available, it may be used for convenience, but it is not required for correctness.
+
+## Required dispatch contract
+
+Before creating a peer worker, the Main Controller writes a durable task packet that fixes:
+
+- task_packet_id;
+- exact base SHA/tree;
+- exact candidate branch name;
+- exact worktree/write domain;
+- exact terminal receipt path;
+- required tests/review scope;
+- allowed/forbidden actions;
+- requested model = Luna;
+- requested reasoning = Medium.
+
+The peer prompt MUST require the worker to:
+
+1. work only on the assigned branch/worktree/write domain;
+2. write the terminal receipt at the exact receipt path on the candidate branch;
+3. commit every durable candidate/checkpoint;
+4. non-force push the candidate branch before terminal return;
+5. record exact candidate SHA/tree;
+6. use one terminal status:
+   - `DONE`
+   - `NEEDS_CONTEXT`
+   - `BLOCKED`
+   - `FAILED`
+7. never depend on the parent being able to resume the same thread.
+
+## Parent behavior after dispatch
+
+Once create-thread accepts the task:
+
+1. record the returned client/thread handle as observational metadata;
+2. record the candidate branch and expected receipt path;
+3. immediately return to area scheduling;
+4. continue independent dependency-safe work;
+5. at bounded reconciliation checkpoints, fresh-fetch the candidate branch;
+6. if the expected receipt exists, consume it and verify the exact candidate;
+7. if no receipt exists, do not short-poll and do not block the whole Area unless no independent work remains.
+
+## Terminal discovery
+
+A peer task is terminal only when one of these durable conditions is observed:
+
+### DONE
+
+Remote candidate branch exists and the terminal receipt says `DONE` with exact candidate SHA/tree.
+
+Parent then dispatches required independent peer review/verification from that exact candidate.
+
+### NEEDS_CONTEXT
+
+Remote candidate branch/receipt records `NEEDS_CONTEXT`.
+
+Parent creates a new task packet version containing:
+- previous durable checkpoint;
+- exact missing context;
+- unchanged authority boundaries.
+
+A NEW peer worker may continue from that durable state.
+
+Same-thread recovery is optional.
+
+### BLOCKED
+
+Receipt records an exact blocker and evidence refs.
+
+Parent decides whether it is:
+- internal bounded remediation;
+- external dependency;
+- deferred seam;
+- owner boundary.
+
+### FAILED
+
+Receipt records terminal technical failure with preserved evidence.
+
+Parent applies systematic debugging before retrying.
+
+## No-receipt / unresolved peer
+
+An accepted peer creation with no resolvable thread ID and no durable receipt is `PEER_EXECUTION_UNOBSERVED`, not failure and not success.
+
+The parent must not create a second writer for the same write domain until writer quiescence can be established.
+
+It may continue independent read-only/non-conflicting work.
+
+## Rescue procedure for pre-v2 peers
+
+For a peer created before this lifecycle became authoritative:
+
+1. inspect the known provisioned local worktree once;
+2. verify expected branch/base/write domain;
+3. if the worktree is clean and has committed progress ahead of the task base:
+   - record the checkpoint SHA/tree;
+   - independently inspect changed paths;
+   - if no active writer evidence is observed, non-force push that exact candidate branch;
+   - create a migration receipt marking `RECOVERED_PRE_V2_CHECKPOINT`;
+4. if the worktree is dirty, changing, locked, or writer activity is ambiguous:
+   - do not modify or replace it;
+   - record `PEER_WORKTREE_OWNERSHIP_AMBIGUOUS`;
+   - continue only independent work;
+5. never discard committed work merely because the chat cannot be resolved.
+
+## Verification and review peers
+
+Gating review and exact verification peers use the same lifecycle:
+- exact immutable candidate SHA/tree;
+- dedicated peer branch or evidence branch;
+- exact receipt path;
+- commit + non-force push terminal evidence;
+- parent consumes Git evidence, not chat text.
+
+## Waiting policy
+
+`Waiting for chat` is prohibited as an Area-level scheduling state.
+
+An Area may wait only on:
+- an explicit external dependency;
+- a durable cross-area seam;
+- owner action;
+- a bounded technical blocker after independent work is exhausted.
+
+An unresolved peer chat alone is none of these.
+
+## Model policy
+
+Main Controller: Luna High.
+
+Every peer worker: Luna Medium.
+
+Requested versus observed routing remains separately recorded.
+
+## Authority
+
+This lifecycle changes only worker transport/lifecycle semantics.
+
+It does not widen:
+- product scope;
+- write domains;
+- Frozen Cores;
+- shared Atlas/controller authority;
+- protected/archive/provider/model/export/Gate permissions.
