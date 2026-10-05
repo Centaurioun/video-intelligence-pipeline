@@ -1,0 +1,41 @@
+{
+  "task": "H3-B05-T1-S1-ACCOUNT-PROVISIONER-SELECTION-GATE",
+  "status": "ACCOUNT_PROVISIONER_SELECTION_UNRESOLVED",
+  "selected_mechanism": null,
+  "selected_operation": null,
+  "operator": null,
+  "identity": {
+    "username_proposal": "vipb05svc",
+    "primary_group_proposal": "vipb05svc",
+    "uid": null,
+    "gid": null
+  },
+  "host": {
+    "product": "macOS 26.6.2",
+    "build": "25G83",
+    "architecture": "arm64"
+  },
+  "policies": {
+    "uid_gid_allocation": "UNRESOLVED; no managed allocator/search-policy evidence",
+    "login_and_shell": "UNRESOLVED; no selected mechanism or verified no-login semantics",
+    "password": "UNRESOLVED; no proof of a non-usable interactive credential state",
+    "home": "UNRESOLVED; no supported no-caller-owned-home semantics evidenced",
+    "securetoken": "Must be measured during a future authorized rehearsal; current host status NOT_OBSERVED",
+    "groups": "UNRESOLVED; primary and supplementary membership lifecycle not evidenced",
+    "removal": "UNRESOLVED; no mechanism-specific documented reversal and ownership-impact semantics"
+  },
+  "audit": {
+    "required_before_any_future_operation": [
+      "exact mechanism and version",
+      "accountable operator and approval",
+      "exact host and enrollment-state recheck",
+      "allocation decision and effective UID/GID collision proof",
+      "pre/post account and group state evidence",
+      "operation receipt and source hashes",
+      "ownership-impact inventory before removal"
+    ]
+  },
+  "host_mutations_performed": false,
+  "rehearsal_authorized": false,
+  "null_is_intentional": true
+}
