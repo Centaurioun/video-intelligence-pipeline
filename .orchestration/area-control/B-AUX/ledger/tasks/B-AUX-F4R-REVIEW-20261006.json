@@ -2,7 +2,7 @@
   "schema_version": "b-aux-peer-task-v1",
   "task_packet_id": "B-AUX-F4R-REVIEW-20261006",
   "task_id": "B-AUX-F4R-REVIEW",
-  "status": "READY_FOR_DISPATCH",
+  "status": "DISPATCHED",
   "worker": {
     "mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
@@ -34,5 +34,10 @@
   ],
   "required_checks": ["correctness", "scope", "stale_base", "write_domain", "contract_and_evidence_semantics", "test_coverage", "six_cycle_refinement_receipt"],
   "lifecycle": "PEER_WORKER_LIFECYCLE_V2",
-  "allowed_actions": ["read_exact_candidate", "read_governing_authority", "run_read_only_review_checks", "write_and_push_unique_review_receipt"]
+  "allowed_actions": ["read_exact_candidate", "read_governing_authority", "run_read_only_review_checks", "write_and_push_unique_review_receipt"],
+  "dispatch": {
+    "thread_id": "01a10e1e-c444-7ef0-a870-58c7ec8156c4",
+    "host_id": "local",
+    "created_at": "2026-10-05T22:05:29Z"
+  }
 }
