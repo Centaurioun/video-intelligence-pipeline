@@ -1,0 +1,74 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "task_packet_id": "C05-B05-RECHECK-RECEIPT-REVIEW",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "DONE",
+  "requested_routing": {
+    "worker_mode": "PEER_THREAD",
+    "model": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "review_target": {
+    "branch": "verification/c05-b05-consumer-recheck-areaC-v2-20261006-0001",
+    "sha": "bda9c03e78b2f176edcf0a42800ef4b61f18a047",
+    "receipt_path": ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json",
+    "receipt_blob": "a52eaefe2be8a817c811df79e48189fc55852766"
+  },
+  "checks": {
+    "b05_adoption_record": {
+      "result": "PASS",
+      "evidence": "At exact authority commit/tree, .orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json exists and reports ADOPTION_VERIFIED. adopted_candidate binds SHA 31c195f1437815b351a5a555927c9edf7a2fc4f1/tree 386c3cdd5ad14fa79632ddcb123d64dace3604f4. The original C05 receipt's assertion that this record is absent from the exact authority tree is incorrect."
+    },
+    "b05_verification_receipt": {
+      "result": "PASS",
+      "evidence": "Exact commit d09721a373d350680b7419e7e0f7deed63274ea8 has .orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json. It reports VERIFIED_PASS, binds repaired candidate SHA 31c195f1437815b351a5a555927c9edf7a2fc4f1/tree 386c3cdd5ad14fa79632ddcb123d64dace3604f4, and records 27 passed focused tests. The adoption record points to this verification SHA/status."
+    },
+    "coordinator_contract_and_original_characterization": {
+      "result": "FAIL_ORIGINAL_RECEIPT_CONTAINS_MATERIAL_CONTRACT_FACT_ERROR",
+      "evidence": "Exact B05 candidate tree has src/vip_fvs/coordinator.py blob 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c. Exact authority tree has blob a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e. C05 v1.0.3 core consumed_contracts pins the former; authority Atlas H3-C05 consumed_contracts pins the latter. The original receipt correctly reports candidate-versus-integration coordinator mismatch, but incorrectly states that authority Atlas consumes 7af1... like the core/candidate. This core-to-authority-Atlas pin mismatch is material to C05 contract reconciliation. The adoption record's downstream_impact.H3-C05 coordinator_contract_delta=false does not match these exact pins."
+    },
+    "c05_cli_contract_and_dependency_state": {
+      "result": "PARTIAL_PASS",
+      "evidence": "Exact C05 v1.0.3 core consumed_contracts contains vip_fvs_coordinator and does not contain vip_fvs_cli, so the no-B05-CLI claim is supported. Exact authority Atlas marks H3-C05 PLANNED with candidate_generation null and hard build dependencies H3-C04 and H3-B05. H3-C04 is PLANNED; H3-B05 is VERIFIED with candidate 31c195f... Thus the original no-launch/no-ready disposition is supported by C04 alone and is prudent with the unresolved coordinator pin delta, but its adoption-record-missing rationale is false. No C04 completion is inferred."
+    },
+    "original_terminal_disposition": {
+      "result": "MATERIALLY_CORRECT_ACTION_WITH_INACCURATE_SUPPORT",
+      "evidence": "Do not launch or mark C05 ready remains supported: C04 is still PLANNED and C05's core coordinator fingerprint differs from the authority Atlas C05 coordinator fingerprint. The receipt's adoption-evidence-missing blocker is disproven. Its statement that both the core and Atlas consume candidate blob 7af1... is disproven for the Atlas."
+    }
+  },
+  "findings": [
+    {
+      "id": "C05-B05-RECHECK-ADOPTION-ABSENCE-CLAIM-FALSE",
+      "severity": "material",
+      "detail": "The exact authority tree contains the committed ADOPTION_VERIFIED record with the required candidate SHA/tree and verification binding. Do not rely on missing adoption evidence as a blocker."
+    },
+    {
+      "id": "C05-B05-RECHECK-COORDINATOR-PIN-DIVERGENCE",
+      "severity": "blocking_for_c05_reconciliation",
+      "detail": "C05 core pins coordinator blob 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c; authority Atlas pins a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e. The original receipt recognized the B05 candidate/current-authority blob mismatch but misreported the Atlas pin as 7af1. Reconcile the exact contract delta before C05 dispatch/readiness."
+    },
+    {
+      "id": "C05-B05-RECHECK-C04-DEPENDENCY-UNSATISFIED",
+      "severity": "blocking",
+      "detail": "Authority Atlas leaves H3-C04 PLANNED, while C05 has a HARD_BUILD_DEPENDENCY on C04. C05 must remain unlaunched/not ready regardless of B05 adoption."
+    }
+  ],
+  "changed_paths": [
+    ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json"
+  ],
+  "push_status": "PENDING_NON_FORCE_FAST_FORWARD_PUSH",
+  "candidate": {
+    "branch": "verification/c05-b05-consumer-recheck-review-areaC-v2-20261006-0001",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "branch_head_before_receipt": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "note": "Review evidence-only candidate starts from the exact assigned base; final receipt commit identity is reported by the branch tip and user-facing handoff."
+  }
+}
