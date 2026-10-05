@@ -1,0 +1,48 @@
+{
+  "a07_core": {
+    "sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+    "version": "h3-a07-core-v1.0.0"
+  },
+  "base_a06_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+  "candidate_generation": null,
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-A07/task11/changed-paths.json",
+    ".orchestration/remaining-work/runs/H3-A07/task11/oracle-results.json",
+    ".orchestration/remaining-work/runs/H3-A07/task11/task11-receipt.json",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "contract_deltas": [],
+  "controller_branch": "integration/h3-a06-verified-adoption-a07-ready-20261005",
+  "controller_remote_tip_required": "7c598e82a3713290613456c9cbf411b0114ef96a",
+  "controller_snapshot": "7c598e82a3713290613456c9cbf411b0114ef96a",
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A07/task11/",
+  "false_green_oracles": {
+    "FG01": "PASS",
+    "FG02": "PASS",
+    "FG03": "PASS",
+    "FG04": "PASS",
+    "FG05": "PASS",
+    "FG06": "PASS",
+    "FG07": "PASS"
+  },
+  "focused_tests": {
+    "failed": 0,
+    "passed": 320,
+    "result": "PASS"
+  },
+  "interface_tests": {
+    "failed": 0,
+    "passed": 2,
+    "result": "PASS"
+  },
+  "problems": [],
+  "product_source_changed": false,
+  "push_status": "PENDING",
+  "schema_version": "h3-a07-task11-receipt.v1",
+  "status": "TASK11_GREEN",
+  "task": "H3-A07-TASK11-FALSE-GREEN-HARDENING-BUILD",
+  "task12_broad_regression": "NOT_RUN_BY_TASK11"
+}

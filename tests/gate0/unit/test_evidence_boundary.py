@@ -177,7 +177,7 @@ def capture_registered(n4a_lineage, monkeypatch, request):
                 7: (0xFADE0C01, 7), 0x10000: (0xFADE0C01, None),
             }[slot_type]
             wrong_blob_magic = (slot_type, wrong_magic, special_slot)
-        trace["expected"] = write_capture_bundle(
+        write_capture_bundle(
             build_context.sealed_destination.application_path,
             wrong_blob_magic=wrong_blob_magic,
         )
@@ -216,7 +216,6 @@ def capture_registered(n4a_lineage, monkeypatch, request):
         "application": application,
         "binding": binding,
         "trace": trace,
-        "expected": trace["expected"],
         "original_registry_lock_type": type(original_lock),
     }
 
@@ -518,6 +517,66 @@ def test_registered_value_equal_handoff_refuses_without_consuming_original():
     assert boundary._claim_n4a_lifecycle(
         capability, context, claimant="n4b_seal", handoff=handoff,
     ) is None
+
+
+def test_value_equal_capability_cannot_claim_registered_handoff():
+    boundary = _boundary()
+    context, _, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    copied_capability = copy.copy(capability)
+    assert copied_capability == capability
+    assert copied_capability is not capability
+
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            copied_capability, context, claimant="n4b_seal", handoff=handoff,
+        )
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="n4b_seal", handoff=handoff,
+    ) is None
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            capability, context, claimant="n4b_seal", handoff=handoff,
+        )
+
+
+def test_task11_contract_rejects_stale_v7_numbering():
+    core_version = "h3-a07-core-v1.0.0"
+    core_sha256 = "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7"
+    controller_snapshot = "7c598e82a3713290613456c9cbf411b0114ef96a"
+    successor_spec_blob = "d3d7a4611e375317e651049bceb345fe0d879744"
+    successor_plan_blob = "5770a349b2b052e201d9c49b78092cb41bb38d39"
+    successor_task11_tests = (
+        "test_old_frozen_seal_signature_cannot_accept_new_handoff_contract",
+        "test_projection_fixture_does_not_supply_expected_values_to_verifier",
+        "test_manifest_expected_bytes_are_independent_literal",
+        "test_missing_member_cannot_be_hidden_by_empty_fixture_default",
+    )
+
+    core_text = subprocess.run(
+        ("git", "show", f"{controller_snapshot}:.orchestration/remaining-work/prompts/H3-A07/core.md"),
+        check=True, stdout=subprocess.PIPE,
+    ).stdout
+    assert hashlib.sha256(core_text).hexdigest() == core_sha256
+    assert f"Frozen Core {core_version}" in core_text.decode("utf-8")
+    spec_text = subprocess.run(
+        ("git", "cat-file", "blob", successor_spec_blob),
+        check=True, stdout=subprocess.PIPE,
+    ).stdout.decode("utf-8")
+    plan_text = subprocess.run(
+        ("git", "cat-file", "blob", successor_plan_blob),
+        check=True, stdout=subprocess.PIPE,
+    ).stdout.decode("utf-8")
+    old_plan = Path(
+        "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md",
+    ).read_text(encoding="utf-8")
+    successor_task11 = plan_text.split("### Task 11:", 1)[1].split("### Task 12:", 1)[0]
+    legacy_task11 = old_plan.split("### Task 11 —", 1)[1].split("### Task 12 —", 1)[0]
+
+    assert all(name in successor_task11 for name in successor_task11_tests)
+    assert "Task 11" in spec_text or "Task-11" in spec_text
+    assert "P19 four reference arms and P20 closed two-mode retention" in legacy_task11
+    assert not any(name in legacy_task11 for name in successor_task11_tests)
 
 
 def test_dead_registered_handoff_refuses_without_consuming_capability():

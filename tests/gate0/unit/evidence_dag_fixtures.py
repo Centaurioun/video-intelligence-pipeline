@@ -120,28 +120,16 @@ def capture_bundle_bytes(wrong_blob_magic=None):
             struct.pack_into(">32s", mutated,
                              absolute_cd + hash_offset - special_slot * 32, digest)
         executable = bytes(mutated)
-    expected = {
-        "executable_code_region_bytes": code,
-        "info_plist_bytes": info,
-        "code_resources_bytes": resources,
-        "superblob_index_bytes": index,
-        "code_directory_bytes": code_directory,
-        "entitlements_blob_bytes": entitlements,
-        "der_entitlements_blob_bytes": der,
-        "requirements_blob_sha256": hashlib.sha256(requirements).hexdigest(),
-        "cms_signature_blob_sha256": hashlib.sha256(cms).hexdigest(),
-    }
-    return executable, info, resources, expected
+    return executable, info, resources
 
 
 def write_capture_bundle(application_path, wrong_blob_magic=None):
-    executable, info, resources, expected = capture_bundle_bytes(wrong_blob_magic)
+    executable, info, resources = capture_bundle_bytes(wrong_blob_magic)
     (application_path / "Contents/MacOS").mkdir(parents=True)
     (application_path / "Contents/_CodeSignature").mkdir()
     (application_path / "Contents/MacOS/StageBSandboxRunner").write_bytes(executable)
     (application_path / "Contents/Info.plist").write_bytes(info)
     (application_path / "Contents/_CodeSignature/CodeResources").write_bytes(resources)
-    return expected
 
 @pytest.fixture
 def evidence_dag_plan_contract():

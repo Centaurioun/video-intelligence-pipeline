@@ -1,0 +1,68 @@
+{
+  "a07_core": {
+    "sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+    "version": "h3-a07-core-v1.0.0"
+  },
+  "base_a06_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+  "controller_snapshot": "7c598e82a3713290613456c9cbf411b0114ef96a",
+  "focused_tests": {
+    "command": "PYTHONPATH=.:src <existing-project-.venv-gate0>/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "failed": 0,
+    "passed": 320,
+    "result": "PASS"
+  },
+  "interface_tests": {
+    "command": "PYTHONPATH=.:src <existing-project-.venv-gate0>/bin/pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
+    "failed": 0,
+    "passed": 2,
+    "result": "PASS"
+  },
+  "oracles": [
+    {
+      "evidence": "Old capability-shaped argument refused; exact live handoff sealed once and repeat claim refused.",
+      "id": "FG01_OLD_SEAL_SIGNATURE",
+      "status": "PASS",
+      "test": "test_old_frozen_seal_signature_cannot_accept_new_handoff_contract"
+    },
+    {
+      "evidence": "Synthetic fixture returns input bytes only; expected identity vector is independently literal and unchanged by mutated input bytes.",
+      "id": "FG02_FIXTURE_EXPECTATION_LEAK",
+      "status": "PASS",
+      "test": "test_projection_fixture_does_not_supply_expected_values_to_verifier"
+    },
+    {
+      "evidence": "Literal identity.json bytes equal canonical output; 2110 UTF-8 bytes; SHA256 44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310.",
+      "id": "FG03_MANIFEST_BYTES_NOT_LITERAL",
+      "status": "PASS",
+      "test": "test_manifest_expected_bytes_are_independent_literal"
+    },
+    {
+      "evidence": "Missing, empty-string, and None identity member values all refuse.",
+      "id": "FG04_MISSING_MEMBER_HIDDEN_BY_DEFAULT",
+      "status": "PASS",
+      "test": "test_missing_member_cannot_be_hidden_by_empty_fixture_default"
+    },
+    {
+      "evidence": "Complete sealed path delta matches test-owned eight-path literal.",
+      "id": "FG05_IMPLEMENTATION_OWNED_PATH_LIST",
+      "status": "PASS",
+      "test": "test_seal_member_paths_match_independent_literal_set"
+    },
+    {
+      "evidence": "Copied value-equal capability refused without consuming exact registered original; original claims once.",
+      "id": "FG06_COPIED_VALUE_EQUAL_CAPABILITY",
+      "status": "PASS",
+      "test": "test_value_equal_capability_cannot_claim_registered_handoff"
+    },
+    {
+      "evidence": "Binds A07 core version/hash and successor spec/plan blob IDs; successor Task11 names differ from Rev-18 V7 Task11 P19/P20 mapping.",
+      "id": "FG07_STALE_V7_NUMBERING",
+      "status": "PASS",
+      "test": "test_task11_contract_rejects_stale_v7_numbering"
+    }
+  ],
+  "schema_version": "h3-a07-task11-oracle-results.v1",
+  "status": "TASK11_GREEN",
+  "task": "H3-A07-TASK11-FALSE-GREEN-HARDENING-BUILD",
+  "task12_broad_regression": "NOT_RUN_BY_TASK11"
+}

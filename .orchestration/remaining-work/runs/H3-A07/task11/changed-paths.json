@@ -1,0 +1,14 @@
+{
+  "base_a06_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-A07/task11/changed-paths.json",
+    ".orchestration/remaining-work/runs/H3-A07/task11/oracle-results.json",
+    ".orchestration/remaining-work/runs/H3-A07/task11/task11-receipt.json",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "product_source_changed": false,
+  "schema_version": "h3-a07-task11-changed-paths.v1"
+}

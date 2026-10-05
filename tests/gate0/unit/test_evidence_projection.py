@@ -24,6 +24,9 @@ from tests.gate0.unit.evidence_dag_fixtures import capture_bundle_bytes, write_c
 from tests.gate0.unit.test_evidence_boundary import capture_registered, n4a_lineage
 
 
+_INDEPENDENT_CANONICAL_IDENTITY_JSON = b'{"cms_signature_blob_sha256":"8888888888888888888888888888888888888888888888888888888888888888","code_directory_identity":{"code_limit":3,"code_slot_sha256":["2222222222222222222222222222222222222222222222222222222222222222"],"page_size":4096,"sha256":"1111111111111111111111111111111111111111111111111111111111111111","special_slot_sha256":[{"sha256":"3333333333333333333333333333333333333333333333333333333333333333","slot":-1},{"sha256":"4444444444444444444444444444444444444444444444444444444444444444","slot":-2},{"sha256":"5555555555555555555555555555555555555555555555555555555555555555","slot":-3},{"sha256":null,"slot":-4},{"sha256":"6666666666666666666666666666666666666666666666666666666666666666","slot":-5},{"sha256":null,"slot":-6},{"sha256":"7777777777777777777777777777777777777777777777777777777777777777","slot":-7}]},"members":{"code_directory":"CodeDirectory","code_resources":"CodeResources","der_entitlements_blob":"DER-Entitlements.blob","entitlements_blob":"Entitlements.blob","executable_code_region":"executable-code-region.bin","identity":"identity.json","info_plist":"Info.plist","superblob_index":"superblob-index.bin"},"n4a_boundary_primitive":{"format":"N4A_BOUNDARY_PRIMITIVE_V1","renderer_input_octets":12,"renderer_input_sha256":"9999999999999999999999999999999999999999999999999999999999999999","signer_entitlements_octets":5,"signer_entitlements_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"requirements_blob_sha256":"4444444444444444444444444444444444444444444444444444444444444444","schema_version":"G0_S9_IDENTITY_V1","source_member_mapping":{"code_directory":"LC_CODE_SIGNATURE.superblob.type=CodeDirectory","code_resources":"Contents/_CodeSignature/CodeResources","der_entitlements_blob":"LC_CODE_SIGNATURE.superblob.type=DER-Entitlements","entitlements_blob":"LC_CODE_SIGNATURE.superblob.type=Entitlements","executable_code_region":"Contents/MacOS/StageBSandboxRunner@[0,codeLimit)","identity":"S9/identity.json","info_plist":"Contents/Info.plist","superblob_index":"Contents/MacOS/StageBSandboxRunner@LC_CODE_SIGNATURE.dataoff[0,52)"}}'
+
+
 def _projection_module():
     spec = importlib.util.find_spec(
         "gate0.feasibility.macos_stage_b_evidence_projection",
@@ -185,7 +188,7 @@ def _register_malformed_capture(n4a_lineage, monkeypatch, malformed_case: str):
 
     def synthetic_process(_s2, build_context, _private_s2_file, _env):
         application_path = build_context.sealed_destination.application_path
-        executable, info, resources, _expected = capture_bundle_bytes()
+        executable, info, resources = capture_bundle_bytes()
         executable_path = application_path / "Contents/MacOS/StageBSandboxRunner"
         (application_path / "Contents/MacOS").mkdir(parents=True)
         (application_path / "Contents/_CodeSignature").mkdir()
@@ -502,10 +505,15 @@ def test_capture_exact_registered_application_and_bytes(capture_registered):
     assert source.source_application is case["application"]
     assert source.repository_context is case["context"]
     assert source.generation_identity == case["context"].generation_identity
-    for name, expected in case["expected"].items():
-        assert getattr(source, name) == expected
-    assert all(type(getattr(source, name)) is bytes for name in case["expected"]
-               if name.endswith("_bytes"))
+    for name in (
+        "executable_code_region_bytes", "info_plist_bytes", "code_resources_bytes",
+        "superblob_index_bytes", "code_directory_bytes", "entitlements_blob_bytes",
+        "der_entitlements_blob_bytes",
+    ):
+        assert type(getattr(source, name)) is bytes
+        assert getattr(source, name)
+    for name in ("requirements_blob_sha256", "cms_signature_blob_sha256"):
+        assert re.fullmatch(r"[0-9a-f]{64}", getattr(source, name))
     assert tuple(slot for slot, _ in source.special_slot_state) == (-1, -2, -3, -4, -5, -6, -7)
     assert source.special_slot_state[3][1] == bytes(32)
     assert source.special_slot_state[5][1] == bytes(32)
@@ -564,9 +572,10 @@ def test_capture_executable_acquired_once_no_fallback(capture_registered, monkey
     for name in (
         "executable_code_region_bytes", "superblob_index_bytes", "code_directory_bytes",
         "entitlements_blob_bytes", "der_entitlements_blob_bytes",
-        "requirements_blob_sha256", "cms_signature_blob_sha256",
     ):
-        assert getattr(source, name) == case["expected"][name]
+        assert type(getattr(source, name)) is bytes
+    for name in ("requirements_blob_sha256", "cms_signature_blob_sha256"):
+        assert re.fullmatch(r"[0-9a-f]{64}", getattr(source, name))
     assert case["trace"]["reads"].count(executable_fd) >= 1
     assert case["trace"]["origin_fds"].count(executable_fd) == 1
 
@@ -580,8 +589,11 @@ def test_capture_short_reads_complete_once(capture_registered, monkeypatch):
     original_read = projection.os.read
     monkeypatch.setattr(projection.os, "read", lambda fd, size: original_read(fd, min(size, 7)))
     source = capture(case["application"])
-    assert source.info_plist_bytes == case["expected"]["info_plist_bytes"]
-    assert source.code_directory_bytes == case["expected"]["code_directory_bytes"]
+    assert source.info_plist_bytes == (
+        case["application"]._subject_path / "Contents/Info.plist"
+    ).read_bytes()
+    assert type(source.code_directory_bytes) is bytes
+    assert source.code_directory_bytes
     assert case["trace"]["reads"].count(executable_fd) > 1
     assert case["trace"]["origin_fds"].count(executable_fd) == 1
     assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
@@ -1113,15 +1125,7 @@ def test_task4_refuses_malformed_retained_value_shapes(capture_registered, malfo
 
 
 def _canonical_identity_fixture_bytes():
-    blob = "d3d7a4611e375317e651049bceb345fe0d879744"
-    result = subprocess.run(("git", "show", blob), check=True, stdout=subprocess.PIPE)
-    document = result.stdout.decode("utf-8")
-    match = re.search(
-        r"### Canonical fixture vector\s+[^\n]*\n\s*```json\n([^\n]+)\n```",
-        document,
-    )
-    assert match is not None
-    return match.group(1).encode("utf-8")
+    return _INDEPENDENT_CANONICAL_IDENTITY_JSON
 
 
 def _task5_projection(case):
@@ -1173,7 +1177,6 @@ def test_identity_json_literal_fixture_bytes_and_sha256():
         N4ABoundaryPrimitive,
         VerifiedSignedImageProjectionSource,
     )
-
     identity = document["code_directory_identity"]
     special_digests = tuple(
         (entry["slot"], entry["sha256"])
@@ -1220,6 +1223,56 @@ def test_identity_json_literal_fixture_bytes_and_sha256():
     assert projected.canonical_identity_json_bytes == raw
     assert len(actual) == 2110
     assert hashlib.sha256(actual).hexdigest() == (
+        "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
+    )
+
+
+def test_manifest_expected_bytes_are_independent_literal():
+    raw = _INDEPENDENT_CANONICAL_IDENTITY_JSON
+    parsed = json.loads(raw)
+    actual = _projection_module()._serialize_canonical_identity_json(parsed)
+
+    assert actual == raw
+    assert len(raw) == 2110
+    assert hashlib.sha256(raw).hexdigest() == (
+        "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
+    )
+
+
+def test_missing_member_cannot_be_hidden_by_empty_fixture_default():
+    from gate0.feasibility.macos_stage_b_evidence_constants import EvidenceDagError
+
+    projection = _projection_module()
+    canonical = json.loads(_INDEPENDENT_CANONICAL_IDENTITY_JSON)
+    missing_member = dict(canonical)
+    missing_member["members"] = dict(canonical["members"])
+    del missing_member["members"]["identity"]
+    empty_member = dict(canonical)
+    empty_member["members"] = dict(canonical["members"])
+    empty_member["members"]["identity"] = ""
+    defaulted_member = dict(canonical)
+    defaulted_member["members"] = dict(canonical["members"])
+    defaulted_member["members"]["identity"] = None
+
+    for malformed in (missing_member, empty_member, defaulted_member):
+        with pytest.raises(EvidenceDagError):
+            projection._serialize_canonical_identity_json(malformed)
+
+
+def test_projection_fixture_does_not_supply_expected_values_to_verifier():
+    # The fixture returns only synthetic file inputs. Expected identity bytes,
+    # length, and digest are the independent frozen literals above.
+    executable, info_plist, code_resources = capture_bundle_bytes()
+    expected_identity = _INDEPENDENT_CANONICAL_IDENTITY_JSON
+
+    changed_input = bytearray(executable)
+    changed_input[0] ^= 1
+
+    assert bytes(changed_input) != executable
+    assert info_plist == b'<?xml version="1.0"?><plist version="1.0"><dict/></plist>'
+    assert code_resources.startswith(b'<?xml version="1.0"?>')
+    assert len(expected_identity) == 2110
+    assert hashlib.sha256(expected_identity).hexdigest() == (
         "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
     )
 

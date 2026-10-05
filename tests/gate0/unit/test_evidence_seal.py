@@ -7,6 +7,7 @@ import hashlib
 import json
 import multiprocessing
 import os
+import inspect
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +20,7 @@ import pytest
 
 from gate0.feasibility.macos_stage_b_evidence_constants import (
     AuthorityTuple, EvidenceDagError, FrozenArtifact, N4ASealHandoff,
+    N4BPublicationRefusedError,
 )
 from gate0.feasibility.macos_stage_b_evidence_authority import derive_generation_identity
 from gate0.feasibility import macos_stage_b_evidence_anchor as anchor_mod
@@ -243,6 +245,37 @@ def test_unregistered_or_copied_handoff_is_rejected(n4b_case):
         _seal_module().seal_n4b(n4b_case["s7"], copied)
     result = _seal_module().seal_n4b(n4b_case["s7"], original)
     assert result.parent_s7_commit_sha == n4b_case["s7"].commit_sha
+
+
+def test_old_frozen_seal_signature_cannot_accept_new_handoff_contract(n4b_case):
+    module = _seal_module()
+    # Successor spec §5 fixes the parameter names independently of runtime code.
+    assert tuple(inspect.signature(module.seal_n4b).parameters) == ("s7", "handoff")
+    with pytest.raises(N4BPublicationRefusedError):
+        module.seal_n4b(n4b_case["s7"], n4b_case["capability"])
+
+    result = module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    assert result.parent_s7_commit_sha == n4b_case["s7"].commit_sha
+    with pytest.raises(N4BPublicationRefusedError):
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+
+
+def test_seal_member_paths_match_independent_literal_set(n4b_case):
+    expected_paths = {
+        "S9/executable-code-region.bin",
+        "S9/Info.plist",
+        "S9/CodeResources",
+        "S9/superblob-index.bin",
+        "S9/CodeDirectory",
+        "S9/Entitlements.blob",
+        "S9/DER-Entitlements.blob",
+        "S9/identity.json",
+    }
+    before = _tree_entries(n4b_case["s7"].commit_sha, n4b_case["root"])
+    result = _seal_module().seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    after = _tree_entries(result.commit_sha, n4b_case["root"])
+
+    assert set(after) - set(before) == expected_paths
 
 
 def test_wrong_primitive_or_projection_alias_refuses(n4b_case):
