@@ -62,8 +62,9 @@
   "unlocks": [],
   "push_status": {
     "candidate_evidence_commit": "PUSHED_NON_FORCE",
-    "receipt_commit": "PENDING",
+    "receipt_commit": "PUSHED_NON_FORCE",
     "remote": "origin",
-    "branch": "implementation/c03-lifecycle-v102-areaC-v2-20261006-0001"
+    "branch": "implementation/c03-lifecycle-v102-areaC-v2-20261006-0001",
+    "receipt_commit_sha_before_push_status_update": "1e866c72491d8e345e9e4eb5f3756a76466cdca8"
   }
 }
