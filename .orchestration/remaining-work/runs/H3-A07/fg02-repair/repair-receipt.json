@@ -29,7 +29,7 @@
   },
   "canonical_main_integration": "NOT_AUTHORIZED_AND_NOT_PERFORMED",
   "unlocks": [],
-  "push_status": "PENDING",
+  "push_status": "PUSHED_NON_FORCE_BRANCH",
   "static_checks": {
     "git_diff_check": "PASS",
     "exact_product_changed_path_audit": "PASS: tests/gate0/unit/test_evidence_projection.py only",
@@ -44,5 +44,7 @@
         "seven pre-existing tracked Stage-B evidence source files are classified outside the verifier authorized-source set on this frozen candidate base"
       ]
     }
-  }
+  },
+  "pushed_branch": "repair/h3-a07-fg02-fixture-independence-20261005",
+  "pre_finalization_evidence_head": "c5f1d4478a1db58b0eb432e4b2182bff718d3c57"
 }
