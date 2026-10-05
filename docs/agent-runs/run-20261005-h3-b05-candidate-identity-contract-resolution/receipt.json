@@ -1,0 +1,31 @@
+{
+  "task": "H3-B05-224-CANDIDATE-IDENTITY-CONTRACT-RESOLUTION",
+  "status": "ARCHITECTURE_GAP_REQUIRES_APPROVAL",
+  "type": "DESIGN_DIAGNOSTIC_READ_ONLY",
+  "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
+  "base_sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
+  "canonical_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "candidate_identity_sha256_existing_definition": null,
+  "proposal": "docs/agent-runs/run-20261005-h3-b05-candidate-identity-contract-resolution/architecture-gap-proposal.md",
+  "product_or_contract_modified": false,
+  "t4_implemented": false,
+  "hash_computed": false,
+  "problems": [
+    "P-H3-B05-CANDIDATE-IDENTITY-CONSTRUCTION-UNSPECIFIED",
+    "P-H3-B05-CANDIDATE-IDENTITY-MANIFEST-BINDING-UNRESOLVED"
+  ],
+  "execution_branch_start_sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
+  "execution_branch_sync_at_checkpoint": "local integration/h3-a07-verified-adoption-20261005 equals fetched origin/integration/h3-a07-verified-adoption-20261005 at 66b67fdb036a590eb9e568279c0394e115e12100; the branch advanced with two A07 durability commits during this task and was rechecked before staging this task's artifacts",
+  "canonical_main_observation": "local main equals fetched origin/main at canonical_main_sha",
+  "verification": {
+    "performed": [
+      "read-only source/authority comparison across named exact refs",
+      "proposal reference and requirement checklist review",
+      "python3 -m json.tool receipt parse",
+      "scripts/verify-workspace.sh (exit 1 only for expected local-branch-is-not-main check; embedded tracked-file secret scan passed)",
+      "high-confidence secret-marker scan of this task's authorized artifact directory (no matches)"
+    ],
+    "product_tests": "NOT_RUN_READ_ONLY_DESIGN_DIAGNOSTIC"
+  },
+  "push_status": "PENDING_NON_FORCE_PUSH_OF_TASK_ONLY_COMMIT"
+}
