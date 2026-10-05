@@ -24,6 +24,7 @@
   "code_review": "Reviewer 001: final focused review APPROVE on commit 351c0bca993e504f1a522e9ad3311c0b2878adc4; both Important findings addressed, no remaining finding in scope. See reviewer-001.md, reviewer-001-followup.md, and reviewer-001-final.md. This is design review, not owner approval.",
   "problems": ["Owner decisions required: authoritative storage location, controller identity/ownership, CAS primitive, reservation recovery authority, and exact integration serialization boundary."],
   "verification": {"workspace_verifier": "FAIL with two baseline/context checks: local branch is not main (expected design branch); reference-pack source/map integrity is INPUT_NOT_AVAILABLE. All other printed checks passed, including high-confidence tracked-secret scan.", "scoped_secret_scan": "PASS; no matches in design spec/run artifacts.", "json_parse": "PASS for alternatives.json, authority-map.json, race-model.json, receipt.json.", "diff_check": "PASS."},
-  "push_status": "PENDING_FINAL_VERIFICATION_AND_PUSH; owner design approval remains open.",
+  "canonical_main_observation": "Local main e9eeaf939c7ab233b34d5c03298fd1399fa15c47 is behind origin/main 6cce8777b6aa9ad672a5ca36428506f78d30db6f; linked canonical-main worktree has pre-existing staged/unstaged changes and was left untouched.",
+  "push_status": "PUSHED_NON_FORCE; local design head and origin/design/g01-e2-current-history-authority-20261005 matched at 34329285dc7ccc1c243a66e402077cce0c8bba27 before this receipt update. Receipt update will be pushed as a subsequent fast-forward.",
   "next_action": "owner design approval before E2 implementation planning/resume"
 }
