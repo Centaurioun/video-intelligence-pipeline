@@ -10,8 +10,9 @@ import subprocess
 import tempfile
 
 from gate0.feasibility.macos_stage_b_evidence_constants import (
-    EvidenceDagError, EvidenceFailureCode, FrozenArtifact, N4ASealHandoff,
-    S7AnchorCreateResult, SealResult,
+    EvidenceDagError, EvidenceFailureCode, FrozenArtifact,
+    N4ASealHandoff, N4BPublicationIndeterminateError,
+    N4BPublicationRefusedError, S7AnchorCreateResult, SealResult,
 )
 from gate0.feasibility import macos_stage_b_evidence_anchor as anchor_mod
 from gate0.feasibility import macos_stage_b_evidence_boundary as boundary_mod
@@ -28,6 +29,16 @@ _MEMBER_FIELDS = (
     ("Entitlements.blob", "entitlements_blob_bytes"),
     ("DER-Entitlements.blob", "der_entitlements_blob_bytes"),
     ("identity.json", "canonical_identity_json_bytes"),
+)
+_FIXED_S9_PATHS = (
+    "S9/executable-code-region.bin",
+    "S9/Info.plist",
+    "S9/CodeResources",
+    "S9/superblob-index.bin",
+    "S9/CodeDirectory",
+    "S9/Entitlements.blob",
+    "S9/DER-Entitlements.blob",
+    "S9/identity.json",
 )
 
 
@@ -105,6 +116,8 @@ def _validate_handoff_content(handoff: N4ASealHandoff) -> tuple[tuple[str, bytes
         if type(value) is not bytes:
             _fail(f"N4B projection member {name} is not immutable bytes")
         members.append((f"S9/{name}", value))
+    if {path for path, _value in members} != set(_FIXED_S9_PATHS):
+        _fail("N4B handoff member mapping differs from the fixed S9 path set")
     return tuple(members)
 
 
@@ -171,8 +184,7 @@ def _validate_staged_tree(
         tree_sha, root, object_directory=object_directory,
         alternate_object_directory=alternate_object_directory,
     )
-    expected_paths = {path for path, _value in members}
-    if (set(staged) - set(before) != expected_paths
+    if (set(staged) - set(before) != set(_FIXED_S9_PATHS)
             or set(before) - set(staged)
             or {path: staged[path] for path in before} != before):
         _fail("N4B tree differs from S7 by more than its fixed additive projection")
@@ -227,6 +239,67 @@ def _pack_payload(
             or not index_path.is_file() or index_path.is_symlink()):
         _fail("N4B temporary pack or index is unavailable")
     return pack_sha, pack_path.read_bytes(), index_path.read_bytes()
+
+
+def _verify_published_candidate(
+    commit_sha: str, tree_sha: str, parent_sha: str, pack_sha: str,
+    members: tuple[tuple[str, bytes], ...], root: Path,
+) -> dict[str, tuple[str, str, str]]:
+    """Reread every seal invariant using only the repository's real ODB."""
+    expected_bytes = dict(members)
+    stage = "real_odb_commit_type"
+
+    def run(argv: tuple[str, ...]) -> bytes:
+        return _git_input(argv, root, b"")
+
+    try:
+        if run(("cat-file", "-t", commit_sha)).decode("ascii", "strict").strip() != "commit":
+            _fail("published N4B object is not a commit")
+
+        stage = "real_odb_commit_parent"
+        parents = run(("rev-list", "--parents", "-n", "1", commit_sha))
+        if parents.decode("ascii", "strict").split() != [commit_sha, parent_sha]:
+            _fail("published N4B commit does not have the exact sole S7 parent")
+
+        stage = "real_odb_commit_tree"
+        actual_tree = run(("rev-parse", "--verify", f"{commit_sha}^{{tree}}"))
+        if actual_tree.decode("ascii", "strict").strip() != tree_sha:
+            _fail("published N4B commit tree differs from the validated tree")
+
+        stage = "real_odb_tree_entries"
+        before = _tree_entries(parent_sha, root)
+        published = _tree_entries(commit_sha, root)
+        if (set(published) - set(before) != set(_FIXED_S9_PATHS)
+                or set(before) - set(published)
+                or {path: published[path] for path in before} != before):
+            _fail("published N4B tree differs from the fixed additive S9 projection")
+
+        for path in _FIXED_S9_PATHS:
+            stage = f"real_odb_blob_type:{path}"
+            entry = published.get(path)
+            if entry is None or entry[:2] != ("100644", "blob"):
+                _fail("published N4B projection member is not a regular blob")
+            object_type = run(("cat-file", "-t", entry[2]))
+            if object_type.decode("ascii", "strict").strip() != "blob":
+                _fail("published N4B projection object is not a blob")
+
+            stage = f"real_odb_blob_bytes:{path}"
+            if run(("cat-file", "blob", entry[2])) != expected_bytes[path]:
+                _fail("published N4B blob bytes differ from the handoff projection")
+
+        stage = "real_odb_no_self_reference"
+        identity = expected_bytes["S9/identity.json"]
+        if any(value.encode("ascii") in identity for value in (commit_sha, tree_sha, parent_sha)):
+            _fail("published N4B identity contains a prohibited self-reference")
+        return published
+    except N4BPublicationIndeterminateError:
+        raise
+    except Exception as exc:
+        raise N4BPublicationIndeterminateError(
+            EvidenceFailureCode.EVIDENCE_REFERENCE_UNRESOLVED,
+            f"N4B publication became visible but {stage} failed: {type(exc).__name__}",
+            commit_sha, tree_sha, pack_sha, stage,
+        ) from exc
 
 
 def _publish_object_pack(
@@ -342,19 +415,28 @@ def _write_b(s7: S7AnchorCreateResult, members: tuple[tuple[str, bytes], ...]) -
             object_directory=object_directory,
             alternate_object_directory=alternate_object_directory,
         )
-        identity = dict(members)["S9/identity.json"]
-        result_members = tuple((path, staged_entries[path][2]) for path, _value in members)
-        result = SealResult(
-            commit_sha, tree_sha, s7.commit_sha,
-            result_members, hashlib.sha256(identity).hexdigest(),
-        )
     _publish_object_pack(real_object_directory, pack_sha, pack_bytes, index_bytes)
-    return result
+    published_entries = _verify_published_candidate(
+        commit_sha, tree_sha, s7.commit_sha, pack_sha, members, root,
+    )
+    identity = dict(members)["S9/identity.json"]
+    result_members = tuple(
+        (path, published_entries[path][2]) for path in _FIXED_S9_PATHS
+    )
+    return SealResult(
+        commit_sha, tree_sha, s7.commit_sha,
+        result_members, hashlib.sha256(identity).hexdigest(),
+    )
 
 
 def seal_n4b(s7: S7AnchorCreateResult, handoff: N4ASealHandoff) -> SealResult:
     """Seal the exact live N4A handoff beneath its exact S7 anchor."""
-    context = boundary_mod._claim_n4a_handoff(handoff)
-    _read_and_verify_s7(s7, context)
-    members = _validate_handoff_content(handoff)
-    return _write_b(s7, members)
+    try:
+        context = boundary_mod._claim_n4a_handoff(handoff)
+        _read_and_verify_s7(s7, context)
+        members = _validate_handoff_content(handoff)
+        return _write_b(s7, members)
+    except N4BPublicationIndeterminateError:
+        raise
+    except EvidenceDagError as exc:
+        raise N4BPublicationRefusedError(exc.code, exc.reason) from exc

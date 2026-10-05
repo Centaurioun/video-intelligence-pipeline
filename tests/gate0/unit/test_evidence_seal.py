@@ -347,15 +347,19 @@ def _install_tree_drift(module, n4b_case, monkeypatch, drift, *, commit_calls=No
 def test_b_parent_is_exact_s7(n4b_case, monkeypatch):
     module = _seal_module()
     _install_tree_drift(module, n4b_case, monkeypatch, "wrong-parent")
-    with pytest.raises(EvidenceDagError):
+    with pytest.raises(EvidenceDagError) as captured:
         module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    assert type(captured.value).__name__ == "N4BPublicationRefusedError"
+    assert captured.value.outcome is constants_mod.N4BPublicationOutcome.REFUSED
 
 
 def test_b_adds_exact_eight_fixed_projection_paths(n4b_case, monkeypatch):
     module = _seal_module()
     _install_tree_drift(module, n4b_case, monkeypatch, "extra-path")
-    with pytest.raises(EvidenceDagError):
+    with pytest.raises(EvidenceDagError) as captured:
         module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    assert type(captured.value).__name__ == "N4BPublicationRefusedError"
+    assert captured.value.outcome is constants_mod.N4BPublicationOutcome.REFUSED
 
 
 def test_inherited_s7_entries_are_unchanged(n4b_case, monkeypatch):
@@ -427,8 +431,8 @@ def test_failed_object_index_publication_leaves_real_object_database_unchanged(
 
     def fail_pack_link(source, destination, *args, **kwargs):
         link_calls.append((source, destination))
-        if len(link_calls) == 2:
-            raise OSError("synthetic index publication failure")
+        if Path(destination).suffix == ".pack":
+            raise OSError("synthetic final pack-link failure")
         return original_link(source, destination, *args, **kwargs)
 
     def fail_orphan_index_cleanup(path, *args, **kwargs):
@@ -451,12 +455,106 @@ def test_failed_object_index_publication_leaves_real_object_database_unchanged(
         f"new={sorted(objects_after - objects_before)!r}"
     )
     assert objects_after == objects_before
-    assert not module.Path(link_calls[1][1]).exists()
+    assert [Path(destination).suffix for _source, destination in link_calls] == [
+        ".idx", ".pack",
+    ]
+    assert not Path(link_calls[-1][1]).exists()
+
+
+def test_production_path_oracle_is_independent_of_member_field_table(n4b_case, monkeypatch):
+    module = _seal_module()
+    original_fields = module._MEMBER_FIELDS
+    monkeypatch.setattr(module, "_MEMBER_FIELDS", (
+        ("unexpected.bin", original_fields[0][1]), *original_fields[1:],
+    ))
+    objects_before = _repository_object_ids(n4b_case["root"])
+    with pytest.raises(EvidenceDagError) as captured:
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    assert type(captured.value).__name__ == "N4BPublicationRefusedError"
+    assert captured.value.outcome is constants_mod.N4BPublicationOutcome.REFUSED
+    assert _repository_object_ids(n4b_case["root"]) == objects_before
+    assert not list((n4b_case["root"] / ".git" / "objects" / "pack").glob("pack-*.pack"))
+
+
+def test_postpublication_real_odb_read_failure_is_indeterminate_and_never_cleaned(
+    n4b_case, monkeypatch,
+):
+    module = _seal_module()
+    original_link = module.os.link
+    original_git_input = module._git_input
+    original_unlink = module.Path.unlink
+    pack_visible = False
+    real_reads = []
+    final_unlinks = []
+    candidate_commit = None
+
+    def observe_pack_link(source, destination, *args, **kwargs):
+        nonlocal pack_visible
+        result = original_link(source, destination, *args, **kwargs)
+        if Path(destination).suffix == ".pack":
+            pack_visible = True
+        return result
+
+    def fail_first_real_odb_read(
+        argv, cwd, input_bytes, *, index_file=None,
+        object_directory=None, alternate_object_directory=None,
+    ):
+        nonlocal candidate_commit
+        if pack_visible and object_directory is None and alternate_object_directory is None:
+            real_reads.append((argv, object_directory, alternate_object_directory))
+            if argv and argv[0] == "cat-file" and len(argv) >= 3 and argv[1] == "-t":
+                candidate_commit = argv[2]
+                raise OSError("synthetic real ODB read failure")
+        return original_git_input(
+            argv, cwd, input_bytes, index_file=index_file,
+            object_directory=object_directory,
+            alternate_object_directory=alternate_object_directory,
+        )
+
+    def record_final_unlink(path, *args, **kwargs):
+        if pack_visible and Path(path).suffix in {".pack", ".idx"}:
+            final_unlinks.append(Path(path))
+        return original_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(module.os, "link", observe_pack_link)
+    monkeypatch.setattr(module, "_git_input", fail_first_real_odb_read)
+    monkeypatch.setattr(module.Path, "unlink", record_final_unlink)
+
+    with pytest.raises(EvidenceDagError) as captured:
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+
+    error = captured.value
+    assert type(error).__name__ == "N4BPublicationIndeterminateError"
+    assert error.outcome is constants_mod.N4BPublicationOutcome.PUBLICATION_INDETERMINATE
+    assert candidate_commit is not None
+    assert getattr(error, "candidate_commit_sha", None) == candidate_commit
+    assert len(getattr(error, "candidate_tree_sha", "")) == 40
+    assert len(getattr(error, "pack_sha", "")) == 40
+    assert getattr(error, "failed_check", None) == "real_odb_commit_type"
+    with pytest.raises(AttributeError):
+        error.pack_sha = "0" * 40
+    assert not hasattr(error, "cleanup")
+    assert real_reads and all(
+        object_directory is None and alternate_object_directory is None
+        for _argv, object_directory, alternate_object_directory in real_reads
+    )
+    assert not final_unlinks
+    assert list((n4b_case["root"] / ".git" / "objects" / "pack").glob(
+        f"pack-{error.pack_sha}.pack",
+    ))
+    assert not any(
+        error.candidate_commit_sha in line
+        for line in subprocess.run(
+            ("git", "for-each-ref", "--format=%(objectname)"),
+            cwd=n4b_case["root"], check=True, stdout=subprocess.PIPE,
+        ).stdout.decode("ascii").splitlines()
+    )
 
 
 def test_normal_b_tree_reads_back_exact_git_objects(n4b_case):
     module = _seal_module()
     result = module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    assert result.outcome is constants_mod.N4BPublicationOutcome.SUCCESS
     parent = git_mod.commit_parent(result.commit_sha)
     assert parent == n4b_case["s7"].commit_sha
     before = _tree_entries(n4b_case["s7"].commit_sha, n4b_case["root"])

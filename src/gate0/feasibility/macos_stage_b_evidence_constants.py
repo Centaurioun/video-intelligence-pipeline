@@ -7,6 +7,10 @@ from pathlib import Path, PurePath
 from typing import Any
 
 EvidenceFailureCode = Enum('EvidenceFailureCode', {'AUTHORITY_ECHO_MISMATCH': 'AUTHORITY_ECHO_MISMATCH', 'AUTHORITY_CONSUMPTION_NOT_RECORDED': 'AUTHORITY_CONSUMPTION_NOT_RECORDED', 'GENERATION_IDENTITY_COLLISION': 'GENERATION_IDENTITY_COLLISION', 'RENDER_INPUT_NOT_FROZEN': 'RENDER_INPUT_NOT_FROZEN', 'OUTPUT_ROOT_AMBIGUOUS': 'OUTPUT_ROOT_AMBIGUOUS', 'PREBUILD_ANCHOR_NOT_FROZEN': 'PREBUILD_ANCHOR_NOT_FROZEN', 'FROZEN_EVIDENCE_MUTATED_BY_BUILD': 'FROZEN_EVIDENCE_MUTATED_BY_BUILD', 'ANCHOR_DIGEST_NOT_RECORDED': 'ANCHOR_DIGEST_NOT_RECORDED', 'BUILD_OUTPUT_SEAL_NOT_FROZEN': 'BUILD_OUTPUT_SEAL_NOT_FROZEN', 'SEAL_IDENTITY_HOME_INCOMPLETE': 'SEAL_IDENTITY_HOME_INCOMPLETE', 'SIGNING_ENTITLEMENTS_NOT_FROZEN': 'SIGNING_ENTITLEMENTS_NOT_FROZEN', 'SIGNING_IDENTITY_DRIFT': 'SIGNING_IDENTITY_DRIFT', 'SIGNED_BYTES_NOT_VERIFIER_DERIVED': 'SIGNED_BYTES_NOT_VERIFIER_DERIVED', 'ENTITLEMENT_ALLOWLIST_VIOLATION': 'ENTITLEMENT_ALLOWLIST_VIOLATION', 'ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE': 'ENTITLEMENT_POLICY_CLOSURE_DIVERGENCE', 'S8_NOT_RETAINED_EXACTLY': 'S8_NOT_RETAINED_EXACTLY', 'POLICY_CLOSURE_RESULT_NOT_RECORDED': 'POLICY_CLOSURE_RESULT_NOT_RECORDED', 'SEAL_PROJECTION_ELISION_INVALID': 'SEAL_PROJECTION_ELISION_INVALID', 'SEAL_PROJECTION_PRIVACY_VIOLATION': 'SEAL_PROJECTION_PRIVACY_VIOLATION', 'RENDER_NOT_BYTE_REPRODUCIBLE': 'RENDER_NOT_BYTE_REPRODUCIBLE', 'REPRODUCIBILITY_PROOF_VACUOUS': 'REPRODUCIBILITY_PROOF_VACUOUS', 'RESULT_MANIFEST_NOT_FINAL': 'RESULT_MANIFEST_NOT_FINAL', 'EVIDENCE_PACKAGE_NOT_ADDITIVE': 'EVIDENCE_PACKAGE_NOT_ADDITIVE', 'EVIDENCE_NOT_RETAINED': 'EVIDENCE_NOT_RETAINED', 'EVIDENCE_REFERENCE_UNRESOLVED': 'EVIDENCE_REFERENCE_UNRESOLVED', 'DEPENDENCY_INVENTORY_DERIVATION_INVALID': 'DEPENDENCY_INVENTORY_DERIVATION_INVALID', 'GENERATION_B_TIER1_GATE_UNMET': 'GENERATION_B_TIER1_GATE_UNMET', 'GATE_COVERAGE_INCOMPLETE': 'GATE_COVERAGE_INCOMPLETE', 'ENVELOPE_REFERENCE_NOT_ACCEPTED': 'ENVELOPE_REFERENCE_NOT_ACCEPTED'})
+class N4BPublicationOutcome(str, Enum):
+    REFUSED = "REFUSED"
+    PUBLICATION_INDETERMINATE = "PUBLICATION_INDETERMINATE"
+    SUCCESS = "SUCCESS"
 NativeCandidateClassification = Enum('NativeCandidateClassification', {'NON_NATIVE': 'NON_NATIVE', 'UNSUPPORTED_MACHO_CANDIDATE': 'UNSUPPORTED_MACHO_CANDIDATE', 'NATIVE_MEMBER': 'NATIVE_MEMBER'})
 CanonicalizationTerminalFamily = Enum('CanonicalizationTerminalFamily', {'SYMLINK_CYCLE': 'SYMLINK_CYCLE', 'DANGLING': 'DANGLING', 'CANONICALIZATION_FAILURE': 'CANONICALIZATION_FAILURE', 'RESOLVED_REGULAR_FILE': 'RESOLVED_REGULAR_FILE', 'RESOLVED_DIRECTORY': 'RESOLVED_DIRECTORY', 'RESOLVED_UNSUPPORTED_OBJECT': 'RESOLVED_UNSUPPORTED_OBJECT'})
 CanonicalizationFailureReason = Enum('CanonicalizationFailureReason', {'CANONICALIZATION_FAILURE_HOP_LIMIT': 'CANONICALIZATION_FAILURE_HOP_LIMIT'})
@@ -47,6 +51,36 @@ class EvidenceDagError(Exception):
 
     def __str__(self):
         return f"{self.code}:{self.reason}"
+
+class N4BPublicationRefusedError(EvidenceDagError):
+    @property
+    def outcome(self):
+        return N4BPublicationOutcome.REFUSED
+
+class N4BPublicationIndeterminateError(EvidenceDagError):
+    _DIAGNOSTIC_FIELDS = frozenset({
+        "candidate_commit_sha", "candidate_tree_sha", "pack_sha", "failed_check",
+    })
+
+    def __init__(
+        self, code, reason, candidate_commit_sha, candidate_tree_sha, pack_sha,
+        failed_check,
+    ):
+        super().__init__(code, reason)
+        object.__setattr__(self, "candidate_commit_sha", candidate_commit_sha)
+        object.__setattr__(self, "candidate_tree_sha", candidate_tree_sha)
+        object.__setattr__(self, "pack_sha", pack_sha)
+        object.__setattr__(self, "failed_check", failed_check)
+
+    def __setattr__(self, name, value):
+        if name in self._DIAGNOSTIC_FIELDS or name in {"code", "reason"}:
+            if hasattr(self, name):
+                raise AttributeError(f"{name} is immutable")
+        object.__setattr__(self, name, value)
+
+    @property
+    def outcome(self):
+        return N4BPublicationOutcome.PUBLICATION_INDETERMINATE
 @dataclass(frozen=True)
 class CanonicalizationResult:
     family: CanonicalizationTerminalFamily
@@ -150,7 +184,17 @@ class N4ASealHandoff:
     projection: SignedImageProjection
     source_application: N4ATransientApplication
 
-SealResult = make_dataclass('SealResult', [('commit_sha', Any), ('tree_sha', Any), ('parent_s7_commit_sha', Any), ('projection_members', Any), ('identity_json_sha256', Any)], frozen=True)
+@dataclass(frozen=True)
+class SealResult:
+    commit_sha: str
+    tree_sha: str
+    parent_s7_commit_sha: str
+    projection_members: tuple[tuple[str, str], ...]
+    identity_json_sha256: str
+
+    @property
+    def outcome(self):
+        return N4BPublicationOutcome.SUCCESS
 ParsedEntitlementPolicy = make_dataclass('ParsedEntitlementPolicy', [('app_sandbox', Any), ('read_only_paths', Any), ('read_write_paths', Any), ('keys', Any)], frozen=True)
 S8Capture = make_dataclass('S8Capture', [('exact_bytes', Any), ('sha256', Any), ('parsed_policy', Any)], frozen=True)
 DomainEvaluation = make_dataclass('DomainEvaluation', [('passed', Any), ('failure_code', Any)], frozen=True)
