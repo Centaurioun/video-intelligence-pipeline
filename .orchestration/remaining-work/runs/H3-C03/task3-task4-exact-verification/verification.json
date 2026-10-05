@@ -2,7 +2,10 @@
   "TASK": "H3-C03-TASK3-TASK4-EXACT-COMBINED-CANDIDATE-VERIFICATION",
   "TYPE": "VERIFY_ONLY",
   "STATUS": "VERIFIED_PASS",
-  "MODEL": {"requested": "LUNA, reasoning=medium", "resolved_or_effective": "NOT_OBSERVED in available runtime metadata"},
+  "MODEL": {
+    "requested": "LUNA, reasoning=medium",
+    "resolved_or_effective": "NOT_OBSERVED in available runtime metadata"
+  },
   "COMMON_BASE": "786b5a14b8d40452e74edb0e1fc903cc821d533b",
   "TASK3_CANDIDATE": "f06e424c14be416a0600ac48b0190726fc301958",
   "TASK3_TREE": "46f4ec157fe4c0630ddace481148ae5aec132b3c",
@@ -13,29 +16,134 @@
   "INTEGRATION_EVIDENCE_HEAD": "771794864c8bcbf1f6bbe0b251b6d7d82f07ff81",
   "WORKTREE_BRANCH": "verification/h3-c03-task3-task4-exact-candidate-20261005",
   "WORKTREE_BASE": "d9d37c616ba38d30b3981af6123e81c5f881ca58",
-  "COMMON_BASE_RELATIONSHIP": {"task3_task4_merge_base": "786b5a14b8d40452e74edb0e1fc903cc821d533b", "task3_is_ancestor_of_candidate": true, "task4_candidate_merge_base_with_combined_candidate": "786b5a14b8d40452e74edb0e1fc903cc821d533b", "candidate_is_descendant_of_common_base": true},
-  "SOURCE_BLOB_EQUALITY": {"independently_computed_git_blob_ids": true, "all_source_candidate_blobs_equal_candidate_blobs": true, "blobs": {
-    "src/vip_fvs/enumeration_store.py": {"source": "f06e424c14be416a0600ac48b0190726fc301958", "blob": "a87f5d0d13f5029a54fb8dd89e9a93f0e705426b", "equal": true},
-    "tests/vip_fvs/unit/test_enumeration_store.py": {"source": "f06e424c14be416a0600ac48b0190726fc301958", "blob": "1c821cb49ed1873a9daad2ad36204936dd96009c", "equal": true},
-    "src/vip_fvs/source_scope_view.py": {"source": "ec034db2f750d856c75b602da685bf6ce548b607", "blob": "cffdcba13668d28240a9c41426910e7d2c18af8e", "equal": true},
-    "src/vip_fvs/scope_enumeration_policy.py": {"source": "ec034db2f750d856c75b602da685bf6ce548b607", "blob": "0454dda9506d0b65ee1b6c07995054d13b2c81cc", "equal": true},
-    "tests/vip_fvs/unit/test_source_view_and_policy.py": {"source": "ec034db2f750d856c75b602da685bf6ce548b607", "blob": "15a3c3cd7c89abe243a837c75ba10d3303dd74ac", "equal": true}
-  }},
-  "CHANGED_PATHS": ["src/vip_fvs/enumeration_store.py", "src/vip_fvs/source_scope_view.py", "src/vip_fvs/scope_enumeration_policy.py", "tests/vip_fvs/unit/test_enumeration_store.py", "tests/vip_fvs/unit/test_source_view_and_policy.py"],
-  "CANDIDATE_TO_EVIDENCE_DELTA": {"result": "PASS", "paths": [".orchestration/remaining-work/runs/H3-C03/task3-task4-integration/blob-map.json", ".orchestration/remaining-work/runs/H3-C03/task3-task4-integration/integration-tests.json", ".orchestration/remaining-work/runs/H3-C03/task3-task4-integration/receipt.json", ".orchestration/remaining-work/runs/H3-C03/task3-task4-integration/review.md"], "all_within_authorized_integration_evidence_directory": true},
-  "EXISTING_EVIDENCE": {"inspected_at": "INTEGRATION_EVIDENCE_HEAD via git show; not imported into candidate worktree", "blob_map": "all five recorded blobs match; independently recomputed", "integration_tests": "prior 105-pass result, prior probe, workspace verifier findings, and Task3/Task4 status reviewed", "review": "APPROVE WITH MINOR SUGGESTION; no critical/important findings; public revocation to policy-resolution seam suggested", "receipt": "prior integration green, no controller mutation, Task5 not started"},
-  "FOCUSED_TESTS": {"command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_enumeration_store.py tests/vip_fvs/unit/test_enumeration_contracts.py tests/vip_fvs/unit/test_source_view_and_policy.py tests/vip_fvs/unit/test_source_adapter.py", "python": "3.14.7", "pytest": "8.3.3", "collected": 105, "passed": 105, "failed": 0, "fresh_run": true},
-  "RACE_VERIFICATION": {"same_root_thread_race_across_two_store_instances": "PASS; one success and one IDENTITY_PAYLOAD_CONFLICT refusal; exactly one record/event and fresh status REVOKED; focused tests", "separate_enumeration_store_instance_race": "PASS; distinct store instances participate in focused races", "cross_process_race": "PASS; fresh evidence-local probe; one success, one IDENTITY_PAYLOAD_CONFLICT refusal, one durable record/event, fresh REVOKED, no hang", "record_without_event_crash_window": "PASS; remains DURABLE_RECORD_UNRESOLVED; focused test", "no_false_allow_after_completed_durable_revocation": "PASS; fresh resolver returns DECISION_REVOKED"},
-  "PUBLIC_REVOCATION_POLICY_VERIFICATION": {"immutable_snapshot_and_valid_policy": "ALLOW", "public_put_revocation": "called", "fresh_store_status": "REVOKED", "fresh_policy_resolution": "DECISION_REVOKED refusal", "revocation_records": 1, "authority_events": 1, "member_enumeration_calls": 0},
-  "STABILITY_LEASE_DISPOSITION": {"STABILITY_LEASE_SUPPORTED": false, "fabricated_equal_generation_lease": "refused before policy/store interaction", "availability_and_completeness_on_refusal": "NOT_OBSERVED"},
-  "STATIC_AND_SCOPE_CHECKS": {"compileall": "PASS for all five affected source/test files; pycache redirected under evidence directory", "git_diff_check": "PASS for candidate changes; evidence staged diff checked before commit", "exact_path_audit": "PASS; COMMON_BASE..CANDIDATE is exactly the five listed source/test paths", "tracked_secret_scan": "PASS; workspace verifier found no tracked-file secret matches or tracked credential env file"},
-  "WORKSPACE_VERIFIER": {"result": "FAIL_WITH_BASELINE_FINDINGS; not candidate-specific behavioral failure", "exit_code": 1, "findings": ["active branch is not main", "reference-pack source/map integrity check failed", "prototype .env.local is absent or not ignored", "six vip_fvs source paths classified unauthorized by historical repository-wide source-authorization verifier, including candidate and pre-existing files"], "secret_scan_subcheck": "PASS"},
-  "REVIEW_FINDINGS": ["Existing review found no critical/important issue.", "Minor public-writer-to-policy-resolver suggestion closed by fresh probe."],
-  "PROBLEMS": ["Repository-wide workspace verifier reports the four baseline/policy findings above; exact candidate-focused verification and tracked-secret scan pass."],
+  "COMMON_BASE_RELATIONSHIP": {
+    "task3_task4_merge_base": "786b5a14b8d40452e74edb0e1fc903cc821d533b",
+    "task3_is_ancestor_of_candidate": true,
+    "task4_candidate_merge_base_with_combined_candidate": "786b5a14b8d40452e74edb0e1fc903cc821d533b",
+    "candidate_is_descendant_of_common_base": true
+  },
+  "SOURCE_BLOB_EQUALITY": {
+    "independently_computed_git_blob_ids": true,
+    "all_source_candidate_blobs_equal_candidate_blobs": true,
+    "blobs": {
+      "src/vip_fvs/enumeration_store.py": {
+        "source": "f06e424c14be416a0600ac48b0190726fc301958",
+        "blob": "a87f5d0d13f5029a54fb8dd89e9a93f0e705426b",
+        "equal": true
+      },
+      "tests/vip_fvs/unit/test_enumeration_store.py": {
+        "source": "f06e424c14be416a0600ac48b0190726fc301958",
+        "blob": "1c821cb49ed1873a9daad2ad36204936dd96009c",
+        "equal": true
+      },
+      "src/vip_fvs/source_scope_view.py": {
+        "source": "ec034db2f750d856c75b602da685bf6ce548b607",
+        "blob": "cffdcba13668d28240a9c41426910e7d2c18af8e",
+        "equal": true
+      },
+      "src/vip_fvs/scope_enumeration_policy.py": {
+        "source": "ec034db2f750d856c75b602da685bf6ce548b607",
+        "blob": "0454dda9506d0b65ee1b6c07995054d13b2c81cc",
+        "equal": true
+      },
+      "tests/vip_fvs/unit/test_source_view_and_policy.py": {
+        "source": "ec034db2f750d856c75b602da685bf6ce548b607",
+        "blob": "15a3c3cd7c89abe243a837c75ba10d3303dd74ac",
+        "equal": true
+      }
+    }
+  },
+  "CHANGED_PATHS": [
+    "src/vip_fvs/enumeration_store.py",
+    "src/vip_fvs/source_scope_view.py",
+    "src/vip_fvs/scope_enumeration_policy.py",
+    "tests/vip_fvs/unit/test_enumeration_store.py",
+    "tests/vip_fvs/unit/test_source_view_and_policy.py"
+  ],
+  "CANDIDATE_TO_EVIDENCE_DELTA": {
+    "result": "PASS",
+    "paths": [
+      ".orchestration/remaining-work/runs/H3-C03/task3-task4-integration/blob-map.json",
+      ".orchestration/remaining-work/runs/H3-C03/task3-task4-integration/integration-tests.json",
+      ".orchestration/remaining-work/runs/H3-C03/task3-task4-integration/receipt.json",
+      ".orchestration/remaining-work/runs/H3-C03/task3-task4-integration/review.md"
+    ],
+    "all_within_authorized_integration_evidence_directory": true
+  },
+  "EXISTING_EVIDENCE": {
+    "inspected_at": "INTEGRATION_EVIDENCE_HEAD via git show; not imported into candidate worktree",
+    "blob_map": "all five recorded blobs match; independently recomputed",
+    "integration_tests": "prior 105-pass result, prior probe, workspace verifier findings, and Task3/Task4 status reviewed",
+    "review": "APPROVE WITH MINOR SUGGESTION; no critical/important findings; public revocation to policy-resolution seam suggested",
+    "receipt": "prior integration green, no controller mutation, Task5 not started"
+  },
+  "FOCUSED_TESTS": {
+    "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_enumeration_store.py tests/vip_fvs/unit/test_enumeration_contracts.py tests/vip_fvs/unit/test_source_view_and_policy.py tests/vip_fvs/unit/test_source_adapter.py",
+    "python": "3.14.7",
+    "pytest": "8.3.3",
+    "collected": 105,
+    "passed": 105,
+    "failed": 0,
+    "fresh_run": true
+  },
+  "RACE_VERIFICATION": {
+    "same_root_thread_race_across_two_store_instances": "PASS; one success and one IDENTITY_PAYLOAD_CONFLICT refusal; exactly one record/event and fresh status REVOKED; focused tests",
+    "separate_enumeration_store_instance_race": "PASS; distinct store instances participate in focused races",
+    "cross_process_race": "PASS; fresh evidence-local probe; one success, one IDENTITY_PAYLOAD_CONFLICT refusal, one durable record/event, fresh REVOKED, no hang",
+    "record_without_event_crash_window": "PASS; remains DURABLE_RECORD_UNRESOLVED; focused test",
+    "no_false_allow_after_completed_durable_revocation": "PASS; fresh resolver returns DECISION_REVOKED"
+  },
+  "PUBLIC_REVOCATION_POLICY_VERIFICATION": {
+    "immutable_snapshot_and_valid_policy": "ALLOW",
+    "public_put_revocation": "called",
+    "fresh_store_status": "REVOKED",
+    "fresh_policy_resolution": "DECISION_REVOKED refusal",
+    "revocation_records": 1,
+    "authority_events": 1,
+    "member_enumeration_calls": 0
+  },
+  "STABILITY_LEASE_DISPOSITION": {
+    "STABILITY_LEASE_SUPPORTED": false,
+    "fabricated_equal_generation_lease": "refused before policy/store interaction",
+    "availability_and_completeness_on_refusal": "NOT_OBSERVED"
+  },
+  "STATIC_AND_SCOPE_CHECKS": {
+    "compileall": "PASS for all five affected source/test files; pycache redirected under evidence directory",
+    "git_diff_check": "PASS for candidate changes; evidence staged diff checked before commit",
+    "exact_path_audit": "PASS; COMMON_BASE..CANDIDATE is exactly the five listed source/test paths",
+    "tracked_secret_scan": "PASS; workspace verifier found no tracked-file secret matches or tracked credential env file"
+  },
+  "WORKSPACE_VERIFIER": {
+    "result": "FAIL_WITH_BASELINE_FINDINGS; not candidate-specific behavioral failure",
+    "exit_code": 1,
+    "findings": [
+      "active branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "six vip_fvs source paths classified unauthorized by historical repository-wide source-authorization verifier, including candidate and pre-existing files"
+    ],
+    "secret_scan_subcheck": "PASS"
+  },
+  "REVIEW_FINDINGS": [
+    "Existing review found no critical/important issue.",
+    "Minor public-writer-to-policy-resolver suggestion closed by fresh probe."
+  ],
+  "PROBLEMS": [
+    "Repository-wide workspace verifier reports the four baseline/policy findings above; exact candidate-focused verification and tracked-secret scan pass."
+  ],
   "CONTRACT_DELTAS": [],
-  "BROADER_STATE": {"H3_C03": "remains DIRTY_BY_CONTRACT_DELTA at broader controller layer", "B_Minimal_plus_C02_successor_contract_reconciliation": "unresolved and outside this verifier scope"},
+  "BROADER_STATE": {
+    "H3_C03": "remains DIRTY_BY_CONTRACT_DELTA at broader controller layer",
+    "B_Minimal_plus_C02_successor_contract_reconciliation": "unresolved and outside this verifier scope"
+  },
   "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-C03/task3-task4-exact-verification/verification.json",
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": "PASS: non-force push to verification/h3-c03-task3-task4-exact-candidate-20261005; post-push fetch confirmed local HEAD equals origin branch HEAD at 7380f4ebebf484d4c58eb790ca1a7e061c7dcaa6",
   "UNLOCKS": [],
-  "NEXT_ACTION": "continue broader contract reconciliation under the governing controller; Task5 remains unauthorized"
+  "NEXT_ACTION": "continue broader contract reconciliation under the governing controller; Task5 remains unauthorized",
+  "CANONICAL_MAIN_OBSERVATION": {
+    "local_main_at_start": "6cce877b6aa9ad672a5ca36428506f78d30db6f",
+    "origin_main_after_fetch": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "relationship": "local main is behind origin/main; common ancestor equals local main",
+    "disposition": "left unchanged because canonical-main mutation is forbidden by this task"
+  }
 }
