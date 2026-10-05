@@ -223,7 +223,26 @@ Other controllers fetch/read these refs only.
 
 No shared mailbox branch exists.
 
-### 9.3 Repository layout
+### 9.3 Coordination refs are non-authoritative
+
+Area coordination refs are operational ledgers only.
+
+They are never:
+- canonical main;
+- the shared Remaining-Work controller root;
+- an Atlas authority root;
+- a product integration branch;
+- a source of truth for another area's accepted candidate.
+
+At creation, an area coordination ref may be based on the latest accepted shared-controller root for convenience, but subsequent authoritative reads always resolve explicit current repository/controller refs.
+
+Area coordination refs are not merged into each other.
+
+A stale area coordination ref does not make its cached project view authoritative; the controller must fresh-fetch current project authority at each reconciliation checkpoint.
+
+A restarted controller may continue its own area ref only after confirming the previous writer is quiescent and the exact expected head matches its recovered ledger.
+
+### 9.4 Repository layout
 
 Each coordination ref uses:
 
@@ -238,7 +257,7 @@ Each coordination ref uses:
 
 Only AREA writes its own subtree on its own coordination ref.
 
-### 9.4 Immutable request files
+### 9.5 Immutable request files
 
 Example:
 
@@ -264,7 +283,7 @@ Required fields:
 
 Request files are immutable after commit.
 
-### 9.5 Responses
+### 9.6 Responses
 
 Recipient never edits sender files.
 
@@ -282,6 +301,20 @@ Required fields include:
 - next action.
 
 Request closure is derived from immutable request/response events, not a shared mutable status field.
+
+## 9.7 Coordination checkpoints
+
+Controllers do not continuously poll.
+
+They inspect external area refs and current accepted project state at bounded reconciliation checkpoints, including:
+- before dispatching a new writer;
+- after a worker/verifier terminal receipt;
+- before declaring a dependency wait;
+- before resuming after a recorded dependency wait;
+- before creating or closing a seam request;
+- before any area-terminal status.
+
+Live direct-thread notification may later accelerate these checkpoints, but it cannot replace Git verification.
 
 ## 10. Shared seam lifecycle
 
