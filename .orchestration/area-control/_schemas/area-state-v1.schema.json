@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "area-state-v1",
+  "title": "VIP Area Controller Operational State",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "area",
+    "controller_generation",
+    "coordination_ref",
+    "area_status",
+    "goal_ref",
+    "last_reconciled_authority_refs",
+    "active_tasks",
+    "dependency_waits",
+    "open_outbound_request_ids",
+    "open_seam_ids",
+    "latest_receipt_refs",
+    "updated_at",
+    "authority_semantics"
+  ],
+  "properties": {
+    "schema_version": {"const": "area-state-v1"},
+    "area": {"enum": ["B-AUX", "C", "D", "E", "F", "G"]},
+    "controller_generation": {"type": "string", "minLength": 1},
+    "coordination_ref": {"type": "string", "pattern": "^refs/heads/controller/area/"},
+    "area_status": {
+      "enum": [
+        "RUNNING",
+        "AREA_COMPLETE",
+        "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+        "WAITING_EXTERNAL_DEPENDENCY",
+        "OWNER_ACTION_REQUIRED",
+        "AREA_BLOCKED_INTERNAL"
+      ]
+    },
+    "goal_ref": {"type": "string", "minLength": 1},
+    "last_reconciled_authority_refs": {"type": "array", "items": {"$ref": "#/$defs/ref_record"}},
+    "active_tasks": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "dependency_waits": {"type": "array", "items": {"$ref": "#/$defs/dependency_wait"}},
+    "open_outbound_request_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "open_seam_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "latest_receipt_refs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "authority_semantics": {"const": "OPERATIONAL_NON_AUTHORITATIVE"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"area_status": {"const": "AREA_COMPLETE"}}, "required": ["area_status"]},
+      "then": {
+        "properties": {
+          "active_tasks": {"maxItems": 0},
+          "dependency_waits": {"maxItems": 0},
+          "open_outbound_request_ids": {"maxItems": 0},
+          "open_seam_ids": {"maxItems": 0}
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "git_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "ref_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "sha"],
+      "properties": {
+        "ref": {"type": "string", "minLength": 1},
+        "sha": {"$ref": "#/$defs/git_sha"}
+      }
+    },
+    "dependency_wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "kind", "required_state"],
+      "properties": {
+        "node_id": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["HARD_BUILD_DEPENDENCY", "HARD_VERIFY_DEPENDENCY", "EXTERNAL_AUTHORITY"]},
+        "required_state": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "description": "Operational controller checkpoint only. This document is never canonical project/Atlas/controller authority."
+}
