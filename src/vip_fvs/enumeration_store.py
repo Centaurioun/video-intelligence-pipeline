@@ -23,6 +23,19 @@ REGISTRY_PATH = Path("schemas/c03/enumeration_trust_registry.v1.json")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z", re.ASCII)
 _MAX_GENERATION = (1 << 63) - 1
 _AUTHENTICATION_SEAL = object()
+_TYPED_IDENTITY_FIELDS = {
+    "attempt": "attempt_id",
+    "decision": "decision_id",
+    "receipt": "receipt_id",
+    "revocation": "revocation_id",
+}
+
+
+def _typed_identity_field(kind: str) -> str:
+    try:
+        return _TYPED_IDENTITY_FIELDS[kind]
+    except KeyError as exc:
+        raise ValueError("unknown typed record kind") from exc
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -272,21 +285,18 @@ class EnumerationStore:
     def _put_typed(self, kind: str, identity: str, value: Any) -> Any:
         if not hasattr(value, "to_dict"):
             raise TypeError("value must be an immutable enumeration contract value")
-        actual_identity = next((getattr(value, field) for field in (
-            "attempt_id", "decision_id", "receipt_id", "revocation_id"
-        ) if hasattr(value, field)), None)
+        actual_identity = getattr(value, _typed_identity_field(kind), None)
         if actual_identity != identity:
             raise ValueError("record identity mismatch")
         raw = contracts.canonical_json_bytes(value.to_dict())
         return self.create_once_bytes(f"{kind}:{identity}", raw)
 
     def _get_typed(self, kind: str, identity: str, record_type: Any) -> Any:
+        identity_field = _typed_identity_field(kind)
         try:
             body = json.loads(self.resolve_bytes(f"{kind}:{identity}").decode("utf-8"), object_pairs_hook=_unique_object)
             record = record_type.from_dict(body)
-            actual_identity = next((getattr(record, field) for field in (
-                "attempt_id", "decision_id", "receipt_id", "revocation_id"
-            ) if hasattr(record, field)), None)
+            actual_identity = getattr(record, identity_field, None)
             if actual_identity != identity:
                 raise ValueError("record identity mismatch")
             return record

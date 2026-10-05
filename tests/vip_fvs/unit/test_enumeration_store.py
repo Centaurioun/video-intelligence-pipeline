@@ -18,6 +18,7 @@ from vip_fvs.enumeration_store import (
     verify_registry_pin,
 )
 from vip_fvs.enumeration_contracts import canonical_json_bytes, registry_body
+from vip_fvs import enumeration_contracts as contracts
 
 
 def synthetic_registry(generation: int = 1, *, implementation_id: str = "mock-producer-impl") -> bytes:
@@ -51,6 +52,113 @@ def load_synthetic(raw: bytes):
     from vip_fvs.enumeration_store import verify_registry_pin
     return verify_registry_pin((generation, digest, producers, issuers),
                                TrustRegistryReleasePin(generation, digest))
+
+
+def policy_decision(decision_id: str):
+    values = {
+        "schema_version": contracts.POLICY_SCHEMA,
+        "decision_id": decision_id,
+        "source_scope_id": "scope:synthetic-source",
+        "scope_definition_digest": "4" * 64,
+        "source_view_ref": "synthetic-view",
+        "source_view_digest": "5" * 64,
+        "purpose": "ENUMERATE_SOURCE_SCOPE",
+        "decision": "ALLOW",
+        "issuer_id": "synthetic-issuer-1",
+        "issued_at": "2026-10-05T10:00:00.000000Z",
+        "not_before": "2026-10-05T10:00:00.000000Z",
+        "expires_at": "2026-10-06T10:00:00.000000Z",
+        "revocation_ref": "c03:policy-revocation-status:" + decision_id.rsplit(":", 1)[1],
+        "policy_config_digest": "3" * 64,
+    }
+    return contracts.ScopePolicyDecision(**values, decision_digest=contracts.canonical_digest(values))
+
+
+def revocation_record(decision, revocation_id: str, reason_code: str = "POLICY_WITHDRAWN"):
+    values = {
+        "schema_version": contracts.REVOCATION_SCHEMA,
+        "revocation_id": revocation_id,
+        "decision_id": decision.decision_id,
+        "decision_digest": decision.decision_digest,
+        "issuer_id": "synthetic-issuer-1",
+        "revoked_at": "2026-10-05T11:00:00.000000Z",
+        "reason_code": reason_code,
+    }
+    return contracts.RevocationRecord(**values, revocation_digest=contracts.canonical_digest(values))
+
+
+def authorized_store(root, monkeypatch):
+    raw = synthetic_registry()
+    loaded = load_synthetic(raw)
+    import vip_fvs.enumeration_store as store_module
+    monkeypatch.setattr(store_module, "load_production_registry", lambda *_args, **_kwargs: loaded)
+    return EnumerationStore(
+        root / "store",
+        release_pin=TrustRegistryReleasePin(loaded.registry_generation, loaded.registry_digest),
+        authenticated_writer_provider=lambda: "synthetic-issuer-1",
+    )
+
+
+def authority_id(kind: str, value: str) -> str:
+    from uuid import UUID
+    return f"c03:{kind}:{UUID(int=int(value), version=4)}"
+
+
+def test_public_revocation_uses_revocation_id_without_decision_alias(tmp_path, monkeypatch):
+    store = authorized_store(tmp_path, monkeypatch)
+    decision = policy_decision(authority_id("scope-policy", "1"))
+    other_decision = policy_decision(authority_id("scope-policy", "3"))
+    revocation = revocation_record(decision, authority_id("policy-revocation", "2"))
+
+    store.put_policy_decision(decision)
+    store.put_policy_decision(other_decision)
+    raw = store.put_revocation(revocation)
+
+    assert raw == canonical_json_bytes(revocation.to_dict())
+    assert store.resolve_bytes(f"revocation:{revocation.revocation_id}") == raw
+    assert store.get_revocation(revocation.revocation_id) == revocation
+    with pytest.raises(DurableRecordUnresolvedError):
+        store.get_revocation(decision.decision_id)
+    assert store.get_revocation_status(other_decision.decision_id) == "UNREVOKED"
+    assert store.get_revocation_status(decision.decision_id) == "REVOKED"
+    assert store._has_authority_event("revocation", revocation.revocation_id)
+    assert not store._has_authority_event("revocation", decision.decision_id)
+    generation = store.authority_generation
+    assert store.put_revocation(revocation) == raw
+    assert store.authority_generation == generation
+    assert authorized_store(tmp_path, monkeypatch).get_revocation(revocation.revocation_id) == revocation
+
+    with pytest.raises(ValueError, match="record identity mismatch"):
+        store._put_typed("revocation", decision.decision_id, revocation)
+    with pytest.raises(ValueError, match="unknown typed record kind"):
+        store._put_typed("revocation_typo", revocation.revocation_id, revocation)
+    with pytest.raises(ValueError, match="unknown typed record kind"):
+        store._get_typed("revocation_typo", revocation.revocation_id, contracts.RevocationRecord)
+
+    # The contract's closed authority-ID prefixes prevent literal cross-kind
+    # identity reuse before anything reaches storage.
+    with pytest.raises(ValueError):
+        revocation_record(decision, decision.decision_id)
+
+
+def test_public_revocation_identity_conflicts_and_one_per_decision_policy(tmp_path, monkeypatch):
+    store = authorized_store(tmp_path, monkeypatch)
+    decision = policy_decision(authority_id("scope-policy", "11"))
+    store.put_policy_decision(decision)
+    revocation = revocation_record(decision, authority_id("policy-revocation", "12"))
+    store.put_revocation(revocation)
+
+    changed_payload = revocation_record(
+        decision, revocation.revocation_id, "ADMINISTRATIVE_INVALIDATION"
+    )
+    with pytest.raises(ValueError, match="IDENTITY_PAYLOAD_CONFLICT"):
+        store.put_revocation(changed_payload)
+
+    another_revocation = revocation_record(decision, authority_id("policy-revocation", "13"))
+    with pytest.raises(ValueError, match="IDENTITY_PAYLOAD_CONFLICT"):
+        store.put_revocation(another_revocation)
+    assert store.get_revocation(revocation.revocation_id) == revocation
+    assert store.get_revocation_status(decision.decision_id) == "REVOKED"
 
 
 def test_registry_pin_validates_synthetic_bytes_and_refuses_generation_or_digest_drift():
