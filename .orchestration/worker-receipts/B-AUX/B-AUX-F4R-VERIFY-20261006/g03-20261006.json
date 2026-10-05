@@ -1,0 +1,53 @@
+{
+  "schema_version": "b-aux-peer-worker-terminal-receipt-v1",
+  "task_id": "B-AUX-F4R-VERIFY-20261006-g03",
+  "worker_generation": "g03-20261006",
+  "status": "DONE",
+  "created_at": "2026-10-06",
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "branch": "implementation/baux-manifest-v2-t4r-repair-20261006-g01",
+    "verification_branch": "evidence/baux-f4r-verify-20261006-g03",
+    "base_sha": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
+    "exact_f3_base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "head_sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+    "tree": "20dbdccd98ea3828044c570f9691e83ef57af05f",
+    "parentage": "PASS: candidate parent eca56a54a542b6383d2eeebf934cdacbb59f8261; repair parent is child of exact authorized F3 base 547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "cumulative_changed_paths_from_f3_base": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release_cli.py",
+      "scripts/verify-protected-model-release.py"
+    ],
+    "repair_commit_paths": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py"
+    ]
+  },
+  "verification": "VERIFIED_PASS",
+  "commands_results": {
+    "identity_and_parentage": "PASS: git HEAD SHA 5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb; tree 20dbdccd98ea3828044c570f9691e83ef57af05f; git log confirms parent eca56a54a542b6383d2eeebf934cdacbb59f8261 above F3 base 547bffd0bb819bf31ad23b592ac7dac985ef0525.",
+    "cumulative_scope": "PASS: git diff --name-status 547bffd0bb819bf31ad23b592ac7dac985ef0525..5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb reports exactly the four declared product paths; no unrelated path.",
+    "required_nine_plus_nul": "PASS: PYTHONPATH=experiments uv run --offline --with pytest --with jsonschema --python 3.14 python -m pytest -q experiments/persistent_local_index/tests/test_protected_model_release.py experiments/persistent_local_index/tests/test_protected_model_release_cli.py experiments/persistent_local_index/tests/test_model_release_manifest.py — 108 passed. Includes all nine named required release tests and test_nul_generation_refuses_before_staging_and_publication (confirmed by source search). Separate NUL selector command — 1 passed, 42 deselected.",
+    "full_persistent_index_suite": "PASS: PYTHONPATH=experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests — 287 passed, 10 skipped.",
+    "publication_contract": "PASS: required release and CLI/manifest regression suite passed; exact tests cover absent destination on precommit failure, stage tamper/extra refusal, existing occupant preservation, one-winner atomic no-replace race, staged-object identity, no postcommit content writes, postcommit diagnostics without withdrawal/admission, source preservation, unsupported primitive refusal, and NUL refusal before staging/publication.",
+    "cli_outputs": "PASS: release CLI test module included in 108 passing tests; python3 scripts/verify-protected-model-release.py --help succeeds and exposes --verify-only and --publish-synthetic-to with required manifest/source/release arguments.",
+    "static_and_syntax": "PASS: python3 -m compileall -q experiments/persistent_local_index scripts/verify-protected-model-release.py; git diff --check 547bffd0bb819bf31ad23b592ac7dac985ef0525..5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb; clean verifier worktree before receipt.",
+    "provenance_and_secrets": "PASS: candidate commit contains only the declared lineage; candidate-bound git grep -I high-confidence credential/private-key patterns returned no matches. No model/provider/media execution.",
+    "prerequisite_recovery": "Initial isolated offline uv full-suite collection failed because Pillow was absent (5 collection errors; environment-only, not behavioral). Offline cache recovery with --with pillow collected tests but five embedding tests then showed Torch absent in that temporary environment. Reused the established project .venv, where Pillow 12.3.0 and Torch 2.14.1 were already installed; full suite then passed. No installation, download, or shared-environment mutation performed."
+  },
+  "authority_refs": [
+    "controller/area/B-AUX@75047f3d3f2ce439884031160e10a961ba43bf31",
+    "planning/baux-manifest-v2-t4-publication-protocol-reconciliation-20261006@8e800d4f6c7b93c5652134b74799ec0bd87685ca",
+    "runtime policy at 7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "repair writer receipt .orchestration/worker-receipts/B-AUX/B-AUX-MANIFEST-V2-T4R-REPAIR-20261006-g01/g01-20261006.json"
+  ],
+  "blocker": "NONE",
+  "push": "Pending evidence receipt commit"
+}
