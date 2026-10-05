@@ -1,0 +1,98 @@
+{
+  "TASK": "H3-C03-ENUMERATION-AUTHORITY-TASK2-CLOSED-CONTRACT-VALUES",
+  "STATUS": "C03_TASK2_CONTRACT_VALUES_GREEN",
+  "TASK1_CONTRACT_HEAD": "a395c7f5c23ed47282954744bd7dca92bfab6a4a",
+  "APPROVED_TASK1_CONTRACT_CANDIDATE": "83029eaa191839bcd1dcf1bdefdde765239d91ee",
+  "C03_CORE": {
+    "version": "h3-c03-core-v1.0.2",
+    "sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c"
+  },
+  "C02_AUTHORITY": {
+    "commit": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5"
+  },
+  "B02_AUTHORITY": {
+    "commit": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+    "persistent_index_indexer_v3": "8400a3fb52945a539995b041f72f1c1370f64d40"
+  },
+  "PRODUCT_CANDIDATE_SHA": "c927a962ea61c2b5a6c38b1488ab91f92e09e008",
+  "PRODUCT_CANDIDATE_TREE": "c1427ee971419dcfaa750cd3b19971397f2a9807",
+  "ATTEMPT_CONTRACT": {
+    "schema": "vip_fvs.completed_enumeration_attempt.v1",
+    "fields": [
+      "schema_version", "attempt_id", "source_scope_id", "scope_definition_digest", "source_view_ref",
+      "source_view_digest", "snapshot_revision_id", "entry_set_digest", "entry_count", "producer_id",
+      "configuration_digest", "state", "started_at", "finished_at", "enumeration_artifact_ref",
+      "enumeration_artifact_digest", "scope_policy_decision_ref", "scope_policy_decision_digest", "failure_refs",
+      "attempt_digest"
+    ]
+  },
+  "POLICY_CONTRACT": {
+    "schema": "vip_fvs.scope_policy_decision.v1",
+    "fields": [
+      "schema_version", "decision_id", "source_scope_id", "scope_definition_digest", "source_view_ref",
+      "source_view_digest", "purpose", "decision", "issuer_id", "issued_at", "not_before", "expires_at",
+      "revocation_ref", "policy_config_digest", "decision_digest"
+    ]
+  },
+  "RECEIPT_CONTRACT": {
+    "schema": "vip_fvs.completed_enumeration_receipt.v1",
+    "fields": [
+      "schema_version", "receipt_id", "attempt_id", "source_scope_id", "scope_definition_digest",
+      "source_view_ref", "source_view_digest", "snapshot_revision_id", "enumeration_status", "entry_set_digest",
+      "entry_count", "enumeration_artifact_ref", "enumeration_artifact_digest", "scope_policy_decision_ref",
+      "scope_policy_decision_digest", "producer_id", "configuration_digest", "receipt_issuer_id",
+      "scope_policy_issuer_id", "producer_registry_record_digest", "receipt_issuer_registry_record_digest",
+      "policy_issuer_registry_record_digest", "trust_registry_digest", "issued_at", "receipt_digest"
+    ]
+  },
+  "ARTIFACT_CONTRACT": {
+    "reference_fields": ["artifact_id", "artifact_digest"],
+    "envelope_fields": ["schema_version", "artifact_type", "attempt_id", "payload_digest"],
+    "payload_fields": [
+      "schema_version", "attempt_id", "source_scope_id", "scope_definition_digest", "source_view_ref",
+      "source_view_digest", "snapshot_revision_id", "enumeration_status", "entry_count", "entry_set_digest",
+      "producer_id", "configuration_digest", "scope_policy_decision_ref", "scope_policy_decision_digest",
+      "result_entries"
+    ]
+  },
+  "ENTRY_SET_RULE": "Populated count is the exact positive manifest entry count and digest equals unchanged MultiSourceManifest.manifest_digest. EMPTY is represented only by no manifest and count 0 with the exact legacy zero-entry commitment; MultiSourceManifest(entries=()) remains invalid.",
+  "EMPTY_DIGEST": "23fccfd5c114e6dcfeab9c34bd8eb0dce61a2ca85cb300864ad4585edffea5ae",
+  "CANONICAL_DIGESTS": {
+    "attempt": "dc8c471e913e5adec0a5abdb93eb7851a6ec3efa3e3586d9a1c309c3571923a6",
+    "policy": "196ad808ecb5172bdbd3343b3e268193dedc9a7d4f9e3262a5d46f0d9106760c",
+    "receipt": "86b005dfefd0d594343cc5b30775c2a3a1f758825f800e2e44ebeb2d0ae53e75",
+    "artifact_payload": "7062eab9ce09a370439501fd2a8d9889c56904ce6e4068c82e9094ae8c08165b",
+    "artifact_envelope": "254f9a9eaaadce80c5f858dcc39f1498f17fcda63e116b4465bd88d8be105002",
+    "populated_manifest": "c42fff46a0c0d706a24f75825f4d246dea2f8e4c1ab615ea79190de2fd9f8c9d",
+    "producer_registry_entry": "ba01b3d2730f8bdb263550acc61b137ec9c0e394cb3e0c39c3a7abddedebf677",
+    "issuer_registry_entry": "0c444cb230ff3ae24f394b9066e4fccc6ab9001cd558cc6099a0dce78a95f7c8",
+    "revocation": "969090d33acc41629afa098f8d039e0baac355707e230b0d0b3f473f55680da9",
+    "registry": "d9ef8494f28d80c0caefa607f29fe263fbd8a3ed572d36806c50980fdd45e0ca"
+  },
+  "UNKNOWN_KEY_REFUSAL": "PASS; tests reject unknown and missing fields for attempts, receipts, artifacts, envelopes, refs, producer entries and issuer entries.",
+  "TERMINAL_STATE_RULE": "RUNNING has no CompletedEnumerationAttempt. COMPLETE, PARTIAL, FAILED and CANCELLED are the only terminal attempt/artifact values. Only COMPLETE attempts can be receipt eligible; receipts require enumeration_status COMPLETE.",
+  "FOCUSED_TESTS": {
+    "command": "PYTHONPATH=src:experiments /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/pytest -q tests/vip_fvs/unit/test_enumeration_contracts.py",
+    "result": "35 passed"
+  },
+  "REGRESSIONS": {
+    "source_adapter_command": "PYTHONPATH=src:experiments /Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/pytest -q tests/vip_fvs/unit/test_source_adapter.py",
+    "source_adapter_result": "16 passed; existing populated manifest canonical/digest tests included",
+    "compileall": "PASS: python -m compileall -q src/vip_fvs",
+    "git_diff_check": "PASS",
+    "high_confidence_secret_scan": "PASS: no staged product-file matches",
+    "workspace_verifier": "FAIL_WITH_KNOWN_SCOPE_MISMATCH: expected main-only and historical source authorization baseline flags; reference-pack source/map integrity and absent local prototype .env.local checks also failed. Secret scan within verifier passed. Task-specific file paths are explicitly authorized by this task."
+  },
+  "CODE_REVIEW": {
+    "initial": "NEEDS_WORK; artifact values were missing and mapping-only helpers lacked runtime checks; both findings were addressed in the next candidate.",
+    "final": "PASS; fresh independent adversarial review of exact product candidate.",
+    "initial_memo": ".orchestration/remaining-work/runs/H3-C03/enumeration-task2/review.md",
+    "final_memo": ".orchestration/remaining-work/runs/H3-C03/enumeration-task2/review-final.md"
+  },
+  "PROBLEMS": [],
+  "PUSH_STATUS": "PUSHED_NON_FORCE",
+  "PUSH_BRANCH": "implementation/h3-c03-enumeration-task2-contract-values-20261005",
+  "PUSHED_HEAD": "c927a962ea61c2b5a6c38b1488ab91f92e09e008",
+  "NEXT_ACTION": "Task3 immutable store/registry implementation"
+}
