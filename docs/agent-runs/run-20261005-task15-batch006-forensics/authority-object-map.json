@@ -1,0 +1,148 @@
+{
+  "analysis_timestamp": "2026-10-05T04:21:00+03:00",
+  "task": "TASK15-BATCH006-HISTORICAL-STRUCTURAL-BLOCKER-FORENSICS",
+  "lane": "Lane B: A02-A07 implementation authorization governing-object provenance",
+  "launch_snapshot_commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+  "classification": "VERIFIER_EVOLUTION_FALSE_NEGATIVE",
+  "summary": "Every one of the A02-A07 failures reporting 'implementation_authorization_governing_blob_missing' is a verifier evolution false negative caused by environment and invocation mismatch. The governing authorization record (OWNER-AUTHORIZATION-G0-SUCCESSOR-2026-10-03, hash ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6) defines exact authority inputs with verified_at_commit hashes and blob SHAs. Every expected commit and blob exists in repository object history and matches with 100% exactness. The failures occurred because scripts/remaining_work_authority.py runs `git -C <root> rev-parse <verified_at_commit>:<path>`, and Lane A's verifier invoked verify-remaining-work-atlas.py with --root pointing to an extracted directory (/tmp/task15-batch-006-*) that lacked a .git directory. Crucially, the verifier does NOT require governing blobs to live in the launch-snapshot working tree; it queries Git object history via rev-parse. Because all governing objects exist in repository history, when run with repository Git access, validate_implementation_authority passes for all nodes H3-A02 through H3-A07 with zero errors.",
+  "authorization_record": {
+    "record_id": "OWNER-AUTHORIZATION-G0-SUCCESSOR-2026-10-03",
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+    "schema_version": "owner-implementation-authorization.v1",
+    "status": "AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION",
+    "covered_tasks": [
+      "H3-A02",
+      "H3-A03",
+      "H3-A04",
+      "H3-A05",
+      "H3-A06",
+      "H3-A07"
+    ]
+  },
+  "authority_inputs_forensic_audit": [
+    {
+      "key": "task4_amendment",
+      "path": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+      "verified_at_commit": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+      "expected_blob": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "commit_exists_in_repo": true,
+      "blob_at_verified_commit": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "exact_blob_matches": true,
+      "blob_exists_in_repo_objects": true,
+      "object_present_in_launch_snapshot_tree": false,
+      "distinction": "OBJECT_PRESENT_IN_REPO_HISTORY_BUT_ABSENT_FROM_LAUNCH_TREE"
+    },
+    {
+      "key": "successor_spec",
+      "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
+      "verified_at_commit": "e717030ad11c214dce6620938a3950ae9e12eef3",
+      "expected_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "commit_exists_in_repo": true,
+      "blob_at_verified_commit": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "exact_blob_matches": true,
+      "blob_exists_in_repo_objects": true,
+      "object_present_in_launch_snapshot_tree": false,
+      "distinction": "OBJECT_PRESENT_IN_REPO_HISTORY_BUT_ABSENT_FROM_LAUNCH_TREE"
+    },
+    {
+      "key": "successor_implementation_plan",
+      "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
+      "verified_at_commit": "e717030ad11c214dce6620938a3950ae9e12eef3",
+      "expected_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "commit_exists_in_repo": true,
+      "blob_at_verified_commit": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "exact_blob_matches": true,
+      "blob_exists_in_repo_objects": true,
+      "object_present_in_launch_snapshot_tree": false,
+      "distinction": "OBJECT_PRESENT_IN_REPO_HISTORY_BUT_ABSENT_FROM_LAUNCH_TREE"
+    },
+    {
+      "key": "task3_owner_acceptance",
+      "path": "docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-owner-acceptance.json",
+      "verified_at_commit": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+      "expected_blob": "6d28c207ce16a8f01dbe798dbd642d9ba0e87c48",
+      "commit_exists_in_repo": true,
+      "blob_at_verified_commit": "6d28c207ce16a8f01dbe798dbd642d9ba0e87c48",
+      "exact_blob_matches": true,
+      "blob_exists_in_repo_objects": true,
+      "object_present_in_launch_snapshot_tree": false,
+      "distinction": "OBJECT_PRESENT_IN_REPO_HISTORY_BUT_ABSENT_FROM_LAUNCH_TREE"
+    },
+    {
+      "key": "historical_precedent",
+      "path": "docs/agent-runs/run-20260923-gate0-rev18-implementation-authorization-v1/owner-implementation-authorization.md",
+      "verified_at_commit": "3fdbfcbaf39ba7c4bfa20b92d5eb5e4f76edcd55",
+      "expected_blob": "470d39c734e71aa32b7c82804e8ed5d73847bdf7",
+      "commit_exists_in_repo": true,
+      "blob_at_verified_commit": "470d39c734e71aa32b7c82804e8ed5d73847bdf7",
+      "exact_blob_matches": true,
+      "blob_exists_in_repo_objects": true,
+      "object_present_in_launch_snapshot_tree": true,
+      "distinction": "OBJECT_PRESENT_IN_BOTH_REPO_HISTORY_AND_LAUNCH_TREE"
+    },
+    {
+      "key": "prior_task4_owner_rulings",
+      "path": "docs/agent-runs/run-20261002-g0-task4-successor-spec/owner-ruling-remediation.json",
+      "verified_at_commit": "886c5cda875f51c5ab21a981614c3d876d23831a",
+      "expected_blob": "922b16bfdd9db3d4af63a7217fa7612c5e706665",
+      "commit_exists_in_repo": true,
+      "blob_at_verified_commit": "922b16bfdd9db3d4af63a7217fa7612c5e706665",
+      "exact_blob_matches": true,
+      "blob_exists_in_repo_objects": true,
+      "object_present_in_launch_snapshot_tree": false,
+      "distinction": "OBJECT_PRESENT_IN_REPO_HISTORY_BUT_ABSENT_FROM_LAUNCH_TREE"
+    },
+    {
+      "key": "prior_task4_run_state",
+      "path": "docs/agent-runs/run-20261002-g0-task4-successor-spec/state.json",
+      "verified_at_commit": "886c5cda875f51c5ab21a981614c3d876d23831a",
+      "expected_blob": "7ce60974caaf9f559ca6a6ed0f39f2b5ac2abc04",
+      "commit_exists_in_repo": true,
+      "blob_at_verified_commit": "7ce60974caaf9f559ca6a6ed0f39f2b5ac2abc04",
+      "exact_blob_matches": true,
+      "blob_exists_in_repo_objects": true,
+      "object_present_in_launch_snapshot_tree": false,
+      "distinction": "OBJECT_PRESENT_IN_REPO_HISTORY_BUT_ABSENT_FROM_LAUNCH_TREE"
+    }
+  ],
+  "node_validation_results": {
+    "H3-A02": {
+      "state": "READY",
+      "auth_required": true,
+      "auth_ref_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "evaluation_in_repo_root": "PASS (problem=None)"
+    },
+    "H3-A03": {
+      "state": "READY",
+      "auth_required": true,
+      "auth_ref_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "evaluation_in_repo_root": "PASS (problem=None)"
+    },
+    "H3-A04": {
+      "state": "PLANNED",
+      "auth_required": true,
+      "auth_ref_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "evaluation_in_repo_root": "PASS (problem=None)"
+    },
+    "H3-A05": {
+      "state": "PLANNED",
+      "auth_required": true,
+      "auth_ref_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "evaluation_in_repo_root": "PASS (problem=None)"
+    },
+    "H3-A06": {
+      "state": "PLANNED",
+      "auth_required": true,
+      "auth_ref_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "evaluation_in_repo_root": "PASS (problem=None)"
+    },
+    "H3-A07": {
+      "state": "PLANNED",
+      "auth_required": true,
+      "auth_ref_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "evaluation_in_repo_root": "PASS (problem=None)"
+    }
+  },
+  "verifier_architecture_note": "The verifier contract (validate_implementation_authority in scripts/remaining_work_authority.py) is intentionally designed to verify that the governing authority inputs were grounded at specific historical commits in Git object history. It does not require that these documents be present in the active working tree or launch tree. The fault in the Lane A verification run was executing the verifier against an isolated tarball extract (/tmp) where `git` could not resolve repository objects."
+}

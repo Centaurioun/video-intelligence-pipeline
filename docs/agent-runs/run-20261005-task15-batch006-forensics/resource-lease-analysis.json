@@ -1,0 +1,104 @@
+{
+  "analysis_timestamp": "2026-10-05T04:22:00+03:00",
+  "task": "TASK15-BATCH006-HISTORICAL-STRUCTURAL-BLOCKER-FORENSICS",
+  "lane": "Lane C: resource-leases semantics across saved Batch-006 overlays",
+  "launch_snapshot_commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+  "classification": "GENUINE_HISTORICAL_SNAPSHOT_INVALID",
+  "summary": "Forensic analysis of the generator and launch overlay contracts confirms that the failure 'historical launch resource leases disagree' represents a GENUINE HISTORICAL SNAPSHOT DEFECT in the Batch-006 launch packet. The Remaining Work Launch Pack generator (scripts/render-remaining-work-launch-pack.py) and the verifier contract (scripts/verify-remaining-work-atlas.py, introduced in commit a6e72829) both specify a single common launch-wide resource lease map sourced directly from atlas.json. In Batch-001 through Batch-005, every launch overlay consistently embedded this full common lease map. In Batch-006, four of the five prompts (H3-B04, H3-C02, H3-B05, H3-E02) embedded the full common lease dictionary. However, H3-A03's overlay file (.orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json) was hand-crafted or overridden during Gate-0 successor authority binding (commit d6309b24) with a single-key map {'LIGHTWEIGHT_CPU_TEST': 16}. When Batch-006 prompts were generated (commit 10655af6), this truncated lease map was embedded into prompts/02-H3-A03.md, causing internal disagreement across the saved prompts of Batch-006.",
+  "generator_provenance": {
+    "generator_script": "scripts/render-remaining-work-launch-pack.py",
+    "generator_history": [
+      {
+        "commit": "2cd0093e",
+        "subject": "orchestration: add Remaining Work Launch Pack renderer"
+      },
+      {
+        "commit": "a0fb11a4",
+        "subject": "orchestration: add Launch Bootstrap v2 fail-closed preflight"
+      },
+      {
+        "commit": "4cb3b0b8",
+        "subject": "Reconcile B04 contract producer transition"
+      },
+      {
+        "commit": "c0a891a0",
+        "subject": "Honor versioned launch overlay references"
+      },
+      {
+        "commit": "a8908a92",
+        "subject": "Avoid whitespace errors in generated launch prompts"
+      }
+    ],
+    "generator_contract_intent": "The renderer reads `leases = atlas.get('resource_leases') or {}` globally from atlas.json to enforce lease limits during entry selection. It then reads each prompt's overlay from disk and embeds it. Overlays were intended to carry the launch-wide resource lease map."
+  },
+  "historical_verifier_intent": {
+    "verifier_commit": "a6e72829f7dc3b9cc92d7fa692d920a322a99199",
+    "verifier_code_lines": "scripts/verify-remaining-work-atlas.py lines 754-761",
+    "rule": "For historical launch packs (--historical-launch-pack), the verifier extracts `resource_leases` from each embedded overlay in the prompt files. It initializes `historical_resource_leases` with the first prompt's leases and verifies that every subsequent prompt's overlay has identical resource_leases (`elif snapshot_leases != historical_resource_leases: problems.add('historical launch resource leases disagree')`).",
+    "precedent_batches": {
+      "batch-001": "All 6 prompts have identical lease map: {'LIGHTWEIGHT_CPU_TEST': 16, 'HEAVY_CPU': 2, 'FFMPEG_HEAVY': 2, 'MODEL_MPS': 2, 'MIXED_HEAVY': 1, 'ENV_ADMIN': 1}",
+      "batch-002": "All 6 prompts have identical lease map: {'LIGHTWEIGHT_CPU_TEST': 16, 'HEAVY_CPU': 2, 'FFMPEG_HEAVY': 2, 'MODEL_MPS': 2, 'MIXED_HEAVY': 1, 'ENV_ADMIN': 1}",
+      "batch-003": "All 2 prompts have identical lease map: {'LIGHTWEIGHT_CPU_TEST': 16, 'HEAVY_CPU': 2, 'FFMPEG_HEAVY': 2, 'MODEL_MPS': 2, 'MIXED_HEAVY': 1, 'ENV_ADMIN': 1}",
+      "batch-004": "All 3 prompts have identical lease map: {'LIGHTWEIGHT_CPU_TEST': 16, 'HEAVY_CPU': 2, 'FFMPEG_HEAVY': 2, 'MODEL_MPS': 2, 'MIXED_HEAVY': 1, 'ENV_ADMIN': 1}",
+      "batch-005": "All 4 prompts have identical lease map: {'LIGHTWEIGHT_CPU_TEST': 16, 'HEAVY_CPU': 2, 'FFMPEG_HEAVY': 2, 'MODEL_MPS': 2, 'MIXED_HEAVY': 1, 'ENV_ADMIN': 1}"
+    }
+  },
+  "batch_006_extracted_overlay_leases": {
+    "01-H3-B04.md": {
+      "task_id": "H3-B04",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+      "resource_leases": {
+        "ENV_ADMIN": 1,
+        "FFMPEG_HEAVY": 2,
+        "HEAVY_CPU": 2,
+        "LIGHTWEIGHT_CPU_TEST": 16,
+        "MIXED_HEAVY": 1,
+        "MODEL_MPS": 2
+      }
+    },
+    "02-H3-A03.md": {
+      "task_id": "H3-A03",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+      "resource_leases": {
+        "LIGHTWEIGHT_CPU_TEST": 16
+      }
+    },
+    "03-H3-C02.md": {
+      "task_id": "H3-C02",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+      "resource_leases": {
+        "ENV_ADMIN": 1,
+        "FFMPEG_HEAVY": 2,
+        "HEAVY_CPU": 2,
+        "LIGHTWEIGHT_CPU_TEST": 16,
+        "MIXED_HEAVY": 1,
+        "MODEL_MPS": 2
+      }
+    },
+    "04-H3-B05.md": {
+      "task_id": "H3-B05",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+      "resource_leases": {
+        "ENV_ADMIN": 1,
+        "FFMPEG_HEAVY": 2,
+        "HEAVY_CPU": 2,
+        "LIGHTWEIGHT_CPU_TEST": 16,
+        "MIXED_HEAVY": 1,
+        "MODEL_MPS": 2
+      }
+    },
+    "05-H3-E02.md": {
+      "task_id": "H3-E02",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+      "resource_leases": {
+        "ENV_ADMIN": 1,
+        "FFMPEG_HEAVY": 2,
+        "HEAVY_CPU": 2,
+        "LIGHTWEIGHT_CPU_TEST": 16,
+        "MIXED_HEAVY": 1,
+        "MODEL_MPS": 2
+      }
+    }
+  },
+  "root_cause_and_defect_determination": "The equality requirement was already codified in verify-remaining-work-atlas.py at commit a6e72829 (prior to Batch-006 generation at commit 10655af6). The historical generator and verifier intended a uniform common launch-wide resource lease map across all prompts in a batch. In Batch-006, H3-A03's overlay was authored with only a single lease class ('LIGHTWEIGHT_CPU_TEST': 16), while the remaining four prompts contained the standard 6-class lease map. This constitutes an authentic, internal inconsistency in the saved Batch-006 launch pack AT THE HISTORICAL SNAPSHOT."
+}

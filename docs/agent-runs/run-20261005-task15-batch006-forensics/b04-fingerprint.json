@@ -1,0 +1,143 @@
+{
+  "analysis_timestamp": "2026-10-05T04:20:00+03:00",
+  "task": "TASK15-BATCH006-HISTORICAL-STRUCTURAL-BLOCKER-FORENSICS",
+  "lane": "Lane A: H3-B04 contract fingerprint provenance",
+  "launch_snapshot_commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+  "classification": "VERIFIER_EVOLUTION_FALSE_NEGATIVE",
+  "summary": "At historical snapshot 10655af6, H3-B04 was in VERIFY_READY state with candidate_generation 73959e08ce962d9d21d294b29a703afc69e54009. The repository contract transition rules and verifier (certify B04 contract transition in a6e72829) correctly permit a producer in candidate states to consume its older contract fingerprints while registering advanced output fingerprints via authorized_self_transition and candidate-pinned GIT_BLOB provenance. However, when the historical verifier was run against a detached filesystem root (/tmp/task15-batch-006-* archive extraction) lacking a .git directory, git rev-parse commands inside remaining_work_contracts.py failed with returncode 128 ('fatal: not a git repository'). This false failure caused authorized_self_transition to return False and produced_blob_mismatches to flag candidate blobs as missing, triggering six false negative verifier errors. All relevant candidate Git commits and blobs exist in repository object history and match exactly.",
+  "h3_b04_entities": {
+    "atlas_node": {
+      "id": "H3-B04",
+      "state": "VERIFY_READY",
+      "candidate_generation": {
+        "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+        "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+        "prompt_core_version": "h3-b04-core-v1.0.0",
+        "overlay_version": "h3-b04-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+          "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
+          "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+          "vip_fvs_local_semantic": "851b18616d0b2e338e8221728bcfa5b423462156",
+          "vip_fvs_retrieval_adapter": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+        }
+      },
+      "consumed_contracts": [
+        {
+          "id": "vip_fvs_local_semantic",
+          "fingerprint": "851b18616d0b2e338e8221728bcfa5b423462156"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+        },
+        {
+          "id": "persistent_index_attempt4",
+          "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+        },
+        {
+          "id": "persistent_index_model_space",
+          "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
+        },
+        {
+          "id": "persistent_index_search",
+          "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+        }
+      ],
+      "produced_contracts": [
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "vip_fvs_local_semantic",
+          "fingerprint": "a00fd25861358a022f1fcfc97eae434f5bd62bc8"
+        },
+        {
+          "id": "vip_fvs_semantic_index",
+          "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        }
+      ],
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json"
+    },
+    "contract_registry_snapshot": {
+      "vip_fvs_local_semantic": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+      "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "gate3_refinement": "a27f0081a94900ad3abc37f09e04d26345428062"
+    },
+    "contract_registry_provenance_entries": [
+      {
+        "id": "vip_fvs_local_semantic",
+        "fingerprint": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+        "kind": "GIT_BLOB",
+        "source": "src/vip_fvs/local_semantic.py@73959e08ce962d9d21d294b29a703afc69e54009"
+      },
+      {
+        "id": "vip_fvs_retrieval_adapter",
+        "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+        "kind": "GIT_BLOB",
+        "source": "src/vip_fvs/retrieval_adapter.py@73959e08ce962d9d21d294b29a703afc69e54009"
+      },
+      {
+        "id": "vip_fvs_semantic_index",
+        "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+        "kind": "GIT_BLOB",
+        "source": "src/vip_fvs/semantic_index.py@73959e08ce962d9d21d294b29a703afc69e54009"
+      },
+      {
+        "id": "gate3_refinement",
+        "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
+        "kind": "GIT_BLOB",
+        "source": "src/gate3/refinement.py@5a092cd27f7eebfa61c6e2736e537aa0f2899d24"
+      }
+    ],
+    "contract_transition_reconciliation": {
+      "path": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json",
+      "problem_id": "H3-B04-CD-001",
+      "status": "CLOSED",
+      "candidate_generation_sha": "73959e08ce962d9d21d294b29a703afc69e54009"
+    },
+    "prompt_overlay_binding": {
+      "overlay_path": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+      "prompt_path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/01-H3-B04.md",
+      "binding_status": "MATCH"
+    }
+  },
+  "git_object_verification": {
+    "candidate_commit_73959e08_exists": true,
+    "candidate_commit_5a092cd2_exists": true,
+    "candidate_blobs": {
+      "src/vip_fvs/local_semantic.py@73959e08": {
+        "expected_sha": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+        "actual_git_blob": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+        "match": true
+      },
+      "src/vip_fvs/retrieval_adapter.py@73959e08": {
+        "expected_sha": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+        "actual_git_blob": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+        "match": true
+      },
+      "src/vip_fvs/semantic_index.py@73959e08": {
+        "expected_sha": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+        "actual_git_blob": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+        "match": true
+      },
+      "src/gate3/refinement.py@5a092cd2": {
+        "expected_sha": "a27f0081a94900ad3abc37f09e04d26345428062",
+        "actual_git_blob": "a27f0081a94900ad3abc37f09e04d26345428062",
+        "match": true
+      }
+    }
+  },
+  "root_cause_analysis": {
+    "verifier_implementation_mechanism": "scripts/remaining_work_contracts.py:_candidate_blob() executes `git -C <root> rev-parse --verify <candidate_sha>:<path>`. When <root> is passed as an isolated temporary extraction tree (such as /tmp/task15-batch-006-fi2JP7) without git metadata, git returns 128. Consequently, candidate blobs cannot be verified, authorized_self_transition fails, and produced_blob_mismatches fails.",
+    "evaluation_when_git_repo_available": {
+      "authorized_self_transition_vip_fvs_local_semantic": true,
+      "authorized_self_transition_vip_fvs_retrieval_adapter": true,
+      "produced_blob_mismatches_H3-B04": [],
+      "produced_blob_mismatches_H3-E01": []
+    },
+    "internal_consistency_at_snapshot": "CONSISTENT. H3-B04 was prepared and verified as an exact candidate under commit c2e9e82d / 3fdbfcba with contract-transition-reconciliation.json. The saved pack is internally consistent with the governing transition design in place at commit 10655af6."
+  }
+}
