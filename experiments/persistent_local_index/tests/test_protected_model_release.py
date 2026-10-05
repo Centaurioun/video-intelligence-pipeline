@@ -331,7 +331,124 @@ def authority_for(payload, src, dst, *, ref="owner://approved/transform-1", expe
         "expected_role_assignment_digest": compute_role_assignment_digest(dst_objects),
     }
     raw = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-    return verify_transformation_authority(raw, hashlib.sha256(raw).hexdigest())
+    selection_authority = {
+        "authority_source_ref": ref,
+        "authority_source_sha256": hashlib.sha256(raw).hexdigest(),
+        "expected_schema_version": "protected-model-release-manifest.v2",
+        "expected_model_identity": value["expected_model_identity"],
+        "expected_frozen_revision": value["expected_frozen_revision"],
+        "expected_raw_weights_content_sha256": value["expected_raw_weights_content_sha256"],
+        "expected_weight_set_manifest_digest": value["expected_weight_set_manifest_digest"],
+        "expected_processor_digest": value["expected_processor_digest"],
+        "expected_image_preprocessing_digest": value["expected_image_preprocessing_digest"],
+        "expected_space_id": value["expected_space_id"],
+        "expected_role_assignment_digest": value["expected_role_assignment_digest"],
+        "expected_source_file_set_digest": value["expected_source_file_set_digest"],
+        "expected_release_file_set_digest": value["expected_release_file_set_digest"],
+        "expected_transformation_manifest_sha256": value["expected_transformation_manifest_sha256"],
+    }
+    def resolve_authority_source(source_ref):
+        if source_ref != ref:
+            raise KeyError(source_ref)
+        return raw
+    return verify_transformation_authority(
+        selection_authority, resolve_authority_source=resolve_authority_source
+    )
+
+
+def _selection_authority_for(raw, *, ref="owner://approved/transform-1", **overrides):
+    import json
+    value = json.loads(raw)
+    binding = {
+        "authority_source_ref": ref,
+        "authority_source_sha256": hashlib.sha256(raw).hexdigest(),
+        "expected_schema_version": "protected-model-release-manifest.v2",
+        "expected_model_identity": value["expected_model_identity"],
+        "expected_frozen_revision": value["expected_frozen_revision"],
+        "expected_raw_weights_content_sha256": value["expected_raw_weights_content_sha256"],
+        "expected_weight_set_manifest_digest": value["expected_weight_set_manifest_digest"],
+        "expected_processor_digest": value["expected_processor_digest"],
+        "expected_image_preprocessing_digest": value["expected_image_preprocessing_digest"],
+        "expected_space_id": value["expected_space_id"],
+        "expected_role_assignment_digest": value["expected_role_assignment_digest"],
+        "expected_source_file_set_digest": value["expected_source_file_set_digest"],
+        "expected_release_file_set_digest": value["expected_release_file_set_digest"],
+        "expected_transformation_manifest_sha256": value["expected_transformation_manifest_sha256"],
+    }
+    binding.update(overrides)
+    return binding
+
+
+def _memory_authority_resolver(ref, raw):
+    def resolve(source_ref):
+        if source_ref != ref:
+            raise KeyError(source_ref)
+        return raw
+    return resolve
+
+
+def test_authority_requires_a_trusted_resolver_and_independent_digest_binding():
+    import json
+    raw = json.dumps({
+        "schema_version": "protected-model-release-transformation-authority.v1",
+        "authority_source_ref": "caller://self-authored",
+        "status": "OWNER_AUTHORIZED", "immutable": True,
+        "expected_transformation_manifest_sha256": "1" * 64,
+        "expected_source_file_set_digest": "2" * 64,
+        "expected_release_file_set_digest": "3" * 64,
+        "expected_model_identity": "caller-model", "expected_frozen_revision": "a" * 40,
+        "expected_raw_weights_content_sha256": "4" * 64,
+        "expected_weight_set_manifest_digest": "5" * 64,
+        "expected_processor_digest": "6" * 64,
+        "expected_image_preprocessing_digest": "7" * 64,
+        "expected_space_id": "8" * 64, "expected_role_assignment_digest": "9" * 64,
+    }, sort_keys=True, separators=(",", ":")).encode()
+    caller_digest = hashlib.sha256(raw).hexdigest()
+    caller_selection = _selection_authority_for(raw, ref="caller://self-authored")
+    resolver = _memory_authority_resolver("caller://self-authored", raw)
+    with pytest.raises(ReleaseVerificationError, match="TRUSTED_AUTHORITY_RESOLVER_REQUIRED"):
+        verify_transformation_authority(caller_selection, resolve_authority_source=None)
+    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_SOURCE_NOT_RESOLVED"):
+        verify_transformation_authority(caller_selection, resolve_authority_source=lambda ref: (_ for _ in ()).throw(KeyError(ref)))
+    wrong_pin = {**caller_selection, "authority_source_sha256": "f" * 64}
+    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_DIGEST_MISMATCH"):
+        verify_transformation_authority(wrong_pin, resolve_authority_source=resolver)
+    # A self-computed payload digest alone has no effect unless the separately supplied
+    # selection-authority binding independently pins it.
+    self_pin_without_binding = {**caller_selection, "authority_source_sha256": "0" * 64}
+    assert caller_digest != self_pin_without_binding["authority_source_sha256"]
+    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_DIGEST_MISMATCH"):
+        verify_transformation_authority(self_pin_without_binding, resolve_authority_source=resolver)
+
+
+def test_authority_source_reference_and_expectations_match_selection_binding(tmp_path):
+    import json
+    src, dst = verified_set(tmp_path, [record("a")], "authority-bind-src"), verified_set(tmp_path, [record("b")], "authority-bind-dst")
+    payload = transform_bytes(src, dst, {"a": "copy:b"})
+    auth = authority_for(payload, src, dst)
+    original = json.dumps(dict(auth.expected), sort_keys=True, separators=(",", ":")).encode()
+    selection = _selection_authority_for(original, ref=auth.authority_ref)
+
+    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_SOURCE_NOT_RESOLVED"):
+        verify_transformation_authority({**selection, "authority_source_ref": "owner://unknown"}, resolve_authority_source=_memory_authority_resolver(auth.authority_ref, original))
+
+    wrong_ref_doc = json.loads(original)
+    wrong_ref_doc["authority_source_ref"] = "owner://payload-ref-mismatch"
+    wrong_ref = json.dumps(wrong_ref_doc, sort_keys=True, separators=(",", ":")).encode()
+    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_REFERENCE_MISMATCH"):
+        verify_transformation_authority(
+            {**selection, "authority_source_sha256": hashlib.sha256(wrong_ref).hexdigest()},
+            resolve_authority_source=_memory_authority_resolver(auth.authority_ref, wrong_ref),
+        )
+
+    changed = json.loads(original)
+    changed["expected_model_identity"] = "different-model"
+    changed_bytes = json.dumps(changed, sort_keys=True, separators=(",", ":")).encode()
+    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_EXPECTATION_BINDING_MISMATCH"):
+        verify_transformation_authority(
+            {**selection, "authority_source_sha256": hashlib.sha256(changed_bytes).hexdigest()},
+            resolve_authority_source=_memory_authority_resolver(auth.authority_ref, changed_bytes),
+        )
 
 
 def test_transform_requires_independent_digest_authority_and_complete_accounting(tmp_path):
@@ -372,21 +489,32 @@ def test_authority_digest_pins_reference_and_expectations(tmp_path):
     swapped_ref["authority_source_ref"] = "owner://swapped"
     swapped_bytes = json.dumps(swapped_ref, sort_keys=True, separators=(",", ":")).encode()
     with pytest.raises(ReleaseVerificationError, match="AUTHORITY_DIGEST_MISMATCH"):
-        verify_transformation_authority(swapped_bytes, hashlib.sha256(original_raw).hexdigest())
+        verify_transformation_authority(
+            _selection_authority_for(original_raw, ref=auth.authority_ref),
+            resolve_authority_source=_memory_authority_resolver(auth.authority_ref, swapped_bytes),
+        )
     tampered = dict(auth.expected)
     tampered["expected_release_file_set_digest"] = "f" * 64
     raw = json.dumps(tampered, sort_keys=True, separators=(",", ":")).encode()
-    tampered_auth = verify_transformation_authority(raw, hashlib.sha256(raw).hexdigest())
-    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_EXPECTATION_TAMPER"):
-        verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), tampered_auth)
+    selection = _selection_authority_for(original_raw, ref=auth.authority_ref)
+    selection["authority_source_sha256"] = hashlib.sha256(raw).hexdigest()
+    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_EXPECTATION_BINDING_MISMATCH"):
+        verify_transformation_authority(
+            selection, resolve_authority_source=_memory_authority_resolver(auth.authority_ref, raw)
+        )
 
 
 def test_verified_result_dataclasses_cannot_be_forged_or_modified(tmp_path):
+    from dataclasses import FrozenInstanceError
     from persistent_local_index.protected_model_release import VerifiedFile
     src = verified_set(tmp_path, [record("a")], "sealed-src")
     dst = verified_set(tmp_path, [record("b")], "sealed-dst")
     payload = transform_bytes(src, dst, {"a": "copy:b"})
     auth = authority_for(payload, src, dst)
+    with pytest.raises(TypeError):
+        auth.expected["expected_model_identity"] = "changed"
+    with pytest.raises(FrozenInstanceError):
+        auth.authority_ref = "owner://changed"
     forged = VerifiedFileSet(src.root, src.root_device, src.root_inode, (VerifiedFile("a", "runtime_weight", 1, "0" * 64, 1, 2, 1),), True, src.unicode_data_version)
     with pytest.raises(ReleaseVerificationError, match="SOURCE_RELEASE_NOT_VERIFIED"):
         verify_transformation_manifest(forged, dst, payload, hashlib.sha256(payload).hexdigest(), auth)

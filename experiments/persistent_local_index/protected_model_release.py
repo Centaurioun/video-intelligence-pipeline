@@ -382,18 +382,47 @@ def verify_release_set(root: Path, declared_records: Sequence[FileRecord], *, un
     return inspect_closed_file_set(root, declared_records, unicode_data_version=unicode_data_version)
 
 
-def verify_transformation_authority(authority_bytes: bytes, expected_authority_sha256: str) -> VerifiedTransformationAuthority:
-    """Parse a pinned owner-authority document.
+def verify_transformation_authority(
+    selection_authority: Mapping[str, object],
+    *,
+    resolve_authority_source=None,
+) -> VerifiedTransformationAuthority:
+    """Resolve and verify authority through a separately supplied trust channel.
 
-    ``expected_authority_sha256`` is a trust anchor and MUST come from a
-    separately verified owner-authority channel (for example, a frozen,
-    verified release manifest). It must never be calculated from these bytes
-    or from the transformation document being checked.
+    ``selection_authority`` is the independently trusted Manifest-v2 binding;
+    the resolver obtains the exact authority document named by that binding.
+    This seam does not claim publisher authentication or cryptographic identity:
+    callers must source both inputs from the designated local trust channel.
     """
+    if not callable(resolve_authority_source):
+        _refuse("AUTHORITY", "TRUSTED_AUTHORITY_RESOLVER_REQUIRED")
+    required_selection = {
+        "authority_source_ref", "authority_source_sha256", "expected_model_identity",
+        "expected_frozen_revision", "expected_raw_weights_content_sha256",
+        "expected_weight_set_manifest_digest", "expected_processor_digest",
+        "expected_image_preprocessing_digest", "expected_space_id", "expected_schema_version",
+        "expected_role_assignment_digest", "expected_source_file_set_digest",
+        "expected_release_file_set_digest", "expected_transformation_manifest_sha256",
+    }
+    if not isinstance(selection_authority, Mapping) or set(selection_authority) != required_selection:
+        _refuse("AUTHORITY", "SELECTION_AUTHORITY_BINDING_INVALID")
+    selection = dict(selection_authority)
+    if selection["expected_schema_version"] != "protected-model-release-manifest.v2":
+        _refuse("AUTHORITY", "SELECTION_AUTHORITY_SCHEMA_UNSUPPORTED")
+    ref = selection["authority_source_ref"]
+    expected_digest = selection["authority_source_sha256"]
+    if not isinstance(ref, str) or not ref:
+        _refuse("AUTHORITY", "AUTHORITY_REFERENCE_INVALID")
+    if not isinstance(expected_digest, str) or len(expected_digest) != 64 or any(c not in "0123456789abcdef" for c in expected_digest):
+        _refuse("AUTHORITY", "SELECTION_AUTHORITY_BINDING_INVALID")
+    try:
+        authority_bytes = resolve_authority_source(ref)
+    except Exception:
+        _refuse("AUTHORITY", "AUTHORITY_SOURCE_NOT_RESOLVED")
     if not isinstance(authority_bytes, bytes):
         _refuse("AUTHORITY", "AUTHORITY_BYTES_REQUIRED")
     digest = hashlib.sha256(authority_bytes).hexdigest()
-    if digest != expected_authority_sha256:
+    if digest != expected_digest:
         _refuse("AUTHORITY", "AUTHORITY_DIGEST_MISMATCH")
     try:
         value = json.loads(authority_bytes.decode("utf-8"), object_pairs_hook=_unique_pairs)
@@ -414,6 +443,17 @@ def verify_transformation_authority(authority_bytes: bytes, expected_authority_s
         _refuse("AUTHORITY", "AUTHORITY_NOT_OWNER_AUTHORIZED_IMMUTABLE")
     if not isinstance(value["authority_source_ref"], str) or not value["authority_source_ref"]:
         _refuse("AUTHORITY", "AUTHORITY_REFERENCE_INVALID")
+    if value["authority_source_ref"] != ref:
+        _refuse("AUTHORITY", "AUTHORITY_REFERENCE_MISMATCH")
+    expected_fields = (
+        "expected_model_identity", "expected_frozen_revision", "expected_raw_weights_content_sha256",
+        "expected_weight_set_manifest_digest", "expected_processor_digest",
+        "expected_image_preprocessing_digest", "expected_space_id", "expected_role_assignment_digest",
+        "expected_source_file_set_digest", "expected_release_file_set_digest",
+        "expected_transformation_manifest_sha256",
+    )
+    if any(value[field] != selection[field] for field in expected_fields):
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_BINDING_MISMATCH")
     for key, expected_len in (("expected_transformation_manifest_sha256", 64), ("expected_source_file_set_digest", 64), ("expected_release_file_set_digest", 64), ("expected_frozen_revision", 40)):
         item = value[key]
         if not isinstance(item, str) or len(item) != expected_len or any(c not in "0123456789abcdef" for c in item):
