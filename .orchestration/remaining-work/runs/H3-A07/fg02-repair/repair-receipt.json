@@ -1,0 +1,48 @@
+{
+  "schema_version": "h3-a07-fg02-repair-receipt.v1",
+  "task": "H3-A07-FG02-FIXTURE-INDEPENDENCE-REPAIR",
+  "status": "REPAIR_NEEDS_WORK",
+  "base_candidate_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+  "candidate_tree": "21b49f887eca0266a48a37f377fc6416405ea1e5",
+  "changed_paths": [
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "product_test_manifest_sha256": "fe000fd45172af19bb4866da93b80fc680e0c797513546492a4a4835f596bdb4",
+  "test_efficacy_red": "PROVEN: disconnecting the mutation led to DID NOT RAISE EvidenceDagError; mutation not committed",
+  "focused_tests": {
+    "projection_fg02": "2 passed",
+    "boundary_projection_seal": "321 passed, 0 failed, 0 skipped, 0 xfail, 0 xpass, 0 errors",
+    "constants_and_interface": "38 passed, 0 failed, 0 skipped, 0 xfail, 0 xpass, 0 errors"
+  },
+  "broad_regression": "1561 passed, 0 failed, 0 skipped, 0 xfail, 0 xpass, 0 errors",
+  "contract_deltas": [],
+  "open_problem_ids": [
+    "IMPORTANT-FG02-FIXTURE-INDEPENDENCE"
+  ],
+  "feature_review": "REPAIR_NEEDS_WORK: valid captured projection is not compared to the independent identity literal; fixture-derived identity expectation leakage remains untested.",
+  "model_policy": {
+    "requested_family": "LUNA",
+    "requested_model": "gpt-6-luna",
+    "reasoning": "medium",
+    "effective_model": "NOT_OBSERVED"
+  },
+  "canonical_main_integration": "NOT_AUTHORIZED_AND_NOT_PERFORMED",
+  "unlocks": [],
+  "push_status": "PENDING",
+  "static_checks": {
+    "git_diff_check": "PASS",
+    "exact_product_changed_path_audit": "PASS: tests/gate0/unit/test_evidence_projection.py only",
+    "ast_parse": "PASS: 91 Python files under src/gate0/feasibility and tests/gate0/unit",
+    "high_confidence_tracked_secret_scan": "PASS: no matches",
+    "workspace_verifier": {
+      "result": "FAIL: 4 checks",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored",
+        "seven pre-existing tracked Stage-B evidence source files are classified outside the verifier authorized-source set on this frozen candidate base"
+      ]
+    }
+  }
+}

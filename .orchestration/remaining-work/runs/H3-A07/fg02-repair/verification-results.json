@@ -1,0 +1,60 @@
+{
+  "schema_version": "h3-a07-fg02-verification-results.v1",
+  "task": "H3-A07-FG02-FIXTURE-INDEPENDENCE-REPAIR",
+  "status": "REPAIR_NEEDS_WORK",
+  "candidate_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+  "candidate_tree": "21b49f887eca0266a48a37f377fc6416405ea1e5",
+  "candidate_immutable": true,
+  "focused_mutation_test": {
+    "command": "pytest -q -ra tests/gate0/unit/test_evidence_projection.py::test_projection_fixture_does_not_supply_expected_values_to_verifier",
+    "passed": 2,
+    "failed": 0
+  },
+  "focused_suite": {
+    "command": "pytest -q -ra tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "passed": 321,
+    "failed": 0,
+    "skipped": 0,
+    "xfail": 0,
+    "xpass": 0,
+    "errors": 0
+  },
+  "interface_suite": {
+    "command": "pytest -q -ra tests/gate0/unit/test_evidence_constants.py tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
+    "passed": 38,
+    "failed": 0,
+    "skipped": 0,
+    "xfail": 0,
+    "xpass": 0,
+    "errors": 0
+  },
+  "broad_regression": {
+    "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit",
+    "candidate_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+    "result": "PASS",
+    "passed": 1561,
+    "failed": 0,
+    "skipped": 0,
+    "xfail": 0,
+    "xpass": 0,
+    "errors": 0,
+    "duration_seconds": 160.34
+  },
+  "feature_review": "REPAIR_NEEDS_WORK: valid captured projection is not compared against the independent identity literal; expectation-leak detection is incomplete.",
+  "effective_model": "NOT_OBSERVED",
+  "static_checks": {
+    "git_diff_check": "PASS",
+    "exact_product_changed_path_audit": "PASS: tests/gate0/unit/test_evidence_projection.py only",
+    "ast_parse": "PASS: 91 Python files under src/gate0/feasibility and tests/gate0/unit",
+    "high_confidence_tracked_secret_scan": "PASS: no matches",
+    "workspace_verifier": {
+      "result": "FAIL: 4 checks",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored",
+        "seven pre-existing tracked Stage-B evidence source files are classified outside the verifier authorized-source set on this frozen candidate base"
+      ]
+    }
+  }
+}

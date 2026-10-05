@@ -1,0 +1,71 @@
+{
+  "schema_version": "h3-a07-fg02-candidate-freeze.v1",
+  "task": "H3-A07-FG02-FIXTURE-INDEPENDENCE-REPAIR",
+  "status": "FROZEN_CANDIDATE_REVIEW_NEEDS_WORK",
+  "base_candidate_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+  "candidate_tree": "21b49f887eca0266a48a37f377fc6416405ea1e5",
+  "changed_paths": [
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "product_test_manifest": {
+    "files": [
+      {
+        "path": "tests/gate0/unit/test_evidence_projection.py",
+        "sha256": "ca306a3b12d6dd189925504cd960c60eb49f225a2d7bb2eb611624b61a308048"
+      }
+    ]
+  },
+  "product_test_manifest_sha256": "fe000fd45172af19bb4866da93b80fc680e0c797513546492a4a4835f596bdb4",
+  "consumed_contracts": [
+    {
+      "id": "canonical_contracts",
+      "kind": "GIT_BLOB",
+      "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "source": "docs/architecture/CANONICAL_CONTRACTS.md@main"
+    },
+    {
+      "id": "gate0_rev18_plan_v7",
+      "kind": "GIT_BLOB",
+      "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "source": "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md@main"
+    },
+    {
+      "id": "gate0_projection_successor_spec",
+      "kind": "GIT_BLOB_PRESERVED_BRANCH",
+      "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "source": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md@planning/g0-v7-task9-successor-spec-plan-v1"
+    },
+    {
+      "id": "gate0_projection_successor_plan",
+      "kind": "GIT_BLOB_PRESERVED_BRANCH",
+      "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "source": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md@planning/g0-v7-task9-successor-spec-plan-v1"
+    },
+    {
+      "id": "gate0_task4_successor_amendment",
+      "kind": "GIT_BLOB_LOCAL_ONLY",
+      "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "source": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md"
+    }
+  ],
+  "core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+  "model_policy": {
+    "requested_family": "LUNA",
+    "requested_concrete_model": "gpt-6-luna",
+    "reasoning": "medium",
+    "effective_model": "NOT_OBSERVED"
+  },
+  "broad_regression": {
+    "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit",
+    "candidate_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+    "result": "PASS",
+    "passed": 1561,
+    "failed": 0,
+    "skipped": 0,
+    "xfail": 0,
+    "xpass": 0,
+    "errors": 0,
+    "duration_seconds": 160.34
+  }
+}

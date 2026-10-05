@@ -1,0 +1,16 @@
+{
+  "schema_version": "h3-a07-fg02-test-efficacy-red.v1",
+  "status": "PROVEN",
+  "method": "Temporarily disconnected the mutated fixture input by changing the test parameter from wrong_blob_magic_2 to the original empty variant while preserving capture_refuses=True; restored the candidate test byte-for-byte afterward.",
+  "temporary_defect": "mutated-executable parameter supplied original executable bytes",
+  "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra 'tests/gate0/unit/test_evidence_projection.py::test_projection_fixture_does_not_supply_expected_values_to_verifier[mutated-executable]'",
+  "observed_failure": "Failed: DID NOT RAISE EvidenceDagError",
+  "intended_reason": "The behavior under test received the original executable because the mutation was disconnected, so the expected refusal did not occur.",
+  "temporary_mutation_committed": false,
+  "restored_candidate_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+  "post_restore_focused_result": {
+    "result": "PASS",
+    "passed": 2,
+    "failed": 0
+  }
+}

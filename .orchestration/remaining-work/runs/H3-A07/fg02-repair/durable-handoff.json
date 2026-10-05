@@ -1,0 +1,44 @@
+{
+  "schema_version": "h3-a07-fg02-durable-handoff.v1",
+  "task": "H3-A07-FG02-FIXTURE-INDEPENDENCE-REPAIR",
+  "status": "REPAIR_NEEDS_WORK",
+  "branch": "repair/h3-a07-fg02-fixture-independence-20261005",
+  "base_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+  "candidate_tree": "21b49f887eca0266a48a37f377fc6416405ea1e5",
+  "candidate_changed_paths": [
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "evidence_paths": [
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair/root-cause.md",
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair/candidate-freeze.json",
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair/test-efficacy-red.json",
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair/feature-review.md",
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair/verification-results.json",
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair/repair-receipt.json",
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair/durable-handoff.json"
+  ],
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "contract_deltas": [],
+  "test_entrypoints": [
+    "tests/gate0/unit/test_evidence_projection.py::test_projection_fixture_does_not_supply_expected_values_to_verifier",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py",
+    "tests/gate0/unit"
+  ],
+  "open_problem_ids": [
+    "IMPORTANT-FG02-FIXTURE-INDEPENDENCE"
+  ],
+  "blocker": "Independent review found identity expectation leakage is not tested against the independent literal.",
+  "next_action": "Create a new repair generation from the frozen candidate, with a valid captured projection compared to the independently frozen expected identity, then repeat efficacy RED and verification.",
+  "evidence_head": "See final repair branch HEAD reported in the task response; candidate SHA/tree remain separately frozen.",
+  "push_status": "PENDING",
+  "verification_context": "scripts/verify-workspace.sh returned 4 findings on the frozen candidate worktree; high-confidence secret scan passed. Findings are recorded in verification-results.json."
+}
