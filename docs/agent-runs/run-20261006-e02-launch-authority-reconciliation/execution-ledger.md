@@ -54,3 +54,26 @@ Validation:
 - successor fingerprint cannot be predicted: PASS;
 - E03 remains locked for separate consumer reconciliation: PASS;
 - B-Minimal+ E02-vNext remains separate: PASS.
+
+## Task 4
+
+Status: complete.
+
+Whole-package verification before ledger close:
+- reconciliation receipt status = `READY_FOR_E02_MAT1_EXECUTION`;
+- E03 state = `DIRTY_BY_CONTRACT_DELTA`;
+- exact MAT1 root = `2cd6095587a957575f02c2b996e881ee26c6285a`;
+- exact E01 dependency = `fe8bb575866522939d93a535ff1dab132bd25c4f`;
+- reconciliation JSON parse = 9/9;
+- branch diff = 15 files, disallowed paths = none;
+- `controller/area/E` unchanged at `1afa7d4ba275d3833ab8d26ff92ab0ccf987c1e4`;
+- canonical `main` unchanged at `9f95b25f93cf6e5011b966209d882bc0fb2e60e6`;
+- integration authority ref unchanged at `2cd6095587a957575f02c2b996e881ee26c6285a`;
+- Peer Lifecycle v2 runtime ref unchanged at `1c0070525142fb18cb14c95e10a0823e3c95a4af`.
+
+Final review: self-review (no fresh Codex reviewer primitive exposed by this harness).
+
+Final: fixed historical-v1 immutability under-specification — pinned `schemas/vip_fvs/review_bundle.json` exact blob `040d19f2770795e19cc2d2452a4101e07245ac12` and bound the same base/candidate blob guard into H3-E02-R. Cost if wrong before fix: a future worker could satisfy path-level read-only intent while accidentally changing historical schema bytes.
+
+No remaining Critical or Important findings.
+No deferred Minor findings.
