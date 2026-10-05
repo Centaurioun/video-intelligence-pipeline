@@ -14,9 +14,21 @@
   },
   "C03_CURRENT_STATE": "DIRTY_BY_CONTRACT_DELTA",
   "C03_STALE_CONTRACTS": [
-    {"id": "persistent_index_indexer", "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40", "status": "current v1.0.2 snapshot; revalidate exact launch head"},
-    {"id": "H3-C02 dependency identity", "fingerprint": null, "status": "must reconcile exact SHA/tree after any successor adoption"},
-    {"id": "C03 frozen-core identity", "fingerprint": null, "status": "verification packet declared v1.0.2 while candidate checkout recorded v1.0.0; broader readiness blocked"}
+    {
+      "id": "persistent_index_indexer",
+      "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "status": "current v1.0.2 snapshot; revalidate exact launch head"
+    },
+    {
+      "id": "H3-C02 dependency identity",
+      "fingerprint": null,
+      "status": "must reconcile exact SHA/tree after any successor adoption"
+    },
+    {
+      "id": "C03 frozen-core identity",
+      "fingerprint": null,
+      "status": "verification packet declared v1.0.2 while candidate checkout recorded v1.0.0; broader readiness blocked"
+    }
   ],
   "PRESERVABLE_CANDIDATE_BLOBS": {
     "candidate_sha": "d9d37c616ba38d30b3981af6123e81c5f881ca58",
@@ -33,12 +45,30 @@
     }
   },
   "TASK5_BLOCKERS": [
-    {"class": "CONTRACT_RECONCILIATION_REQUIRED", "issue": "C03 core/Atlas/verification identity mismatch"},
-    {"class": "CONTRACT_RECONCILIATION_REQUIRED", "issue": "reconcile exact C02 dependency and consumed contracts"},
-    {"class": "IMPLEMENTATION_REQUIRED", "issue": "Task5 has no candidate/build receipt"},
-    {"class": "VERIFY_REQUIRED", "issue": "Task5 requires exact candidate verification after authorized build"},
-    {"class": "CONTRACT_RECONCILIATION_REQUIRED", "issue": "establish non-overlapping exclusive packet ownership"},
-    {"class": "OWNER_DECISION_REQUIRED", "issue": "B-Minimal+ owner authorization before its producer/registry/controller transition"}
+    {
+      "class": "CONTRACT_RECONCILIATION_REQUIRED",
+      "issue": "C03 core/Atlas/verification identity mismatch"
+    },
+    {
+      "class": "CONTRACT_RECONCILIATION_REQUIRED",
+      "issue": "reconcile exact C02 dependency and consumed contracts"
+    },
+    {
+      "class": "IMPLEMENTATION_REQUIRED",
+      "issue": "Task5 has no candidate/build receipt"
+    },
+    {
+      "class": "VERIFY_REQUIRED",
+      "issue": "Task5 requires exact candidate verification after authorized build"
+    },
+    {
+      "class": "CONTRACT_RECONCILIATION_REQUIRED",
+      "issue": "establish non-overlapping exclusive packet ownership"
+    },
+    {
+      "class": "OWNER_DECISION_REQUIRED",
+      "issue": "B-Minimal+ owner authorization before its producer/registry/controller transition"
+    }
   ],
   "B_MINIMAL_PLUS_DEPENDENCY": "OWNER_DECISION_REQUIRED; design is direction awaiting owner review; implementation plan requires owner review before implementation; no successor adoption inferred",
   "C03_RECONCILIATION_STRATEGY": "Resolve current identity/hash/fingerprint agreement first. Use an overlay/reconciliation amendment if semantics/consumed contracts are unchanged; create a versioned frozen-core successor only if the governing task contract actually changes. Keep C03 dirty until exact preflight and evidence agree.",
@@ -49,8 +79,13 @@
     "experiments/persistent_local_index/indexer.py",
     "experiments/persistent_local_index/tests/test_source_lifecycle.py"
   ],
-  "PROBLEMS": ["No controller Problem record created; issue labels are local to this readiness preflight."],
+  "PROBLEMS": [
+    "No controller Problem record created; issue labels are local to this readiness preflight."
+  ],
   "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-C03-C04/readiness-preflight/",
-  "PUSH_STATUS": "PENDING",
-  "NEXT_ACTION": "Owner review/authorization for B-Minimal+ if that transition is intended; then refresh the exact controller and dependency evidence before any dispatch."
+  "PUSH_STATUS": "PASS_NON_FORCE_FAST_FORWARD",
+  "NEXT_ACTION": "Owner review/authorization for B-Minimal+ if that transition is intended; then refresh the exact controller and dependency evidence before any dispatch.",
+  "PREPUSH_REMOTE_HEAD": "3d5b8f2a4f6afcf27ce214b3d231d5526ffba71c",
+  "PREFLIGHT_COMMIT": "3745f03fbef6add4434cfeeaac183196d97361b7",
+  "PUSHED_REMOTE_HEAD": "3745f03fbef6add4434cfeeaac183196d97361b7"
 }
