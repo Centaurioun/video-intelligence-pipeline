@@ -1,0 +1,26 @@
+{
+  "schema": "h3-b05-trust-license-t1-exact-attack-cases.v1",
+  "candidate_sha": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+  "candidate_tree": "3ad7d88fe81e4fe7ade21c972f38c5c21224dd4b",
+  "review_method": "Independent static reproduction against the exact candidate spec and candidate-admission JSON; no external sources or model execution.",
+  "attack_cases": [
+    {"id": 1, "attack": "B+D presented as cryptographic publisher proof", "result": "PASS", "basis": "B_PLUS_D is bounded project evidence; spec disclaims cryptographic signature, publisher intent, and platform/account compromise impossibility; JSON sets cryptographic_publisher_attestation_claimed=false."},
+    {"id": 2, "attack": "Hashes presented as publisher authentication or identity authority", "result": "PASS", "basis": "Spec limits hashes to byte integrity; JSON sets hashes_are_publisher_authentication=false; candidate identity remains a separate frozen binding."},
+    {"id": 3, "attack": "Trust root wildcard across identities or purposes", "result": "PASS", "basis": "Spec requires exact platform, repository, revision, candidate/digest set, and purpose; JSON sets trust_root_is_wildcard=false and requires binding fields."},
+    {"id": 4, "attack": "Trust evidence lacks exact immutable revision binding", "result": "PASS", "basis": "Spec requires a lowercase 40-hex immutable revision and exact revision-bound retained metadata; trust policy lists exact_immutable_revision."},
+    {"id": 5, "attack": "Trust or owner disposition lacks exact-purpose binding", "result": "PASS", "basis": "Both trust and owner disposition bind LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION; owner approval must match exact candidate and purpose."},
+    {"id": 6, "attack": "Unknown training-data provenance/terms alone automatically blocks this local synthetic purpose", "result": "PASS", "basis": "Unknown/incomplete provenance alone is visible and nonblocking unless a known restriction applies or governing policy/owner makes it blocking."},
+    {"id": 7, "attack": "Known applicable prohibition or unfulfilled applicable required notice is nonblocking", "result": "PASS", "basis": "Both spec and JSON make known applicable prohibition and unfulfilled applicable notice block LICENSE_USE."},
+    {"id": 8, "attack": "Apache-2.0 or another license label is global clearance", "result": "PASS", "basis": "Spec rejects global clearance; JSON license_label_global_clearance=false and enumerates component-specific coverage."},
+    {"id": 9, "attack": "Processor, manifest, trust, and license gates can upgrade/substitute for one another", "result": "PASS", "basis": "Exactly four stable independent gate IDs are required; spec explicitly forbids setting, inferring, upgrading, or substituting; JSON independence rule matches."},
+    {"id": 10, "attack": "Aggregate admits with fewer than four PASS gates, mixed identities/digests, or without exact immutable owner approval", "result": "PASS", "basis": "ADMITTED requires all four PASS for the same frozen candidate identity and exact artifact/semantic digest set plus APPROVED_FOR_EXACT_LOCAL_PURPOSE with immutable decision and owner-authority evidence; otherwise NOT_ADMITTED."},
+    {"id": 11, "attack": "Historical google/siglip-base-patch16-224 promoted to current admitted candidate", "result": "PASS", "basis": "Spec keeps it historical only; JSON classifies HISTORICAL_PILOT_ONLY, bytes not reverified, may_count_as_benchmark_candidate=false, and aggregate NOT_ADMITTED."},
+    {"id": 12, "attack": "Production, deployment, redistribution, download, or protected-media authority widened", "result": "PASS", "basis": "JSON has all five authority fields false; spec disclaims broader authority and benchmark execution/acquisition. No T1 instance record is created."},
+    {"id": 13, "attack": "Unrelated or post-completion material included in product contract scope", "result": "PASS", "basis": "Exact base-to-candidate path audit contains only the benchmark spec and candidate-admission JSON; post-completion-only SigLIP2/future material excluded."}
+  ],
+  "passed": 13,
+  "blockers": 0,
+  "current_224_admission": "NOT_ADMITTED",
+  "trust_root_instance_created": false,
+  "license_disposition_instance_created": false
+}

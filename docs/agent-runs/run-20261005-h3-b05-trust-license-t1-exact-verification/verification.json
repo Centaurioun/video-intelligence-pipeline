@@ -1,0 +1,56 @@
+{
+  "schema": "h3-b05-trust-license-t1-exact-verification.v1",
+  "task": "H3-B05-SOURCE-TRUST-LICENSE-T1-EXACT-CANDIDATE-VERIFICATION",
+  "status": "VERIFIED_PASS",
+  "design_head": "232989409126152fb076e9516b01be693607353f",
+  "plan_base": "e94e1125630836ada8ef219305da47f9e6ba8b27",
+  "plan_base_tree": "6ef40884a6db7b49bc21fe27febf5174e6cb0699",
+  "candidate_sha": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+  "candidate_tree": "3ad7d88fe81e4fe7ade21c972f38c5c21224dd4b",
+  "candidate_blobs": {
+    "docs/superpowers/specs/2026-10-05-h3-b05-model-selection-benchmark.md": "265851050bb757605446d91affbabe3e5c7842c3",
+    "docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json": "3e185c98d2e01873a2f22615f040b32efcc56ec8"
+  },
+  "base_to_candidate_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json",
+    "docs/superpowers/specs/2026-10-05-h3-b05-model-selection-benchmark.md"
+  ],
+  "candidate_to_evidence_head": "cab6a51e9018330012c77d495ddcc9b0955a9e8f",
+  "candidate_to_evidence_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/contract-map.json",
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/independent-review.md",
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/receipt.json",
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/validation.json"
+  ],
+  "policy_json_consistency": "PASS",
+  "attack_cases": {"status": "PASS", "passed": 13, "blockers": 0, "record": "attack-cases.json"},
+  "authority_boundary": {
+    "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+    "trust_model": "B_PLUS_D",
+    "production": false,
+    "deployment": false,
+    "redistribution": false,
+    "download": false,
+    "protected_media": false
+  },
+  "current_224_admission": "NOT_ADMITTED",
+  "trust_root_instance_created": false,
+  "license_disposition_instance_created": false,
+  "fresh_checks": {
+    "candidate_admission_json_tool": "PASS",
+    "git_diff_check_exact_base": "PASS",
+    "changed_path_audit": "PASS",
+    "high_confidence_tracked_secret_scan": "PASS"
+  },
+  "external_activity": {
+    "model_execution": false,
+    "external_lookup": false,
+    "hugging_face_request": false,
+    "license_site_request": false,
+    "network_evidence_gathering": false,
+    "download": false
+  },
+  "problems": [],
+  "unlocks": ["T2 trust-root instance", "T3 license-disposition instance"],
+  "next_action": "Launch T2 and T3 as separate successor tasks only under their own authorization; neither launched here."
+}
