@@ -1,0 +1,177 @@
+# VIP Area Controller Runtime Policy v1
+
+## Purpose
+
+This policy governs autonomous area controllers introduced by the approved Area-Controller Portfolio Orchestration v1 design.
+
+Area controllers reduce routine human routing while preserving the existing Video Intelligence Pipeline authority, evidence, dependency, and Git-safety rules.
+
+## Authority order
+
+The runtime does not change project authority.
+
+Explicit current user authorization remains above frozen/governing specifications, approved designs/plans, task packets, controller rulings, and child implementation choices.
+
+Area-control branches are operational ledgers only. They are never canonical main, the Remaining-Work controller root, Atlas authority, product integration authority, or evidence that a product candidate was adopted.
+
+## Model policy
+
+- Main Area Controller: Luna, High reasoning.
+- Controller-created implementation/exploration/verification/review workers: Luna, Medium reasoning by default.
+- Nested helper agents: read-only and Luna Medium by default.
+
+Every spawn sets model and reasoning effort explicitly when supported. The runtime must record requested versus observed routing when observation is available and must not invent a model identifier.
+
+## Ownership
+
+Every candidate write task classifies touched surfaces as:
+
+- `EXCLUSIVE`: writable by the assigned area/task.
+- `READ_ONLY_SHARED`: readable, never modified by this task.
+- `DEFERRED_SEAM`: required change crosses another area or shared authority.
+
+One bounded writer owns one worktree/write domain.
+
+Nested writer trees are not part of v1.
+
+## Conflict checks
+
+Before writer dispatch, check:
+
+1. file overlap;
+2. contract overlap;
+3. dependency overlap;
+4. authority overlap.
+
+A same-path match is not the only form of conflict.
+
+## Natural dependencies
+
+Hard dependencies are observed from current accepted repository/controller state.
+
+Do not create a cross-area request merely to tell an upstream area to finish its normal dependency.
+
+At bounded reconciliation checkpoints, fresh-fetch the required accepted state and continue only when the exact dependency is satisfied.
+
+## Cross-area events
+
+Allowed v1 message types:
+
+- `PROBLEM_HANDOFF`
+- `CONTRACT_QUERY`
+- `SHARED_SEAM`
+- `MILESTONE_NOTICE`
+- `RESPONSE`
+
+Every event is an immutable file committed on the sender's own coordination ref.
+
+A recipient never edits the sender event.
+
+Request closure is derived from later immutable response/evidence events.
+
+## Area coordination refs
+
+Operational refs:
+
+- `refs/heads/controller/area/B-AUX`
+- `refs/heads/controller/area/C`
+- `refs/heads/controller/area/D`
+- `refs/heads/controller/area/E`
+- `refs/heads/controller/area/F`
+- later `refs/heads/controller/area/G`
+
+Exactly one controller generation writes each area ref at a time.
+
+Other controllers read/fetch only.
+
+Area refs are not merged into each other.
+
+Controllers fresh-fetch current authoritative project refs before every reconciliation checkpoint. Cached area state never overrides newer project authority.
+
+## Reconciliation checkpoints
+
+Fresh reconciliation occurs at least:
+
+- before dispatching a new writer;
+- after a worker/verifier terminal receipt;
+- before declaring dependency wait;
+- before resuming after dependency wait;
+- before creating or responding to a cross-area event;
+- before creating or closing a seam resolution;
+- before any area-terminal claim.
+
+No continuous short polling is required.
+
+## Worker restart
+
+Worker conversational context is not authoritative.
+
+Restart inputs are:
+
+- task packet;
+- exact base SHA/tree;
+- worker branch/worktree state;
+- progress ledger;
+- candidate/evidence commits;
+- tests/receipt.
+
+If a worker cannot be resumed, a replacement Luna Medium worker reads durable state and continues from the latest verified checkpoint.
+
+## Controller restart
+
+Pinned chat identity is not authority.
+
+A replacement Area Controller:
+
+1. fetches current project authority;
+2. reads its area coordination ref/state/ledger/outbox/seams;
+3. proves the prior writer is quiescent;
+4. verifies the exact coordination-ref head it is assuming;
+5. resumes the Area Goal.
+
+If concurrent ownership is ambiguous, fail closed with `OWNER_ACTION_REQUIRED`.
+
+Do not introduce force push, force-with-lease, or a new CAS authority mechanism to hide ownership ambiguity.
+
+## Shared seams
+
+A `DEFERRED_SEAM` freezes only the conflicting scope.
+
+The area continues all other dependency-safe work.
+
+A dedicated Seam Controller receives exact seam authority and produces resolution/requalification evidence.
+
+Area controllers do not directly merge another area's product branch.
+
+## Shared Atlas/controller writes
+
+Area controllers may prepare verified adoption proposals.
+
+They do not concurrently mutate canonical Remaining-Work Atlas/controller state.
+
+Exactly one separately authorized shared-controller writer applies accepted project-state transitions.
+
+## Terminal area states
+
+- `AREA_COMPLETE`
+- `MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS`
+- `WAITING_EXTERNAL_DEPENDENCY`
+- `OWNER_ACTION_REQUIRED`
+- `AREA_BLOCKED_INTERNAL`
+
+`MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS` is not `AREA_COMPLETE`.
+
+No area controller invents project completion percentages.
+
+## Protected boundaries
+
+This runtime policy does not authorize:
+
+- protected/archive media execution;
+- model acquisition/download/change;
+- provider/cloud calls or new egress;
+- production render/export;
+- Gate promotion;
+- destructive Git;
+- automatic canonical-main integration;
+- Frozen Core/spec/write-domain widening beyond current authority.
