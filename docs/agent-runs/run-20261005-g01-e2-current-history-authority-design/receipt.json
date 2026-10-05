@@ -7,7 +7,7 @@
   "wip_diff_sha256": "d20698931238af4b7bc07198a663fa42adfccf4b13b25f30a259957d6d68c943",
   "e1_base": "f48764b34601f0ba7309b1de7fc47afec714fa14",
   "design_base_justification": "Exact immutable E1 base requested by task; avoids importing unrelated current or post-completion documentation.",
-  "current_blocker": "No governed launch-time authority resolves the current accepted six-root ledger/checkpoint vector and no shared race fence prevents publication between preflight and integration mutation.",
+  "current_blocker": "At E1, no governed launch-time authority resolves the current accepted six-root ledger/checkpoint vector or fences all target writers. The design proposes a bounded CAS vector/reservation; E2 remains blocked until owner approves and implementation proves every target writer joins the reservation domain.",
   "alternative_a": "Snapshot gives a historical cut but cannot establish it is latest without a governed mutable head and race fence.",
   "alternative_b": "Required in constrained form: one single-writer atomic six-root CAS vector, immutable publication receipts, and integration reservation; reject six independent non-atomic pointers.",
   "alternative_c": "Reject raw remote branch-tip authority; exact governed record may be transported/stored there only with separately specified CAS, writer, monotonicity, receipt, and fence semantics.",
@@ -21,8 +21,9 @@
   "target_movement_authority": "Exact approved target identity/head bound in current vector and rechecked at preflight and reservation CAS; every target writer must participate in the shared serialization domain for the full reservation interval. If that cannot be guaranteed, E2 remains blocked.",
   "race_model": "Single serialization domain; atomic expected-generation CAS for publication and reservation; no publication or target writer during active G02; COMMITTED jointly advances target head and binds result receipt while reservation is held; uncertain partial mutation enters RECOVERY_REQUIRED; no timeout stealing.",
   "new_authority_surface": "One mutable six-root current-publication vector plus active reservation state and immutable append-only publication/attempt receipts; single-writer controller/storage authority.",
-  "code_review": "Reviewer 001: initial review found two Important issues; focused follow-up confirmed governed target-head commit fixed one and found the other partly open; final design now makes shared target-writer serialization mandatory. See both reviewer memos; final confirmation pending. Owner approval pending.",
+  "code_review": "Reviewer 001: final focused review APPROVE on commit 351c0bca993e504f1a522e9ad3311c0b2878adc4; both Important findings addressed, no remaining finding in scope. See reviewer-001.md, reviewer-001-followup.md, and reviewer-001-final.md. This is design review, not owner approval.",
   "problems": ["Owner decisions required: authoritative storage location, controller identity/ownership, CAS primitive, reservation recovery authority, and exact integration serialization boundary."],
+  "verification": {"workspace_verifier": "FAIL with two baseline/context checks: local branch is not main (expected design branch); reference-pack source/map integrity is INPUT_NOT_AVAILABLE. All other printed checks passed, including high-confidence tracked-secret scan.", "scoped_secret_scan": "PASS; no matches in design spec/run artifacts.", "json_parse": "PASS for alternatives.json, authority-map.json, race-model.json, receipt.json.", "diff_check": "PASS."},
   "push_status": "PENDING_FINAL_VERIFICATION_AND_PUSH; owner design approval remains open.",
   "next_action": "owner design approval before E2 implementation planning/resume"
 }
