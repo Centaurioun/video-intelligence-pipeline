@@ -1,0 +1,22 @@
+{
+  "schema_version": "h3-b-minimal-plus-c01-vnext-audit.v1",
+  "task": "H3-B-MINIMAL-PLUS-C01-VNEXT-CORE-DELTA-AUDIT",
+  "type": "READ_ONLY_PREPARATORY",
+  "disposition": "PARAMETER_REFRESH",
+  "implementation_started": false,
+  "base_sha": "b36d25136e18204e94381a4fe0bd57d7321b7729",
+  "base_tree": "1687bb2adf82273151536e7120ee5a609002be9e",
+  "base_ref": "origin/integration/h3-a07-verified-adoption-20261005",
+  "plan_commit": "4d32dfe9",
+  "target_core": "h3-c01-core-v1.0.1",
+  "planned_e02_service_blob": "0649d75ef004bf164407d3e69b4b3fe0334f118d",
+  "historical_c01_candidate": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-b-minimal-plus-c01-vnext-audit/audit.md",
+    "docs/agent-runs/run-20261005-b-minimal-plus-c01-vnext-audit/receipt.json"
+  ],
+  "problems": [
+    "C01 and current C03 Atlas write domains both include src/vip_fvs/real_source_service.py; resolve/narrow ownership before any C01 service write. Requalification can keep it read-only."
+  ],
+  "push_status": "PENDING_NON_FORCE_PUSH"
+}
