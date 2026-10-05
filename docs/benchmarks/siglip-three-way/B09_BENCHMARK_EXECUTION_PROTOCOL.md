@@ -175,18 +175,25 @@ At minimum:
 
 For repeated indexing, verify semantic-space and generation identities remain attributable even if run IDs differ.
 
-## Phase 10 — Winner Decision
+## Phase 10 — Provisional Rule Outcome, Audit, and Final Decision
 
 Only after:
 
 - relevance judgments are frozen;
 - metric computation is complete;
 - operational measurements are complete;
-- failure/bias audit is complete.
+- `B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md` is complete.
 
-Apply `B13_WINNER_DECISION_RULES.md`.
+Then:
 
-Do not create a new metric to resolve an inconvenient result.
+1. apply `B13_WINNER_DECISION_RULES.md` mechanically to compute a **provisional** outcome;
+2. complete `B15_BENCHMARK_AUDIT_CHECKLIST.md`, including verification that the B13 rule was applied correctly;
+3. if B15 returns `AUDIT_PASS_DECISION_ELIGIBLE` or `AUDIT_PASS_WITH_NONBLOCKING_LIMITATIONS`, publish the provisional outcome as the final benchmark decision;
+4. if B15 returns `AUDIT_FAIL_RERUN_REQUIRED` or `AUDIT_BLOCKED`, do not publish a winner; follow the audit outcome.
+
+Do not create a new metric or tie-breaker to resolve an inconvenient result.
+
+This ordering avoids a circular gate: B15 may audit the mechanically computed rule outcome without requiring that outcome to have already become the final project decision.
 
 ## Deterministic Tie-Breaking
 
