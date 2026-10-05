@@ -6,6 +6,9 @@ loads an artifact.
 from __future__ import annotations
 
 import hashlib
+import ctypes
+import errno
+import tempfile
 import hmac
 import json
 import os
@@ -21,6 +24,7 @@ from .model_release_manifest import (
     compute_role_assignment_digest,
     compute_source_file_set_digest,
     compute_weight_set_manifest_digest,
+    compute_full_release_manifest_digest,
 )
 from .model_space import SemanticSpace, semantic_space_id
 
@@ -65,6 +69,16 @@ class VerifiedFileSet:
 
 
 @dataclass(frozen=True)
+class PublishedSyntheticRelease:
+    published_path: Path
+    verified: VerifiedFileSet
+    full_release_manifest_digest: str
+    source_file_set_digest: str
+    release_file_set_digest: str
+    status: str = "PUBLISHED_NOT_ADMITTED"
+
+
+@dataclass(frozen=True)
 class VerifiedTransform:
     sha256: str
     source_digest: str
@@ -79,6 +93,168 @@ class VerifiedTransformationAuthority:
     authority_sha256: str
     expected: Mapping[str, object]
     _attestation: str = ""
+
+
+def _publish_directory_noreplace_at(parent_fd: int, stage_name: str, generation: str) -> bool:
+    """Atomically rename a verified directory to a fresh name without replacement."""
+    if os.uname().sysname != "Darwin":
+        _refuse("PUBLISH", "ATOMIC_NOREPLACE_UNSUPPORTED")
+    primitive = getattr(ctypes.CDLL(None, use_errno=True), "renameatx_np", None)
+    if primitive is None:
+        _refuse("PUBLISH", "ATOMIC_NOREPLACE_UNSUPPORTED")
+    primitive.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    primitive.restype = ctypes.c_int
+    if primitive(parent_fd, os.fsencode(stage_name), parent_fd, os.fsencode(generation), 0x00000004) == 0:
+        return True
+    error = ctypes.get_errno()
+    if error == errno.EEXIST:
+        return False
+    _refuse("PUBLISH", f"ATOMIC_NOREPLACE_FAILED:{error}")
+
+
+def _path_for_directory_fd(fd: int) -> Path:
+    if os.uname().sysname != "Darwin":
+        _refuse("PUBLISH", "PINNED_DIRECTORY_PATH_UNSUPPORTED")
+    raw = __import__("fcntl").fcntl(fd, 50, b"\0" * 1024)
+    value = raw.split(b"\0", 1)[0]
+    if not value:
+        _refuse("PUBLISH", "PINNED_DIRECTORY_PATH_UNAVAILABLE")
+    return Path(os.fsdecode(value))
+
+
+def _verify_release_set_at(root_fd: int, label: Path, records: Sequence[FileRecord], *, unicode_data_version: str) -> VerifiedFileSet:
+    return inspect_closed_file_set(label, records, unicode_data_version=unicode_data_version, _pinned_root_fd=root_fd)
+
+
+def _write_stage_file(root_fd: int, relative: str, content: bytes) -> None:
+    parts = relative.split("/")
+    current = os.dup(root_fd)
+    try:
+        for component in parts[:-1]:
+            try:
+                os.mkdir(component, 0o700, dir_fd=current)
+            except FileExistsError:
+                pass
+            child = os.open(component, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0), dir_fd=current)
+            os.close(current)
+            current = child
+        fd = os.open(parts[-1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=current)
+        try:
+            view = memoryview(content)
+            while view:
+                count = os.write(fd, view)
+                if count <= 0:
+                    _refuse("STAGE", "SHORT_WRITE")
+                view = view[count:]
+        finally:
+            os.close(fd)
+    finally:
+        os.close(current)
+
+
+def _remove_stage_at(parent_fd: int, name: str) -> None:
+    fd = os.open(name, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd)
+    try:
+        for child in os.listdir(fd):
+            st = os.stat(child, dir_fd=fd, follow_symlinks=False)
+            if stat.S_ISDIR(st.st_mode):
+                _remove_stage_at(fd, child)
+            else:
+                os.unlink(child, dir_fd=fd)
+    finally:
+        os.close(fd)
+    os.rmdir(name, dir_fd=parent_fd)
+
+
+def stage_and_publish_synthetic_release(
+    source_root: Path, records: Sequence[FileRecord], destination_root: Path, generation: str,
+    *, unicode_data_version: str, release_manifest: Mapping[str, object],
+) -> PublishedSyntheticRelease:
+    """Privately stage, fully verify, close writes, then atomically publish a local synthetic release."""
+    if not isinstance(generation, str) or not generation or generation in {".", ".."} or "/" in generation or "\\" in generation:
+        _refuse("PUBLISH", "INVALID_GENERATION")
+    if not isinstance(release_manifest, Mapping):
+        _refuse("MANIFEST", "VERIFIED_RELEASE_MANIFEST_REQUIRED")
+    manifest_digest = compute_full_release_manifest_digest(release_manifest)
+    if release_manifest.get("full_release_manifest_digest") != manifest_digest:
+        _refuse("MANIFEST", "FULL_RELEASE_MANIFEST_DIGEST_MISMATCH")
+    source_records = release_manifest.get("source_file_set")
+    release_records = release_manifest.get("release_file_set")
+    if not isinstance(source_records, Sequence) or not isinstance(release_records, Sequence):
+        _refuse("MANIFEST", "MANIFEST_FILE_SET_INVALID")
+    source_digest = compute_source_file_set_digest(source_records)
+    release_digest = compute_release_file_set_digest(release_records)
+    if source_digest != release_manifest.get("source_file_set_digest") or release_digest != release_manifest.get("release_file_set_digest"):
+        _refuse("MANIFEST", "FILE_SET_DIGEST_MISMATCH")
+    if _records(source_records) != _records(release_records) or _records(records) != _records(release_records):
+        _refuse("TRANSFORM", "SYNTHETIC_PUBLICATION_REQUIRES_IDENTICAL_SOURCE_RELEASE_SET")
+    source = verify_source_set(source_root, source_records, unicode_data_version=unicode_data_version)
+    destination = Path(os.path.abspath(os.fspath(destination_root)))
+    parent_fd, _parent_stat, _parent_name = _open_root(destination)
+    stage_name = f".release-stage-{next(tempfile._get_candidate_names())}"
+    stage_fd = -1
+    stage_created = False
+    committed = False
+    try:
+        os.mkdir(stage_name, 0o700, dir_fd=parent_fd)
+        stage_created = True
+        stage_fd = os.open(stage_name, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd)
+        for item in source.files:
+            # Read through no-follow descriptors tied to a fresh closed-tree scan.
+            latest = verify_source_set(source_root, records, unicode_data_version=unicode_data_version)
+            if latest.files != source.files or (latest.root_device, latest.root_inode) != (source.root_device, source.root_inode):
+                _refuse("SOURCE", "SOURCE_CHANGED_DURING_STAGE")
+            source_fd, _root_stat, _root_name = _open_root(Path(source.root))
+            try:
+                observed, directories, files = _walk_names(source_fd)
+                if observed != {record.relative_path for record in records}:
+                    _refuse("SOURCE", "SOURCE_CHANGED_BEFORE_COPY")
+                content, opened, _after = _read_leaf(source_fd, item.path, directories, files)
+                if len(content) != item.byte_size or hashlib.sha256(content).hexdigest() != item.sha256 or (opened.st_dev, opened.st_ino, opened.st_nlink) != (item.device, item.inode, item.link_count):
+                    _refuse("SOURCE", "SOURCE_CHANGED_BEFORE_COPY")
+            finally:
+                os.close(source_fd)
+            _write_stage_file(stage_fd, item.path, content)
+        source_after = verify_source_set(source_root, records, unicode_data_version=unicode_data_version)
+        if source_after.files != source.files or (source_after.root_device, source_after.root_inode) != (source.root_device, source.root_inode):
+            _refuse("SOURCE", "SOURCE_CHANGED_DURING_STAGE")
+        staged_label = _path_for_directory_fd(parent_fd) / stage_name
+        staged = _verify_release_set_at(stage_fd, staged_label, records, unicode_data_version=unicode_data_version)
+        if not staged.scan_complete:
+            _refuse("STAGE", "STAGED_SET_INCOMPLETE")
+        # All deterministic evidence is finalized before the transaction closes writes.
+        verified_records = [{"relative_path": item.path, "role": item.role, "byte_size": item.byte_size, "sha256": item.sha256} for item in staged.files]
+        if compute_release_file_set_digest(verified_records) != release_digest:
+            _refuse("STAGE", "STAGED_RELEASE_DIGEST_MISMATCH")
+        if not _publish_directory_noreplace_at(parent_fd, stage_name, generation):
+            _refuse("PUBLISH", "GENERATION_ALREADY_EXISTS")
+        committed = True
+        # Post-commit checks are diagnostic only and may never withdraw the committed name.
+        try:
+            published_fd = os.open(generation, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd)
+            try:
+                post = _verify_release_set_at(published_fd, _path_for_directory_fd(parent_fd) / generation, records, unicode_data_version=unicode_data_version)
+            finally:
+                os.close(published_fd)
+            if (post.root_device, post.root_inode) != (staged.root_device, staged.root_inode):
+                _refuse("DIAGNOSTIC", "PUBLISHED_OBJECT_IDENTITY_MISMATCH")
+        except Exception as exc:
+            reason = exc.reason if isinstance(exc, ReleaseVerificationError) else "PUBLISHED_RECHECK_FAILED"
+            raise ReleaseVerificationError("PUBLISHED_DIAGNOSTIC_FAILURE", reason) from exc
+        return PublishedSyntheticRelease(_path_for_directory_fd(parent_fd) / generation, post, manifest_digest, source_digest, release_digest)
+    except BaseException:
+        if not committed and stage_created:
+            try:
+                _remove_stage_at(parent_fd, stage_name)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                pass
+        raise
+    finally:
+        if stage_fd >= 0:
+            os.close(stage_fd)
+        os.close(parent_fd)
 
 
 _SEAL_KEY = os.urandom(32)
@@ -302,7 +478,7 @@ def _walk_names(root_fd: int) -> tuple[set[str], dict[str, tuple[int, int, int, 
     return found, directories, files
 
 
-def inspect_closed_file_set(root: Path, declared_records: Sequence[FileRecord], *, unicode_data_version: str) -> VerifiedFileSet:
+def inspect_closed_file_set(root: Path, declared_records: Sequence[FileRecord], *, unicode_data_version: str, _pinned_root_fd: int | None = None) -> VerifiedFileSet:
     if not all(hasattr(os, name) for name in ("open", "stat", "listdir")) or not hasattr(os, "O_NOFOLLOW") or not _OPEN_SUPPORTS_DIR_FD or not _STAT_SUPPORTS_DIR_FD:
         _refuse("PLATFORM", "NOFOLLOW_DIRFD_UNSUPPORTED")
     if not isinstance(unicode_data_version, str) or unicode_data_version != unicodedata.unidata_version:
@@ -325,7 +501,12 @@ def inspect_closed_file_set(root: Path, declared_records: Sequence[FileRecord], 
         if path in {"config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model"} and role != "runtime_processor_tokenizer_asset":
             _refuse("ROLE", "ROLE_PATH_MISMATCH")
         declared[path] = rec
-    root_fd, root_stat, root_name = _open_root(root)
+    if _pinned_root_fd is None:
+        root_fd, root_stat, root_name = _open_root(root)
+    else:
+        root_fd = os.dup(_pinned_root_fd)
+        root_stat = os.fstat(root_fd)
+        root_name = str(Path(os.path.abspath(os.fspath(root))))
     try:
         observed, directory_snapshot, file_snapshot = _walk_names(root_fd)
         declared_paths = set(declared)
@@ -348,12 +529,13 @@ def inspect_closed_file_set(root: Path, declared_records: Sequence[FileRecord], 
         root_after = os.fstat(root_fd)
         if (root_stat.st_dev, root_stat.st_ino) != (root_after.st_dev, root_after.st_ino):
             _refuse("ROOT", "SOURCE_ROOT_IDENTITY_CHANGED")
-        check_fd, check_stat, _ = _open_root(Path(root_name))
-        try:
-            if (root_stat.st_dev, root_stat.st_ino) != (check_stat.st_dev, check_stat.st_ino):
-                _refuse("ROOT", "SOURCE_ROOT_IDENTITY_CHANGED")
-        finally:
-            os.close(check_fd)
+        if _pinned_root_fd is None:
+            check_fd, check_stat, _ = _open_root(Path(root_name))
+            try:
+                if (root_stat.st_dev, root_stat.st_ino) != (check_stat.st_dev, check_stat.st_ino):
+                    _refuse("ROOT", "SOURCE_ROOT_IDENTITY_CHANGED")
+            finally:
+                os.close(check_fd)
         frozen_files = tuple(files)
         payload = _file_set_payload(root_name, root_stat.st_dev, root_stat.st_ino, frozen_files, True, unicodedata.unidata_version)
         return VerifiedFileSet(root_name, root_stat.st_dev, root_stat.st_ino, frozen_files, True, unicodedata.unidata_version, _attestation=_seal(payload))

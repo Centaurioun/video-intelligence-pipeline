@@ -28,6 +28,19 @@ def record(name, data=b"x", role="runtime_weight"):
     return FileRecord(name, role, len(data), digest)
 
 
+def _synthetic_manifest(records):
+    import persistent_local_index.model_release_manifest as release_manifest
+    values = [{"relative_path": item.relative_path, "role": item.role, "byte_size": item.byte_size, "sha256": item.sha256} for item in records]
+    manifest = {
+        "source_file_set": values, "release_file_set": values,
+        "source_file_set_digest": release_manifest.compute_source_file_set_digest(values),
+        "release_file_set_digest": release_manifest.compute_release_file_set_digest(values),
+        "full_release_manifest_digest": "0" * 64,
+    }
+    manifest["full_release_manifest_digest"] = release_manifest.compute_full_release_manifest_digest(manifest)
+    return manifest
+
+
 def tree(tmp_path, files):
     root = tmp_path / "tree"
     root.mkdir()
@@ -576,3 +589,138 @@ def test_processor_preprocessor_swap_is_refused(tmp_path):
     payload = transform_bytes(src, dst, dispositions)
     with pytest.raises(ReleaseVerificationError, match="TRANSFORMATION_COPIED_BYTES_MISMATCH"):
         verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), authority_for(payload, src, dst))
+
+
+def test_postcommit_diagnostic_failure_does_not_withdraw_and_never_admits(tmp_path, monkeypatch):
+    import persistent_local_index.protected_model_release as verifier
+    source = tree(tmp_path, {"weights.bin": b"synthetic"})
+    destination = tmp_path / "releases"
+    destination.mkdir()
+    real_verify = verifier._verify_release_set_at
+    def fail_postcommit(fd, label, records, *, unicode_data_version):
+        if label.name == "generation-1":
+            raise ReleaseVerificationError("DIAGNOSTIC", "INJECTED")
+        return real_verify(fd, label, records, unicode_data_version=unicode_data_version)
+    monkeypatch.setattr(verifier, "_verify_release_set_at", fail_postcommit)
+    with pytest.raises(ReleaseVerificationError) as err:
+        verifier.stage_and_publish_synthetic_release(source, [record("weights.bin", b"synthetic")], destination, "generation-1", unicode_data_version=unicodedata.unidata_version, release_manifest=_synthetic_manifest([record("weights.bin", b"synthetic")]))
+    assert err.value.stage == "PUBLISHED_DIAGNOSTIC_FAILURE"
+    assert (destination / "generation-1" / "weights.bin").read_bytes() == b"synthetic"
+    assert not hasattr(err.value, "admitted") or err.value.admitted is False
+
+
+def test_manifest_digest_mismatch_refuses_before_publication(tmp_path):
+    import persistent_local_index.protected_model_release as verifier
+    source = tree(tmp_path, {"weights.bin": b"synthetic"})
+    destination = tmp_path / "releases"; destination.mkdir()
+    manifest = _synthetic_manifest([record("weights.bin", b"synthetic")])
+    manifest["release_file_set_digest"] = "0" * 64
+    import persistent_local_index.model_release_manifest as release_manifest
+    manifest["full_release_manifest_digest"] = release_manifest.compute_full_release_manifest_digest(manifest)
+    with pytest.raises(ReleaseVerificationError, match="FILE_SET_DIGEST_MISMATCH"):
+        verifier.stage_and_publish_synthetic_release(source, [record("weights.bin", b"synthetic")], destination, "generation", unicode_data_version=unicodedata.unidata_version, release_manifest=manifest)
+    assert not (destination / "generation").exists()
+
+
+def test_precommit_stage_verification_failure_leaves_destination_absent(tmp_path, monkeypatch):
+    import persistent_local_index.protected_model_release as verifier
+    source = tree(tmp_path, {"weights.bin": b"synthetic"})
+    destination = tmp_path / "releases"; destination.mkdir()
+    monkeypatch.setattr(verifier, "_verify_release_set_at", lambda *a, **k: (_ for _ in ()).throw(ReleaseVerificationError("STAGE", "INJECTED")), raising=False)
+    with pytest.raises(ReleaseVerificationError):
+        verifier.stage_and_publish_synthetic_release(source, [record("weights.bin", b"synthetic")], destination, "generation", unicode_data_version=unicodedata.unidata_version, release_manifest=_synthetic_manifest([record("weights.bin", b"synthetic")]))
+    assert not (destination / "generation").exists()
+
+
+def test_tampered_or_extra_stage_refuses_before_publication(tmp_path, monkeypatch):
+    import persistent_local_index.protected_model_release as verifier
+    source = tree(tmp_path, {"weights.bin": b"synthetic"})
+    destination = tmp_path / "releases"; destination.mkdir()
+    real_verify = verifier._verify_release_set_at
+    def extra(fd, label, records, *, unicode_data_version):
+        if label.name.startswith(".release-stage-"):
+            extra_fd = os.open("extra", os.O_CREAT | os.O_WRONLY, 0o600, dir_fd=fd)
+            try:
+                os.write(extra_fd, b"x")
+            finally:
+                os.close(extra_fd)
+        return real_verify(fd, label, records, unicode_data_version=unicode_data_version)
+    monkeypatch.setattr(verifier, "_verify_release_set_at", extra, raising=False)
+    with pytest.raises(ReleaseVerificationError):
+        verifier.stage_and_publish_synthetic_release(source, [record("weights.bin", b"synthetic")], destination, "generation", unicode_data_version=unicodedata.unidata_version, release_manifest=_synthetic_manifest([record("weights.bin", b"synthetic")]))
+    assert not (destination / "generation").exists()
+
+
+def test_existing_generation_refuses_without_mutating_occupant(tmp_path):
+    import persistent_local_index.protected_model_release as verifier
+    source = tree(tmp_path, {"weights.bin": b"synthetic"})
+    destination = tmp_path / "releases"; destination.mkdir(); target = destination / "generation"; target.mkdir()
+    marker = target / "keep"; marker.write_bytes(b"keep")
+    with pytest.raises(ReleaseVerificationError):
+        verifier.stage_and_publish_synthetic_release(source, [record("weights.bin", b"synthetic")], destination, "generation", unicode_data_version=unicodedata.unidata_version, release_manifest=_synthetic_manifest([record("weights.bin", b"synthetic")]))
+    assert marker.read_bytes() == b"keep"
+
+
+def test_two_writer_atomic_no_replace_race_has_exactly_one_winner(tmp_path):
+    import persistent_local_index.protected_model_release as verifier
+    if not hasattr(verifier, "_publish_directory_noreplace_at"):
+        pytest.fail("atomic no-replace publisher is missing")
+    for name in ("one", "two"): (tmp_path / name).mkdir()
+    parent = os.open(tmp_path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda n: verifier._publish_directory_noreplace_at(parent, n, "winner"), ("one", "two")))
+    finally: os.close(parent)
+    assert sorted(results) == [False, True]
+
+
+def test_atomic_publish_preserves_verified_staged_object_identity(tmp_path):
+    import persistent_local_index.protected_model_release as verifier
+    source = tree(tmp_path, {"weights.bin": b"synthetic"}); destination = tmp_path / "releases"; destination.mkdir()
+    result = verifier.stage_and_publish_synthetic_release(source, [record("weights.bin", b"synthetic")], destination, "generation", unicode_data_version=unicodedata.unidata_version, release_manifest=_synthetic_manifest([record("weights.bin", b"synthetic")]))
+    assert (result.published_path.stat().st_dev, result.published_path.stat().st_ino) == (result.verified.root_device, result.verified.root_inode)
+
+
+def test_no_content_write_occurs_after_publication_commit(tmp_path, monkeypatch):
+    import persistent_local_index.protected_model_release as verifier
+    source = tree(tmp_path, {"weights.bin": b"synthetic"}); destination = tmp_path / "releases"; destination.mkdir()
+    committed = False; real_publish = verifier._publish_directory_noreplace_at; real_write = verifier.os.write
+    def publish(*args):
+        nonlocal committed
+        result = real_publish(*args); committed = result; return result
+    def write(*args):
+        assert not committed
+        return real_write(*args)
+    monkeypatch.setattr(verifier, "_publish_directory_noreplace_at", publish)
+    monkeypatch.setattr(verifier.os, "write", write)
+    verifier.stage_and_publish_synthetic_release(source, [record("weights.bin", b"synthetic")], destination, "generation", unicode_data_version=unicodedata.unidata_version, release_manifest=_synthetic_manifest([record("weights.bin", b"synthetic")]))
+    assert committed
+
+
+def test_source_identity_and_bytes_remain_unchanged(tmp_path):
+    import persistent_local_index.protected_model_release as verifier
+    source = tree(tmp_path, {"weights.bin": b"synthetic"}); destination = tmp_path / "releases"; destination.mkdir()
+    before = (source.stat().st_dev, source.stat().st_ino, (source / "weights.bin").read_bytes())
+    verifier.stage_and_publish_synthetic_release(source, [record("weights.bin", b"synthetic")], destination, "generation", unicode_data_version=unicodedata.unidata_version, release_manifest=_synthetic_manifest([record("weights.bin", b"synthetic")]))
+    assert (source.stat().st_dev, source.stat().st_ino, (source / "weights.bin").read_bytes()) == before
+
+
+def test_unsupported_atomic_primitive_refuses_before_publication(tmp_path, monkeypatch):
+    import types
+    import persistent_local_index.protected_model_release as verifier
+    (tmp_path / "stage").mkdir()
+    parent = os.open(tmp_path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    monkeypatch.setattr(verifier.os, "uname", lambda: types.SimpleNamespace(sysname="Linux"))
+    try:
+        with pytest.raises(ReleaseVerificationError, match="ATOMIC_NOREPLACE_UNSUPPORTED"):
+            verifier._publish_directory_noreplace_at(parent, "stage", "generation")
+        assert not (tmp_path / "generation").exists()
+        assert (tmp_path / "stage").is_dir()
+    finally:
+        os.close(parent)
+
+
+def test_synthetic_publication_entrypoint_is_available():
+    import persistent_local_index.protected_model_release as verifier
+    assert callable(getattr(verifier, "stage_and_publish_synthetic_release", None))
