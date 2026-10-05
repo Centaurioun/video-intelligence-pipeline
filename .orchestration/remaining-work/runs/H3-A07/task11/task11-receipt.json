@@ -1,4 +1,44 @@
 {
+  "A07_CORE": {
+    "sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+    "version": "h3-a07-core-v1.0.0"
+  },
+  "BASE_A06_SHA": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-A07/task11/changed-paths.json",
+    ".orchestration/remaining-work/runs/H3-A07/task11/oracle-results.json",
+    ".orchestration/remaining-work/runs/H3-A07/task11/task11-receipt.json",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "CONTRACT_DELTAS": [],
+  "CONTROLLER_SNAPSHOT": "7c598e82a3713290613456c9cbf411b0114ef96a",
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-A07/task11/",
+  "FG01": "PASS",
+  "FG02": "PASS",
+  "FG03": "PASS",
+  "FG04": "PASS",
+  "FG05": "PASS",
+  "FG06": "PASS",
+  "FG07": "PASS",
+  "FOCUSED_TESTS": {
+    "failed": 0,
+    "passed": 320,
+    "result": "PASS"
+  },
+  "INTERFACE_TESTS": {
+    "failed": 0,
+    "passed": 2,
+    "result": "PASS"
+  },
+  "NEXT_ACTION": "if TASK11_GREEN, freeze immutable candidate and launch Task12 shards A-D",
+  "PROBLEMS": [],
+  "PRODUCT_SOURCE_CHANGED": false,
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH",
+  "STATUS": "TASK11_GREEN",
+  "TASK": "H3-A07-TASK11-FALSE-GREEN-HARDENING-BUILD",
   "a07_core": {
     "sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
     "version": "h3-a07-core-v1.0.0"
