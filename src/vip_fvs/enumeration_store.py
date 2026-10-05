@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import threading
 from typing import Any, Callable, Mapping
 
 from . import enumeration_contracts as contracts
@@ -23,6 +24,8 @@ REGISTRY_PATH = Path("schemas/c03/enumeration_trust_registry.v1.json")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z", re.ASCII)
 _MAX_GENERATION = (1 << 63) - 1
 _AUTHENTICATION_SEAL = object()
+_AUTHORITY_THREAD_LOCKS: dict[str, threading.RLock] = {}
+_AUTHORITY_THREAD_LOCKS_GUARD = threading.Lock()
 _TYPED_IDENTITY_FIELDS = {
     "attempt": "attempt_id",
     "decision": "decision_id",
@@ -375,21 +378,26 @@ class EnumerationStore:
         if revocation.issuer_id != authenticated_writer:
             raise ValueError("authenticated writer does not match revocation issuer")
         registry.require_issuer(authenticated_writer, contracts.POLICY_ROLE)
-        decision = self.get_policy_decision(revocation.decision_id)
-        contracts.validate_revocation_binding(decision, revocation)
-        self._ensure_revocation_stream(revocation.decision_id)
-        for path in (self.root / "records").glob("*.json"):
-            try:
-                body = json.loads(path.read_bytes(), object_pairs_hook=_unique_object)
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-                raise DurableRecordUnresolvedError() from exc
-            if (isinstance(body, Mapping) and body.get("schema_version") == contracts.REVOCATION_SCHEMA
-                    and body.get("decision_id") == revocation.decision_id
-                    and body.get("revocation_id") != revocation.revocation_id):
-                raise ValueError("IDENTITY_PAYLOAD_CONFLICT")
-        result = self._put_typed("revocation", revocation.revocation_id, revocation)
-        self._record_authority_event("revocation", revocation.revocation_id)
-        return result
+        with self._authority_lock(exclusive=True):
+            decision = self.get_policy_decision(revocation.decision_id)
+            contracts.validate_revocation_binding(decision, revocation)
+            self._ensure_revocation_stream(revocation.decision_id)
+            for path in (self.root / "records").glob("*.json"):
+                try:
+                    body = json.loads(path.read_bytes(), object_pairs_hook=_unique_object)
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                    raise DurableRecordUnresolvedError() from exc
+                if (isinstance(body, Mapping) and body.get("schema_version") == contracts.REVOCATION_SCHEMA
+                        and body.get("decision_id") == revocation.decision_id
+                        and body.get("revocation_id") != revocation.revocation_id):
+                    raise ValueError("IDENTITY_PAYLOAD_CONFLICT")
+            record_id = f"revocation:{revocation.revocation_id}"
+            if (self.record_path(record_id).exists()
+                    and not self._authority_event_path("revocation", revocation.revocation_id).exists()):
+                raise DurableRecordUnresolvedError()
+            result = self._put_typed("revocation", revocation.revocation_id, revocation)
+            self._record_authority_event_locked("revocation", revocation.revocation_id)
+            return result
 
     def get_revocation(self, revocation_id: str) -> contracts.RevocationRecord:
         return self._get_typed("revocation", revocation_id, contracts.RevocationRecord)
@@ -503,14 +511,21 @@ class EnumerationStore:
 
     @contextmanager
     def _authority_lock(self, *, exclusive: bool):
+        lock_key = str(self.root.resolve())
+        with _AUTHORITY_THREAD_LOCKS_GUARD:
+            thread_lock = _AUTHORITY_THREAD_LOCKS.setdefault(lock_key, threading.RLock())
+        thread_lock.acquire()
         path = self.root / ".authority.lock"
-        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
-            yield
+            fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+                yield
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+                os.close(fd)
         finally:
-            fcntl.flock(fd, fcntl.LOCK_UN)
-            os.close(fd)
+            thread_lock.release()
 
     def _has_authority_event(self, kind: str, identity: str) -> bool:
         path = self._authority_event_path(kind, identity)

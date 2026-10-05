@@ -161,6 +161,70 @@ def test_public_revocation_identity_conflicts_and_one_per_decision_policy(tmp_pa
     assert store.get_revocation_status(decision.decision_id) == "REVOKED"
 
 
+@pytest.mark.parametrize("iteration", range(5))
+def test_concurrent_distinct_revocations_for_one_decision_commit_once(tmp_path, monkeypatch, iteration):
+    from threading import Barrier
+
+    root = tmp_path / f"race-{iteration}"
+    first_store = authorized_store(root, monkeypatch)
+    second_store = authorized_store(root, monkeypatch)
+    decision = policy_decision(authority_id("scope-policy", str(100 + iteration)))
+    first_store.put_policy_decision(decision)
+    revocations = (
+        revocation_record(decision, authority_id("policy-revocation", str(200 + iteration * 2))),
+        revocation_record(decision, authority_id("policy-revocation", str(201 + iteration * 2))),
+    )
+    barrier = Barrier(2)
+
+    def publish(pair):
+        store, record = pair
+        barrier.wait(timeout=5)
+        try:
+            return ("success", store.put_revocation(record))
+        except ValueError as exc:
+            return ("refusal", str(exc))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(publish, zip((first_store, second_store), revocations)))
+
+    successes = [result for result in results if result[0] == "success"]
+    refusals = [result for result in results if result[0] == "refusal"]
+    assert len(successes) == 1
+    assert refusals == [("refusal", "IDENTITY_PAYLOAD_CONFLICT")]
+    records = [first_store.get_revocation(record.revocation_id) for record in revocations
+               if first_store.record_path(f"revocation:{record.revocation_id}").exists()]
+    assert len(records) == 1
+    events = [first_store._authority_event_path("revocation", record.revocation_id)
+              for record in revocations]
+    assert sum(path.exists() for path in events) == 1
+    assert first_store.get_revocation_status(decision.decision_id) == "REVOKED"
+    assert authorized_store(root, monkeypatch).get_revocation_status(decision.decision_id) == "REVOKED"
+
+
+def test_revocation_record_without_authority_event_stays_unresolved(tmp_path, monkeypatch):
+    store = authorized_store(tmp_path, monkeypatch)
+    decision = policy_decision(authority_id("scope-policy", "901"))
+    store.put_policy_decision(decision)
+    revocation = revocation_record(decision, authority_id("policy-revocation", "902"))
+    generation_before_revocation = store.authority_generation
+
+    def interrupt_before_event(*_args):
+        raise OSError("simulated crash before authority-event publication")
+
+    monkeypatch.setattr(store, "_record_authority_event_locked", interrupt_before_event)
+    with pytest.raises(OSError, match="simulated crash"):
+        store.put_revocation(revocation)
+    assert store.record_path(f"revocation:{revocation.revocation_id}").exists()
+    assert not store._authority_event_path("revocation", revocation.revocation_id).exists()
+    assert store.authority_generation == generation_before_revocation
+
+    fresh_store = authorized_store(tmp_path, monkeypatch)
+    with pytest.raises(DurableRecordUnresolvedError):
+        fresh_store.get_revocation_status(decision.decision_id)
+    with pytest.raises(DurableRecordUnresolvedError):
+        fresh_store.put_revocation(revocation)
+
+
 def test_registry_pin_validates_synthetic_bytes_and_refuses_generation_or_digest_drift():
     raw = synthetic_registry()
     loaded = load_synthetic(raw)
