@@ -45,7 +45,7 @@
     ".orchestration/area-control/B-AUX/receipts/manifest-t4-repair-independent-review-20261005.json",
     ".orchestration/area-control/B-AUX/receipts/manifest-t4-repair-exact-verification-20261005.md"
   ],
-  "updated_at": "2026-10-05T20:41:07Z",
+  "updated_at": "2026-10-06T00:03:25+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
