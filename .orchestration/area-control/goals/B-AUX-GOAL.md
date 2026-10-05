@@ -74,6 +74,23 @@ Known baseline:
 
 Treat P0a as a separate architecture/authority lane. Continue independent B-AUX work around it.
 
+## Initial known cross-area overlap watch
+
+At Goal creation, the B-Minimal+ E02-vNext proposal is known to potentially touch:
+
+- `src/vip_fvs/real_source_service.py` — overlaps current C-line ownership/consumption;
+- `src/vip_fvs/review_bundle.py` — overlaps E02 ownership;
+- `src/vip_fvs/human_decision.py` — overlaps E02 ownership;
+- related review-bundle schema/persistence tests may also overlap E work.
+
+Because P0a is currently blocked and P0b/P1 are locked, B-AUX must not dispatch a B-Minimal+ E02-vNext product writer now.
+
+Treat these surfaces as blocked/deferred shared seams until:
+1. B-Minimal+ authority advances; and
+2. current C/E ownership/state is re-reconciled.
+
+This does not block independent Manifest-v2, processor-binding/candidate-identity design, or trust/license work whose current write domains are disjoint.
+
 ## Operating loop
 
 1. Fresh-fetch current authority and B-AUX evidence.
