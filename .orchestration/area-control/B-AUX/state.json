@@ -25,5 +25,5 @@
   "updated_at": "2026-10-05T22:54:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
-  "runtime_package_sha": "3d5bdc6d0391e6413a9d0a1d824ac0433e913b7a"
+  "runtime_package_sha": "1cd985a8bbc943742953996f468faccfc89fcf8c"
 }
