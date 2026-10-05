@@ -3,7 +3,7 @@
   "area": "C",
   "task_packet_id": "C05-B05-CONSUMER-RECHECK",
   "worker_generation": "areaC-v2-20261006-0001",
-  "status": "READY_FOR_PEER_DISPATCH",
+  "status": "DISPATCHED_TO_PEER",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -43,6 +43,13 @@
     "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
     "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
     "terminal_receipt_path": ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json"
+  },
+  "dispatch": {
+    "accepted": true,
+    "peer_thread_id": "01a10df0-c67f-74d1-8e7f-202c151e5a9b",
+    "host_id": "local",
+    "requested_at": "2026-10-06T00:20:50+03:00",
+    "thread_status": "NOT_OBSERVED; completion transport is Git receipt"
   },
   "write_domain": [
     ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json"
