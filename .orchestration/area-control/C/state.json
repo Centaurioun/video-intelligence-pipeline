@@ -18,9 +18,16 @@
     }
   ],
   "active_tasks": [
-    "C03-TASK5"
+    "C03-LIFECYCLE-V102"
   ],
-  "dependency_waits": [],
+  "dependency_waits": [
+    {
+      "node": "C03 successor-enumeration/snapshot authority",
+      "status": "OWNER_DECISION_REQUIRED_FOR_FULL_C03_RECONCILIATION",
+      "evidence_ref": "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-C03/c02-dependency-reconciliation-20261005.json",
+      "note": "Bounded v1.0.2 lifecycle work may proceed; it cannot by itself unlock C04 while this separately pending scope remains unresolved."
+    }
+  ],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
@@ -29,5 +36,5 @@
   "updated_at": "2026-10-05T23:29:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
-  "runtime_package_sha": "c770348578b43ca0729bce0aa271e0c37800c19e"
+  "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
 }

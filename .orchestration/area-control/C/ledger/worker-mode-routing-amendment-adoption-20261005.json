@@ -1,0 +1,37 @@
+{
+  "schema_version": "area-routing-amendment-adoption.v1",
+  "area": "C",
+  "controller_generation": "c-main-20261005-2323z",
+  "adopted_at": "2026-10-05T23:42:20+03:00",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+  "amendment_ref": "docs/agent-runs/run-20261005-area-controller-v1-rollout/worker-mode-routing-amendment.md",
+  "goal_ref": ".orchestration/area-control/goals/C-GOAL.md",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "coordination_head_before_adoption": "abbf8b56200d9d6c2e6e3d2b8fa7aea429f91aa1",
+  "project_authority_refs_unchanged": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a"
+  },
+  "startup_review": {
+    "receipt_ref": ".orchestration/area-control/C/receipts/c-startup-review-20261005.json",
+    "actual_worker_mode": "SUBAGENT",
+    "annotation": "GRANDFATHERED_PRE_AMENDMENT_STARTUP_REVIEW",
+    "rerun": false
+  },
+  "native_substantial_attempt": {
+    "task_packet_id": "C03-TASK5",
+    "worker_mode": "SUBAGENT",
+    "disposition": "STOPPED_BEFORE_WRITES",
+    "candidate_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "changed_paths": [],
+    "tests_run": false,
+    "handoff": "Continue bounded lifecycle work in a new PEER_THREAD worker using the amended packet; preserve old worktree as clean historical evidence."
+  },
+  "current_execution": {
+    "task_packet_id": "C03-LIFECYCLE-V102",
+    "worker_mode": "PEER_THREAD",
+    "status": "READY_FOR_PEER_DISPATCH",
+    "scope_limit": "v1.0.2 lifecycle only; no successor-enumeration/snapshot authority changes"
+  }
+}

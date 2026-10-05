@@ -1,16 +1,17 @@
 {
   "schema_version": "area-task-packet.v1",
   "area": "C",
-  "task_id": "C03-TASK5",
-  "status": "READY_FOR_BUILD",
+  "task_id": "C03-LIFECYCLE-V102",
+  "status": "READY_FOR_PEER_DISPATCH",
   "portfolio_goal": "C-GOAL",
   "generation": "c-main-20261005-2323z",
-  "authorization_source": "Active user Goal explicitly authorizes advancing C03 and generating bounded task packets; this packet is the separately bounded Task5 launch contract.",
-  "task": "Implement the missing deterministic H3-C03 v1.0.2 multi-source lifecycle reconciliation operation plan and exact tests.",
+  "authorization_source": "Active user Area Goal plus exact registered H3-C03 v1.0.2 core and current C02 dependency reconciliation; packet is limited to the lifecycle deliverable and does not resolve separately pending successor-enumeration/snapshot authority.",
+  "task": "Implement the bounded deterministic H3-C03 v1.0.2 multi-source lifecycle reconciliation operation plan and exact tests. Do not implement successor enumeration/snapshot transitions or claim full C03 readiness.",
   "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
   "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
-  "candidate_branch": "implementation/h3-c03-task5-areaC-20261005",
-  "candidate_worktree": "/private/tmp/area-controller-c03-task5-20261005",
+  "candidate_branch": "implementation/c03-lifecycle-v102-areaC-20261005",
+  "candidate_worktree": "peer-thread worktree to be created from exact base after dispatch",
+  "worker_mode": "PEER_THREAD",
   "requested_model": "gpt-6-luna",
   "requested_reasoning": "medium",
   "observed_model": null,
@@ -93,6 +94,7 @@
     "fresh independent feature-level code review bound to candidate SHA/tree",
     "fresh exact verifier bound to candidate SHA/tree"
   ],
-  "parent_advance_gate": "C04 remains locked until parent accepts an exact VERIFIED_PASS C03 candidate as full C03 output and fresh reconciliation confirms all C03 requirements; do not interpret partial v1.0.2 Tasks3+4 receipt as unlock.",
+  "parent_advance_gate": "C04 remains locked until exact candidate verification and fresh reconciliation establish all C03 requirements. This lifecycle packet alone cannot clear the separately pending successor-enumeration/snapshot authority issue.",
+  "routing_amendment": "implementation/area-controller-v1-rollout-20261005@7ccc298f9750df835f98e5bb5347343ccbb34dc8",
   "created_at": "2026-10-05T23:29:00+03:00"
 }

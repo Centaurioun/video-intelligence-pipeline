@@ -2,6 +2,8 @@
   "schema_version": "area-startup-review-disposition.v1",
   "generation": "c-main-20261005-2323z",
   "review_receipt_ref": ".orchestration/area-control/C/receipts/c-startup-review-20261005.json",
+  "actual_worker_mode": "SUBAGENT",
+  "routing_exception": "GRANDFATHERED_PRE_AMENDMENT_STARTUP_REVIEW",
   "reviewer_disposition": "REQUEST_CHANGES",
   "finding_id": "C-STARTUP-REVIEW-01-I1",
   "severity": "IMPORTANT",
