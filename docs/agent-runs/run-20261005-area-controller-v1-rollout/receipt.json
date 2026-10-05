@@ -1,0 +1,70 @@
+{
+  "schema_version": "area-controller-rollout-receipt-v1",
+  "task": "AREA_CONTROLLER_PORTFOLIO_ORCHESTRATION_V1_ROLLOUT",
+  "status": "READY_FOR_WAVE_1_WITH_MANDATORY_CONTROLLER_STARTUP_REVIEW",
+  "planning_base_sha": "d090954e7bdae4c2b90c1073b5df24d19df6834b",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "runtime_package_sha": "c770348578b43ca0729bce0aa271e0c37800c19e",
+  "runtime_package_tree": "546291cf60f0dcbf07947e1e7647a34374d82ecc",
+  "validations": {
+    "schema_fixture_pass": "12/12",
+    "actual_area_state_pass": "3/3",
+    "role_source_pass": "6/6",
+    "goal_package_pass": "3/3",
+    "product_or_shared_authority_mutation": false
+  },
+  "active_wave_1": [
+    "B-AUX",
+    "C",
+    "E"
+  ],
+  "deferred": [
+    {
+      "area": "D",
+      "state": "DEFERRED_UPSTREAM"
+    },
+    {
+      "area": "F",
+      "state": "DEFERRED_UPSTREAM"
+    },
+    {
+      "area": "G",
+      "state": "DEFERRED_CONVERGENCE"
+    }
+  ],
+  "coordination_refs": {
+    "B-AUX": "d24ba3431cd5d7044a74a04fe27e6dcf3771e634",
+    "C": "54460b92aee6d1cc9727bc8dadfa25d1a6e32d1a",
+    "E": "ebf8dd19bc59b329a9273d10cede168ae257d2bd"
+  },
+  "known_initial_seams": [
+    {
+      "areas": [
+        "B-AUX",
+        "C"
+      ],
+      "path": "src/vip_fvs/real_source_service.py",
+      "status": "BLOCKED_BY_B_MINIMAL_PLUS_AUTHORITY"
+    },
+    {
+      "areas": [
+        "B-AUX",
+        "E"
+      ],
+      "path": "src/vip_fvs/review_bundle.py",
+      "status": "BLOCKED_BY_B_MINIMAL_PLUS_AUTHORITY"
+    },
+    {
+      "areas": [
+        "B-AUX",
+        "E"
+      ],
+      "path": "src/vip_fvs/human_decision.py",
+      "status": "BLOCKED_BY_B_MINIMAL_PLUS_AUTHORITY"
+    }
+  ],
+  "independent_fresh_review": "NOT_AVAILABLE_IN_CHATGPT_HARNESS",
+  "compensating_review_gate": "MANDATORY_LUNA_MEDIUM_REVIEW_BEFORE_FIRST_PRODUCT_WRITER_PER_AREA",
+  "authority_note": "Area refs/state are operational and non-authoritative. Shared Remaining-Work Atlas/controller adoption remains serialized.",
+  "next_action": "Start exactly three pinned Luna High Main Controllers using the compact B-AUX, C, and E startup goals."
+}
