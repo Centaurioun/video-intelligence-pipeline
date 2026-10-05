@@ -1,0 +1,51 @@
+{
+  "schema_version": "area-activation-manifest-v1",
+  "generated_at": "2026-10-05T22:54:00+03:00",
+  "wave_1": [
+    {
+      "area": "B-AUX",
+      "state": "ACTIVE_WAVE_1",
+      "goal_ref": ".orchestration/area-control/goals/B-AUX-GOAL.md",
+      "controller_model": "Luna",
+      "controller_reasoning": "High",
+      "worker_model": "Luna",
+      "worker_reasoning": "Medium"
+    },
+    {
+      "area": "C",
+      "state": "ACTIVE_WAVE_1",
+      "goal_ref": ".orchestration/area-control/goals/C-GOAL.md",
+      "controller_model": "Luna",
+      "controller_reasoning": "High",
+      "worker_model": "Luna",
+      "worker_reasoning": "Medium"
+    },
+    {
+      "area": "E",
+      "state": "ACTIVE_WAVE_1",
+      "goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
+      "controller_model": "Luna",
+      "controller_reasoning": "High",
+      "worker_model": "Luna",
+      "worker_reasoning": "Medium"
+    }
+  ],
+  "deferred": [
+    {
+      "area": "D",
+      "state": "DEFERRED_UPSTREAM",
+      "activation_rule": "Fresh-check current Atlas/dependencies and activate when exact upstream prerequisites permit useful D implementation rather than wait-only High-controller occupancy."
+    },
+    {
+      "area": "F",
+      "state": "DEFERRED_UPSTREAM",
+      "activation_rule": "Fresh-check F02; design-time expectation is F01 VERIFIED plus exact C04 and E05 prerequisites."
+    },
+    {
+      "area": "G",
+      "state": "DEFERRED_CONVERGENCE",
+      "activation_rule": "Activate only when current G01 required upstream roots are exact-complete/accepted; design-time set includes A07, B05, C05, D05, E05, F03."
+    }
+  ],
+  "authority_note": "This manifest controls orchestration activation only. It is not Remaining-Work Atlas/controller authority and does not promote any H3 node."
+}
