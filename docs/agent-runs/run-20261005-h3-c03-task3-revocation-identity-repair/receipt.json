@@ -1,0 +1,38 @@
+{
+  "TASK": "H3-C03-TASK3-REVOCATION-IDENTITY-BOUNDED-REPAIR",
+  "STATUS": "BUILD_GREEN",
+  "FAILED_CANDIDATE": "786b5a14b8d40452e74edb0e1fc903cc821d533b",
+  "ROOT_CAUSE": "Generic typed identity selection chose the first present attribute. RevocationRecord contains decision_id before revocation_id, so typed reads and writes used the decision identity.",
+  "IDENTITY_MAPPING": {
+    "attempt": "attempt_id",
+    "decision": "decision_id",
+    "receipt": "receipt_id",
+    "revocation": "revocation_id"
+  },
+  "RED": "Expected failure reproduced: public put_revocation raised ValueError: record identity mismatch in _put_typed when decision_id differed from revocation_id.",
+  "PUT_REVOCATION": "PASS; stores canonical bytes exactly under revocation:<revocation_id>.",
+  "GET_REVOCATION": "PASS; exact immutable record returned by revocation_id; decision_id lookup does not alias; fresh EnumerationStore instance resolves it.",
+  "REVOCATION_STATUS": "PASS; public write returns REVOKED for the decision; a distinct decision remains UNREVOKED.",
+  "IDEMPOTENCY": "PASS; same revocation returns identical bytes and does not increment authority_generation; changed payload for same revocation_id refuses; second distinct revocation for same decision refuses under existing one-revocation policy.",
+  "KIND_CONFUSION_REFUSAL": "PASS; wrong supplied identity and unknown typed kinds refuse. Contract validation rejects using a scope-policy decision ID as a policy-revocation ID because the namespaces are closed and distinct.",
+  "PRODUCT_CANDIDATE_SHA": "34aba698c4a6514df4fb42bc7056df0fc6eae854",
+  "PRODUCT_CANDIDATE_TREE": "406c8d69384873d3dcca5f8ecac3f07cb40d6b22",
+  "FOCUSED_TESTS": {
+    "command": "pytest tests/vip_fvs/unit/test_enumeration_store.py -k public_revocation",
+    "result": "2 passed"
+  },
+  "REGRESSIONS": {
+    "enumeration_store": "22 passed",
+    "enumeration_contracts": "35 passed",
+    "source_adapter": "16 passed",
+    "task4_source_view_and_policy_read_only_candidate_3abaef6f7dd844e480a02e1b3e986ddc41a3efb3": "19 passed",
+    "compileall": "PASS",
+    "git_diff_check": "PASS",
+    "tracked_secret_scan": "PASS; no matches"
+  },
+  "CODE_REVIEW": "Fresh read-only Code Reviewer: no findings for generic attribute-order selection, decision/revocation aliasing, authority-event identity, idempotency, create-once overwrite, kind confusion, receipt identity, or attempt identity. Reviewer pytest invocation was unavailable because pytest was not on its shell PATH; verification was independently run in the project venv as recorded above.",
+  "WORKSPACE_VERIFIER": "Overall exit 1 for existing workspace/source-auth failures: non-main branch, reference-pack source/map integrity, prototype .env.local absence, and source authorization flags for enumeration_contracts.py, enumeration_store.py, multi_source_index.py, and semantic_index.py. Its required high-confidence tracked-secret scan passed. No verifier files were changed.",
+  "PROBLEMS": [],
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "exact-candidate verification, then integrate verified Task4 delta"
+}
