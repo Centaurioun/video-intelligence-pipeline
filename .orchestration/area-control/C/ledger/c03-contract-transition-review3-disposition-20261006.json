@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-review-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3",
+  "worker_mode": "PEER_THREAD",
+  "branch": "verification/c03-contract-transition-proposal-review3-areaC-v2-20261006-0001",
+  "candidate_sha": "7f78c280c17751b06e6025fb98864a3b536750a2",
+  "candidate_tree": "26202e7b30ffc55ba5cb8c7b0e89632373d3a0e4",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3/areaC-v2-20261006-0001.json",
+  "receipt_blob": "22c7243833a85e08fe7e7669b0c8dae5051f471d",
+  "terminal_status": "DONE",
+  "review_disposition": "DONE_WITH_ACTIONABLE_PRECISION_NOTE",
+  "parent_disposition": "ACTIONABLE_NOTE_ACCEPTED_AND_INCORPORATED_IN_PROPOSAL_R3; NOT A CLEAN APPROVAL OF R2",
+  "finding": "Exact composed staging-base acceptance must compare every consumed contract fingerprint pinned by C03 v1.0.2, not only the indexer blob or C02 product/test paths.",
+  "evidence": [
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json#prompt_core.consumed_contracts",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/atlas.json#H3-C03.consumed_contracts",
+    "origin/verification/c03-contract-transition-proposal-review3-areaC-v2-20261006-0001@7f78c280c17751b06e6025fb98864a3b536750a2:.orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3/areaC-v2-20261006-0001.json"
+  ],
+  "next_step": "Obtain independent Luna Medium gating review of proposal R3 before treating the transition proposal as review-clean.",
+  "created_at": "2026-10-06T01:37:12+03:00"
+}

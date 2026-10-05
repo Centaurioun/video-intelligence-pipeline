@@ -1,0 +1,51 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R4",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "PREPARED",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "portfolio_goal": "C-GOAL",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "proposal_path": ".orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-r3-20261006.json",
+  "proposal_id": "C03-INDEXER-TRANSITION-AFTER-C02-P008-20261006-R3",
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "candidate": {
+    "branch": "verification/c03-contract-transition-proposal-review4-areaC-v2-20261006-0001",
+    "worktree": "/Users/yusuf/.codex/worktrees/c03-contract-proposal-r4/video-intelligence-pipeline",
+    "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R4/areaC-v2-20261006-0001.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R4/areaC-v2-20261006-0001.json"
+  ],
+  "review_scope": [
+    "Review proposal R3 against current authority and exact C03 frozen core v1.0.2.",
+    "Verify the four frozen consumed contract IDs/fingerprints: persistent_index_terminal=3a799fdc1c928a7b04a8f55c05ad098a80878bcd; persistent_index_indexer=8400a3fb52945a539995b041f72c1f1370f64d40; persistent_index_storage=c95c180dc44abc59590249880d3162cc8aab7b56; locator_source_observation_semantics_v1=8dcbaaff709457652c9bc46ccf627f3854ae4f66.",
+    "Assess whether the exact composed-base gate is operationally clear: compare every frozen consumed contract against the exact composed base, block on missing/unknown/mismatching values, require shared-authority versioning/reverification where needed, and do not infer equivalence from unchanged C02 paths or indexer source.",
+    "Reconfirm 8400 prior B02 source, 4ff intermediate C02 parent source, 8751 final adopted C02 source, b61 current integration source, and no direct byte-parentage claim.",
+    "Confirm immutable C03 v1.0.2, separate owner boundary C-OWNER-C03-SUCCESSOR-AUTHORITY-01, and C04/C05 dependency order remain preserved."
+  ],
+  "required_tests": [],
+  "required_review": [
+    "Return DONE, NEEDS_CONTEXT, BLOCKED, or FAILED with material findings and object/path evidence.",
+    "Write only the assigned terminal receipt. Record actual worker_mode=PEER_THREAD, requested model Luna, requested reasoning Medium, exact base SHA/tree, candidate branch, candidate SHA/tree, review disposition, and evidence refs.",
+    "Commit the receipt exactly once, non-force push the candidate branch, and never amend the terminal receipt.",
+    "Completion transport is Git. Do not wait for parent chat or require same-thread follow-up."
+  ],
+  "forbidden_scope": [
+    "No product/test/schema code, proposal, Atlas, frozen core, canonical controller, or area-state edits.",
+    "No merge/cherry-pick, contract substitution, C03 implementation, C04/C05 launch, or owner decision.",
+    "No provider/cloud/media/export/model/Gate work, force push, reset, clean, or canonical-main integration."
+  ],
+  "prior_review": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3 terminal receipt at 7f78c280c17751b06e6025fb98864a3b536750a2 returned DONE_WITH_ACTIONABLE_PRECISION_NOTE; its note is incorporated in proposal R3.",
+  "created_at": "2026-10-06T01:37:12+03:00"
+}
