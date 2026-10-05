@@ -42,13 +42,14 @@
     },
     "components": {
       "type": "object", "additionalProperties": false,
-      "required": ["model_artifact", "repository_model_card_metadata", "tokenizer_runtime_assets", "implementation_code", "runtime_dependencies"],
+      "required": ["model_artifact", "repository_model_card_metadata", "tokenizer_runtime_assets", "implementation_code", "runtime_dependencies", "training_data"],
       "properties": {
         "model_artifact": {"$ref": "#/$defs/component"},
         "repository_model_card_metadata": {"$ref": "#/$defs/component"},
         "tokenizer_runtime_assets": {"$ref": "#/$defs/component"},
         "implementation_code": {"$ref": "#/$defs/conditionalComponent"},
-        "runtime_dependencies": {"$ref": "#/$defs/component"}
+        "runtime_dependencies": {"$ref": "#/$defs/component"},
+        "training_data": {"$ref": "#/$defs/component"}
       }
     },
     "known_restrictions": {
@@ -116,10 +117,11 @@
     },
     "component": {
       "type": "object", "additionalProperties": false,
-      "required": ["applicability", "coverage_status", "evidence", "license_identifiers"],
+      "required": ["applicability", "coverage_status", "path_coverage", "evidence", "license_identifiers"],
       "properties": {
         "applicability": {"enum": ["APPLICABLE", "NOT_APPLICABLE", "UNRESOLVED"]},
         "coverage_status": {"$ref": "#/$defs/evidenceStatus"},
+        "path_coverage": {"$ref": "#/$defs/pathCoverage"},
         "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidenceReference"}},
         "license_identifiers": {"type": "array", "items": {"type": "string"}},
         "condition": {"type": "string"}
@@ -130,6 +132,23 @@
         {"$ref": "#/$defs/component"},
         {"type": "object", "required": ["condition"], "properties": {"condition": {"const": "Review implementation/code actually copied, installed, or executed; if none applies, record NOT_APPLICABLE with evidence."}}}
       ]
+    },
+    "pathCoverage": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "entries"],
+      "properties": {
+        "status": {"$ref": "#/$defs/evidenceStatus"},
+        "entries": {"type": "array", "items": {"$ref": "#/$defs/pathCoverageEntry"}}
+      }
+    },
+    "pathCoverageEntry": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "coverage_status", "terms_evidence_references"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "coverage_status": {"$ref": "#/$defs/evidenceStatus"},
+        "terms_evidence_references": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
     },
     "restriction": {
       "type": "object", "additionalProperties": false,

@@ -21,6 +21,7 @@
     "model_artifact": {
       "applicability": "APPLICABLE",
       "coverage_status": "UNRESOLVED",
+      "path_coverage": {"status": "NOT_OBSERVED", "entries": []},
       "evidence": [
         {
           "reference": "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/224-case-study.json#/existing_evidence/weights_sha256_historical",
@@ -40,6 +41,7 @@
     "repository_model_card_metadata": {
       "applicability": "APPLICABLE",
       "coverage_status": "UNRESOLVED",
+      "path_coverage": {"status": "NOT_OBSERVED", "entries": []},
       "evidence": [
         {
           "reference": "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/224-case-study.json#/existing_evidence/local_model_card_digest_sha256",
@@ -53,6 +55,7 @@
     "tokenizer_runtime_assets": {
       "applicability": "APPLICABLE",
       "coverage_status": "UNRESOLVED",
+      "path_coverage": {"status": "NOT_OBSERVED", "entries": []},
       "evidence": [
         {
           "reference": "docs/audits/2026-09-13-gate0-model-acquisition-reconciliation.md#Verified-acquisition-state; docs/model-acquisition/gate0/siglip-base-patch16-224/artifact-manifest.json (historical path cited in reconciliation)",
@@ -65,6 +68,7 @@
     "implementation_code": {
       "applicability": "UNRESOLVED",
       "coverage_status": "NOT_OBSERVED",
+      "path_coverage": {"status": "NOT_OBSERVED", "entries": []},
       "evidence": [],
       "license_identifiers": [],
       "condition": "Review implementation/code actually copied, installed, or executed; if none applies, record NOT_APPLICABLE with evidence."
@@ -72,11 +76,30 @@
     "runtime_dependencies": {
       "applicability": "APPLICABLE",
       "coverage_status": "NOT_OBSERVED",
+      "path_coverage": {"status": "NOT_OBSERVED", "entries": []},
       "evidence": [
         {
           "reference": "docs/agent-runs/run-20261005-h3-b05-model-selection-dossier/authority-gaps.json#/gaps/4",
           "status": "OBSERVED",
           "proves": "The existing dossier identifies runtime dependency licenses as unresolved; this is not an inventory or license review of exact dependencies used."
+        }
+      ],
+      "license_identifiers": []
+    },
+    "training_data": {
+      "applicability": "APPLICABLE",
+      "coverage_status": "UNRESOLVED",
+      "path_coverage": {"status": "NOT_APPLICABLE", "entries": []},
+      "evidence": [
+        {
+          "reference": "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/224-case-study.json#/license_scope_interpretation/training_data_provenance_or_terms",
+          "status": "NOT_OBSERVED",
+          "proves": "The cited acquisition evidence does not settle training-data provenance or terms; this unknown is recorded and is not an independent blocker for this local synthetic purpose."
+        },
+        {
+          "reference": "docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/license-use-evidence.json#/restrictions_and_use/training_data_terms",
+          "status": "OBSERVED",
+          "proves": "Historical model-card evidence identifies WebLI, but independent rights and acceptable-use terms were not observed."
         }
       ],
       "license_identifiers": []
