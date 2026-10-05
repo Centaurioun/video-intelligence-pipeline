@@ -1,0 +1,170 @@
+{
+  "schema_version": "h3-c03-core-version-reconciliation.v1",
+  "TASK": "H3-C03-CORE-VERSION-AND-RECEIPT-IDENTITY-RECONCILIATION",
+  "TYPE": "READ_ONLY_CONTRACT_RECONCILIATION",
+  "STATUS": "DURABLE_DISPOSITION_D_VERIFICATION_RECEIPT_INVALID_FOR_CANDIDATE",
+  "CONTROLLER_BRANCH": "integration/h3-a07-verified-adoption-20261005",
+  "CONTROLLER_HEAD_AT_INSPECTION": "6a006e7153011cb6aac925ff9f63a9edc22cdd37",
+  "CANDIDATE": {
+    "sha": "d9d37c616ba38d30b3981af6123e81c5f881ca58",
+    "tree": "60061a680c4b94853383edd5d8827bca856972d6",
+    "source_task3": "f06e424c14be416a0600ac48b0190726fc301958",
+    "source_task4": "ec034db2f750d856c75b602da685bf6ce548b607",
+    "verification": "c0cf128e155d7131690f006405e654b620fb955c"
+  },
+  "CORE_VERSION_PROVENANCE": [
+    {
+      "version": "h3-c03-core-v1.0.0",
+      "path": ".orchestration/remaining-work/prompts/H3-C03/core.md",
+      "markdown_sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+      "metadata_sha256": "59924210bcd5ab2c5931d5a8fa11fb4893119e2bbf032376f975215d9a451daf",
+      "introduced_by": "858ab88de6540527b10c0e7298834cf3f18d4071; metadata bound by 423607f4 then byte-hash repair 45b22d6a",
+      "authority": "initial frozen H3-C03 core",
+      "consumed": "candidate root checkout and exact verification checkout report v1.0.0",
+      "approved": "historical predecessor; superseded as current controller binding",
+      "git_blob_md": "c1aa574ce717d7b782dde3e192de5aef0b0ef963"
+    },
+    {
+      "version": "h3-c03-core-v1.0.1",
+      "path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.1/core.md",
+      "markdown_sha256": "61aa884a93da76f702043bc3a4d15641e460fbde354d483fea6a58c1d96213f2",
+      "metadata_sha256": "ed056478c18ba7f53d30b2ebd2b22128a8b53868bee864aed2043dc4dab15bb4",
+      "introduced_by": "02269c5b4b3fa4b12aeb1fd556a88635fa4c7a42",
+      "authority": "Task13 v1.0.1 preparation/reconciliation after persistent_index_indexer V3 transition",
+      "consumed": "later controller/core history; not the candidate root checkout",
+      "approved": "preserved versioned successor artifact; H3-C03 remained DIRTY_BY_CONTRACT_DELTA"
+    },
+    {
+      "version": "h3-c03-core-v1.0.2",
+      "path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+      "markdown_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+      "metadata_sha256": "e1e581ae5619bc15368e42baca60314dc26f3590e1070718e662c70403bc3d67",
+      "introduced_by": "02249bcf0d1bbbc7f5647b747c65052b2d572f58",
+      "authority": "locator-contract activation reconciliation M2-5 creates this immutable successor; prompt index and current Atlas bind to it",
+      "consumed": "current controller Atlas and prompt index; NOT present at candidate d9d37c root core path; not present in candidate tree",
+      "approved": "registered/current frozen successor in controller state; no exact candidate adoption/verification evidence",
+      "git_blob_md": "0c4f8c78ec58ec2f23edef9800c4b2ec4e9e14b6",
+      "git_blob_json": "9bb939d99529013fc906931ae1b95da689b3e5af"
+    }
+  ],
+  "V100_BLOB": {
+    "path": ".orchestration/remaining-work/prompts/H3-C03/core.md",
+    "sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+    "git_blob": "c1aa574ce717d7b782dde3e192de5aef0b0ef963"
+  },
+  "V102_BLOB": {
+    "path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+    "sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+    "commit": "02249bcf0d1bbbc7f5647b747c65052b2d572f58",
+    "git_blob": "0c4f8c78ec58ec2f23edef9800c4b2ec4e9e14b6"
+  },
+  "AUTHORITY_CHAIN": [
+    "v1.0.0 frozen at 858ab88de6540527b10c0e7298834cf3f18d4071; metadata bound at 423607f4 and repaired at 45b22d6a",
+    "Task13 prepared v1.0.1 at 02269c5b after indexer V3 changed consumed fingerprint b61db24259cf53f76b687ea572c24bee0037295b -> 8400a3fb52945a539995b041f72f1c1370f64d40; C03 intentionally remained dirty",
+    "scoped locator semantics activation at 02249bcf created C03 v1.0.2 and bound Atlas, registry, and prompt index to locator_source_observation_semantics_v1 fingerprint 8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "current controller Atlas state is DIRTY_BY_CONTRACT_DELTA with candidate_generation null, prompt_core_ref v1.0.2, and prompt_core_sha256 ending a2c"
+  ],
+  "CANDIDATE_CORE_BINDING": {
+    "candidate_sha": "d9d37c616ba38d30b3981af6123e81c5f881ca58",
+    "candidate_tree": "60061a680c4b94853383edd5d8827bca856972d6",
+    "root_core_version": "h3-c03-core-v1.0.0",
+    "root_core_sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+    "v1_0_2_core_in_candidate_tree": false,
+    "candidate_changes": [
+      "src/vip_fvs/enumeration_store.py",
+      "tests/vip_fvs/unit/test_enumeration_store.py",
+      "src/vip_fvs/source_scope_view.py",
+      "src/vip_fvs/scope_enumeration_policy.py",
+      "tests/vip_fvs/unit/test_source_view_and_policy.py"
+    ],
+    "task_lineage": "Task3 f06e424c14be416a0600ac48b0190726fc301958 and Task4 ec034db2f750d856c75b602da685bf6ce548b607 merged at d9d37c; common base 786b5a14b8d40452e74edb0e1fc903cc821d533b"
+  },
+  "VERIFICATION_CORE_BINDING": {
+    "verification_commit": "c0cf128e155d7131690f006405e654b620fb955c",
+    "receipt": ".orchestration/remaining-work/runs/H3-C03/task3-task4-exact-verification/verification.json",
+    "packet_claim": {
+      "version": "h3-c03-core-v1.0.2",
+      "sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2f"
+    },
+    "observed_candidate": {
+      "version": "h3-c03-core-v1.0.0",
+      "sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02"
+    },
+    "receipt_problem": "declared v1.0.2 SHA has a2f suffix, but the actual preserved v1.0.2 core.md and core.json SHA has a2c suffix; candidate checkout independently reports v1.0.0",
+    "behavioral_tests": "receipt reports 105/105 focused tests passed for exact d9d37c tree; that scoped result remains historical evidence but not exact verification under current governing v1.0.2 core",
+    "receipt_location": "verification commit c0cf128e155d7131690f006405e654b620fb955c; absent from current controller working tree at inspection"
+  },
+  "CONTRACT_FINGERPRINT_COMPARISON": {
+    "persistent_index_terminal": {
+      "v1_0_0": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "v1_0_1": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "v1_0_2": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "current_registry": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "delta": "none observed"
+    },
+    "persistent_index_indexer": {
+      "v1_0_0": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "v1_0_1": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "v1_0_2": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "current_registry": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "delta": "V1->V3 transition reflected in v1.0.1; no v1.0.1->v1.0.2 delta"
+    },
+    "persistent_index_storage": {
+      "v1_0_0": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "v1_0_1": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "v1_0_2": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "current_registry": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "delta": "none observed"
+    },
+    "locator_source_observation_semantics_v1": {
+      "v1_0_0": "absent",
+      "v1_0_1": "absent",
+      "v1_0_2": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "current_registry": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "delta": "new consumed contract in v1.0.2; actual frozen task-contract expansion, not only metadata drift"
+    },
+    "C02_exact_accepted_state": {
+      "candidate": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+      "core": "h3-c02-core-v1.0.2",
+      "status": "VERIFIED_ADOPTED",
+      "C03_dependency_status": "historical exact hard dependency accepted; recheck exact head/fingerprints at any future C03 launch"
+    },
+    "C02_successor": "B-Minimal+ proposes a distinct conditional C02 v1.0.3/service fingerprint 0649d75ef004bf164407d3e69b4b3fe0334f118d; not authorized/adopted and cannot be consumed as current"
+  },
+  "DISPOSITION": {
+    "selected": "D. VERIFICATION_RECEIPT_INVALID_FOR_CANDIDATE",
+    "reason": "the exact candidate was behaviorally exercised, but it was not checked out/bound to the current Atlas-governing v1.0.2 core, and the receipt's v1.0.2 digest is itself malformed; do not carry VERIFIED status forward under v1.0.2",
+    "atlas_state": "remains DIRTY_BY_CONTRACT_DELTA; no Atlas write made",
+    "new_core_required_now": false,
+    "retroactive_receipt_rewrite": false
+  },
+  "PROPOSED_RECONCILIATION": {
+    "kind": "prospective exact verification; no retroactive overlay or core mutation",
+    "steps": [
+      "Keep immutable v1.0.0, v1.0.1, v1.0.2 artifacts and prior verification receipt unchanged.",
+      "Prepare a new exact-candidate verification packet bound to v1.0.2 core SHA b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c and exact consumed contract fingerprints, including locator semantics.",
+      "Revalidate whether Task3/Task4 candidate behavior consumes/conforms to the locator observation constraints; if the actual Task3/Task4 contract or outputs must change, version a successor only through owner/design approval.",
+      "Rerun exact focused verification against the exact candidate/tree and correctly bound core; preserve the old 105/105 result as scope-limited historical evidence.",
+      "Only after exact verification and dependency/ownership preflight may controller reconcile C03 state; Task5 remains undispatched and unauthorized here."
+    ]
+  },
+  "TASK5_REMAINING_BLOCKERS": [
+    "core/receipt identity: resolve via fresh exact v1.0.2-bound verification; old receipt is not exact for governing core",
+    "dependency head: bind C02 VERIFIED_ADOPTED 44a7d4d9/tree 5206b1f5 and B02 verified indexer candidate f7f41564/tree bf65b439 at launch; recheck fingerprints",
+    "contract fingerprints: current terminal 3a799fdc, indexer 8400a3fb, storage c95c180d, locator semantics 8dcbaaff; test against exact accepted producer heads",
+    "ownership: narrow exclusive Task5 file set and serialize overlaps with C02/C04 on real_source_service.py, storage.py, indexer.py, and lifecycle tests",
+    "B-Minimal+: owner authorization is required before using its proposed producer/registry/controller transition or C02 v1.0.3 successor; current accepted C02 remains the only authorized exact dependency",
+    "Task5 build and exact verification: no Task5 candidate or verification exists; requires separate READY/authorized packet"
+  ],
+  "B_MINIMAL_PLUS_INTERACTION": "No owner authorization found in inspected readiness evidence. It does not change current C02 accepted interfaces and is not authority to adopt proposed successors.",
+  "PROBLEMS": [
+    "H3-C03-CORE-IDENTITY-DELTA remains open at controller layer",
+    "H3-C03-VERIFY-RECEIPT-DIGEST-TYPO: packet SHA suffix a2f disagrees with authoritative file metadata/content SHA suffix a2c",
+    "H3-C03-TASK5-NOT-BUILT remains open",
+    "H3-C03-BMINIMAL-PLUS-OWNER-DEPENDENCY is conditional only if that transition is intended"
+  ],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-C03/core-version-reconciliation/reconciliation.json",
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "Preserve this disposition, then conduct a separately authorized exact verification against v1.0.2 before any Task5 readiness decision."
+}
