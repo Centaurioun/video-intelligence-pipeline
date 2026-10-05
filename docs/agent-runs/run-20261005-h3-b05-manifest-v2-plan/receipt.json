@@ -1,0 +1,57 @@
+{
+  "TASK": "H3-B05-PROTECTED-MODEL-RELEASE-MANIFEST-V2-IMPLEMENTATION-PLAN",
+  "STATUS": "B05_MODEL_RELEASE_MANIFEST_V2_IMPLEMENTATION_PLAN_READY",
+  "DESIGN_COMMIT": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+  "V1_PATHS": [
+    "docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/model-admission-manifest-schema.json",
+    "docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/decision.json",
+    "docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json"
+  ],
+  "V2_SCHEMA_PATH": "schemas/protected-model-release-manifest.v2.json",
+  "VERSION_DISPATCH": "No current protected-release dispatch seam; implement explicit literal schema_version dispatch for protected-model-release-manifest.v1 and protected-model-release-manifest.v2; unknown, missing, malformed, or ambiguous versions fail closed.",
+  "WRITER_IMPACT": "No protected model release manifest writer exists; plan adds bounded offline synthetic-capable staging/publication and versioned evidence writer.",
+  "READER_IMPACT": "No protected model release manifest reader or validator exists; plan adds strict v1/v2 parser while leaving index-generation manifest readers separate.",
+  "SEMANTIC_SPACE_IMPACT": "No algorithm change; preserve nine-field SemanticSpace and current semantic_space_id canonicalization; one-file raw digest only is projected to its existing weights_sha256 field.",
+  "TEST_MATRIX": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-plan/test-matrix.json; maps all 22 approved design attack IDs A01-A22, including the 12 owner-listed categories and special-file cases.",
+  "TASK_DAG": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-plan/task-dag.json",
+  "PARALLELIZABLE_TASKS": [
+    "Independent read-only fixture and filesystem portability audits.",
+    "After F2, separate T3 test-author and verifier lanes may write only their exclusive test/module paths; verifier implementation starts after RED tests are committed.",
+    "After F2, identity regression authorship and CLI contract design in separate owned files."
+  ],
+  "SERIAL_TASKS": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6"
+  ],
+  "CODE_REVIEW": "PASS; independent read-only final plan review at candidate aa4d07d2813d248990f58d7b6d90aa0819a0c2c2; no findings.",
+  "PROBLEMS": [],
+  "PUSH_STATUS": "NOT_PUSHED; required scripts/verify-workspace.sh exited 1 with three pre-existing repository-state failures: local branch is not main, reference-pack source/map integrity check failed, and prototype .env.local absent/not ignored. High-confidence tracked-secret scan passed. No push attempted.",
+  "NEXT_ACTION": "execute approved implementation plan after separate implementation-task authorization",
+  "BASE_SHA": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+  "REVIEWED_PLAN_CANDIDATE_SHA": "aa4d07d2813d248990f58d7b6d90aa0819a0c2c2",
+  "MODEL_EXECUTION": "NOT_RUN",
+  "MODEL_DOWNLOAD": "NOT_RUN",
+  "BENCHMARK_EXECUTION": "NOT_RUN",
+  "PROTECTED_ARCHIVE_MEDIA": "NOT_ACCESSED",
+  "PRODUCTION_DEPLOYMENT": "NOT_RUN",
+  "GATE_PROMOTION": "NOT_RUN",
+  "ATLAS_CONTROLLER_MUTATION": "NOT_RUN",
+  "CANONICAL_MAIN_INTEGRATION": "NOT_AUTHORIZED_OR_RUN",
+  "EXECUTION_BRANCH_SYNC": "Task branch is fast-forward-only local-ahead of origin; final exact count is reported after receipt commit. No branch rewrite or force-push.",
+  "CANONICAL_MAIN_OBSERVATION": "Local main safely fast-forwarded to origin/main 6cce8777b6aa9ad672a5ca36428506f78d30db6f; no canonical-main integration of this plan.",
+  "WORKSPACE_VERIFIER": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "failed_checks": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "high_confidence_tracked_secret_scan": "PASS"
+  }
+}

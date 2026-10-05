@@ -1,0 +1,99 @@
+{
+  "schema": "h3-b05-manifest-v2-implementation-plan-impact-map.v1",
+  "task": "H3-B05-PROTECTED-MODEL-RELEASE-MANIFEST-V2-IMPLEMENTATION-PLAN",
+  "status": "PLANNING_ONLY",
+  "design_commit": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+  "observed_head": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+  "approved_design": "docs/superpowers/specs/2026-10-05-h3-b05-protected-model-release-manifest-v2-design.md",
+  "frozen_v1": {
+    "schema_version": "protected-model-release-manifest.v1",
+    "schema_path": "docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/model-admission-manifest-schema.json",
+    "schema_symbols": ["/properties/schema_version", "/properties/weights_sha256", "/x-admission-rules/weights_sha256_rule", "/x-admission-rules/space_id_rule"],
+    "writers": [],
+    "readers_validators": [],
+    "evidence_readers": [
+      "docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/decision.json",
+      "docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json",
+      "docs/superpowers/specs/2026-10-05-h3-b05-model-selection-benchmark.md"
+    ],
+    "interpretation": "The frozen JSON schema is the v1 contract/evidence artifact. Repository search found no code that loads it, no protected-model-release-manifest.v1 instance writer, and no release-admission verifier. Do not infer that adjacent runtime loaders implement this schema."
+  },
+  "proposed_v2_schema_path": "schemas/protected-model-release-manifest.v2.json",
+  "proposed_parser_validator": {
+    "path": "experiments/persistent_local_index/model_release_manifest.py",
+    "symbols_to_add": ["load_release_manifest", "load_v1_manifest", "load_v2_manifest", "canonical_manifest_json", "compute_weight_set_manifest_digest", "compute_role_assignment_digest", "compute_source_file_set_digest", "compute_release_file_set_digest", "compute_full_release_manifest_digest"],
+    "current_dispatch_seam": "NONE_FOUND; explicit literal schema_version dispatch must be introduced in the new module"
+  },
+  "proposed_release_writer_verifier": {
+    "path": "experiments/persistent_local_index/protected_model_release.py",
+    "symbols_to_add": ["inspect_closed_file_set", "verify_source_set", "verify_release_set", "verify_transformation_manifest", "stage_verified_release", "publish_fresh_generation"],
+    "current_writer": "NONE_FOUND for protected-model release; these are planned additions, limited to already-present inputs and temporary synthetic fixtures"
+  },
+  "proposed_cli": "scripts/verify-protected-model-release.py",
+  "direct_or_adjacent_existing_surfaces": [
+    {
+      "path": "experiments/persistent_local_index/model_space.py",
+      "symbols": ["PROCESSOR_ASSETS", "SemanticSpace", "canonical_json", "digest_processor_assets", "digest_image_preprocessing_assets", "semantic_space_id"],
+      "role": "canonical semantic identity and processor digest consumer",
+      "change": "NO CHANGE; v2 calls the existing digest/identity implementation and maps the approved raw one-file weight digest into existing SemanticSpace.weights_sha256"
+    },
+    {
+      "path": "experiments/persistent_local_index/local_model.py",
+      "symbols": ["LocalModelSpec", "validate_local_model", "open_local_model", "load_local_model", "revalidate_local_model"],
+      "role": "adjacent runtime loader validating one weight plus processor assets and revision; does not read protected release schema",
+      "change": "NO CHANGE; explicit runtime consumption is outside candidate-admission evidence planning"
+    },
+    {
+      "path": "src/gate0/adapters/siglip_local.py",
+      "symbols": ["SiglipAssetIdentity", "LocalSiglipEmbeddingAdapter.load_cpu"],
+      "role": "adjacent Gate-0 runtime loader; hashes model.safetensors and loads local Transformers model/processor; does not read release manifest",
+      "change": "NO CHANGE; no model execution or Gate integration is authorized"
+    },
+    {
+      "path": "experiments/persistent_local_index/tests/test_model_space.py",
+      "symbols": ["semantic_space_id tests", "processor digest tests", "generation-manifest tests"],
+      "role": "identity regression coverage",
+      "change": "REGRESSION ONLY; add a golden space_id/raw-digest assertion if needed without modifying the production algorithm"
+    },
+    {
+      "path": "experiments/persistent_local_index/tests/test_local_model.py",
+      "symbols": ["validate_local_model and loader compatibility tests"],
+      "role": "adjacent loader regression coverage",
+      "change": "REGRESSION ONLY; assert API/expected raw digest semantics remain unchanged"
+    }
+  ],
+  "b05_records": [
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json",
+      "role": "candidate-admission record contract and no-candidate status",
+      "writer": "no executable writer found; future bounded evidence writer is planned as a new explicit writer, not an in-place edit to this protocol record"
+    },
+    {
+      "path": "docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/decision.json",
+      "role": "historical v1-era admission requirements and unresolved authority record",
+      "writer": "historical/static record; immutable in this plan"
+    },
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-design/field-map.json",
+      "role": "approved v2 field proposal",
+      "writer": "design evidence; immutable in this plan"
+    },
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-design/attack-matrix.json",
+      "role": "approved refusal-oracle source",
+      "writer": "design evidence; immutable in this plan"
+    }
+  ],
+  "new_test_paths": [
+    "experiments/persistent_local_index/tests/test_model_release_manifest.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+  ],
+  "compatibility_dispatch": {
+    "dispatch_key": "literal top-level schema_version",
+    "v1": "route only to frozen v1 schema/rules; preserve raw bytes and weights_sha256 string; never rewrite or promote to v2",
+    "v2": "route only to v2 schema/rules and only when explicitly enabled by caller",
+    "unknown_missing_malformed": "fail closed without path reads, coercion, downgrade, or fallback"
+  },
+  "scope_exclusions": ["schema implementation in this planning task", "product code", "Atlas/controller mutation", "model execution", "model download", "benchmark execution", "protected/archive media", "production deployment", "Gate promotion", "canonical-main integration"]
+}

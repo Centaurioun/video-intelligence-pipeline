@@ -1,0 +1,309 @@
+{
+  "schema": "h3-b05-manifest-v2-implementation-plan-test-matrix.v1",
+  "task": "H3-B05-PROTECTED-MODEL-RELEASE-MANIFEST-V2-IMPLEMENTATION-PLAN",
+  "status": "PLAN_ONLY",
+  "test_files": [
+    "experiments/persistent_local_index/tests/test_model_release_manifest.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release_cli.py",
+    "experiments/persistent_local_index/tests/test_model_space.py",
+    "experiments/persistent_local_index/tests/test_local_model.py"
+  ],
+  "cases": [
+    {
+      "id": "AUXILIARY_FILE_OMISSION",
+      "red": "Remove README.md from declared source set while keeping synthetic source tree at the exact nine-path contract; validator must reject missing declared authority entry or observed/declared mismatch.",
+      "green": "Exact nine-entry set validates; omission fails before copy/publish with PATH_SET_NOT_EXACT.",
+      "owner": "T3",
+      "test": "test_source_auxiliary_file_omission_refuses"
+    },
+    {
+      "id": "README_AS_PROCESSOR",
+      "red": "Assign README.md role runtime_processor_tokenizer_asset; schema/semantic role checks must reject it.",
+      "green": "Only six fixed processor names can carry that role; README remains auxiliary_evidence.",
+      "owner": "T1/T2",
+      "test": "test_readme_cannot_be_classified_as_processor"
+    },
+    {
+      "id": "LICENSE_AS_WEIGHT",
+      "red": "Assign BIG_VISION_LICENSE.txt role runtime_weight; weight-set role/path rules must reject it.",
+      "green": "Weight role accepts only explicitly authorized weight entries; license remains auxiliary_evidence.",
+      "owner": "T1/T2",
+      "test": "test_license_cannot_be_classified_as_weight"
+    },
+    {
+      "id": "RAW_VS_AGGREGATE_SUBSTITUTION",
+      "red": "Swap raw_weights_content_sha256 and weight_set_manifest_digest, including using known raw 2c63... digest as the set digest; validator must refuse and preserve v1 aggregate semantics.",
+      "green": "For one model.safetensors, raw digest is 2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8; set digest recomputes independently; existing SemanticSpace.weights_sha256 receives raw value.",
+      "owner": "T2",
+      "test": "test_raw_weight_and_set_digest_are_noninterchangeable"
+    },
+    {
+      "id": "HIDDEN_RUNTIME_FILE",
+      "red": "Add an unlisted runtime-affecting file beneath source or staged release root; reject exact closure.",
+      "green": "Only paths declared in closed source/release arrays exist in verified roots.",
+      "owner": "T3",
+      "test": "test_hidden_runtime_file_refuses"
+    },
+    {
+      "id": "ROLE_MUTATION",
+      "red": "Keep file path/size/bytes fixed but change its role and leave expected authority role digest unchanged; reject.",
+      "green": "Role assignment digest and independent authority binding detect role mutation.",
+      "owner": "T2/T3",
+      "test": "test_role_mutation_without_authority_rebind_refuses"
+    },
+    {
+      "id": "SAME_PATH_CHANGED_BYTES",
+      "red": "Replace a file with different bytes under the same exact path and size or retain stale per-file hash; reject.",
+      "green": "Full file hash and byte size are independently recomputed from the opened file.",
+      "owner": "T3",
+      "test": "test_same_path_changed_bytes_refuses"
+    },
+    {
+      "id": "SYMLINK",
+      "red": "Replace a listed file or traversed parent component with a symlink; reject without dereferencing/copying.",
+      "green": "lstat/no-follow path scan detects a link at any component and fails closed.",
+      "owner": "T3",
+      "test": "test_symlink_file_or_parent_refuses"
+    },
+    {
+      "id": "HARDLINK_ALIAS",
+      "red": "Create a second name for a listed inode or set link count >1; reject.",
+      "green": "Each regular file has link count one and distinct expected object identity; unsupported link accounting fails closed.",
+      "owner": "T3",
+      "test": "test_hardlink_alias_refuses"
+    },
+    {
+      "id": "CASEFOLD_COLLISION",
+      "red": "Declare colliding names such as asset.json and ASSET.JSON and a Unicode NFC/full-casefold equivalent; reject using pinned UCD identity.",
+      "green": "Compute NFC(full_default_casefold(NFC(path))) under reported pinned Unicode Character Database version; reject collision and fail closed if unavailable.",
+      "owner": "T2/T3",
+      "test": "test_casefold_and_unicode_collision_refuse"
+    },
+    {
+      "id": "PATH_TRAVERSAL",
+      "red": "Try absolute, empty, dot, dot-dot, backslash, NUL, repeated-separator and root-escape paths; reject before opening payload paths.",
+      "green": "Schema/path parser rejects invalid spellings without canonicalizing them into accepted paths.",
+      "owner": "T1/T2",
+      "test": "test_unsafe_relative_paths_refuse_before_io"
+    },
+    {
+      "id": "SOURCE_RELEASE_MISMATCH_NO_TRANSFORM",
+      "red": "Omit or change a release entry with source_release_transformation=null or absent; reject.",
+      "green": "Default source/release projections are identical; mismatches pass only with a separately immutable, digest-bound, authority-bound audited transform that accounts every source path.",
+      "owner": "T2/T3",
+      "test": "test_source_release_mismatch_without_transform_refuses"
+    },
+    {
+      "id": "V1_GOLDEN_NO_REWRITE",
+      "red": "Attempt v1 through v2 defaults or mutation path; fail compatibility test.",
+      "green": "Literal v1 dispatch validates using unchanged frozen v1 schema/rules, preserves original bytes and weights_sha256 string, and never emits v2 fields.",
+      "owner": "T2",
+      "test": "test_v1_dispatch_reads_unchanged_and_never_rewrites"
+    },
+    {
+      "id": "VERSION_DISPATCH_FAIL_CLOSED",
+      "red": "Unknown/missing/malformed version or duplicate schema_version keys; must not fall back or open source paths.",
+      "green": "Only exact protected-model-release-manifest.v1 and explicit enabled .v2 versions dispatch; all else fails before file IO.",
+      "owner": "T2",
+      "test": "test_unknown_or_ambiguous_version_refuses_without_path_io"
+    },
+    {
+      "id": "SEMANTIC_SPACE_GOLDEN",
+      "red": "Accidentally add v2 release metadata or aggregate digest to SemanticSpace projection; golden identity changes and fails.",
+      "green": "Nine existing fields, current canonical JSON, processor/preprocessing algorithms and expected historical space_id remain stable.",
+      "owner": "T2/T5",
+      "test": "test_v2_identity_projection_preserves_semantic_space_golden"
+    },
+    {
+      "id": "STAGING_AND_RECEIPT",
+      "red": "Mutate source during stage, corrupt staged bytes, add/remove output file, reuse generation, or claim admission from digest integrity alone; refuse.",
+      "green": "Synthetic-only stage independently matches exact release set and all digests, source remains unchanged, fresh generation required, receipt labels integrity/admission separately and does not claim authority absent gates.",
+      "owner": "T4/T5",
+      "test": "test_stage_reverify_source_immutability_and_fresh_generation"
+    },
+    {
+      "id": "UNKNOWN_FIELDS",
+      "red": "Add an unknown property at top-level and nested authority/file-record boundaries; reject each before any source path is opened.",
+      "green": "Closed schema rejects unknown properties with pointer and deterministic reason.",
+      "owner": "T1/T2",
+      "test": "test_unknown_properties_refuse_at_every_object_boundary"
+    },
+    {
+      "id": "AUTHORITY_REFERENCE_SWAP",
+      "red": "Replace authority ref with mutable, symlinked, wrong-object, or wrong-identity reference while retaining a plausible digest; refuse before artifact bytes are read.",
+      "green": "Independent authority resolver verifies immutable object identity, digest and trust decision before source scan.",
+      "owner": "T3",
+      "test": "test_authority_reference_swap_refuses_before_source_io"
+    },
+    {
+      "id": "AUTHORITY_EXPECTATION_TAMPER",
+      "red": "Change authority digest or one expected model/revision/raw-weight/weight-set/processor/preprocessor/space/role/source/release/transform field while others match; refuse exact equality check.",
+      "green": "Every required expected field equals its independently trusted and recomputed counterpart; subset agreement does not pass.",
+      "owner": "T2/T3",
+      "test": "test_authority_digest_or_single_expectation_tamper_refuses"
+    },
+    {
+      "id": "MODEL_IDENTITY_MUTATION",
+      "red": "Use mutable branch/tag/latest, wrong model family/name, malformed revision, or different checkpoint with familiar identity; refuse.",
+      "green": "Exact authorized model identity and immutable 40-hex revision bind the candidate.",
+      "owner": "T2/T3",
+      "test": "test_mutable_or_wrong_model_identity_refuses"
+    },
+    {
+      "id": "PROCESSOR_PREPROCESSOR_SWAP",
+      "red": "Swap a required processor asset, omit/duplicate a required asset, or alter preprocessor_config.json while retaining prior processor/image digest; refuse.",
+      "green": "Recompute exact six-asset processor digest and raw preprocessor bytes digest and compare to independent authority.",
+      "owner": "T2/T3",
+      "test": "test_processor_or_preprocessor_digest_swap_refuses"
+    },
+    {
+      "id": "SEMANTIC_SPACE_LAUNDERING",
+      "red": "Change padding, dimension, dtype, normalization or an identity input while reusing approved space_id; include unknown runtime-affecting file; refuse.",
+      "green": "Recompute the exact existing nine-field SemanticSpace identity; unknown runtime-affecting files are outside closed role sets and fail.",
+      "owner": "T2/T5",
+      "test": "test_semantic_space_laundering_or_unmodeled_input_refuses"
+    },
+    {
+      "id": "SOURCE_ROOT_OR_TOCTOU_SWAP",
+      "red": "Replace source root/file or change device/inode/owner/mode between scan, hash and copy; refuse on identity recheck.",
+      "green": "Descriptor-bound reads and before/after identity checks bind all hashes/copies to stable opened objects.",
+      "owner": "T3/T4",
+      "test": "test_source_identity_or_toctou_swap_refuses"
+    },
+    {
+      "id": "PUBLICATION_RACE_OR_PARTIAL_COMMIT",
+      "red": "Precreate or race a generation/pointer, interrupt publication, or expose partial release; refuse and leave no accepted generation.",
+      "green": "Fresh generation and atomic publish only after exact stage verification; failure leaves destination unpublished.",
+      "owner": "T4",
+      "test": "test_publication_race_partial_commit_and_generation_reuse_refuse"
+    },
+    {
+      "id": "NETWORK_CACHE_OVERRIDE",
+      "red": "Enable network/download fallback, caller cache/path override, environment substitution, or remote lookup after local miss; refuse before any request or model loader.",
+      "green": "No network-capable code path or override is accepted; tests monkeypatch network/model loader sentinels and observe zero calls.",
+      "owner": "T4",
+      "test": "test_network_cache_and_environment_override_refuse_without_io"
+    },
+    {
+      "id": "LEGACY_RELABEL_AS_V2",
+      "red": "Wrap a v1 manifest/receipt/pilot in a v2 envelope or present the historical v1 aggregate as a v2 raw/set digest; refuse.",
+      "green": "V2 requires its own exact file records, algorithms, authority and fresh verification; conversion does not create admission.",
+      "owner": "T2/T5",
+      "test": "test_legacy_v1_artifact_cannot_be_relabelled_v2"
+    },
+    {
+      "id": "PARTIAL_EVIDENCE_OR_VERIFIER_FAILURE",
+      "red": "Interrupt tree scan/hash/reverification, suppress a verifier error, omit required evidence/receipt fields, or make verifier/tool identity unavailable; refuse without success receipt.",
+      "green": "Incomplete operation remains refused with deterministic stage/reason; complete evidence and verifier identity are required for any successful integrity outcome.",
+      "owner": "T3/T5",
+      "test": "test_incomplete_evidence_or_verifier_failure_never_emits_success"
+    },
+    {
+      "id": "SPECIAL_FILE_TYPE",
+      "red": "Present a FIFO, Unix socket and directory where a regular file is declared; use an injected lstat result for a device type on platforms where creating a device node is unavailable; each must refuse.",
+      "green": "Only regular files pass. Tests exercise FIFO/socket/directory directly when supported and deterministically inject device file metadata without requiring privileges.",
+      "owner": "T3",
+      "test": "test_fifo_socket_device_and_directory_as_file_refuse"
+    }
+  ],
+  "minimum_focused_command": "PYTHONPATH=experiments:. .venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_release_manifest.py experiments/persistent_local_index/tests/test_protected_model_release.py experiments/persistent_local_index/tests/test_protected_model_release_cli.py experiments/persistent_local_index/tests/test_model_space.py experiments/persistent_local_index/tests/test_local_model.py",
+  "regression_command": "PYTHONPATH=experiments:. .venv/bin/python -m pytest -q experiments/persistent_local_index/tests",
+  "constraints": [
+    "Synthetic temporary directories and generated tiny byte fixtures only",
+    "No model loader invocation",
+    "No network/download",
+    "No protected/archive media",
+    "Tests are not to be run during this planning task"
+  ],
+  "approved_design_attack_coverage": [
+    {
+      "design_id": "A01_SCHEMA_VERSION",
+      "test": "test_unknown_or_ambiguous_version_refuses_without_path_io"
+    },
+    {
+      "design_id": "A02_UNKNOWN_FIELDS",
+      "test": "test_unknown_properties_refuse_at_every_object_boundary"
+    },
+    {
+      "design_id": "A03_AUTHORITY_REFERENCE_SWAP",
+      "test": "test_authority_reference_swap_refuses_before_source_io"
+    },
+    {
+      "design_id": "A04_AUTHORITY_DIGEST_OR_EXPECTATION_TAMPER",
+      "test": "test_authority_digest_or_single_expectation_tamper_refuses"
+    },
+    {
+      "design_id": "A05_MUTABLE_OR_WRONG_MODEL_IDENTITY",
+      "test": "test_mutable_or_wrong_model_identity_refuses"
+    },
+    {
+      "design_id": "A06_PATH_TRAVERSAL_ALIAS_COLLISION",
+      "test": "test_unsafe_relative_paths_refuse_before_io;test_casefold_and_unicode_collision_refuse"
+    },
+    {
+      "design_id": "A07_SYMLINK_HARDLINK_SPECIAL_FILE",
+      "test": "test_symlink_file_or_parent_refuses;test_hardlink_alias_refuses;test_fifo_socket_device_and_directory_as_file_refuse"
+    },
+    {
+      "design_id": "A08_CLOSED_SET_OMISSION_EXTRA_ROLE",
+      "test": "test_source_auxiliary_file_omission_refuses;test_hidden_runtime_file_refuses;test_role_mutation_without_authority_rebind_refuses"
+    },
+    {
+      "design_id": "A09_FILE_METADATA_OR_HASH_MISMATCH",
+      "test": "test_same_path_changed_bytes_refuses"
+    },
+    {
+      "design_id": "A10_WEIGHTS_AGGREGATE_SUBSTITUTION",
+      "test": "test_raw_weight_and_set_digest_are_noninterchangeable"
+    },
+    {
+      "design_id": "A11_PROCESSOR_DIGEST_AND_PREPROCESSOR_SWAP",
+      "test": "test_processor_or_preprocessor_digest_swap_refuses"
+    },
+    {
+      "design_id": "A12_SEMANTIC_SPACE_LAUNDERING",
+      "test": "test_semantic_space_laundering_or_unmodeled_input_refuses;test_v2_identity_projection_preserves_semantic_space_golden"
+    },
+    {
+      "design_id": "A13_SOURCE_PATH_OR_TOCTOU_SWAP",
+      "test": "test_source_identity_or_toctou_swap_refuses"
+    },
+    {
+      "design_id": "A14_STAGING_OR_PROTECTED_COPY_TAMPER",
+      "test": "test_stage_reverify_source_immutability_and_fresh_generation"
+    },
+    {
+      "design_id": "A15_PUBLICATION_RACE_OR_PARTIAL_COMMIT",
+      "test": "test_publication_race_partial_commit_and_generation_reuse_refuse"
+    },
+    {
+      "design_id": "A16_NETWORK_CACHE_OVERRIDE",
+      "test": "test_network_cache_and_environment_override_refuse_without_io"
+    },
+    {
+      "design_id": "A17_LEGACY_ARTIFACT_RELABELED_V2",
+      "test": "test_legacy_v1_artifact_cannot_be_relabelled_v2"
+    },
+    {
+      "design_id": "A18_PARTIAL_EVIDENCE_OR_VERIFIER_FAILURE",
+      "test": "test_incomplete_evidence_or_verifier_failure_never_emits_success"
+    },
+    {
+      "design_id": "A19_AUXILIARY_SILENT_OMISSION",
+      "test": "test_source_auxiliary_file_omission_refuses;test_source_release_mismatch_without_transform_refuses"
+    },
+    {
+      "design_id": "A20_ROLE_MISCLASSIFICATION",
+      "test": "test_readme_cannot_be_classified_as_processor;test_license_cannot_be_classified_as_weight;test_role_mutation_without_authority_rebind_refuses"
+    },
+    {
+      "design_id": "A21_SAME_NAMES_DIFFERENT_BYTES",
+      "test": "test_same_path_changed_bytes_refuses"
+    },
+    {
+      "design_id": "A22_RELEASE_SOURCE_MISMATCH_WITHOUT_TRANSFORM",
+      "test": "test_source_release_mismatch_without_transform_refuses"
+    }
+  ]
+}

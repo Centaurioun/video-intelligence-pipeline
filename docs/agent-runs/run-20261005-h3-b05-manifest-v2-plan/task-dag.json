@@ -1,0 +1,30 @@
+{
+  "schema": "h3-b05-manifest-v2-implementation-plan-task-dag.v1",
+  "task": "H3-B05-PROTECTED-MODEL-RELEASE-MANIFEST-V2-IMPLEMENTATION-PLAN",
+  "status": "PLAN_ONLY",
+  "design_commit": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+  "nodes": [
+    {"id":"T0","title":"Freeze implementation contract and fixture inventory","depends_on":[],"owner":"future root executor","files":["docs/superpowers/specs/2026-10-05-h3-b05-protected-model-release-manifest-v2-design.md","docs/agent-runs/run-20261005-h3-b05-manifest-v2-design/attack-matrix.json","docs/agent-runs/run-20261005-h3-b05-manifest-v2-design/v1-compatibility.md","docs/agent-runs/run-20261005-h3-b05-manifest-v2-design/digest-model.json"],"candidate_freeze":"F0 exact design/base SHA and no scope expansion"},
+    {"id":"T1","title":"Add v2 JSON schema and structural schema tests","depends_on":["T0"],"owner":"schema lane (exclusive)","files":["schemas/protected-model-release-manifest.v2.json","experiments/persistent_local_index/tests/test_model_release_manifest.py"],"candidate_freeze":"F1 schema digest + API field names frozen after focused schema review"},
+    {"id":"T2","title":"Implement literal v1/v2 dispatch, canonical parsing, and digest projections","depends_on":["T1"],"owner":"manifest core lane (exclusive)","files":["experiments/persistent_local_index/model_release_manifest.py","experiments/persistent_local_index/tests/test_model_release_manifest.py"],"candidate_freeze":"F2 reader/API and digest projections frozen before tree verifier work"},
+    {"id":"T3","title":"Implement exact source/release tree verification and minimal transform validation","depends_on":["T2"],"owner":"file-set implementation lane plus test-author lane with exclusive paths","files":["experiments/persistent_local_index/protected_model_release.py","experiments/persistent_local_index/tests/test_protected_model_release.py"],"candidate_freeze":"F3 path/type/link/transform rules frozen before writer work"},
+    {"id":"T4","title":"Implement synthetic-only staging, fresh-generation publication seam, and bounded CLI","depends_on":["T3"],"owner":"release writer lane (exclusive)","files":["experiments/persistent_local_index/protected_model_release.py","scripts/verify-protected-model-release.py","experiments/persistent_local_index/tests/test_protected_model_release.py","experiments/persistent_local_index/tests/test_protected_model_release_cli.py"],"candidate_freeze":"F4 release candidate after source immutability, staged byte verification, and no-network tests"},
+    {"id":"T5","title":"Add B05 admission evidence adapter and compatibility regressions","depends_on":["T2","T4"],"owner":"B05 evidence lane (exclusive)","files":["experiments/persistent_local_index/protected_model_release.py","experiments/persistent_local_index/tests/test_protected_model_release.py","experiments/persistent_local_index/tests/test_model_space.py","experiments/persistent_local_index/tests/test_local_model.py","docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json (read-only contract; write a new versioned output artifact instead)"],"candidate_freeze":"F5 no candidate counted until independent selection/license/acquisition authority gates pass"},
+    {"id":"T6","title":"Focused independent review, repair, regression verification, and receipt","depends_on":["T5"],"owner":"root integrator","files":["all implementation candidate files; unique review memo and implementation receipt","docs/agent-runs/run-20261005-h3-b05-model-v2-admission/ (new versioned evidence output only)"],"candidate_freeze":"F6 review disposition and deterministic checks; no Gate or benchmark promotion"}
+  ],
+  "serial_nodes": ["T0","T1","T2","T3","T4","T5","T6"],
+  "parallelizable_work": [
+    {"phase":"after T0","tasks":["Independent read-only test-fixture inventory for v1 golden cases","Independent read-only audit of filesystem attack portability/test methods"],"write_rule":"Both are read-only analyses; they do not edit schema/parser/shared code."},
+    {"phase":"after T1 schema freeze F1","tasks":["T2 parser implementation","Read-only filesystem attack portability audit and fixture-design memo"],"write_rule":"The audit is read-only and does not edit the verifier or shared fixtures; T3 implementation/test authoring starts only after F2 freezes the parser API."},
+    {"phase":"after T2 F2","tasks":["T3 attack RED test authoring","T3 verifier implementation after RED tests are committed","SemanticSpace and v1 compatibility regression test authoring","CLI argument/receipt contract design"],"write_rule":"Test-author lane owns only test_protected_model_release.py; verifier lane owns only protected_model_release.py and does not implement until RED tests are committed. Identity tests and CLI contract notes use separate files. No shared parser/schema/fixture writer."}
+  ],
+  "prohibited_parallelism": [
+    "schema and parser contract work before F1",
+    "two writers editing model_release_manifest.py, protected_model_release.py, or test_model_release_manifest.py at once",
+    "tree verifier and release writer before T2 digest/API freeze",
+    "admission evidence emission before T4 verified release result exists",
+    "any model execution, download, benchmark, protected/archive media access, deployment, Gate promotion, or main integration"
+  ],
+  "required_review_points": ["R1 after schema F1", "R2 after parser/digest F2", "R3 after full protected-release candidate F4", "R4 before final implementation receipt F6"],
+  "execution_constraints": {"codex_model_family":"LUNA","reasoning":"medium","one_concrete_model_per_goal":"resolve and freeze at future Goal start","child_base":"exact accepted execution-branch SHA","writer_isolation":"exclusive file ownership and isolated lanes per repository lane protocol"}
+}
