@@ -3,7 +3,7 @@
   "candidate_id": "F4R",
   "area": "B-AUX",
   "task_id": "B-AUX-MANIFEST-V2-T4R",
-  "status": "FROZEN_PENDING_INDEPENDENT_GATES",
+  "status": "FROZEN_PENDING_EXPLICIT_LUNA_MEDIUM_GATES",
   "candidate": {
     "branch": "implementation/baux-manifest-v2-t4r-20261006-g01",
     "candidate_sha": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
@@ -23,16 +23,25 @@
   "writer_terminal_status": "DONE",
   "required_gates": {
     "independent_peer_review": {
-      "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-F4R-REVIEW-20261006.json",
+      "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-F4R-REVIEW-20261006-g02.json",
       "required_result": "REVIEW=APPROVE"
     },
     "exact_candidate_verification": {
-      "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-F4R-VERIFY-20261006.json",
+      "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-F4R-VERIFY-20261006-g02.json",
       "required_result": "VERIFICATION=VERIFIED_PASS"
     }
   },
   "downstream": {
     "T5": "LOCKED_PENDING_F4R",
     "F4R_verified": false
-  }
+  },
+  "superseded_gate_attempts": [
+    {
+      "generation": "g01-20261006",
+      "review_receipt": ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g01-20261006.json",
+      "verification_receipt": ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g01-20261006.json",
+      "acceptance_disposition": "NOT_COUNTED_AS_GATING",
+      "reason": "Initial create_thread calls omitted the explicit model override; corrective follow-up requests were issued, but the workers reported the active model could not be changed and effective routing remained NOT_OBSERVED. Preserve results as diagnostic-only evidence."
+    }
+  ]
 }

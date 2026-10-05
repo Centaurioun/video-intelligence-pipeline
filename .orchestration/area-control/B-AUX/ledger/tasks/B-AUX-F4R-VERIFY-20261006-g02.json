@@ -1,0 +1,47 @@
+{
+  "schema_version": "b-aux-peer-task-v1",
+  "task_packet_id": "B-AUX-F4R-VERIFY-20261006-g02",
+  "task_id": "B-AUX-F4R-VERIFY",
+  "status": "DISPATCHED",
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "explicit_at_thread_creation": true,
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "sha": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
+    "tree": "aef58764852445614f49fbc033e948f4d881e158",
+    "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "branch": "implementation/baux-manifest-v2-t4r-20261006-g01"
+  },
+  "worktree": {
+    "path": "/private/tmp/baux-f4r-verify-20261006-g02",
+    "branch": "evidence/baux-f4r-verify-20261006-g02"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g02-20261006.json"
+  ],
+  "receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g02-20261006.json",
+  "required_result": "VERIFICATION=VERIFIED_PASS",
+  "forbidden": ["product_code_writes", "candidate_mutation", "canonical_authority_mutation", "force_push"],
+  "verification_basis": [
+    "T4R task packet B-AUX-MANIFEST-V2-T4R-20261006",
+    "reconciliation ref planning/baux-manifest-v2-t4-publication-protocol-reconciliation-20261006@8e800d4f6c7b93c5652134b74799ec0bd87685ca",
+    "exact immutable candidate eca56a54a542b6383d2eeebf934cdacbb59f8261 tree aef58764852445614f49fbc033e948f4d881e158",
+    "runtime policy at 7ccc298f9750df835f98e5bb5347343ccbb34dc8"
+  ],
+  "required_checks": ["exact_sha_and_tree", "changed_paths", "base_and_stale_checks", "required_tests", "publication_contract", "CLI_outputs", "provenance_and_secret_scan", "receipt_evidence"],
+  "lifecycle": "PEER_WORKER_LIFECYCLE_V2",
+  "allowed_actions": ["read_exact_candidate", "run_required_tests_and_static_checks", "write_and_push_unique_verification_receipt"],
+  "supersedes": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-F4R-VERIFY-20261006.json",
+  "dispatch": {
+    "thread_id": "01a10e3b-05c6-7ac3-b081-0bc82173d0fb",
+    "host_id": "local",
+    "created_at": "2026-10-06T01:41:56+03:00",
+    "model_override_at_creation": "gpt-6-luna",
+    "reasoning_override_at_creation": "medium"
+  }
+}
