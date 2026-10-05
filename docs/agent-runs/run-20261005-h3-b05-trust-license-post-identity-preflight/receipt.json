@@ -66,7 +66,7 @@
     "git_diff_check": "PASS",
     "secret_scan": "PASS_NO_LEAKS"
   },
-  "remote_head": null,
-  "push_status": "PENDING",
-  "next_action": "Commit only the authorized run directory, then non-force push this branch and confirm local/remote equality."
+  "remote_head": "f2b64b675b3258eab1d80c8db10ea7a9d2facdd9",
+  "push_status": "PUSHED_NON_FORCE_LOCAL_REMOTE_EQUAL",
+  "next_action": "No further action in this preflight; T4 remains blocked pending the separate owner-approved candidate-identity construction contract."
 }
