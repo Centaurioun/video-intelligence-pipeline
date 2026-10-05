@@ -156,5 +156,24 @@
     "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-evidence-reconciliation/independent-review.md",
     "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-evidence-reconciliation/reconciliation.json"
   ],
-  "next_action": "Run H3-B05-MANIFEST-V2-T1-F1-EXACT-CANDIDATE-REVERIFICATION against the unchanged F1 candidate. Do not start manifest-v2 T2."
+  "next_action": "Run H3-B05-MANIFEST-V2-T1-F1-EXACT-CANDIDATE-REVERIFICATION against the unchanged F1 candidate. Do not start manifest-v2 T2.",
+  "pre_push_checks": {
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "result": "FAIL baseline checks; exit 1",
+      "failures": [
+        "local branch is not main (expected for requested reconciliation branch)",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "task_artifacts_affected": false
+    },
+    "high_confidence_secret_audit": {
+      "command": "git grep --cached -IlE <workspace verifier high-confidence credential patterns>",
+      "result": "PASS; no tracked-file matches",
+      "exit_code": 0
+    },
+    "task_diff_check": "PASS"
+  },
+  "push_status": "NON_FORCE_PUSH_AUTHORIZED_BY_TASK; pending final branch synchronization"
 }
