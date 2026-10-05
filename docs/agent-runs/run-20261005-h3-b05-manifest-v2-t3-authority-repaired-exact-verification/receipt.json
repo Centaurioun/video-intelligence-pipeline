@@ -1,0 +1,46 @@
+{
+  "TASK": "H3-B05-MANIFEST-V2-T3-AUTHORITY-REPAIRED-F3-EXACT-VERIFICATION-RERUN",
+  "TYPE": "VERIFY_ONLY",
+  "STATUS": "VERIFIED_PASS",
+  "OLD_F3_SHA": "f3a63d2b3960bd64eaace1a97950d20e1c956e3e",
+  "REPAIRED_F3_SHA": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+  "REPAIRED_F3_TREE": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+  "REPAIR_EVIDENCE_HEAD": "47cdc79bbeb37c1e00e909393c123013768d1d7e",
+  "BRANCH": "verification/h3-b05-manifest-v2-t3-authority-repaired-exact-20261005",
+  "BASE_SHA": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+  "CHANGED_PATHS_OLD_TO_REPAIRED": [
+    "experiments/persistent_local_index/protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py"
+  ],
+  "PRODUCT_PATH_AUDIT": "PASS; exact two requested product paths only",
+  "REPAIRED_TO_REPAIR_EVIDENCE_HEAD": {
+    "STATUS": "PASS; only repair evidence files were added",
+    "PATHS": [
+      "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t3-authority-repair/feature-review.md",
+      "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t3-authority-repair/receipt.json",
+      "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t3-authority-repair/red-evidence.json"
+    ]
+  },
+  "AUTHORITY_PROVENANCE_VERIFICATION": {
+    "STATUS": "PASS",
+    "DETAIL": "Verifier requires separately supplied exact selection-authority binding and callable resolver; calls resolver with bound ref; hashes returned bytes against bound SHA-256; checks payload ref, schema/status/immutability, and model/revision/raw-weight/weight-set/processor/preprocessing/space/role/source/release/transformation expectations.",
+    "FOCUSED_TESTS": "3 passed: resolver/binding/self-pin attack, source-ref and expectation binding, digest/ref/expectation pins"
+  },
+  "SELF_AUTHORED_ATTACK": "PASS; self-authored authority payload plus caller-computed digest is rejected when the independent binding digest does not match resolver bytes",
+  "PUBLISHER_AUTHENTICATION_CLAIM": "NONE; implementation explicitly disclaims publisher authentication or cryptographic identity",
+  "FOCUSED_TESTS": {
+    "protected_model_release": "31 passed",
+    "model_release_manifest": "61 passed"
+  },
+  "MANIFEST_REGRESSION": "PASS; all 61 manifest tests passed",
+  "COMPILEALL": "PASS",
+  "GIT_DIFF_CHECK": "PASS",
+  "SECRET_SCAN": "PASS; high-confidence tracked-file patterns had no matches; no tracked credential environment paths",
+  "CODE_REVIEW": "PASS; independent feature review found no actionable findings",
+  "WORKSPACE_VERIFIER": "FAIL with three unrelated checkout/reference-state checks: local branch is not main (required isolated verification branch), reference-pack source/map integrity check failed, and prototype .env.local is absent; high-confidence secret scan passed",
+  "PROBLEMS": [],
+  "UNLOCKS": "H3-B05-MANIFEST-V2-T4-STAGE-PUBLISH-BUILD",
+  "NEXT_ACTION": "T4 may proceed under its own authority; this verification did not launch T4",
+  "EVIDENCE_HEAD": "PENDING_COMMIT",
+  "PUSH_STATUS": "PENDING"
+}
