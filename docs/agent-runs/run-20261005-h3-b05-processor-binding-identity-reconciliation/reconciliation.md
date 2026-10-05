@@ -85,6 +85,7 @@ The payload should distinguish binding inputs from supporting evidence. Repeatab
 - Diagnostic base: `integration/h3-a07-verified-adoption-20261005@6a006e7153011cb6aac925ff9f63a9edc22cdd37`.
 - Start fetch completed; active branch equaled its upstream. `main` equaled `origin/main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6`.
 - Worktree contained pre-existing untracked artifacts; preserved. No product/contract paths were changed.
-- Task-specific verification: pending final `git diff --check`, JSON validation for receipt, path-scope/status check, and final fetch/push comparison.
+- Task-specific verification: receipt parsed with `python3 -m json.tool`; Gen3 harness SHA-256 and Git blob OID recomputed from the evidence blob and matched frozen-config values; task-report `git diff --check` passed. `bash scripts/verify-workspace.sh` returned 1 only for `local branch is not main`; all remaining checks passed, including high-confidence tracked-file secret scan (`zero matches`).
+- Non-force durability: commit `1cd4f3cd` contains exactly the two authorized diagnostic files and is an ancestor of active execution branch tip `086074428f48c26f21148f41ca7bd86dd0fcb7e3`; after fetch, local and remote active branch SHAs were equal. Canonical `main` and `origin/main` both remained `9f95b25f93cf6e5011b966209d882bc0fb2e60e6`.
 
 **Next action:** any use of this binding in candidate identity requires a separately approved contract amendment. If only refreshing the candidate-admission evidence refs/status is desired, that also requires its own exact authorized write scope; no admission may be inferred from this report.
