@@ -33,6 +33,7 @@
   "CODE_REVIEW": "Fresh read-only Code Reviewer: no findings for generic attribute-order selection, decision/revocation aliasing, authority-event identity, idempotency, create-once overwrite, kind confusion, receipt identity, or attempt identity. Reviewer pytest invocation was unavailable because pytest was not on its shell PATH; verification was independently run in the project venv as recorded above.",
   "WORKSPACE_VERIFIER": "Overall exit 1 for existing workspace/source-auth failures: non-main branch, reference-pack source/map integrity, prototype .env.local absence, and source authorization flags for enumeration_contracts.py, enumeration_store.py, multi_source_index.py, and semantic_index.py. Its required high-confidence tracked-secret scan passed. No verifier files were changed.",
   "PROBLEMS": [],
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": "PRODUCT_CANDIDATE_NON_FORCE_PUSHED; remote branch was confirmed at fba4ae115d49e79a764b9c7f34c3abc77ce03ef3 before this receipt-only checkpoint.",
+  "CANONICAL_MAIN_OBSERVATION": "Local main and origin/main both resolve to c818ae7ff32571161757c367b2ec79eb717775c6. The advancement from the start-of-task SHA was an unrelated docs-only ADR-0002 merge; no Task3 contract delta was present.",
   "NEXT_ACTION": "exact-candidate verification, then integrate verified Task4 delta"
 }
