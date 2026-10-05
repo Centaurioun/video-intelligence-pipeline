@@ -596,6 +596,12 @@ class EnumerationStore:
             raise DurableRecordUnresolvedError()
 
     def snapshot_authority(self) -> "AuthoritySnapshot":
+        # Serialize the complete read/validation pass with event writers. The
+        # generation must describe exactly the events checked below.
+        with self._authority_lock(exclusive=False):
+            return self._snapshot_authority_locked()
+
+    def _snapshot_authority_locked(self) -> "AuthoritySnapshot":
         registry = self._require_pinned_registry()
         directory = self.root / "authority-events"
         event_identities: set[tuple[str, str]] = set()
@@ -634,7 +640,8 @@ class EnumerationStore:
                     raise DurableRecordUnresolvedError() from exc
                 except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
                     raise DurableRecordUnresolvedError() from exc
-        return AuthoritySnapshot(self.authority_generation, registry.registry_generation, registry.registry_digest)
+        generation = self._authority_generation_unlocked()
+        return AuthoritySnapshot(generation, registry.registry_generation, registry.registry_digest)
 
 
 @dataclass(frozen=True)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import inspect
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -217,6 +218,41 @@ def test_concurrent_authority_events_receive_unique_serial_generations(tmp_path)
     with ThreadPoolExecutor(max_workers=12) as pool:
         list(pool.map(lambda index: store._record_authority_event("decision", f"decision-{index}"), range(48)))
     assert store.authority_generation == 49
+
+
+def test_authority_snapshot_holds_read_lock_through_generation_read(tmp_path, monkeypatch):
+    import vip_fvs.enumeration_store as store_module
+
+    loaded = load_synthetic(synthetic_registry())
+    store = EnumerationStore(
+        tmp_path,
+        release_pin=TrustRegistryReleasePin(loaded.registry_generation, loaded.registry_digest),
+    )
+    lock_entered = threading.Event()
+    lock_exited = threading.Event()
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def observed_lock(*, exclusive):
+        assert exclusive is False
+        lock_entered.set()
+        try:
+            yield
+        finally:
+            lock_exited.set()
+
+    monkeypatch.setattr(store, "_authority_lock", observed_lock)
+
+    def require_lock(_path, _pin):
+        assert lock_entered.is_set(), "snapshot must lock before reading registry or authority records"
+        assert not lock_exited.is_set(), "snapshot must retain the read lock through validation"
+        return loaded
+
+    monkeypatch.setattr(store_module, "load_production_registry", require_lock)
+    snapshot = store.snapshot_authority()
+    assert snapshot.authority_generation == 1
+    assert lock_exited.is_set()
 
 
 def test_colon_synthetic_marker_cannot_bypass_contract_identity_validation(tmp_path):
