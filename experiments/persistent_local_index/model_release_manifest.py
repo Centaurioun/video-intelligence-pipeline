@@ -315,7 +315,11 @@ def _validate_v2(value: Mapping[str, object]) -> None:
         location = ".".join(str(part) for part in error.absolute_path) or "$"
         raise ValueError(f"SCHEMA_VALIDATION_FAILED:{location}:{error.validator}")
     for field in ("source_file_set", "release_file_set"):
-        _ordered_records(value[field], ("relative_path", "role", "byte_size", "sha256"))
+        ordered = _ordered_records(value[field], ("relative_path", "role", "byte_size", "sha256"))
+        actual_paths = [record["relative_path"] for record in value[field]]
+        ordered_paths = [record["relative_path"] for record in ordered]
+        if actual_paths != ordered_paths:
+            raise ValueError(f"FILE_SET_PATH_ORDER_INVALID:{field}")
 
 
 def load_release_manifest(raw: bytes, *, enable_v2: bool) -> V1Manifest | V2Manifest:

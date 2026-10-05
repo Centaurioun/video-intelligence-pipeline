@@ -295,6 +295,7 @@ def _valid_v2_payload():
         {"relative_path": name, "role": "runtime_processor_tokenizer_asset", "byte_size": 1, "sha256": "b" * 64}
         for name in sorted(PROCESSOR_PATHS)
     ]
+    records.sort(key=lambda record: record["relative_path"].encode("utf-8"))
     digest = "c" * 64
     return {
         "schema_version": SCHEMA_VERSION,
@@ -430,10 +431,19 @@ def test_v2_unknown_property_is_refused():
 def test_v2_repeated_file_path_with_different_record_data_is_refused(field):
     payload = _valid_v2_payload()
     records = [dict(record) for record in payload[field]]
-    conflicting_record = dict(records[0], byte_size=records[0]["byte_size"] + 1)
+    weight_record = next(record for record in records if record["role"] == "runtime_weight")
+    conflicting_record = dict(weight_record, byte_size=weight_record["byte_size"] + 1)
     records.append(conflicting_record)
     payload[field] = records
     with pytest.raises(ValueError, match="DUPLICATE_DIGEST_PATH"):
+        release_manifest.load_v2_manifest(_encoded(payload))
+
+
+@pytest.mark.parametrize("field", ["source_file_set", "release_file_set"])
+def test_v2_file_sets_must_arrive_in_utf8_path_order(field):
+    payload = _valid_v2_payload()
+    payload[field] = list(reversed(payload[field]))
+    with pytest.raises(ValueError, match="FILE_SET_PATH_ORDER_INVALID"):
         release_manifest.load_v2_manifest(_encoded(payload))
 
 
@@ -470,13 +480,13 @@ def test_digest_helpers_match_independent_golden_vectors(helper, args):
 
 def test_full_manifest_digest_omits_only_its_own_field():
     payload = _valid_v2_payload()
-    expected = "a0877ecc31349547422333da9c9a027124fbf9ef673ae51b555f6a850be02bdd"
+    expected = "c5b7a3ec9e123d696c5f38d6aeca28f19d8e1b9b0ece838fff284b78552fdd45"
     assert release_manifest.compute_full_release_manifest_digest(payload) == expected
     changed_self_digest = dict(payload, full_release_manifest_digest="1" * 64)
     assert release_manifest.compute_full_release_manifest_digest(changed_self_digest) == expected
     changed = dict(payload, publication_generation=2)
     assert release_manifest.compute_full_release_manifest_digest(changed) == (
-        "5cbb9d5063e59d0d3341f3d29f4d0a08e76bb7f1bef11b323a9b3316402313b7"
+        "71710feda06787d815b096a9ab5579409f687ecfee1343446dca3ccab3143e6e"
     )
 
 
