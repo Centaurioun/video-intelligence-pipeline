@@ -1,0 +1,38 @@
+{
+  "schema_version": "b-aux-peer-task-v1",
+  "task_packet_id": "B-AUX-F4R-REVIEW-20261006",
+  "task_id": "B-AUX-F4R-REVIEW",
+  "status": "READY_FOR_DISPATCH",
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "sha": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
+    "tree": "aef58764852445614f49fbc033e948f4d881e158",
+    "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "branch": "implementation/baux-manifest-v2-t4r-20261006-g01"
+  },
+  "worktree": {
+    "path": "/private/tmp/baux-f4r-review-20261006-g01",
+    "branch": "evidence/baux-f4r-review-20261006-g01"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g01-20261006.json"
+  ],
+  "receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g01-20261006.json",
+  "required_result": "REVIEW=APPROVE",
+  "forbidden": ["product_code_writes", "candidate_mutation", "canonical_authority_mutation", "force_push"],
+  "review_basis": [
+    "task packet B-AUX-MANIFEST-V2-T4R-20261006 on refs/heads/controller/area/B-AUX",
+    "owner reconciliation at planning/baux-manifest-v2-t4-publication-protocol-reconciliation-20261006@8e800d4f6c7b93c5652134b74799ec0bd87685ca",
+    "exact candidate diff 547bffd0bb819bf31ad23b592ac7dac985ef0525..eca56a54a542b6383d2eeebf934cdacbb59f8261",
+    "runtime worker-mode policy at 7ccc298f9750df835f98e5bb5347343ccbb34dc8"
+  ],
+  "required_checks": ["correctness", "scope", "stale_base", "write_domain", "contract_and_evidence_semantics", "test_coverage", "six_cycle_refinement_receipt"],
+  "lifecycle": "PEER_WORKER_LIFECYCLE_V2",
+  "allowed_actions": ["read_exact_candidate", "read_governing_authority", "run_read_only_review_checks", "write_and_push_unique_review_receipt"]
+}
