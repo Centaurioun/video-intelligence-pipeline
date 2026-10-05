@@ -11,7 +11,7 @@
 **Query-set version:**  
 **Decision date:**  
 
-**Decision status:** `PENDING / SELECT_V1_BASE / SELECT_V2_BASE / SELECT_V2_SO400M / INCONCLUSIVE`
+**Decision status:** `PENDING / SELECT_V1_BASE / SELECT_V2_BASE / SELECT_V2_SO400M / INCONCLUSIVE_NEW_BENCHMARK_REQUIRED`
 
 **Selected representation:**  
 **Primary reason:**  
@@ -36,10 +36,14 @@ Record:
 - frozen sample count;
 - query-set digest;
 - query count;
-- relevance protocol;
-- metrics protocol;
-- performance protocol;
-- winner-rules version.
+- relevance-protocol digest;
+- metrics-protocol digest;
+- performance-protocol digest;
+- winner-rules version and digest;
+- result-schema version;
+- completed B16 pre-execution freeze receipt reference;
+- actual Success@5 practical-equivalence band derived before execution;
+- actual Turkish Success@5 guardrail band derived before execution.
 
 ## 4. Corpus Coverage
 
@@ -65,6 +69,7 @@ State limitations explicitly.
 | D2 | |
 | D3 | |
 | Matched TR/EN pairs | |
+| Analysis clusters | |
 | EXHAUSTIVE | |
 | POOLED | |
 | TARGET_SET | |
@@ -77,6 +82,7 @@ State limitations explicitly.
 | Success@5 | | | |
 | Success@10 | | | |
 | nDCG@10 / pooled_nDCG@10 | | | |
+| nDCG mode | | | |
 | Recall@5 eligible subset | | | |
 | Recall@10 eligible subset | | | |
 | Irrelevant@5 | | | |
@@ -93,7 +99,7 @@ For every Recall value, state eligible query count.
 - nDCG@10 delta:
 - Success@1 delta:
 - editorial-usefulness delta:
-- paired bootstrap intervals:
+- paired cluster-bootstrap intervals:
 - win/tie/loss:
 - practical-equivalence assessment:
 
@@ -122,7 +128,17 @@ Report D1/D2/D3 and major query categories.
 
 Treat small slices as diagnostic rather than standalone winner evidence unless winner rules explicitly permit otherwise.
 
-## 10. Editorial Usefulness
+## 10. Annotation Reliability and Editorial Usefulness
+
+Before adjudication, report where available:
+
+- exact graded reviewer agreement;
+- mean absolute relevance-grade difference;
+- exact binary-relevance agreement;
+- optional weighted kappa with reviewer count/common-item count.
+
+Then summarize editorial usefulness:
+
 
 Summarize:
 
@@ -223,6 +239,8 @@ Include:
 
 List:
 
+- completed B16 pre-execution freeze receipt;
+- frozen B17-compatible sample-plan artifact;
 - candidate run manifests;
 - raw results;
 - relevance judgments;
