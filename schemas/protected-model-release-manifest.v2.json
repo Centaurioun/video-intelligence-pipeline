@@ -49,7 +49,8 @@
         { "contains": { "properties": { "relative_path": { "const": "tokenizer.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
         { "contains": { "properties": { "relative_path": { "const": "tokenizer_config.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
         { "contains": { "properties": { "relative_path": { "const": "special_tokens_map.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
-        { "contains": { "properties": { "relative_path": { "const": "spiece.model" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 }
+        { "contains": { "properties": { "relative_path": { "const": "spiece.model" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "role": { "const": "runtime_weight" } } }, "minContains": 1, "x-role-cardinality": "runtime_weight" }
       ],
       "x-set-kind": "source",
       "x-required-processor-paths": ["config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model"],
@@ -67,7 +68,8 @@
         { "contains": { "properties": { "relative_path": { "const": "tokenizer.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
         { "contains": { "properties": { "relative_path": { "const": "tokenizer_config.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
         { "contains": { "properties": { "relative_path": { "const": "special_tokens_map.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
-        { "contains": { "properties": { "relative_path": { "const": "spiece.model" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 }
+        { "contains": { "properties": { "relative_path": { "const": "spiece.model" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "role": { "const": "runtime_weight" } } }, "minContains": 1, "x-role-cardinality": "runtime_weight" }
       ],
       "x-set-kind": "release",
       "x-required-processor-paths": ["config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model"],
@@ -145,7 +147,22 @@
         },
         "byte_size": { "type": "integer", "minimum": 0 },
         "sha256": { "$ref": "#/$defs/sha256" }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "role": { "const": "runtime_processor_tokenizer_asset" } },
+            "required": ["role"]
+          },
+          "then": {
+            "properties": {
+              "relative_path": {
+                "enum": ["config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model"]
+              }
+            }
+          }
+        }
+      ]
     },
     "source_release_transformation": {
       "type": "object",

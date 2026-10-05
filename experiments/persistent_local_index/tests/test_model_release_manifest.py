@@ -120,9 +120,37 @@ def test_each_source_and_release_set_constrains_the_six_processor_paths():
         required_paths = {
             entry["contains"]["properties"]["relative_path"]["const"]
             for entry in schema["properties"][field]["allOf"]
+            if "relative_path" in entry["contains"]["properties"]
         }
         assert required_paths == PROCESSOR_PATHS
         assert set(schema["properties"][field]["x-required-processor-paths"]) == PROCESSOR_PATHS
+
+
+def test_each_source_and_release_set_requires_at_least_one_runtime_weight():
+    schema = load_schema()
+    for field in ("source_file_set", "release_file_set"):
+        weight_constraints = [
+            entry
+            for entry in schema["properties"][field]["allOf"]
+            if entry.get("x-role-cardinality") == "runtime_weight"
+        ]
+        assert len(weight_constraints) == 1
+        assert weight_constraints[0]["minContains"] == 1
+
+
+def test_processor_role_paths_are_restricted_to_the_approved_six_names():
+    schema = load_schema()
+    record = dereference(schema, schema["properties"]["source_file_set"]["items"])
+    path_rules = [
+        rule
+            for rule in record.get("allOf", [])
+        if rule.get("if", {}).get("properties", {}).get("role", {}).get("const")
+        == "runtime_processor_tokenizer_asset"
+    ]
+    assert len(path_rules) == 1
+    path_rule = path_rules[0]
+    allowed = set(path_rule["then"]["properties"]["relative_path"]["enum"])
+    assert allowed == PROCESSOR_PATHS
 
 
 def test_transformation_reference_and_nullable_identity_rule_are_explicit():
