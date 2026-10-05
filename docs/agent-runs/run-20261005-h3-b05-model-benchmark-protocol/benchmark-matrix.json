@@ -54,6 +54,8 @@
     "device": "CPU only; no accelerator",
     "independent_cold_process_runs_per_candidate": 3,
     "independent_cold_process_runs_for_baseline": 3,
+    "baseline_ordered_rankings_identical": true,
+    "baseline_repeatability_failure_disposition": "INVALID_PROTOCOL; preserve repeats; no in-place repair",
     "max_worker_threads": 4,
     "max_host_rss_gib_per_candidate_repeat": 8,
     "minimum_host_ram_gib": 16,
