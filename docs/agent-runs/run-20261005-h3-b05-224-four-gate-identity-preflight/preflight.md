@@ -91,5 +91,5 @@ The binding unit must be a canonical, purpose-bound composite candidate identity
 
 Handoff target: T4 admission aggregator design/implementation owner. Consume this map as preparatory analysis only. T4 must retain its own exact input commit/tree/blob and artifact digest evidence; it must not promote any status from this report. The evidence commits above are separate histories; do not infer one integrated frozen candidate from their independent PASS labels.
 
-**PUSH_STATUS:** pending final verification and non-force push of this report-only branch.
+**PUSH_STATUS:** non-force push succeeded for the report-only branch; final post-update equality is recorded in the chat handoff. The repository workspace verifier's sole failure was its fixed `local branch is main` assertion; secret scan passed.
 **NEXT_ACTION:** T4 should specify the canonical composite identity payload/serialization and required digest record shape before implementing comparisons; candidate-admission remains blocked until the blockers above are resolved.
