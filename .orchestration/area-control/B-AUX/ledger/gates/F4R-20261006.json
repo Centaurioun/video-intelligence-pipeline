@@ -3,7 +3,7 @@
   "candidate_id": "F4R",
   "area": "B-AUX",
   "task_id": "B-AUX-MANIFEST-V2-T4R",
-  "status": "FROZEN_PENDING_POST_REPAIR_GATES",
+  "status": "REVIEW_APPROVED_PENDING_VERIFICATION",
   "candidate": {
     "branch": "implementation/baux-manifest-v2-t4r-repair-20261006-g01",
     "candidate_sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
@@ -32,10 +32,16 @@
     }
   },
   "review_evidence": {
+    "review_generation": "g03-20261006",
+    "receipt_ref": "refs/heads/evidence/baux-f4r-review-20261006-g03:.orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g03-20261006.json",
+    "result": "REVIEW=APPROVE",
+    "findings": []
+  },
+  "superseded_review_attempt": {
     "review_generation": "g02-20261006",
     "receipt_ref": "refs/heads/evidence/baux-f4r-review-20261006-g02:.orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g02-20261006.json",
     "result": "REVIEW=REQUEST_CHANGES",
-    "finding": "Reject NUL in generation before staging and add a regression test that confirms the destination remains absent."
+    "finding": "NUL generation names could be truncated by the Darwin C-string rename boundary; fixed in candidate 5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb."
   },
   "candidate_verification_evidence": {
     "verification_generation": "g02-20261006",
@@ -44,6 +50,11 @@
     "candidate_sha": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
     "candidate_tree": "aef58764852445614f49fbc033e948f4d881e158",
     "acceptance_disposition": "DIAGNOSTIC_ONLY_REPAIR_SUPERSEDES_CANDIDATE"
+  },
+  "current_candidate_verification": {
+    "verification_generation": "g03-20261006",
+    "receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g03-20261006.json",
+    "result": "PENDING"
   },
   "repair_task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-MANIFEST-V2-T4R-REPAIR-20261006-g01.json",
   "repair_disposition": {
