@@ -52,7 +52,13 @@
     "FileVault is off on root and Data volumes; no offline-disk protection claim is made. The approved T1 threat boundary trusts the kernel, launchd, and authorized administrator and excludes root/hostile-admin resistance.",
     "Except for launchctl, OS-provided utilities did not expose an independently established version string in this observation; installed local manual files are path-, timestamp-, and SHA-256-bound in exact-host.json."
   ],
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": {
+    "status": "PUSHED",
+    "remote": "origin",
+    "branch": "codex/h3-b05-host-staging-s0-20261005",
+    "initial_receipt_commit": "688515c5dd4ab8212d6703e0be923db853505a95",
+    "non_force": true
+  },
   "NEXT_ACTION": "S1 only after ACCOUNT_PROVISIONER_SELECTION_GATE is satisfied and separately authorized; S0_GO alone authorizes no S1 mutation.",
   "observed_at_local": "2026-10-05T03:05:22+0300",
   "PRE_PUSH_VERIFICATION": {
