@@ -2,7 +2,7 @@
   "schema_version": "b-aux-task-packet-v1",
   "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
   "area": "B-AUX",
-  "status": "PEER_REPAIR3_ACTIVE",
+  "status": "FINAL_REPAIR_CANDIDATE_GATING",
   "authorization_basis": {
     "user_goal": "Advance B-AUX to the maximum currently authorized verified state; generate bounded task packets and use Luna Medium workers.",
     "area_goal_ref": "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
@@ -103,8 +103,8 @@
     "candidate_tree": "b4e02288758dff0305d5408a2027b588d03d29f4",
     "exact_candidate_verification": "NEEDS_WORK; focused 36 tests, compileall, diff check, and changed-path secret scan pass; deterministic destination-root symlink race reproduced; portability problem remains open.",
     "independent_review": "NEEDS_WORK; destination-root race, post-publish visible-on-failure, and missing planned coverage.",
-    "current_candidate_sha": "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
-    "current_candidate_tree": "9d469b768db0ee533c358cc559e3d73563f211ab"
+    "current_candidate_sha": "c3c35bdf197524032963f12d18f13e58b5b92173",
+    "current_candidate_tree": "25095db41c454a917769ee27c88d6b0be6a76bce"
   },
   "required_behavior": [
     "Execute only Manifest-v2 Task 4 per the approved plan and exact T4 preflight; preserve all T3 authority/refusal behavior.",
@@ -129,25 +129,21 @@
   "gating_tasks": {
     "exact_verification": {
       "worker_mode": "PEER_THREAD",
-      "thread_id": "01a10dd8-18ae-7522-bdc1-0373e4ba0277",
+      "thread_id": "01a10de9-42c1-7913-93b5-341619e4ff38",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "COMPLETE_NEEDS_WORK",
-      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-repair-exact-verification-20261005.md",
-      "disposition": "NEEDS_WORK"
+      "status": "DISPATCHED"
     },
     "independent_review": {
       "worker_mode": "PEER_THREAD",
-      "thread_id": "01a10dd8-1c98-7891-8a27-0f4589a0bd81",
+      "thread_id": "01a10de9-3d90-7070-b09c-21e55f17e9f9",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "COMPLETE_NEEDS_WORK",
-      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-repair-independent-review-20261005.json",
-      "disposition": "NEEDS_WORK"
+      "status": "DISPATCHED"
     }
   },
   "repair_gate": {
@@ -241,13 +237,20 @@
     "requested_reasoning": "medium",
     "effective_model": "NOT_OBSERVED",
     "effective_reasoning": "NOT_OBSERVED",
-    "status": "DISPATCHED_THIRD_BOUNDED_GENERATION",
+    "status": "COMPLETE_BLOCKER_REMAINS",
     "write_domain": [
       "experiments/persistent_local_index/protected_model_release.py",
       "scripts/verify-protected-model-release.py",
       "experiments/persistent_local_index/tests/test_protected_model_release.py",
       "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
     ],
-    "generation_limit": "No fourth repair generation for the same load-bearing issue family; unresolved architecture problem triggers bounded exhaustion disposition."
+    "generation_limit": "No fourth repair generation for the same load-bearing issue family; unresolved architecture problem triggers bounded exhaustion disposition.",
+    "candidate_sha": "c3c35bdf197524032963f12d18f13e58b5b92173",
+    "candidate_tree": "25095db41c454a917769ee27c88d6b0be6a76bce",
+    "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-peer-repair3-20261006.json",
+    "unresolved_problem": {
+      "id": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY",
+      "description": "No inode-conditional withdrawal primitive established; on post-publish verification failure, preserve occupant, report failure, generation can remain visible. Third repair generation exhausted; no fourth."
+    }
   }
 }

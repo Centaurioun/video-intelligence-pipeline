@@ -1,0 +1,45 @@
+{
+  "schema_version": "area-receipt-v1",
+  "area": "B-AUX",
+  "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
+  "worker_mode": "PEER_THREAD",
+  "thread_id": "01a10de0-d8dd-7851-b959-3f8866fcf1c6",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "base_sha": "11d392b7e152c792670abf1fcac4d0258bf70108",
+  "base_tree": "0e2c6458a63ab75e0bfbdc8bdcd1891c5714650c",
+  "candidate_sha": "c3c35bdf197524032963f12d18f13e58b5b92173",
+  "candidate_tree": "25095db41c454a917769ee27c88d6b0be6a76bce",
+  "task_base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+  "changed_paths": [
+    "experiments/persistent_local_index/protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+  ],
+  "completed_safe_scope": [
+    "Stage writes and staged/published verification anchored to pinned directory descriptors.",
+    "Tests for destination symlink swaps during writes and before re-verification.",
+    "CLI successful no-write --verify-only and explicit synthetic publication.",
+    "Published-byte mutation detection.",
+    "Atomic no-replace race on macOS/APFS; exactly one winner."
+  ],
+  "verification": {
+    "focused_tests": "46 passed across release and CLI suites",
+    "compileall": "PASS",
+    "diff_check": "PASS",
+    "secret_scan": "No matches across changed product/test paths",
+    "environment": "macOS 26.6.2 arm64; pytest 9.1.1, NumPy 2.5.3 from reused local venv; jsonschema 4.26.0 temporary local dependency target removed after run",
+    "red_green": "Behavioral RED for positive CLI fixtures NOT_OBSERVED; first attempts failed due missing/invalid schema fixture prerequisites and were not counted as RED."
+  },
+  "unresolved_problem": {
+    "id": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY",
+    "summary": "No confirmed atomic primitive conditionally withdraws only the expected published inode. Darwin RENAME_SWAP is unconditional; check/swap/restore can race. Implementation refuses with POST_PUBLISH_WITHDRAWAL_FAILED and leaves the generation visible when post-publish verification fails.",
+    "repair_generations_exhausted": 3
+  },
+  "candidate_pushed": false,
+  "verification_disposition": "PENDING_FRESH_PEER_GATE",
+  "review_disposition": "PENDING_FRESH_PEER_GATE",
+  "created_at": "2026-10-06T00:12:38+03:00"
+}
