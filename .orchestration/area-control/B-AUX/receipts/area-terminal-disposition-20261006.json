@@ -1,0 +1,59 @@
+{
+  "schema_version": "b-aux-area-terminal-receipt-v1",
+  "area": "B-AUX",
+  "goal_id": "01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "terminal_state": "AREA_BLOCKED_INTERNAL",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+  "coordination_ref": "refs/heads/controller/area/B-AUX",
+  "goal_scope_changed": false,
+  "project_authority_changed": false,
+  "dependency_graph_changed": false,
+  "verified_candidate": null,
+  "unaccepted_candidate": {
+    "sha": "c3c35bdf197524032963f12d18f13e58b5b92173",
+    "tree": "25095db41c454a917769ee27c88d6b0be6a76bce",
+    "pushed": false
+  },
+  "blocking_problem": {
+    "id": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY",
+    "confirmed_failed_repair_generations": 3,
+    "summary": "Approved T4 plan/test matrix requires reverify after publish and failure leaves destination unpublished. No confirmed safe exact-inode conditional withdrawal primitive exists; after a post-publication verification failure the implementation reports POST_PUBLISH_WITHDRAWAL_FAILED but the generation can remain visible. Independent peer review also identified missing CLI digest outputs."
+  },
+  "gating_receipts": [
+    {
+      "mode": "PEER_THREAD",
+      "thread_id": "01a10de9-42c1-7913-93b5-341619e4ff38",
+      "disposition": "NEEDS_WORK",
+      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-final-exact-verification-20261006.json"
+    },
+    {
+      "mode": "PEER_THREAD",
+      "thread_id": "01a10de9-3d90-7070-b09c-21e55f17e9f9",
+      "disposition": "NEEDS_WORK",
+      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-final-peer-review-20261006.json"
+    }
+  ],
+  "independent_remaining_frontier": {
+    "candidate_identity_processor_binding": "WAIT_OWNER_AUTHORITY",
+    "trust_license_t4": "BLOCKED_ON_IDENTITY_AUTHORITY_AND_PLAN_RECONCILIATION",
+    "b_minimal_plus_e02_vnext": "DEFERRED_SHARED_SEAM",
+    "ready_independent_work_remaining": false
+  },
+  "startup_review": {
+    "worker_mode": "SUBAGENT",
+    "annotation": "GRANDFATHERED_PRE_AMENDMENT_STARTUP_REVIEW",
+    "rerun": false
+  },
+  "created_at": "2026-10-06T00:12:38+03:00",
+  "coordination_pre_push_checks": {
+    "current_runtime_area_state_schema": "PASS against implementation/area-controller-v1-rollout-20261005@7ccc298f9750df835f98e5bb5347343ccbb34dc8 schema; stale c770 schema in coordination base rejected newer runtime fields and was not used for final validation",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL with 2 checks: local branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE. Expected/independent of B-AUX control-ref work; no other failures reported."
+    },
+    "tracked_secret_scan": "PASS; high-confidence tracked-file scan had no matches",
+    "product_candidate_push": "NOT_ATTEMPTED; final T4 candidate not accepted"
+  }
+}

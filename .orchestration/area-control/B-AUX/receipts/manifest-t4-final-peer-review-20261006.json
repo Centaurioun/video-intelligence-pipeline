@@ -1,0 +1,46 @@
+{
+  "receipt_schema": "baux-t4-independent-peer-review-v1",
+  "review_mode": "PEER_THREAD",
+  "model": {
+    "requested": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "commit": "c3c35bdf197524032963f12d18f13e58b5b92173",
+    "tree": "25095db41c454a917769ee27c88d6b0be6a76bce",
+    "base": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "changed_paths": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "scripts/verify-protected-model-release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+    ]
+  },
+  "disposition": "NEEDS_WORK",
+  "findings": [
+    {
+      "severity": "P1",
+      "location": "experiments/persistent_local_index/protected_model_release.py:155-163,261-278",
+      "finding": "After atomic publication, any failure during published-output verification enters the exception path. _withdraw_published_directory always returns False because no exact-inode conditional namespace primitive is available; the caller then raises POST_PUBLISH_WITHDRAWAL_FAILED while leaving the generation visible under its final name. The generation may be corrupt or unverified, so a downstream reader that treats that name as published can observe it despite the failed operation.",
+      "contract_basis": "Approved plan step 4 requires re-open/reverify and atomic publication only after exact verification; test matrix PUBLICATION_RACE_OR_PARTIAL_COMMIT requires failure to leave destination unpublished. The code reports failure but does not satisfy the publication invariant.",
+      "blocking": true
+    },
+    {
+      "severity": "P2",
+      "location": "scripts/verify-protected-model-release.py:34-49",
+      "finding": "The CLI's output omits the plan-required manifest/source/release digests. Successful synthetic publication emits only status and published_path; verify-only emits only status.",
+      "contract_basis": "Approved plan step 5 requires deterministic machine-readable verification status plus manifest/source/release digests and refusal stage/reason.",
+      "blocking": false
+    }
+  ],
+  "verified_scope_notes": [
+    "Changed-path set matches the exact four-path T4 write domain.",
+    "Staging directory creation and file writes use pinned directory descriptors; publication uses Darwin renameatx_np with no-replace and fails closed when unavailable.",
+    "Tests include successful verify-only no-write and explicit synthetic-publication opt-in cases, source-preservation assertions, post-publication mutation detection, and no-replace race coverage.",
+    "The withdrawal implementation deliberately does not mutate the namespace, which preserves a replacement occupant but cannot satisfy the plan's no-visible-failed-generation invariant.",
+    "No tests were run during this read-only review."
+  ],
+  "assessment": "The inability to withdraw an exact published inode is a blocking plan/contract defect for this candidate, not a minor implementation gap: a failed verifier can leave an unverified generation visible at the success namespace. Do not adopt this candidate as a completed T4 implementation. Reconcile the design before further repair: either choose a publication protocol where unverified generations are never visible in the final namespace (for example, fully verify under a private name and make the atomic no-replace rename the final operation), or obtain an explicitly approved contract change defining visibility and recovery semantics. The current post-publication verification step and required rollback guarantee cannot both be met with the presently confirmed primitive."
+}

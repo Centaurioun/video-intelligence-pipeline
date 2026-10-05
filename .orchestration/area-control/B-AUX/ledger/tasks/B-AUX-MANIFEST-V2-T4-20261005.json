@@ -2,7 +2,7 @@
   "schema_version": "b-aux-task-packet-v1",
   "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
   "area": "B-AUX",
-  "status": "FINAL_REPAIR_CANDIDATE_GATING",
+  "status": "BLOCKED_AFTER_THREE_REPAIR_GENERATIONS",
   "authorization_basis": {
     "user_goal": "Advance B-AUX to the maximum currently authorized verified state; generate bounded task packets and use Luna Medium workers.",
     "area_goal_ref": "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
@@ -104,7 +104,9 @@
     "exact_candidate_verification": "NEEDS_WORK; focused 36 tests, compileall, diff check, and changed-path secret scan pass; deterministic destination-root symlink race reproduced; portability problem remains open.",
     "independent_review": "NEEDS_WORK; destination-root race, post-publish visible-on-failure, and missing planned coverage.",
     "current_candidate_sha": "c3c35bdf197524032963f12d18f13e58b5b92173",
-    "current_candidate_tree": "25095db41c454a917769ee27c88d6b0be6a76bce"
+    "current_candidate_tree": "25095db41c454a917769ee27c88d6b0be6a76bce",
+    "candidate_adoption": "NOT_ADOPTED; no product branch push or integration",
+    "final_disposition": "AREA_BLOCKED_INTERNAL"
   },
   "required_behavior": [
     "Execute only Manifest-v2 Task 4 per the approved plan and exact T4 preflight; preserve all T3 authority/refusal behavior.",
@@ -134,7 +136,9 @@
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "DISPATCHED"
+      "status": "COMPLETE_NEEDS_WORK",
+      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-final-exact-verification-20261006.json",
+      "disposition": "NEEDS_WORK"
     },
     "independent_review": {
       "worker_mode": "PEER_THREAD",
@@ -143,7 +147,9 @@
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "DISPATCHED"
+      "status": "COMPLETE_NEEDS_WORK",
+      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-final-peer-review-20261006.json",
+      "disposition": "NEEDS_WORK"
     }
   },
   "repair_gate": {
@@ -237,7 +243,7 @@
     "requested_reasoning": "medium",
     "effective_model": "NOT_OBSERVED",
     "effective_reasoning": "NOT_OBSERVED",
-    "status": "COMPLETE_BLOCKER_REMAINS",
+    "status": "COMPLETE_FINAL_GENERATION_BLOCKED",
     "write_domain": [
       "experiments/persistent_local_index/protected_model_release.py",
       "scripts/verify-protected-model-release.py",
@@ -251,6 +257,12 @@
     "unresolved_problem": {
       "id": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY",
       "description": "No inode-conditional withdrawal primitive established; on post-publish verification failure, preserve occupant, report failure, generation can remain visible. Third repair generation exhausted; no fourth."
+    },
+    "problem_exhaustion": {
+      "problem_id": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY",
+      "confirmed_failed_repair_generations": 3,
+      "fourth_attempt": "PROHIBITED_BY_BOUNDED_REMEDIATION_POLICY",
+      "required_next_step": "Architecture/plan reconciliation of publish-after-verification vs published-output reverify and failure-leaves-unpublished invariant."
     }
   }
 }

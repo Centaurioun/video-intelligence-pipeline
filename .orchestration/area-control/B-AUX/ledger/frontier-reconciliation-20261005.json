@@ -2,19 +2,24 @@
   "schema_version": "b-aux-frontier-reconciliation-v1",
   "goal_id": "01a10db3-e4f4-7fd1-a643-be43e6744cc5",
   "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
-  "base_area_ref_head": "4b1509243c7dc34eb642ff80931c83a8fd09a0cb",
+  "base_area_ref_head": "b4f925e3c4f65044fa56843f34da479fc4e68d70",
   "project_authority": {
     "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
     "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a"
   },
   "substreams": {
     "manifest_v2_t4": {
-      "status": "ACTIVE",
+      "status": "BLOCKED_INTERNAL_AFTER_THREE_REPAIR_GENERATIONS",
       "candidate_base": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
       "exact_f3_verification_head": "a2830c0bf21207038c996b20cf314b21e1bdcf68",
       "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-MANIFEST-V2-T4-20261005.json",
       "implementation_branch": "implementation/h3-b05-manifest-v2-t4-staging-publish-20261005",
-      "limiting_problem": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY"
+      "limiting_problem": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY",
+      "final_candidate_sha": "c3c35bdf197524032963f12d18f13e58b5b92173",
+      "final_verification": "PEER_THREAD exact verification NEEDS_WORK; 46 focused tests and checks passed; post-publish failure can leave generation visible.",
+      "final_review": "PEER_THREAD independent review NEEDS_WORK; failed publication does not leave destination unpublished; CLI omits planned manifest/source/release digests.",
+      "repair_generations": 3,
+      "fourth_repair": "NOT_AUTHORIZED_BY_BOUNDED_FAILURE_POLICY"
     },
     "candidate_identity_processor_binding": {
       "status": "WAIT_OWNER_AUTHORITY",
@@ -48,5 +53,6 @@
     "reasoning": "medium",
     "effective_identity": "NOT_OBSERVED"
   },
-  "created_at": "2026-10-05T23:37:27+03:00"
+  "created_at": "2026-10-05T23:37:27+03:00",
+  "terminal_disposition": "AREA_BLOCKED_INTERNAL"
 }
