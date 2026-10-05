@@ -75,6 +75,8 @@ A newly bootstrapped area writes:
   "writer_ownership": "UNCLAIMED",
   "writer_claimed_at": null,
   "coordination_ref": "refs/heads/controller/area/<AREA>",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "runtime_package_sha": "<ROLLOUT_PACKAGE_SHA>",
   "area_status": "RUNNING",
   "goal_ref": ".orchestration/area-control/goals/<AREA>-GOAL.md",
   "last_reconciled_authority_refs": [],
@@ -95,7 +97,9 @@ The bootstrap state is not a writer claim. On startup, the real pinned Main Cont
 - set `writer_ownership` to `CLAIMED`;
 - set `writer_claimed_at` to the claim timestamp.
 
-The controller fills `last_reconciled_authority_refs` only after fresh-fetching current accepted refs.
+The runtime package fields identify orchestration policy only and MUST NOT appear in `last_reconciled_authority_refs`.
+
+The controller fills `last_reconciled_authority_refs` only after fresh-fetching current accepted project-authority refs.
 
 ## Reconciliation before work
 
