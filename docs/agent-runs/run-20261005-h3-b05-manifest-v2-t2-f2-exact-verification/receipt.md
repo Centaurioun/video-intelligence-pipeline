@@ -24,7 +24,7 @@
 - CODE_REVIEW: no Critical or Important finding for Task 2 scope; see `review.md`.
 - PROBLEMS: none affecting Task 2 candidate acceptance. Workspace-verifier baseline findings are recorded above.
 - DURABLE_HANDOFF: this receipt plus identity, independent calculations, transcripts, workspace verifier output, and review memo are committed in this evidence directory.
-- PUSH_STATUS: pending end-of-task non-force push and post-push fetch verification.
+- PUSH_STATUS: non-force push succeeded; final receipt checkpoint will be pushed after this update and verified by post-push fetch/HEAD equality.
 - UNLOCKS: `H3-B05-MANIFEST-V2-T3-EXACT-SOURCE-RELEASE-TREE-VERIFIER` after successful evidence push. T3 is not started here.
 - NEXT_ACTION: downstream owner may start T3 only as a new separately authorized task.
 
