@@ -45,7 +45,9 @@ Supports:
 - default SigLIP2 text preprocessing includes lowercasing;
 - fixed padding/truncation uses `padding="max_length"`, `max_length=64`, `truncation=True`;
 - AutoProcessor handles the model's trained text preprocessing;
-- FixRes and NaFlex are distinct variants.
+- FixRes and NaFlex are distinct variants;
+- FixRes is documented as fixed-resolution and backwards compatible with SigLIP;
+- current `Siglip2Config` documentation gives Base hidden-size default 768.
 
 Migration implication:
 
@@ -85,6 +87,32 @@ Supports:
 Interpretation:
 
 The compact config inherits Base defaults. The future project must inspect the exact frozen checkpoint/config rather than turn omitted default fields into unverified hard-coded assumptions.
+
+## Source E09 — SigLIP2 Base Preprocessor Config
+
+**URL:** `https://huggingface.co/google/siglip2-base-patch16-224/blob/main/preprocessor_config.json`
+
+Supports:
+
+- fixed image preprocessing size 224 × 224;
+- normalization and rescaling are enabled;
+- image mean/std are each `[0.5, 0.5, 0.5]`;
+- the current public processor asset identifies `SiglipImageProcessor` / `SiglipProcessor`.
+
+The upstream `main` file is mutable and must be re-fetched/frozen at migration activation.
+
+## Source E10 — SigLIP2 Base Expanded Official Export Config
+
+**URL:** `https://huggingface.co/google/siglip2-base-patch16-224/blob/5ffaac51d5e2f3367f7dab0cad4be4cb07c0caa2/onnx/config.json`
+
+Supports an official Hugging Face export-side cross-check of Base geometry:
+
+- hidden/projection width 768;
+- image size 224;
+- patch size 16;
+- 12 layers / 12 attention heads.
+
+This is **auxiliary external evidence**, not the future VIP runtime checkpoint identity. The actual frozen model bundle/runtime remains authoritative at acquisition time.
 
 ## Source E05 — SigLIP2 So400m Official Model Repository
 
@@ -138,7 +166,7 @@ Supports:
 
 Migration implication:
 
-A benchmark runtime receipt should record relevant MPS environment settings. The VIP no-silent-fallback policy should not rely only on code if the process environment can alter fallback behavior.
+A benchmark runtime receipt should record relevant MPS environment settings. In particular, `PYTORCH_ENABLE_MPS_FALLBACK=1` would permit CPU fallback for unsupported operations; the VIP no-silent-fallback policy therefore must verify process environment as well as code.
 
 ## Evidence Hierarchy for Migration
 
