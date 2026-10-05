@@ -246,6 +246,9 @@ def test_transient_nested_directory_swap_during_leaf_open_is_detected(tmp_path, 
 def verified_set(tmp_path, records, name):
     root = tmp_path / name
     root.mkdir()
+    processor_paths = ("config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model")
+    if not any(rec.relative_path in processor_paths for rec in records):
+        records = list(records) + [record(path, ("synthetic-" + path).encode(), "runtime_processor_tokenizer_asset") for path in processor_paths]
     for rec in records:
         p = root / rec.relative_path
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -260,13 +263,21 @@ def transform_bytes(src, dst, dispositions, *, semantic_identity_preserved=True)
     dst_records = [(f.path, f.role, f.byte_size, f.sha256) for f in dst.files]
     src_objects, dst_objects = _record_objects(src_records), _record_objects(dst_records)
     weight_records = [x for x in src_objects if x["role"] == "runtime_weight"]
+    processor_paths = ("config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model")
+    processor_by_path = {x["relative_path"]: x for x in src_objects if x["role"] == "runtime_processor_tokenizer_asset"}
+    processor_hash = hashlib.sha256()
+    for path in sorted(processor_paths):
+        processor_hash.update(path.encode("utf-8") + b"\0" + processor_by_path[path]["sha256"].encode("ascii") + b"\n")
+    dispositions = dict(dispositions)
+    for path in processor_paths:
+        dispositions.setdefault(path, f"copy:{path}")
     identity = {
         "model_identity": "synthetic-model",
         "frozen_revision": "a" * 40,
         "raw_weights_content_sha256": weight_records[0]["sha256"] if len(weight_records) == 1 else None,
         "weight_set_manifest_digest": compute_weight_set_manifest_digest(weight_records),
-        "processor_digest": "b" * 64,
-        "image_preprocessing_digest": "c" * 64,
+        "processor_digest": processor_hash.hexdigest(),
+        "image_preprocessing_digest": processor_by_path["preprocessor_config.json"]["sha256"],
         "space_id": "d" * 64,
         "role_assignment_digest": compute_role_assignment_digest(dst_objects),
     }
@@ -290,6 +301,10 @@ def authority_for(payload, src, dst, *, ref="owner://approved/transform-1"):
     src_objects = _record_objects([(f.path, f.role, f.byte_size, f.sha256) for f in src.files])
     dst_objects = _record_objects([(f.path, f.role, f.byte_size, f.sha256) for f in dst.files])
     weight_records = [x for x in src_objects if x["role"] == "runtime_weight"]
+    processor_by_path = {x["relative_path"]: x for x in src_objects if x["role"] == "runtime_processor_tokenizer_asset"}
+    processor_hash = hashlib.sha256()
+    for path in sorted(("config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model")):
+        processor_hash.update(path.encode("utf-8") + b"\0" + processor_by_path[path]["sha256"].encode("ascii") + b"\n")
     value = {
         "schema_version": "protected-model-release-transformation-authority.v1",
         "authority_source_ref": ref,
@@ -302,8 +317,8 @@ def authority_for(payload, src, dst, *, ref="owner://approved/transform-1"):
         "expected_frozen_revision": "a" * 40,
         "expected_raw_weights_content_sha256": weight_records[0]["sha256"] if len(weight_records) == 1 else None,
         "expected_weight_set_manifest_digest": compute_weight_set_manifest_digest(weight_records),
-        "expected_processor_digest": "b" * 64,
-        "expected_image_preprocessing_digest": "c" * 64,
+        "expected_processor_digest": processor_hash.hexdigest(),
+        "expected_image_preprocessing_digest": processor_by_path["preprocessor_config.json"]["sha256"],
         "expected_space_id": "d" * 64,
         "expected_role_assignment_digest": compute_role_assignment_digest(dst_objects),
     }
@@ -324,7 +339,7 @@ def test_transform_requires_independent_digest_authority_and_complete_accounting
     good = transform_bytes(src_set, dst_set, {"a": "copy:b"})
     auth = authority_for(good, src_set, dst_set)
     verified = verify_transformation_manifest(src_set, dst_set, good, hashlib.sha256(good).hexdigest(), auth)
-    assert verified.dispositions == {"a": "copy:b"}
+    assert verified.dispositions["a"] == "copy:b"
     with pytest.raises(ReleaseVerificationError, match="AUTHORITY_TRANSFORMATION_MISMATCH"):
         swapped = good + b" "
         verify_transformation_manifest(src_set, dst_set, swapped, hashlib.sha256(swapped).hexdigest(), auth)
@@ -396,4 +411,21 @@ def test_transformation_cannot_omit_weight_or_processor_identity(tmp_path):
     dst = verified_set(tmp_path, [record("processor.bin", role="auxiliary_evidence")], "identity-dst")
     payload = transform_bytes(src, dst, {"a": "omit:owner_authorized_auxiliary_exclusion", "processor.bin": "copy:processor.bin"})
     with pytest.raises(ReleaseVerificationError, match="SEMANTIC_IDENTITY_LAUNDERING"):
+        verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), authority_for(payload, src, dst))
+
+
+def test_processor_preprocessor_swap_is_refused(tmp_path):
+    paths = ("config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model")
+    source_records = [record("weight.bin", b"weight")]
+    release_records = [record("release-weight.bin", b"weight")]
+    for path in paths:
+        data = b"source-" + path.encode()
+        swapped_data = b"release-preprocessor" if path == "preprocessor_config.json" else data
+        source_records.append(record(path, data, "runtime_processor_tokenizer_asset"))
+        release_records.append(record(path, swapped_data, "runtime_processor_tokenizer_asset"))
+    src = verified_set(tmp_path, source_records, "processor-source")
+    dst = verified_set(tmp_path, release_records, "processor-release")
+    dispositions = {"weight.bin": "copy:release-weight.bin", **{path: f"copy:{path}" for path in paths}}
+    payload = transform_bytes(src, dst, dispositions)
+    with pytest.raises(ReleaseVerificationError, match="TRANSFORMATION_COPIED_BYTES_MISMATCH"):
         verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), authority_for(payload, src, dst))

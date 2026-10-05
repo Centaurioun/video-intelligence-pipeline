@@ -483,16 +483,17 @@ def verify_transformation_manifest(source, release, transform_bytes, expected_tr
     if len(weight_records) != 1 and expected_authority.get("expected_raw_weights_content_sha256") is not None:
         _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
     prep = next((item for item in source_objects if item["relative_path"] == "preprocessor_config.json"), None)
-    if prep is not None and expected_authority.get("expected_image_preprocessing_digest") != prep["sha256"]:
-        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
     processor_paths = ("config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model")
-    processor_by_path = {item["relative_path"]: item for item in source_objects}
-    if all(path in processor_by_path for path in processor_paths):
-        processor_hash = hashlib.sha256()
-        for path in sorted(processor_paths):
-            processor_hash.update(path.encode("utf-8") + b"\0" + processor_by_path[path]["sha256"].encode("ascii") + b"\n")
-        if expected_authority.get("expected_processor_digest") != processor_hash.hexdigest():
-            _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    processor_by_path = {item["relative_path"]: item for item in source_objects if item["role"] == "runtime_processor_tokenizer_asset"}
+    if set(processor_by_path) != set(processor_paths) or prep is None:
+        _refuse("AUTHORITY", "INCOMPLETE_PROCESSOR_SET")
+    if expected_authority.get("expected_image_preprocessing_digest") != prep["sha256"]:
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    processor_hash = hashlib.sha256()
+    for path in sorted(processor_paths):
+        processor_hash.update(path.encode("utf-8") + b"\0" + processor_by_path[path]["sha256"].encode("ascii") + b"\n")
+    if expected_authority.get("expected_processor_digest") != processor_hash.hexdigest():
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
     dispositions = manifest.get("dispositions")
     if not isinstance(dispositions, dict) or set(dispositions) != {x[0] for x in src}:
         _refuse("TRANSFORM", "INCOMPLETE_TRANSFORMATION_DISPOSITION")
