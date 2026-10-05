@@ -63,7 +63,8 @@ sources:
     inclusion_rationale: "<WHY_THIS_SOURCE_ADDS_COVERAGE>"
     duplicate_group: "<NONE_OR_PSEUDONYMOUS_GROUP_ID>"
     frozen_sample_count: "<INTEGER>"
-    sample_plan_reference: "<PRIVATE_OR_COMMITTABLE_REFERENCE>"
+    sample_plan_reference: "<B17_COMPATIBLE_SAMPLE_PLAN_REFERENCE>"
+    sample_plan_schema: "docs/benchmarks/siglip-three-way/B17_sample-plan-template.csv"
     notes: "<OPTIONAL_NON_SENSITIVE_NOTES>"
 
 validation:
