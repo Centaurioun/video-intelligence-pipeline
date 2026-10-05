@@ -1,0 +1,79 @@
+{
+  "schema": "h3-b05-protected-model-release-manifest-v2-digest-model.v1",
+  "task": "H3-B05-PROTECTED-MODEL-RELEASE-MANIFEST-V2-DESIGN",
+  "lane": "B-digest-identity-model",
+  "base_sha": "5da7bf0da2f456b5a42b36339cccb1b47db63f71",
+  "status": "DESIGN_PROPOSAL",
+  "scope": "Digest and identity distinctions for a future v2 release manifest; no v1 mutation, artifact execution, model load, or release operation.",
+  "canonical_encoding": {
+    "json": "UTF-8 encoding of JSON with recursively sorted object keys, separators ':' and ',' without insignificant whitespace, ensure_ascii=false; reject non-finite numbers; arrays retain schema-defined order.",
+    "paths": "Normalized POSIX relative paths, compared and serialized as UTF-8 strings; arrays requiring ordering use ascending raw UTF-8 byte order. Reject duplicates, aliases, and invalid paths per v1 path rules.",
+    "hex": "Lowercase ASCII hexadecimal SHA-256 strings only.",
+    "digest_primitive": "SHA-256 over the exact byte sequence specified for each digest below."
+  },
+  "digest_roles": {
+    "raw_weights_content_sha256": {
+      "meaning": "SHA-256 of exact bytes of one weight file, with no filename, size, manifest, or metadata included.",
+      "known_historical_value": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+      "known_file": "model.safetensors",
+      "rule": "Preserve this recorded value as the raw content digest for the one model.safetensors. It is historical evidence, not a current rehash or B05 authorization. If exact bytes are later independently verified, raw_weights_content_sha256 remains the SHA-256 of those bytes."
+    },
+    "weight_set_manifest_digest": {
+      "meaning": "Binds the explicit ordered set of weight file paths, byte sizes, and per-file content digests. It is a manifest-of-weights digest, not a raw file digest.",
+      "input_projection": "Array of weight_shards records, each exactly {relative_path, byte_size, sha256}; records sorted by UTF-8 bytewise relative_path. No unrelated manifest fields.",
+      "algorithm": "SHA-256(UTF-8(canonical_json(input_projection))).",
+      "single_file_rule": "For the one model.safetensors case, preserve weights_sha256/semantic-space weights_sha256 as the recorded raw_weights_content_sha256 value above for historical space_id compatibility; record weight_set_manifest_digest separately. Do not substitute the set digest into SemanticSpace.weights_sha256. For any future multi-shard identity semantics that require set digest in SemanticSpace, that is a separately versioned identity change and cannot be silently introduced by manifest v2."
+    },
+    "processor_digest": {
+      "meaning": "Existing semantic processor asset identity; preserve its established algorithm.",
+      "input_projection": "Exactly the six v1 required processor/tokenizer asset records: config.json, preprocessor_config.json, tokenizer.json, tokenizer_config.json, special_tokens_map.json, spiece.model, in lexical path order.",
+      "algorithm": "For each record in order, update SHA-256 with UTF-8 relative_path bytes, NUL byte, lowercase per-file SHA-256 ASCII bytes, then LF byte.",
+      "boundary": "Does not include weights, provenance, source path, protection path, or other release metadata."
+    },
+    "image_preprocessing_digest": {
+      "meaning": "Existing digest of image preprocessing configuration bytes.",
+      "input": "Exact bytes of preprocessor_config.json.",
+      "algorithm": "SHA-256(raw file bytes); no path, length prefix, JSON parsing, normalization, or reserialization."
+    },
+    "space_id": {
+      "meaning": "Existing semantic compatibility identity, exactly as defined by SemanticSpace and semantic_space_id; not a release identity.",
+      "input_projection": "Exactly {model_identity, frozen_revision, weights_sha256, processor_digest, image_preprocessing_digest, text_preprocessing_contract, embedding_dim, dtype, normalization} with the existing field names and values.",
+      "algorithm": "SHA-256(UTF-8(canonical_json(SemanticSpace mapping))) using experiments/persistent_local_index/model_space.py canonical_json and semantic_space_id behavior.",
+      "prohibition": "Do not add v2 fields to SemanticSpace input, rename fields, change canonicalization, replace weights_sha256 with weight_set_manifest_digest, or reinterpret historical space_id."
+    },
+    "full_release_manifest_digest": {
+      "meaning": "Integrity identity of the complete v2 release manifest content, excluding only the digest value field itself to avoid recursion.",
+      "input_projection": "The complete validated manifest object with top-level full_release_manifest_digest property omitted. All other top-level and nested fields are included, including schema_version, all file records, component digests, space_id, authority/provenance, and release identity fields.",
+      "algorithm": "SHA-256(UTF-8(canonical_json(input_projection))).",
+      "self_inclusion": "The digest field is omitted, not set to null, empty string, placeholder, or an all-zero value. Verifier rejects a missing digest in a published instance and recomputes over the omission projection."
+    },
+    "space_id_release_separation": "space_id may remain equal for releases whose non-semantic release metadata differs; full_release_manifest_digest changes when any included release-manifest content changes."
+  },
+  "release_identity": {
+    "space_id": "Copied from recomputed existing SemanticSpace identity; identifies query/index encoding compatibility.",
+    "full_release_manifest_digest": "Recomputed from the full v2 manifest omission projection; identifies exact manifest content.",
+    "publication_generation": "Monotonic release publication counter scoped by protected_release_path; not a digest and not a replacement for either identity.",
+    "protected_release_path": "Release location; not hashed into SemanticSpace. It is included in full_release_manifest_digest if present in the manifest."
+  },
+  "verification_order": [
+    "Validate the closed v2 manifest structure and independent authority binding before reading model bytes.",
+    "Verify exact source identity and closed relative file set; independently hash every file's exact bytes.",
+    "Recompute raw per-file hashes, weight_set_manifest_digest, processor_digest, and image_preprocessing_digest from verified exact bytes.",
+    "Construct the unchanged SemanticSpace fields, recompute space_id with the existing implementation, and compare to independently approved expected identity.",
+    "Construct the complete manifest without full_release_manifest_digest, canonicalize it using the stated encoding, compute the digest, and then populate that field.",
+    "After protected copy/publication, reverify exact file bytes and recompute all component digests, space_id, and full_release_manifest_digest."
+  ],
+  "known_evidence_and_limits": {
+    "historical_model_identity": "google/siglip-base-patch16-224",
+    "historical_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "historical_raw_weight_digest": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+    "historical_space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+    "qualification": "These historical values do not select or authorize the artifact, do not establish present local bytes, and do not complete a protected release manifest."
+  },
+  "assumptions_and_open_issues": [
+    "The v2 schema owner will retain v1's closed-path and six-processor-asset requirements unless separately changed by explicit authority.",
+    "The historical weights_sha256 value is treated as raw single-file content identity in the one-file case to avoid changing existing SemanticSpace/space_id. A future multi-shard semantic weights field needs an explicit compatibility decision and likely schema/identity versioning.",
+    "The full manifest digest projection assumes its property is named full_release_manifest_digest and only that property is omitted. The final schema must enforce this exact rule and disallow alternate digest aliases.",
+    "This design does not establish signatures, publisher authentication, selection authority, license disposition, or current artifact availability."
+  ]
+}
