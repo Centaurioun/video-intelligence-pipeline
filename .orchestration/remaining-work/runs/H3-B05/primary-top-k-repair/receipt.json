@@ -1,0 +1,37 @@
+{
+  "task": "H3-B05-PRIMARY-TOP-K-AUTHORIZATION-REPAIR",
+  "status": "REPAIR_BUILD_GREEN",
+  "problem_id": "H3-B05-PRIMARY-001",
+  "base_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "base_tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd",
+  "red": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py::test_query_authorization_is_exact_scoped_and_source_path_free",
+    "result": "FAILED as expected: valid top_k=3 record_digest was accepted with CLI top_k=10"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py",
+    "result": "27 passed"
+  },
+  "compileall": "PASS",
+  "git_diff_check": "PASS",
+  "secret_scan": "PASS; no high-confidence credential-pattern matches in changed product/test files",
+  "authorization_behavior": "top_k is required to be an integer greater than zero in the digest-bound record and must exactly equal args.top_k; validation occurs before _real_runtime",
+  "contract_deltas": [],
+  "problems": [
+    "H3-B05-PRIMARY-001: repaired; exact verification remains unlocked by this candidate"
+  ],
+  "real_model_or_media_used": false,
+  "controller_updated": false,
+  "C05_started": false,
+  "feature_review": "PASS; no Critical or Important findings",
+  "workspace_verifier": {
+    "result": "FAIL with 4 known pre-existing/worktree conditions; high-confidence tracked secret scan PASS",
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed on the historical product base",
+      "prototype .env.local is absent or not ignored",
+      "historical src/vip_fvs/semantic_index.py is outside current source-auth allowlist"
+    ],
+    "patch_relation": "none of the failures is in the changed paths"
+  }
+}

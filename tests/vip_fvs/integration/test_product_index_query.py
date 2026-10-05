@@ -239,6 +239,7 @@ def test_query_authorization_is_exact_scoped_and_source_path_free(tmp_path: Path
         "model_identity": "model-v1",
         "model_revision": "r1",
         "weights_sha256": "a" * 64,
+        "top_k": 3,
         "query_digest": query_digest,
         "semantic_space_id": "b" * 64,
         "index_digest": index_digest,
@@ -255,12 +256,98 @@ def test_query_authorization_is_exact_scoped_and_source_path_free(tmp_path: Path
         pilot_authorization=str(authorization_path), query=query,
         index_root=str(index_root), model_root=str(model_root),
         model_identity="model-v1", model_revision="r1", weights_sha256="a" * 64,
+        top_k=3,
     )
 
     authorization = cli._load_query_authorization(args)
-
     assert authorization["authorization_id"] == "auth-query-1"
+    assert authorization["query_digest"] == query_digest
     assert "source_path" not in authorization
+
+    args.top_k = 10
+    with pytest.raises(ValueError, match="QUERY_AUTHORIZATION_TOP_K_MISMATCH"):
+        cli._load_query_authorization(args)
+
+
+@pytest.mark.parametrize("authorized_top_k", [None, 0, -1, "3", True])
+def test_query_authorization_rejects_malformed_top_k(
+    tmp_path: Path, authorized_top_k: object,
+) -> None:
+    record = _query_authorization_record(tmp_path, top_k=authorized_top_k)
+    authorization_path = tmp_path / "query-authorization.json"
+    authorization_path.write_text(json.dumps(record), encoding="utf-8")
+    args = _query_authorization_args(tmp_path, authorization_path, top_k=3)
+    with pytest.raises(ValueError, match="QUERY_AUTHORIZATION_TOP_K_INVALID"):
+        cli._load_query_authorization(args)
+
+
+@pytest.mark.parametrize("requested_top_k", [2, 10])
+def test_query_authorization_requires_exact_top_k(
+    tmp_path: Path, requested_top_k: int,
+) -> None:
+    record = _query_authorization_record(tmp_path, top_k=3)
+    authorization_path = tmp_path / "query-authorization.json"
+    authorization_path.write_text(json.dumps(record), encoding="utf-8")
+    args = _query_authorization_args(tmp_path, authorization_path, top_k=requested_top_k)
+    with pytest.raises(ValueError, match="QUERY_AUTHORIZATION_TOP_K_MISMATCH"):
+        cli._load_query_authorization(args)
+
+
+def test_query_authorization_record_digest_mismatch_still_fails(tmp_path: Path) -> None:
+    record = _query_authorization_record(tmp_path, top_k=3)
+    record["record_digest"] = "0" * 64
+    authorization_path = tmp_path / "query-authorization.json"
+    authorization_path.write_text(json.dumps(record), encoding="utf-8")
+    args = _query_authorization_args(tmp_path, authorization_path, top_k=3)
+    with pytest.raises(ValueError, match="QUERY_AUTHORIZATION_RECORD_DIGEST_MISMATCH"):
+        cli._load_query_authorization(args)
+
+
+def test_top_k_authorization_refusal_precedes_runtime_construction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys,
+) -> None:
+    authorization_path = tmp_path / "query-authorization.json"
+    authorization_path.write_text(json.dumps(_query_authorization_record(tmp_path, top_k=3)), encoding="utf-8")
+    runtime_calls: list[str] = []
+    monkeypatch.setattr(cli, "_real_runtime", lambda args: runtime_calls.append("runtime"))
+    argv = ["query-local", "--query", "needle", "--index-root", str(tmp_path / "index"),
+            "--model-root", str(tmp_path / "model"), "--model-identity", "model-v1",
+            "--model-revision", "r1", "--weights-sha256", "a" * 64,
+            "--pilot-authorization", str(authorization_path), "--top-k", "10"]
+    assert cli.main(argv) == 1
+    result = _json_line(capsys)
+    assert "QUERY_AUTHORIZATION_TOP_K_MISMATCH" in result["error"]
+    assert runtime_calls == []
+
+
+def _query_authorization_record(tmp_path: Path, *, top_k: object = 3) -> dict:
+    index_root = tmp_path / "index"
+    query = "needle"
+    record = {
+        "authorization_id": "auth-query-1", "local_only": True, "revoked": False,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+        "index_root": str(index_root), "model_root": str(tmp_path / "model"),
+        "model_identity": "model-v1", "model_revision": "r1",
+        "weights_sha256": "a" * 64, "top_k": top_k,
+        "query_digest": hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "semantic_space_id": "b" * 64,
+        "index_digest": hashlib.sha256(json.dumps(str(index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "policy_digest": "c" * 64, "scope_digest": "d" * 64,
+        "allowed_stages": ["embed", "retrieve"],
+    }
+    record["record_digest"] = hashlib.sha256(
+        json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    return record
+
+
+def _query_authorization_args(tmp_path: Path, authorization_path: Path, *, top_k: int) -> SimpleNamespace:
+    return SimpleNamespace(
+        pilot_authorization=str(authorization_path), query="needle",
+        index_root=str(tmp_path / "index"), model_root=str(tmp_path / "model"),
+        model_identity="model-v1", model_revision="r1", weights_sha256="a" * 64,
+        top_k=top_k,
+    )
 
 
 def test_cli_preserves_existing_commands() -> None:

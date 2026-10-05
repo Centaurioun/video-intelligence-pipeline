@@ -1,0 +1,19 @@
+{
+  "review_type": "fresh_feature_review",
+  "reviewer": "read-only Code Reviewer lane",
+  "candidate_scope": [
+    "src/vip_fvs/cli.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "attack_surfaces": [
+    "top_k replay",
+    "query disclosure widening",
+    "source-path creep",
+    "authorization-after-runtime regression",
+    "digest bypass",
+    "old CLI regression"
+  ],
+  "critical_findings": [],
+  "important_findings": [],
+  "result": "PASS"
+}

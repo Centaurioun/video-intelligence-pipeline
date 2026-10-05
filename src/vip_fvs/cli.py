@@ -224,6 +224,11 @@ def _load_query_authorization(args: Any) -> dict[str, Any]:
     ).hexdigest()
     if supplied_digest != expected_digest:
         raise ValueError("QUERY_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+    authorized_top_k = raw.get("top_k")
+    if type(authorized_top_k) is not int or authorized_top_k <= 0:
+        raise ValueError("QUERY_AUTHORIZATION_TOP_K_INVALID")
+    if type(args.top_k) is not int or args.top_k <= 0 or authorized_top_k != args.top_k:
+        raise ValueError("QUERY_AUTHORIZATION_TOP_K_MISMATCH")
     if raw.get("local_only") is not True or raw.get("revoked") is True:
         raise ValueError("QUERY_AUTHORIZATION_NOT_ACTIVE_LOCAL")
     try:
