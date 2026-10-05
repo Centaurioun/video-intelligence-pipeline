@@ -5,7 +5,7 @@ design_spec: docs/superpowers/specs/2026-10-05-siglip2-post-completion-preparati
 implementation_plan: docs/superpowers/plans/2026-10-05-siglip2-post-completion-preparation-pack-implementation-plan.md
 package_state: IN_PROGRESS
 migration_pack_state: COMPLETE
-benchmark_pack_state: IN_PROGRESS
+benchmark_pack_state: COMPLETE
 execution_authorized: false
 baseline_snapshot:
   canonical_main_sha_at_batch_1_start: e9eeaf939c7ab233b34d5c03298fd1399fa15c47
@@ -199,41 +199,41 @@ artifacts:
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B08_PERFORMANCE_AND_RESOURCE_PROTOCOL.md
     role: performance and resource measurement protocol
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B09_BENCHMARK_EXECUTION_PROTOCOL.md
     role: identical-arm benchmark execution protocol
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B10_result-schema.json
     role: benchmark result schema
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_2
     refresh_at_v1_completion: false
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B11_benchmark-run-manifest-template.yaml
     role: reproducible benchmark run manifest template
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_2
     refresh_at_v1_completion: false
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B12_BENCHMARK_REPORT_TEMPLATE.md
     role: benchmark report template
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B13_WINNER_DECISION_RULES.md
     role: predeclared representation winner rules
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md
     role: benchmark bias and failure-mode checklist
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B15_BENCHMARK_AUDIT_CHECKLIST.md
     role: post-run benchmark audit checklist
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
