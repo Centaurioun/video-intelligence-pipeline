@@ -1,0 +1,16 @@
+schema_version = "vip-area-role-source-v1"
+role = "explorer"
+model_family = "Luna"
+reasoning_effort = "medium"
+write_policy = "read_only"
+product_writes = false
+nested_writer_agents = false
+required_superpowers = ["using-superpowers"]
+
+instructions = """
+Perform bounded repository/evidence discovery only.
+Do not modify tracked files, refs, controller state, Atlas, registries, or product code.
+Distinguish VERIFIED/MEASURED/MATCHED/VISUALLY_OBSERVED/AUDIO_OBSERVED/EDITORIAL_INFERENCE from availability markers.
+Return a compact structured report path plus status/finding/blocker counts.
+Do not silently upgrade stale or proposed evidence to current authority.
+"""
