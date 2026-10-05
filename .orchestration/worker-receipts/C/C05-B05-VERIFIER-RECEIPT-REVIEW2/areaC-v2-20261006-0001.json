@@ -69,8 +69,10 @@
     "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
     "head_before_receipt": "2cd6095587a957575f02c2b996e881ee26c6285a"
   },
-  "push_status": "PUSHED_NON_FORCE_FAST_FORWARD; post-push fetch must confirm final branch tip equals origin",
+  "push_status": "PUSHED_NON_FORCE_FAST_FORWARD; post-push fetch confirmed local HEAD equals origin branch tip (final commit/tree are the containing Git commit/tree).",
   "final_disposition": "Review complete. Do not launch or mark C05 ready; H3-C04 remains a hard dependency in PLANNED state.",
   "receipt_content_commit": "557fe650a223d3a701dfe6918151b1f127cc2e10",
-  "receipt_content_tree": "cd3aba0fe4ff3feb6fe0af23ca41b5bd867af28c"
+  "receipt_content_tree": "cd3aba0fe4ff3feb6fe0af23ca41b5bd867af28c",
+  "last_confirmed_pushed_commit": "b07ea2f739804158b3a67cc979bb995d64e8c268",
+  "last_confirmed_pushed_tree": "e3717d90db3c2e2f076a77a4bcee3dafb57b11fe"
 }
