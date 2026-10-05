@@ -48,6 +48,7 @@ A required `FAIL` or `BLOCKED` prevents migration implementation.
 - [ ] **C08** `14_TEST_AND_ACCEPTANCE_MATRIX.md` mapped to final tests.
 - [ ] **C09** `18_STALENESS_AND_REVERIFY_REGISTER.md` reconciled.
 - [ ] **C10** external evidence/source receipts refreshed.
+- [ ] **C11** a completed post-completion refresh receipt exists from `30_post-completion-refresh-receipt-template.yaml` and is bound to the exact V1 completion SHA.
 
 ## D. Current Migration Design — Required
 
@@ -111,6 +112,7 @@ Migration may start only if:
 ```text
 v1_completion_sha:
 current_main_sha:
+post_completion_refresh_receipt:
 migration_design:
 implementation_plan:
 model_acquisition_authorization:
