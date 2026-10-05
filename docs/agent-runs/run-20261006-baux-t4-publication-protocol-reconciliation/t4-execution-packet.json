@@ -70,12 +70,21 @@
     "test_source_identity_and_bytes_remain_unchanged",
     "test_unsupported_atomic_primitive_refuses_before_publication"
   ],
-  "required_cli_outputs": [
-    "status",
-    "full_release_manifest_digest",
-    "source_file_set_digest",
-    "release_file_set_digest"
-  ],
+  "required_cli_outputs": {
+    "common_success": [
+      "status",
+      "full_release_manifest_digest",
+      "source_file_set_digest",
+      "release_file_set_digest"
+    ],
+    "publication_success_additional": [
+      "published_path"
+    ],
+    "refusal_or_diagnostic": [
+      "stage",
+      "reason"
+    ]
+  },
   "failed_candidate_guard": {
     "diagnostic_only": [
       "44133305a852ddb4be4896f5d209409347feb37a",
@@ -109,5 +118,10 @@
       "INDEPENDENT_PEER_REVIEW_APPROVE",
       "EXACT_CANDIDATE_VERIFIED_PASS"
     ]
+  },
+  "operational_evidence_write_allowance": {
+    "terminal_receipt_template": ".orchestration/worker-receipts/B-AUX/B-AUX-MANIFEST-V2-T4R/<WORKER_GENERATION>.json",
+    "semantics": "NON_PRODUCT_OPERATIONAL_EVIDENCE_ONLY",
+    "counts_toward_product_write_domain": false
   }
 }
