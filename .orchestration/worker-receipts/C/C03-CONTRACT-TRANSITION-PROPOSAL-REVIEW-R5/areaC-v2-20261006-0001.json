@@ -1,0 +1,56 @@
+{
+  "schema_version": "area-worker-review-receipt.v1",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R5",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "terminal_status": "DONE",
+  "review_disposition": "ACCEPTED",
+  "proposal_id": "C03-INDEXER-TRANSITION-AFTER-C02-P008-20261006-R3",
+  "candidate": {
+    "branch": "verification/c03-contract-transition-proposal-review5-areaC-v2-20261006-0001",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "candidate_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "candidate_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "candidate_scope_note": "Reviewed proposal and authority are bound to the exact base; the terminal receipt is committed separately on the assigned candidate branch."
+  },
+  "findings": [],
+  "review_checks": {
+    "frozen_c03_core": {
+      "version": "h3-c03-core-v1.0.2",
+      "result": "All four frozen consumed contract ID/fingerprint pairs match the R3 proposal and the Atlas at the exact authority base: persistent_index_terminal=3a799fdc1c928a7b04a8f55c05ad098a80878bcd; persistent_index_indexer=8400a3fb52945a539995b041f72c1f1370f64d40; persistent_index_storage=c95c180dc44abc59590249880d3162cc8aab7b56; locator_source_observation_semantics_v1=8dcbaaff709457652c9bc46ccf627f3854ae4f66."
+    },
+    "exact_composed_base_gate": {
+      "result": "Sufficient and operationally explicit. It requires resolving, recording, and comparing every frozen consumed ID/fingerprint on the exact authorized composed base; missing, unknown, different, or unbindable values keep C03 blocked. It requires shared-authority contract/core versioning and exact dependency verification/adoption before C03 launch, and forbids inference from unchanged paths, source, ancestry, or prior verification. Composition changes to C02 verified product/test paths or exact source fingerprints require exact re-verification/adoption and updated provenance."
+    },
+    "indexer_source_lineage": {
+      "result": "Verified exact source blobs: approved H3-B02 candidate 8400a3fb52945a539995b041f72c1f1370f64d40; H3-C02 parent commit 9fda5902049a29da2f88425cad46e89a3196f373 carries intermediate blob 4ff898d5b60d6b9125a4fd9b6ad7dcb7b684e8ee; final adopted H3-C02 candidate 44a7d4d931d5219efc781f8da54fab850ba8bcc1 carries 875122c70f9b35bd6fae2a68d734f602bb7aeb84; current integration carries b61db24259cf53f76b687ea572c24bee0037295b. The proposal does not claim direct byte-parentage and distinguishes C02 scoped verification from an adopted indexer contract transition."
+    },
+    "preserved_boundaries": {
+      "c03_frozen_core": "v1.0.2 remains immutable; any successor requires separate shared-authority versioning and exact verification.",
+      "owner_boundary": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains a separate unresolved authority boundary; the proposal does not decide it.",
+      "c04_c05_sequence": "Atlas keeps C04 downstream of C03 and C05 downstream of C04; the proposal prohibits launching C04/C05 before authorized contract resolution and an exact dependency-complete base."
+    }
+  },
+  "evidence_refs": [
+    "origin/controller/area/C:.orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-r3-20261006.json#contract_lineage_reconciliation,proposed_shared_authority_decisions[1-4],not_authorized_by_this_proposal,exact_staging_base_contract_gate",
+    "origin/controller/area/C:.orchestration/area-control/C/ledger/c03-contract-transition-proposal-review5-v2-packet.json#review_scope,required_review",
+    "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json#prompt_core.version,consumed_contracts",
+    "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/atlas.json#H3-C03,H3-C04,H3-C05",
+    "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/contract-transition-ledger.json#persistent_index_indexer:2",
+    "f7f415648e4e7521502efe8da7fd0f352d8fc7bc:experiments/persistent_local_index/indexer.py@blob=8400a3fb52945a539995b041f72f1c1370f64d40",
+    "9fda5902049a29da2f88425cad46e89a3196f373:experiments/persistent_local_index/indexer.py@blob=4ff898d5b60d6b9125a4fd9b6ad7dcb7b684e8ee",
+    "44a7d4d931d5219efc781f8da54fab850ba8bcc1:experiments/persistent_local_index/indexer.py@blob=875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "2cd6095587a957575f02c2b996e881ee26c6285a:experiments/persistent_local_index/indexer.py@blob=b61db24259cf53f76b687ea572c24bee0037295b",
+    "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md#SCOPED_CONTRACT,CONTRACT_DELTAS,FOCUSED_TESTS",
+    "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-C02/controller-adoption-p008-verified-20261005.json#candidate,verification"
+  ],
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "reviewed_at": "2026-10-06"
+}
