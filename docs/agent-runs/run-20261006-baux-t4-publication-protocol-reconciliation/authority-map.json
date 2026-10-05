@@ -1,0 +1,40 @@
+{
+  "schema_version": "baux-t4-publication-reconciliation-authority-map-v1",
+  "reconciliation_spec": {
+    "path": "docs/superpowers/specs/2026-10-06-baux-manifest-v2-t4-publication-protocol-reconciliation-design.md",
+    "approved_commit": "2bec4e6a5615ca68a97a6c206769382e363eb908"
+  },
+  "reconciliation_plan": {
+    "path": "docs/superpowers/plans/2026-10-06-baux-manifest-v2-t4-publication-protocol-reconciliation-plan.md",
+    "current_plan_commit": "7bc6a4a25654a82ac35533f8c97e9fd48ddfeff2"
+  },
+  "original_manifest_v2_design": {
+    "commit": "2cd4e7393c15b216ce155a7418c955963423d2f3"
+  },
+  "original_manifest_v2_plan": {
+    "ref": "refs/heads/planning/h3-b05-manifest-v2-implementation-plan-20261005",
+    "head": "734d85b9bbb7e975af231240488907135fbd2856"
+  },
+  "verified_f3_dependency": {
+    "candidate_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "candidate_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "exact_verification_head": "a2830c0bf21207038c996b20cf314b21e1bdcf68"
+  },
+  "baux_terminal": {
+    "ref": "refs/heads/controller/area/B-AUX",
+    "head": "ffef45cd083628e911e686af3d236bde16b3b537"
+  },
+  "future_t4r": {
+    "task_id": "B-AUX-MANIFEST-V2-T4R",
+    "implementation_base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "implementation_base_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "base_policy": "EXACT_VERIFIED_F3_ONLY"
+  },
+  "authority_semantics": "ADDITIVE_T4_TRANSACTION_AMENDMENT_ONLY",
+  "forbidden_authority_upgrades": [
+    "FAILED_T4_REPAIR_CANDIDATE_TO_EXECUTION_BASE",
+    "FAILED_T4_REPAIR_CANDIDATE_TO_ACCEPTED_DEPENDENCY",
+    "CANONICAL_ATLAS_OR_CONTROLLER_MUTATION",
+    "GATE_PROMOTION"
+  ]
+}
