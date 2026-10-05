@@ -1,0 +1,16 @@
+{
+  "task": "G01-MILESTONE-E2-CURRENT-HISTORY-AUTHORITY-RECOVERY-AND-DESIGN",
+  "status": "DESIGN_PROPOSAL",
+  "root_order": ["H3-A07","H3-B05","H3-C05","H3-D05","H3-E05","H3-F03"],
+  "authorities": [
+    {"fact":"historical closure","source":"E1 immutable six-root selection manifest and pinned complete histories/checkpoints","authority":"historical only; not launch freshness"},
+    {"fact":"current accepted root publication vector","source":"single-writer governed CAS current-publication record","authority":"recommended new narrow mutable authority"},
+    {"fact":"ledger history","source":"immutable append-only root ledger commits","authority":"exact content and supersession chain"},
+    {"fact":"accepted checkpoint","source":"independent immutable controller publication receipt/checkpoint referenced by current vector","authority":"exact accepted ledger/handoff head; missing or mismatch blocks"},
+    {"fact":"approved target identity and head","source":"current-publication vector and independently resolved exact approved target binding","authority":"exact identity + commit; disagreement blocks"},
+    {"fact":"selection currentness","source":"equality of six selected ledger/checkpoint/handoff tuples and target binding with current vector, plus full-history proof of one eligible leaf","authority":"validated by G02 preflight; never caller asserted"},
+    {"fact":"mutation race exclusion","source":"CAS integration reservation on the publication serialization domain","authority":"blocks root publication until G02 commit/abort/recovery disposition"}
+  ],
+  "bypass_sources_forbidden": ["caller-supplied current history","selection manifest as freshness oracle","Atlas current-state value","branch or latest lookup","filesystem newest-file search","raw remote ref tip"],
+  "implementation_authorized": false
+}

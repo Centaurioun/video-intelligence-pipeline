@@ -1,0 +1,24 @@
+{
+  "task": "G01-MILESTONE-E2-CURRENT-HISTORY-AUTHORITY-RECOVERY-AND-DESIGN",
+  "status": "DESIGN_PROPOSAL",
+  "linearization_points": {
+    "root_publication": "successful CAS from exact expected current-vector generation/digest to successor vector, after immutable ledger/checkpoint/handoff evidence is durable",
+    "g02_start": "successful CAS acquisition of reservation conditioned on exact pointer generation/digest, six selected tuple digests, target head, and matrix digest",
+    "g02_finish": "CAS transition to COMMITTED with exact resulting integration state, or ABORTED only when evidence proves no mutation began"
+  },
+  "interleavings": [
+    {"case":"root publication wins before G02 reservation","result":"pointer generation changes; reservation CAS fails; refuse before integration mutation; create new G01 selection/matrix"},
+    {"case":"G02 reservation wins before root publication","result":"publication CAS refused while reservation active; G02 proceeds under exact frozen vector or enters explicit recovery state"},
+    {"case":"two root publishers race","result":"only one expected-generation CAS succeeds; loser rereads governed record and revalidates; no ordinal/head reuse"},
+    {"case":"pointer read is stale or predecessor chain broken","result":"receipt/generation validation fails closed; no reservation or integration"},
+    {"case":"checkpoint replaced, missing, rolled back, or divergent","result":"current tuple/history validation fails; no reservation or integration"},
+    {"case":"selected handoff superseded after selection","result":"current vector mismatch or full-history unique-leaf proof fails; no substitution; new selection/matrix required"},
+    {"case":"approved target moves before reservation","result":"exact target comparison/CAS condition fails; classify stale and refuse before integration mutation"},
+    {"case":"crash after reservation before any integration write","result":"recover from immutable attempt evidence; explicit CAS to ABORTED only with proof no mutation started"},
+    {"case":"crash after possible partial integration","result":"reservation becomes/ remains RECOVERY_REQUIRED; block publishers and new integration until separately authorized recovery proves state"},
+    {"case":"lost CAS response","result":"read current record and immutable attempt receipt; match exact publication/attempt identity; never blindly replay"}
+  ],
+  "reservation_states": ["ACQUIRED","INTEGRATING","COMMITTED","ABORTED","RECOVERY_REQUIRED"],
+  "unsafe_shortcuts": ["timeout-based lock stealing","read-then-write without CAS","independent per-root pointer reads as an atomic vector","raw Git ref trust","caller asserted freeze"],
+  "implementation_authorized": false
+}
