@@ -1,0 +1,47 @@
+{
+  "schema_version": "remaining-work-lane-handoff.v1",
+  "task": "H4-B-TASK10",
+  "goal_id": "H3-A06",
+  "lane_id": "H4-B-TASK10",
+  "status": "BUILD_GREEN",
+  "branch": "agent/h3-a06/task10",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/h3-a06-task10-20261005",
+  "base_sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+  "head_sha": "aa9e8929da35d8a5aed92e88b57a752d9fd7c67e",
+  "candidate_generation": "aa9e8929da35d8a5aed92e88b57a752d9fd7c67e",
+  "changed_paths": [
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_seal.py",
+    ".orchestration/remaining-work/runs/H3-A06/lanes/task10.json"
+  ],
+  "public_interfaces_changed": false,
+  "shared_surfaces_touched": [
+    "INTERFACE_MANIFEST.successor_downstream"
+  ],
+  "consumed_contract_refs": {
+    "successor_spec_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "successor_plan_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "task4_amendment_blob": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "produced_contract_deltas": [],
+  "assertion_mapping": {
+    "test_downstream_task10_subject_remains_transient_application": "N5 subject is N4AProductionResult.transient_application (N4ATransientApplication); handoff and S9 retargeting forbidden.",
+    "test_task11_p19_p20_and_measurement_only_keys_are_unchanged": "Pins P19 exactly-one-arm reference closure, P20 retention modes/artifact scope/unbound slot exclusions, and the two digest-only keys.",
+    "test_tasks12_13_14_16_s9_inventory_is_exact": "Pins the exact eight path-to-projection-field pairs and uniqueness of paths and fields.",
+    "test_task15_has_no_successor_behavior_delta": "Pins empty behavior and authority deltas."
+  },
+  "focused_tests": {
+    "red": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py -k 'downstream_task10 or task11_p19 or s9_inventory or task15_has_no'",
+    "red_result": "4 failed on BASE_SHA: successor_downstream manifest key absent.",
+    "green": "Same focused command after manifest update: 4 passed, 27 deselected.",
+    "suite": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py",
+    "suite_result": "31 passed.",
+    "static": "python3 -m py_compile tests/gate0/unit/evidence_dag_interface_manifest.py tests/gate0/unit/test_evidence_seal.py; git diff --check: passed."
+  },
+  "open_problem_ids": [],
+  "blocker": null,
+  "contract_deltas": [],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A06/lanes/task10.json",
+  "unlocks": ["H3-A06 Task 11 compatibility input"],
+  "push_status": "NOT_PUSHED_CHILD_LANE_LOCAL"
+}
