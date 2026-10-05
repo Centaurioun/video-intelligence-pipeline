@@ -1,0 +1,129 @@
+{
+  "schema_version": "h3-b05-primary-repaired-controller-adoption-preflight.v1",
+  "task": "H3-B05-PRIMARY-REPAIRED-CONTROLLER-ADOPTION-PREFLIGHT",
+  "status": "PREPARED_CONDITION_NOT_MET",
+  "controller": {
+    "branch": "integration/h3-a07-verified-adoption-20261005",
+    "head": "59e8a4795d03b733e67d799215f617bed81c5e93",
+    "tree": "54e30d262f556340a6243a7bfa7d368ce83b41b3",
+    "origin_head_at_start": "59e8a4795d03b733e67d799215f617bed81c5e93",
+    "canonical_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "current_b05": {
+    "state": "VERIFY_READY",
+    "candidate_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "candidate_tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd",
+    "verification_state": "NEEDS_REPAIR",
+    "verification_receipt": "verification/h3-b05-primary-node-exact-20261005:.orchestration/remaining-work/runs/H3-B05/primary-exact-verification/receipt.json",
+    "verification_receipt_candidate_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "open_problem": "H3-B05-PRIMARY-001"
+  },
+  "hypothetical_candidate": {
+    "sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4",
+    "parent": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "lineage": "REPAIR_BUILD_GREEN descendant of current B05 candidate; exact verification receipt absent at preflight",
+    "verification_branch": "verification/h3-b05-primary-top-k-repaired-exact-20261005",
+    "verification_branch_head_at_preflight": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "promotion_status": "NOT_VERIFIED"
+  },
+  "produced_contract_delta": {
+    "coordinator": {
+      "path": "src/vip_fvs/coordinator.py",
+      "old_blob": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+      "repaired_blob": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+      "changed": false
+    },
+    "cli": {
+      "path": "src/vip_fvs/cli.py",
+      "old_blob": "7c2d0e6d1bbf7a44d6f65e993816c9a7aabb7d7b",
+      "repaired_blob": "835d9c9bd8569d7efe9fc0943f5bfc6cf6d986cc",
+      "changed": true
+    },
+    "other_repair_paths": [
+      "tests/vip_fvs/integration/test_product_index_query.py",
+      ".orchestration/remaining-work/runs/H3-B05/primary-top-k-repair/feature-review.json",
+      ".orchestration/remaining-work/runs/H3-B05/primary-top-k-repair/receipt.json"
+    ]
+  },
+  "downstream_consumer_impact": {
+    "H3-C05": {
+      "consumes_coordinator": true,
+      "consumes_cli_fingerprint": false,
+      "current_expected_coordinator": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+      "repaired_coordinator": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+      "contract_delta": false,
+      "state": "PLANNED",
+      "readiness": "REMAINS_BLOCKED_BY_H3-C04_HARD_BUILD_DEPENDENCY"
+    },
+    "H3-G01": {
+      "state": "PLANNED",
+      "dependency_check": "B05 remains a hard build dependency; C05 and A07 plus D05/E05/F03 are also hard dependencies",
+      "changed": false
+    },
+    "H3-G03": {
+      "state": "PLANNED",
+      "dependency_check": "B05 is a hard verify dependency; C05, A07, D05, E05, F03 and G02 are also dependencies",
+      "changed": false
+    },
+    "A07": {
+      "state": "VERIFIED",
+      "mutation": "PROHIBITED_AND_NONE_PERFORMED"
+    }
+  },
+  "conditional_mutation_map": {
+    "guard": "Only on a fresh, exact-candidate verification receipt with status VERIFIED_PASS, candidate SHA 31c195f1437815b351a5a555927c9edf7a2fc4f1, and candidate tree 386c3cdd5ad14fa79632ddcb123d64dace3604f4; bind that exact receipt ref/blob.",
+    "atlas_node_H3-B05": [
+      "state VERIFY_READY -> VERIFIED",
+      "candidate_generation SHA/tree -> repaired SHA/tree",
+      "replace verification_ref with exact passing receipt",
+      "preserve consumed contracts and unchanged coordinator output",
+      "update produced vip_fvs_cli candidate_blob/fingerprint to 835d9c9bd8569d7efe9fc0943f5bfc6cf6d986cc"
+    ],
+    "contract_registry": [
+      "preserve vip_fvs_coordinator fingerprint and provenance because the repaired blob is byte-identical",
+      "update vip_fvs_cli fingerprint to 835d9c9bd8569d7efe9fc0943f5bfc6cf6d986cc and provenance to the exact adopted candidate"
+    ],
+    "problem": "Close H3-B05-PRIMARY-001 only if and only if the exact VERIFIED_PASS receipt directly demonstrates closure; retain all historical NEEDS_REPAIR evidence.",
+    "progress": "Recompute using the repository's mechanical progress derivation after setting B05 VERIFIED. With current frozen totals, B05 weight is 3: expected verified weight 52/100 and verification progress 52%; BUILD_GREEN weight remains 54 unless the derivation rules say otherwise. Do not write these estimates without recomputing.",
+    "C05": "No C05 consumed-contract delta is produced by these exact blobs. Keep C05 PLANNED because C04 remains independently unsatisfied; do not mark READY.",
+    "G01_G03": "Re-evaluate dependencies only; do not edit their states or artifacts."
+  },
+  "shared_writer_paths": {
+    "exclusive_future_controller_writer_set": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/remaining-work/atlas/progress.json",
+      ".orchestration/remaining-work/controller-state.json",
+      ".orchestration/remaining-work/runs/H3-B05/problems/H3-B05-PRIMARY-001.json",
+      ".orchestration/remaining-work/runs/H3-B05/controller-adoption-repaired-verified-20261005.json"
+    ],
+    "authorized_preflight_write": ".orchestration/remaining-work/runs/H3-B05/primary-adoption-preflight/**",
+    "ownership_rule": "One controller adopter owns the listed shared paths for the entire conditional transaction. Verification lane owns only its unique verification evidence paths and must not write Atlas/controller paths."
+  },
+  "stale_base_checks": [
+    "Immediately before conditional mutation, fetch origin and require the controller branch local HEAD and origin/<controller-branch> to equal the newly fetched exact tip; do not compare to a hard-coded stale expected-old.",
+    "Require the working tree clean for every shared writer path and confirm their current blobs match the preflight-observed blobs; unrelated pre-existing untracked state remains untouched.",
+    "Require A07 still VERIFIED with unchanged candidate SHA/tree/receipt; abort and reconcile if not.",
+    "Require the exact verification receipt's candidate SHA/tree, status, and blob identity to match the repaired candidate; reject candidate drift, missing receipt, or any non-VERIFIED_PASS status.",
+    "Recompute current B05/C05/G01/G03 state and all C05 consumed fingerprints at mutation time; any changed consumed surface requires a new impact reconciliation.",
+    "After edits, run Atlas verifier, JSON validation, progress derivation/invariant checks, git diff --check, and secret audit; fetch again before a non-force push and require fast-forward safety plus local/remote equality afterward."
+  ],
+  "problems": [
+    {
+      "id": "H3-B05-PRIMARY-001",
+      "status": "OPEN_PENDING_EXACT_REVERIFICATION",
+      "closure_permitted_now": false
+    },
+    {
+      "id": "H3-C04_DEPENDENCY",
+      "status": "INDEPENDENTLY_UNSATISFIED",
+      "impact": "C05 remains PLANNED and not READY"
+    }
+  ],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-B05/primary-adoption-preflight/preflight.json",
+  "push_status": "NOT_PUSHED; conditional preflight artifact not yet committed",
+  "next_action": "Wait for the separate exact verification task to publish its receipt. If it is VERIFIED_PASS on this exact SHA/tree, rerun stale-base/CAS checks and apply only the conditional mutation map; otherwise retain current controller state and disposition the failed or stale receipt.",
+  "a07_preserved_verified": true
+}
