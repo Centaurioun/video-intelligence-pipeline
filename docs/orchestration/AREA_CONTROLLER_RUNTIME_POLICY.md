@@ -22,6 +22,60 @@ Area-control branches are operational ledgers only. They are never canonical mai
 
 Every spawn sets model and reasoning effort explicitly when supported. The runtime must record requested versus observed routing when observation is available and must not invent a model identifier.
 
+## Worker-mode routing
+
+v1 distinguishes two execution mechanisms.
+
+### Peer/top-level worker thread — REQUIRED for substantial tasks
+
+Use a peer/top-level Codex worker/task/thread, not a native subagent, for any task that:
+
+- writes tracked product/test/schema code;
+- owns a candidate branch/worktree;
+- produces a candidate SHA/tree;
+- performs exact-candidate verification that can gate adoption;
+- performs an independent code/spec review whose disposition can gate writer continuation or adoption;
+- resolves a cross-area shared seam;
+- requires its own restartable lifecycle/receipt beyond a lightweight read-only probe.
+
+Peer workers run Luna Medium.
+
+The controller must use the actual peer/top-level worker creation primitive exposed by the active Codex harness. It must not implement a substantial task inline merely because peer dispatch is inconvenient.
+
+If peer worker creation is unexpectedly unavailable:
+- do not silently substitute a native subagent for a substantial writer/verifier/reviewer;
+- record `PEER_THREAD_DISPATCH_BLOCKED`;
+- continue only dependency-safe read-only/helper work;
+- use systematic debugging to identify the harness/tooling issue;
+- surface `OWNER_ACTION_REQUIRED` only if no independent work remains and the missing primitive cannot be recovered inside current authority.
+
+### Native subagent — allowed only for lightweight helpers
+
+Native subagents may be used for bounded read-only support such as:
+
+- repository exploration;
+- grep/search;
+- dependency mapping;
+- evidence discovery;
+- small preflight checks;
+- non-gating audit assistance;
+- summarizing file-backed evidence for the controller.
+
+Native subagents run Luna Medium and must not become hidden product writers.
+
+A completed or currently running read-only helper subagent that predates this amendment does not need to be restarted merely to become a peer worker.
+
+### Receipt truthfulness
+
+Every worker receipt must report the actual execution mode:
+
+- `PEER_THREAD`
+- `SUBAGENT`
+- `CONTROLLER_INLINE`
+- `SEAM_WORKER`
+
+Do not label a subagent as a peer thread.
+
 ## Ownership
 
 Every candidate write task classifies touched surfaces as:
