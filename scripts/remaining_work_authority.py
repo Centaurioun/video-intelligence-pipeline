@@ -55,6 +55,11 @@ def validate_implementation_authority(
     if not isinstance(record, dict):
         return "implementation_authorization_record_invalid", actual_digest
 
+    if record.get("record_id") == "OWNER-AUTHORITY-ADDENDUM-H3-A04-V1.0.2-2026-10-04":
+        return _validate_a04_v102_authority_addendum(
+            root, node, prompt_core, core_digest, operation_class, record, actual_digest
+        )
+
     if record.get("record_id") == "OWNER-AUTHORIZATION-H3-A04-V1.0.1-2026-10-04":
         return _validate_a04_v101_owner_authority(
             root, node, prompt_core, core_digest, operation_class, record, actual_digest
@@ -316,4 +321,146 @@ def _validate_a04_v101_owner_authority(
     operation_list = record.get("authorization", {})
     if operation_class == "VERIFICATION_AND_EVIDENCE_ADOPTION" and operation_list.get("verification_authorized") is not True:
         return "implementation_authorization_operation_not_covered", actual_digest
+    return None, actual_digest
+
+
+def _validate_a04_v102_authority_addendum(
+    root: Path,
+    node: dict,
+    prompt_core: dict,
+    core_digest: str,
+    operation_class: str,
+    record: dict,
+    actual_digest: str,
+) -> tuple[str | None, str | None]:
+    """Validate the exact one-path H3-A04 v1.0.2 forward-only addendum."""
+    prior = record.get("prior_core")
+    successor = record.get("successor_core")
+    delta = record.get("write_domain_delta")
+    preservation = record.get("preservation")
+    authorization = record.get("authorization")
+    prior_auth = record.get("prior_owner_authority")
+    if not all(
+        isinstance(value, dict)
+        for value in (prior, successor, delta, preservation, authorization, prior_auth)
+    ):
+        return "implementation_authorization_record_invalid", actual_digest
+
+    constants_path = "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+    if (
+        record.get("schema_version") != "owner-implementation-authorization-addendum.v1"
+        or record.get("status") != "AUTHORIZED_FOR_EXACT_H3_A04_V1.0.2_PATH_DELTA"
+        or record.get("task_id") != "H3-A04"
+        or record.get("authorization_source") != "owner act of launching H3-A04 v1.0.2 authority reconciliation"
+        or node.get("id") != "H3-A04"
+        or prompt_core.get("version") != "h3-a04-core-v1.0.2"
+    ):
+        return "implementation_authorization_record_not_current", actual_digest
+
+    required_preservation = {
+        "goal_unchanged": True,
+        "dependencies_unchanged": True,
+        "expected_deliverables_unchanged": True,
+        "consumed_contracts_unchanged": True,
+        "prohibited_scope_unchanged": True,
+        "test_requirements_unchanged": True,
+        "no_package_install_rule_unchanged": True,
+        "behavioral_semantics_unchanged": True,
+        "v1_0_1_core_unchanged": True,
+        "v1_0_1_owner_record_unchanged": True,
+    }
+    if any(preservation.get(key) is not expected for key, expected in required_preservation.items()):
+        return "implementation_authorization_record_not_current", actual_digest
+
+    required_flags = {
+        "no_broader_expansion": True,
+        "implementation_authority_continues": True,
+        "verification_authority_continues": True,
+        "dispatch_authorized": False,
+        "canonical_main_integration_authorized": False,
+        "protected_archive_execution_authorized": False,
+        "provider_cloud_authorized": False,
+        "model_download_authorized": False,
+        "gate_promotion_authorized": False,
+    }
+    if any(authorization.get(key) is not expected for key, expected in required_flags.items()):
+        return "implementation_authorization_operation_not_covered", actual_digest
+    mapped_operation = {
+        "IMPLEMENTATION_AND_TEST_EXECUTION": "implementation_authority_continues",
+        "VERIFICATION_AND_EVIDENCE_ADOPTION": "verification_authority_continues",
+    }.get(operation_class)
+    if mapped_operation is None or authorization.get(mapped_operation) is not True:
+        return "implementation_authorization_operation_not_covered", actual_digest
+
+    if (
+        prior.get("version") != "h3-a04-core-v1.0.1"
+        or prior.get("core_sha256") != "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463"
+        or prior.get("metadata_sha256") != "a2d7626337ead46ad09e7abeb01d181f16e5a3710a8f1443bf2ea75e268e0a73"
+        or successor.get("version") != prompt_core.get("version")
+        or successor.get("core_sha256") != core_digest
+        or prompt_core.get("sha256") != core_digest
+    ):
+        return "implementation_authorization_core_mismatch", actual_digest
+
+    prior_auth_path = "docs/agent-runs/run-20261004-h3-a04-v101-owner-authority/owner-implementation-authorization.json"
+    prior_auth_digest = "41ae7aec4ed690b060479c345a4c137d3074052f92b4300c6725311150b34bdb"
+    try:
+        prior_auth_bytes = (root / prior_auth_path).read_bytes()
+    except OSError:
+        return "implementation_authorization_governing_blob_missing", actual_digest
+    if (
+        prior_auth.get("path") != prior_auth_path
+        or prior_auth.get("sha256") != prior_auth_digest
+        or hashlib.sha256(prior_auth_bytes).hexdigest() != prior_auth_digest
+    ):
+        return "implementation_authorization_core_mismatch", actual_digest
+
+    old_dir = root / ".orchestration/remaining-work/prompts/H3-A04/v1.0.1"
+    new_dir = root / ".orchestration/remaining-work/prompts/H3-A04/v1.0.2"
+    try:
+        old_md = (old_dir / "core.md").read_bytes()
+        new_md = (new_dir / "core.md").read_bytes()
+        old_meta_raw = (old_dir / "core.json").read_bytes()
+        new_meta_raw = (new_dir / "core.json").read_bytes()
+        old_meta = json.loads(old_meta_raw)["prompt_core"]
+        new_meta = json.loads(new_meta_raw)["prompt_core"]
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError):
+        return "implementation_authorization_core_mismatch", actual_digest
+
+    expected_added = [constants_path]
+    if (
+        delta.get("added") != expected_added
+        or delta.get("removed") != []
+        or delta.get("directories_or_globs") != []
+        or delta.get("behavior_change") is not False
+        or delta.get("contract_change") is not False
+        or delta.get("no_other_write_domain_expansion") is not True
+        or hashlib.sha256(old_md).hexdigest() != prior.get("core_sha256")
+        or hashlib.sha256(old_meta_raw).hexdigest() != prior.get("metadata_sha256")
+        or hashlib.sha256(new_md).hexdigest() != successor.get("core_sha256")
+        or hashlib.sha256(new_meta_raw).hexdigest() != successor.get("metadata_sha256")
+        or prompt_core != new_meta
+        or not isinstance(old_meta.get("write_domain"), list)
+        or new_meta.get("write_domain") != old_meta.get("write_domain") + expected_added
+    ):
+        return "implementation_authorization_core_mismatch", actual_digest
+
+    ignored = {"version", "sha256", "write_domain"}
+    if {k: v for k, v in old_meta.items() if k not in ignored} != {
+        k: v for k, v in new_meta.items() if k not in ignored
+    }:
+        return "implementation_authorization_core_mismatch", actual_digest
+    try:
+        normalized_new_md = new_md.replace(
+            b"h3-a04-core-v1.0.2", b"h3-a04-core-v1.0.1", 1
+        )
+        section = b"## Exclusive write domain\n"
+        before, after = normalized_new_md.split(section, 1)
+        normalized_new_md = before + section + after.replace(
+            f"- {constants_path}\n".encode(), b"", 1
+        )
+    except UnicodeDecodeError:
+        return "implementation_authorization_core_mismatch", actual_digest
+    if normalized_new_md != old_md:
+        return "implementation_authorization_core_mismatch", actual_digest
     return None, actual_digest
