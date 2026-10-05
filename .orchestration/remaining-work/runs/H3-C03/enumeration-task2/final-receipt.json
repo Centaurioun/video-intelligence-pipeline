@@ -87,6 +87,8 @@
   "CODE_REVIEW": {
     "initial": "NEEDS_WORK; artifact values were missing and mapping-only helpers lacked runtime checks; both findings were addressed in the next candidate.",
     "final": "PASS; fresh independent adversarial review of exact product candidate.",
+    "initial_lane_status": "TERMINAL_INACTIVE",
+    "final_lane_status": "TERMINAL_INACTIVE",
     "initial_memo": ".orchestration/remaining-work/runs/H3-C03/enumeration-task2/review.md",
     "final_memo": ".orchestration/remaining-work/runs/H3-C03/enumeration-task2/review-final.md"
   },
