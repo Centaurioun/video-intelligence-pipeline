@@ -21,3 +21,29 @@ Validation:
 - original approved design commit still `2cd4e7393c15b216ce155a7418c955963423d2f3`.
 
 Ruling: `11d392b7e152c792670abf1fcac4d0258bf70108` is recorded only as an intermediate repair checkpoint observed as the exact repair3 base, because no stronger creation receipt was found on the B-AUX coordination ref. Cost if wrong: provenance strength is understated, never overstated; execution-base eligibility is unchanged.
+
+## Task 2
+
+Status: complete.
+
+Validation:
+- all nine required future T4R publication tests present;
+- old and new PUBLICATION_RACE_OR_PARTIAL_COMMIT oracles both preserved;
+- atomic no-replace rename is the commit point;
+- post-commit rollback requirement = false;
+- PUBLISHED_DIAGNOSTIC_FAILURE is distinct from pre-commit refusal;
+- final-path existence does not imply admission;
+- verify-only remains no-write.
+
+## Task 3
+
+Status: complete.
+
+Validation:
+- T4R supersedes only T4 publication transaction semantics;
+- exact F3 is the sole implementation base;
+- exact four-path write domain preserved;
+- worker mode = PEER_THREAD, Luna Medium;
+- failed T4 candidates are diagnostic-only and forbidden as execution bases;
+- T5 dependency rebound to F4R and remains LOCKED_PENDING_F4R;
+- protected/provider/Gate/Atlas/main actions remain forbidden.
