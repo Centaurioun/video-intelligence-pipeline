@@ -857,11 +857,23 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+        "tree": "4f9437b53f99e53d73a7678a863c812f5e59b23a",
+        "prompt_core_version": "h3-a05-core-v1.0.0",
+        "overlay_version": "h3-a05-overlay-after-controller-convergence-v1.0.0-20261004",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A04",
@@ -901,7 +913,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A05/core.md",
       "prompt_core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-after-controller-convergence-20261004.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A05/verification/receipt.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A06"
@@ -915,10 +927,10 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -958,7 +970,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
       "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-after-a05-verified-20261005.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -973,7 +985,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -2615,8 +2627,8 @@
       "weight": 2,
       "state": "VERIFIED",
       "candidate_generation": {
-        "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
-        "tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+        "sha": "41aa675f3540dd496bfcadc596f729eaeba31734",
+        "tree": "c4d3ffda19d1b8e1ae4f1dfe85e92189afa266d8",
         "prompt_core_version": "h3-d04-core-v1.0.0",
         "overlay_version": "h3-d04-overlay-v1.0.0",
         "contract_fingerprints": {
@@ -2625,6 +2637,10 @@
           "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
           "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
           "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        },
+        "historical_candidate": {
+          "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+          "tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f"
         }
       },
       "dependencies": [
@@ -2669,7 +2685,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D04/core.md",
       "prompt_core_sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-D04/overlay.json",
-      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-D04",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-D04/verification/receipt.json",
       "problem_ids": [],
       "unlocks": [
         "H3-D05"

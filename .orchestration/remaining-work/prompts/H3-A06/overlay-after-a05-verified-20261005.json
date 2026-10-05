@@ -1,0 +1,67 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A06",
+  "version": "h3-a06-overlay-after-a05-verified-v1.0.0-20261005",
+  "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "branch": "execution/h3-a06-after-a05-verified-20261005",
+  "worktree": null,
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "prompt_core": {
+    "version": "h3-a06-core-v1.0.0",
+    "sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+    "metadata_sha256": "55ad49ebfb57191265b2301dbe70fd0b197ff397527dae7ac9e877871bbb2dca"
+  },
+  "dependency_heads": {
+    "H3-A05": "805dfc07c5813a44d2ae211622f59edc3bf3f704"
+  },
+  "dependency_candidate_trees": {
+    "H3-A05": "4f9437b53f99e53d73a7678a863c812f5e59b23a"
+  },
+  "dependency_materialization": {
+    "mode": "DEFERRED_TO_FUTURE_BUILD_WORKTREE",
+    "dependency_task_id": "H3-A05",
+    "dependency_sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+    "dependency_tree": "4f9437b53f99e53d73a7678a863c812f5e59b23a",
+    "instruction": "Materialize exact A05 candidate (which contains A04 56e6b975 as ancestor) in the disposable H3-A06 BUILD worktree; do not import product candidates into the controller."
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "current_consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "contract_deltas": [],
+  "reconciled_contract_deltas": [],
+  "open_problem_ids": [],
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "implementation_authorization_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
+  "metadata_ref": ".orchestration/remaining-work/prompts/H3-A06/core.json",
+  "controller_base_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "controller_sha_note": "Adopting controller commit SHA is recorded in runs/H3-A06/launch-readiness-20261005.json after commit; an overlay cannot embed its own commit SHA.",
+  "transitive_dependency_heads": {
+    "H3-A04": "56e6b975840a067c9ee66e15086d24d1a660d78e"
+  }
+}

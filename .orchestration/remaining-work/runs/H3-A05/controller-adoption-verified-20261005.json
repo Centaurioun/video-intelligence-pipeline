@@ -1,0 +1,28 @@
+{
+  "schema_version": "remaining-work-a05-verified-adoption.v1",
+  "task": "H3-A05-VERIFIED-CONTROLLER-ADOPTION",
+  "status": "A05_VERIFIED_ADOPTED",
+  "base_controller_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "candidate": {
+    "sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+    "tree": "4f9437b53f99e53d73a7678a863c812f5e59b23a",
+    "remote_reachable_via": "verification/h3-a05-gen4-exact-candidate-20261005"
+  },
+  "verification": {
+    "status": "VERIFIED_PASS",
+    "promotion_admissible": true,
+    "branch": "verification/h3-a05-gen4-exact-candidate-20261005",
+    "receipt_ref": ".orchestration/remaining-work/runs/H3-A05/verification/receipt.json",
+    "core_version": "h3-a05-core-v1.0.0",
+    "core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+    "owner_semantic": "COMPLETE_PACK_MAY_REMAIN_AS_PUBLICATION_INDETERMINATE"
+  },
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "controller_disposition": "H3-A05 state set to VERIFIED against exact candidate 805dfc07c5813a44d2ae211622f59edc3bf3f704."
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": "h3-a05-exact-candidate-verification.v1",
+  "task": "H3-A05-EXACT-CANDIDATE-VERIFICATION",
+  "status": "VERIFIED_PASS",
+  "candidate_sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+  "candidate_tree": "4f9437b53f99e53d73a7678a863c812f5e59b23a",
+  "verification_branch": "verification/h3-a05-gen4-exact-candidate-20261005",
+  "verification_branch_tip": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+  "core_version": "h3-a05-core-v1.0.0",
+  "core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+  "owner_semantic": "COMPLETE_PACK_MAY_REMAIN_AS_PUBLICATION_INDETERMINATE",
+  "controller_promotion_admissible": true,
+  "repaired_generation": 4,
+  "focused_tests": "tests/gate0/unit/test_evidence_seal.py test_evidence_boundary.py test_evidence_projection.py test_evidence_constants.py: 346 passed in 226.44s",
+  "compileall": "python3 -m compileall -q src/gate0 tests/gate0: PASS",
+  "diff_check": "git diff --check: PASS",
+  "code_review": {
+    "status": "PASS",
+    "disposition": "CLEAR",
+    "candidate_sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+    "critical_or_high_blocker": false
+  },
+  "problems": [],
+  "contract_deltas": []
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": "remaining-work-d04-verified-adoption.v1",
+  "task": "H3-D04-REPAIRED-VERIFIED-CONTROLLER-ADOPTION",
+  "status": "D04_REPAIRED_VERIFIED_ADOPTED",
+  "base_controller_sha": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "candidate": {
+    "sha": "41aa675f3540dd496bfcadc596f729eaeba31734",
+    "tree": "c4d3ffda19d1b8e1ae4f1dfe85e92189afa266d8",
+    "remote_reachable_via": "verification/h3-d04-synthetic-timestamp-exact-20261005"
+  },
+  "historical_candidate": {
+    "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+    "tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+    "status": "IMMUTABLE_HISTORICAL_EVIDENCE"
+  },
+  "verification": {
+    "status": "VERIFIED_PASS",
+    "promotion_admissible": true,
+    "branch": "verification/h3-d04-synthetic-timestamp-exact-20261005",
+    "receipt_ref": ".orchestration/remaining-work/runs/H3-D04/verification/receipt.json",
+    "core_version": "h3-d04-core-v1.0.0",
+    "core_sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced"
+  },
+  "promotion_reconciliation": {
+    "disposition": "D04_PROMOTION_BASELINE_ONLY",
+    "branch": "codex/h3-d04-promotion-blocker-reconciliation-20261005",
+    "head": "4c3f651825570315e5410bb33aadb497f6937ab4",
+    "source_authorization_debt": "ADMINISTRATIVE_BASELINE_DEBT_ONLY",
+    "debt_silently_erased": false
+  },
+  "consumed_contract_fingerprints": {
+    "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+    "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+    "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+  },
+  "controller_disposition": "Adopt repaired candidate 41aa675f3540dd496bfcadc596f729eaeba31734 as current H3-D04 VERIFIED candidate while preserving historical candidate 568095a1ad3caad120abeacbdd8cf0492f1f9b35 as immutable historical evidence."
+}

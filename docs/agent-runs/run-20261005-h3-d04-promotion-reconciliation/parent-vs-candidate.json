@@ -1,0 +1,131 @@
+{
+  "comparison_metadata": {
+    "task": "H3-D04-VERIFIED-CANDIDATE-PROMOTION-BLOCKER-RECONCILIATION",
+    "timestamp": "2026-10-05T04:20:00Z",
+    "verifier_command": "scripts/verify-workspace.sh"
+  },
+  "subjects": {
+    "candidate": {
+      "commit": "41aa675f3540dd496bfcadc596f729eaeba31734",
+      "tree": "c4d3ffda19d1b8e1ae4f1dfe85e92189afa266d8",
+      "branch": "verification/h3-d04-synthetic-timestamp-exact-20261005",
+      "description": "fix(gate1): enforce deterministic synthetic failure time"
+    },
+    "parent": {
+      "commit": "e50f00ece3e2a0bd5611d952e16f96864fac5082",
+      "tree": "b78f1b44785372c625e84fa1d52b5200399ed008",
+      "branch": "repair/h3-d04-volatile-identity-normalization-20261005",
+      "description": "fix(gate1): scope volatile identity normalization"
+    },
+    "canonical_main_baseline": {
+      "commit": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+      "tree": "ef96307fa3f99aaeb34d4a36f64e622b73ecb15e",
+      "branch": "main",
+      "description": "Merge pull request #40 from Centaurioun/codex/gate0-successor-authority-reconciliation-20261003"
+    }
+  },
+  "candidate_commit_delta": {
+    "diff_from_parent": {
+      "files_changed": [
+        ".orchestration/remaining-work/runs/H3-D04/synthetic-timestamp-boundary-repair/execution.json",
+        "src/gate1/verify.py",
+        "tests/gate1/unit/test_artifacts_verifier.py"
+      ],
+      "stat": "3 files changed, 109 insertions(+), 15 deletions(-)",
+      "src_files_changed": [
+        "src/gate1/verify.py"
+      ],
+      "four_disputed_paths_affected": false
+    }
+  },
+  "workspace_verifier_exact_findings": {
+    "candidate": {
+      "exit_code": 1,
+      "total_failures": 4,
+      "failures": [
+        {
+          "finding": "local branch is not main",
+          "classification": "PREEXISTING_BASELINE",
+          "explanation": "Worktree checked out on feature/verification branch or detached HEAD. On canonical main worktree this passes when checked out to branch 'main'."
+        },
+        {
+          "finding": "reference-pack source/map integrity check failed",
+          "classification": "PREEXISTING_BASELINE",
+          "explanation": "scripts/build-reference-pack.py --check passes in the primary workspace root where external/ has cached checkouts, but in detached worktrees external/ is empty/untracked. Existed identically on parent and canonical main worktrees."
+        },
+        {
+          "finding": "prototype .env.local is absent or not ignored",
+          "classification": "PREEXISTING_BASELINE",
+          "explanation": "prototypes/google-video-analyzer/.env.local is a local-only ignored file present in the primary clone but absent in fresh/detached git worktrees. Existed identically on parent and canonical main worktrees."
+        },
+        {
+          "finding": "unexpected source file exists outside authorized paths: 4 paths in src/gate1/",
+          "paths": [
+            "src/gate1/canonical_json.py",
+            "src/gate1/contracts/__init__.py",
+            "src/gate1/contracts/types.py",
+            "src/gate1/contracts/validator.py"
+          ],
+          "classification": "SOURCE_AUTHORIZATION_LEDGER_DEFECT",
+          "explanation": "These four paths were introduced in H3-D01 (commits c449da6c, 99ba55b8, 9c5a58b3, afdbe45f, 8c3a9704, 8e5690ab) under the approved H3-D01 write domain and merged into H3-D04 via ancestor 568095a1. Candidate 41aa675f neither added nor modified any of these four paths. They exist identically in candidate and parent. The administrative authority ledger (manifest.json / authority_normalization_20260925) only records historical presence for Gate-1 up to commit bf861a9de7925f91aecdb9c88ffda026864f0c55 (Root J) and has not recorded an additive amendment for the Remaining Work Atlas H3-D01/H3-D04 contracts."
+        }
+      ]
+    },
+    "parent": {
+      "exit_code": 1,
+      "total_failures": 4,
+      "failures": [
+        {
+          "finding": "local branch is not main",
+          "classification": "PREEXISTING_BASELINE"
+        },
+        {
+          "finding": "reference-pack source/map integrity check failed",
+          "classification": "PREEXISTING_BASELINE"
+        },
+        {
+          "finding": "prototype .env.local is absent or not ignored",
+          "classification": "PREEXISTING_BASELINE"
+        },
+        {
+          "finding": "unexpected source file exists outside authorized paths: 4 paths in src/gate1/",
+          "paths": [
+            "src/gate1/canonical_json.py",
+            "src/gate1/contracts/__init__.py",
+            "src/gate1/contracts/types.py",
+            "src/gate1/contracts/validator.py"
+          ],
+          "classification": "SOURCE_AUTHORIZATION_LEDGER_DEFECT"
+        }
+      ]
+    },
+    "canonical_main_baseline": {
+      "exit_code": 1,
+      "total_failures": 3,
+      "failures": [
+        {
+          "finding": "local branch is not main",
+          "classification": "PREEXISTING_BASELINE"
+        },
+        {
+          "finding": "reference-pack source/map integrity check failed",
+          "classification": "PREEXISTING_BASELINE"
+        },
+        {
+          "finding": "prototype .env.local is absent or not ignored",
+          "classification": "PREEXISTING_BASELINE"
+        }
+      ],
+      "source_auth_status": {
+        "unauthorized_count": 0,
+        "note": "canonical main does not yet track any src/gate1/ files; src/gate1/ only exists on execution branches"
+      }
+    }
+  },
+  "candidate_caused_findings": [],
+  "delta_assessment": {
+    "candidate_added_failures": 0,
+    "candidate_delta_is_clean": true,
+    "parent_candidate_finding_identity": "IDENTICAL"
+  }
+}

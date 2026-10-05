@@ -1,0 +1,42 @@
+{
+  "schema_version": "h3-d04-exact-candidate-verification.v1",
+  "task": "H3-D04-SYNTHETIC-TIMESTAMP-BOUNDARY-REPAIR-VERIFICATION",
+  "status": "VERIFIED_PASS",
+  "candidate_sha": "41aa675f3540dd496bfcadc596f729eaeba31734",
+  "candidate_tree": "c4d3ffda19d1b8e1ae4f1dfe85e92189afa266d8",
+  "verification_branch": "verification/h3-d04-synthetic-timestamp-exact-20261005",
+  "verification_branch_tip": "41aa675f3540dd496bfcadc596f729eaeba31734",
+  "core_version": "h3-d04-core-v1.0.0",
+  "core_sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
+  "historical_candidate_preservation": {
+    "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+    "tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+    "status": "PRESERVED_HISTORICAL_EVIDENCE"
+  },
+  "promotion_reconciliation": {
+    "status": "D04_PROMOTION_BASELINE_ONLY",
+    "branch": "codex/h3-d04-promotion-blocker-reconciliation-20261005",
+    "head": "4c3f651825570315e5410bb33aadb497f6937ab4",
+    "candidate_caused_failures": 0,
+    "source_authorization_ledger_debt": "ADMINISTRATIVE_BASELINE_DEBT_ONLY",
+    "disputed_paths": [
+      "src/gate1/canonical_json.py",
+      "src/gate1/contracts/__init__.py",
+      "src/gate1/contracts/types.py",
+      "src/gate1/contracts/validator.py"
+    ]
+  },
+  "controller_promotion_admissible": true,
+  "focused_tests": "tests/gate1/unit/test_artifacts_verifier.py: 44 passed",
+  "related_regressions": "tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py tests/gate1/unit/test_canonical_json.py: 43 passed",
+  "compileall": "python3 -m compileall -q src/gate1: PASS",
+  "diff_check": "git diff --check: PASS",
+  "code_review": {
+    "status": "PASS",
+    "disposition": "CLEAR",
+    "candidate_sha": "41aa675f3540dd496bfcadc596f729eaeba31734",
+    "memo": "docs/agent-runs/run-20261005-h3-d04-promotion-reconciliation/independent-review.md"
+  },
+  "problems": [],
+  "contract_deltas": []
+}
