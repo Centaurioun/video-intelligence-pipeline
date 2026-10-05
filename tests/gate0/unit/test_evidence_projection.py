@@ -25,6 +25,8 @@ from tests.gate0.unit.test_evidence_boundary import capture_registered, n4a_line
 
 
 _INDEPENDENT_CANONICAL_IDENTITY_JSON = b'{"cms_signature_blob_sha256":"8888888888888888888888888888888888888888888888888888888888888888","code_directory_identity":{"code_limit":3,"code_slot_sha256":["2222222222222222222222222222222222222222222222222222222222222222"],"page_size":4096,"sha256":"1111111111111111111111111111111111111111111111111111111111111111","special_slot_sha256":[{"sha256":"3333333333333333333333333333333333333333333333333333333333333333","slot":-1},{"sha256":"4444444444444444444444444444444444444444444444444444444444444444","slot":-2},{"sha256":"5555555555555555555555555555555555555555555555555555555555555555","slot":-3},{"sha256":null,"slot":-4},{"sha256":"6666666666666666666666666666666666666666666666666666666666666666","slot":-5},{"sha256":null,"slot":-6},{"sha256":"7777777777777777777777777777777777777777777777777777777777777777","slot":-7}]},"members":{"code_directory":"CodeDirectory","code_resources":"CodeResources","der_entitlements_blob":"DER-Entitlements.blob","entitlements_blob":"Entitlements.blob","executable_code_region":"executable-code-region.bin","identity":"identity.json","info_plist":"Info.plist","superblob_index":"superblob-index.bin"},"n4a_boundary_primitive":{"format":"N4A_BOUNDARY_PRIMITIVE_V1","renderer_input_octets":12,"renderer_input_sha256":"9999999999999999999999999999999999999999999999999999999999999999","signer_entitlements_octets":5,"signer_entitlements_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"requirements_blob_sha256":"4444444444444444444444444444444444444444444444444444444444444444","schema_version":"G0_S9_IDENTITY_V1","source_member_mapping":{"code_directory":"LC_CODE_SIGNATURE.superblob.type=CodeDirectory","code_resources":"Contents/_CodeSignature/CodeResources","der_entitlements_blob":"LC_CODE_SIGNATURE.superblob.type=DER-Entitlements","entitlements_blob":"LC_CODE_SIGNATURE.superblob.type=Entitlements","executable_code_region":"Contents/MacOS/StageBSandboxRunner@[0,codeLimit)","identity":"S9/identity.json","info_plist":"Contents/Info.plist","superblob_index":"Contents/MacOS/StageBSandboxRunner@LC_CODE_SIGNATURE.dataoff[0,52)"}}'
+_INDEPENDENT_REAL_CAPTURE_CANONICAL_IDENTITY_JSON = b'{"cms_signature_blob_sha256":"7b37a9312103a8a1f0c61ada45e14cadf2b44d8fadfab387fa2e4605c03487f4","code_directory_identity":{"code_limit":512,"code_slot_sha256":["114ffbeaef8a50f402bdb9a8dc9a18497e82adc5c072701666890cc9f027419a"],"page_size":4096,"sha256":"373327ac0c65f4d75918b5edb17325d70fd548af83adb93ee422b3a894d6de45","special_slot_sha256":[{"sha256":"4b902f1c8327204f4973a0e2b62cae9534846d3b9f76bdcc508e83964301100c","slot":-1},{"sha256":"08dd17999a02956f1f91fd6bad0024b5cc314dd2f22174d6e00d71a2b9bbd2bf","slot":-2},{"sha256":"dde7dbcf98756467af0a8a1482922a1fcd750022064fff9f4551d150bd6cbe53","slot":-3},{"sha256":null,"slot":-4},{"sha256":"d87923ce17ec6f107d8ac9683ecdffe2bf722bff75a236ed99546f4c6178be86","slot":-5},{"sha256":null,"slot":-6},{"sha256":"5ee70472dc60a1de31b1fb41a2bc18eb7fa3ef99fe43e714e2ad8bb3dbf2b0bc","slot":-7}]},"members":{"code_directory":"CodeDirectory","code_resources":"CodeResources","der_entitlements_blob":"DER-Entitlements.blob","entitlements_blob":"Entitlements.blob","executable_code_region":"executable-code-region.bin","identity":"identity.json","info_plist":"Info.plist","superblob_index":"superblob-index.bin"},"n4a_boundary_primitive":{"format":"N4A_BOUNDARY_PRIMITIVE_V1","renderer_input_octets":12,"renderer_input_sha256":"9999999999999999999999999999999999999999999999999999999999999999","signer_entitlements_octets":5,"signer_entitlements_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"requirements_blob_sha256":"08dd17999a02956f1f91fd6bad0024b5cc314dd2f22174d6e00d71a2b9bbd2bf","schema_version":"G0_S9_IDENTITY_V1","source_member_mapping":{"code_directory":"LC_CODE_SIGNATURE.superblob.type=CodeDirectory","code_resources":"Contents/_CodeSignature/CodeResources","der_entitlements_blob":"LC_CODE_SIGNATURE.superblob.type=DER-Entitlements","entitlements_blob":"LC_CODE_SIGNATURE.superblob.type=Entitlements","executable_code_region":"Contents/MacOS/StageBSandboxRunner@[0,codeLimit)","identity":"S9/identity.json","info_plist":"Contents/Info.plist","superblob_index":"Contents/MacOS/StageBSandboxRunner@LC_CODE_SIGNATURE.dataoff[0,52)"}}'
+
 
 
 def _projection_module():
@@ -1282,8 +1284,19 @@ def test_projection_fixture_does_not_supply_expected_values_to_verifier(
     else:
         module, _source, _primitive, projected = _task5_projection(capture_registered)
         assert type(projected) is module.SignedImageProjection
+        assert projected.canonical_identity_json_bytes == (
+            _INDEPENDENT_REAL_CAPTURE_CANONICAL_IDENTITY_JSON
+        )
 
-    # Keep the expected identity owned by this independent frozen literal.
+    # Pin the independently derived real-capture expectation itself.
+    assert len(_INDEPENDENT_REAL_CAPTURE_CANONICAL_IDENTITY_JSON) == 2112
+    assert hashlib.sha256(
+        _INDEPENDENT_REAL_CAPTURE_CANONICAL_IDENTITY_JSON
+    ).hexdigest() == (
+        "f432a8e46abf4d4ac8aeb57712963b19c0d03f78504b99c36d6e598169fa3f34"
+    )
+
+    # Preserve the separate serializer-only synthetic literal oracle.
     assert len(_INDEPENDENT_CANONICAL_IDENTITY_JSON) == 2110
     assert hashlib.sha256(_INDEPENDENT_CANONICAL_IDENTITY_JSON).hexdigest() == (
         "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
