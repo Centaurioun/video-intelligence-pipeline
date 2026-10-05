@@ -1,0 +1,63 @@
+{
+  "schema_version": "area-controller-reconciliation-receipt.v1",
+  "receipt_id": "E02-frontier-reconciliation-20261005",
+  "area": "E",
+  "task": "H3-E02 ordinary execution readiness and dispatch",
+  "worker_mode": "CONTROLLER_INLINE",
+  "status": "PEER_THREAD_DISPATCHED_PENDING_SETUP",
+  "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+  "authority_refs": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "area_goal": "refs/heads/implementation/area-controller-v1-rollout-20261005:.orchestration/area-control/goals/E-GOAL.md",
+    "e02_core": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json@014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585",
+    "e02_overlay": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-bootstrap-closure-002.json"
+  },
+  "reconciliation": {
+    "atlas_state": "READY",
+    "exact_head_launch_preflight": "PASS",
+    "bootstrap_problem": {
+      "id": "H3-E02-BOOTSTRAP-001",
+      "canonical_problem_record": "OPEN",
+      "closure_evidence": "CLOSED_IN_EXACT_PREFLIGHT_CANDIDATE",
+      "closure_is_not_canonical_problem_mutation": true
+    },
+    "accepted_e02_candidate": null,
+    "milestone_d_candidate": {
+      "sha": "68e43c3c4e833f3ec4b8cf40a5445c3bdef61b6e",
+      "disposition": "UNACCEPTED",
+      "reason": "required candidate-bound contract transition for vip_fvs_real_source_service is unsatisfied; adoption stopped"
+    },
+    "e03_state": "DIRTY_BY_CONTRACT_DELTA",
+    "e03_binding": "must await actual verified and accepted E02 successor output and separately reconciled consumer fingerprint",
+    "ordinary_e02_separate_from_b_minimal_plus": true
+  },
+  "launch_contract": {
+    "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "branch": "execution/h3-e02-after-final-e01-timebase-20261004",
+    "e01_head": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "e01_tree": "63688e31fb063509ad23c64551dee519e2997b14",
+    "dependency_materialization": "DEFERRED_TO_FUTURE_BUILD_WORKTREE",
+    "write_domain": [
+      "src/gate3/editorial.py",
+      "src/vip_fvs/review_bundle.py",
+      "src/vip_fvs/human_decision.py",
+      "tests/vip_fvs/unit/test_human_decision.py",
+      "tests/vip_fvs/integration/test_editorial_resume.py",
+      "tests/vip_fvs/unit/test_review_bundle.py",
+      ".orchestration/remaining-work/runs/H3-E02/"
+    ],
+    "scope_question": "Frozen core requires a distinct v2 ReviewBundle schema/envelope but its write domain excludes schemas/vip_fvs/review_bundle.json; worker must implement within domain or stop with exact conflict."
+  },
+  "dispatch": {
+    "primitive": "mcp__codex_app__create_thread",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "thread_setup": "PENDING",
+    "client_thread_id": "client-new-thread:36348624-b644-429a-aad2-0df0500ba5e3",
+    "candidate_branch": "execution/h3-e02-after-final-e01-timebase-20261004"
+  },
+  "candidate_acceptance": "No E02 candidate is accepted by this receipt. E03 must remain blocked until exact candidate verification, required review, acceptance, and consumer reconciliation are evidenced.",
+  "created_by": "E-main-20261005T232713+0300"
+}
