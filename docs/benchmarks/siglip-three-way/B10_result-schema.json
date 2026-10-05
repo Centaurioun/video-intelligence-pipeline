@@ -8,6 +8,9 @@
     "schema_version",
     "benchmark_id",
     "benchmark_protocol_version",
+    "benchmark_protocol_digest",
+    "relevance_protocol_digest",
+    "result_schema_digest",
     "candidate",
     "run_id",
     "run_manifest_digest",
@@ -118,6 +121,18 @@
       "minLength": 1
     },
     "winner_rules_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "benchmark_protocol_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "relevance_protocol_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "result_schema_digest": {
       "type": "string",
       "minLength": 1
     }
