@@ -1,0 +1,55 @@
+{
+  "schema_version": "h3-e02-c02-transition-impact-map.v1",
+  "task": "H3-E02-C02-REAL-SOURCE-SERVICE-TRANSITION-DESIGN",
+  "basis": {
+    "controller_authority": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
+    "blocked_evidence_head": "5fe47047671d928614325f7a9fff954751a58f48",
+    "e02_candidate": "68e43c3c4e833f3ec4b8cf40a5445c3bdef61b6e",
+    "c02_candidate": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "old_registry_fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+    "new_service_blob": "0649d75ef004bf164407d3e69b4b3fe0334f118d"
+  },
+  "nodes": {
+    "C02": {
+      "current_status": "VERIFIED",
+      "stable_core_version": "h3-c02-core-v1.0.2",
+      "recorded_fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+      "alternative_a": "Preserve only if old service blob remains registered and exact E02 behavior is proven equivalent at a separate prepublication boundary; not currently proven.",
+      "alternative_b": "Existing candidate becomes stale against advanced registry. Keep it as historical evidence; create successor core/overlay, candidate tree, focused reverification, and a new disposition."
+    },
+    "E02": {
+      "stable_controller_status": "READY with candidate_generation null.",
+      "attempted_adoption_evidence": "Candidate focused verification passed 142 tests; that adoption attempt was blocked. Preserve the candidate and verification as historical evidence.",
+      "alternative_a": "Requires all C2 attack and no-partial-publication oracles to pass on a new successor design before claiming behavior equivalence.",
+      "alternative_b": "Current E02 candidate lacks service consumed/produced snapshots and immutable service source pin. A versioned producer successor must bind exact old consumed and new produced fingerprints under accepted exact transition authority before registry publication."
+    },
+    "C03": {
+      "dependency": "Hard build dependency on C02.",
+      "direct_service_consumption": "NOT_LISTED in C03 frozen core consumed-contract table.",
+      "alternative_a": "No direct fingerprint invalidation evidenced; reconcile exact C02 dependency and confirm no changed shared interface.",
+      "alternative_b": "Reconcile launch dependency to the new C02 candidate and verify unchanged published C02 interface or record exact delta; no automatic VERIFIED transfer."
+    },
+    "E03": {
+      "dependency": "Hard build dependency on E02, plus E01.",
+      "current_evidence_state": "DIRTY_BY_CONTRACT_DELTA with null candidate in supplied reconciliation evidence; supplied overlay preflight reported overlay_ref_mismatch.",
+      "alternative_a": "Must bind exact accepted E02 successor and pass fresh overlay preflight.",
+      "alternative_b": "Must bind exact E02 producer successor and exact E01/E02 heads in a fresh authorized overlay, then pass preflight."
+    },
+    "E04_E05": {
+      "dependency_chain": "E04 hard-depends on E03; E05 hard-depends on E04.",
+      "impact": "Transitively wait for exact dependency candidates and required verification; registry change alone does not unlock them."
+    },
+    "Task15": {
+      "impact": "NOT_OBSERVED; no evidenced dependency edge from this transition."
+    },
+    "G01_root_trajectory": {
+      "dependency_chain": "E05 is a hard prerequisite in the G01 root trajectory; G01 still requires exact BUILD_GREEN root evidence.",
+      "impact": "Neither A nor B supplies E03/E04/E05 completion or G01 candidate evidence."
+    }
+  },
+  "unknowns_and_controls": [
+    "Reconcile all status statements against the stable controller before any future mutation; branch-local snapshots can be temporally inconsistent.",
+    "No claim is made that Task15 changes or that C03 directly consumes vip_fvs_real_source_service.",
+    "Do not mark any node VERIFIED under a different consumed registry fingerprint without explicit successor evidence."
+  ]
+}

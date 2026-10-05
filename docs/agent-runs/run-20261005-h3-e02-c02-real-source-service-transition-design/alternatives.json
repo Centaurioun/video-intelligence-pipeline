@@ -1,0 +1,114 @@
+{
+  "schema_version": "h3-e02-c02-transition-alternatives.v1",
+  "task": "H3-E02-C02-REAL-SOURCE-SERVICE-TRANSITION-DESIGN",
+  "status": "DESIGN_READY_PENDING_OWNER_APPROVAL",
+  "immutable_inputs": {
+    "stable_controller_authority": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
+    "blocked_evidence_branch": "integration/h3-e02-verified-adoption-e03-ready-20261005",
+    "blocked_evidence_head": "5fe47047671d928614325f7a9fff954751a58f48",
+    "e02_candidate": "68e43c3c4e833f3ec4b8cf40a5445c3bdef61b6e",
+    "e02_tree": "cac6717d105f0c803ba1af4cce367b144ced5ca2",
+    "e02_service_blob": "0649d75ef004bf164407d3e69b4b3fe0334f118d",
+    "old_registry_fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+    "current_registry_source": "src/vip_fvs/real_source_service.py@main",
+    "c02_candidate": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "c02_tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+    "c02_recorded_fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+  },
+  "alternatives": [
+    {
+      "id": "A",
+      "name": "E02 successor without shared contract delta",
+      "disposition": "NOT_DEMONSTRATED",
+      "assessment": "ReviewBundle v2 rejects non-unit timebase numerators, but it runs after the current service writes the refinement artifact. The E02 service also independently revalidates Gate-3 byte-bound eligibility before publication. No existing prepublication hook was found that preserves all exact E02 failure oracles while restoring the registered service blob.",
+      "c02_effect": "Could preserve old C02 verification only if exact registered service blob stays in place and behavior equivalence is proven; presently unproven.",
+      "proof_gates": [
+        "Identify a prepublication call boundary that does not change the registered service blob",
+        "Run all eight named-byte/timebase attack cases and assert no refinement or bundle file",
+        "Test adapter wrapper false-positive with self-consistent byte-ineligible record",
+        "Prove refusal precedes first write",
+        "Run C02 focused suite and confirm exact old registry fingerprint is consumed"
+      ],
+      "rank_scores": {
+        "authority_correctness": 2,
+        "verified_nodes_preserved": 5,
+        "implementation_surface": 4,
+        "verifier_surface": 5,
+        "historical_evidence": 4,
+        "few_reverifications": 5,
+        "low_generic_exception_risk": 5,
+        "time_to_e03": 2,
+        "time_to_c03": 3,
+        "maintainability": 3
+      }
+    },
+    {
+      "id": "B",
+      "name": "Governed contract advancement with C02 successor compatibility",
+      "disposition": "RECOMMENDED",
+      "assessment": "Preserve historical E02/C02 evidence and frozen cores. Stable controller records C02 VERIFIED at 44a7d4d and E02 READY with null candidate. The current E02 candidate lacks the consumed/produced service snapshot and immutable registry source binding required for a self-transition. First establish a versioned, exact producer successor accepted by the governing verifier; then create a new C02 successor core or overlay and candidate generation on a tree containing the new service blob. Re-run focused compatibility and verifier checks before any registry publication.",
+      "c02_effect": "Old C02 candidate cannot remain VERIFIED against the new registry fingerprint. New candidate/tree and exact successor consumed snapshot are required; compatibility-only verification does not refresh the old candidate's identity.",
+      "required_surface": [
+        "E02 producer successor/reconciliation accepted under exact transition authority with explicit old consumed and new produced service fingerprints",
+        "C02 immutable successor core or versioned overlay, without editing stable frozen core v1.0.2",
+        "New C02 candidate and regenerated tree identity",
+        "Immutable registry source pin and fingerprint update under separate authority",
+        "Verifier checks for registry/source/producer/consumer/overlay consistency",
+        "Exact C03 dependency reconciliation and E03 overlay/preflight repair"
+      ],
+      "rank_scores": {
+        "authority_correctness": 5,
+        "verified_nodes_preserved": 3,
+        "implementation_surface": 3,
+        "verifier_surface": 3,
+        "historical_evidence": 5,
+        "few_reverifications": 2,
+        "low_generic_exception_risk": 5,
+        "time_to_e03": 3,
+        "time_to_c03": 2,
+        "maintainability": 4
+      }
+    },
+    {
+      "id": "C",
+      "name": "Generalized contract transition ledger",
+      "disposition": "REJECT_FOR_THIS_TASK",
+      "assessment": "The existing B04 transition reconciliation is a bounded producer self-transition record; the persistent indexer's digest/location lifecycle is not a universal ledger. A generic historical-consumer ledger would add event and verifier semantics with false-green risk not justified by this one transition.",
+      "c02_effect": "Could encode a compatibility exception and conceal stale C02 evidence unless exact consumer candidate, source blob, test proof, and supersession lifecycle are independently verified.",
+      "rank_scores": {
+        "authority_correctness": 2,
+        "verified_nodes_preserved": 2,
+        "implementation_surface": 1,
+        "verifier_surface": 1,
+        "historical_evidence": 3,
+        "few_reverifications": 1,
+        "low_generic_exception_risk": 1,
+        "time_to_e03": 1,
+        "time_to_c03": 1,
+        "maintainability": 1
+      }
+    },
+    {
+      "id": "D",
+      "name": "Split contract",
+      "disposition": "NOT_RECOMMENDED_HIGHEST_CHURN",
+      "assessment": "A narrower E02-owned refinement-authority contract is conceivable, but the existing real-source service owns the Gate-3 check and artifact ordering. Extraction and caller routing would add contract, code, registry, packet, and verifier surface; no proven isolated boundary currently avoids C02 impact.",
+      "c02_effect": "Potentially avoids a direct fingerprint transition only if the old service blob and C02 execution path remain semantically unaffected; this is unproven until a concrete architecture and tests exist.",
+      "rank_scores": {
+        "authority_correctness": 3,
+        "verified_nodes_preserved": 4,
+        "implementation_surface": 1,
+        "verifier_surface": 2,
+        "historical_evidence": 4,
+        "few_reverifications": 4,
+        "low_generic_exception_risk": 4,
+        "time_to_e03": 1,
+        "time_to_c03": 2,
+        "maintainability": 2
+      }
+    }
+  ],
+  "recommendation": "B",
+  "approval_gate": "Owner design approval must precede implementation planning.",
+  "mutation_scope": "No Atlas/controller/registry/product mutation; no implementation plan."
+}
