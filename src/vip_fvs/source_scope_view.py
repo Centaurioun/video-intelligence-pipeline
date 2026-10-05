@@ -1,8 +1,9 @@
 """Resolve a stable, exact source view before any source-member enumeration.
 
 The adapter is a trusted composition-root dependency. Its acquisition API must
-return a native immutable snapshot token or a verifiable stability lease; a
-caller-provided boolean is never accepted as view evidence.
+return a native immutable snapshot token; stability leases remain unsupported
+until a reviewed lifetime contract exists. A caller-provided boolean is never
+accepted as view evidence.
 """
 from __future__ import annotations
 
