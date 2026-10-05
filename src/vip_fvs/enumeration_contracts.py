@@ -10,11 +10,12 @@ from dataclasses import dataclass
 from datetime import datetime
 import hashlib
 import json
+from pathlib import Path
 import re
 from typing import Any, Mapping
 from uuid import UUID
 
-from .source_adapter import MultiSourceManifest, _canonical_manifest_bytes, _manifest_body
+from .source_adapter import MultiSourceManifest, SourceManifestEntry, _canonical_manifest_bytes, _entry_dict, _manifest_body
 
 
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z", re.ASCII)
@@ -40,10 +41,10 @@ RECEIPT_ROLE = "ENUMERATION_RECEIPT"
 def _plain_value(value: Any) -> Any:
     """Convert frozen record/tuple containers to JSON data without coercion."""
     if hasattr(value, "to_dict") and callable(value.to_dict):
-        return value.to_dict()
+        return _plain_value(value.to_dict())
     if isinstance(value, Mapping):
-        return dict(value)
-    if isinstance(value, tuple):
+        return {key: _plain_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
         return [_plain_value(item) for item in value]
     return value
 
@@ -176,9 +177,133 @@ def record_digest_body(value: Any, digest_field: str) -> str:
     return canonical_digest(record_body(value, digest_field))
 
 
-def _sealed_fields(value: Mapping[str, Any], digest_field: str) -> dict[str, Any]:
-    body = {key: _plain_value(item) for key, item in value.items() if key != digest_field}
-    return body | {digest_field: canonical_digest(body)}
+@dataclass(frozen=True)
+class EnumerationArtifactRef:
+    artifact_id: str
+    artifact_digest: str
+
+    _FIELDS = ("artifact_id", "artifact_digest")
+
+    def __post_init__(self) -> None:
+        _sha256(self.artifact_digest, "artifact_digest")
+        expected = "c03-enumeration-artifact:sha256:" + self.artifact_digest
+        if self.artifact_id != expected:
+            raise ValueError("artifact_id must content-address artifact_digest")
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> "EnumerationArtifactRef":
+        return cls(**_closed_dict(value, cls._FIELDS, record="EnumerationArtifactRef"))
+
+    def to_dict(self) -> dict[str, str]:
+        return {"artifact_id": self.artifact_id, "artifact_digest": self.artifact_digest}
+
+
+@dataclass(frozen=True)
+class EnumerationArtifactEnvelope:
+    schema_version: str
+    artifact_type: str
+    attempt_id: str
+    payload_digest: str
+
+    _FIELDS = ("schema_version", "artifact_type", "attempt_id", "payload_digest")
+
+    def __post_init__(self) -> None:
+        if self.schema_version != "vip_fvs.enumeration_artifact_envelope.v1":
+            raise ValueError("schema_version mismatch")
+        if self.artifact_type != "C03_COMPLETED_ENUMERATION":
+            raise ValueError("artifact_type must be C03_COMPLETED_ENUMERATION")
+        _authority_id(self.attempt_id, "enum-attempt", "attempt_id")
+        _sha256(self.payload_digest, "payload_digest")
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> "EnumerationArtifactEnvelope":
+        return cls(**_closed_dict(value, cls._FIELDS, record="EnumerationArtifactEnvelope"))
+
+    def to_dict(self) -> dict[str, str]:
+        return {name: getattr(self, name) for name in self._FIELDS}
+
+
+@dataclass(frozen=True)
+class CompletedEnumerationArtifact:
+    schema_version: str
+    attempt_id: str
+    source_scope_id: str
+    scope_definition_digest: str
+    source_view_ref: str
+    source_view_digest: str
+    snapshot_revision_id: str
+    enumeration_status: str
+    entry_count: int
+    entry_set_digest: str
+    producer_id: str
+    configuration_digest: str
+    scope_policy_decision_ref: str
+    scope_policy_decision_digest: str
+    result_entries: tuple[SourceManifestEntry, ...]
+
+    _FIELDS = (
+        "schema_version", "attempt_id", "source_scope_id", "scope_definition_digest", "source_view_ref",
+        "source_view_digest", "snapshot_revision_id", "enumeration_status", "entry_count", "entry_set_digest",
+        "producer_id", "configuration_digest", "scope_policy_decision_ref", "scope_policy_decision_digest",
+        "result_entries",
+    )
+
+    def __post_init__(self) -> None:
+        if self.schema_version != "vip_fvs.completed_enumeration_artifact.v1":
+            raise ValueError("schema_version mismatch")
+        _authority_id(self.attempt_id, "enum-attempt", "attempt_id")
+        _authority_id(self.snapshot_revision_id, "snapshot-revision", "snapshot_revision_id")
+        _authority_id(self.scope_policy_decision_ref, "scope-policy", "scope_policy_decision_ref")
+        _exact_scope(self.source_scope_id, "source_scope_id")
+        _opaque(self.source_view_ref, "source_view_ref")
+        for name in ("scope_definition_digest", "source_view_digest", "entry_set_digest", "configuration_digest", "scope_policy_decision_digest"):
+            _sha256(getattr(self, name), name)
+        _identity(self.producer_id, "producer_id")
+        if self.enumeration_status not in TERMINAL_STATES:
+            raise ValueError("enumeration_status must be a terminal enumeration state")
+        _count(self.entry_count)
+        if not isinstance(self.result_entries, tuple) or any(type(entry) is not SourceManifestEntry for entry in self.result_entries):
+            raise ValueError("result_entries must be an immutable tuple of SourceManifestEntry")
+        if self.entry_count != len(self.result_entries):
+            raise ValueError("entry_count must equal len(result_entries)")
+        revisions = [entry.revision_id for entry in self.result_entries]
+        locators = [str(entry.source_path) for entry in self.result_entries]
+        if len(set(revisions)) != len(revisions) or len(set(locators)) != len(locators):
+            raise ValueError("result_entries contain duplicate exact source members")
+        ordered = tuple(sorted(self.result_entries, key=lambda entry: (entry.revision_id.encode("utf-8"), str(entry.source_path).encode("utf-8"))))
+        if ordered != self.result_entries:
+            raise ValueError("result_entries are not canonically ordered")
+        expected_entry_digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body(self.result_entries))).hexdigest()
+        if self.entry_set_digest != expected_entry_digest:
+            raise ValueError("entry_set_digest does not match the legacy manifest projection")
+        if self.enumeration_status == "COMPLETE" and self.entry_count > 0:
+            MultiSourceManifest(self.result_entries, self.entry_set_digest)
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> "CompletedEnumerationArtifact":
+        data = _closed_dict(value, cls._FIELDS, record="CompletedEnumerationArtifact")
+        if not isinstance(data["result_entries"], list):
+            raise ValueError("result_entries must be an array")
+        entries = []
+        for row in data["result_entries"]:
+            if not isinstance(row, Mapping) or set(row) != set((
+                "revision_id", "content_id", "source_path", "source_sha256", "selected_stream_index",
+                "selection_source", "inventory_digest", "policy_decision_ref", "custody_state",
+                "inventory_artifact_id", "inventory_payload_digest",
+            )):
+                raise ValueError("result entry fields mismatch")
+            fields_value = dict(row)
+            if not isinstance(fields_value["source_path"], str):
+                raise ValueError("result entry source_path must be a string")
+            fields_value["source_path"] = Path(fields_value["source_path"])
+            entries.append(SourceManifestEntry(**fields_value))
+        data["result_entries"] = tuple(entries)
+        return cls(**data)
+
+    def to_dict(self) -> dict[str, Any]:
+        result = {name: getattr(self, name) for name in self._FIELDS}
+        result["result_entries"] = [_entry_dict(entry) for entry in self.result_entries]
+        return result
 
 
 @dataclass(frozen=True)
@@ -197,7 +322,7 @@ class CompletedEnumerationAttempt:
     state: str
     started_at: str
     finished_at: str
-    enumeration_artifact_ref: str
+    enumeration_artifact_ref: EnumerationArtifactRef
     enumeration_artifact_digest: str
     scope_policy_decision_ref: str
     scope_policy_decision_digest: str
@@ -223,10 +348,9 @@ class CompletedEnumerationAttempt:
         for name in ("scope_definition_digest", "source_view_digest", "entry_set_digest", "configuration_digest", "enumeration_artifact_digest", "scope_policy_decision_digest", "attempt_digest"):
             _sha256(getattr(self, name), name)
         _identity(self.producer_id, "producer_id")
-        _opaque(self.enumeration_artifact_ref, "enumeration_artifact_ref")
-        if not self.enumeration_artifact_ref.startswith("c03-enumeration-artifact:sha256:"):
-            raise ValueError("enumeration_artifact_ref must be a content-addressed C03 artifact reference")
-        if self.enumeration_artifact_ref.rsplit(":", 1)[-1] != self.enumeration_artifact_digest:
+        if not isinstance(self.enumeration_artifact_ref, EnumerationArtifactRef):
+            raise ValueError("enumeration_artifact_ref must be EnumerationArtifactRef")
+        if self.enumeration_artifact_ref.artifact_digest != self.enumeration_artifact_digest:
             raise ValueError("enumeration_artifact_ref and digest mismatch")
         if self.state not in TERMINAL_STATES:
             raise ValueError("state must be a terminal enumeration state")
@@ -254,11 +378,15 @@ class CompletedEnumerationAttempt:
         data = _closed_dict(value, cls._FIELDS, record="CompletedEnumerationAttempt", digest_field="attempt_digest")
         if not isinstance(data["failure_refs"], list):
             raise ValueError("failure_refs must be an array")
+        if not isinstance(data["enumeration_artifact_ref"], Mapping):
+            raise ValueError("enumeration_artifact_ref must be a closed reference object")
+        data["enumeration_artifact_ref"] = EnumerationArtifactRef.from_dict(data["enumeration_artifact_ref"])
         data["failure_refs"] = tuple(data["failure_refs"])
         return cls(**data)
 
     def to_dict(self) -> dict[str, Any]:
         result = {name: getattr(self, name) for name in self._FIELDS}
+        result["enumeration_artifact_ref"] = self.enumeration_artifact_ref.to_dict()
         result["failure_refs"] = list(self.failure_refs)
         return result
 
@@ -337,7 +465,7 @@ class CompletedEnumerationReceipt:
     enumeration_status: str
     entry_set_digest: str
     entry_count: int
-    enumeration_artifact_ref: str
+    enumeration_artifact_ref: EnumerationArtifactRef
     enumeration_artifact_digest: str
     scope_policy_decision_ref: str
     scope_policy_decision_digest: str
@@ -383,8 +511,7 @@ class CompletedEnumerationReceipt:
         _identity(self.receipt_issuer_id, "receipt_issuer_id")
         _identity(self.scope_policy_issuer_id, "scope_policy_issuer_id")
         _timestamp(self.issued_at, "issued_at")
-        _opaque(self.enumeration_artifact_ref, "enumeration_artifact_ref")
-        if not self.enumeration_artifact_ref.startswith("c03-enumeration-artifact:sha256:") or self.enumeration_artifact_ref.rsplit(":", 1)[-1] != self.enumeration_artifact_digest:
+        if not isinstance(self.enumeration_artifact_ref, EnumerationArtifactRef) or self.enumeration_artifact_ref.artifact_digest != self.enumeration_artifact_digest:
             raise ValueError("enumeration artifact ref/digest mismatch")
         body = {name: getattr(self, name) for name in self._FIELDS if name != "receipt_digest"}
         if canonical_digest(body) != self.receipt_digest:
@@ -392,10 +519,16 @@ class CompletedEnumerationReceipt:
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> "CompletedEnumerationReceipt":
-        return cls(**_closed_dict(value, cls._FIELDS, record="CompletedEnumerationReceipt", digest_field="receipt_digest"))
+        data = _closed_dict(value, cls._FIELDS, record="CompletedEnumerationReceipt", digest_field="receipt_digest")
+        if not isinstance(data["enumeration_artifact_ref"], Mapping):
+            raise ValueError("enumeration_artifact_ref must be a closed reference object")
+        data["enumeration_artifact_ref"] = EnumerationArtifactRef.from_dict(data["enumeration_artifact_ref"])
+        return cls(**data)
 
     def to_dict(self) -> dict[str, Any]:
-        return {name: getattr(self, name) for name in self._FIELDS}
+        result = {name: getattr(self, name) for name in self._FIELDS}
+        result["enumeration_artifact_ref"] = self.enumeration_artifact_ref.to_dict()
+        return result
 
 
 @dataclass(frozen=True)
@@ -538,6 +671,64 @@ def completed_receipt_digest(record: CompletedEnumerationReceipt) -> str:
     return canonical_digest(completed_receipt_body(record))
 
 
+def completed_artifact_body(record: CompletedEnumerationArtifact) -> dict[str, Any]:
+    if not isinstance(record, CompletedEnumerationArtifact):
+        raise TypeError("record must be CompletedEnumerationArtifact")
+    return record.to_dict()
+
+
+def completed_artifact_payload_digest(record: CompletedEnumerationArtifact) -> str:
+    return canonical_digest(completed_artifact_body(record))
+
+
+def enumeration_artifact_envelope_digest(envelope: EnumerationArtifactEnvelope) -> str:
+    if not isinstance(envelope, EnumerationArtifactEnvelope):
+        raise TypeError("envelope must be EnumerationArtifactEnvelope")
+    return canonical_digest(envelope.to_dict())
+
+
+def enumeration_artifact_ref(envelope: EnumerationArtifactEnvelope) -> EnumerationArtifactRef:
+    digest = enumeration_artifact_envelope_digest(envelope)
+    return EnumerationArtifactRef("c03-enumeration-artifact:sha256:" + digest, digest)
+
+
+def validate_artifact_envelope_binding(
+    artifact: CompletedEnumerationArtifact,
+    envelope: EnumerationArtifactEnvelope,
+    reference: EnumerationArtifactRef,
+) -> None:
+    if not isinstance(artifact, CompletedEnumerationArtifact) or not isinstance(envelope, EnumerationArtifactEnvelope) or not isinstance(reference, EnumerationArtifactRef):
+        raise TypeError("artifact, envelope, and reference must be their closed contract values")
+    if artifact.attempt_id != envelope.attempt_id:
+        raise ValueError("artifact and envelope attempt binding mismatch")
+    if completed_artifact_payload_digest(artifact) != envelope.payload_digest:
+        raise ValueError("envelope payload_digest does not match completed artifact")
+    if enumeration_artifact_ref(envelope) != reference:
+        raise ValueError("artifact reference does not content-address the envelope")
+
+
+def validate_attempt_artifact_binding(attempt: CompletedEnumerationAttempt, artifact: CompletedEnumerationArtifact) -> None:
+    if not isinstance(attempt, CompletedEnumerationAttempt) or not isinstance(artifact, CompletedEnumerationArtifact):
+        raise TypeError("attempt and artifact must be their closed contract values")
+    expected = {
+        "attempt_id": attempt.attempt_id,
+        "source_scope_id": attempt.source_scope_id,
+        "scope_definition_digest": attempt.scope_definition_digest,
+        "source_view_ref": attempt.source_view_ref,
+        "source_view_digest": attempt.source_view_digest,
+        "snapshot_revision_id": attempt.snapshot_revision_id,
+        "enumeration_status": attempt.state,
+        "entry_count": attempt.entry_count,
+        "entry_set_digest": attempt.entry_set_digest,
+        "producer_id": attempt.producer_id,
+        "configuration_digest": attempt.configuration_digest,
+        "scope_policy_decision_ref": attempt.scope_policy_decision_ref,
+        "scope_policy_decision_digest": attempt.scope_policy_decision_digest,
+    }
+    if any(getattr(artifact, name) != value for name, value in expected.items()):
+        raise ValueError("attempt and artifact binding mismatch")
+
+
 def revocation_record_body(record: RevocationRecord) -> dict[str, Any]:
     if not isinstance(record, RevocationRecord):
         raise TypeError("record must be RevocationRecord")
@@ -622,26 +813,45 @@ def source_view_digest(**kwargs: str) -> str:
     return canonical_digest(source_view_body(**kwargs))
 
 
+def _mapping_value(value: Any, field: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        raise TypeError(f"{field} must be a mapping")
+    return value
+
+
+def configuration_body(configuration: Mapping[str, Any]) -> dict[str, Any]:
+    return {"schema_version": "vip_fvs.enumeration_configuration.v1", "configuration": _mapping_value(configuration, "configuration")}
+
+
 def configuration_digest(configuration: Mapping[str, Any]) -> str:
-    return canonical_digest({"schema_version": "vip_fvs.enumeration_configuration.v1", "configuration": configuration})
+    return canonical_digest(configuration_body(configuration))
 
 
 def policy_configuration_digest(configuration: Mapping[str, Any]) -> str:
+    _mapping_value(configuration, "configuration")
     return canonical_digest({"schema_version": "vip_fvs.scope_enumeration_policy_config.v1", "configuration": configuration})
 
 
 def adapter_definition_digest(definition: Mapping[str, Any]) -> str:
+    _mapping_value(definition, "definition")
     return canonical_digest({"schema_version": "vip_fvs.source_adapter_scope_definition.v1", "definition": definition})
 
 
 def source_view_descriptor_digest(descriptor: Mapping[str, Any]) -> str:
+    _mapping_value(descriptor, "descriptor")
     return canonical_digest({"schema_version": "vip_fvs.source_view_descriptor.v1", "descriptor": descriptor})
 
 
 def entry_set_digest_for_entries(entries: tuple[Any, ...]) -> str:
     """Hash the legacy manifest projection; callers must never pass an empty list."""
-    if not isinstance(entries, tuple) or not entries:
+    if not isinstance(entries, tuple) or not entries or any(type(entry) is not SourceManifestEntry for entry in entries):
         raise ValueError("entry set requires a non-empty manifest entry tuple")
+    revisions = [entry.revision_id for entry in entries]
+    locators = [str(entry.source_path) for entry in entries]
+    if len(set(revisions)) != len(revisions) or len(set(locators)) != len(locators):
+        raise ValueError("entry set contains duplicate source members")
+    if entries != tuple(sorted(entries, key=lambda entry: (entry.revision_id.encode("utf-8"), str(entry.source_path).encode("utf-8")))):
+        raise ValueError("entry set is not in canonical manifest order")
     body = _manifest_body(entries)
     return hashlib.sha256(_canonical_manifest_bytes(body)).hexdigest()
 

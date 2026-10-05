@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+import vip_fvs.enumeration_contracts as contracts
 
 from vip_fvs.enumeration_contracts import (
     CompletedEnumerationAttempt,
@@ -57,7 +58,7 @@ ATTEMPT = {
     "state": "COMPLETE",
     "started_at": "2026-10-05T10:00:00.000000Z",
     "finished_at": "2026-10-05T10:00:01.000000Z",
-    "enumeration_artifact_ref": "c03-enumeration-artifact:sha256:" + "5" * 64,
+    "enumeration_artifact_ref": {"artifact_id": "c03-enumeration-artifact:sha256:" + "5" * 64, "artifact_digest": "5" * 64},
     "enumeration_artifact_digest": "5" * 64,
     "scope_policy_decision_ref": "c03:scope-policy:123e4567-e89b-42d3-a456-426614174002",
     "scope_policy_decision_digest": "196ad808ecb5172bdbd3343b3e268193dedc9a7d4f9e3262a5d46f0d9106760c",
@@ -287,10 +288,10 @@ def test_scope_definition_and_source_view_preimages_match_independent_golden_byt
 
 def test_attempt_digest_uses_exact_self_excluded_body_golden_preimage():
     record = _record(CompletedEnumerationAttempt, ATTEMPT | {"attempt_digest": "d" * 64})
-    expected = b'{"attempt_id":"c03:enum-attempt:123e4567-e89b-42d3-a456-426614174000","configuration_digest":"4444444444444444444444444444444444444444444444444444444444444444","entry_count":1,"entry_set_digest":"3333333333333333333333333333333333333333333333333333333333333333","enumeration_artifact_digest":"5555555555555555555555555555555555555555555555555555555555555555","enumeration_artifact_ref":"c03-enumeration-artifact:sha256:5555555555555555555555555555555555555555555555555555555555555555","failure_refs":[],"finished_at":"2026-10-05T10:00:01.000000Z","producer_id":"local.enumerator.v1","schema_version":"vip_fvs.completed_enumeration_attempt.v1","scope_definition_digest":"1111111111111111111111111111111111111111111111111111111111111111","scope_policy_decision_digest":"196ad808ecb5172bdbd3343b3e268193dedc9a7d4f9e3262a5d46f0d9106760c","scope_policy_decision_ref":"c03:scope-policy:123e4567-e89b-42d3-a456-426614174002","snapshot_revision_id":"c03:snapshot-revision:123e4567-e89b-42d3-a456-426614174001","source_scope_id":"adapter-x:scope-1","source_view_digest":"2222222222222222222222222222222222222222222222222222222222222222","source_view_ref":"view:revision-7","started_at":"2026-10-05T10:00:00.000000Z","state":"COMPLETE"}'
+    expected = b'{"attempt_id":"c03:enum-attempt:123e4567-e89b-42d3-a456-426614174000","configuration_digest":"4444444444444444444444444444444444444444444444444444444444444444","entry_count":1,"entry_set_digest":"3333333333333333333333333333333333333333333333333333333333333333","enumeration_artifact_digest":"5555555555555555555555555555555555555555555555555555555555555555","enumeration_artifact_ref":{"artifact_digest":"5555555555555555555555555555555555555555555555555555555555555555","artifact_id":"c03-enumeration-artifact:sha256:5555555555555555555555555555555555555555555555555555555555555555"},"failure_refs":[],"finished_at":"2026-10-05T10:00:01.000000Z","producer_id":"local.enumerator.v1","schema_version":"vip_fvs.completed_enumeration_attempt.v1","scope_definition_digest":"1111111111111111111111111111111111111111111111111111111111111111","scope_policy_decision_digest":"196ad808ecb5172bdbd3343b3e268193dedc9a7d4f9e3262a5d46f0d9106760c","scope_policy_decision_ref":"c03:scope-policy:123e4567-e89b-42d3-a456-426614174002","snapshot_revision_id":"c03:snapshot-revision:123e4567-e89b-42d3-a456-426614174001","source_scope_id":"adapter-x:scope-1","source_view_digest":"2222222222222222222222222222222222222222222222222222222222222222","source_view_ref":"view:revision-7","started_at":"2026-10-05T10:00:00.000000Z","state":"COMPLETE"}'
     assert completed_attempt_body(record) == json.loads(expected)
     assert canonical_json_bytes(completed_attempt_body(record)) == expected
-    assert completed_attempt_digest(record) == "6f2ab230f56c88388216f5530c6406bc096ee7f3397a7247309d80de79c36e40"
+    assert completed_attempt_digest(record) == "dc8c471e913e5adec0a5abdb93eb7851a6ec3efa3e3586d9a1c309c3571923a6"
 
 
 def test_policy_and_receipt_digests_use_their_exact_self_excluded_bodies():
@@ -301,7 +302,9 @@ def test_policy_and_receipt_digests_use_their_exact_self_excluded_bodies():
     assert canonical_json_bytes(policy_decision_body(policy)) == expected_policy
     assert policy_decision_digest(policy) == "196ad808ecb5172bdbd3343b3e268193dedc9a7d4f9e3262a5d46f0d9106760c"
     assert completed_receipt_body(receipt)["schema_version"] == "vip_fvs.completed_enumeration_receipt.v1"
-    assert completed_receipt_digest(receipt) == "f53b998df0f93a842489ff9195756b827c84bd7e8b20ba5616fecd92b13a1b8c"
+    expected_receipt = b'{"attempt_id":"c03:enum-attempt:123e4567-e89b-42d3-a456-426614174000","configuration_digest":"4444444444444444444444444444444444444444444444444444444444444444","entry_count":1,"entry_set_digest":"3333333333333333333333333333333333333333333333333333333333333333","enumeration_artifact_digest":"5555555555555555555555555555555555555555555555555555555555555555","enumeration_artifact_ref":{"artifact_digest":"5555555555555555555555555555555555555555555555555555555555555555","artifact_id":"c03-enumeration-artifact:sha256:5555555555555555555555555555555555555555555555555555555555555555"},"enumeration_status":"COMPLETE","issued_at":"2026-10-05T10:00:02.000000Z","policy_issuer_registry_record_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","producer_id":"local.enumerator.v1","producer_registry_record_digest":"8888888888888888888888888888888888888888888888888888888888888888","receipt_id":"c03:enum-receipt:123e4567-e89b-42d3-a456-426614174003","receipt_issuer_id":"receipt.authority","receipt_issuer_registry_record_digest":"9999999999999999999999999999999999999999999999999999999999999999","schema_version":"vip_fvs.completed_enumeration_receipt.v1","scope_definition_digest":"1111111111111111111111111111111111111111111111111111111111111111","scope_policy_decision_digest":"196ad808ecb5172bdbd3343b3e268193dedc9a7d4f9e3262a5d46f0d9106760c","scope_policy_decision_ref":"c03:scope-policy:123e4567-e89b-42d3-a456-426614174002","scope_policy_issuer_id":"policy.authority","snapshot_revision_id":"c03:snapshot-revision:123e4567-e89b-42d3-a456-426614174001","source_scope_id":"adapter-x:scope-1","source_view_digest":"2222222222222222222222222222222222222222222222222222222222222222","source_view_ref":"view:revision-7","trust_registry_digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}'
+    assert canonical_json_bytes(completed_receipt_body(receipt)) == expected_receipt
+    assert completed_receipt_digest(receipt) == "86b005dfefd0d594343cc5b30775c2a3a1f758825f800e2e44ebeb2d0ae53e75"
 
 
 def test_receipt_tuple_must_match_its_attempt_policy_and_exact_source_view():
@@ -362,3 +365,99 @@ def test_create_once_identity_is_idempotent_only_for_identical_canonical_bytes()
     another_identity = _record(CompletedEnumerationAttempt, ATTEMPT | {"attempt_id": "c03:enum-attempt:123e4567-e89b-42d3-a456-426614174005"})
     with pytest.raises(ValueError, match="ambiguous"):
         create_once_bytes(first, another_identity)
+
+
+def test_artifact_values_are_closed_and_bind_payload_envelope_and_content_address():
+    payload_values = {
+        "schema_version": "vip_fvs.completed_enumeration_artifact.v1",
+        "attempt_id": ATTEMPT["attempt_id"],
+        "source_scope_id": ATTEMPT["source_scope_id"],
+        "scope_definition_digest": ATTEMPT["scope_definition_digest"],
+        "source_view_ref": ATTEMPT["source_view_ref"],
+        "source_view_digest": ATTEMPT["source_view_digest"],
+        "snapshot_revision_id": ATTEMPT["snapshot_revision_id"],
+        "enumeration_status": "COMPLETE",
+        "entry_count": 0,
+        "entry_set_digest": "23fccfd5c114e6dcfeab9c34bd8eb0dce61a2ca85cb300864ad4585edffea5ae",
+        "producer_id": ATTEMPT["producer_id"],
+        "configuration_digest": ATTEMPT["configuration_digest"],
+        "scope_policy_decision_ref": ATTEMPT["scope_policy_decision_ref"],
+        "scope_policy_decision_digest": ATTEMPT["scope_policy_decision_digest"],
+        "result_entries": [],
+    }
+    artifact = contracts.CompletedEnumerationArtifact.from_dict(payload_values)
+    assert artifact.entry_count == 0
+    assert contracts.completed_artifact_payload_digest(artifact) == "7062eab9ce09a370439501fd2a8d9889c56904ce6e4068c82e9094ae8c08165b"
+    expected_payload = b'{"attempt_id":"c03:enum-attempt:123e4567-e89b-42d3-a456-426614174000","configuration_digest":"4444444444444444444444444444444444444444444444444444444444444444","entry_count":0,"entry_set_digest":"23fccfd5c114e6dcfeab9c34bd8eb0dce61a2ca85cb300864ad4585edffea5ae","enumeration_status":"COMPLETE","producer_id":"local.enumerator.v1","result_entries":[],"schema_version":"vip_fvs.completed_enumeration_artifact.v1","scope_definition_digest":"1111111111111111111111111111111111111111111111111111111111111111","scope_policy_decision_digest":"196ad808ecb5172bdbd3343b3e268193dedc9a7d4f9e3262a5d46f0d9106760c","scope_policy_decision_ref":"c03:scope-policy:123e4567-e89b-42d3-a456-426614174002","snapshot_revision_id":"c03:snapshot-revision:123e4567-e89b-42d3-a456-426614174001","source_scope_id":"adapter-x:scope-1","source_view_digest":"2222222222222222222222222222222222222222222222222222222222222222","source_view_ref":"view:revision-7"}'
+    assert canonical_json_bytes(contracts.completed_artifact_body(artifact)) == expected_payload
+    envelope = contracts.EnumerationArtifactEnvelope.from_dict({
+        "schema_version": "vip_fvs.enumeration_artifact_envelope.v1",
+        "artifact_type": "C03_COMPLETED_ENUMERATION",
+        "attempt_id": ATTEMPT["attempt_id"],
+        "payload_digest": "7062eab9ce09a370439501fd2a8d9889c56904ce6e4068c82e9094ae8c08165b",
+    })
+    expected_envelope = b'{"artifact_type":"C03_COMPLETED_ENUMERATION","attempt_id":"c03:enum-attempt:123e4567-e89b-42d3-a456-426614174000","payload_digest":"7062eab9ce09a370439501fd2a8d9889c56904ce6e4068c82e9094ae8c08165b","schema_version":"vip_fvs.enumeration_artifact_envelope.v1"}'
+    assert canonical_json_bytes(envelope.to_dict()) == expected_envelope
+    envelope_digest = contracts.enumeration_artifact_envelope_digest(envelope)
+    assert envelope_digest == "254f9a9eaaadce80c5f858dcc39f1498f17fcda63e116b4465bd88d8be105002"
+    artifact_ref = contracts.EnumerationArtifactRef.from_dict({
+        "artifact_id": "c03-enumeration-artifact:sha256:" + envelope_digest,
+        "artifact_digest": envelope_digest,
+    })
+    assert contracts.enumeration_artifact_ref(envelope) == artifact_ref
+    contracts.validate_artifact_envelope_binding(artifact, envelope, artifact_ref)
+    attempt_values = ATTEMPT | {
+        "entry_count": 0,
+        "entry_set_digest": "23fccfd5c114e6dcfeab9c34bd8eb0dce61a2ca85cb300864ad4585edffea5ae",
+        "enumeration_artifact_ref": artifact_ref.to_dict(),
+        "enumeration_artifact_digest": envelope_digest,
+    }
+    bound_attempt = _record(CompletedEnumerationAttempt, attempt_values)
+    contracts.validate_attempt_artifact_binding(bound_attempt, artifact)
+    wrong_scope_artifact = contracts.CompletedEnumerationArtifact.from_dict(payload_values | {"source_scope_id": "adapter-x:other-scope"})
+    with pytest.raises(ValueError, match="attempt and artifact binding"):
+        contracts.validate_attempt_artifact_binding(bound_attempt, wrong_scope_artifact)
+    for bad in (payload_values | {"unknown": 1}, payload_values | {"entry_count": True}):
+        with pytest.raises((TypeError, ValueError)):
+            contracts.CompletedEnumerationArtifact.from_dict(bad)
+    with pytest.raises(ValueError, match="unknown"):
+        contracts.EnumerationArtifactEnvelope.from_dict(envelope.to_dict() | {"issuer_id": "producer.selected"})
+    with pytest.raises(ValueError, match="artifact_id"):
+        contracts.EnumerationArtifactRef.from_dict({"artifact_id": "wrong", "artifact_digest": envelope_digest})
+    with pytest.raises(ValueError, match="artifact_digest"):
+        contracts.EnumerationArtifactRef.from_dict({"artifact_id": artifact_ref.artifact_id, "artifact_digest": "0" * 64})
+    with pytest.raises(ValueError, match="attempt binding"):
+        other_attempt_envelope = contracts.EnumerationArtifactEnvelope.from_dict(envelope.to_dict() | {"attempt_id": "c03:enum-attempt:123e4567-e89b-42d3-a456-426614174005"})
+        contracts.validate_artifact_envelope_binding(artifact, other_attempt_envelope, contracts.enumeration_artifact_ref(other_attempt_envelope))
+
+    partial_values = payload_values | {"enumeration_status": "PARTIAL"}
+    partial_artifact = contracts.CompletedEnumerationArtifact.from_dict(partial_values)
+    assert partial_artifact.entry_count == 0
+    with pytest.raises(ValueError, match="attempt and artifact"):
+        contracts.validate_attempt_artifact_binding(_record(CompletedEnumerationAttempt, ATTEMPT | {"state": "PARTIAL"}), partial_artifact)
+    with pytest.raises(ValueError, match="COMPLETE"):
+        _record(CompletedEnumerationReceipt, RECEIPT | {"enumeration_status": "PARTIAL"})
+
+    populated_entry = {
+        "revision_id": "rev-α", "content_id": "sha256:synthetic", "source_path": "/media/clip.mp4",
+        "source_sha256": "a" * 64, "selected_stream_index": 0, "selection_source": "synthetic",
+        "inventory_digest": "b" * 64, "policy_decision_ref": "policy.synthetic", "custody_state": "PRESERVED",
+        "inventory_artifact_id": None, "inventory_payload_digest": None,
+    }
+    populated_values = payload_values | {"entry_count": 1, "entry_set_digest": "c42fff46a0c0d706a24f75825f4d246dea2f8e4c1ab615ea79190de2fd9f8c9d", "result_entries": [populated_entry]}
+    populated_artifact = contracts.CompletedEnumerationArtifact.from_dict(populated_values)
+    assert populated_artifact.entry_count == 1
+    with pytest.raises(ValueError, match="entry_set_digest"):
+        contracts.CompletedEnumerationArtifact.from_dict(populated_values | {"entry_set_digest": "d" * 64})
+
+
+@pytest.mark.parametrize("configuration_helper", [
+    contracts.configuration_digest,
+    contracts.policy_configuration_digest,
+    contracts.adapter_definition_digest,
+    contracts.source_view_descriptor_digest,
+])
+def test_configuration_and_descriptor_digest_helpers_require_maps(configuration_helper):
+    with pytest.raises(TypeError, match="mapping"):
+        configuration_helper(["not", "a", "map"])
+    configuration_helper({"mode": "fixed"})
