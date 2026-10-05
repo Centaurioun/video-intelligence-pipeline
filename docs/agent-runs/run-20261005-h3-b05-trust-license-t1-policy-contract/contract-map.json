@@ -1,0 +1,86 @@
+{
+  "schema": "h3-b05-trust-license-t1-contract-map.v1",
+  "task": "H3-B05-SOURCE-TRUST-LICENSE-T1-POLICY-CONTRACT",
+  "plan_head": "e94e1125630836ada8ef219305da47f9e6ba8b27",
+  "design_head": "232989409126152fb076e9516b01be693607353f",
+  "candidate_head": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+  "candidate_tree": "3ad7d88fe81e4fe7ade21c972f38c5c21224dd4b",
+  "contract_version": "h3-b05-model-selection-candidate-admission.v2",
+  "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+  "policy_json_field_map": {
+    "processor_binding_gate": {
+      "gate_id": "PROCESSOR_BINDING",
+      "spec_anchor": "§3.1 #8 independent candidate gates"
+    },
+    "manifest_v2_gate": {
+      "gate_id": "MANIFEST_V2",
+      "spec_anchor": "§3.1 #8 independent candidate gates"
+    },
+    "source_trust_gate": {
+      "gate_id": "SOURCE_TRUST",
+      "evidence_reference_field": "source_trust_root_record_ref",
+      "spec_anchor": "§3.1 #6 B+D candidate-specific trust-root record"
+    },
+    "license_use_gate": {
+      "gate_id": "LICENSE_USE",
+      "evidence_reference_field": "candidate_specific_license_use_evidence",
+      "owner_disposition_field": "local_scope_owner_disposition",
+      "spec_anchor": "§3.1 #7 evidence coverage and owner scope disposition"
+    }
+  },
+  "shared_gate_result_fields": [
+    "gate_id",
+    "status",
+    "evidence_record_ref",
+    "candidate_identity_sha256"
+  ],
+  "gate_status_vocabulary": ["PASS", "FAIL", "NOT_OBSERVED", "UNRESOLVED"],
+  "license_evidence_status_vocabulary": ["OBSERVED", "NOT_OBSERVED", "UNRESOLVED", "NOT_APPLICABLE"],
+  "owner_disposition_status_vocabulary": [
+    "APPROVED_FOR_EXACT_LOCAL_PURPOSE",
+    "DECLINED",
+    "PENDING",
+    "REVOKED",
+    "UNRESOLVED"
+  ],
+  "owner_timestamp_format": "RFC3339 UTC timestamp with trailing Z: YYYY-MM-DDTHH:MM:SS[.fraction]Z",
+  "aggregate_rule": "ADMITTED only when all four gate fields independently PASS, all bind the same frozen candidate identity and exact artifact/semantic digest set, and local_scope_owner_disposition is APPROVED_FOR_EXACT_LOCAL_PURPOSE with immutable applicable decision and owner authority evidence bound to that identity and exact purpose; otherwise NOT_ADMITTED.",
+  "trust_model": {
+    "model": "B_PLUS_D",
+    "basis": [
+      "official canonical platform and repository identity",
+      "exact immutable revision",
+      "revision-bound retained metadata",
+      "retained acquisition receipt or chain of custody",
+      "exact artifact byte hashes"
+    ],
+    "acquisition_provenance_is_separate": true,
+    "cryptographic_publisher_attestation_claimed": false,
+    "hashes_are_publisher_authentication_or_identity_authority": false,
+    "wildcard_trust_root": false
+  },
+  "license_use_coverage": [
+    "model_artifact_terms",
+    "repository_model_card_metadata",
+    "tokenizer_runtime_assets",
+    "implementation_code_actually_used",
+    "runtime_dependencies_actually_used",
+    "known_restrictions",
+    "required_notices_and_fulfillment",
+    "training_data_provenance_terms"
+  ],
+  "training_data_unknown_alone_blocks": false,
+  "known_applicable_prohibition_blocks": true,
+  "unfulfilled_applicable_required_notice_blocks": true,
+  "license_label_global_clearance": false,
+  "broader_authority": {
+    "download": false,
+    "protected_media": false,
+    "production": false,
+    "deployment": false,
+    "redistribution": false
+  },
+  "current_aggregate_admission": "NOT_ADMITTED",
+  "google_siglip_base_patch16_224_admitted": false,
+  "evidence_scope": "Contract mapping only; no trust-root or license-disposition instance is created."
+}

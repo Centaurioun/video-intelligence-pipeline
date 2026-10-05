@@ -1,0 +1,61 @@
+{
+  "schema": "h3-b05-trust-license-t1-policy-contract-receipt.v1",
+  "TASK": "H3-B05-SOURCE-TRUST-LICENSE-T1-POLICY-CONTRACT",
+  "STATUS": "B05_TRUST_LICENSE_T1_POLICY_CONTRACT_GREEN",
+  "PLAN_HEAD": "e94e1125630836ada8ef219305da47f9e6ba8b27",
+  "DESIGN_HEAD": "232989409126152fb076e9516b01be693607353f",
+  "BASE_SHA": "e94e1125630836ada8ef219305da47f9e6ba8b27",
+  "BASE_TREE": "6ef40884a6db7b49bc21fe27febf5174e6cb0699",
+  "PRODUCT_CANDIDATE_SHA": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+  "PRODUCT_CANDIDATE_TREE": "3ad7d88fe81e4fe7ade21c972f38c5c21224dd4b",
+  "POLICY_SPEC_BLOB": "265851050bb757605446d91affbabe3e5c7842c3",
+  "POLICY_SPEC_SHA256": "c8ee9fc01d54d65ddec971ce3b8c5cb6228539b9daf0b00d6b751b5a0d507151",
+  "CANDIDATE_ADMISSION_BLOB": "3e185c98d2e01873a2f22615f040b32efcc56ec8",
+  "CANDIDATE_ADMISSION_SHA256": "5e6466ef479cf24eb607c3a964fc015979cd20afc7db7328a78de8f451623c79",
+  "CONTRACT_VERSION": "h3-b05-model-selection-candidate-admission.v2",
+  "OWNER_TRUST_MODEL": "B_PLUS_D",
+  "PURPOSE": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+  "GATE_IDS": ["PROCESSOR_BINDING", "MANIFEST_V2", "SOURCE_TRUST", "LICENSE_USE"],
+  "AGGREGATE_RULE": "ADMITTED only when all four independent gate results are PASS for the same frozen candidate identity and exact artifact/semantic digest set, and local_scope_owner_disposition is APPROVED_FOR_EXACT_LOCAL_PURPOSE with immutable applicable decision and owner authority evidence bound to that identity and exact purpose; otherwise NOT_ADMITTED.",
+  "TRAINING_DATA_RULE": "Unknown or incomplete training-data provenance/terms alone is visible and nonblocking for this local synthetic purpose unless a known applicable restriction exists or governing policy/owner explicitly requires the missing evidence.",
+  "PRODUCTION_AUTHORITY": false,
+  "DEPLOYMENT_AUTHORITY": false,
+  "REDISTRIBUTION_AUTHORITY": false,
+  "DOWNLOAD_AUTHORITY": false,
+  "PROTECTED_MEDIA_AUTHORITY": false,
+  "MODEL_EXECUTION": false,
+  "DOWNLOADS": false,
+  "NETWORK_LOOKUP": false,
+  "CURRENT_224_ADMITTED": false,
+  "CURRENT_AGGREGATE_ADMISSION": "NOT_ADMITTED",
+  "VALIDATION": {
+    "candidate_admission_json": "PASS",
+    "policy_json_field_consistency": "PASS",
+    "all_four_gates_and_aggregate": "PASS",
+    "exact_purpose_and_broader_authority": "PASS",
+    "historical_224_remains_unadmitted": "PASS",
+    "git_diff_check": "PASS",
+    "independent_review": "PASS; 13 attack cases; see independent-review.md",
+    "tracked_secret_scan": "PASS; 0 matches",
+    "workspace_verifier": "BASELINE_QUALIFIED_FAILURE; three checks failed: implementation branch is not main, reference-pack source/map integrity, absent/unignored prototype .env.local"
+  },
+  "CODE_REVIEW": {
+    "status": "PASS",
+    "review_lane": "REVIEW-T1-ATTACK-01",
+    "candidate_sha": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+    "memo": "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/independent-review.md"
+  },
+  "CHANGED_PATHS": [
+    "docs/superpowers/specs/2026-10-05-h3-b05-model-selection-benchmark.md",
+    "docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json",
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/contract-map.json",
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/validation.json",
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/independent-review.md",
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/receipt.json"
+  ],
+  "PROBLEMS": [
+    "Repository workspace verifier has three qualified environment/baseline failures recorded in validation.json; the tracked-secret subcheck passes."
+  ],
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH",
+  "NEXT_ACTION": "After exact T1 verification, launch T2 trust-root and T3 license-disposition in parallel; neither task was started by T1."
+}

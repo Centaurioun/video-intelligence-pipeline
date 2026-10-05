@@ -1,0 +1,73 @@
+{
+  "schema": "h3-b05-trust-license-t1-validation.v1",
+  "task": "H3-B05-SOURCE-TRUST-LICENSE-T1-POLICY-CONTRACT",
+  "candidate_head": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+  "candidate_tree": "3ad7d88fe81e4fe7ade21c972f38c5c21224dd4b",
+  "contract_version": "h3-b05-model-selection-candidate-admission.v2",
+  "policy_spec_blob": "265851050bb757605446d91affbabe3e5c7842c3",
+  "policy_spec_sha256": "c8ee9fc01d54d65ddec971ce3b8c5cb6228539b9daf0b00d6b751b5a0d507151",
+  "candidate_admission_blob": "3e185c98d2e01873a2f22615f040b32efcc56ec8",
+  "candidate_admission_sha256": "5e6466ef479cf24eb607c3a964fc015979cd20afc7db7328a78de8f451623c79",
+  "task_checks": {
+    "python_json_tool": {
+      "command": "python3 -m json.tool docs/agent-runs/run-20261005-h3-b05-model-benchmark-protocol/candidate-admission.json",
+      "status": "PASS"
+    },
+    "git_diff_check": {
+      "command": "git diff --check",
+      "status": "PASS"
+    },
+    "policy_json_consistency": {
+      "method": "Bounded inline Python assertions over spec §3.1 and candidate-admission.json; compared the four JSON gate-result field names and gate IDs to the normative policy names, checked statuses, aggregation operands, owner disposition fields, and exact purpose.",
+      "status": "PASS",
+      "output": "CONSISTENCY_VALID: field names agree; four gates exact; aggregate requires all four, same identity, exact owner scope; broader authority false; 224 NOT_ADMITTED"
+    },
+    "independent_review": {
+      "status": "PASS",
+      "review_head": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+      "attack_cases_passed": 13,
+      "blockers": 0,
+      "memo": "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/independent-review.md"
+    },
+    "tracked_secret_scan": {
+      "method": "Repository verify-workspace.sh high-confidence tracked-file pattern set applied to the index; tracked credential environment-file check.",
+      "status": "PASS",
+      "matches": 0
+    },
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "status": "BASELINE_QUALIFIED_FAILURE",
+      "exit_code": 1,
+      "failures": [
+        "local branch is not main (expected on the requested implementation branch)",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "tracked_secret_scan_subcheck": "PASS"
+    }
+  },
+  "scope_assertions": {
+    "exact_purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+    "gate_ids_exactly": ["PROCESSOR_BINDING", "MANIFEST_V2", "SOURCE_TRUST", "LICENSE_USE"],
+    "aggregate_requires_all_four_same_candidate": true,
+    "owner_disposition_required": true,
+    "production_authority": false,
+    "deployment_authority": false,
+    "redistribution_authority": false,
+    "download_authority": false,
+    "protected_media_authority": false,
+    "training_data_unknown_alone_blocks": false,
+    "known_applicable_prohibition_blocks": true,
+    "license_label_global_clearance": false,
+    "google_siglip_base_patch16_224_admitted": false,
+    "current_aggregate_admission": "NOT_ADMITTED"
+  },
+  "external_activity": {
+    "network_lookup": false,
+    "hugging_face_request": false,
+    "license_site_lookup": false,
+    "provider_or_model_call": false,
+    "model_load_or_execution": false,
+    "download": false
+  }
+}
