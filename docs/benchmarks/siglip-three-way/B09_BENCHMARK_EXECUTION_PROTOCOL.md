@@ -18,6 +18,7 @@ Before Run 1:
 - metrics/statistical protocol is frozen;
 - performance/resource protocol is frozen;
 - winner rules are frozen;
+- `B16_PRE_EXECUTION_FREEZE_CHECKLIST.md` is complete with `FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION`;
 - benchmark software/code SHA is frozen;
 - execution authorization for the benchmark media is current.
 
@@ -29,7 +30,12 @@ Assign:
 - `benchmark_protocol_version`;
 - `corpus_version`;
 - `query_set_version`;
-- `judgment_protocol_version`.
+- `judgment_protocol_version`;
+- `relevance_protocol_digest`;
+- `metrics_protocol_digest`;
+- `performance_protocol_digest`;
+- `winner_rules_digest`;
+- `result_schema_version`.
 
 Any substantive change to these creates a new benchmark version.
 
@@ -48,11 +54,16 @@ Do not expose these IDs to relevance annotators during blinded judging.
 Before any candidate run:
 
 1. verify corpus manifest digest;
-2. verify sample-plan digest;
+2. verify B17-compatible sample-plan digest;
 3. verify query-set digest;
-4. verify candidate code/model/runtime identities;
-5. verify index root isolation;
-6. verify no candidate index contains vectors from another semantic space.
+4. verify relevance-protocol digest;
+5. verify metrics-protocol digest;
+6. verify performance-protocol digest;
+7. verify winner-rules digest;
+8. verify result-schema version;
+9. verify candidate code/model/runtime identities;
+10. verify index root isolation;
+11. verify no candidate index contains vectors from another semantic space.
 
 Stop on mismatch.
 
@@ -92,6 +103,7 @@ For every frozen query:
 - preserve full rank order 1–20;
 - preserve candidate-local raw similarity score for audit only;
 - preserve stable hit/sample identity;
+- preserve query `analysis_cluster_id`;
 - preserve source ID and PTS/timebase;
 - record failures/short result lists.
 
@@ -140,7 +152,7 @@ Required headline outputs:
 - editorial usefulness summaries;
 - Turkish/English paired analysis;
 - category/difficulty diagnostics;
-- paired bootstrap intervals/deltas.
+- paired cluster-bootstrap intervals/deltas.
 
 ## Phase 8 — Performance and Resource Runs
 
