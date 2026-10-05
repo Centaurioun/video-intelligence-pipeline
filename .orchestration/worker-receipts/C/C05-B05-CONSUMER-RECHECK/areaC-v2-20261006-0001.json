@@ -1,0 +1,69 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "task_packet_id": "C05-B05-CONSUMER-RECHECK",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "NEEDS_CONTEXT",
+  "requested_routing": {
+    "worker_mode": "PEER_THREAD",
+    "model": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "observed_routing": {
+    "model": null,
+    "reasoning": null,
+    "source": "NOT_OBSERVED; no runtime metadata supplied by this peer execution"
+  },
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "candidate": {
+    "node": "H3-B05",
+    "sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4",
+    "verification_sha": "d09721a373d350680b7419e7e0f7deed63274ea8"
+  },
+  "checks": {
+    "adoption_record_exact_binding_and_status": {
+      "result": "NOT_VERIFIED",
+      "evidence": "The referenced primary-controller-adoption-verified-20261005.json is absent from both the exact B05 candidate tree and the exact integration authority tree. A similarly named workspace file is untracked and was excluded as non-authoritative."
+    },
+    "exact_verification_receipt": {
+      "result": "PASS",
+      "evidence": "Commit d09721a373d350680b7419e7e0f7deed63274ea8 contains primary-top-k-exact-verification/receipt.json with status VERIFIED_PASS, repaired_candidate_sha 31c195f1437815b351a5a555927c9edf7a2fc4f1, repaired_candidate_tree 386c3cdd5ad14fa79632ddcb123d64dace3604f4, and focused tests 27 passed in 0.64s."
+    },
+    "coordinator_consumer_contract_and_current_blob": {
+      "result": "FAIL",
+      "evidence": "Committed H3-C05 v1.0.3 core and authority Atlas consume coordinator fingerprint 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c, matching candidate B05 coordinator blob. The exact current integration coordinator blob is a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e, so the required equality between candidate/adopted coordinator and current integration coordinator does not hold."
+    },
+    "C05_cli_contract_and_dependency_state": {
+      "result": "PASS_WITH_C04_BLOCKER",
+      "evidence": "The committed H3-C05 v1.0.3 consumed_contracts list contains retrieval_adapter, coordinator, canonical_contracts, semantic_index, and locator_source_observation_semantics; it does not consume the B05 CLI contract. The exact authority Atlas marks H3-C05 PLANNED with candidate_generation null and hard build dependencies H3-C04 and H3-B05. H3-C04 is PLANNED, so the committed Atlas does not establish C05 readiness; no C04 completion was inferred."
+    }
+  },
+  "problems": [
+    {
+      "id": "C05-B05-CONSUMER-RECHECK-ADOPTION-EVIDENCE-MISSING",
+      "severity": "blocking",
+      "detail": "The exact adoption record required by the packet is not committed in either bound tree, so ADOPTION_VERIFIED cannot be independently validated."
+    },
+    {
+      "id": "C05-B05-CONSUMER-RECHECK-COORDINATOR-DELTA",
+      "severity": "blocking",
+      "detail": "B05 candidate coordinator blob is 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c while current integration coordinator blob is a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e; consumer equality check fails."
+    },
+    {
+      "id": "C05-B05-CONSUMER-RECHECK-CANONICAL-MAIN-DIRTY",
+      "severity": "context",
+      "detail": "Canonical main and origin/main were equal at 9f95b25f93cf6e5011b966209d882bc0fb2e60e6, but the canonical main worktree was heavily dirty at the start boundary. It was left untouched."
+    }
+  ],
+  "changed_paths": [
+    ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json"
+  ],
+  "push_status": "PENDING",
+  "head_sha_before_receipt": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "final_disposition": "Do not launch or mark C05 ready. Reconcile committed adoption evidence and coordinator contract delta before this consumer-side check can pass."
+}
