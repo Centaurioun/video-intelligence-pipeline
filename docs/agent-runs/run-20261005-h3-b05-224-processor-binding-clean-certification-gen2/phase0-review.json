@@ -39,9 +39,9 @@
     "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
     "configuration_defaults_crosscheck": "PASS",
     "harness_identity": {
-      "git_blob_oid": "pending repair snapshot commit",
-      "sha256": "pending repair snapshot commit",
-      "git_commit": "pending repair snapshot commit"
+      "git_blob_oid": "1ea5a917e7fdc47dfc53db421586158decbb6559",
+      "sha256": "c6a69889f349dbc45d4b9f1ccb6b59e28474ad2c6c2c215a58aa9f2cce603267",
+      "git_commit": "d83c87cd4fce4906b03e8897056ffc0dd60bf72a"
     },
     "normalization_code_identity": {
       "path": "experiments/persistent_local_index/embedding.py",
