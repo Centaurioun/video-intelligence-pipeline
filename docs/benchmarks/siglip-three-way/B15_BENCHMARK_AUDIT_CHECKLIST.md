@@ -12,8 +12,8 @@ This checklist audits evidence integrity, not model desirability.
 
 - [ ] A01 Benchmark execution was explicitly authorized for the selected media.
 - [ ] A02 ADR-0002 remained current.
-- [ ] A03 Benchmark protocol version recorded.
-- [ ] A04 Winner-rule version recorded.
+- [ ] A03 Benchmark protocol version and digest recorded.
+- [ ] A04 Winner-rule version and digest recorded.
 - [ ] A05 No full-archive indexing was performed as part of this benchmark unless separately authorized.
 - [ ] A06 `B16_PRE_EXECUTION_FREEZE_CHECKLIST.md` passed before Run 1 and its freeze receipt is preserved.
 
@@ -50,8 +50,8 @@ For every candidate:
 - [ ] D03 short/failed result lists preserved;
 - [ ] D04 raw candidate-local similarity scores used only for within-space audit;
 - [ ] D05 no cross-space score comparison used for winner selection;
-- [ ] D06 result files validate against `B10_result-schema.json`;
-- [ ] D07 run manifests validate structurally against the frozen template requirements.
+- [ ] D06 result files validate against the frozen `B10_result-schema.json` version/digest;
+- [ ] D07 run manifests validate structurally against the frozen template version/digest.
 - [ ] D08 every query result has the frozen `analysis_cluster_id`.
 - [ ] D09 hit ranks are unique, strictly ordered, and within 1..20 for each query result.
 - [ ] D10 stable `hit_id` values are not duplicated within one candidate/query ranking.
@@ -133,6 +133,10 @@ Choose exactly one:
 ```text
 benchmark_id:
 protocol_version:
+protocol_digest:
+result_schema_version:
+result_schema_digest:
+run_manifest_template_digest:
 audit_date:
 auditor:
 candidate_run_ids:
