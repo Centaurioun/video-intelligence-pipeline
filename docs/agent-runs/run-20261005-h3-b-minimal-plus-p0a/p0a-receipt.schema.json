@@ -21,9 +21,9 @@
       "type": "object", "additionalProperties": false,
       "required": ["sha", "tree", "branch_ref", "authority_domain", "parent_lineage"],
       "properties": {
-        "sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
-        "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
-        "branch_ref": {"type": "string"},
+        "sha": {"const": "2cd6095587a957575f02c2b996e881ee26c6285a"},
+        "tree": {"const": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"},
+        "branch_ref": {"const": "refs/remotes/origin/integration/h3-a07-verified-adoption-20261005"},
         "authority_domain": {"const": "REMAINING_WORK_CONTROLLER"},
         "parent_lineage": {"type": "array", "items": {"type": "string"}}
       }
@@ -43,25 +43,29 @@
       "type": "object", "additionalProperties": false,
       "required": ["controller_state_blob", "atlas_blob", "registry_blob", "progress_blob", "node_states", "registry_fingerprints", "progress"],
       "properties": {
-        "controller_state_blob": {"type": "string"},
-        "atlas_blob": {"type": "string"},
-        "registry_blob": {"type": "string"},
-        "progress_blob": {"type": "string"},
-        "node_states": {"type": "object"},
-        "registry_fingerprints": {"type": "object"},
-        "progress": {"type": "object"}
+        "controller_state_blob": {"const": "c41ee09a270b3e9452215338814b9aebf1ae33d9"},
+        "atlas_blob": {"const": "0b8530266c0623d6a29a6a2bcce2eb7eb6abac7a"},
+        "registry_blob": {"const": "dd1ae9492ea050473f4517f83d6bd63f3d66e3fe"},
+        "progress_blob": {"const": "57cafe5662bda07d9258ff4e16270555abfd0a02"},
+        "node_states": {"const": {"H3-A06":"VERIFIED","H3-A07":"VERIFIED","H3-B05":"VERIFIED","H3-C01":"VERIFIED","H3-C02":"VERIFIED","H3-C03":"DIRTY_BY_CONTRACT_DELTA","H3-E02":"READY"}},
+        "registry_fingerprints": {"const": {"source":".orchestration/remaining-work/atlas/contract-registry.json","blob":"dd1ae9492ea050473f4517f83d6bd63f3d66e3fe","entries_recorded_in_base":true}},
+        "progress": {"const": {"baseline_total_weight":100,"build_green_weight":54,"verified_weight":52,"ready_weight":3,"planned_or_blocked_weight":30,"ready_h3_ids":["H3-E02"]}}
       }
     },
     "accepted_outcome_reconciliation": {
-      "type": "array", "minItems": 3, "uniqueItems": true,
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
       "items": {"type": "object", "additionalProperties": false, "required": ["task", "verification_status", "adoption_status", "evidence_ref"], "properties": {"task": {"type": "string"}, "verification_status": {"type": "string"}, "adoption_status": {"type": "string"}, "evidence_ref": {"type": "string"}}},
-      "contains": {"type": "object", "properties": {"task": {"const": "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY"}, "verification_status": {"const": "VERIFIED_PASS"}, "adoption_status": {"const": "ADOPTION_VERIFIED"}}, "required": ["task", "verification_status", "adoption_status"]}
+      "prefixItems": [
+        {"type":"object","const":{"task":"H3-A06","verification_status":"VERIFIED","adoption_status":"VERIFIED_ADOPTED","evidence_ref":".orchestration/remaining-work/runs/H3-A06/controller-adoption-verified-20261005.json"}},
+        {"type":"object","const":{"task":"H3-A07","verification_status":"VERIFIED","adoption_status":"ADOPTED_VERIFIED","evidence_ref":".orchestration/remaining-work/runs/H3-A07/controller-adoption-verified-20261005.json"}},
+        {"type":"object","const":{"task":"H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY","verification_status":"VERIFIED_PASS","adoption_status":"ADOPTION_VERIFIED","evidence_ref":".orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json"}}
+      ]
     },
     "unresolved_inflight_outcomes": {"type": "array", "items": {"type": "object", "required": ["task", "status", "evidence_ref"], "additionalProperties": false, "properties": {"task": {"type": "string"}, "status": {"type": "string"}, "evidence_ref": {"type": "string"}}}},
     "authority_ref": {"const": "refs/heads/controller/remaining-work/authoritative"},
     "unrelated_controller_refs": {"const": ["refs/heads/controller/gate1/*", "refs/heads/controller/gate2/*"]},
-    "authority_ref_before": {"type": "object", "additionalProperties": false, "required": ["state", "sha", "tree"], "properties": {"state": {"enum": ["ABSENT", "PRESENT"]}, "sha": {"type": ["string", "null"]}, "tree": {"type": ["string", "null"]}}},
-    "authority_ref_after": {"type": "object", "additionalProperties": false, "required": ["state", "sha", "tree"], "properties": {"state": {"const": "PRESENT"}, "sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}, "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}}},
+    "authority_ref_before": {"type": "object", "additionalProperties": false, "required": ["state", "sha", "tree"], "properties": {"state": {"enum": ["ABSENT", "PRESENT"]}, "sha": {"type": ["string", "null"]}, "tree": {"type": ["string", "null"]}}, "oneOf": [{"properties": {"state": {"const": "ABSENT"}, "sha": {"type": "null"}, "tree": {"type": "null"}}}, {"properties": {"state": {"const": "PRESENT"}, "sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}, "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}}}]},
+    "authority_ref_after": {"type": "object", "additionalProperties": false, "required": ["state", "sha", "tree"], "properties": {"state": {"const": "PRESENT"}, "sha": {"const": "2cd6095587a957575f02c2b996e881ee26c6285a"}, "tree": {"const": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"}}},
     "bootstrap_operation": {"type": "object", "additionalProperties": false, "required": ["command", "force", "result", "actor"], "properties": {"command": {"type": "string", "pattern": "^git push origin [0-9a-f]{40,64}:refs/heads/controller/remaining-work/authoritative$"}, "force": {"const": false}, "result": {"enum": ["CREATED_AT_SELECTED_BASE", "ALREADY_PRESENT_AT_SELECTED_BASE"]}, "actor": {"type": "object", "required": ["configured_name", "configured_email", "authenticated_identity"], "additionalProperties": false, "properties": {"configured_name": {"type": "string"}, "configured_email": {"type": "string"}, "authenticated_identity": {"const": "NOT_OBSERVED"}}}}},
     "expected_old_semantics": {"type": "object", "additionalProperties": false, "required": ["bootstrap_expected_old", "future_update_expected_old", "source", "stale_result"], "properties": {"bootstrap_expected_old": {"const": "ALL_ZERO_OID_FOR_OBJECT_FORMAT"}, "future_update_expected_old": {"const": "EXACT_ADVERTISED_OLD_OID_IN_RECEIVE_PACK"}, "source": {"const": "same_git_push_receive_pack_update_command"}, "stale_result": {"const": "STALE_NOT_ADOPTED"}}},
     "fixture_tests": {"type": "object", "additionalProperties": false, "required": ["existing_ref_race", "absent_ref_race"], "properties": {"existing_ref_race": {"type": "object", "required": ["exit_status", "winner_count", "both_old_oids_equal_expected", "loser_rejected", "winner_unchanged_by_loser"], "properties": {"exit_status": {"const": 0}, "winner_count": {"const": 1}, "both_old_oids_equal_expected": {"const": true}, "loser_rejected": {"const": true}, "winner_unchanged_by_loser": {"const": true}}}, "absent_ref_race": {"type": "object", "required": ["exit_status", "winner_count", "both_old_oids_zero", "loser_rejected_as_already_exists", "winner_unchanged_by_loser"], "properties": {"exit_status": {"const": 0}, "winner_count": {"const": 1}, "both_old_oids_zero": {"const": true}, "loser_rejected_as_already_exists": {"const": true}, "winner_unchanged_by_loser": {"const": true}}}}},
@@ -78,6 +82,6 @@
     "atlas_registry_mutation": {"const": "NONE"},
     "code_review": {"type": "object", "additionalProperties": false, "required": ["verdict", "memo_ref", "reviewed_candidate_sha", "critical_count", "important_count"], "properties": {"verdict": {"const": "APPROVE"}, "memo_ref": {"type": "string"}, "reviewed_candidate_sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}, "critical_count": {"const": 0}, "important_count": {"const": 0}}},
     "problems": {"type": "array", "items": {"type": "object", "required": ["id", "status", "note"], "additionalProperties": false, "properties": {"id": {"type": "string"}, "status": {"enum": ["RESOLVED", "OPEN"]}, "note": {"type": "string"}}}},
-    "p0b_required_base": {"type": "object", "additionalProperties": false, "required": ["sha", "tree"], "properties": {"sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}, "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}}}
+    "p0b_required_base": {"type": "object", "additionalProperties": false, "required": ["sha", "tree"], "properties": {"sha": {"const": "2cd6095587a957575f02c2b996e881ee26c6285a"}, "tree": {"const": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"}}}
   }
 }

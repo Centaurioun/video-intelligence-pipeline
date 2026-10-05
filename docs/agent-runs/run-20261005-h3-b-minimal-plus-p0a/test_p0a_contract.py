@@ -41,14 +41,16 @@ def test_receipt_schema_binds_base_candidate_and_pointer_separately():
     assert schema["properties"]["task"]["const"] == "P0a"
     assert "selected_base" in properties
     assert properties["selected_base"]["properties"]["authority_domain"]["const"] == "REMAINING_WORK_CONTROLLER"
-    b05 = properties["accepted_outcome_reconciliation"]["contains"]["properties"]
-    assert b05["task"]["const"] == "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY"
-    assert b05["verification_status"]["const"] == "VERIFIED_PASS"
-    assert b05["adoption_status"]["const"] == "ADOPTION_VERIFIED"
+    b05 = properties["accepted_outcome_reconciliation"]["prefixItems"][2]["const"]
+    assert b05["task"] == "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY"
+    assert b05["verification_status"] == "VERIFIED_PASS"
+    assert b05["adoption_status"] == "ADOPTION_VERIFIED"
     assert "authority_domain" in properties["selected_base"]["required"]
     assert "registry_fingerprints" in properties["base_state_summary"]["required"]
     assert "recovery_snapshot" in schema["required"]
-    assert properties["authority_ref_after"]["properties"]["sha"]["pattern"]
+    assert properties["selected_base"]["properties"]["sha"]["const"] == "2cd6095587a957575f02c2b996e881ee26c6285a"
+    assert properties["authority_ref_after"]["properties"]["sha"]["const"] == "2cd6095587a957575f02c2b996e881ee26c6285a"
+    assert properties["p0b_required_base"]["properties"]["tree"]["const"] == "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
     assert properties["bootstrap_operation"]["properties"]["force"]["const"] is False
     assert properties["fixture_tests"]["required"] == ["existing_ref_race", "absent_ref_race"]
     assert properties["remote_semantics"]["properties"]["real_remote_race_tested"]["const"] is False
