@@ -36,5 +36,14 @@
     "FAILED_T4_REPAIR_CANDIDATE_TO_ACCEPTED_DEPENDENCY",
     "CANONICAL_ATLAS_OR_CONTROLLER_MUTATION",
     "GATE_PROMOTION"
-  ]
+  ],
+  "area_controller_runtime": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "head": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "required_files": [
+      "docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md",
+      "docs/orchestration/PEER_WORKER_LIFECYCLE_V2.md"
+    ],
+    "semantics": "OPERATIONAL_RUNTIME_POLICY_NOT_PROJECT_AUTHORITY"
+  }
 }
