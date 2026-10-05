@@ -1,0 +1,71 @@
+{
+  "schema": "h3-b05-224-gen2-phase0-review.v1",
+  "task": "H3-B05-224-PROCESSOR-BINDING-CLEAN-CERTIFICATION-GEN2",
+  "status": "STATIC_PASS_INDEPENDENT_REVIEW_PENDING",
+  "review_timestamp_utc": "2026-10-05T04:44:06+00:00",
+  "model_process_started": false,
+  "prior_attempt_history": {
+    "preserved": true,
+    "prior_status": "B05_224_PROCESSOR_BINDING_STILL_INCOMPLETE",
+    "prior_reason": "single_bounded_rerun_limit_compliance",
+    "prior_commit": "fe1960b7646e6ed4dfd155eb540fecb244d87169",
+    "rewritten_or_waived": false
+  },
+  "static_checks": {
+    "manual_source_inspection": "PASS",
+    "python_syntax_compile_without_model_import": "PASS",
+    "json_parse": "PASS",
+    "frozen_config_structural_schema": {
+      "status": "PASS",
+      "validator": "stdlib structural schema predicates over required keys, types, enum values, and frozen constants",
+      "jsonschema_library_available": false
+    },
+    "referenced_local_paths_exist": "PASS",
+    "exact_model_root": "PASS",
+    "weight_sha256": {
+      "status": "PASS",
+      "expected": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+      "observed": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8"
+    },
+    "processor_asset_sha256": {
+      "config.json": "cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688",
+      "preprocessor_config.json": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+      "tokenizer.json": "c6e405cb7c670d56636a9402c81023a55bc6c3c53d89cf02b92f5c5005bfe920",
+      "tokenizer_config.json": "d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb",
+      "special_tokens_map.json": "2b6a1ff67a27e0df9ac0c7d93250fc0d87431c7b366b3d5669217104f9088a26",
+      "spiece.model": "1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec"
+    },
+    "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+    "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+    "configuration_defaults_crosscheck": "PASS",
+    "harness_identity": {
+      "git_blob_oid": "74ddfa7bb4325a4a471742e4c57f2ea0d8f4793a",
+      "sha256": "fed8ce601a05b599647f2633902ece9d650f6a52b07881b6c28bf56072da3ab4",
+      "git_commit": "recorded after this frozen snapshot is committed"
+    },
+    "normalization_code_identity": {
+      "path": "experiments/persistent_local_index/embedding.py",
+      "function": "persistent_local_index.embedding.l2_normalize",
+      "git_commit": "fe1960b7646e6ed4dfd155eb540fecb244d87169",
+      "git_blob_oid": "d7981ba7038c45250ec46a405ee776610d164788",
+      "sha256": "eae41af856a4083b64270b8bdadee686e2f69963671d6760233a7ab5d41fc7a7"
+    },
+    "retry_loop": "ABSENT_BY_AST",
+    "model_loading_entrypoints": 1,
+    "processor_loading_entrypoints": 1,
+    "offline_environment_controls_before_transformers_import": "PASS",
+    "socket_and_urlopen_guards_before_transformers_import": "PASS",
+    "expected_repeat_evaluations_in_one_process": 2,
+    "runtime_versions_checked_without_model_import": "PASS"
+  },
+  "independent_review": {
+    "status": "PENDING",
+    "reviewer_lane": "agent/h3-b05-224-gen2/phase0-review",
+    "review_ref": "independent-review.md"
+  },
+  "authorization_gate": {
+    "single_model_process_authorized": true,
+    "may_start_model_process": false,
+    "reason": "The independent Phase 0 review has not yet passed."
+  }
+}
