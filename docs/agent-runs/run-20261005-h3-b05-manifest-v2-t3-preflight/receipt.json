@@ -1,0 +1,218 @@
+{
+  "TASK": "H3-B05-MANIFEST-V2-T3-ATTACK-PORTABILITY-PREFLIGHT",
+  "STATUS": "PREFLIGHT_COMPLETE",
+  "BASE_SHA": "a90f9d6b16d170c7f6a2f4c3f7ad01f14afe6673",
+  "F2_VERIFICATION_SHA": "e1840fc983be6097552b9048a972f37c676d9d32",
+  "ATTACK_CASE_COUNT": 22,
+  "PORTABILITY_FINDINGS": {
+    "CURRENT_PLATFORM": "macOS 26.6.2 arm64 / Python 3.14.7 / UCD 16.0.0",
+    "DESCRIPTOR_RELATIVE_OPEN_STAT": "AVAILABLE",
+    "O_NOFOLLOW": "AVAILABLE",
+    "O_DIRECTORY": "AVAILABLE",
+    "O_PATH": "UNAVAILABLE_NOT_REQUIRED",
+    "HARDLINK_INODE_DEVICE_CHECKS": "AVAILABLE_VIA_FSTAT_AND_ST_NLINK; FAIL_CLOSED_IF_METADATA_UNAVAILABLE",
+    "REGULAR_FILE_CHECK": "AVAILABLE_VIA_STAT_S_ISREG",
+    "UNICODE_NFC_FULL_DEFAULT_CASEFOLD": "AVAILABLE; UCD 16.0.0 MUST MATCH PINNED AUTHORITY VERSION",
+    "PARENT_SYMLINK_RESISTANCE": "AVAILABLE_VIA_COMPONENT_BY_COMPONENT_DIRFD_WALK; FULL_PATH_CHECKS_ALONE_INSUFFICIENT",
+    "SPECIAL_FILE_FIXTURES": "GATE_FIFO_SOCKET_CREATION_ON_PLATFORM; INJECT_DEVICE_METADATA AS APPROVED"
+  },
+  "FAIL_CLOSED_REQUIREMENTS": [
+    "Walk every parent component from an already-open trusted root using descriptor-relative open with O_DIRECTORY and O_NOFOLLOW; O_NOFOLLOW on only the final component does not protect parent traversal.",
+    "Open final files with O_NOFOLLOW relative to the verified parent descriptor; fstat the opened descriptor and require stat.S_ISREG.",
+    "Require st_nlink == 1 and compare device/inode identity for every opened file; treat unsupported or unavailable link accounting as refusal.",
+    "Hash only bytes read from the opened descriptor; compare byte count, pre/post fstat identity and a no-follow dirfd-relative path stat. Any observed mutation or incomplete read refuses.",
+    "Use NFC(full default casefold(NFC(path))) exactly for collision keys; record unicodedata.unidata_version and fail closed unless it matches the authority-pinned version and required operations work.",
+    "Do not use os.path.normcase as a substitute for Unicode collision handling; macOS normcase is identity here.",
+    "Do not weaken tests where filesystem primitives or collision creation are unavailable. Separate expected verifier refusal from fixture-environment failure; use pure-record collision tests or injected metadata only as the approved safe fallback.",
+    "T3 verification is read-only. It may not mutate source or release trees. Source/release divergence is accepted only with separately immutable, digest-bound, authority-bound audited transformation evidence accounting every source path."
+  ],
+  "TEST_MAPPING": [
+    {
+      "attack_id": "A01_SCHEMA_VERSION",
+      "test": "test_unknown_or_ambiguous_version_refuses_without_path_io",
+      "owner": "T2",
+      "stage": "MANIFEST_PARSE_VALIDATE",
+      "reason": "V2_SCHEMA_INVALID_OR_AMBIGUOUS"
+    },
+    {
+      "attack_id": "A02_UNKNOWN_FIELDS",
+      "test": "test_unknown_properties_refuse_at_every_object_boundary",
+      "owner": "T1/T2",
+      "stage": "MANIFEST_SCHEMA_VALIDATE",
+      "reason": "UNKNOWN_PROPERTY"
+    },
+    {
+      "attack_id": "A03_AUTHORITY_REFERENCE_SWAP",
+      "test": "test_authority_reference_swap_refuses_before_source_io",
+      "owner": "T3",
+      "stage": "AUTHORITY_BINDING",
+      "reason": "AUTHORITY_REFERENCE_NOT_TRUSTED_OR_NOT_EXACT"
+    },
+    {
+      "attack_id": "A04_AUTHORITY_DIGEST_OR_EXPECTATION_TAMPER",
+      "test": "test_authority_digest_or_single_expectation_tamper_refuses",
+      "owner": "T2/T3",
+      "stage": "AUTHORITY_BINDING",
+      "reason": "AUTHORITY_EXPECTATION_MISMATCH"
+    },
+    {
+      "attack_id": "A05_MUTABLE_OR_WRONG_MODEL_IDENTITY",
+      "test": "test_mutable_or_wrong_model_identity_refuses",
+      "owner": "T2/T3",
+      "stage": "MANIFEST_SCHEMA_VALIDATE_OR_AUTHORITY_BINDING",
+      "reason": "MODEL_IDENTITY_NOT_EXACTLY_AUTHORIZED"
+    },
+    {
+      "attack_id": "A06_PATH_TRAVERSAL_ALIAS_COLLISION",
+      "test": "test_unsafe_relative_paths_refuse_before_io;test_casefold_and_unicode_collision_refuse",
+      "owner": "T1/T2",
+      "stage": "PATH_SET_VALIDATE",
+      "reason": "PATH_SET_UNSAFE_OR_NONUNIQUE"
+    },
+    {
+      "attack_id": "A07_SYMLINK_HARDLINK_SPECIAL_FILE",
+      "test": "test_symlink_file_or_parent_refuses;test_hardlink_alias_refuses;test_fifo_socket_device_and_directory_as_file_refuse",
+      "owner": "T3",
+      "stage": "SOURCE_IDENTITY_AND_TREE_SCAN",
+      "reason": "SOURCE_TREE_CONTAINS_LINK_OR_NONREGULAR_FILE"
+    },
+    {
+      "attack_id": "A08_CLOSED_SET_OMISSION_EXTRA_ROLE",
+      "test": "test_source_auxiliary_file_omission_refuses;test_hidden_runtime_file_refuses;test_role_mutation_without_authority_rebind_refuses",
+      "owner": "T3",
+      "stage": "PATH_SET_VALIDATE",
+      "reason": "SOURCE_PATH_SET_NOT_EXACTLY_MANIFEST_SET"
+    },
+    {
+      "attack_id": "A09_FILE_METADATA_OR_HASH_MISMATCH",
+      "test": "test_same_path_changed_bytes_refuses",
+      "owner": "T3",
+      "stage": "SOURCE_FILE_VERIFY",
+      "reason": "SOURCE_FILE_SIZE_OR_DIGEST_MISMATCH"
+    },
+    {
+      "attack_id": "A10_WEIGHTS_AGGREGATE_SUBSTITUTION",
+      "test": "test_raw_weight_and_set_digest_are_noninterchangeable",
+      "owner": "T2",
+      "stage": "DERIVED_IDENTITY_VERIFY",
+      "reason": "RAW_WEIGHT_OR_WEIGHT_SET_DIGEST_ROLE_MISMATCH"
+    },
+    {
+      "attack_id": "A11_PROCESSOR_DIGEST_AND_PREPROCESSOR_SWAP",
+      "test": "test_processor_or_preprocessor_digest_swap_refuses",
+      "owner": "T2/T3",
+      "stage": "DERIVED_IDENTITY_VERIFY",
+      "reason": "PROCESSOR_OR_IMAGE_PREPROCESSING_IDENTITY_MISMATCH"
+    },
+    {
+      "attack_id": "A12_SEMANTIC_SPACE_LAUNDERING",
+      "test": "test_semantic_space_laundering_or_unmodeled_input_refuses;test_v2_identity_projection_preserves_semantic_space_golden",
+      "owner": "T2/T5",
+      "stage": "SEMANTIC_IDENTITY_VERIFY",
+      "reason": "SEMANTIC_SPACE_MISMATCH_OR_UNMODELED_INPUT"
+    },
+    {
+      "attack_id": "A13_SOURCE_PATH_OR_TOCTOU_SWAP",
+      "test": "test_source_identity_or_toctou_swap_refuses",
+      "owner": "T3/T4",
+      "stage": "SOURCE_STABILITY_CHECK",
+      "reason": "SOURCE_CHANGED_DURING_ADMISSION"
+    },
+    {
+      "attack_id": "A14_STAGING_OR_PROTECTED_COPY_TAMPER",
+      "test": "test_stage_reverify_source_immutability_and_fresh_generation",
+      "owner": "T4/T5",
+      "stage": "PROTECTED_STAGING_VERIFY",
+      "reason": "PROTECTED_STAGING_SET_OR_DIGEST_MISMATCH"
+    },
+    {
+      "attack_id": "A15_PUBLICATION_RACE_OR_PARTIAL_COMMIT",
+      "test": "test_publication_race_partial_commit_and_generation_reuse_refuse",
+      "owner": "T4",
+      "stage": "ATOMIC_PUBLICATION",
+      "reason": "PUBLICATION_NOT_ATOMIC_OR_GENERATION_CONFLICT"
+    },
+    {
+      "attack_id": "A16_NETWORK_CACHE_OVERRIDE",
+      "test": "test_network_cache_and_environment_override_refuse_without_io",
+      "owner": "T4",
+      "stage": "POLICY_PREFLIGHT_OR_RESOLUTION",
+      "reason": "OFFLINE_POLICY_VIOLATION_OR_ARTIFACT_NOT_PRESENT"
+    },
+    {
+      "attack_id": "A17_LEGACY_ARTIFACT_RELABELED_V2",
+      "test": "test_legacy_v1_artifact_cannot_be_relabelled_v2",
+      "owner": "T2/T5",
+      "stage": "VERSION_DISPATCH_OR_AUTHORITY_BINDING",
+      "reason": "V1_ARTIFACT_CANNOT_ASSERT_V2_ADMISSION"
+    },
+    {
+      "attack_id": "A18_PARTIAL_EVIDENCE_OR_VERIFIER_FAILURE",
+      "test": "test_incomplete_evidence_or_verifier_failure_never_emits_success",
+      "owner": "T3/T5",
+      "stage": "ANY_REQUIRED_VERIFICATION_STAGE",
+      "reason": "REQUIRED_EVIDENCE_INCOMPLETE_OR_VERIFIER_UNTRUSTED"
+    },
+    {
+      "attack_id": "A19_AUXILIARY_SILENT_OMISSION",
+      "test": "test_source_auxiliary_file_omission_refuses;test_source_release_mismatch_without_transform_refuses",
+      "owner": "T3",
+      "stage": "SOURCE_RELEASE_RECONCILIATION",
+      "reason": "AUXILIARY_EVIDENCE_UNACCOUNTED"
+    },
+    {
+      "attack_id": "A20_ROLE_MISCLASSIFICATION",
+      "test": "test_readme_cannot_be_classified_as_processor;test_license_cannot_be_classified_as_weight;test_role_mutation_without_authority_rebind_refuses",
+      "owner": "T1/T2",
+      "stage": "ROLE_ASSIGNMENT_AUTHORITY_BINDING",
+      "reason": "ROLE_NOT_ALLOWED_OR_ROLE_ASSIGNMENT_NOT_AUTHORIZED"
+    },
+    {
+      "attack_id": "A21_SAME_NAMES_DIFFERENT_BYTES",
+      "test": "test_same_path_changed_bytes_refuses",
+      "owner": "T3",
+      "stage": "SOURCE_FILE_VERIFY",
+      "reason": "FILE_CONTENT_IDENTITY_MISMATCH"
+    },
+    {
+      "attack_id": "A22_RELEASE_SOURCE_MISMATCH_WITHOUT_TRANSFORM",
+      "test": "test_source_release_mismatch_without_transform_refuses",
+      "owner": "T2/T3",
+      "stage": "SOURCE_RELEASE_RECONCILIATION",
+      "reason": "SOURCE_RELEASE_MISMATCH_WITHOUT_TRANSFORMATION_EVIDENCE"
+    }
+  ],
+  "PROBLEMS": [
+    {
+      "id": "PREFLIGHT-ENV-001",
+      "severity": "INFO",
+      "status": "OPEN_FOR_T3_FIXTURE_SETUP",
+      "summary": "Whether this runtime volume permits distinct case/NFC-colliding names and creation of every optional special-file fixture has not been probed by creating files; use pure record-collision tests and capability-gated constructors, and report unsupported fixtures as environment failures."
+    },
+    {
+      "id": "PREFLIGHT-AUTH-002",
+      "severity": "BOUNDARY",
+      "status": "REQUIRES_TRUSTED_RESOLVER_INPUT",
+      "summary": "T3 cannot establish issuer authenticity or immutable authority-store semantics from a SHA-256 alone; trusted resolver must supply independently verified object identity or T3 must refuse."
+    }
+  ],
+  "DURABLE_HANDOFF": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t3-preflight/",
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH",
+  "NEXT_ACTION": "Use this map as read-only T3 implementation/test audit guidance. It does not verify or modify F3 and does not unlock T4.",
+  "WORKSPACE_VERIFIER": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "failed_checks": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "high_confidence_tracked_secret_scan": "PASS",
+    "scope_note": "The verifier was run from the authorized isolated preflight branch; findings concern existing workspace policy/baseline checks, not this documentation-only candidate."
+  },
+  "CANONICAL_MAIN_OBSERVATION": {
+    "local_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "status": "EQUAL_AT_START_FETCH"
+  }
+}

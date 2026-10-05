@@ -1,0 +1,471 @@
+{
+  "schema": "h3-b05-manifest-v2-t3-attack-portability-map.v1",
+  "task": "H3-B05-MANIFEST-V2-T3-ATTACK-PORTABILITY-PREFLIGHT",
+  "status": "PREFLIGHT_COMPLETE",
+  "base_sha": "a90f9d6b16d170c7f6a2f4c3f7ad01f14afe6673",
+  "f2_verification_sha": "e1840fc983be6097552b9048a972f37c676d9d32",
+  "approved_design_commit": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+  "approved_plan": "docs/superpowers/plans/2026-10-05-h3-b05-protected-model-release-manifest-v2-implementation-plan.md",
+  "attack_matrix": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-design/attack-matrix.json",
+  "test_matrix": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-plan/test-matrix.json",
+  "f2_parser": {
+    "module": "experiments/persistent_local_index/model_release_manifest.py",
+    "api": [
+      "load_release_manifest(raw: bytes, *, enable_v2: bool)",
+      "load_v1_manifest(raw: bytes)",
+      "load_v2_manifest(raw: bytes)",
+      "canonical_manifest_json(value: object)",
+      "compute_raw_weights_content_sha256(raw: bytes)",
+      "compute_weight_set_manifest_digest(records)",
+      "compute_role_assignment_digest(records)",
+      "compute_source_file_set_digest(records)",
+      "compute_release_file_set_digest(records)",
+      "compute_full_release_manifest_digest(manifest)"
+    ],
+    "finding": "F2 supplies manifest parsing/schema/digest APIs but no filesystem traversal/verifier. T3 owns descriptor-bound inspection and exact-tree verification."
+  },
+  "runtime": {
+    "platform": "macOS 26.6.2 arm64",
+    "python": "3.14.7",
+    "unicode_data_version": "16.0.0",
+    "os_open_dir_fd": true,
+    "os_stat_dir_fd": true,
+    "os_stat_follow_symlinks": true,
+    "O_NOFOLLOW": 256,
+    "O_DIRECTORY": 1048576,
+    "O_PATH": null,
+    "O_CLOEXEC": 16777216,
+    "stat_S_ISREG": true,
+    "path_normcase": "A (no case normalization on this platform API)"
+  },
+  "global_fail_closed_requirements": [
+    "Walk every parent component from an already-open trusted root using descriptor-relative open with O_DIRECTORY and O_NOFOLLOW; O_NOFOLLOW on only the final component does not protect parent traversal.",
+    "Open final files with O_NOFOLLOW relative to the verified parent descriptor; fstat the opened descriptor and require stat.S_ISREG.",
+    "Require st_nlink == 1 and compare device/inode identity for every opened file; treat unsupported or unavailable link accounting as refusal.",
+    "Hash only bytes read from the opened descriptor; compare byte count, pre/post fstat identity and a no-follow dirfd-relative path stat. Any observed mutation or incomplete read refuses.",
+    "Use NFC(full default casefold(NFC(path))) exactly for collision keys; record unicodedata.unidata_version and fail closed unless it matches the authority-pinned version and required operations work.",
+    "Do not use os.path.normcase as a substitute for Unicode collision handling; macOS normcase is identity here.",
+    "Do not weaken tests where filesystem primitives or collision creation are unavailable. Separate expected verifier refusal from fixture-environment failure; use pure-record collision tests or injected metadata only as the approved safe fallback.",
+    "T3 verification is read-only. It may not mutate source or release trees. Source/release divergence is accepted only with separately immutable, digest-bound, authority-bound audited transformation evidence accounting every source path."
+  ],
+  "cases": [
+    {
+      "attack_id": "A01_SCHEMA_VERSION",
+      "attack": "Unknown, missing, or downgraded schema_version; malformed JSON; duplicate object keys; noncanonical/ambiguous serialization.",
+      "planned_test": "test_unknown_or_ambiguous_version_refuses_without_path_io",
+      "test_matrix_owner": "T2",
+      "target_api": "load_v2_manifest / load_release_manifest",
+      "refusal_stage": "MANIFEST_PARSE_VALIDATE",
+      "refusal_reason": "V2_SCHEMA_INVALID_OR_AMBIGUOUS",
+      "filesystem_primitive": "no filesystem primitive; parser must finish before roots are opened",
+      "portable_on_current_platform": "NOT_APPLICABLE",
+      "runtime_finding": "Directly portable; pure bytes/parser case.",
+      "safe_fallback": "Do not open paths; report parse stage/reason and manifest digest.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A02_UNKNOWN_FIELDS",
+      "attack": "Inject an unknown top-level or nested property to smuggle policy, paths, identity, or verifier directives.",
+      "planned_test": "test_unknown_properties_refuse_at_every_object_boundary",
+      "test_matrix_owner": "T1/T2",
+      "target_api": "load_v2_manifest",
+      "refusal_stage": "MANIFEST_SCHEMA_VALIDATE",
+      "refusal_reason": "UNKNOWN_PROPERTY",
+      "filesystem_primitive": "no filesystem primitive; schema validation before roots are opened",
+      "portable_on_current_platform": "NOT_APPLICABLE",
+      "runtime_finding": "Directly portable; pure manifest validation.",
+      "safe_fallback": "No path access; preserve JSON pointer/property and manifest digest.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A03_AUTHORITY_REFERENCE_SWAP",
+      "attack": "Point authority ref at a different file/object, mutable ref, symlink, or authority record for another identity.",
+      "planned_test": "test_authority_reference_swap_refuses_before_source_io",
+      "test_matrix_owner": "T3",
+      "target_api": "verify_source_set (authority preflight boundary)",
+      "refusal_stage": "AUTHORITY_BINDING",
+      "refusal_reason": "AUTHORITY_REFERENCE_NOT_TRUSTED_OR_NOT_EXACT",
+      "filesystem_primitive": "descriptor-relative authority open, lstat-equivalent no-follow walk, fstat",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "Descriptor-relative open/stat and O_NOFOLLOW are available here; authority object store semantics remain external to this runtime.",
+      "safe_fallback": "If immutable object identity cannot be independently established, refuse AUTHORITY_BINDING; never substitute digest-only trust.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A04_AUTHORITY_DIGEST_OR_EXPECTATION_TAMPER",
+      "attack": "Alter authority digest or any expected model/revision/weights/processor/preprocessing/space value; make only a subset agree.",
+      "planned_test": "test_authority_digest_or_single_expectation_tamper_refuses",
+      "test_matrix_owner": "T2/T3",
+      "target_api": "verify_source_set (authority comparison before scan)",
+      "refusal_stage": "AUTHORITY_BINDING",
+      "refusal_reason": "AUTHORITY_EXPECTATION_MISMATCH",
+      "filesystem_primitive": "no filesystem primitive required beyond trusted authority resolver",
+      "portable_on_current_platform": "PORTABLE",
+      "runtime_finding": "Comparison is portable; opening trusted authority still requires no-follow descriptor binding.",
+      "safe_fallback": "Refuse exact mismatch before payload path reads; preserve per-field expected/observed evidence.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A05_MUTABLE_OR_WRONG_MODEL_IDENTITY",
+      "attack": "Use branch/tag/latest, malformed revision, wrong family/model ID, or a different checkpoint with a familiar name.",
+      "planned_test": "test_mutable_or_wrong_model_identity_refuses",
+      "test_matrix_owner": "T2/T3",
+      "target_api": "verify_source_set (authority comparison); parser load_v2_manifest",
+      "refusal_stage": "MANIFEST_SCHEMA_VALIDATE_OR_AUTHORITY_BINDING",
+      "refusal_reason": "MODEL_IDENTITY_NOT_EXACTLY_AUTHORIZED",
+      "filesystem_primitive": "no filesystem primitive for identity fields",
+      "portable_on_current_platform": "PORTABLE",
+      "runtime_finding": "Pure schema/authority checks; portable.",
+      "safe_fallback": "Refuse malformed or unauthorized identity; do not infer an immutable revision.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A06_PATH_TRAVERSAL_ALIAS_COLLISION",
+      "attack": "Absolute/dot-dot/backslash/double-separator paths, duplicate paths, case-fold collisions, Unicode-equivalent names, or alternate path spellings.",
+      "planned_test": "test_unsafe_relative_paths_refuse_before_io;test_casefold_and_unicode_collision_refuse",
+      "test_matrix_owner": "T1/T2",
+      "target_api": "inspect_closed_file_set; parser _ordered_records is only structural precheck",
+      "refusal_stage": "PATH_SET_VALIDATE",
+      "refusal_reason": "PATH_SET_UNSAFE_OR_NONUNIQUE",
+      "filesystem_primitive": "strict POSIX component validation; unicodedata.normalize; str.casefold; UTF-8 strict encoding",
+      "portable_on_current_platform": "PORTABLE_ONLY_FOR_PINNED_UCD",
+      "runtime_finding": "Python has normalization and full default casefold. Current UCD is 16.0.0; exact declared/pinned version must equal verifier runtime version.",
+      "safe_fallback": "Reject unsafe spellings before open. If pinned UCD or operation mismatches/is unavailable, refuse PATH_SET_VALIDATE; never normalize stored paths.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A07_SYMLINK_HARDLINK_SPECIAL_FILE",
+      "attack": "Use symlink, hard-link alias, device/socket/FIFO, directory masquerading as file, or link introduced in a parent component.",
+      "planned_test": "test_symlink_file_or_parent_refuses;test_hardlink_alias_refuses;test_fifo_socket_device_and_directory_as_file_refuse",
+      "test_matrix_owner": "T3",
+      "target_api": "inspect_closed_file_set; verify_source_set",
+      "refusal_stage": "SOURCE_IDENTITY_AND_TREE_SCAN",
+      "refusal_reason": "SOURCE_TREE_CONTAINS_LINK_OR_NONREGULAR_FILE",
+      "filesystem_primitive": "os.open(dir_fd=..., O_NOFOLLOW|O_DIRECTORY) component walk; final O_NOFOLLOW; os.stat(dir_fd, follow_symlinks=False); fstat; st_nlink; stat.S_ISREG",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "macOS runtime exposes dir_fd open/stat, follow_symlinks=False, O_NOFOLLOW and O_DIRECTORY. O_PATH is absent but not required. FIFO/socket creation is platform-dependent; device nodes need no privilege because inject stat metadata.",
+      "safe_fallback": "If any required no-follow/dir_fd primitive is missing or returns unsupported, refuse SOURCE_IDENTITY_AND_TREE_SCAN. Never fall back to path-only lstat/open.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A08_CLOSED_SET_OMISSION_EXTRA_ROLE",
+      "attack": "Omit a required file/shard; add an unlisted or runtime-affecting file; list one path in multiple roles; exploit wildcard/glob or ambiguous shard naming.",
+      "planned_test": "test_source_auxiliary_file_omission_refuses;test_hidden_runtime_file_refuses;test_role_mutation_without_authority_rebind_refuses",
+      "test_matrix_owner": "T3",
+      "target_api": "inspect_closed_file_set; verify_source_set",
+      "refusal_stage": "PATH_SET_VALIDATE",
+      "refusal_reason": "SOURCE_PATH_SET_NOT_EXACTLY_MANIFEST_SET",
+      "filesystem_primitive": "descriptor-relative no-follow directory enumeration; exact set comparison; role membership checks",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "Exact set logic is portable; secure enumeration must use opened directory descriptors and no-follow entries.",
+      "safe_fallback": "Incomplete scan or inaccessible path set is refusal, not equality; retain missing/extra/duplicate/conflict lists.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A09_FILE_METADATA_OR_HASH_MISMATCH",
+      "attack": "Alter byte_size or per-file SHA-256, use truncated/prefix hashes, or change file bytes while preserving filename.",
+      "planned_test": "test_same_path_changed_bytes_refuses",
+      "test_matrix_owner": "T3",
+      "target_api": "inspect_closed_file_set; verify_source_set",
+      "refusal_stage": "SOURCE_FILE_VERIFY",
+      "refusal_reason": "SOURCE_FILE_SIZE_OR_DIGEST_MISMATCH",
+      "filesystem_primitive": "open no-follow descriptor; fstat; streamed hashlib.sha256; byte counter; second fstat and dirfd-relative stat",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "Python/macOS provides required open/fstat/stat/hash APIs.",
+      "safe_fallback": "Any read, stat, count, digest, identity, or scan-completion error refuses SOURCE_FILE_VERIFY with error class and last completed byte count.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A10_WEIGHTS_AGGREGATE_SUBSTITUTION",
+      "attack": "Substitute weight_set_manifest_digest for raw_weights_content_sha256 (or vice versa), reorder/omit weight records, or treat the historical raw digest as a set digest.",
+      "planned_test": "test_raw_weight_and_set_digest_are_noninterchangeable",
+      "test_matrix_owner": "T2",
+      "target_api": "verify_source_set (consume parser digest helpers)",
+      "refusal_stage": "DERIVED_IDENTITY_VERIFY",
+      "refusal_reason": "RAW_WEIGHT_OR_WEIGHT_SET_DIGEST_ROLE_MISMATCH",
+      "filesystem_primitive": "compute_raw_weights_content_sha256; compute_weight_set_manifest_digest",
+      "portable_on_current_platform": "PORTABLE",
+      "runtime_finding": "Pure digest computation over already verified bytes/records.",
+      "safe_fallback": "Refuse swapped semantic roles; retain independently computed raw and set values and algorithm identifiers.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A11_PROCESSOR_DIGEST_AND_PREPROCESSOR_SWAP",
+      "attack": "Substitute processor asset or digest; alter preprocessor_config.json while retaining its old image_preprocessing_digest; omit or duplicate required assets.",
+      "planned_test": "test_processor_or_preprocessor_digest_swap_refuses",
+      "test_matrix_owner": "T2/T3",
+      "target_api": "verify_source_set (consume parser helpers plus approved processor rule)",
+      "refusal_stage": "DERIVED_IDENTITY_VERIFY",
+      "refusal_reason": "PROCESSOR_OR_IMAGE_PREPROCESSING_IDENTITY_MISMATCH",
+      "filesystem_primitive": "descriptor-bound verified bytes; hash exact six records and preprocessor bytes",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "Digest algorithms are portable; file bytes must come from stable no-follow descriptors.",
+      "safe_fallback": "Missing asset, digest mismatch, or incomplete read refuses DERIVED_IDENTITY_VERIFY; no fallback to declared digest.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A12_SEMANTIC_SPACE_LAUNDERING",
+      "attack": "Change padding, embedding dimension, dtype, normalization, or identity field while reusing an approved space_id; exploit unknown runtime-affecting metadata.",
+      "planned_test": "test_semantic_space_laundering_or_unmodeled_input_refuses;test_v2_identity_projection_preserves_semantic_space_golden",
+      "test_matrix_owner": "T2/T5",
+      "target_api": "verify_source_set (identity cross-check) and existing semantic_space_id",
+      "refusal_stage": "SEMANTIC_IDENTITY_VERIFY",
+      "refusal_reason": "SEMANTIC_SPACE_MISMATCH_OR_UNMODELED_INPUT",
+      "filesystem_primitive": "verified file-set inventory; canonical_manifest_json; existing SemanticSpace nine-field identity",
+      "portable_on_current_platform": "PORTABLE",
+      "runtime_finding": "Identity calculation is portable when the approved canonical algorithm is available.",
+      "safe_fallback": "Refuse unmodeled runtime inputs or mismatch; do not accept a reused space_id as evidence.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A13_SOURCE_PATH_OR_TOCTOU_SWAP",
+      "attack": "Replace source root/file between scan, hash, copy, or change inode/device/owner/mode after manifest capture.",
+      "planned_test": "test_source_identity_or_toctou_swap_refuses",
+      "test_matrix_owner": "T3/T4",
+      "target_api": "inspect_closed_file_set; verify_source_set",
+      "refusal_stage": "SOURCE_STABILITY_CHECK",
+      "refusal_reason": "SOURCE_CHANGED_DURING_ADMISSION",
+      "filesystem_primitive": "opened root/file descriptors; fstat before/after hash; dirfd-relative no-follow restat; compare st_dev, st_ino, st_nlink, st_uid, st_gid, st_mode, st_size, st_mtime_ns, st_ctime_ns where exposed",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "Required descriptor APIs available. Metadata timestamp resolution/semantics vary by filesystem; identity binding remains portable.",
+      "safe_fallback": "If descriptor binding or identity fields cannot be observed, refuse SOURCE_STABILITY_CHECK. Any observed change refuses; path-only checks are inadequate.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A14_STAGING_OR_PROTECTED_COPY_TAMPER",
+      "attack": "Corrupt/replace staged bytes, add a file, omit a file, or cause copied destination to differ from verified source.",
+      "planned_test": "test_stage_reverify_source_immutability_and_fresh_generation",
+      "test_matrix_owner": "T4/T5",
+      "target_api": "verify_release_set (T3 consumer; staging/copy is T4)",
+      "refusal_stage": "PROTECTED_STAGING_VERIFY",
+      "refusal_reason": "PROTECTED_STAGING_SET_OR_DIGEST_MISMATCH",
+      "filesystem_primitive": "same no-follow descriptor walk and per-file digest checks on release root",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "Release verification primitives are available on this runtime; actual staging is out of T3 scope.",
+      "safe_fallback": "Unavailable safe stage access or incomplete release scan refuses PROTECTED_STAGING_VERIFY; do not claim source immutability from release hash alone.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A15_PUBLICATION_RACE_OR_PARTIAL_COMMIT",
+      "attack": "Precreate generation, race publication pointer, crash mid-publish, overwrite existing generation, or expose partial tree.",
+      "planned_test": "test_publication_race_partial_commit_and_generation_reuse_refuse",
+      "test_matrix_owner": "T4",
+      "target_api": "verify_release_set only after a T4 publication attempt",
+      "refusal_stage": "ATOMIC_PUBLICATION",
+      "refusal_reason": "PUBLICATION_NOT_ATOMIC_OR_GENERATION_CONFLICT",
+      "filesystem_primitive": "no-follow release-root open and exact tree verification; atomic publication primitive belongs to T4",
+      "portable_on_current_platform": "T4_DEPENDENCY",
+      "runtime_finding": "Inspection is portable, but publication race controls/atomicity are T4 and filesystem-specific.",
+      "safe_fallback": "T3 cannot certify publication atomicity; any absent generation/commit evidence remains refusal and T4-owned.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A16_NETWORK_CACHE_OVERRIDE",
+      "attack": "Enable downloads/network fallback, caller cache/path override, environment-based model substitution, or try remote lookup after local miss.",
+      "planned_test": "test_network_cache_and_environment_override_refuse_without_io",
+      "test_matrix_owner": "T4",
+      "target_api": "load_v2_manifest before T4 resolver; no T3 resolver API",
+      "refusal_stage": "POLICY_PREFLIGHT_OR_RESOLUTION",
+      "refusal_reason": "OFFLINE_POLICY_VIOLATION_OR_ARTIFACT_NOT_PRESENT",
+      "filesystem_primitive": "no filesystem primitive; network/model loader sentinels belong to T4",
+      "portable_on_current_platform": "NOT_APPLICABLE_TO_T3",
+      "runtime_finding": "No T3 network API should exist.",
+      "safe_fallback": "T3 provides no resolver; absence of a T4 sentinel/test is unresolved, not a T3 pass.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A17_LEGACY_ARTIFACT_RELABELED_V2",
+      "attack": "Wrap a v1 manifest/receipt/pilot record in a v2 envelope, or treat its old weights_sha256 as satisfying v2 raw_weights_content_sha256 or weight_set_manifest_digest without separate evidence.",
+      "planned_test": "test_legacy_v1_artifact_cannot_be_relabelled_v2",
+      "test_matrix_owner": "T2/T5",
+      "target_api": "load_release_manifest / load_v2_manifest then verify_source_set authority binding",
+      "refusal_stage": "VERSION_DISPATCH_OR_AUTHORITY_BINDING",
+      "refusal_reason": "V1_ARTIFACT_CANNOT_ASSERT_V2_ADMISSION",
+      "filesystem_primitive": "no filesystem primitive for dispatch; verified bytes required for later content checks",
+      "portable_on_current_platform": "PORTABLE",
+      "runtime_finding": "Literal version dispatch is portable.",
+      "safe_fallback": "Reject legacy-as-v2 at dispatch/authority boundary; never coerce v1 aggregate digest.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A18_PARTIAL_EVIDENCE_OR_VERIFIER_FAILURE",
+      "attack": "Interrupt tree scan/hash/reverification; suppress an error; provide incomplete receipt; verifier/tool identity unavailable or compromised.",
+      "planned_test": "test_incomplete_evidence_or_verifier_failure_never_emits_success",
+      "test_matrix_owner": "T3/T5",
+      "target_api": "inspect_closed_file_set / verify_source_set / verify_release_set",
+      "refusal_stage": "ANY_REQUIRED_VERIFICATION_STAGE",
+      "refusal_reason": "REQUIRED_EVIDENCE_INCOMPLETE_OR_VERIFIER_UNTRUSTED",
+      "filesystem_primitive": "descriptor scan completion flag; exceptions surfaced; verifier identity/version/config evidence",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "Completion bookkeeping is portable; actual scan availability is environment-dependent.",
+      "safe_fallback": "Any unsupported operation, exception, incomplete scan/hash, or missing verifier identity is explicit refusal, never warning/default/success.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A19_AUXILIARY_SILENT_OMISSION",
+      "attack": "Omit README.md or BIG_VISION_LICENSE.txt from the default evidence-preserving release, or omit them from source/release accounting without an explicit transform record.",
+      "planned_test": "test_source_auxiliary_file_omission_refuses;test_source_release_mismatch_without_transform_refuses",
+      "test_matrix_owner": "T3",
+      "target_api": "verify_source_set; verify_release_set; verify_transformation_manifest",
+      "refusal_stage": "SOURCE_RELEASE_RECONCILIATION",
+      "refusal_reason": "AUXILIARY_EVIDENCE_UNACCOUNTED",
+      "filesystem_primitive": "no-follow exact directory enumeration; source/release projection comparison",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "Exact role accounting is portable after secure scan.",
+      "safe_fallback": "Retain auxiliary entries by default; mismatch without independently verified transform refuses SOURCE_RELEASE_RECONCILIATION.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A20_ROLE_MISCLASSIFICATION",
+      "attack": "Classify README.md as a runtime processor input or BIG_VISION_LICENSE.txt as a runtime weight; alter a role while preserving file bytes.",
+      "planned_test": "test_readme_cannot_be_classified_as_processor;test_license_cannot_be_classified_as_weight;test_role_mutation_without_authority_rebind_refuses",
+      "test_matrix_owner": "T1/T2",
+      "target_api": "verify_source_set; verify_transformation_manifest authority binding",
+      "refusal_stage": "ROLE_ASSIGNMENT_AUTHORITY_BINDING",
+      "refusal_reason": "ROLE_NOT_ALLOWED_OR_ROLE_ASSIGNMENT_NOT_AUTHORIZED",
+      "filesystem_primitive": "no filesystem primitive for role check beyond closed-set records",
+      "portable_on_current_platform": "PORTABLE",
+      "runtime_finding": "Role table and digest comparisons are portable.",
+      "safe_fallback": "Refuse unauthorized role map, even when bytes are unchanged; never infer roles from extension/content.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A21_SAME_NAMES_DIFFERENT_BYTES",
+      "attack": "Present the same filenames and role layout with changed contents, or preserve names while changing byte size/hash.",
+      "planned_test": "test_same_path_changed_bytes_refuses",
+      "test_matrix_owner": "T3",
+      "target_api": "inspect_closed_file_set; verify_source_set; verify_release_set",
+      "refusal_stage": "SOURCE_FILE_VERIFY",
+      "refusal_reason": "FILE_CONTENT_IDENTITY_MISMATCH",
+      "filesystem_primitive": "no-follow opened descriptors; full SHA-256 and exact byte count",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "Hash APIs available; filesystem descriptors need the same no-follow gate.",
+      "safe_fallback": "Any mismatch refuses SOURCE_FILE_VERIFY; names alone never pass.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    },
+    {
+      "attack_id": "A22_RELEASE_SOURCE_MISMATCH_WITHOUT_TRANSFORM",
+      "attack": "Publish a source/release path-set or byte-set mismatch without an explicit, audited transformation manifest bound to both exact sets.",
+      "planned_test": "test_source_release_mismatch_without_transform_refuses",
+      "test_matrix_owner": "T2/T3",
+      "target_api": "verify_transformation_manifest; verify_source_set; verify_release_set",
+      "refusal_stage": "SOURCE_RELEASE_RECONCILIATION",
+      "refusal_reason": "SOURCE_RELEASE_MISMATCH_WITHOUT_TRANSFORMATION_EVIDENCE",
+      "filesystem_primitive": "no-follow independently verified roots; canonical source/release projections; transform bytes opened and hashed by immutable identity",
+      "portable_on_current_platform": "PORTABLE_WITH_FAIL_CLOSED_PRIMITIVE_GATE",
+      "runtime_finding": "Projection comparison is portable; immutable authority-bound transform resolution is environment-specific.",
+      "safe_fallback": "Accept null only for identical path/role/size/hash projections. Otherwise refuse absent/invalid authority-bound transform and account every source record.",
+      "fail_closed_vs_environment_evidence": [
+        "Record verifier/runtime identity and the exact primitive/API probed.",
+        "Record operation, errno/exception class, path category (redacted as needed), and last completed stage; do not collapse this into the expected attack refusal.",
+        "For attack success evidence, show the deterministic expected refusal stage/reason and that no later read/copy/publish occurred.",
+        "For environment failure, show a preflight capability probe or injected deterministic metadata result and an explicit unsupported/unavailable status; no pass is inferred."
+      ]
+    }
+  ]
+}
