@@ -1,0 +1,67 @@
+{
+  "schema_version": "h3-a07-fg02-root-cause-diagnostic.v1",
+  "task": "H3-A07-FG02-FIXTURE-LITERAL-ROOT-CAUSE-DIAGNOSTIC",
+  "status": "DIAGNOSTIC_COMPLETE",
+  "type": "DIAGNOSTIC_DESIGN_ONLY",
+  "product_base_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+  "product_base_tree": "21b49f887eca0266a48a37f377fc6416405ea1e5",
+  "gen1_evidence_head": "5b614743751e8322ba0b1625eab0165339ff4973",
+  "gen2": {
+    "candidate": null,
+    "push_status": "NONE",
+    "basis": "task-provided status; no durable Gen2 receipt was found in inspected paths"
+  },
+  "real_fixture_identity": {
+    "length": 2112,
+    "sha256": "f432a8e46abf4d4ac8aeb57712963b19c0d03f78504b99c36d6e598169fa3f34",
+    "cms_signature_blob_sha256": "7b37a9312103a8a1f0c61ada45e14cadf2b44d8fadfab387fa2e4605c03487f4",
+    "requirements_blob_sha256": "08dd17999a02956f1f91fd6bad0024b5cc314dd2f22174d6e00d71a2b9bbd2bf",
+    "code_directory_identity_sha256": "373327ac0c65f4d75918b5edb17325d70fd548af83adb93ee422b3a894d6de45",
+    "code_limit": 512,
+    "page_size": 4096,
+    "code_slot_sha256": [
+      "114ffbeaef8a50f402bdb9a8dc9a18497e82adc5c072701666890cc9f027419a"
+    ],
+    "special_slot_sha256": [
+      {"slot": -1, "sha256": "4b902f1c8327204f4973a0e2b62cae9534846d3b9f76bdcc508e83964301100c"},
+      {"slot": -2, "sha256": "08dd17999a02956f1f91fd6bad0024b5cc314dd2f22174d6e00d71a2b9bbd2bf"},
+      {"slot": -3, "sha256": "dde7dbcf98756467af0a8a1482922a1fcd750022064fff9f4551d150bd6cbe53"},
+      {"slot": -4, "sha256": null},
+      {"slot": -5, "sha256": "d87923ce17ec6f107d8ac9683ecdffe2bf722bff75a236ed99546f4c6178be86"},
+      {"slot": -6, "sha256": null},
+      {"slot": -7, "sha256": "5ee70472dc60a1de31b1fb41a2bc18eb7fa3ef99fe43e714e2ad8bb3dbf2b0bc"}
+    ],
+    "primitive": {
+      "format": "N4A_BOUNDARY_PRIMITIVE_V1",
+      "renderer_input_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+      "renderer_input_octets": 12,
+      "signer_entitlements_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "signer_entitlements_octets": 5
+    }
+  },
+  "frozen_literal_identity": {
+    "length": 2110,
+    "sha256": "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310",
+    "role": "manually constructed synthetic source serializer fixture"
+  },
+  "root_cause": "The real fixture and serializer-only literal represent different intended synthetic vectors. FG02 has no independent static expectation for the valid real capture output; Gen1 checked only projected return type and malformed-input refusal.",
+  "recommended_repair": "Keep the existing literal unchanged. Add a separate offline-derived static expected canonical identity for the real capture fixture and assert full equality on the valid capture_registered path.",
+  "recommended_write_domain": [
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair/"
+  ],
+  "gen3_efficacy_red_design": "Show that changing a deterministic fixture preimage while leaving the frozen expected identity unchanged causes the new valid-path identity assertion to fail; restore fixture and prove GREEN. Runtime expected values must not be derived from the capture output.",
+  "risk_of_oracle_weakening": "LOW if the current serializer literal tests remain untouched and the new real-fixture expectation is static and separately owned; HIGH if the fixture is aligned to or the current literal is repurposed without migrating/revalidating its consumers.",
+  "problems": ["IMPORTANT-FG02-FIXTURE-INDEPENDENCE remains open until authorized repair and verification"],
+  "verification": {
+    "command": "PYTHONPATH=.:src:<diagnostic-path> <existing-project-.venv-gate0>/bin/pytest -q -s -p probe_plugin tests/gate0/unit/test_evidence_projection.py::test_projection_fixture_does_not_supply_expected_values_to_verifier",
+    "result": "2 passed",
+    "note": "Temporary diagnostic plugin printed runtime identity and was removed; no product/test file changed."
+  },
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A07/fg02-root-cause-diagnostic/",
+  "unlocks": [],
+  "next_action": "Authorize only the recommended Alternative 1 as the final bounded repair generation, or park the affected FG02 descendant.",
+  "branch": "diagnostic/h3-a07-fg02-fixture-literal-root-cause-20261005",
+  "push_status": "PENDING"
+}
