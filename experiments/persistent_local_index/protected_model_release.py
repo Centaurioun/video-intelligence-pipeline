@@ -12,7 +12,15 @@ import stat
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from types import MappingProxyType
 from typing import Mapping, Sequence
+
+from .model_release_manifest import (
+    compute_release_file_set_digest,
+    compute_role_assignment_digest,
+    compute_source_file_set_digest,
+    compute_weight_set_manifest_digest,
+)
 
 class ReleaseVerificationError(ValueError):
     """Refusal with machine-readable stage/reason evidence."""
@@ -60,6 +68,13 @@ class VerifiedTransform:
     release_digest: str
     dispositions: Mapping[str, str]
     authority_digest: str
+
+
+@dataclass(frozen=True)
+class VerifiedTransformationAuthority:
+    authority_ref: str
+    authority_sha256: str
+    expected: Mapping[str, object]
 
 
 def _refuse(stage: str, reason: str) -> None:
@@ -162,10 +177,16 @@ def _read_leaf(root_fd: int, relative: str) -> tuple[bytes, os.stat_result, os.s
         os.close(current)
 
 
-def _walk_names(root_fd: int) -> set[str]:
+def _walk_names(root_fd: int) -> tuple[set[str], dict[str, tuple[int, int, int, int, int]], dict[str, tuple[int, int, int, int, int, int]]]:
     found: set[str] = set()
+    directories: dict[str, tuple[int, int, int, int, int]] = {}
+    files: dict[str, tuple[int, int, int, int, int, int]] = {}
 
     def visit(fd: int, prefix: str) -> None:
+        before_dir = os.fstat(fd)
+        if not stat.S_ISDIR(before_dir.st_mode):
+            _refuse("SCAN", "DIRECTORY_IDENTITY_CHANGED")
+        directories[prefix] = (before_dir.st_dev, before_dir.st_ino, before_dir.st_size, before_dir.st_mtime_ns, before_dir.st_ctime_ns)
         try:
             names = os.listdir(fd)
         except OSError:
@@ -191,11 +212,15 @@ def _walk_names(root_fd: int) -> set[str]:
                     os.close(sub)
             elif stat.S_ISREG(st.st_mode):
                 found.add(rel)
+                files[rel] = (st.st_dev, st.st_ino, st.st_nlink, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
             else:
                 _refuse("SCAN", "SPECIAL_FILE")
+        after_dir = os.fstat(fd)
+        if (before_dir.st_dev, before_dir.st_ino, before_dir.st_size, before_dir.st_mtime_ns, before_dir.st_ctime_ns) != (after_dir.st_dev, after_dir.st_ino, after_dir.st_size, after_dir.st_mtime_ns, after_dir.st_ctime_ns):
+            _refuse("SCAN", "DIRECTORY_CHANGED_DURING_SCAN")
 
     visit(root_fd, "")
-    return found
+    return found, directories, files
 
 
 def inspect_closed_file_set(root: Path, declared_records: Sequence[FileRecord], *, unicode_data_version: str) -> VerifiedFileSet:
@@ -223,7 +248,7 @@ def inspect_closed_file_set(root: Path, declared_records: Sequence[FileRecord], 
         declared[path] = rec
     root_fd, root_stat, root_name = _open_root(root)
     try:
-        observed = _walk_names(root_fd)
+        observed, directory_snapshot, file_snapshot = _walk_names(root_fd)
         declared_paths = set(declared)
         if observed != declared_paths:
             _refuse("CLOSED_SET", "UNDECLARED_EXTRA_FILE" if observed - declared_paths else "MISSING_DECLARED_FILE")
@@ -238,6 +263,9 @@ def inspect_closed_file_set(root: Path, declared_records: Sequence[FileRecord], 
             if not isinstance(expected, str) or digest != expected:
                 _refuse("CONTENT", "SHA256_MISMATCH")
             files.append(VerifiedFile(path, str(_field(rec, "role")), len(content), digest, before.st_dev, before.st_ino, before.st_nlink))
+        observed_again, directory_snapshot_again, file_snapshot_again = _walk_names(root_fd)
+        if observed_again != observed or directory_snapshot_again != directory_snapshot or file_snapshot_again != file_snapshot:
+            _refuse("SCAN", "TREE_CHANGED_DURING_VERIFICATION")
         root_after = os.fstat(root_fd)
         if (root_stat.st_dev, root_stat.st_ino) != (root_after.st_dev, root_after.st_ino):
             _refuse("ROOT", "SOURCE_ROOT_IDENTITY_CHANGED")
@@ -273,7 +301,57 @@ def verify_release_set(root: Path, declared_records: Sequence[FileRecord], *, un
     return inspect_closed_file_set(root, declared_records, unicode_data_version=unicode_data_version)
 
 
-def verify_transformation_manifest(source, release, transform_bytes, expected_transform_sha256, authority) -> VerifiedTransform | None:
+def verify_transformation_authority(authority_bytes: bytes, expected_authority_sha256: str) -> VerifiedTransformationAuthority:
+    """Parse a pinned owner-authority document; the pin must come from a trusted caller."""
+    if not isinstance(authority_bytes, bytes):
+        _refuse("AUTHORITY", "AUTHORITY_BYTES_REQUIRED")
+    digest = hashlib.sha256(authority_bytes).hexdigest()
+    if digest != expected_authority_sha256:
+        _refuse("AUTHORITY", "AUTHORITY_DIGEST_MISMATCH")
+    try:
+        value = json.loads(authority_bytes.decode("utf-8"), object_pairs_hook=_unique_pairs)
+    except Exception:
+        _refuse("AUTHORITY", "INVALID_AUTHORITY_DOCUMENT")
+    required = {
+        "schema_version", "authority_source_ref", "status", "immutable",
+        "expected_transformation_manifest_sha256", "expected_source_file_set_digest",
+        "expected_release_file_set_digest", "expected_model_identity",
+        "expected_frozen_revision", "expected_raw_weights_content_sha256",
+        "expected_weight_set_manifest_digest", "expected_processor_digest",
+        "expected_image_preprocessing_digest", "expected_space_id",
+        "expected_role_assignment_digest",
+    }
+    if not isinstance(value, dict) or set(value) != required:
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    if value["schema_version"] != "protected-model-release-transformation-authority.v1" or value["status"] != "OWNER_AUTHORIZED" or value["immutable"] is not True:
+        _refuse("AUTHORITY", "AUTHORITY_NOT_OWNER_AUTHORIZED_IMMUTABLE")
+    if not isinstance(value["authority_source_ref"], str) or not value["authority_source_ref"]:
+        _refuse("AUTHORITY", "AUTHORITY_REFERENCE_INVALID")
+    for key, expected_len in (("expected_transformation_manifest_sha256", 64), ("expected_source_file_set_digest", 64), ("expected_release_file_set_digest", 64), ("expected_frozen_revision", 40)):
+        item = value[key]
+        if not isinstance(item, str) or len(item) != expected_len or any(c not in "0123456789abcdef" for c in item):
+            _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    for key in (
+        "expected_transformation_manifest_sha256", "expected_source_file_set_digest",
+        "expected_release_file_set_digest", "expected_weight_set_manifest_digest",
+        "expected_processor_digest", "expected_image_preprocessing_digest",
+        "expected_space_id", "expected_role_assignment_digest",
+    ):
+        item = value[key]
+        if not isinstance(item, str) or len(item) != 64 or any(c not in "0123456789abcdef" for c in item):
+            _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    if value["expected_raw_weights_content_sha256"] is not None:
+        item = value["expected_raw_weights_content_sha256"]
+        if not isinstance(item, str) or len(item) != 64 or any(c not in "0123456789abcdef" for c in item):
+            _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    if not isinstance(value["expected_model_identity"], str) or not value["expected_model_identity"]:
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    return VerifiedTransformationAuthority(value["authority_source_ref"], digest, MappingProxyType(dict(value)))
+
+
+def verify_transformation_manifest(source, release, transform_bytes, expected_transform_sha256, authority: VerifiedTransformationAuthority) -> VerifiedTransform | None:
+    if not isinstance(source, VerifiedFileSet) or not isinstance(release, VerifiedFileSet) or not source.scan_complete or not release.scan_complete:
+        _refuse("TRANSFORM", "SOURCE_RELEASE_NOT_VERIFIED")
     src = _records(source)
     dst = _records(release)
     if src == dst:
@@ -285,27 +363,83 @@ def verify_transformation_manifest(source, release, transform_bytes, expected_tr
     digest = hashlib.sha256(transform_bytes).hexdigest()
     if digest != expected_transform_sha256:
         _refuse("TRANSFORM", "TRANSFORMATION_DIGEST_MISMATCH")
-    if not isinstance(authority, Mapping):
-        _refuse("AUTHORITY", "MISSING_INDEPENDENT_AUTHORITY")
-    if authority.get("expected_transformation_manifest_sha256") != digest:
+    if not isinstance(authority, VerifiedTransformationAuthority):
+        _refuse("AUTHORITY", "MISSING_VERIFIED_INDEPENDENT_AUTHORITY")
+    expected_authority = authority.expected
+    if expected_authority.get("expected_transformation_manifest_sha256") != digest:
         _refuse("AUTHORITY", "AUTHORITY_TRANSFORMATION_MISMATCH")
-    authority_digest = authority.get("authority_source_sha256")
-    if not isinstance(authority_digest, str) or len(authority_digest) != 64 or any(c not in "0123456789abcdef" for c in authority_digest):
-        _refuse("AUTHORITY", "INVALID_AUTHORITY_BINDING")
     try:
         manifest = json.loads(transform_bytes.decode("utf-8"), object_pairs_hook=_unique_pairs)
     except Exception:
         _refuse("TRANSFORM", "INVALID_TRANSFORMATION_MANIFEST")
-    if not isinstance(manifest, dict) or manifest.get("schema_version") != "protected-model-release-transformation.v1" or manifest.get("immutable") is not True:
+    if not isinstance(manifest, dict) or manifest.get("schema_version") != "protected-model-release-transformation.v1" or manifest.get("immutable") is not True or manifest.get("rule") != "copy-or-omit-v1":
         _refuse("TRANSFORM", "INCOMPLETE_TRANSFORMATION_DISPOSITION")
     if manifest.get("semantic_identity_changed") is True or manifest.get("semantic_identity_preserved") is not True:
         _refuse("TRANSFORM", "SEMANTIC_IDENTITY_LAUNDERING")
-    if manifest.get("source_projection") != [list(x) for x in src] or manifest.get("release_projection") != [list(x) for x in dst]:
+    source_objects, release_objects = _record_objects(src), _record_objects(dst)
+    src_digest = compute_source_file_set_digest(source_objects)
+    dst_digest = compute_release_file_set_digest(release_objects)
+    if manifest.get("source_projection") != [list(x) for x in src] or manifest.get("release_projection") != [list(x) for x in dst] or manifest.get("source_file_set_digest") != src_digest or manifest.get("release_file_set_digest") != dst_digest:
         _refuse("TRANSFORM", "SOURCE_RELEASE_MISMATCH")
+    identity_keys = (
+        "model_identity", "frozen_revision", "raw_weights_content_sha256",
+        "weight_set_manifest_digest", "processor_digest",
+        "image_preprocessing_digest", "space_id", "role_assignment_digest",
+    )
+    for key in identity_keys:
+        expected_value = expected_authority.get("expected_" + key)
+        if manifest.get(key) != expected_value:
+            _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    if expected_authority.get("expected_source_file_set_digest") != compute_source_file_set_digest(source_objects) or expected_authority.get("expected_release_file_set_digest") != compute_release_file_set_digest(release_objects):
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    if expected_authority.get("expected_role_assignment_digest") != compute_role_assignment_digest(release_objects):
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    weight_records = [item for item in source_objects if item["role"] == "runtime_weight"]
+    if expected_authority.get("expected_weight_set_manifest_digest") != compute_weight_set_manifest_digest(weight_records):
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    if len(weight_records) == 1 and expected_authority.get("expected_raw_weights_content_sha256") != weight_records[0]["sha256"]:
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    if len(weight_records) != 1 and expected_authority.get("expected_raw_weights_content_sha256") is not None:
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    prep = next((item for item in source_objects if item["relative_path"] == "preprocessor_config.json"), None)
+    if prep is not None and expected_authority.get("expected_image_preprocessing_digest") != prep["sha256"]:
+        _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    processor_paths = ("config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model")
+    processor_by_path = {item["relative_path"]: item for item in source_objects}
+    if all(path in processor_by_path for path in processor_paths):
+        processor_hash = hashlib.sha256()
+        for path in sorted(processor_paths):
+            processor_hash.update(path.encode("utf-8") + b"\0" + processor_by_path[path]["sha256"].encode("ascii") + b"\n")
+        if expected_authority.get("expected_processor_digest") != processor_hash.hexdigest():
+            _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
     dispositions = manifest.get("dispositions")
-    if not isinstance(dispositions, dict) or set(dispositions) != {x[0] for x in src} or any(not isinstance(v, str) or not v for v in dispositions.values()):
+    if not isinstance(dispositions, dict) or set(dispositions) != {x[0] for x in src}:
         _refuse("TRANSFORM", "INCOMPLETE_TRANSFORMATION_DISPOSITION")
-    return VerifiedTransform(digest, _records_digest(src), _records_digest(dst), dict(dispositions), str(authority.get("authority_source_sha256", "")))
+    source_by_path = {x[0]: x for x in src}
+    release_by_path = {x[0]: x for x in dst}
+    copied_targets: set[str] = set()
+    for source_path, disposition in dispositions.items():
+        if not isinstance(disposition, str) or not disposition:
+            _refuse("TRANSFORM", "INCOMPLETE_TRANSFORMATION_DISPOSITION")
+        if disposition.startswith("omit:"):
+            omit_reason = disposition.removeprefix("omit:")
+            if source_by_path[source_path][1] != "auxiliary_evidence":
+                _refuse("TRANSFORM", "SEMANTIC_IDENTITY_LAUNDERING")
+            if omit_reason not in {"auxiliary_evidence_only", "owner_authorized_auxiliary_exclusion"}:
+                _refuse("TRANSFORM", "INCOMPLETE_TRANSFORMATION_DISPOSITION")
+            continue
+        if not disposition.startswith("copy:"):
+            _refuse("TRANSFORM", "UNSUPPORTED_TRANSFORMATION_RULE")
+        target = disposition.removeprefix("copy:")
+        target_record = release_by_path.get(target)
+        if target_record is None or target in copied_targets:
+            _refuse("TRANSFORM", "TRANSFORMATION_COPY_TARGET_INVALID")
+        if source_by_path[source_path][1:] != target_record[1:]:
+            _refuse("TRANSFORM", "TRANSFORMATION_COPIED_BYTES_MISMATCH")
+        copied_targets.add(target)
+    if copied_targets != set(release_by_path):
+        _refuse("TRANSFORM", "TRANSFORMATION_RELEASE_UNACCOUNTED")
+    return VerifiedTransform(digest, src_digest, dst_digest, dict(dispositions), authority.authority_sha256)
 
 
 def _unique_pairs(pairs):
@@ -317,6 +451,5 @@ def _unique_pairs(pairs):
     return obj
 
 
-def _records_digest(records) -> str:
-    data = json.dumps([list(x) for x in records], ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(data).hexdigest()
+def _record_objects(records):
+    return [{"relative_path": x[0], "role": x[1], "byte_size": x[2], "sha256": x[3]} for x in records]

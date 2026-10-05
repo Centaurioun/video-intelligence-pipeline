@@ -1,6 +1,7 @@
 """Synthetic byte-tree adversarial checks for the T3 verifier."""
 import hashlib
 import os
+import socket
 import unicodedata
 from pathlib import Path
 
@@ -8,12 +9,21 @@ import pytest
 
 from persistent_local_index.protected_model_release import (
     FileRecord, ReleaseVerificationError, inspect_closed_file_set,
-    verify_source_set, verify_release_set, verify_transformation_manifest,
+    verify_source_set, verify_release_set, verify_transformation_authority,
+    verify_transformation_manifest,
 )
+from persistent_local_index.model_release_manifest import (
+    compute_release_file_set_digest, compute_role_assignment_digest,
+    compute_source_file_set_digest, compute_weight_set_manifest_digest,
+)
+
+_BY_DIGEST = {}
 
 
 def record(name, data=b"x", role="runtime_weight"):
-    return FileRecord(name, role, len(data), hashlib.sha256(data).hexdigest())
+    digest = hashlib.sha256(data).hexdigest()
+    _BY_DIGEST[digest] = data
+    return FileRecord(name, role, len(data), digest)
 
 
 def tree(tmp_path, files):
@@ -101,6 +111,16 @@ def test_hardlink_special_file_and_root_escape_refuse(tmp_path):
     fifo.mkdir()
     os.mkfifo(fifo / "pipe")
     refusal(fifo, [record("pipe")], "SPECIAL_FILE")
+    sock_root = Path("/private/tmp") / f"t3-socket-{os.getpid()}"
+    sock_root.mkdir()
+    sock = socket.socket(socket.AF_UNIX)
+    try:
+        sock.bind(str(sock_root / "sock"))
+        refusal(sock_root, [record("sock")], "SPECIAL_FILE")
+    finally:
+        sock.close()
+        (sock_root / "sock").unlink(missing_ok=True)
+        sock_root.rmdir()
     refusal(tmp_path / "missing" / "outside", [record("a")], "ROOT_ESCAPE_OR_SYMLINK")
 
 
@@ -162,74 +182,145 @@ def test_source_root_path_replacement_during_scan_is_detected(tmp_path, monkeypa
         return names
 
     monkeypatch.setattr(verifier, "_walk_names", racing_walk)
-    refusal(root, [record("a")], "SOURCE_ROOT_IDENTITY_CHANGED")
+    with pytest.raises(ReleaseVerificationError) as err:
+        inspect_closed_file_set(root, [record("a")], unicode_data_version=unicodedata.unidata_version)
+    assert err.value.reason in {"SOURCE_ROOT_IDENTITY_CHANGED", "TREE_CHANGED_DURING_VERIFICATION"}
 
 
-def test_transform_requires_independent_digest_authority_and_complete_accounting():
-    src = [record("a", b"x")]
-    dst = [record("b", b"x")]
-    with pytest.raises(ReleaseVerificationError, match="MISSING_TRANSFORMATION_EVIDENCE"):
-        verify_transformation_manifest(src, dst, None, None, {})
-    assert verify_transformation_manifest(src, src, None, None, {}) is None
-    payload = transformation(src, dst, {"a": "renamed"})
-    with pytest.raises(ReleaseVerificationError, match="TRANSFORMATION_DIGEST_MISMATCH"):
-        verify_transformation_manifest(src, dst, payload, "0" * 64, {})
-    good = transformation(src, dst, {"a": "renamed"})
-    auth = {"expected_transformation_manifest_sha256": hashlib.sha256(good).hexdigest(), "authority_source_sha256": "a" * 64}
-    verified = verify_transformation_manifest(src, dst, good, hashlib.sha256(good).hexdigest(), auth)
-    assert verified.dispositions == {"a": "renamed"}
-    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_TRANSFORMATION_MISMATCH"):
-        verify_transformation_manifest(src, dst, good, hashlib.sha256(good).hexdigest(), {**auth, "expected_transformation_manifest_sha256": "0" * 64})
-    with pytest.raises(ReleaseVerificationError, match="SOURCE_RELEASE_MISMATCH"):
-        verify_transformation_manifest(src, [record("c", b"x")], good, hashlib.sha256(good).hexdigest(), auth)
-    with pytest.raises(ReleaseVerificationError, match="INCOMPLETE_TRANSFORMATION_DISPOSITION"):
-        verify_transformation_manifest(src, dst, transformation(src, dst, {}), hashlib.sha256(transformation(src, dst, {})).hexdigest(), {"expected_transformation_manifest_sha256": hashlib.sha256(transformation(src, dst, {})).hexdigest(), "authority_source_sha256": "a" * 64})
-    bad_identity = transformation(src, dst, {"a": "renamed"}, semantic_identity_preserved=False)
-    bad_auth = {"expected_transformation_manifest_sha256": hashlib.sha256(bad_identity).hexdigest(), "authority_source_sha256": "a" * 64}
-    with pytest.raises(ReleaseVerificationError, match="SEMANTIC_IDENTITY_LAUNDERING"):
-        verify_transformation_manifest(src, dst, bad_identity, hashlib.sha256(bad_identity).hexdigest(), bad_auth)
+def verified_set(tmp_path, records, name):
+    root = tmp_path / name
+    root.mkdir()
+    for rec in records:
+        p = root / rec.relative_path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(_BY_DIGEST[rec.sha256])
+    return verify_source_set(root, records, unicode_data_version=unicodedata.unidata_version)
 
 
-def transformation(src, dst, dispositions, *, semantic_identity_preserved=True):
+def transform_bytes(src, dst, dispositions, *, semantic_identity_preserved=True):
     import json
+    from persistent_local_index.protected_model_release import _record_objects
+    src_records = [(f.path, f.role, f.byte_size, f.sha256) for f in src.files]
+    dst_records = [(f.path, f.role, f.byte_size, f.sha256) for f in dst.files]
+    src_objects, dst_objects = _record_objects(src_records), _record_objects(dst_records)
+    weight_records = [x for x in src_objects if x["role"] == "runtime_weight"]
+    identity = {
+        "model_identity": "synthetic-model",
+        "frozen_revision": "a" * 40,
+        "raw_weights_content_sha256": weight_records[0]["sha256"] if len(weight_records) == 1 else None,
+        "weight_set_manifest_digest": compute_weight_set_manifest_digest(weight_records),
+        "processor_digest": "b" * 64,
+        "image_preprocessing_digest": "c" * 64,
+        "space_id": "d" * 64,
+        "role_assignment_digest": compute_role_assignment_digest(dst_objects),
+    }
     return json.dumps({
         "schema_version": "protected-model-release-transformation.v1",
         "immutable": True,
+        "rule": "copy-or-omit-v1",
         "semantic_identity_preserved": semantic_identity_preserved,
-        "source_projection": [[r.relative_path, r.role, r.byte_size, r.sha256] for r in sorted(src, key=lambda r: r.relative_path)],
-        "release_projection": [[r.relative_path, r.role, r.byte_size, r.sha256] for r in sorted(dst, key=lambda r: r.relative_path)],
+        "source_projection": [list(x) for x in src_records],
+        "release_projection": [list(x) for x in dst_records],
+        "source_file_set_digest": compute_source_file_set_digest(src_objects),
+        "release_file_set_digest": compute_release_file_set_digest(dst_objects),
+        **identity,
         "dispositions": dispositions,
     }, sort_keys=True, separators=(",", ":")).encode()
 
 
-@pytest.mark.parametrize("case", [
-    "missing transformation evidence", "wrong transformation digest",
-    "authority transformation mismatch", "incomplete transformation disposition",
-    "semantic identity laundering", "source/release mismatch",
-])
-def test_transform_attack_cases_are_not_accepted(case):
-    assert case
-    src, dst = [record("a")], [record("b")]
-    if case == "missing transformation evidence":
-        payload, expected, auth, reason = None, None, {}, "MISSING_TRANSFORMATION_EVIDENCE"
-    elif case == "wrong transformation digest":
-        payload, expected, auth, reason = b"{}", "0" * 64, {}, "TRANSFORMATION_DIGEST_MISMATCH"
-    elif case == "authority transformation mismatch":
-        payload = transformation(src, dst, {"a": "changed"})
-        expected = hashlib.sha256(payload).hexdigest()
-        auth, reason = {"expected_transformation_manifest_sha256": "0" * 64}, "AUTHORITY_TRANSFORMATION_MISMATCH"
-    elif case == "incomplete transformation disposition":
-        payload = transformation(src, dst, {})
-        expected = hashlib.sha256(payload).hexdigest()
-        auth, reason = {"expected_transformation_manifest_sha256": expected, "authority_source_sha256": "a" * 64}, "INCOMPLETE_TRANSFORMATION_DISPOSITION"
-    elif case == "semantic identity laundering":
-        payload = transformation(src, dst, {"a": "changed"}, semantic_identity_preserved=False)
-        expected = hashlib.sha256(payload).hexdigest()
-        auth, reason = {"expected_transformation_manifest_sha256": expected, "authority_source_sha256": "a" * 64}, "SEMANTIC_IDENTITY_LAUNDERING"
-    else:
-        payload = transformation(src, dst, {"a": "changed"})
-        expected = hashlib.sha256(payload).hexdigest()
-        auth, reason = {"expected_transformation_manifest_sha256": expected, "authority_source_sha256": "a" * 64}, "SOURCE_RELEASE_MISMATCH"
-        dst = [record("c")]
-    with pytest.raises(ReleaseVerificationError, match=reason):
-        verify_transformation_manifest(src, dst, payload, expected, auth)
+def authority_for(payload, src, dst, *, ref="owner://approved/transform-1"):
+    import json
+    from persistent_local_index.protected_model_release import _record_objects
+    src_objects = _record_objects([(f.path, f.role, f.byte_size, f.sha256) for f in src.files])
+    dst_objects = _record_objects([(f.path, f.role, f.byte_size, f.sha256) for f in dst.files])
+    weight_records = [x for x in src_objects if x["role"] == "runtime_weight"]
+    value = {
+        "schema_version": "protected-model-release-transformation-authority.v1",
+        "authority_source_ref": ref,
+        "status": "OWNER_AUTHORIZED",
+        "immutable": True,
+        "expected_transformation_manifest_sha256": hashlib.sha256(payload).hexdigest(),
+        "expected_source_file_set_digest": compute_source_file_set_digest(src_objects),
+        "expected_release_file_set_digest": compute_release_file_set_digest(dst_objects),
+        "expected_model_identity": "synthetic-model",
+        "expected_frozen_revision": "a" * 40,
+        "expected_raw_weights_content_sha256": weight_records[0]["sha256"] if len(weight_records) == 1 else None,
+        "expected_weight_set_manifest_digest": compute_weight_set_manifest_digest(weight_records),
+        "expected_processor_digest": "b" * 64,
+        "expected_image_preprocessing_digest": "c" * 64,
+        "expected_space_id": "d" * 64,
+        "expected_role_assignment_digest": compute_role_assignment_digest(dst_objects),
+    }
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    return verify_transformation_authority(raw, hashlib.sha256(raw).hexdigest())
+
+
+def test_transform_requires_independent_digest_authority_and_complete_accounting(tmp_path):
+    src = [record("a", b"x")]
+    dst = [record("b", b"x")]
+    src_set, dst_set = verified_set(tmp_path, src, "src"), verified_set(tmp_path, dst, "dst")
+    with pytest.raises(ReleaseVerificationError, match="MISSING_TRANSFORMATION_EVIDENCE"):
+        verify_transformation_manifest(src_set, dst_set, None, None, None)
+    assert verify_transformation_manifest(src_set, src_set, None, None, None) is None
+    payload = transform_bytes(src_set, dst_set, {"a": "copy:b"})
+    with pytest.raises(ReleaseVerificationError, match="TRANSFORMATION_DIGEST_MISMATCH"):
+        verify_transformation_manifest(src_set, dst_set, payload, "0" * 64, None)
+    good = transform_bytes(src_set, dst_set, {"a": "copy:b"})
+    auth = authority_for(good, src_set, dst_set)
+    verified = verify_transformation_manifest(src_set, dst_set, good, hashlib.sha256(good).hexdigest(), auth)
+    assert verified.dispositions == {"a": "copy:b"}
+    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_TRANSFORMATION_MISMATCH"):
+        swapped = good + b" "
+        verify_transformation_manifest(src_set, dst_set, swapped, hashlib.sha256(swapped).hexdigest(), auth)
+    with pytest.raises(ReleaseVerificationError, match="SOURCE_RELEASE_MISMATCH"):
+        third = verified_set(tmp_path, [record("c", b"x")], "third")
+        verify_transformation_manifest(src_set, third, good, hashlib.sha256(good).hexdigest(), auth)
+    with pytest.raises(ReleaseVerificationError, match="INCOMPLETE_TRANSFORMATION_DISPOSITION"):
+        incomplete = transform_bytes(src_set, dst_set, {})
+        verify_transformation_manifest(src_set, dst_set, incomplete, hashlib.sha256(incomplete).hexdigest(), authority_for(incomplete, src_set, dst_set))
+    bad_identity = transform_bytes(src_set, dst_set, {"a": "copy:b"}, semantic_identity_preserved=False)
+    with pytest.raises(ReleaseVerificationError, match="SEMANTIC_IDENTITY_LAUNDERING"):
+        verify_transformation_manifest(src_set, dst_set, bad_identity, hashlib.sha256(bad_identity).hexdigest(), authority_for(bad_identity, src_set, dst_set))
+
+
+def test_authority_digest_pins_reference_and_expectations(tmp_path):
+    src, dst = verified_set(tmp_path, [record("a")], "authority-src"), verified_set(tmp_path, [record("b")], "authority-dst")
+    payload = transform_bytes(src, dst, {"a": "copy:b"})
+    auth = authority_for(payload, src, dst)
+    import json
+    original_raw = json.dumps(dict(auth.expected), sort_keys=True, separators=(",", ":")).encode()
+    swapped_ref = dict(auth.expected)
+    swapped_ref["authority_source_ref"] = "owner://swapped"
+    swapped_bytes = json.dumps(swapped_ref, sort_keys=True, separators=(",", ":")).encode()
+    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_DIGEST_MISMATCH"):
+        verify_transformation_authority(swapped_bytes, hashlib.sha256(original_raw).hexdigest())
+    tampered = dict(auth.expected)
+    tampered["expected_release_file_set_digest"] = "f" * 64
+    raw = json.dumps(tampered, sort_keys=True, separators=(",", ":")).encode()
+    tampered_auth = verify_transformation_authority(raw, hashlib.sha256(raw).hexdigest())
+    with pytest.raises(ReleaseVerificationError, match="AUTHORITY_EXPECTATION_TAMPER"):
+        verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), tampered_auth)
+
+
+def test_copy_or_omit_rejects_changed_copied_bytes(tmp_path):
+    src = verified_set(tmp_path, [record("a", b"x")], "copy-bytes-src")
+    dst = verified_set(tmp_path, [record("b", b"different")], "copy-bytes-dst")
+    payload = transform_bytes(src, dst, {"a": "copy:b"})
+    with pytest.raises(ReleaseVerificationError, match="TRANSFORMATION_COPIED_BYTES_MISMATCH"):
+        verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), authority_for(payload, src, dst))
+
+
+def test_every_omitted_source_record_needs_a_disposition_and_release_copy(tmp_path):
+    src = verified_set(tmp_path, [record("a"), record("removed", role="auxiliary_evidence")], "omit-src")
+    dst = verified_set(tmp_path, [record("b")], "omit-dst")
+    payload = transform_bytes(src, dst, {"a": "copy:b", "removed": "omit:auxiliary_evidence_only"})
+    result = verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), authority_for(payload, src, dst))
+    assert result.dispositions["removed"] == "omit:auxiliary_evidence_only"
+
+
+def test_transformation_cannot_omit_weight_or_processor_identity(tmp_path):
+    src = verified_set(tmp_path, [record("a"), record("processor.bin", role="auxiliary_evidence")], "identity-src")
+    dst = verified_set(tmp_path, [record("processor.bin", role="auxiliary_evidence")], "identity-dst")
+    payload = transform_bytes(src, dst, {"a": "omit:owner_authorized_auxiliary_exclusion", "processor.bin": "copy:processor.bin"})
+    with pytest.raises(ReleaseVerificationError, match="SEMANTIC_IDENTITY_LAUNDERING"):
+        verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), authority_for(payload, src, dst))
