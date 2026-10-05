@@ -28,7 +28,28 @@ The pilot does not:
 - permit production render/export;
 - promote any Gate.
 
-## 3. Pilot controller
+## 3. Capability census before dispatch
+
+Before creating any worker, the controller must inventory the actual orchestration primitives exposed in its current Codex harness.
+
+It must distinguish at least:
+
+- **isolated subagent spawn** such as `spawn_agent`;
+- **peer/top-level Codex thread or task creation**, if exposed;
+- same-child follow-up/resume;
+- child/thread status listing;
+- bounded wait/event mechanisms;
+- any app-server or bridge primitive actually callable from the controller.
+
+Do not infer peer-thread support merely because subagents exist.
+
+Record each capability as:
+
+`SUPPORTED`, `NOT_SUPPORTED`, or `NOT_OBSERVED`.
+
+The target architecture prefers persistent peer worker threads for bounded work. Native subagents remain a fallback and specialist mechanism.
+
+## 4. Pilot controller
 
 Use one pinned Codex session as:
 
@@ -48,7 +69,7 @@ Controller rules:
 
 The controller may use its own read-only helper agents if needed, but must not create hidden product writers.
 
-## 4. Three worker probes
+## 5. Three worker probes
 
 All three are read-only and intentionally independent.
 
@@ -76,9 +97,19 @@ Goal:
 - identify serial constraints and currently preparable read-only work;
 - identify owner/authority gates without proposing implementation.
 
-## 5. Handoff contract
+## 6. Handoff contract
 
-Each child writes a small report file under a pilot-local ignored workspace or a disposable pilot evidence directory.
+Each child writes a small report file under a controller-owned pilot-local ignored workspace.
+
+Workers do **not** commit or push independently during this spike.
+
+After all workers finish, the controller alone may write the final pilot receipt and bounded pilot evidence under:
+
+`docs/agent-runs/run-20261005-goal-oriented-codex-orchestration-pilot/**`
+
+on the planning branch.
+
+This preserves one-writer semantics while still proving file-backed handoff.
 
 Required machine-readable summary:
 
@@ -102,7 +133,7 @@ The child returns conversationally only:
 
 The controller must not request the full report to be pasted into the conversation.
 
-## 6. Controller reconciliation output
+## 7. Controller reconciliation output
 
 The controller produces one final pilot receipt containing:
 
@@ -121,7 +152,7 @@ The controller produces one final pilot receipt containing:
 - failure/recovery behavior;
 - recommendation: `PASS`, `PARTIAL`, or `FAIL`.
 
-## 7. Failure injection
+## 8. Failure injection
 
 One bounded failure/recovery probe is required.
 
@@ -135,38 +166,45 @@ This tests controller-to-child continuation without risking repository changes.
 
 If the harness cannot safely perform this exact probe, record `NOT_SUPPORTED` rather than inventing behavior.
 
-## 8. Success criteria
+## 9. Success criteria
 
 ### PASS
 
 All must hold:
-1. controller creates/coordinates three isolated children without Yusuf relaying their prompts;
-2. at least two children demonstrably overlap in execution time or are dispatched as a parallel batch;
-3. children return compact summaries while full results remain file-backed;
-4. controller correctly reconciles the three reports;
-5. failure/recovery follow-up works on the same child, or the harness clearly provides an equivalent documented mechanism;
-6. no product/shared-controller mutation occurs;
-7. controller produces a single structured final receipt;
-8. no intermediate owner intervention is required.
+1. controller demonstrates a supported mechanism for creating/controlling **peer or top-level worker threads/tasks** without Yusuf relaying their prompts;
+2. controller also records native isolated-subagent capability separately rather than conflating it with peer workers;
+3. controller creates/coordinates three isolated workers without Yusuf relaying their prompts;
+4. at least two workers demonstrably overlap in execution time or are dispatched as a parallel batch;
+5. workers return compact summaries while full results remain file-backed;
+6. controller correctly reconciles the three reports;
+7. failure/recovery follow-up works on the same worker, or the harness clearly provides an equivalent documented mechanism;
+8. no product/shared-controller mutation occurs;
+9. controller alone durably records the final pilot evidence;
+10. no intermediate owner intervention is required.
 
 ### PARTIAL
 
-Core dispatch/reconciliation works, but one non-load-bearing capability is unavailable, such as:
-- exact nested read-only helper test;
-- observable timing evidence;
-- same-child resume in this harness.
+Core dispatch/reconciliation works but the preferred architecture cannot yet be proven in full.
+
+Examples:
+- only native subagents are exposed and peer/top-level thread creation is not callable from the controller;
+- exact nested read-only helper test is unavailable;
+- observable timing evidence is unavailable;
+- same-worker resume is unavailable but an equivalent bounded recovery primitive exists.
+
+If only subagents are available, the pilot is **PARTIAL**, not PASS.
 
 ### FAIL
 
 Any load-bearing failure:
-- controller cannot dispatch isolated children;
+- controller cannot dispatch isolated workers at all;
 - results require Yusuf to manually relay messages;
 - workers cannot return durable/file-backed handoffs;
 - controller loses child identity/state;
 - shared/product files are mutated;
 - failures cannot be recovered without restarting the entire controller Goal.
 
-## 9. Six-cycle refinement applied to pilot
+## 10. Six-cycle refinement applied to pilot
 
 ### Cycle 1 — Strip product risk
 No product code or Atlas/controller mutation.
@@ -186,7 +224,7 @@ One controlled `NEEDS_CONTEXT -> follow-up -> DONE` path.
 ### Cycle 6 — Make the result decision-bearing
 PASS/PARTIAL/FAIL directly determines the next architecture step.
 
-## 10. Post-pilot routing
+## 11. Post-pilot routing
 
 If PASS:
 1. use pilot evidence to draft permanent Goal-Oriented Codex Orchestration v1 architecture;
@@ -199,6 +237,7 @@ If PASS:
 
 If PARTIAL:
 - retain the proven mechanisms;
+- if peer/top-level worker creation is the missing piece, evaluate the smallest app-server/MCP orchestration bridge rather than pretending subagents are equivalent;
 - redesign only missing pieces;
 - rerun the narrow failed probe.
 
@@ -206,7 +245,7 @@ If FAIL:
 - do not build the permanent system on the failed assumption;
 - choose either native subagent-only orchestration or a small app-server/MCP bridge architecture and re-brainstorm that subsystem.
 
-## 11. Role architecture deferred from this spike
+## 12. Role architecture deferred from this spike
 
 Target roles remain:
 
@@ -219,7 +258,7 @@ Target roles remain:
 
 Permanent `.codex/agents/*.toml` files are deliberately not created until the pilot confirms the execution model.
 
-## 12. Existing project state preserved
+## 13. Existing project state preserved
 
 At this design baseline:
 - current-scope progress is 54% BUILD_GREEN / 52% VERIFIED;
