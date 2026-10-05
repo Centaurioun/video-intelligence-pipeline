@@ -1,0 +1,64 @@
+import json
+from pathlib import Path
+
+
+RUN = Path(__file__).parent
+
+
+def test_protocol_names_one_authority_and_forward_only_recovery():
+    protocol = json.loads((RUN / "authority-protocol-v1.json").read_text())
+
+    assert protocol["schema_version"] == "remaining-work-authority-protocol.v1"
+    assert protocol["authoritative_ref"] == "refs/heads/controller/remaining-work/authoritative"
+    assert protocol["bootstrap"]["mode"] == "CREATE_IF_ABSENT"
+    assert protocol["transition"]["expected_old_oid_required"] is True
+    assert protocol["transition"]["fast_forward_only"] is True
+    assert protocol["transition"]["force_updates_allowed"] is False
+    assert protocol["transition"]["force_with_lease_allowed"] is False
+    assert protocol["transition"]["operation_count"] == 1
+    assert "<proposal_sha>" in protocol["transition"]["command_shape"]
+    assert protocol["stale_result"] == "STALE_NOT_ADOPTED"
+    assert protocol["recovery"] == "FORWARD_CORRECTION_ONLY_AFTER_CUTOVER"
+    assert protocol["alternate_authority_refs"] == []
+    assert protocol["unrelated_controller_refs"] == [
+        "refs/heads/controller/gate1/*",
+        "refs/heads/controller/gate2/*",
+    ]
+    assert "accepted outcome evidence" in protocol["base_selection"]["inventory_basis"]
+    assert "no other non-ancestor tip contains a separately accepted shared-controller outcome" in protocol["base_selection"]["acceptance_predicate"]
+    assert "same push transaction" in protocol["expected_old_update"]["source"]
+    assert protocol["actor_recording"]["authenticated_remote_actor"] == "record only if the push host exposes it; otherwise NOT_OBSERVED"
+
+
+def test_receipt_schema_binds_base_candidate_and_pointer_separately():
+    schema = json.loads((RUN / "p0a-receipt.schema.json").read_text())
+    properties = schema["properties"]
+
+    assert schema["properties"]["task"]["const"] == "P0a"
+    assert "selected_base" in properties
+    assert "p0a_candidate" in properties
+    assert "evidence_head" in properties
+    assert "authority_ref" in properties
+    assert "expected_old_semantics" in properties
+    assert "fixture_tests" in properties
+    assert "code_review" in properties
+    assert "problems" in properties
+    assert set(schema["required"]) >= {
+        "task",
+        "status",
+        "selected_base",
+        "p0a_candidate",
+        "evidence_head",
+        "authority_ref",
+        "fixture_tests",
+        "code_review",
+        "problems",
+    }
+
+
+def test_race_fixture_uses_disposable_git_repositories():
+    fixture = (RUN / "git-ref-race-fixtures.sh").read_text()
+    assert "git init --bare" in fixture
+    assert "update-ref" in fixture
+    assert "refs/heads/controller/remaining-work/authoritative" in fixture
+    assert "push origin" in fixture

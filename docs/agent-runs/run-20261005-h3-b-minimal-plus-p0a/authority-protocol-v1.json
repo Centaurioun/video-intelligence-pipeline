@@ -1,0 +1,71 @@
+{
+  "schema_version": "remaining-work-authority-protocol.v1",
+  "scope": "Remaining-Work controller authority pointer and expected-old transitions only",
+  "authoritative_ref": "refs/heads/controller/remaining-work/authoritative",
+  "alternate_authority_refs": [],
+  "unrelated_controller_refs": [
+    "refs/heads/controller/gate1/*",
+    "refs/heads/controller/gate2/*"
+  ],
+  "base_selection": {
+    "inventory_basis": "accepted outcome evidence and controller-root coherence, not branch name or commit timestamp",
+    "acceptance_predicate": [
+      "the exact commit tree contains mutually coherent controller-state, Atlas, registry, and progress artifacts",
+      "every accepted outcome claimed in those artifacts has its exact terminal adoption or verification receipt in that tree",
+      "later terminal evidence-only commits are consumed and included in the selected complete root",
+      "the selected root descends from the approved recovery snapshot without rewriting it",
+      "no other non-ancestor tip contains a separately accepted shared-controller outcome"
+    ],
+    "selection": "select the unique latest complete accepted controller root; do not synthesize it from unrelated result branches",
+    "stop_if": "no unique complete accepted root exists or a relevant accepted result cannot be reconciled"
+  },
+  "bootstrap": {
+    "mode": "CREATE_IF_ABSENT",
+    "initial_target": "the uniquely selected complete accepted controller BASE_SHA",
+    "expected_old_oid": "all-zero object id for the repository object format",
+    "operation": "one normal non-force Git ref creation; the existing-ref case is never reinitialized",
+    "command_shape": "git push origin <selected_base_sha>:refs/heads/controller/remaining-work/authoritative",
+    "race_result": "one initializer creates the ref; any initializer whose expected old value is still absent is rejected after a winner exists"
+  },
+  "transition": {
+    "proposal_must_descend_from_exact_expected_old_sha": true,
+    "expected_old_oid_required": true,
+    "operation_count": 1,
+    "update": "one normal fast-forward Git ref update",
+    "command_shape": "git push origin <proposal_sha>:refs/heads/controller/remaining-work/authoritative",
+    "receive_pack_old_oid_must_equal": "recorded expected_old_sha",
+    "fast_forward_only": true,
+    "force_updates_allowed": false,
+    "force_with_lease_allowed": false,
+    "read_then_unconditional_push_allowed": false,
+    "stale_result": "STALE_NOT_ADOPTED",
+    "loser_must_not_change_authoritative_ref": true,
+    "proposal_branch_push_is_adoption": false
+  },
+  "expected_old_update": {
+    "source": "the old object id advertised for the target ref by receive-pack during the same push transaction",
+    "client_operation": "one normal git push; do not pre-read and then issue an unconditional update",
+    "evidence": "disposable concurrent push fixtures capture and assert both receive-pack old object ids"
+  },
+  "stale_result": "STALE_NOT_ADOPTED",
+  "receipt_binding": {
+    "record_selected_base_commit_and_tree": true,
+    "record_proposal_commit_and_tree_separately": true,
+    "record_authoritative_ref_before_and_after": true,
+    "record_git_configured_actor_without_inventing_identity": true,
+    "record_authenticated_push_actor_only_when_observable": true,
+    "append_only": true
+  },
+  "actor_recording": {
+    "git_author_name_and_email": "record configured values as configured actor data",
+    "authenticated_remote_actor": "record only if the push host exposes it; otherwise NOT_OBSERVED"
+  },
+  "recovery": "FORWARD_CORRECTION_ONLY_AFTER_CUTOVER",
+  "scope_exclusions": [
+    "generic distributed lock service",
+    "alternate mutable authority pointer",
+    "Atlas or contract-registry mutation in P0a",
+    "canonical-main integration",
+    "Gate promotion"
+  ]
+}

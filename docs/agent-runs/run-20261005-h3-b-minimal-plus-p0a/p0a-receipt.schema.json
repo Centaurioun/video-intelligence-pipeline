@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:remaining-work-p0a-receipt-schema:v1",
+  "title": "Remaining Work P0a Authority Bootstrap Receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "task", "status", "owner_authorization_reference",
+    "selected_base", "base_state_summary", "accepted_outcome_reconciliation",
+    "unresolved_inflight_outcomes", "authority_ref", "authority_ref_before",
+    "authority_ref_after", "bootstrap_operation", "expected_old_semantics",
+    "fixture_tests", "remote_semantics", "p0a_candidate", "evidence_head",
+    "atlas_registry_mutation", "code_review", "problems", "p0b_required_base"
+  ],
+  "properties": {
+    "schema_version": {"const": "remaining-work-p0a-receipt.v1"},
+    "task": {"const": "P0a"},
+    "status": {"enum": ["P0A_AUTHORITY_BOOTSTRAP_VERIFIED", "B_MINIMAL_PLUS_PLAN_BLOCKED_ON_CONTROLLER_AUTHORITY", "BLOCKED_ACTIVE_SHARED_WRITER"]},
+    "owner_authorization_reference": {"type": "string", "minLength": 1},
+    "selected_base": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sha", "tree", "branch_ref", "parent_lineage"],
+      "properties": {
+        "sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
+        "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
+        "branch_ref": {"type": "string"},
+        "parent_lineage": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "base_state_summary": {"type": "object"},
+    "accepted_outcome_reconciliation": {"type": "array", "items": {"type": "object"}},
+    "unresolved_inflight_outcomes": {"type": "array", "items": {"type": "object"}},
+    "authority_ref": {"const": "refs/heads/controller/remaining-work/authoritative"},
+    "authority_ref_before": {"type": "object"},
+    "authority_ref_after": {"type": "object"},
+    "bootstrap_operation": {"type": "object"},
+    "expected_old_semantics": {"type": "object"},
+    "fixture_tests": {"type": "object"},
+    "remote_semantics": {"type": "object"},
+    "p0a_candidate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sha", "tree"],
+      "properties": {
+        "sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
+        "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}
+      }
+    },
+    "evidence_head": {"type": "object", "required": ["sha", "tree"], "properties": {"sha": {"type": "string"}, "tree": {"type": "string"}}},
+    "atlas_registry_mutation": {"const": "NONE"},
+    "code_review": {"type": "object"},
+    "problems": {"type": "array"},
+    "p0b_required_base": {"type": "object", "required": ["sha", "tree"], "properties": {"sha": {"type": "string"}, "tree": {"type": "string"}}}
+  }
+}
