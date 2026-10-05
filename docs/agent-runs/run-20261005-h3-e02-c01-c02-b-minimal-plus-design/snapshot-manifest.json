@@ -1,0 +1,73 @@
+{
+  "schema_version": "h3-e02-c01-c02-pretransition-snapshot.v1",
+  "created_for": "B-Minimal+ / Governed Invalidate-and-Advance",
+  "snapshot_branch": "snapshot/pre-h3-e02-c01-c02-b-minimal-plus-20261005",
+  "controller_branch": "integration/h3-a06-verified-adoption-a07-ready-20261005",
+  "controller_sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
+  "controller_tree": "b486ea879e082391db511edefe479626567b9b1f",
+  "prior_design_commit": "eca7050158b68492b8b93415c2c8f4847cb9a55a",
+  "external_review_inputs": [
+    {
+      "name": "Critique of the proposed solution.md",
+      "sha256": "0a5bbb720216b2baa518b854e05459aff47c04fc8614f77c4780ebddeacbcf81",
+      "role": "adversarial critique of Option B-Atomic"
+    },
+    {
+      "name": "Independent architecture solution.md",
+      "sha256": "ac3cbf653037ea7c32c9bbfc654cee02e20745ad74724ea3a4259d3fae823a57",
+      "role": "independent architecture analysis"
+    }
+  ],
+  "affected_nodes": {
+    "H3-C01": {
+      "state": "VERIFIED",
+      "candidate_sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+      "candidate_tree": "fe0e97ca12ad5855b595affd177afb2c8aa9b40e",
+      "service_fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+    },
+    "H3-C02": {
+      "state": "VERIFIED",
+      "candidate_sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "candidate_tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+      "service_fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+    },
+    "H3-C03": {
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "candidate_sha": null
+    },
+    "H3-E02": {
+      "state": "READY",
+      "candidate_sha": null,
+      "historical_attempted_candidate_sha": "68e43c3c4e833f3ec4b8cf40a5445c3bdef61b6e",
+      "historical_attempted_candidate_tree": "cac6717d105f0c803ba1af4cce367b144ced5ca2"
+    },
+    "H3-E03": {
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "candidate_sha": null
+    }
+  },
+  "registry": {
+    "vip_fvs_real_source_service": {
+      "fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+      "source": "src/vip_fvs/real_source_service.py@main"
+    },
+    "vip_fvs_review_bundle": {
+      "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "source": "src/vip_fvs/review_bundle.py@main"
+    },
+    "vip_fvs_human_decision": {
+      "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "source": "src/vip_fvs/human_decision.py@main"
+    }
+  },
+  "proposed_e02_blobs": {
+    "vip_fvs_real_source_service": "0649d75ef004bf164407d3e69b4b3fe0334f118d",
+    "vip_fvs_review_bundle": "0e0f802385e8393caf63c92e9b4629cefb2bc258",
+    "vip_fvs_human_decision": "ecc7c76ff8153f75c85e7e328a4bd22c38fea18d"
+  },
+  "recovery_policy": {
+    "pre_cutover": "create new work from exact snapshot branch/commit; no destructive reset",
+    "post_cutover": "forward corrective generation only; snapshot remains historical evidence"
+  },
+  "post_completion_docs_authority": "IGNORED_FOR_CURRENT_EXECUTION"
+}
