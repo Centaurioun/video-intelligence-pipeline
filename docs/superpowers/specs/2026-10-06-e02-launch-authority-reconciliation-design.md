@@ -1,7 +1,7 @@
 # H3-E02 Launch Authority Reconciliation Design
 
 **Date:** 2026-10-06  
-**Status:** WRITTEN SPEC FOR OWNER REVIEW  
+**Status:** APPROVED; IMPLEMENTATION-PLANNING AUTHORIZED  
 **Task:** `H3-E02-LAUNCH-AUTHORITY-RECONCILIATION`
 
 ## 1. Purpose
