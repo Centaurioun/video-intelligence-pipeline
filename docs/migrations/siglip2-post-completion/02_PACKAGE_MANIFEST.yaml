@@ -4,6 +4,8 @@ authority_parent: docs/decisions/ADR-0002-post-completion-siglip2-migration-and-
 design_spec: docs/superpowers/specs/2026-10-05-siglip2-post-completion-preparation-pack-design.md
 implementation_plan: docs/superpowers/plans/2026-10-05-siglip2-post-completion-preparation-pack-implementation-plan.md
 package_state: IN_PROGRESS
+migration_pack_state: COMPLETE
+benchmark_pack_state: PLANNED
 execution_authorized: false
 baseline_snapshot:
   canonical_main_sha_at_batch_1_start: e9eeaf939c7ab233b34d5c03298fd1399fa15c47
@@ -122,37 +124,37 @@ artifacts:
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/22_REJECTED_ALTERNATIVES_AND_RECONSIDERATION_TRIGGERS.md
     role: rejected alternatives and reopening criteria
-    state: PLANNED
+    state: CREATED_BATCH_5
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/23_SYNTHETIC_REHEARSAL_SPEC.md
     role: documentation-only fake-vector compatibility probe design
-    state: PLANNED
+    state: CREATED_BATCH_5
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/24_FUTURE_CODEX_LAUNCH_PACKET.md
     role: future Codex migration handoff
-    state: PLANNED
+    state: CREATED_BATCH_5
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/25_FUTURE_CHATGPT_ORCHESTRATOR_HANDOFF.md
     role: future ChatGPT orchestration handoff
-    state: PLANNED
+    state: CREATED_BATCH_5
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md
     role: V1 completion and migration readiness checklist
-    state: PLANNED
+    state: CREATED_BATCH_5
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/27_POST_MIGRATION_VERIFICATION_CHECKLIST.md
     role: post-migration verification checklist
-    state: PLANNED
+    state: CREATED_BATCH_5
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/28_CHANGELOG.md
     role: preparation-pack change history
-    state: PLANNED
+    state: CREATED_BATCH_5
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B00_BENCHMARK_CHARTER.md
