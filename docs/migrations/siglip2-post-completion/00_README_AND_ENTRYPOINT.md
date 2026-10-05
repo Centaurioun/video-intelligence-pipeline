@@ -52,9 +52,9 @@ Preparation artifacts use these labels:
 
 A document may carry more than one label.
 
-## What This Package Will Contain
+## What This Package Contains
 
-The migration preparation tree will contain:
+The migration preparation tree contains:
 
 - authority and activation rules;
 - V1 baseline snapshots;
@@ -76,7 +76,7 @@ The companion benchmark package lives at:
 
 `docs/benchmarks/siglip-three-way/`
 
-and will define the future 10-20-video frozen comparison protocol.
+and defines the future 10-20-video frozen comparison protocol.
 
 ## Critical Interpretation Rules
 
@@ -88,9 +88,14 @@ and will define the future 10-20-video frozen comparison protocol.
 
 ## Current Package State
 
-This package is being created incrementally in bounded documentation batches to avoid timeout and stale-context risk.
+The preparation package is structurally complete:
 
-Consult `02_PACKAGE_MANIFEST.yaml` for exact artifact state.
+- 29 migration-preparation artifacts are present;
+- 16 three-way benchmark-preparation artifacts are present;
+- the final consistency audit has reconciled package state and stale progress wording;
+- execution remains dormant and unauthorized until the activation conditions below are satisfied.
+
+Consult `02_PACKAGE_MANIFEST.yaml` for exact machine-readable artifact state.
 
 ## Activation Trigger
 

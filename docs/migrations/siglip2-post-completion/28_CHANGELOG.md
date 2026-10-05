@@ -111,6 +111,10 @@ Result:
 
 ## 2026-10-05 — Batch 5
 
+Canonical merge SHA after Batch 5:
+
+`138b48cc3bddc4f92cffa00804923aa935ccd1f4`
+
 Created:
 
 - `22_REJECTED_ALTERNATIVES_AND_RECONSIDERATION_TRIGGERS.md`
@@ -123,16 +127,92 @@ Created:
 
 Result:
 
-- migration preparation tree is structurally complete;
+- migration preparation tree became structurally complete;
 - future execution remains dormant until V1 completion and refresh;
-- benchmark preparation artifacts B00–B15 remain the next documentation work.
+- future Codex/ChatGPT handoffs and readiness/verification gates were added.
 
-Canonical Batch-5 merge SHA: **to be recorded by Git history / later consistency audit**.
+## 2026-10-05 — Benchmark Batch 1
 
-## Package State After Batch 5
+Canonical merge SHA after Benchmark Batch 1:
 
-Migration preparation artifacts `00`–`28`: expected created.
+`4670b9c20ee261e85b3f4fd6d6a7419555090503`
 
-Benchmark artifacts `B00`–`B15`: still planned until benchmark batches are completed.
+Created:
 
-Overall preparation project remains `IN_PROGRESS` until benchmark artifacts and final consistency audit are complete.
+- `B00_BENCHMARK_CHARTER.md`
+- `B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md`
+- `B02_corpus-manifest-template.yaml`
+- `B03_QUERY_TAXONOMY.md`
+- `B04_query-set-template.csv`
+- `B05_RELEVANCE_AND_ANNOTATION_GUIDE.md`
+- `B06_relevance-judgment-template.csv`
+- `B07_METRICS_AND_STATISTICAL_PROTOCOL.md`
+
+Result:
+
+- frozen-comparison charter, corpus/query/relevance design, and statistical protocol were added;
+- true Recall@K was restricted to complete ground-truth modes;
+- annotation blinding and privacy-safe corpus references were defined.
+
+## 2026-10-05 — Benchmark Batch 2
+
+Canonical merge SHA after Benchmark Batch 2:
+
+`b79e290a15f95e690561feec13da05a43e9eaa81`
+
+Created:
+
+- `B08_PERFORMANCE_AND_RESOURCE_PROTOCOL.md`
+- `B09_BENCHMARK_EXECUTION_PROTOCOL.md`
+- `B10_result-schema.json`
+- `B11_benchmark-run-manifest-template.yaml`
+- `B12_BENCHMARK_REPORT_TEMPLATE.md`
+- `B13_WINNER_DECISION_RULES.md`
+- `B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md`
+- `B15_BENCHMARK_AUDIT_CHECKLIST.md`
+
+Result:
+
+- benchmark execution/performance envelope became complete;
+- result/run schemas and reporting template were added;
+- predeclared quality/cost/language/stability winner rules were added;
+- bias and post-run audit gates were added.
+
+## 2026-10-05 — Final Consistency Audit
+
+Audit base:
+
+`main@b79e290a15f95e690561feec13da05a43e9eaa81`
+
+Verified before corrections:
+
+- 45/45 manifest artifacts existed;
+- 29/29 migration artifacts existed;
+- 16/16 benchmark artifacts existed;
+- manifest had zero `PLANNED` artifact states;
+- JSON result schema parsed successfully;
+- CSV templates had consistent column counts;
+- no committed local/protected-media filesystem paths were found in the preparation package;
+- future Codex/ChatGPT handoffs required the post-completion refresh protocol;
+- benchmark freeze ordering required corpus/query/relevance/metrics/winner rules before final comparative interpretation;
+- migration and benchmark execution remained unauthorized.
+
+Corrections made by the audit:
+
+1. replaced stale “package is being created” wording in `00_README_AND_ENTRYPOINT.md`;
+2. set top-level package state to `COMPLETE` and recorded audit counts in `02_PACKAGE_MANIFEST.yaml`;
+3. updated this changelog with Batch 5 and both benchmark-batch merge SHAs and removed stale “benchmark still planned” wording.
+
+No production or test files were changed by the audit.
+
+## Final Preparation State
+
+Migration preparation artifacts `00`–`28`: **29/29 created**.
+
+Benchmark artifacts `B00`–`B15`: **16/16 created**.
+
+Total preparation artifacts: **45/45 created**.
+
+Package state: **COMPLETE / DORMANT / NOT_AUTHORIZED_FOR_EXECUTION**.
+
+The next action is not migration implementation. The package remains dormant until V1 reaches its verified completion boundary, after which `19_POST_COMPLETION_REFRESH_PROTOCOL.md` must run before migration planning/execution.
