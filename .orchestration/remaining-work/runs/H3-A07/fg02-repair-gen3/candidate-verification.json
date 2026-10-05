@@ -71,5 +71,11 @@
   },
   "problems": [],
   "contract_deltas": [],
+  "remote_durability": {
+    "branch": "repair/h3-a07-fg02-fixture-independence-gen3-20261005",
+    "first_non_force_push_checkpoint_sha": "798b4ddaf8783ece35d6d78032a17652ebfbd200",
+    "canonical_main_local_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "canonical_main_remote_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
   "durable_handoff": ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/"
 }

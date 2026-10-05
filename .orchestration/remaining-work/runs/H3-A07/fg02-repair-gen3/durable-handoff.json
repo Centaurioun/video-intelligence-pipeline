@@ -6,7 +6,7 @@
   "base_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
   "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
   "candidate_tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
-  "evidence_head": null,
+  "evidence_head": "798b4ddaf8783ece35d6d78032a17652ebfbd200",
   "changed_paths": ["tests/gate0/unit/test_evidence_projection.py"],
   "shared_surface_or_contract_deltas": [],
   "open_problem_ids": [],
@@ -21,7 +21,8 @@
     ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/derive_real_identity.py",
     ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/derivation-output.txt"
   ],
-  "push_status": "PENDING_NON_FORCE_PUSH",
+  "push_status": "PUSHED_NON_FORCE",
+  "pushed_evidence_checkpoint_sha": "798b4ddaf8783ece35d6d78032a17652ebfbd200",
   "unlocks": "One final exact-candidate A07 feature verification",
-  "next_action": "Persist evidence-only receipt, then non-force push the assigned repair branch after required checks."
+  "next_action": "Use this exact candidate for one final A07 feature verification; do not create another FG02 repair generation."
 }
