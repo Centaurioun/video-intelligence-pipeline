@@ -1,0 +1,57 @@
+{
+  "schema_version": "e02-historical-launch-disposition-v1",
+  "objects": [
+    {
+      "kind": "launch_base",
+      "identity": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+      "disposition": [
+        "DIAGNOSTIC_ONLY",
+        "NOT_NEW_LAUNCH_BASE"
+      ]
+    },
+    {
+      "kind": "branch",
+      "identity": "execution/h3-e02-after-final-e01-timebase-20261004",
+      "disposition": [
+        "DIAGNOSTIC_ONLY",
+        "NOT_NEW_LAUNCH_AUTHORITY"
+      ]
+    },
+    {
+      "kind": "pre_v2_peer",
+      "identity": "client-new-thread:36348624-b644-429a-aad2-0df0500ba5e3",
+      "disposition": [
+        "UNRESOLVED_OPTIONAL_METADATA",
+        "NOT_AUTHORITY"
+      ]
+    },
+    {
+      "kind": "pre_v2_worktree",
+      "identity": "/Users/yusuf/.codex/worktrees/13d2/video-intelligence-pipeline",
+      "disposition": [
+        "DIRTY_RECEIPT_ONLY",
+        "WRITER_QUIESCENCE_NOT_PROVEN",
+        "DO_NOT_REUSE",
+        "DO_NOT_CLEAN"
+      ]
+    },
+    {
+      "kind": "materialization_audit_peer",
+      "identity": "client-new-thread:00abf232-c9a4-4638-8441-2a6b8eb548a1",
+      "disposition": [
+        "PEER_EXECUTION_UNOBSERVED",
+        "DO_NOT_CONSUME_AS_EVIDENCE"
+      ]
+    },
+    {
+      "kind": "historical_materialized_base_helper",
+      "identity": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+      "disposition": [
+        "PINNED_TO_PRIOR_E01",
+        "NOT_REUSABLE_FOR_CURRENT_E01_AUTHORITY"
+      ]
+    }
+  ],
+  "destructive_cleanup_authorized": false,
+  "reuse_authorized": false
+}
