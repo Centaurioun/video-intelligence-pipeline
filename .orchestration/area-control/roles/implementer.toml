@@ -3,6 +3,7 @@ role = "implementer"
 model_family = "Luna"
 reasoning_effort = "medium"
 write_policy = "exclusive_bounded_writer"
+required_execution_mode = "peer_thread"
 product_writes = true
 nested_writer_agents = false
 required_superpowers = ["using-superpowers", "using-git-worktrees", "test-driven-development", "systematic-debugging", "requesting-code-review", "verification-before-completion"]
