@@ -257,3 +257,89 @@ def test_tool_execution_uses_argv_with_shell_disabled(tmp_path, monkeypatch):
     assert seen["shell"] is False
     assert isinstance(seen["argv"], list)
     assert len(seen["argv"]) > 1
+
+
+def test_run_tool_in_flight_blocks_concurrent_lease_close(tmp_path, monkeypatch):
+    import threading
+    lease, _ = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
+    real_run = media_tool_input_binding.subprocess.run
+
+    in_tool_run = threading.Event()
+    allow_tool_finish = threading.Event()
+    close_finished = threading.Event()
+
+    def delayed_run(argv, **kwargs):
+        in_tool_run.set()
+        allow_tool_finish.wait()
+        return real_run(argv, **kwargs)
+
+    monkeypatch.setattr(media_tool_input_binding.subprocess, "run", delayed_run)
+
+    tool_result = []
+
+    def tool_worker(cap):
+        try:
+            ev = media_tool_input_binding.run_tool(cap, executable=executable)
+            tool_result.append(ev)
+        except Exception as exc:
+            tool_result.append(exc)
+
+    def close_worker():
+        lease.close()
+        close_finished.set()
+
+    with lease as capability:
+        snapshot_path = capability._tool_input_path()
+        t_tool = threading.Thread(target=tool_worker, args=(capability,))
+        t_tool.start()
+        assert in_tool_run.wait(timeout=5.0)
+
+        t_close = threading.Thread(target=close_worker)
+        t_close.start()
+
+        # Close must not finish while tool is in-flight, snapshot must exist
+        assert not close_finished.is_set()
+        assert snapshot_path.exists()
+
+        # Release tool run
+        allow_tool_finish.set()
+        t_tool.join(timeout=5.0)
+        assert not t_tool.is_alive()
+        assert len(tool_result) == 1
+        assert isinstance(tool_result[0], media_tool_input_binding.ToolInvocationEvidence)
+
+        t_close.join(timeout=5.0)
+        assert not t_close.is_alive()
+        assert close_finished.is_set()
+        assert not snapshot_path.exists()
+
+
+def test_run_tool_subprocess_exception_releases_active_use(tmp_path, monkeypatch):
+    lease, _ = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
+
+    def crashing_run(argv, **kwargs):
+        raise OSError("subprocess crashed")
+
+    monkeypatch.setattr(media_tool_input_binding.subprocess, "run", crashing_run)
+
+    with lease as capability:
+        snapshot_path = capability._tool_input_path()
+        with pytest.raises(media_tool_input_binding.ToolInputError, match="TOOL_INVOCATION_FAILED"):
+            media_tool_input_binding.run_tool(capability, executable=executable)
+
+    # Lease close must succeed cleanly without hanging or leaving dangling uses
+    lease.close()
+    assert not snapshot_path.exists()
+
+
+
+def test_run_tool_rejected_when_lease_closed(tmp_path):
+    lease, _ = _lease(tmp_path)
+    executable = _fake_ffprobe(tmp_path)
+    with lease as capability:
+        pass  # exits lease context manager, which calls lease.close()
+
+    with pytest.raises(media_tool_input_binding.ToolInputError, match="CAPABILITY_EXPIRED"):
+        media_tool_input_binding.run_tool(capability, executable=executable)

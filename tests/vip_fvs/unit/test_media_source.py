@@ -262,3 +262,276 @@ def test_private_snapshot_corruption_is_detected_before_tool_use(tmp_path):
         path.write_bytes(b"corrupted snapshot")
         with pytest.raises(media_source.MediaSourceError, match="SNAPSHOT_CORRUPTED"):
             capability.verify_snapshot()
+
+
+def test_lease_close_blocks_until_in_flight_use_completes(tmp_path):
+    import threading
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"concurrent lease test payload")
+    lease = media_source.acquire_media_source(**_request(source), temp_root=tmp_path)
+    cap = lease.__enter__()
+    snapshot = cap._tool_input_path()
+
+    in_use_entered = threading.Event()
+    allow_use_finish = threading.Event()
+    use_finished = threading.Event()
+    close_finished = threading.Event()
+
+    def run_worker():
+        with cap._use_guard():
+            in_use_entered.set()
+            assert snapshot.exists()
+            allow_use_finish.wait()
+            # verify snapshot still exists before leaving
+            assert snapshot.exists()
+        use_finished.set()
+
+    def close_worker():
+        lease.close()
+        close_finished.set()
+
+    t_run = threading.Thread(target=run_worker)
+    t_run.start()
+    assert in_use_entered.wait(timeout=5.0)
+
+    t_close = threading.Thread(target=close_worker)
+    t_close.start()
+
+    # While in-flight use is still running, close must not have finished and snapshot must still exist
+    assert not close_finished.is_set()
+    assert snapshot.exists()
+
+    # Now let in-flight use finish
+    allow_use_finish.set()
+    t_run.join(timeout=5.0)
+    assert not t_run.is_alive()
+    assert use_finished.is_set()
+
+    # Now close should finish and snapshot should be deleted
+    t_close.join(timeout=5.0)
+    assert not t_close.is_alive()
+    assert close_finished.is_set()
+    assert not snapshot.exists()
+    assert not snapshot.parent.exists()
+
+
+def test_lease_close_before_use_rejects_new_use(tmp_path):
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"reject after close")
+    lease = media_source.acquire_media_source(**_request(source), temp_root=tmp_path)
+    cap = lease.__enter__()
+    lease.close()
+
+    with pytest.raises(media_source.MediaSourceError, match="CAPABILITY_EXPIRED"):
+        with cap._use_guard():
+            pass
+
+
+def test_new_use_attempt_while_closing_is_rejected(tmp_path):
+    import threading
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"reject while closing")
+    lease = media_source.acquire_media_source(**_request(source), temp_root=tmp_path)
+    cap = lease.__enter__()
+
+    in_use_entered = threading.Event()
+    allow_use_finish = threading.Event()
+    closing_started = threading.Event()
+    second_use_result = []
+
+    def first_worker():
+        with cap._use_guard():
+            in_use_entered.set()
+            allow_use_finish.wait()
+
+    def close_worker():
+        closing_started.set()
+        lease.close()
+
+    def second_worker():
+        closing_started.wait()
+        try:
+            with cap._use_guard():
+                second_use_result.append("entered")
+        except media_source.MediaSourceError as exc:
+            second_use_result.append(exc.code)
+
+    t1 = threading.Thread(target=first_worker)
+    t1.start()
+    assert in_use_entered.wait(timeout=5.0)
+
+    t_close = threading.Thread(target=close_worker)
+    t_close.start()
+    assert closing_started.wait(timeout=5.0)
+
+    t2 = threading.Thread(target=second_worker)
+    t2.start()
+    t2.join(timeout=5.0)
+    assert not t2.is_alive()
+    assert second_use_result == ["CAPABILITY_EXPIRED"]
+
+    allow_use_finish.set()
+    t1.join(timeout=5.0)
+    t_close.join(timeout=5.0)
+
+
+def test_multiple_concurrent_uses_keep_snapshot_until_all_complete(tmp_path):
+    import threading
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"multi use payload")
+    lease = media_source.acquire_media_source(**_request(source), temp_root=tmp_path)
+    cap = lease.__enter__()
+    snapshot = cap._tool_input_path()
+
+    u1_in = threading.Event()
+    u2_in = threading.Event()
+    allow_u1 = threading.Event()
+    allow_u2 = threading.Event()
+    u1_done = threading.Event()
+    u2_done = threading.Event()
+    close_done = threading.Event()
+
+    def u1_worker():
+        with cap._use_guard():
+            u1_in.set()
+            allow_u1.wait()
+        u1_done.set()
+
+    def u2_worker():
+        with cap._use_guard():
+            u2_in.set()
+            allow_u2.wait()
+        u2_done.set()
+
+    def close_worker():
+        lease.close()
+        close_done.set()
+
+    t1 = threading.Thread(target=u1_worker)
+    t2 = threading.Thread(target=u2_worker)
+    t1.start()
+    t2.start()
+    assert u1_in.wait(timeout=5.0)
+    assert u2_in.wait(timeout=5.0)
+
+    t_close = threading.Thread(target=close_worker)
+    t_close.start()
+
+    # Finish u1 only
+    allow_u1.set()
+    t1.join(timeout=5.0)
+    assert u1_done.is_set()
+
+    # Close must still be waiting because u2 is in-flight; snapshot intact
+    assert not close_done.is_set()
+    assert snapshot.exists()
+
+    # Finish u2
+    allow_u2.set()
+    t2.join(timeout=5.0)
+    assert u2_done.is_set()
+
+    t_close.join(timeout=5.0)
+    assert close_done.is_set()
+    assert not snapshot.exists()
+
+
+def test_exception_in_use_guard_releases_active_use_and_allows_close(tmp_path):
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"exception test")
+    lease = media_source.acquire_media_source(**_request(source), temp_root=tmp_path)
+    cap = lease.__enter__()
+    snapshot = cap._tool_input_path()
+
+    with pytest.raises(ValueError, match="simulated failure"):
+        with cap._use_guard():
+            raise ValueError("simulated failure")
+
+    # close should succeed immediately and cleanup
+    lease.close()
+    assert not snapshot.exists()
+
+
+
+def test_double_close_is_idempotent_and_cleans_up_once(tmp_path, monkeypatch):
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"double close test")
+    lease = media_source.acquire_media_source(**_request(source), temp_root=tmp_path)
+    lease.__enter__()
+
+    cleanup_count = 0
+    real_cleanup = media_source._cleanup_paths
+
+    def counting_cleanup(*args, **kwargs):
+        nonlocal cleanup_count
+        cleanup_count += 1
+        return real_cleanup(*args, **kwargs)
+
+    monkeypatch.setattr(media_source, "_cleanup_paths", counting_cleanup)
+    lease.close()
+    assert cleanup_count == 1
+
+    # Second close does not re-clean or fail
+    lease.close()
+    assert cleanup_count == 1
+
+
+def test_concurrent_double_close_from_multiple_threads(tmp_path, monkeypatch):
+    import threading
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"concurrent double close")
+    lease = media_source.acquire_media_source(**_request(source), temp_root=tmp_path)
+    cap = lease.__enter__()
+
+    cleanup_count = 0
+    real_cleanup = media_source._cleanup_paths
+
+    def counting_cleanup(*args, **kwargs):
+        nonlocal cleanup_count
+        cleanup_count += 1
+        return real_cleanup(*args, **kwargs)
+
+    monkeypatch.setattr(media_source, "_cleanup_paths", counting_cleanup)
+
+    in_use = threading.Event()
+    allow_finish = threading.Event()
+
+    def tool_worker():
+        with cap._use_guard():
+            in_use.set()
+            allow_finish.wait()
+
+    t_tool = threading.Thread(target=tool_worker)
+    t_tool.start()
+    assert in_use.wait(timeout=5.0)
+
+    # Spawn two concurrent close workers while tool is in-flight
+    c1_done = threading.Event()
+    c2_done = threading.Event()
+
+    def c1_worker():
+        lease.close()
+        c1_done.set()
+
+    def c2_worker():
+        lease.close()
+        c2_done.set()
+
+    t_c1 = threading.Thread(target=c1_worker)
+    t_c2 = threading.Thread(target=c2_worker)
+    t_c1.start()
+    t_c2.start()
+
+    # Neither close should finish yet
+    assert not c1_done.is_set()
+    assert not c2_done.is_set()
+
+    # Finish tool use
+    allow_finish.set()
+    t_tool.join(timeout=5.0)
+    t_c1.join(timeout=5.0)
+    t_c2.join(timeout=5.0)
+
+    assert c1_done.is_set()
+    assert c2_done.is_set()
+    assert cleanup_count == 1

@@ -226,52 +226,54 @@ def run_tool(capability: MediaSourceCapability, *, executable: str | os.PathLike
     elif recipe.count("-i") != 1 or recipe[recipe.index("-i") + 1] != _INPUT_MARKER:
         raise ToolInputError("ALTERNATE_MEDIA_INPUT")
 
-    path = capability._tool_input_path()
-    try:
-        capability.verify_snapshot()
-    except MediaSourceError as exc:
-        raise ToolInputError(exc.code) from exc
-    argv = [executable_path, *(str(path) if arg == _INPUT_MARKER else arg for arg in recipe)]
-    normalized_recipe = ["{executable}", *recipe]
-    config_digest = _canonical_digest({
-        "operation": operation,
-        "config": normalized_config,
-        "executable_sha256": executable_identity["sha256"],
-        "argv_recipe": normalized_recipe,
-    })
-    actual_digest = _canonical_digest({"executable_sha256": executable_identity["sha256"], "argv": argv})
-    _, launch_identity = _tool_identity(executable_path)
-    if launch_identity["sha256"] != executable_identity["sha256"]:
-        raise ToolInputError("EXECUTABLE_CHANGED_BEFORE_LAUNCH")
-    try:
-        completed = subprocess.run(argv, shell=False, capture_output=True, check=False, timeout=timeout)
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise ToolInputError("TOOL_INVOCATION_FAILED") from exc
-    try:
-        capability.verify_snapshot()
-    except MediaSourceError as exc:
-        raise ToolInputError(exc.code) from exc
+    with capability._use_guard():
+        path = capability._tool_input_path()
+        try:
+            capability.verify_snapshot()
+        except MediaSourceError as exc:
+            raise ToolInputError(exc.code) from exc
+        argv = [executable_path, *(str(path) if arg == _INPUT_MARKER else arg for arg in recipe)]
+        normalized_recipe = ["{executable}", *recipe]
+        config_digest = _canonical_digest({
+            "operation": operation,
+            "config": normalized_config,
+            "executable_sha256": executable_identity["sha256"],
+            "argv_recipe": normalized_recipe,
+        })
+        actual_digest = _canonical_digest({"executable_sha256": executable_identity["sha256"], "argv": argv})
+        _, launch_identity = _tool_identity(executable_path)
+        if launch_identity["sha256"] != executable_identity["sha256"]:
+            raise ToolInputError("EXECUTABLE_CHANGED_BEFORE_LAUNCH")
+        try:
+            completed = subprocess.run(argv, shell=False, capture_output=True, check=False, timeout=timeout)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ToolInputError("TOOL_INVOCATION_FAILED") from exc
+        try:
+            capability.verify_snapshot()
+        except MediaSourceError as exc:
+            raise ToolInputError(exc.code) from exc
 
-    return _mint_record(ToolInvocationEvidence, {
-        "source_occurrence": capability.source_occurrence,
-        "attempt_id": capability.attempt_id,
-        "acquisition_id": capability.acquisition_id,
-        "expected_sha256": capability.expected_sha256,
-        "verified_sha256": capability.verified_sha256,
-        "byte_count": capability.byte_count,
-        "input_role": _INPUT_ROLE,
-        "input_slot": _INPUT_SLOT,
-        "executable_identity": _deep_freeze(executable_identity),
-        "operation": operation,
-        "normalized_config": _deep_freeze(normalized_config),
-        "argv_recipe": tuple(normalized_recipe),
-        "configuration_sha256": config_digest,
-        "actual_invocation_sha256": actual_digest,
-        "exit_code": completed.returncode,
-        "stdout": completed.stdout,
-        "stderr": completed.stderr,
-        "stdout_sha256": hashlib.sha256(completed.stdout).hexdigest(),
-    }, "_runner_minted")
+        return _mint_record(ToolInvocationEvidence, {
+            "source_occurrence": capability.source_occurrence,
+            "attempt_id": capability.attempt_id,
+            "acquisition_id": capability.acquisition_id,
+            "expected_sha256": capability.expected_sha256,
+            "verified_sha256": capability.verified_sha256,
+            "byte_count": capability.byte_count,
+            "input_role": _INPUT_ROLE,
+            "input_slot": _INPUT_SLOT,
+            "executable_identity": _deep_freeze(executable_identity),
+            "operation": operation,
+            "normalized_config": _deep_freeze(normalized_config),
+            "argv_recipe": tuple(normalized_recipe),
+            "configuration_sha256": config_digest,
+            "actual_invocation_sha256": actual_digest,
+            "exit_code": completed.returncode,
+            "stdout": completed.stdout,
+            "stderr": completed.stderr,
+            "stdout_sha256": hashlib.sha256(completed.stdout).hexdigest(),
+        }, "_runner_minted")
+
 
 
 def bind_parser_evidence(invocation: ToolInvocationEvidence,

@@ -12,11 +12,13 @@ import errno
 import os
 import stat
 import tempfile
+import threading
 import uuid
 from pathlib import Path
 
 
 _CHUNK_SIZE = 1024 * 1024
+
 class MediaSourceError(RuntimeError):
     """A media source could not be safely acquired or used."""
 
@@ -143,6 +145,7 @@ class MediaSourceCapability:
         "_path", "_source_locators", "_snapshot_identity", "_directory", "_directory_identity",
         "_live", "_secret", "_source_occurrence", "_attempt_id", "_acquisition_id",
         "_expected_sha256", "_verified_sha256", "_byte_count", "_source_identity",
+        "_lock", "_condition", "_state", "_active_uses", "_cleanup_errors",
     )
 
     def __setattr__(self, name: str, value: object) -> None:
@@ -182,12 +185,41 @@ class MediaSourceCapability:
         return self._byte_count
 
     def _require_live(self) -> None:
-        if getattr(self, "_live", False) is not True:
+        lock = getattr(self, "_lock", None)
+        if lock is None or getattr(self, "_live", False) is not True:
             raise MediaSourceError("CAPABILITY_EXPIRED")
+        with lock:
+            if getattr(self, "_state", None) == "CLOSED" or getattr(self, "_live", False) is not True:
+                raise MediaSourceError("CAPABILITY_EXPIRED")
+
 
     def _tool_input_path(self) -> Path:
         self._require_live()
         return self._path
+
+    def _use_guard(self):
+        """Context manager for in-flight tool operations.
+
+        Atomically increments active-use count if OPEN; rejects if CLOSING or CLOSED.
+        Releases active-use on exit and notifies waiting close() callers.
+        """
+        capability = self
+
+        class _Guard:
+            def __enter__(self):
+                with capability._lock:
+                    if capability._state != "OPEN" or not capability._live:
+                        raise MediaSourceError("CAPABILITY_EXPIRED")
+                    object.__setattr__(capability, "_active_uses", capability._active_uses + 1)
+                return capability
+
+            def __exit__(self, exc_type, exc, tb):
+                with capability._lock:
+                    object.__setattr__(capability, "_active_uses", capability._active_uses - 1)
+                    if capability._active_uses == 0:
+                        capability._condition.notify_all()
+
+        return _Guard()
 
     def verify_snapshot(self) -> tuple[str, int]:
         self._require_live()
@@ -222,16 +254,36 @@ class MediaSourceCapability:
         return digest, count
 
     def _expire(self) -> tuple[str, ...]:
-        if not self._live:
-            return ()
-        object.__setattr__(self, "_live", False)
-        return _cleanup_paths(self._path, self._snapshot_identity, self._directory, self._directory_identity)
+        with self._lock:
+            if self._state == "CLOSED":
+                return self._cleanup_errors
+            if self._state == "CLOSING":
+                while self._state == "CLOSING":
+                    self._condition.wait()
+                return self._cleanup_errors
+
+            object.__setattr__(self, "_state", "CLOSING")
+            while self._active_uses > 0:
+                self._condition.wait()
+
+            # All active uses completed, perform cleanup once
+            try:
+                cleanup_errors = _cleanup_paths(
+                    self._path, self._snapshot_identity, self._directory, self._directory_identity
+                )
+            finally:
+                object.__setattr__(self, "_live", False)
+                object.__setattr__(self, "_state", "CLOSED")
+                object.__setattr__(self, "_cleanup_errors", cleanup_errors if 'cleanup_errors' in locals() else ())
+                self._condition.notify_all()
+
+            return self._cleanup_errors
 
 
 class MediaSourceLease:
     """Context-managed owner of a single capability and its private paths."""
 
-    __slots__ = ("_capability", "_entered", "_closed")
+    __slots__ = ("_capability", "_entered", "_closed", "_lock")
 
     def __setattr__(self, name: str, value: object) -> None:
         raise AttributeError("MediaSourceLease is immutable")
@@ -240,10 +292,11 @@ class MediaSourceLease:
         raise TypeError("MediaSourceLease instances are minted only by acquisition")
 
     def __enter__(self) -> MediaSourceCapability:
-        if self._entered or self._closed:
-            raise MediaSourceError("LEASE_NOT_REUSABLE")
-        object.__setattr__(self, "_entered", True)
-        return self._capability
+        with self._lock:
+            if self._entered or self._closed:
+                raise MediaSourceError("LEASE_NOT_REUSABLE")
+            object.__setattr__(self, "_entered", True)
+            return self._capability
 
     def __exit__(self, exc_type, exc, tb) -> None:
         try:
@@ -256,12 +309,13 @@ class MediaSourceLease:
             return None
 
     def close(self) -> None:
-        if self._closed:
-            return
-        object.__setattr__(self, "_closed", True)
         cleanup_errors = self._capability._expire()
+        with self._lock:
+            object.__setattr__(self, "_closed", True)
         if cleanup_errors:
             raise MediaSourceError("CLEANUP_FAILED: " + ",".join(cleanup_errors))
+
+
 
 
 def acquire_media_source(*, source_occurrence: str, external_locator: str | os.PathLike[str],
@@ -351,6 +405,8 @@ def acquire_media_source(*, source_occurrence: str, external_locator: str | os.P
 
         acquisition_id = uuid.uuid4().hex
         capability = object.__new__(MediaSourceCapability)
+        shared_lock = threading.Lock()
+        shared_condition = threading.Condition(shared_lock)
         for name, value in (
             ("_path", snapshot), ("_source_locators", source_locators),
             ("_source_identity", (opened.st_dev, opened.st_ino)),
@@ -359,12 +415,15 @@ def acquire_media_source(*, source_occurrence: str, external_locator: str | os.P
             ("_source_occurrence", source_occurrence), ("_attempt_id", str(attempt_id)),
             ("_acquisition_id", acquisition_id), ("_expected_sha256", expected_sha256),
             ("_verified_sha256", private_sha), ("_byte_count", private_count),
+            ("_lock", shared_lock), ("_condition", shared_condition),
+            ("_state", "OPEN"), ("_active_uses", 0), ("_cleanup_errors", ()),
         ):
             object.__setattr__(capability, name, value)
         lease = object.__new__(MediaSourceLease)
         object.__setattr__(lease, "_capability", capability)
         object.__setattr__(lease, "_entered", False)
         object.__setattr__(lease, "_closed", False)
+        object.__setattr__(lease, "_lock", shared_lock)
         published = True
         return lease
     except MediaSourceError as exc:
