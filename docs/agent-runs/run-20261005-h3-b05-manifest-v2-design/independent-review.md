@@ -1,8 +1,8 @@
 # Independent review — protected model release manifest v2 design
 
-**Task:** `H3-B05-PROTECTED-MODEL-RELEASE-MANIFEST-V2-DESIGN`  
-**Reviewed candidate:** `66d31a143b600b4fb0eba8ba5a25d145276e5e38`  
-**Reviewer:** independent GPT-6 Luna Medium review lane, read-only  
+**Task:** `H3-B05-PROTECTED-MODEL-RELEASE-MANIFEST-V2-DESIGN`
+**Reviewed candidate:** `66d31a143b600b4fb0eba8ba5a25d145276e5e38`
+**Reviewer:** independent GPT-6 Luna Medium review lane, read-only
 **Disposition:** `READY`; the one nonblocking clarification was addressed in follow-up commit `2c78908a`.
 
 ## Review summary

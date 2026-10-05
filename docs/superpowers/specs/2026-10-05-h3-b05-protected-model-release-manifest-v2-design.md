@@ -1,7 +1,7 @@
 # Protected model release manifest v2 design
 
-**Task:** `H3-B05-PROTECTED-MODEL-RELEASE-MANIFEST-V2-DESIGN`  
-**Status:** `B05_MODEL_RELEASE_MANIFEST_V2_DESIGN_READY`  
+**Task:** `H3-B05-PROTECTED-MODEL-RELEASE-MANIFEST-V2-DESIGN`
+**Status:** `B05_MODEL_RELEASE_MANIFEST_V2_DESIGN_READY`
 **Disposition:** Design only. This document does not implement a schema or verifier, run a model, mutate Atlas/controller state, or publish a protected release.
 
 ## 1. Purpose and constraints
