@@ -1,0 +1,164 @@
+# External Evidence and Primary-Source Pack
+
+**Information state:** `OFFICIAL_EXTERNAL` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`  
+**Captured:** 2026-10-05
+
+## Purpose
+
+Give future ChatGPT/Codex sessions a compact map of the primary sources behind the SigLIP2 preparation package.
+
+These sources justify target contracts and future investigation.
+
+They do not constitute local `MEASURED` project evidence.
+
+Machine-readable receipts are in `21_source-receipts.yaml`.
+
+## Source E01 — SigLIP2 Paper
+
+**Title:** SigLIP 2: Multilingual Vision-Language Encoders with Improved Semantic Understanding, Localization, and Dense Features  
+**Primary source:** arXiv 2502.14786  
+**URL:** `https://arxiv.org/abs/2502.14786`
+
+Supports:
+
+- SigLIP2 builds on the original SigLIP family;
+- training recipe adds captioning-based pretraining, self-supervised losses and online data curation;
+- authors report improvements over SigLIP counterparts across model scales in core capabilities including image-text retrieval;
+- multilingual understanding and localization/dense capabilities are explicit design goals;
+- released model scales include ViT-B and So400m.
+
+Does **not** support:
+
+- superiority on the VIP dance/performing-arts archive;
+- local Mac/MPS speed;
+- exact project memory usage;
+- exact editing boundaries.
+
+## Source E02 — Official Transformers SigLIP2 Documentation
+
+**URL:** `https://huggingface.co/docs/transformers/model_doc/siglip2`
+
+Supports:
+
+- SigLIP2 is available through Transformers;
+- retrieval/text-embedding examples use the model/processor API;
+- default SigLIP2 text preprocessing includes lowercasing;
+- fixed padding/truncation uses `padding="max_length"`, `max_length=64`, `truncation=True`;
+- AutoProcessor handles the model's trained text preprocessing;
+- FixRes and NaFlex are distinct variants.
+
+Migration implication:
+
+The V1 shorthand text contract `padding=max_length` is not sufficient as a complete SigLIP2 preprocessing identity.
+
+## Source E03 — SigLIP2 Base Official Model Repository
+
+**Model:** `google/siglip2-base-patch16-224`  
+**URL:** `https://huggingface.co/google/siglip2-base-patch16-224`  
+**Files:** `https://huggingface.co/google/siglip2-base-patch16-224/tree/main`
+
+Supports:
+
+- official model identity;
+- Apache-2.0 licensing shown on the model repository;
+- Transformers/Safetensors distribution;
+- fixed 224 Base candidate naming;
+- current public repository includes model/config/preprocessor/tokenizer assets;
+- current repository uses `tokenizer.model`, not the V1 preparation pack's historical `spiece.model` filename.
+
+Operational caution:
+
+The public `main` branch is not the future VIP frozen revision. At activation, choose an immutable revision and hash the local acquired bytes.
+
+## Source E04 — SigLIP2 Base Config
+
+**URL:** `https://huggingface.co/google/siglip2-base-patch16-224/blob/main/config.json`
+
+Supports:
+
+- model type remains `siglip`;
+- text model type is `siglip_text_model`;
+- text vocabulary size is 256000;
+- vision model type is `siglip_vision_model`;
+- config currently records `transformers_version: 4.49.0.dev0`.
+
+Interpretation:
+
+The compact config inherits Base defaults. The future project must inspect the exact frozen checkpoint/config rather than turn omitted default fields into unverified hard-coded assumptions.
+
+## Source E05 — SigLIP2 So400m Official Model Repository
+
+**Model:** `google/siglip2-so400m-patch14-384`  
+**URL:** `https://huggingface.co/google/siglip2-so400m-patch14-384`
+
+Supports:
+
+- official model identity;
+- current public repository exposes `model.safetensors`, config, preprocessor and tokenizer assets;
+- official Transformers usage is provided.
+
+Again, public `main` is not the future VIP frozen runtime identity.
+
+## Source E06 — SigLIP2 So400m Config
+
+**URL:** `https://huggingface.co/google/siglip2-so400m-patch14-384/blob/main/config.json`
+
+Supports the target geometry captured in the preparation pack, including:
+
+- image size 384;
+- patch size 14;
+- vision hidden size 1152;
+- text hidden/projection size 1152;
+- 27 text and vision layers;
+- 16 attention heads;
+- text vocabulary 256000.
+
+These are external checkpoint facts, not local runtime measurements.
+
+## Source E07 — PyTorch MPS Backend Documentation
+
+**URL:** `https://docs.pytorch.org/docs/stable/notes/mps.html`
+
+Supports:
+
+- PyTorch exposes the `mps` device for Apple Metal;
+- availability should be checked explicitly;
+- modules/tensors can be moved to the MPS device.
+
+This supports the project's explicit-device validation approach.
+
+## Source E08 — PyTorch MPS Environment Variables
+
+**URL:** `https://docs.pytorch.org/docs/stable/mps_environment_variables.html`
+
+Supports:
+
+- MPS runtime behavior can be affected by explicit environment variables;
+- `PYTORCH_ENABLE_MPS_FALLBACK=1` enables CPU fallback for unsupported MPS operations.
+
+Migration implication:
+
+A benchmark runtime receipt should record relevant MPS environment settings. The VIP no-silent-fallback policy should not rely only on code if the process environment can alter fallback behavior.
+
+## Evidence Hierarchy for Migration
+
+Use sources in this order for operational truth:
+
+1. explicit current user authorization/decision;
+2. current governing VIP repository specs/ADRs;
+3. exact frozen local checkpoint bytes/config/runtime evidence;
+4. official upstream model/config/docs;
+5. paper-level general results;
+6. third-party commentary/popularity.
+
+For project-specific retrieval quality, the frozen VIP benchmark outranks public benchmark tables.
+
+## Refresh Rule
+
+Before migration implementation:
+
+- re-fetch all sources;
+- capture the immutable model revisions selected for the project;
+- update changed assertions;
+- preserve this historical capture through Git history;
+- never silently treat changed upstream `main` as the same frozen model.
