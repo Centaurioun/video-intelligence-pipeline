@@ -63,5 +63,15 @@
   "unlocks": [],
   "next_action": "Authorize only the recommended Alternative 1 as the final bounded repair generation, or park the affected FG02 descendant.",
   "branch": "diagnostic/h3-a07-fg02-fixture-literal-root-cause-20261005",
-  "push_status": "PENDING"
+  "head_sha": "0a7ae4810d0eae0d9f1788d293484235623b3a6d",
+  "head_tree": "47f2fc4ab14f3837757f4ae39ff0bd5d1a06ded6",
+  "push_status": "PUSHED_NON_FORCE",
+  "remote_branch": "origin/diagnostic/h3-a07-fg02-fixture-literal-root-cause-20261005",
+  "remote_branch_sha": "0a7ae4810d0eae0d9f1788d293484235623b3a6d",
+  "canonical_main_observation": {
+    "origin_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "relationship": "DIVERGED",
+    "merge_base": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "main_mutated": false
+  }
 }
