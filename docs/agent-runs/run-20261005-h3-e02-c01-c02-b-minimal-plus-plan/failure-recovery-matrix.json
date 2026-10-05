@@ -1,0 +1,18 @@
+{
+  "schema_version": "h3-e02-c01-c02-failure-recovery.v1",
+  "recovery_snapshot": {"ref":"snapshot/pre-h3-e02-c01-c02-b-minimal-plus-20261005","sha":"7c598e82a3713290613456c9cbf411b0114ef96a","tree":"b486ea879e082391db511edefe479626567b9b1f","immutable":true},
+  "authority_pointer": "refs/heads/controller/remaining-work/authoritative",
+  "content_atomicity": "One complete Git tree/commit contains the coherent proposed controller state.",
+  "authority_atomicity": "One expected-old conditional update moves the sole authoritative ref.",
+  "failure_cases": [
+    {"phase":"before cutover","status":"OLD_AUTHORITY_REMAINS_CURRENT","action":"preserve proposal and evidence; retry only after fresh base reconciliation, preflight and whole-root verification"},
+    {"phase":"CAS/bootstrap unavailable","status":"B_MINIMAL_PLUS_PLAN_BLOCKED_ON_CONTROLLER_AUTHORITY","action":"stop for owner architecture decision; do not force-update or use second authority"},
+    {"phase":"tree/provenance/whole-root failure","status":"REJECTED_PROPOSAL","action":"correct in a new proposal and rerun complete verification"},
+    {"phase":"expected-old mismatch","status":"STALE_NOT_ADOPTED","action":"do not retry at new SHA; reconcile accepted outcomes, rebuild, preflight and reverify"},
+    {"phase":"ambiguous update result","status":"AUTHORITY_STATE_UNRESOLVED","action":"read authoritative ref; stop shared writers until exact old/new disposition is known"},
+    {"phase":"after cutover defect","status":"FORWARD_CORRECTION_REQUIRED","action":"create verified corrective generation and CAS; never reset/rollback; snapshot stays untouched"},
+    {"phase":"C01/C02 tests fail","status":"SUCCESSOR_NOT_VERIFIED","action":"preserve Problem and current adopted root; bounded systematic repair; never promote historical candidate"},
+    {"phase":"C03/E03 readiness unclear","status":"REMAINS_DIRTY","action":"keep candidate null pending exact dependency, contract, Problem and ownership reconciliation"}
+  ],
+  "prohibited": ["hard reset","git clean","force push","reflog expiration","pruning","worktree destruction","snapshot ref movement","destructive rollback"]
+}

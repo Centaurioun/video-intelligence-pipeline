@@ -1,0 +1,23 @@
+{
+  "schema_version": "h3-c02-successor-map.v1",
+  "historical_candidate": {
+    "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+    "candidate_parent": "9fda5902049a29da2f88425cad46e89a3196f373",
+    "historical_service_blob": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+  },
+  "successor": {
+    "core_version": "h3-c02-core-v1.0.3",
+    "consumed_service_fingerprint": "0649d75ef004bf164407d3e69b4b3fe0334f118d",
+    "hard_dependency": "adopted VERIFIED C01-vNext exact SHA/tree",
+    "candidate_generation": "new SHA/tree; historical identity cannot be reused"
+  },
+  "product_change_status": "UNRESOLVED_UNTIL_FRESH_TESTS; requalification-only is possible; do not pre-decide",
+  "write_domain_guard": "Do not write src/vip_fvs/real_source_service.py while C03 owns it; first resolve/narrow active C03 packet ownership.",
+  "focused_tests": [
+    "tests/vip_fvs/integration/test_multi_source_indexing.py",
+    "experiments/persistent_local_index/tests/test_indexer.py",
+    "tests/vip_fvs/unit/test_real_source_service.py if implicated by observed behavior"
+  ],
+  "sequence": ["C01-vNext adopted VERIFIED", "new C02 authority", "candidate", "focused tests", "exact candidate/tree/dependency verification", "code review", "controller CAS adoption"]
+}

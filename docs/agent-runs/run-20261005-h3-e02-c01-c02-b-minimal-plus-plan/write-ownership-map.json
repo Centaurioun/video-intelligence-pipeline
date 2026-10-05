@@ -1,0 +1,22 @@
+{
+  "schema_version": "h3-e02-c01-c02-write-ownership-map.v1",
+  "controller_root_writer": "Exactly one writer owns Atlas, registry, current prompt index, controller-state if needed, launch/reconciliation state and authority pointer at a time.",
+  "lanes": {
+    "P0a": ["authority pointer protocol and receipt", "refs/heads/controller/remaining-work/authoritative"],
+    "P0b": ["scripts/remaining_work_contracts.py", "scripts/verify-remaining-work-atlas.py", "tests/scripts/test_remaining_work_contracts.py", "tests/scripts/test_verify_remaining_work_atlas.py"],
+    "P1": [".orchestration/remaining-work/prompts/H3-E02/v1.0.2/**", ".orchestration/remaining-work/prompts/index.json"],
+    "P2": ["E02 authorized source/test paths only", ".orchestration/remaining-work/runs/H3-E02/<new-generation>/**"],
+    "P3": [".orchestration/remaining-work/runs/H3-E02/verification/<new-generation>/**"],
+    "P4": [".orchestration/remaining-work/atlas/contract-registry.json", ".orchestration/remaining-work/atlas/atlas.json", "exact verified P0b tooling commit integrated into C*", "conditional controller-state/launch paths"],
+    "P5": ["unique whole-root verification receipt"],
+    "P6": ["authoritative ref update and adoption receipt"],
+    "P7": ["C01 versioned authority and exclusive C01 product/test/run paths"],
+    "P8": ["single controller root update and CAS receipt"],
+    "P9": ["C02 versioned authority and exclusive C02 product/test/run paths"],
+    "P10": ["single controller root update and CAS receipt"],
+    "P11a": ["C03 reconciliation and unique run receipts"],
+    "P11b": ["E03 reconciliation and unique run receipts"]
+  },
+  "shared_path_rule": "C02 and current C03 Atlas scope both name src/vip_fvs/real_source_service.py. Do not overlap writers; narrow/rescope a concrete C03 packet before a C02 write to that path. Current C03 Task3/Task4 plan owns enumeration_store.py and its unit test, not the service path.",
+  "all_writer_lanes": "isolated branch/worktree at exact base; no child writes main; read-only verification uses exact frozen SHA"
+}

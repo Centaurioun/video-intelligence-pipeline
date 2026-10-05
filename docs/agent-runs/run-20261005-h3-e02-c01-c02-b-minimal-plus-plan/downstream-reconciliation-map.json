@@ -1,0 +1,42 @@
+{
+  "schema_version": "h3-e02-downstream-reconciliation-map.v1",
+  "H3-C03": {
+    "current_state": "DIRTY_BY_CONTRACT_DELTA",
+    "current_candidate": null,
+    "trigger": "Only after exact C02-vNext candidate is VERIFIED and adopted.",
+    "reconcile": [
+      "dependency movement from historical C02 to exact C02-vNext SHA/tree",
+      "current C03 Task3/Task4 accepted repair and verification receipts; preserve append-only",
+      "outstanding Problem state and current task progress",
+      "packet-level writer ownership before Task5"
+    ],
+    "ownership_finding": "Atlas broad domain includes src/vip_fvs/real_source_service.py, but current revised Task3/Task4 plan owns enumeration_store.py and its unit test only. Narrow Task3/Task4 packet ownership away from the service path unless a later exact task demonstrates the need.",
+    "read_only_evidence": [
+        "docs/superpowers/plans/2026-10-05-h3-c03-task3-store-registry-revised-plan.md",
+        "docs/agent-runs/run-20261005-h3-c03-task3-registry-reconciliation/",
+        ".orchestration/remaining-work/runs/H3-C03/"
+    ],
+    "readiness": "Do not set READY in this plan; refresh core/overlay/preflight only after reconciliation."
+  },
+  "H3-E03": {
+    "current_state": "DIRTY_BY_CONTRACT_DELTA",
+    "current_candidate": null,
+    "problem_ids": ["H3-E01-CD-001"],
+    "trigger": "Exact E01 successor evidence and adopted VERIFIED E02 successor.",
+    "reconcile": [
+      "E02 hard dependency to successor SHA/tree",
+      "vip_fvs_review_bundle to actual new fingerprint",
+      "vip_fvs_human_decision to actual new fingerprint",
+      "E01 problem resolution and descendant reconciliation state",
+      "new E03 overlay and launch preflight against current whole root"
+    ],
+    "readiness": "A fresh reconciliation overlay may be created while E03 remains DIRTY_BY_CONTRACT_DELTA; it must bind current dependencies/fingerprints and must not make E03 READY. No candidate is implied."
+  },
+  "unrelated_in_flight": {
+    "A07": "Preserve candidate/verification outcome; reconcile into fresh transition base if accepted.",
+    "C03 repair": "Preserve exact Task3/Task4 receipts and writer/Problem state; never rewrite completed result.",
+    "B05": "Independent; preserve accepted result and reconcile relevant controller fields only.",
+    "G01-E2": "Independent; reconcile any accepted controller outcome before shared transition writer starts."
+  },
+  "fresh_base_gate": "Immediately before P1 or any shared transition writer, fetch and resolve the latest accepted controller by exact evidence and explicit disposition; if changed from the captured base, reconcile, regenerate candidate, rerun preflight and whole-root verification."
+}

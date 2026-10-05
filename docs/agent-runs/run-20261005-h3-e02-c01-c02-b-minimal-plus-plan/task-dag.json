@@ -1,0 +1,28 @@
+{
+  "schema_version": "h3-e02-c01-c02-task-dag.v1",
+  "task": "H3-E02-C01-C02-B-MINIMAL-PLUS-IMPLEMENTATION-PLAN",
+  "approved_design_head": "1f91b53a982b6efa5d5941cb2abf3c8a5f036b9c",
+  "nodes": [
+    {"id":"P0a","goal":"fresh transition base and narrow authority pointer/CAS contract","depends_on":[],"write_domain":"single pointer protocol/receipt; refs/heads/controller/remaining-work/authoritative","parallel_group":"P0"},
+    {"id":"P0b","goal":"generic candidate SHA-to-tree and verifier provenance hardening","depends_on":["P0a"],"write_domain":"scripts/remaining_work_contracts.py; scripts/verify-remaining-work-atlas.py; their tests"},
+    {"id":"P1","goal":"E02-vNext Frozen Core authority h3-e02-core-v1.0.2","depends_on":["P0a","P0b"],"write_domain":"E02 v1.0.2 core/metadata/index"},
+    {"id":"P2","goal":"genuinely new E02 successor candidate","depends_on":["P1"],"write_domain":"E02 authorized product/test/run paths"},
+    {"id":"P3","goal":"exact E02 candidate verification","depends_on":["P2"],"write_domain":"unique E02 verification receipts"},
+    {"id":"P4","goal":"one complete non-authoritative controller root C*","depends_on":["P3"],"write_domain":"exclusive Atlas/registry/controller-root writer"},
+    {"id":"P5","goal":"whole-root independent verification","depends_on":["P4"],"write_domain":"unique verification receipt"},
+    {"id":"P6","goal":"authoritative controller CAS adoption","depends_on":["P5"],"write_domain":"one controller ref CAS and receipt"},
+    {"id":"P7","goal":"C01-vNext authority/build/exact verification","depends_on":["P6"],"write_domain":"C01 versioned core and exclusive C01 product/test/run paths"},
+    {"id":"P8","goal":"C01 successor controller adoption","depends_on":["P7"],"write_domain":"exclusive controller root + pointer CAS"},
+    {"id":"P9","goal":"C02-vNext authority/build/exact verification","depends_on":["P8"],"write_domain":"C02 core/product/test/run paths; service path conditional on C03 ownership resolution"},
+    {"id":"P10","goal":"C02 successor controller adoption","depends_on":["P9"],"write_domain":"exclusive controller root + pointer CAS"},
+    {"id":"P11a","goal":"later C03 dependency/Problem/ownership reconciliation","depends_on":["P10"],"write_domain":"C03 reconciliation and unique task receipts"},
+    {"id":"P11b","goal":"later E03 dependency/contract/Problem reconciliation","depends_on":["P10"],"write_domain":"E03 reconciliation and unique receipts"}
+  ],
+  "external_prerequisites": [
+    {"id":"E01_SUCCESSOR_VERIFIED","required_for":"P11b","evidence":"Exact E01 successor SHA/tree and verification receipt resolved from the current accepted controller root; otherwise P11b remains locked."}
+  ],
+  "parallelizable": [["P11a","P11b"]],
+  "serial_chain": ["P0a","P0b","P1","P2","P3","P4","P5","P6","P7","P8","P9","P10"],
+  "mandatory_fresh_base_before_shared_writer": true,
+  "post_completion_docs": "EXCLUDED_UNLESS_DIRECTLY_NAMED_BY_APPROVED_SPEC"
+}

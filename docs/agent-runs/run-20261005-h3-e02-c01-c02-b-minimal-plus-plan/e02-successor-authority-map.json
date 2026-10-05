@@ -1,0 +1,43 @@
+{
+  "schema_version": "h3-e02-successor-authority-map.v1",
+  "audit_base_sha": "1f91b53a982b6efa5d5941cb2abf3c8a5f036b9c",
+  "current_core_version": "h3-e02-core-v1.0.1",
+  "successor_core_version": "h3-e02-core-v1.0.2",
+  "historical_candidate": {
+    "sha": "68e43c3c4e833f3ec4b8cf40a5445c3bdef61b6e",
+    "tree": "cac6717d105f0c803ba1af4cce367b144ced5ca2",
+    "disposition": "BLOCKED_ADOPTION_HISTORICAL_EVIDENCE; NEVER_RELABEL"
+  },
+  "consumed_authority": {
+    "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+  },
+  "intended_output_blobs": {
+    "vip_fvs_real_source_service": "0649d75ef004bf164407d3e69b4b3fe0334f118d",
+    "vip_fvs_review_bundle": "0e0f802385e8393caf63c92e9b4629cefb2bc258",
+    "vip_fvs_human_decision": "ecc7c76ff8153f75c85e7e328a4bd22c38fea18d"
+  },
+  "historical_five_path_delta": [
+    "src/vip_fvs/human_decision.py",
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+  ],
+  "minimum_authority_additions": [
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+  ],
+  "required_behavior": [
+    "independently rerun authoritative Gate-3 binding eligibility before publishing refinement",
+    "require measured timebase numerator exactly one before publication"
+  ],
+  "candidate_creation": "Reuse product bytes only after fresh-base focused verification; create a real new commit with successor authority/evidence; do not relabel 68e43c3 or produce an empty commit.",
+  "focused_tests": [
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/unit/test_review_bundle.py",
+    "tests/vip_fvs/integration/test_editorial_resume.py"
+  ]
+}

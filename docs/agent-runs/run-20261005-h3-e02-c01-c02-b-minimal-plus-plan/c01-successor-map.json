@@ -1,0 +1,26 @@
+{
+  "schema_version": "h3-c01-successor-map.v1",
+  "historical_candidate": {
+    "sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+    "tree": "fe0e97ca12ad5855b595affd177afb2c8aa9b40e",
+    "candidate_parent": "103caeaff05b1d599be241990adba4e113538cf7",
+    "historical_service_blob": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+  },
+  "successor": {
+    "core_version": "h3-c01-core-v1.0.1",
+    "preserve_core_version": "h3-c01-core-v1.0.0",
+    "consumed_service_fingerprint": "0649d75ef004bf164407d3e69b4b3fe0334f118d",
+    "dependency": "adopted E02 successor VERIFIED exact SHA/tree",
+    "candidate_generation": "new SHA/tree; historical identity cannot be reused"
+  },
+  "product_change_status": "UNRESOLVED_UNTIL_FRESH_TESTS; requalification-only is possible; do not pre-decide",
+  "historical_commit_changed_paths": [
+    "src/vip_fvs/source_adapter.py",
+    "tests/vip_fvs/unit/test_source_adapter.py"
+  ],
+  "focused_tests": [
+    "tests/vip_fvs/unit/test_source_adapter.py",
+    "tests/vip_fvs/unit/test_real_source_service.py"
+  ],
+  "sequence": ["new authority", "candidate", "focused tests", "exact candidate/tree verification", "code review", "controller CAS adoption"]
+}

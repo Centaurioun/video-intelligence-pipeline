@@ -1,0 +1,69 @@
+{
+  "schema_version": "h3-e02-c01-c02-plan-receipt.v1",
+  "TASK": "H3-E02-C01-C02-B-MINIMAL-PLUS-IMPLEMENTATION-PLAN",
+  "STATUS": "B_MINIMAL_PLUS_IMPLEMENTATION_PLAN_READY",
+  "APPROVED_DESIGN_HEAD": "1f91b53a982b6efa5d5941cb2abf3c8a5f036b9c",
+  "RECOVERY_SNAPSHOT": {
+    "ref": "snapshot/pre-h3-e02-c01-c02-b-minimal-plus-20261005",
+    "sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
+    "tree": "b486ea879e082391db511edefe479626567b9b1f",
+    "immutable": true
+  },
+  "CURRENT_TRANSITION_BASE": {
+    "observed_sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
+    "observed_tree": "b486ea879e082391db511edefe479626567b9b1f",
+    "disposition": "Approved snapshot/controller lineage base at planning time; execution must re-resolve latest accepted controller and reconcile intervening A07/C03/B05/G01 outcomes before any shared writer."
+  },
+  "AUTHORITATIVE_CONTROLLER_POINTER": {
+    "existing": null,
+    "planned_narrow_ref": "refs/heads/controller/remaining-work/authoritative",
+    "basis": "No existing Remaining-Work authority ref found; branch-name convention and receipts are not a pointer."
+  },
+  "CAS_MODEL": "Single normal non-force Git ref update conditional on exact expected-old OID, followed by exact readback. Proposal push is not adoption. Disposable fixtures cover stale competing updates and two absent-ref initializers; failure to enforce exact-old remotely blocks for owner architecture decision.",
+  "CANDIDATE_TREE_HARDENING": "One canonical shared helper resolves <candidate_sha>^{commit/tree} and compares actual tree OID to candidate_generation.tree; Atlas verifier calls it for every candidate-bearing node.",
+  "VERIFIER_PROVENANCE_BINDING": ["repository-relative verifier_path", "verifier_blob_oid", "SHA256 of exact verifier bytes", "verifier_root_sha"],
+  "E02_VNEXT_CORE": "h3-e02-core-v1.0.2",
+  "E02_WRITE_DOMAIN": [
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "tests/vip_fvs/integration/test_real_source_prepare.py",
+    "existing authorized E02 human-decision/review/editorial paths and tests only as needed"
+  ],
+  "CUTOVER_CONTROLLER_PATHS": "See cutover-path-map.json; includes registry, Atlas, E02 core/metadata/index, exact overlay, E02 verification/reconciliation/Problem evidence and P0b verifier hardening paths in one C* root.",
+  "CUTOVER_NODE_STATES": {
+    "H3-E02": "VERIFIED",
+    "H3-C01": "DIRTY_BY_CONTRACT_DELTA",
+    "H3-C02": "DIRTY_BY_CONTRACT_DELTA",
+    "H3-C03": "DIRTY_BY_CONTRACT_DELTA",
+    "H3-E03": "DIRTY_BY_CONTRACT_DELTA"
+  },
+  "REGISTRY_SOURCE_PINNING": {
+    "vip_fvs_real_source_service": {"old":"f90ec1430a83e125f42e88d8a76e7c9d4910fb0f","new":"0649d75ef004bf164407d3e69b4b3fe0334f118d","source":"exact E02 successor SHA"},
+    "vip_fvs_review_bundle": {"old":"7224d355e885f7bcedaf82b095e9b3c51f44657d","new":"0e0f802385e8393caf63c92e9b4629cefb2bc258","source":"exact E02 successor SHA"},
+    "vip_fvs_human_decision": {"old":"91a442e74b8109aaa195a422c7b7e1d46039f5c7","new":"ecc7c76ff8153f75c85e7e328a4bd22c38fea18d","source":"exact E02 successor SHA"}
+  },
+  "C01_VNEXT": "h3-c01-core-v1.0.1; consume new service fingerprint; product delta remains evidence-dependent; exact candidate verification and adoption before C02.",
+  "C02_VNEXT": "h3-c02-core-v1.0.3; consume new service fingerprint and exact VERIFIED C01-vNext; product delta remains evidence-dependent.",
+  "C03_RECONCILIATION": "After C02-vNext exact verification/adoption; preserve Task3/Task4 accepted evidence, reconcile dependency/Problems, narrow service-path writer ownership before Task5; no READY implied.",
+  "E03_RECONCILIATION": "After exact E01 successor evidence and adopted E02 successor; bind ReviewBundle/HumanDecision outputs and Problem state; non-READY overlay permitted; no READY implied.",
+  "TASK_DAG": "task-dag.json",
+  "PARALLELIZABLE_TASKS": ["P11a and P11b after P10, E01 exact prerequisite, and disjoint path ownership"],
+  "SERIAL_TASKS": ["P0a", "P0b", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10"],
+  "EXCLUSIVE_WRITERS": "Single controller-root/pointer writer at a time; C02 cannot write real_source_service.py while C03 owns it.",
+  "FAILURE_RECOVERY": "Before cutover old authority remains; stale CAS is STALE_NOT_ADOPTED and requires reconcile/rebuild/reverify; after cutover forward corrective generation only; snapshot immutable.",
+  "POST_COMPLETION_DOCS_INCLUDED": false,
+  "CODE_REVIEW": {
+    "status": "PASS",
+    "review_artifact": "independent-review.md",
+    "review_cycles": 6,
+    "model": "GPT-6 Luna Medium"
+  },
+  "PROBLEMS": ["Existing H3-E02-BOOTSTRAP-001 closure evidence must be reconciled in the new E02 successor/cutover; preserve historical record."],
+  "PUSH_STATUS": "NOT_PUSHED; planning branch and deliverables remain local in this task.",
+  "CANONICAL_MAIN_SYNC": {
+    "local_main_sha": "6cce8777b6aa9ad672a5ca36428506f78d30db6f",
+    "fetched_origin_main_sha": "aac950c8d12438b61755dcf53e3521ce3e5eede1",
+    "disposition": "LOCAL_MAIN_BEHIND_ONLY_BUT_CANONICAL_WORKTREE_HAS_PREEXISTING_STAGED_MODIFICATIONS_AND_DELETIONS; preserved without fast-forward."
+  },
+  "NEXT_ACTION": "owner review of implementation plan before any implementation"
+}

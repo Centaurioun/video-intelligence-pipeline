@@ -1,0 +1,48 @@
+{
+  "schema_version": "h3-e02-cutover-path-map.v1",
+  "single_proposal_tree": true,
+  "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+  "required_paths": [
+    ".orchestration/remaining-work/atlas/contract-registry.json",
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/prompts/index.json",
+    ".orchestration/remaining-work/prompts/H3-E02/v1.0.2/core.md",
+    ".orchestration/remaining-work/prompts/H3-E02/v1.0.2/core.json",
+    ".orchestration/remaining-work/prompts/H3-E02/overlay-b-minimal-plus-cutover-20261005.json",
+    ".orchestration/remaining-work/runs/H3-E02/verification/b-minimal-plus-successor-20261005/receipt.json",
+    ".orchestration/remaining-work/runs/H3-E02/reconciliation/b-minimal-plus-cutover-20261005.json",
+    ".orchestration/remaining-work/runs/H3-E02/problems/H3-E02-BOOTSTRAP-001-b-minimal-plus-closure-20261005.json",
+    "scripts/remaining_work_contracts.py",
+    "scripts/verify-remaining-work-atlas.py",
+    "tests/scripts/test_remaining_work_contracts.py",
+    "tests/scripts/test_verify_remaining_work_atlas.py"
+  ],
+  "conditional_paths": {
+    ".orchestration/remaining-work/controller-state.json": "Only if the narrow pointer/bootstrap contract requires state schema linkage; do not add an unnecessary duplicate authority pointer.",
+    ".orchestration/remaining-work/launch-packs/batch-009/manifest.json": "Only if the accepted controller workflow requires a next pack; the pack is never the authority pointer."
+  },
+  "registry_pins": {
+    "vip_fvs_real_source_service": {
+      "old": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+      "new": "0649d75ef004bf164407d3e69b4b3fe0334f118d"
+    },
+    "vip_fvs_review_bundle": {
+      "old": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "new": "0e0f802385e8393caf63c92e9b4629cefb2bc258"
+    },
+    "vip_fvs_human_decision": {
+      "old": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "new": "ecc7c76ff8153f75c85e7e328a4bd22c38fea18d"
+    },
+    "new_source_ref_rule": "All three GIT_BLOB source entries identify the exact E02 successor SHA, not @main."
+  },
+  "node_states": {
+    "H3-E02": "VERIFIED",
+    "H3-C01": "DIRTY_BY_CONTRACT_DELTA",
+    "H3-C02": "DIRTY_BY_CONTRACT_DELTA",
+    "H3-C03": "DIRTY_BY_CONTRACT_DELTA",
+    "H3-E03": "DIRTY_BY_CONTRACT_DELTA"
+  },
+  "verifier_provenance": "P0b verifier-hardening commit is integrated into C* before freeze; path, Git blob OID, SHA256 and root/controller SHA are recomputed from the exact C* root.",
+  "fail_closed": "No authority ref update until exact E02 verification, candidate tree equality, verifier provenance, and whole-root preflight all pass."
+}
