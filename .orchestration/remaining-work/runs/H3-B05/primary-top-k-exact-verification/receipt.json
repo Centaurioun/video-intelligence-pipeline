@@ -1,0 +1,108 @@
+{
+  "task": "H3-B05-PRIMARY-TOP-K-REPAIRED-EXACT-VERIFICATION",
+  "type": "VERIFY_ONLY",
+  "status": "VERIFIED_PASS",
+  "core": "h3-b05-core-v1.0.1",
+  "old_candidate_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "old_candidate_tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd",
+  "repaired_candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+  "repaired_candidate_tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4",
+  "repaired_candidate_parent": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "verification_branch": "verification/h3-b05-primary-top-k-repaired-exact-20261005",
+  "verification_worktree": "/private/tmp/h3-b05-primary-top-k-repaired-exact-20261005",
+  "changed_paths": [
+    "src/vip_fvs/cli.py",
+    "tests/vip_fvs/integration/test_product_index_query.py",
+    ".orchestration/remaining-work/runs/H3-B05/primary-top-k-repair/receipt.json",
+    ".orchestration/remaining-work/runs/H3-B05/primary-top-k-repair/feature-review.json"
+  ],
+  "change_classification": {
+    "product_test": [
+      "src/vip_fvs/cli.py",
+      "tests/vip_fvs/integration/test_product_index_query.py"
+    ],
+    "repair_evidence": [
+      ".orchestration/remaining-work/runs/H3-B05/primary-top-k-repair/receipt.json",
+      ".orchestration/remaining-work/runs/H3-B05/primary-top-k-repair/feature-review.json"
+    ]
+  },
+  "contracts": {
+    "vip_fvs_coordinator": {
+      "expected_fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "registry_pin_matches": true,
+      "coordinator_blob_unchanged_from_old_candidate": true,
+      "old_and_repaired_candidate_blob": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c"
+    },
+    "vip_fvs_retrieval_adapter": {
+      "expected_fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "registry_pin_matches": true,
+      "candidate_blob_matches": true
+    },
+    "vip_fvs_semantic_index": {
+      "expected_fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "registry_pin_matches": true,
+      "candidate_blob_matches": true
+    },
+    "resource_policy_v5": {
+      "expected_fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "registry_pin_matches": true,
+      "candidate_blob_matches": true
+    }
+  },
+  "top_k_authorization": {
+    "full_authorization_body_digest_binds_top_k": true,
+    "top_k_type_is_exact_int": true,
+    "top_k_must_be_positive": true,
+    "top_k_must_equal_requested_value": true,
+    "validation_precedes_real_runtime": true,
+    "mismatch_constructs_or_opens_runtime": false,
+    "source_path_in_query_authorization": false,
+    "query_digest_semantics_changed": false,
+    "index_local_semantics_changed": false,
+    "fresh_negative_probes": {
+      "authorized_3_request_10": "REFUSED_TOP_K_MISMATCH",
+      "authorized_3_request_2": "REFUSED_TOP_K_MISMATCH",
+      "missing_top_k_with_recomputed_digest": "REFUSED_TOP_K_INVALID",
+      "top_k_zero": "REFUSED_TOP_K_INVALID",
+      "top_k_true": "REFUSED_TOP_K_INVALID",
+      "top_k_string": "REFUSED_TOP_K_INVALID",
+      "modified_top_k_without_recomputed_digest": "REFUSED_RECORD_DIGEST_MISMATCH"
+    },
+    "fresh_matching_valid_probe": "PASS_AUTHORIZATION_PATH; source_path absent"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py",
+    "result": "27 passed in 0.64s"
+  },
+  "other_checks": {
+    "compileall": "PASS",
+    "git_diff_check": "PASS",
+    "changed_path_secret_pattern_scan": "PASS; no matches",
+    "workspace_verifier": "FAIL with four known base/worktree conditions: non-main branch (required verification lane), reference-pack source/map integrity, absent prototype .env.local, and historical semantic_index.py source allowlist. High-confidence tracked-file secret scan within verifier passed."
+  },
+  "feature_review": {
+    "result": "PASS",
+    "critical_findings": [],
+    "important_findings": [],
+    "checks": {
+      "B04_SemanticIndexEngine_seam_preserved": "PASS; candidate change is confined to CLI authorization and focused integration tests; coordinator unchanged",
+      "index_and_query_independently_callable": "PASS; coordinator and CLI focused tests",
+      "query_source_free_and_read_only": "PASS; query API has no source argument; tests assert no index/decode/image-embed path",
+      "query_does_not_reindex_decode_or_image_embed": "PASS; focused unit test invocation assertions",
+      "index_does_not_enter_editorial_refinement_render_or_qc": "PASS; focused unit test invocation assertions",
+      "explicit_fake_mode_only_and_real_inputs_fail_closed": "PASS; CLI acceptance and product integration tests",
+      "exact_source_bound_index_authorization": "PASS; existing index authorization tests in focused integration suite",
+      "source_free_query_authorization": "PASS; authorization returns no source_path and query parser omits source option",
+      "semantic_space_equality": "PASS; coordinator/product integration assertions",
+      "provenance_row_bounds_source_digest_disposition": "PASS; coordinator/product integration assertions",
+      "deterministic_invocation_refs": "PASS; coordinator/product integration assertions",
+      "old_CLI_commands_preserved": "PASS; parser regression assertion",
+      "no_daemon_network_or_multisource_expansion": "PASS; no changed runtime paths or CLI surface beyond the scoped authorization check"
+    }
+  },
+  "problems": [],
+  "real_model_or_media_used": false,
+  "controller_adopted": false,
+  "unlocks": "consideration of SERIAL H3-B05 controller adoption",
+  "next_action": "A separate authorized controller may consider serial adoption after consuming this exact receipt; no adoption was performed here."
+}
