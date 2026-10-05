@@ -1,0 +1,27 @@
+{
+  "schema_version": "e02-write-domain-amendment-v1",
+  "task_id": "H3-E02-R",
+  "product_test_write_domain": [
+    "src/gate3/editorial.py",
+    "src/vip_fvs/review_bundle.py",
+    "src/vip_fvs/human_decision.py",
+    "schemas/vip_fvs/review_bundle.v2.json",
+    "tests/vip_fvs/unit/test_review_bundle.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/integration/test_editorial_resume.py"
+  ],
+  "read_only_surfaces": [
+    "schemas/vip_fvs/review_bundle.json",
+    "E02-MAT1 seven dependency paths",
+    "current H3-E02 frozen core and approved reconciliation authority",
+    "historical E01 and E02 receipts and overlays"
+  ],
+  "operational_evidence_allowances": [
+    ".orchestration/remaining-work/runs/H3-E02/",
+    ".orchestration/worker-receipts/E/"
+  ],
+  "operational_evidence_counts_as_product_write_domain": false,
+  "v1_schema_writable": false,
+  "e03_write_surfaces_authorized": false,
+  "on_required_widening": "PLAN_RECONCILIATION_REQUIRED"
+}
