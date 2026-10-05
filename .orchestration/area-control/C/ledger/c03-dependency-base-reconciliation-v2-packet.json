@@ -1,0 +1,74 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-DEPENDENCY-BASE-RECONCILIATION",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "portfolio_goal": "C-GOAL",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "dependency_candidates": {
+    "H3-B02": {
+      "sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+      "indexer_blob": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "contract_transition_ledger_result": "8400a3fb52945a539995b041f72f1c1370f64d40"
+    },
+    "H3-C02": {
+      "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+      "indexer_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "atlas_state": "VERIFIED",
+      "contract_fingerprints_do_not_list_indexer_output": true
+    },
+    "current_integration": {
+      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+      "indexer_blob": "b61db24259cf53f76b687ea572c24bee0037295b"
+    }
+  },
+  "C03_frozen_core": {
+    "version": "h3-c03-core-v1.0.2",
+    "sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+    "consumed_indexer_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+    "hard_build_dependencies": ["H3-C02", "H3-B02"]
+  },
+  "reconciliation_questions": [
+    "Independently verify ancestry and exact indexer/storage/real_source_service blobs across H3-B02 candidate f7f4156..., H3-C02 candidate 44a7d4d..., and current integration 2cd6095....",
+    "Explain whether the verified H3-C02 candidate is a valid exact C03 base while C03 frozen core pins indexer 8400..., given its actual indexer blob 8751... and B02 produced blob 8400....",
+    "Check relevant C02 history and task/Atlas/contract-transition evidence to determine whether 8751... is a declared produced contract, an implementation-only change, or an unresolved contract delta. Do not infer compatibility from names or APIs; bind any claim to exact records and source diffs.",
+    "Determine whether any existing exact candidate/base satisfies both C03 hard dependency identities and its frozen consumed contracts without unrecorded cherry-picks, merges, contract substitution, or project-authority mutation.",
+    "Recommend the narrowest authorized next step: resume from exact accepted base; prepare an immutable query/seam to the correct authority; or require a versioned C03/core contract reconciliation before another writer. Do not resolve an owner boundary or invent missing authority."
+  ],
+  "candidate": {
+    "branch": "verification/c03-dependency-base-reconciliation-areaC-v2-20261006-0001",
+    "worktree": "/Users/yusuf/.codex/worktrees/c03-dependency-base-reconciliation-areaC-v2-20261006/video-intelligence-pipeline",
+    "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-DEPENDENCY-BASE-RECONCILIATION/areaC-v2-20261006-0001.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-DEPENDENCY-BASE-RECONCILIATION/areaC-v2-20261006-0001.json"
+  ],
+  "required_checks": [
+    "Record exact ancestry relations, blob hashes, Atlas state/contract pins, and relevant changed-path evidence.",
+    "Return DONE|NEEDS_CONTEXT|BLOCKED|FAILED with a narrow disposition and exact next action.",
+    "Commit receipt to the exact assigned path and non-force push this branch before terminal return.",
+    "Do not revise the receipt after terminal commit; final receipt must report exact SHA/tree and confirmed remote tip."
+  ],
+  "forbidden_scope": [
+    "No product code, tests, Frozen Core, Atlas, canonical controller, or area-state edits.",
+    "No merge/cherry-pick of another area's branch, no direct merge of C02/B02 candidates, no authority or ownership ruling.",
+    "Do not launch C04/C05, implement C03, or mark any node ready/complete.",
+    "No provider/cloud/media/export/model/Gate actions, force-push, reset, clean, or canonical-main integration."
+  ],
+  "created_at": "2026-10-06T01:15:00+03:00"
+}
