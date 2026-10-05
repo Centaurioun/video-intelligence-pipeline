@@ -141,7 +141,7 @@
         "description": "Determine whether an Apache-2.0 license copy and notices are required for the applicable covered components and whether required notices are fulfilled.",
         "applicability": "UNRESOLVED",
         "requirement_status": "UNRESOLVED",
-        "fulfillment_status": "NOT_OBSERVED",
+        "fulfillment_status": null,
         "evidence": [
           {
             "reference": "docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/license-use-evidence.json#/restrictions_and_use/retention",

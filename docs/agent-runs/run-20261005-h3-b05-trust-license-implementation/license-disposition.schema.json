@@ -188,9 +188,25 @@
         "description": {"type": "string", "minLength": 1},
         "applicability": {"enum": ["APPLICABLE", "NOT_APPLICABLE", "UNRESOLVED"]},
         "requirement_status": {"$ref": "#/$defs/evidenceStatus"},
-        "fulfillment_status": {"$ref": "#/$defs/evidenceStatus"},
+        "fulfillment_status": {
+          "oneOf": [
+            {"type": "null"},
+            {"enum": ["FULFILLED", "UNFULFILLED", "NOT_APPLICABLE"]}
+          ]
+        },
         "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidenceReference"}}
-      }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"applicability": {"const": "NOT_APPLICABLE"}}, "required": ["applicability"]},
+          "then": {"properties": {"fulfillment_status": {"const": "NOT_APPLICABLE"}}},
+          "else": {
+            "if": {"properties": {"applicability": {"const": "APPLICABLE"}, "requirement_status": {"const": "OBSERVED"}}, "required": ["applicability", "requirement_status"]},
+            "then": {"properties": {"fulfillment_status": {"enum": ["FULFILLED", "UNFULFILLED"]}}},
+            "else": {"properties": {"fulfillment_status": {"type": "null"}}}
+          }
+        }
+      ]
     }
   }
 }
