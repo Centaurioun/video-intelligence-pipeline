@@ -61,10 +61,12 @@ Completing this checklist does **not** authorize protected-media execution; the 
 
 - [ ] **F01** B13 winner rules are frozen before comparative interpretation.
 - [ ] **F02** Actual Success@5 practical-equivalence band is calculated from the frozen common query count.
-- [ ] **F03** Actual Turkish Success@5 guardrail band is calculated from the frozen common Turkish query count.
-- [ ] **F04** nDCG equivalence band is frozen.
-- [ ] **F05** So400m cost-tier thresholds are frozen.
-- [ ] **F06** Winner-rules digest is frozen.
+- [ ] **F03** Actual Success@1 secondary practical-equivalence band is calculated from the frozen common query count.
+- [ ] **F04** Actual Turkish Success@5 guardrail band is calculated from the frozen common Turkish query count.
+- [ ] **F05** nDCG@10 practical-equivalence band is frozen.
+- [ ] **F06** Editorial-usefulness and Irrelevant@10 secondary bands are frozen.
+- [ ] **F07** So400m cost-tier thresholds are frozen.
+- [ ] **F08** Winner-rules digest is frozen.
 
 ## G. Performance Protocol Freeze
 
@@ -116,6 +118,11 @@ run_manifest_template_version:
 run_manifest_template_digest:
 common_success5_query_count:
 success5_equivalence_band:
+common_success1_query_count:
+success1_equivalence_band:
+ndcg10_equivalence_band:
+editorial_usefulness_equivalence_band:
+irrelevant10_equivalence_band:
 common_turkish_query_count:
 turkish_success5_guardrail_band:
 pool_depth:
