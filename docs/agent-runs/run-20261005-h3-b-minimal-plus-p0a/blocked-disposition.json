@@ -96,7 +96,7 @@
     }
   ],
   "evidence_head": "Final implementation execution branch tip; exact SHA is returned by the post-push fetch/compare.",
-  "push_status": "NON_FORCE_PUSHED; awaiting final fetch and local/remote tip equality check.",
+  "push_status": "NON_FORCE_PUSHED; post-push local and origin execution refs verified equal.",
   "unlocks": [],
   "next_action": "Owner architecture review of an approved non-force exact-old remote mechanism and completion of the accepted-ref inventory; rerun P0a afterward. Do not launch P0b or P1."
 }
