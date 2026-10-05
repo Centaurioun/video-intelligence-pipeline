@@ -1,9 +1,9 @@
 # SigLIP2 Post-Completion Preparation Pack Design
 
 **Date:** 2026-10-05  
-**Status:** APPROVED DESIGN — DOCUMENTATION-ONLY PREPARATION  
+**Status:** DRAFT FOR WRITTEN-SPEC REVIEW — underlying in-chat design approved  
 **Authority parent:** `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`  
-**Current implementation baseline:** canonical `main` at the time of design approval  
+**Current implementation baseline snapshot:** `main@c818ae7ff32571161757c367b2ec79eb717775c6` (`SNAPSHOT`; reverify before later execution)  
 **Execution effect:** none; this design does not authorize SigLIP2 implementation, model acquisition, protected/archive-media execution, or full-archive indexing
 
 ---
