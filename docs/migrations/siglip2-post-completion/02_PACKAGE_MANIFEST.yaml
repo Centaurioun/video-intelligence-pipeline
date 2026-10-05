@@ -1,0 +1,237 @@
+schema_version: 1
+package_id: siglip2-post-completion-preparation
+authority_parent: docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md
+design_spec: docs/superpowers/specs/2026-10-05-siglip2-post-completion-preparation-pack-design.md
+implementation_plan: docs/superpowers/plans/2026-10-05-siglip2-post-completion-preparation-pack-implementation-plan.md
+package_state: IN_PROGRESS
+execution_authorized: false
+baseline_snapshot:
+  canonical_main_sha_at_batch_1_start: e9eeaf939c7ab233b34d5c03298fd1399fa15c47
+  state: SNAPSHOT
+  refresh_at_v1_completion: true
+artifacts:
+  - path: docs/migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md
+    role: package entrypoint and reading order
+    state: CREATED_BATCH_1
+    refresh_at_v1_completion: false
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/01_AUTHORITY_SCOPE_AND_ACTIVATION.md
+    role: authority boundary and activation preconditions
+    state: CREATED_BATCH_1
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/02_PACKAGE_MANIFEST.yaml
+    role: machine-readable package inventory
+    state: CREATED_BATCH_1
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/03_V1_BASELINE_SNAPSHOT.md
+    role: pre-completion V1 model and runtime snapshot
+    state: CREATED_BATCH_1
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/04_MODEL_CONTRACTS.md
+    role: human-readable three-model contract comparison
+    state: CREATED_BATCH_1
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/05_model-contracts.yaml
+    role: machine-readable model contracts
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/06_MODEL_COMPATIBILITY_MATRIX.md
+    role: compatibility and migration-delta matrix
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/07_MIGRATION_SURFACE_SNAPSHOT.md
+    role: current model-coupled code test and configuration surface
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/08_HARDCODE_AND_ASSUMPTION_REGISTER.md
+    role: hard-coded and model-specific assumption register
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/09_PRESERVE_BOUNDARIES.md
+    role: migration no-touch boundaries and invariants
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/10_TARGET_MODEL_PROFILE_DESIGN.md
+    role: bounded future model-profile design
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/11_V1_TO_V2_BASE_RUNBOOK.md
+    role: future V1 Base to V2 Base runbook
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/12_V2_BASE_TO_SO400M_RUNBOOK.md
+    role: future V2 Base to V2 So400m runbook
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/13_DEPENDENCY_RUNTIME_COMPATIBILITY.md
+    role: dependency and runtime compatibility record
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/14_TEST_AND_ACCEPTANCE_MATRIX.md
+    role: future TDD regression and acceptance map
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/15_SEMANTIC_SPACE_INDEX_STRATEGY.md
+    role: semantic-space and index isolation policy
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/16_VERSION_PRESERVATION_AND_ROLLBACK.md
+    role: candidate preservation and rollback strategy
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/17_RISK_REGISTER.md
+    role: migration and benchmark risk register
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/18_STALENESS_AND_REVERIFY_REGISTER.md
+    role: snapshot and revalidation registry
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md
+    role: mandatory first procedure after V1 completion
+    state: PLANNED
+    refresh_at_v1_completion: false
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md
+    role: primary external evidence digest
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/21_source-receipts.yaml
+    role: machine-readable primary-source receipts
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/22_REJECTED_ALTERNATIVES_AND_RECONSIDERATION_TRIGGERS.md
+    role: rejected alternatives and reopening criteria
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/23_SYNTHETIC_REHEARSAL_SPEC.md
+    role: documentation-only fake-vector compatibility probe design
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/24_FUTURE_CODEX_LAUNCH_PACKET.md
+    role: future Codex migration handoff
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/25_FUTURE_CHATGPT_ORCHESTRATOR_HANDOFF.md
+    role: future ChatGPT orchestration handoff
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md
+    role: V1 completion and migration readiness checklist
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/27_POST_MIGRATION_VERIFICATION_CHECKLIST.md
+    role: post-migration verification checklist
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/28_CHANGELOG.md
+    role: preparation-pack change history
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B00_BENCHMARK_CHARTER.md
+    role: three-way benchmark charter
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md
+    role: benchmark corpus selection and freeze protocol
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B02_corpus-manifest-template.yaml
+    role: benchmark corpus manifest template
+    state: PLANNED
+    refresh_at_v1_completion: false
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B03_QUERY_TAXONOMY.md
+    role: benchmark query taxonomy
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B04_query-set-template.csv
+    role: benchmark query-set template
+    state: PLANNED
+    refresh_at_v1_completion: false
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B05_RELEVANCE_AND_ANNOTATION_GUIDE.md
+    role: relevance and annotation rules
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B06_relevance-judgment-template.csv
+    role: relevance-judgment template
+    state: PLANNED
+    refresh_at_v1_completion: false
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B07_METRICS_AND_STATISTICAL_PROTOCOL.md
+    role: benchmark metrics and aggregation protocol
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B08_PERFORMANCE_AND_RESOURCE_PROTOCOL.md
+    role: performance and resource measurement protocol
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B09_BENCHMARK_EXECUTION_PROTOCOL.md
+    role: identical-arm benchmark execution protocol
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B10_result-schema.json
+    role: benchmark result schema
+    state: PLANNED
+    refresh_at_v1_completion: false
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B11_benchmark-run-manifest-template.yaml
+    role: reproducible benchmark run manifest template
+    state: PLANNED
+    refresh_at_v1_completion: false
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B12_BENCHMARK_REPORT_TEMPLATE.md
+    role: benchmark report template
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B13_WINNER_DECISION_RULES.md
+    role: predeclared representation winner rules
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md
+    role: benchmark bias and failure-mode checklist
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B15_BENCHMARK_AUDIT_CHECKLIST.md
+    role: post-run benchmark audit checklist
+    state: PLANNED
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
