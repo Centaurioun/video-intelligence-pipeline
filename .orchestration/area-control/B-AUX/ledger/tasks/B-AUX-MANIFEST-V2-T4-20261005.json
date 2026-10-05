@@ -2,7 +2,7 @@
   "schema_version": "b-aux-task-packet-v1",
   "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
   "area": "B-AUX",
-  "status": "DISPATCH_READY",
+  "status": "WORKER_MODE_MIGRATION",
   "authorization_basis": {
     "user_goal": "Advance B-AUX to the maximum currently authorized verified state; generate bounded task packets and use Luna Medium workers.",
     "area_goal_ref": "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
@@ -11,7 +11,7 @@
   },
   "runtime": {
     "package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
-    "package_sha": "c770348578b43ca0729bce0aa271e0c37800c19",
+    "package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
     "area_coordination_ref": "refs/heads/controller/area/B-AUX",
     "area_coordination_base_sha": "a54876449246b4b017bed8231a5209e387db07ca",
     "goal_id": "01a10db3-e4f4-7fd1-a643-be43e6744cc5",
@@ -22,7 +22,8 @@
     "resolved_model": "gpt-6-luna",
     "reasoning": "medium",
     "effective_model": "NOT_OBSERVED",
-    "routing": "explicit collaboration spawn parameters; repository role TOML is source only, not automatically loaded"
+    "routing": "explicit collaboration spawn parameters; repository role TOML is source only, not automatically loaded",
+    "worker_mode": "SUBAGENT_CHECKPOINTED_THEN_PEER_THREAD_REQUIRED"
   },
   "approved_plan": {
     "ref": "refs/heads/planning/h3-b05-manifest-v2-implementation-plan-20261005",
@@ -49,7 +50,7 @@
     "branch": "implementation/h3-b05-manifest-v2-t4-staging-publish-20261005",
     "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
     "base_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
-    "write_mode": "ONE_EXCLUSIVE_SERIAL_WRITER",
+    "write_mode": "PEER_THREAD_REQUIRED_ONE_EXCLUSIVE_SERIAL_WRITER",
     "write_domain": [
       "experiments/persistent_local_index/protected_model_release.py",
       "scripts/verify-protected-model-release.py",
@@ -60,7 +61,23 @@
       "schemas/**, parser/schema/frozen-v1 paths, semantic identity and runtime loader paths, unrelated product tests, Atlas/controller authority, canonical main",
       "candidate identity construction or candidate-224 digest computation",
       "admission, model load/inference/download, benchmark, provider/network, protected/archive media, production deployment/export, Gate promotion"
-    ]
+    ],
+    "checkpoint": {
+      "worker_mode": "SUBAGENT",
+      "commit": "44133305a852ddb4be4896f5d209409347feb37a",
+      "tree": "b4e02288758dff0305d5408a2027b588d03d29f4",
+      "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+      "changed_paths": [
+        "experiments/persistent_local_index/protected_model_release.py",
+        "scripts/verify-protected-model-release.py",
+        "experiments/persistent_local_index/tests/test_protected_model_release.py",
+        "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+      ],
+      "checkpoint_state": "COMMITTED_LOCAL_NOT_PUSHED",
+      "verification": "97 focused tests and portability probe reported by writer; final destination-root no-follow adjustment not rerun; independent exact-candidate verification still required",
+      "writer_state": "TERMINAL_INACTIVE"
+    },
+    "remaining_routing": "Create peer/top-level Luna Medium worker for remaining implementation continuation. Do not treat checkpoint as accepted. Exact-candidate verification and independent review gating acceptance must also use separate peer/top-level Luna Medium tasks."
   },
   "required_behavior": [
     "Execute only Manifest-v2 Task 4 per the approved plan and exact T4 preflight; preserve all T3 authority/refusal behavior.",
