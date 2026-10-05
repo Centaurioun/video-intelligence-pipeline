@@ -53,6 +53,21 @@
     "compileall_src_gate0_feasibility_and_tests_gate0_unit": "PASS",
     "git_diff_check": "PASS"
   },
+  "PRE_PUSH_GATES": {
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "status": "FAIL_WITH_RECORDED_EXISTING_WORKSPACE_FINDINGS",
+      "findings": [
+        "The verifier requires the current branch to be main; this authorized milestone runs on its execution branch.",
+        "Reference-pack source/map integrity check failed.",
+        "Prototype .env.local is absent or not ignored.",
+        "The verifier reports seven inherited src/gate0/feasibility evidence modules as unauthorized; none is changed by H3-A06 and they are present in the exact A05 product base."
+      ],
+      "secret_scan": "PASS: high-confidence tracked-file scan had no matches"
+    },
+    "canonical_main_sync": "local main equals origin/main at 0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "execution_remote_before_push": "ABSENT"
+  },
   "CANDIDATE_GENERATION": "1d53b3ece46c93bb02dac64298087b55febd30cb",
   "CONTRACT_DELTAS": [],
   "PROBLEMS": [],
