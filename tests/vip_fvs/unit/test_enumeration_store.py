@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import inspect
 
 import pytest
 
@@ -9,6 +10,7 @@ from vip_fvs.enumeration_store import (
     DurableRecordUnresolvedError,
     RegistryDriftError,
     TrustRegistryReleasePin,
+    TrustRegistry,
     load_trust_registry_from_bytes,
     load_production_registry,
     verify_registry_pin,
@@ -16,14 +18,14 @@ from vip_fvs.enumeration_store import (
 from vip_fvs.enumeration_contracts import canonical_json_bytes, registry_body
 
 
-def synthetic_registry(generation: int = 1) -> bytes:
+def synthetic_registry(generation: int = 1, *, implementation_id: str = "mock-producer-impl") -> bytes:
     body = {
         "schema_version": "vip_fvs.enumeration_trust_registry.v1",
         "registry_generation": generation,
         "producers": [
             {
                 "producer_id": "synthetic-producer-1",
-                "implementation_id": "mock-producer-impl",
+                "implementation_id": implementation_id,
                 "implementation_digest": "1" * 64,
                 "allowed_configuration_digests": ["2" * 64],
                 "artifact_schema_version": "vip_fvs.completed_enumeration_artifact.v1",
@@ -43,9 +45,10 @@ def synthetic_registry(generation: int = 1) -> bytes:
 
 
 def load_synthetic(raw: bytes):
-    from vip_fvs.enumeration_store import TrustRegistry
     generation, digest, producers, issuers = load_trust_registry_from_bytes(raw)
-    return TrustRegistry(generation, digest, producers, issuers, True)
+    from vip_fvs.enumeration_store import verify_registry_pin
+    return verify_registry_pin((generation, digest, producers, issuers),
+                               TrustRegistryReleasePin(generation, digest))
 
 
 def test_registry_pin_validates_synthetic_bytes_and_refuses_generation_or_digest_drift():
@@ -70,6 +73,13 @@ def test_empty_registry_authorizes_no_producers_or_issuers():
         loaded.require_producer("synthetic-producer-1")
     with pytest.raises(ValueError, match="UNKNOWN_ISSUER"):
         loaded.require_issuer("synthetic-issuer-1", "ENUMERATION_RECEIPT")
+    with pytest.raises(ValueError, match="synthetic"):
+        loaded.require_production_authority()
+
+
+def test_registry_objects_cannot_be_caller_constructed_as_production_authority():
+    with pytest.raises(TypeError):
+        TrustRegistry(1, "0" * 64, (), (), False, True)
 
 
 def test_registry_rejects_unknown_producer_issuer_and_wrong_role():
@@ -148,6 +158,48 @@ def test_production_registry_rejects_synthetic_artifact_even_with_matching_pin(t
     pin = TrustRegistryReleasePin(loaded.registry_generation, loaded.registry_digest)
     with pytest.raises(ValueError, match="synthetic"):
         load_production_registry(path, pin)
+
+
+def test_registry_with_test_prefixed_identity_is_never_production_authority(tmp_path):
+    path = tmp_path / "registry.json"
+    body = json.loads(synthetic_registry(implementation_id="producer-impl"))
+    body["producers"][0]["producer_id"] = "test-producer"
+    body["issuers"][0]["issuer_id"] = "test-issuer"
+    path.write_bytes(canonical_json_bytes(body))
+    loaded = load_synthetic(path.read_bytes())
+    with pytest.raises(ValueError, match="synthetic"):
+        load_production_registry(path, TrustRegistryReleasePin(loaded.registry_generation, loaded.registry_digest))
+
+
+def test_store_record_writers_cannot_supply_identity_as_call_arguments():
+    assert "authenticated_writer" not in inspect.signature(EnumerationStore.put_policy_decision).parameters
+    assert "authenticated_writer" not in inspect.signature(EnumerationStore.put_receipt).parameters
+    assert "trusted_producer" not in inspect.signature(EnumerationStore.put_attempt).parameters
+
+
+def test_append_only_generation_events_survive_record_removal(tmp_path):
+    store = EnumerationStore(tmp_path)
+    assert store.authority_generation == 1
+    store.create_once_bytes("decision:synthetic-decision-1",
+                            canonical_json_bytes({"decision_id": "synthetic-decision-1"}))
+    store._record_authority_event("decision", "synthetic-decision-1")
+    assert store.authority_generation == 2
+    store._record_authority_event("decision", "synthetic-decision-1")
+    assert store.authority_generation == 2
+    store._record_authority_event("revocation", "synthetic-revocation-1")
+    generation = store.authority_generation
+    assert generation == 3
+    store.record_path("decision:synthetic-decision-1").unlink()
+    assert store.authority_generation == generation
+
+
+def test_corrupt_authority_generation_ledger_fails_closed(tmp_path):
+    store = EnumerationStore(tmp_path)
+    store._record_authority_event("decision", "synthetic-decision-1")
+    event_path = next((tmp_path / "authority-events").glob("*.json"))
+    event_path.write_bytes(b'{"kind":"decision","id":"other"}')
+    with pytest.raises(DurableRecordUnresolvedError):
+        _ = store.authority_generation
 
 
 def test_changed_registry_bytes_are_registry_drift_under_existing_pin():

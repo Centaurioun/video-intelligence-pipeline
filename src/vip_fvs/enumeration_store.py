@@ -11,7 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from . import enumeration_contracts as contracts
 
@@ -29,53 +29,6 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
             raise ValueError("duplicate JSON object key")
         result[key] = value
     return result
-
-
-@dataclass(frozen=True, init=False)
-class AuthenticatedWriter:
-    """Opaque identity proof minted only by the trusted authentication adapter."""
-
-    identity: str
-    _seal: object
-
-    def __init__(self, identity: str, *, _seal: object) -> None:
-        if _seal is not _AUTHENTICATION_SEAL or not isinstance(identity, str) or not identity:
-            raise TypeError("AuthenticatedWriter values must come from trusted authentication")
-        object.__setattr__(self, "identity", identity)
-        object.__setattr__(self, "_seal", _seal)
-
-
-@dataclass(frozen=True, init=False)
-class TrustedProducerIdentity:
-    """Execution identity supplied by the trusted producer launcher."""
-
-    producer_id: str
-    implementation_id: str
-    implementation_digest: str
-    configuration_digest: str
-    _seal: object
-
-    def __init__(self, producer_id: str, implementation_id: str, implementation_digest: str,
-                 configuration_digest: str, *, _seal: object) -> None:
-        if _seal is not _AUTHENTICATION_SEAL:
-            raise TypeError("TrustedProducerIdentity values must come from the trusted launcher")
-        object.__setattr__(self, "producer_id", producer_id)
-        object.__setattr__(self, "implementation_id", implementation_id)
-        object.__setattr__(self, "implementation_digest", implementation_digest)
-        object.__setattr__(self, "configuration_digest", configuration_digest)
-        object.__setattr__(self, "_seal", _seal)
-
-
-def _bind_authenticated_writer(identity: str) -> AuthenticatedWriter:
-    """Internal integration hook for the authenticated service principal."""
-    return AuthenticatedWriter(identity, _seal=_AUTHENTICATION_SEAL)
-
-
-def _bind_trusted_producer(producer_id: str, implementation_id: str,
-                           implementation_digest: str, configuration_digest: str) -> TrustedProducerIdentity:
-    """Internal integration hook for the verified producer launcher."""
-    return TrustedProducerIdentity(producer_id, implementation_id, implementation_digest,
-                                   configuration_digest, _seal=_AUTHENTICATION_SEAL)
 
 
 class RegistryDriftError(ValueError):
@@ -108,13 +61,27 @@ class TrustRegistryReleasePin:
             raise ValueError("expected_registry_digest must be a lowercase SHA-256 digest")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class TrustRegistry:
     registry_generation: int
     registry_digest: str
     producers: tuple[contracts.ProducerRegistryEntry, ...]
     issuers: tuple[contracts.IssuerRegistryEntry, ...]
     synthetic: bool
+    production_loaded: bool
+
+    def __init__(self, registry_generation: int, registry_digest: str,
+                 producers: tuple[contracts.ProducerRegistryEntry, ...],
+                 issuers: tuple[contracts.IssuerRegistryEntry, ...], synthetic: bool,
+                 production_loaded: bool = False, *, _seal: object) -> None:
+        if _seal is not _AUTHENTICATION_SEAL:
+            raise TypeError("TrustRegistry values must come from the registry loader")
+        object.__setattr__(self, "registry_generation", registry_generation)
+        object.__setattr__(self, "registry_digest", registry_digest)
+        object.__setattr__(self, "producers", producers)
+        object.__setattr__(self, "issuers", issuers)
+        object.__setattr__(self, "synthetic", synthetic)
+        object.__setattr__(self, "production_loaded", production_loaded)
 
     def require_producer(self, producer_id: str) -> contracts.ProducerRegistryEntry:
         entry = next((item for item in self.producers if item.producer_id == producer_id), None)
@@ -144,7 +111,7 @@ class TrustRegistry:
         return entry
 
     def require_production_authority(self) -> None:
-        if self.synthetic:
+        if self.synthetic or not self.production_loaded:
             raise ValueError("synthetic registry cannot be used as production authority")
 
 
@@ -184,7 +151,8 @@ def load_trust_registry_from_bytes(
     expected_digest: str | None = None,
 ) -> tuple[int, str, tuple[contracts.ProducerRegistryEntry, ...], tuple[contracts.IssuerRegistryEntry, ...]]:
     generation, digest, producers, issuers, synthetic = _parse_registry(raw_bytes)
-    registry = TrustRegistry(generation, digest, producers, issuers, synthetic)
+    registry = TrustRegistry(generation, digest, producers, issuers, synthetic,
+                             _seal=_AUTHENTICATION_SEAL)
     if expected_generation is not None or expected_digest is not None:
         if expected_generation is None or expected_digest is None:
             raise ValueError("both expected_generation and expected_digest are required")
@@ -199,7 +167,10 @@ def verify_registry_pin(registry: TrustRegistry | tuple[int, str, tuple[contract
     if isinstance(registry, tuple) and len(registry) == 4:
         generation, digest, producers, issuers = registry
         registry = TrustRegistry(generation, digest, producers, issuers,
-                                 _registry_is_synthetic(producers, issuers))
+                                 _registry_is_synthetic(producers, issuers),
+                                 _seal=_AUTHENTICATION_SEAL)
+    if not isinstance(registry, TrustRegistry):
+        raise TypeError("registry must be a validated registry result")
     if (registry.registry_generation != pin.expected_registry_generation
             or registry.registry_digest != pin.expected_registry_digest):
         raise RegistryDriftError()
@@ -216,7 +187,8 @@ def load_production_registry(path: str | os.PathLike[str] = REGISTRY_PATH,
         raise DurableRecordUnresolvedError("DURABLE_RECORD_UNRESOLVED: registry artifact is absent") from exc
     generation, digest, producers, issuers = load_trust_registry_from_bytes(raw)
     registry = TrustRegistry(generation, digest, producers, issuers,
-                             _registry_is_synthetic(producers, issuers))
+                             _registry_is_synthetic(producers, issuers), True,
+                             _seal=_AUTHENTICATION_SEAL)
     registry.require_production_authority()
     return verify_registry_pin(registry, release_pin)
 
@@ -232,17 +204,18 @@ def _registry_is_synthetic(producers: tuple[contracts.ProducerRegistryEntry, ...
 class EnumerationStore:
     """Filesystem create-once store. Record names are never trusted as paths."""
 
-    def __init__(self, root: str | os.PathLike[str], *, registry: TrustRegistry | None = None,
-                 release_pin: TrustRegistryReleasePin | None = None) -> None:
+    def __init__(self, root: str | os.PathLike[str], *,
+                 release_pin: TrustRegistryReleasePin | None = None,
+                 registry_path: str | os.PathLike[str] = REGISTRY_PATH,
+                 authenticated_writer_provider: Callable[[], str] | None = None,
+                 producer_identity_provider: Callable[[], tuple[str, str, str, str]] | None = None) -> None:
         self.root = Path(root)
-        self.registry = registry
         self.release_pin = release_pin
+        self.registry_path = Path(registry_path)
+        self._authenticated_writer_provider = authenticated_writer_provider
+        self._producer_identity_provider = producer_identity_provider
         if not self.root.exists():
             self.root.mkdir(parents=True, exist_ok=True)
-        if (registry is None) != (release_pin is None):
-            raise ValueError("registry and release pin must be configured together")
-        if registry is not None:
-            verify_registry_pin(registry, release_pin)
 
     def record_path(self, record_id: str) -> Path:
         if not isinstance(record_id, str) or not record_id:
@@ -273,6 +246,11 @@ class EnumerationStore:
                 stream.write(canonical_bytes)
                 stream.flush()
                 os.fsync(stream.fileno())
+            directory_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         except BaseException:
             # Keep a partial artifact visible; never silently repair/replace it.
             raise
@@ -291,6 +269,11 @@ class EnumerationStore:
     def _put_typed(self, kind: str, identity: str, value: Any) -> Any:
         if not hasattr(value, "to_dict"):
             raise TypeError("value must be an immutable enumeration contract value")
+        actual_identity = next((getattr(value, field) for field in (
+            "attempt_id", "decision_id", "receipt_id", "revocation_id"
+        ) if hasattr(value, field)), None)
+        if actual_identity != identity:
+            raise ValueError("record identity mismatch")
         raw = contracts.canonical_json_bytes(value.to_dict())
         return self.create_once_bytes(f"{kind}:{identity}", raw)
 
@@ -307,18 +290,23 @@ class EnumerationStore:
         except (TypeError, ValueError, KeyError) as exc:
             raise DurableRecordUnresolvedError() from exc
 
-    def put_attempt(self, attempt: contracts.CompletedEnumerationAttempt,
-                    *, trusted_producer: TrustedProducerIdentity) -> bytes:
-        if not isinstance(trusted_producer, TrustedProducerIdentity) or trusted_producer._seal is not _AUTHENTICATION_SEAL:
-            raise TypeError("trusted_producer must be supplied by the trusted launcher")
-        if (attempt.producer_id != trusted_producer.producer_id
-                or attempt.configuration_digest != trusted_producer.configuration_digest):
+    def put_attempt(self, attempt: contracts.CompletedEnumerationAttempt) -> bytes:
+        if type(attempt) is not contracts.CompletedEnumerationAttempt:
+            raise TypeError("attempt must be a CompletedEnumerationAttempt")
+        if self._producer_identity_provider is None:
+            raise RegistryDriftError("REGISTRY_DRIFT: trusted producer context is absent")
+        trusted_producer = self._producer_identity_provider()
+        if not isinstance(trusted_producer, tuple) or len(trusted_producer) != 4:
+            raise TypeError("trusted producer provider returned an invalid identity")
+        producer_id, implementation_id, implementation_digest, configuration_digest = trusted_producer
+        if (attempt.producer_id != producer_id
+                or attempt.configuration_digest != configuration_digest):
             raise ValueError("PRODUCER_CONFIG_MISMATCH")
         self._require_pinned_registry().validate_producer(
-            producer_id=trusted_producer.producer_id,
-            implementation_id=trusted_producer.implementation_id,
-            implementation_digest=trusted_producer.implementation_digest,
-            configuration_digest=trusted_producer.configuration_digest,
+            producer_id=producer_id,
+            implementation_id=implementation_id,
+            implementation_digest=implementation_digest,
+            configuration_digest=configuration_digest,
         )
         return self._put_typed("attempt", attempt.attempt_id, attempt)
 
@@ -346,35 +334,34 @@ class EnumerationStore:
         except (KeyError, TypeError, ValueError) as exc:
             raise DurableRecordUnresolvedError() from exc
 
-    def put_policy_decision(self, decision: contracts.ScopePolicyDecision,
-                            *, authenticated_writer: AuthenticatedWriter) -> bytes:
-        if not isinstance(authenticated_writer, AuthenticatedWriter) or authenticated_writer._seal is not _AUTHENTICATION_SEAL:
-            raise TypeError("authenticated_writer must be supplied by trusted authentication")
+    def put_policy_decision(self, decision: contracts.ScopePolicyDecision) -> bytes:
+        if type(decision) is not contracts.ScopePolicyDecision:
+            raise TypeError("decision must be a ScopePolicyDecision")
+        authenticated_writer = self._authenticated_writer()
         registry = self._require_pinned_registry()
-        if decision.issuer_id != authenticated_writer.identity:
+        if decision.issuer_id != authenticated_writer:
             raise ValueError("authenticated writer does not match policy issuer")
-        entry = registry.require_issuer(authenticated_writer.identity, contracts.POLICY_ROLE)
+        entry = registry.require_issuer(authenticated_writer, contracts.POLICY_ROLE)
         if decision.policy_config_digest not in entry.allowed_policy_config_digests:
             raise ValueError("POLICY_CONFIG_MISMATCH")
         result = self._put_typed("decision", decision.decision_id, decision)
         # The empty marker is the resolved UNREVOKED status stream. It is written
         # only after the create-once decision succeeds and is itself create-once.
-        self.create_once_bytes(self._revocation_stream_id(decision.decision_id), b'{"status":"UNREVOKED"}')
-        self.create_once_bytes("authority-event:decision:" + decision.decision_id,
-                               contracts.canonical_json_bytes({"kind": "decision", "id": decision.decision_id}))
+        self._ensure_revocation_stream(decision.decision_id)
+        self._record_authority_event("decision", decision.decision_id)
         return result
 
     def get_policy_decision(self, decision_id: str) -> contracts.ScopePolicyDecision:
         return self._get_typed("decision", decision_id, contracts.ScopePolicyDecision)
 
-    def put_revocation(self, revocation: contracts.RevocationRecord,
-                       authenticated_writer: AuthenticatedWriter) -> bytes:
-        if not isinstance(authenticated_writer, AuthenticatedWriter) or authenticated_writer._seal is not _AUTHENTICATION_SEAL:
-            raise TypeError("authenticated_writer must be supplied by trusted authentication")
+    def put_revocation(self, revocation: contracts.RevocationRecord) -> bytes:
+        if type(revocation) is not contracts.RevocationRecord:
+            raise TypeError("revocation must be a RevocationRecord")
+        authenticated_writer = self._authenticated_writer()
         registry = self._require_pinned_registry()
-        if revocation.issuer_id != authenticated_writer.identity:
+        if revocation.issuer_id != authenticated_writer:
             raise ValueError("authenticated writer does not match revocation issuer")
-        registry.require_issuer(authenticated_writer.identity, contracts.POLICY_ROLE)
+        registry.require_issuer(authenticated_writer, contracts.POLICY_ROLE)
         decision = self.get_policy_decision(revocation.decision_id)
         contracts.validate_revocation_binding(decision, revocation)
         stream_id = self._revocation_stream_id(revocation.decision_id)
@@ -387,8 +374,7 @@ class EnumerationStore:
         elif current != proposed:
             raise ValueError("IDENTITY_PAYLOAD_CONFLICT")
         result = self._put_typed("revocation", revocation.revocation_id, revocation)
-        self.create_once_bytes("authority-event:revocation:" + revocation.revocation_id,
-                               contracts.canonical_json_bytes({"kind": "revocation", "id": revocation.revocation_id}))
+        self._record_authority_event("revocation", revocation.revocation_id)
         return result
 
     def get_revocation(self, revocation_id: str) -> contracts.RevocationRecord:
@@ -409,14 +395,14 @@ class EnumerationStore:
         except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
             raise DurableRecordUnresolvedError() from exc
 
-    def put_receipt(self, receipt: contracts.CompletedEnumerationReceipt,
-                    *, authenticated_writer: AuthenticatedWriter) -> bytes:
-        if not isinstance(authenticated_writer, AuthenticatedWriter) or authenticated_writer._seal is not _AUTHENTICATION_SEAL:
-            raise TypeError("authenticated_writer must be supplied by trusted authentication")
+    def put_receipt(self, receipt: contracts.CompletedEnumerationReceipt) -> bytes:
+        if type(receipt) is not contracts.CompletedEnumerationReceipt:
+            raise TypeError("receipt must be a CompletedEnumerationReceipt")
+        authenticated_writer = self._authenticated_writer()
         registry = self._require_pinned_registry()
-        if receipt.receipt_issuer_id != authenticated_writer.identity:
+        if receipt.receipt_issuer_id != authenticated_writer:
             raise ValueError("authenticated writer does not match receipt issuer")
-        registry.require_issuer(authenticated_writer.identity, contracts.RECEIPT_ROLE)
+        registry.require_issuer(authenticated_writer, contracts.RECEIPT_ROLE)
         policy_issuer = registry.require_issuer(receipt.scope_policy_issuer_id, contracts.POLICY_ROLE)
         producer = registry.require_producer(receipt.producer_id)
         if receipt.configuration_digest not in producer.allowed_configuration_digests:
@@ -428,30 +414,104 @@ class EnumerationStore:
         return self._get_typed("receipt", receipt_id, contracts.CompletedEnumerationReceipt)
 
     def _require_pinned_registry(self) -> TrustRegistry:
-        if self.registry is None or self.release_pin is None:
-            raise RegistryDriftError("REGISTRY_DRIFT: registry release pin is absent")
-        self.registry.require_production_authority()
-        return verify_registry_pin(self.registry, self.release_pin)
+        return load_production_registry(self.registry_path, self.release_pin)
+
+    def _authenticated_writer(self) -> str:
+        if self._authenticated_writer_provider is None:
+            raise ValueError("authenticated writer context is absent")
+        identity = self._authenticated_writer_provider()
+        if not isinstance(identity, str) or not identity:
+            raise ValueError("authenticated writer context is invalid")
+        return identity
+
+    def _record_authority_event(self, kind: str, identity: str) -> bytes:
+        if kind not in {"decision", "revocation"} or not identity:
+            raise ValueError("invalid authority event")
+        event_id = f"{kind}:{identity}"
+        event_dir = self.root / "authority-events"
+        event_dir.mkdir(parents=True, exist_ok=True)
+        path = event_dir / (hashlib.sha256(event_id.encode("utf-8")).hexdigest() + ".json")
+        raw = contracts.canonical_json_bytes({"kind": kind, "id": identity})
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            try:
+                existing = path.read_bytes()
+            except OSError as exc:
+                raise DurableRecordUnresolvedError() from exc
+            if existing != raw:
+                raise ValueError("IDENTITY_PAYLOAD_CONFLICT")
+            return existing
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        directory_fd = os.open(event_dir, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+        return raw
+
+    @property
+    def authority_generation(self) -> int:
+        directory = self.root / "authority-events"
+        if not directory.exists():
+            return 1
+        count = 0
+        for path in directory.glob("*.json"):
+            try:
+                body = json.loads(path.read_bytes(), object_pairs_hook=_unique_object)
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                raise DurableRecordUnresolvedError() from exc
+            if not isinstance(body, Mapping) or body.get("kind") not in {"decision", "revocation"}:
+                raise DurableRecordUnresolvedError()
+            identity = body.get("id")
+            event_id = f"{body['kind']}:{identity}" if isinstance(identity, str) and identity else ""
+            expected_name = hashlib.sha256(event_id.encode("utf-8")).hexdigest() + ".json" if event_id else ""
+            if path.name != expected_name or contracts.canonical_json_bytes(body) != path.read_bytes():
+                raise DurableRecordUnresolvedError()
+            count += 1
+        generation = count + 1
+        if generation > _MAX_GENERATION:
+            raise ValueError("AUTHORITY_GENERATION_CHANGED")
+        return generation
 
     @staticmethod
     def _revocation_stream_id(decision_id: str) -> str:
         return "revocation-stream:" + decision_id
 
+    def _ensure_revocation_stream(self, decision_id: str) -> None:
+        stream_id = self._revocation_stream_id(decision_id)
+        path = self.record_path(stream_id)
+        if not path.exists():
+            self.create_once_bytes(stream_id, b'{"status":"UNREVOKED"}')
+            return
+        raw = self.resolve_bytes(stream_id)
+        if raw == b'{"status":"UNREVOKED"}':
+            return
+        try:
+            record = contracts.RevocationRecord.from_dict(json.loads(raw.decode("utf-8")))
+            if record.decision_id != decision_id:
+                raise ValueError("revocation stream binding mismatch")
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+            raise DurableRecordUnresolvedError() from exc
+
     def snapshot_authority(self) -> "AuthoritySnapshot":
         registry = self._require_pinned_registry()
-        records = self.root / "records"
-        generation = 1
-        if records.exists():
-            for path in records.glob("*.json"):
+        directory = self.root / "authority-events"
+        if directory.exists():
+            for path in directory.glob("*.json"):
                 try:
-                    record = json.loads(path.read_bytes(), object_pairs_hook=_unique_object)
-                except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                    event = json.loads(path.read_bytes(), object_pairs_hook=_unique_object)
+                    if event["kind"] == "decision":
+                        decision = self.get_policy_decision(event["id"])
+                        self.get_revocation_status(decision.decision_id)
+                    else:
+                        self.get_revocation(event["id"])
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
                     raise DurableRecordUnresolvedError() from exc
-                if isinstance(record, Mapping) and record.get("schema_version") in {
-                    contracts.POLICY_SCHEMA, contracts.REVOCATION_SCHEMA
-                }:
-                    generation += 1
-        return AuthoritySnapshot(generation, registry.registry_generation, registry.registry_digest)
+        return AuthoritySnapshot(self.authority_generation, registry.registry_generation, registry.registry_digest)
 
 
 @dataclass(frozen=True)
