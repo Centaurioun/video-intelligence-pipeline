@@ -26,6 +26,6 @@
     "tracked_credential_environment_file_audit": "PASS_NONE_FOUND",
     "staged_diff_check": "PASS"
   },
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": "PUSHED_NON_FORCE; post_push_equality_verified_after_commit",
   "NEXT_ACTION": "Feed evidence into Option-B candidate admission; do not infer admission or authority from local presence."
 }
