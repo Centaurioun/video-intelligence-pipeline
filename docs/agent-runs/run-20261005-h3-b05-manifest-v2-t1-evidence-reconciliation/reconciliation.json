@@ -1,7 +1,7 @@
 {
   "task": "H3-B05-MANIFEST-V2-T1-F1-EVIDENCE-COUNT-RECONCILIATION",
   "type": "EVIDENCE_REPAIR_ONLY",
-  "status": "PENDING_INDEPENDENT_REVIEW",
+  "status": "EVIDENCE_RECONCILED",
   "base_head": "db90871ae8ecf62ba16acc8c238bca5cfd1f136d",
   "branch": "reconciliation/h3-b05-manifest-v2-t1-evidence-count-20261005",
   "candidate": {
@@ -138,13 +138,23 @@
     "disposition": "INVALID_CONFLICTING_METADATA_ASSERTION; SUPERSEDED_BY_APPEND_ONLY_RECONCILIATION",
     "historical_schema_freeze": "PRESERVED_HISTORICAL_ARTIFACT; unchanged at blob 503e091de1159fcd4b7607b6df6041cfafdf85e6",
     "cause": "CAUSE_NOT_OBSERVED",
-    "fresh_independent_verifier_safety": "The contradiction is resolved for a fresh exact-F1 verifier if and only if this append-only record is reviewed and accepted: rely on the valid direct 14-test output evidence and disregard only schema-freeze.json#/green/result as an acceptance count. No historical artifact is rewritten and no evidence standard is weakened.",
-    "independent_review": "PENDING"
+    "fresh_independent_verifier_safety": "Resolved for the fresh exact-F1 verifier after independent review PASS. Rely on valid direct 14-test execution evidence and disregard only schema-freeze.json#/green/result as an acceptance count; preserve all historical bytes and retain cause NOT_OBSERVED.",
+    "independent_review": "PASS; docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-evidence-reconciliation/independent-review.md; review candidate 8782f22b0b5bb279ed840daa2350b2ad21c63c36; reviewer branch commit 110743baa93bf2a2f14ee4bc5fb1ab3af16010cb; integrated commit 4c6baefa"
   },
-  "problems": ["P-H3-B05-T1-VERIFY-EVIDENCE-COUNT-001"],
-  "unlocks": [],
+  "problems": [
+    {
+      "id": "P-H3-B05-T1-VERIFY-EVIDENCE-COUNT-001",
+      "status": "RESOLVED_FOR_ACCEPTANCE",
+      "disposition": "Only the conflicting schema-freeze.json#/green/result assertion is invalidated for acceptance; underlying historical record remains preserved."
+    }
+  ],
+  "unlocks": [
+    "H3-B05-MANIFEST-V2-T1-F1-EXACT-CANDIDATE-REVERIFICATION"
+  ],
   "changed_paths": [
-    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-evidence-reconciliation/reconciliation.json",
-    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-evidence-reconciliation/fresh-verification.log"
-  ]
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-evidence-reconciliation/fresh-verification.log",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-evidence-reconciliation/independent-review.md",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-evidence-reconciliation/reconciliation.json"
+  ],
+  "next_action": "Run H3-B05-MANIFEST-V2-T1-F1-EXACT-CANDIDATE-REVERIFICATION against the unchanged F1 candidate. Do not start manifest-v2 T2."
 }
