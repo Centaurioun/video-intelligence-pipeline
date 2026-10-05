@@ -85,7 +85,7 @@ Primary metric: query-macro `nDCG@10`, grades 0/1/2, gain `2^grade-1`. Also repo
 - all metrics by five query families and eight held-out source strata;
 - paired candidate-minus-baseline and candidate-minus-candidate differences.
 
-Use 10,000 paired bootstrap resamples over query IDs, resampling with replacement within each of the 40 query-family × held-out-source cells while preserving each cell’s three-query size; compute intrusion and near-duplicate metrics using their fixed query/pair denominators within each resample. Record the PRNG algorithm/seed and percentile 95% intervals. This is uncertainty for the fixed synthetic benchmark, not population generalization.
+Use two separately defined 10,000-resample paired bootstraps, with recorded PRNG algorithms/seeds and percentile 95% intervals: (a) for query-level metrics, resample query IDs with replacement within each of the 40 query-family × held-out-source cells, preserving three draws per cell; compute query-macro intrusion on each draw; (b) for near-duplicate win rate, resample the 24 registered pair IDs with replacement within each of the eight source strata, preserving three draws per stratum, and calculate the mean win indicator over the 24 pair draws. Use the same sampled IDs for every candidate and baseline comparison. The duplicate-pair resampling is independent of query resampling; query multiplicities do not change the pair denominator. This is uncertainty for the fixed synthetic benchmark, not population generalization.
 
 ### 5.3 Absolute and lift thresholds
 

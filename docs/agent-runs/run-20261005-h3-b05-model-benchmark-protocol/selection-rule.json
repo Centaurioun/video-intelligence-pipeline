@@ -29,7 +29,9 @@
     "minimum_mean_difference": 0.03,
     "paired_stratified_bootstrap_95_percent_interval_lower_bound_gt": 0.0,
     "bootstrap_resamples": 10000,
-    "resampling_plan": "within each query-family x held-out-source cell; three query IDs with replacement per cell"
+    "query_resampling_plan": "within each query-family x held-out-source cell; three query IDs with replacement per cell",
+    "near_duplicate_resampling_plan": "independently within each held-out source stratum; three of its registered pair IDs sampled with replacement per stratum; mean over 24 pair draws",
+    "same_sampled_ids_across_candidates_and_baseline": true
   },
   "repeatability_gate": {
     "cold_process_repeats": 3,

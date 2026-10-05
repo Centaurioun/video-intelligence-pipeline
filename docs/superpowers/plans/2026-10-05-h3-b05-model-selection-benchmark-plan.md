@@ -56,7 +56,7 @@
 - Produces 480 content-addressed images in 12 independent source strata, four development and eight held-out.
 
 - [ ] Generate 40 images per stratum from fixed per-stratum seed namespaces; record source/config digests and per-image SHA-256.
-- [ ] Generate/register at least 24 held-out near-duplicate pairs with a controlled query-relevant difference.
+- [ ] Generate/register exactly 24 held-out near-duplicate pairs with a controlled query-relevant difference.
 - [ ] Assert no scene seed, source family, base image, or duplicate family crosses dev/eval.
 - [ ] Freeze corpus/split digests before ranking.
 
