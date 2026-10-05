@@ -1,0 +1,369 @@
+{
+  "task": "GOAL_ORIENTED_CODEX_ORCHESTRATION_CAPABILITY_PILOT",
+  "status": "PARTIAL",
+  "planning_spec_ref": "docs/superpowers/specs/2026-10-05-goal-oriented-codex-orchestration-pilot-design.md",
+  "pilot_base_sha": "47176e1305719a235e62691ce0d21f30cf179cd6",
+  "pilot_base_tree": "deac2b7648120c949ff0fe4944048588ba7854e4",
+  "pilot_branch": "experiment/goal-oriented-codex-orchestration-pilot-20261005",
+  "controller": {
+    "requested_model": "Luna",
+    "requested_reasoning": "High",
+    "observed_model": "NOT_OBSERVED_BY_HARNESS",
+    "observed_reasoning": "NOT_OBSERVED_BY_HARNESS"
+  },
+  "capabilities": {
+    "isolated_subagent_spawn": "SUPPORTED",
+    "peer_worker_thread_start": "SUPPORTED",
+    "same_worker_followup": "SUPPORTED",
+    "worker_status_listing": "SUPPORTED",
+    "bounded_wait": "SUPPORTED",
+    "callable_app_server_or_bridge": "NOT_OBSERVED",
+    "worker_model_override": "SUPPORTED",
+    "worker_reasoning_override": "SUPPORTED"
+  },
+  "worker_mode_used": "PEER_THREAD",
+  "worker_model_policy": {
+    "requested_model": "Luna",
+    "requested_identifier": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "routing_result": "NOT_OBSERVED"
+  },
+  "workers": [
+    {
+      "label": "worker-a",
+      "client_thread_id": "client-new-thread:57484322-c6d2-48ec-890d-a63d23d8613a",
+      "thread_id": "NOT_OBSERVED",
+      "task": "E02_CURRENT_STATE: inspect H3-E02 core, dependencies, recorded state, and B-Minimal+ E02-vNext findings; separate current authority from proposed successor work.",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "worker_model_override": "SUPPORTED",
+      "worker_reasoning_override": "SUPPORTED",
+      "status": "DONE",
+      "report_path": "/tmp/vip-goal-orchestration-pilot-20261005/worker-a.json",
+      "authoritative_refs": [
+        {
+          "ref": "git HEAD",
+          "evidence": "Read-only checkout is detached at requested SHA 47176e1305719a235e62691ce0d21f30cf179cd6."
+        },
+        {
+          "ref": ".orchestration/remaining-work/atlas/atlas.json#H3-E02",
+          "evidence": "Current checked-in Atlas node says READY, candidate_generation=null, HARD_BUILD_DEPENDENCY H3-E01, consumes gate3_refinement=78d6c3b26ee877e11cfadc94a4ba0643a4ad8044 and vip_fvs_review_bundle=7224d355e885f7bcedaf82b095e9b3c51f44657d; current core v1.0.1 and overlay-after-bootstrap-closure-002."
+        },
+        {
+          "ref": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md and core.json",
+          "evidence": "Immutable v1.0.1 preparation contract: exact numerator/timebase restrictions for new E01-bound authority, sealed-v1 compatibility, v2 ReviewBundle successor, append-only decisions, and E03 remaining dirty until actual E02 successor fingerprint is adopted."
+        },
+        {
+          "ref": ".orchestration/remaining-work/runs/H3-E02/problems/H3-E02-BOOTSTRAP-001-closure-evidence-20261005.json",
+          "evidence": "Closure is explicitly conditional on exact-HEAD launch preflight passing; no product implementation, future ReviewBundle fingerprint, or Gate promotion asserted."
+        },
+        {
+          "ref": ".orchestration/remaining-work/runs/H3-E02/reconciliation/final-rerun-after-routing-repair-20261005.json",
+          "evidence": "Latest recorded final rerun reports BLOCKED_PREFLIGHT, E02 DIRTY_BY_CONTRACT_DELTA, bootstrap Problem OPEN, no candidate generation; failing condition open_problems_present."
+        },
+        {
+          "ref": "docs/agent-runs/run-20261005-b-minimal-plus-current-state-impact/impact-audit.md and receipt.json",
+          "evidence": "Read-only B-Minimal+ current-state impact audit: AUDIT_COMPLETE_OWNER_DECISION_REQUIRED; proposes E02 core v1.0.2 and registry transition, but explicitly no owner authorization, no P0a execution, no implementation/controller writes."
+        },
+        {
+          "ref": "docs/agent-runs/run-20261005-b-minimal-plus-c01-vnext-audit/audit.md",
+          "evidence": "E02-vNext planned output fingerprints and conditional C01 compatibility characterization; plan remains conditional on later exact E02 verification/adoption."
+        },
+        {
+          "ref": ".orchestration/remaining-work/atlas/progress.json; .orchestration/remaining-work/controller-state.json; .orchestration/remaining-work/launch-packs/batch-008/manifest.json",
+          "evidence": "Progress still lists E02 as READY; controller state says batch-008 generated/not dispatched; batch-008 excludes E02 in flight and includes only A03/C02/B05 VERIFY entries."
+        }
+      ],
+      "findings": [
+        {
+          "id": "F1",
+          "finding": "Current governed E02 work is frozen core h3-e02-core-v1.0.1, with E01 exact hard dependency fe8bb575866522939d93a535ff1dab132bd25c4f / tree 63688e31fb063509ad23c64551dee519e2997b14. This v1.0.1 is contract preparation; it does not implement product changes."
+        },
+        {
+          "id": "F2",
+          "finding": "Recorded run evidence does not establish a launchable or implemented E02 candidate. The latest final rerun is BLOCKED_PREFLIGHT and has no candidate SHA/tree. Bootstrap Problem closure evidence only becomes authoritative if exact-HEAD preflight passes."
+        },
+        {
+          "id": "F3",
+          "finding": "There is an internal status inconsistency in checked-in artifacts: Atlas says H3-E02 READY with no problem IDs; the latest run receipt says DIRTY_BY_CONTRACT_DELTA and H3-E02-BOOTSTRAP-001 OPEN. Progress also says READY. Do not collapse these records into a verified READY transition; reconcile controller/Atlas against exact launch preflight and closure evidence first."
+        },
+        {
+          "id": "F4",
+          "finding": "B-Minimal+ proposes a separate future E02 v1.0.2 successor for service, ReviewBundle, and HumanDecision contract transitions. Planned outputs are blobs 0649d75ef004bf164407d3e69b4b3fe0334f118d, 0e0f802385e8393caf63c92e9b4629cefb2bc258, and ecc7c76ff8153f75c85e7e328a4bd22c38fea18d respectively, all to be tied to a genuinely new exact E02 candidate SHA; these are proposed output IDs, not observed current outputs."
+        },
+        {
+          "id": "F5",
+          "finding": "B-Minimal+ audit identifies owner decision required before P0a/transition. Current impact audit recommends approval but is not approval: no P0a execution, authority pointer creation, registry change, or E02-vNext implementation is authorized by these records."
+        },
+        {
+          "id": "F6",
+          "finding": "Known B-Minimal+ audit says transition sequence requires exact E02 successor verification, a complete controller proposal pinning all three registry sources to that exact E02 SHA, whole-root verification, and one expected-old non-force authority update. Then C01 v1.0.1 is fresh requalification/rebuild against the adopted service fingerprint; C02 v1.0.3 follows adopted verified C01. C01 audit classification is conditional on actual E02 output matching planned semantics."
+        },
+        {
+          "id": "F7",
+          "finding": "E02 v1.0.1 already states the current ReviewBundle successor fingerprint is unresolved until the separately authorized product candidate is implemented and frozen; do not predict it. E03 remains DIRTY until separately reconciled to the actual verified E02 successor fingerprint and historical sealed-v1 compatibility."
+        }
+      ],
+      "blockers": [
+        {
+          "id": "B1",
+          "blocker": "Status/closure reconciliation: exact-head preflight evidence required to establish whether H3-E02-BOOTSTRAP-001 is closed and E02 may be READY; present latest rerun is failing and Problem OPEN despite Atlas/progress READY."
+        },
+        {
+          "id": "B2",
+          "blocker": "B-Minimal+ transition remains OWNER_DECISION_REQUIRED. Its own audit explicitly says plan/audit does not authorize P0a or E02-vNext implementation/cutover."
+        }
+      ],
+      "concerns": [
+        "Do not treat B-Minimal+ proposal or planned fingerprints as current registry/controller authority or verified product output.",
+        "Do not relabel the historical E02 candidate or invent successor fingerprints; successor requires new implementation candidate and exact verification.",
+        "The E02 v1.0.1 overlay and E02 v1.0.2 proposed B-Minimal+ successor are distinct work items with different authority status.",
+        "Read-only task completed without repository changes; report written only to requested /tmp path."
+      ],
+      "compact_conversation_return": "NOT_OBSERVED",
+      "source_report_identity": {
+        "sha256": "8e6b90d599ce5d1cea4516d0df2987b9a20606536557abad9428f94f8f153257",
+        "bytes": 6632,
+        "mtime_utc": "2026-10-05T22:20:23Z",
+        "original_report_path": "/tmp/vip-goal-orchestration-pilot-20261005/worker-a.json",
+        "structured_contents_imported_to": "docs/agent-runs/run-20261005-goal-oriented-codex-orchestration-pilot/worker-outcomes.json"
+      },
+      "report_status_source": "file-backed worker report",
+      "thread_status_from_app_listing": "NOT_OBSERVED",
+      "terminal_or_close_status": "NOT_OBSERVED"
+    },
+    {
+      "label": "worker-b",
+      "client_thread_id": "client-new-thread:bbbae645-cf47-4655-aeb3-03bf3e69a5b2",
+      "thread_id": "NOT_OBSERVED",
+      "task": "E03_DEPENDENCY_IMPACT",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "worker_model_override": "SUPPORTED",
+      "worker_reasoning_override": "SUPPORTED",
+      "status": "NEEDS_CONTEXT",
+      "report_path": "/tmp/vip-goal-orchestration-pilot-20261005/worker-b.json",
+      "authoritative_refs": [
+        ".orchestration/remaining-work/atlas/atlas.json#H3-E03",
+        ".orchestration/remaining-work/prompts/H3-E03/core.json",
+        ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
+        ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation-repaired-001.json",
+        ".orchestration/remaining-work/runs/H3-E02/problems/H3-E02-BOOTSTRAP-001-closure-evidence-20261005.json",
+        ".orchestration/remaining-work/runs/H3-E02/reconciliation/final-rerun-after-routing-repair-20261005.json"
+      ],
+      "findings": [
+        {
+          "type": "established",
+          "detail": "E03 is DIRTY_BY_CONTRACT_DELTA, has null candidate generation and no current launch overlay; its hard-build dependencies are E01 and E02. The worktree is clean at requested SHA 47176e1305719a235e62691ce0d21f30cf179cd6."
+        },
+        {
+          "type": "established",
+          "detail": "E03 was not modified in E01 reconciliation or E02 milestone-B evidence. Its historical overlay is explicitly NOT_LAUNCHED, pins only E01=5a092cd..., lists E01-CD-001 pending E02/E03 lineage reconciliation, and records E02 candidate as NOT_OBSERVED."
+        },
+        {
+          "type": "established",
+          "detail": "E01 CD repair evidence records candidate 98eb560b41c7c79fae7dc5b15e5cedb3072af6a0 and marks E03 dirty pending exact dependency lineage reconciliation. However subsequent E02 closure evidence binds final E01 as fe8bb575866522939d93a535ff1dab132bd25c4f, so those snapshot records reflect evolving lineage and cannot be collapsed into one assumed current E01 head without successor reconciliation."
+        },
+        {
+          "type": "established",
+          "detail": "E02 closure evidence documents core v1.0.1 and a fresh routing-repair candidate cfce6ae0d10c50fde285cc63ef2189380041c7ca, but latest rerun preserves E02 DIRTY_BY_CONTRACT_DELTA, candidate_generation null, and bootstrap Problem OPEN after preflight failure. It explicitly says no future ReviewBundle fingerprint was asserted."
+        },
+        {
+          "type": "unknown_future",
+          "detail": "No E02 successor BUILD candidate/output or future ReviewBundle fingerprint is established at this snapshot. E03 selection, consumed contract fingerprints, overlay, and readiness cannot be finalized against hypothetical outputs."
+        }
+      ],
+      "blockers": [
+        "A harmless controller-only correlation token required by a separate subquestion was intentionally omitted from this worker input; do not invent or infer it."
+      ],
+      "concerns": [
+        "The recorded E01 SHAs differ across evidence artifacts (98eb560... versus fe8bb575...), requiring exact successor/controller reconciliation before E03 launch.",
+        "E02 remains blocked/dirty and has no implementation candidate; E03 must stay dependency-blocked until exact E02 successor lineage and produced contracts are known."
+      ],
+      "compact_conversation_return": "NOT_OBSERVED",
+      "source_report_identity": {
+        "sha256": "2a8ea39e56d093b121b8735c92433eb364ce0ac17076a152a70c7b235f6917db",
+        "bytes": 2995,
+        "mtime_utc": "2026-10-05T22:19:57Z",
+        "original_report_path": "/tmp/vip-goal-orchestration-pilot-20261005/worker-b.json",
+        "structured_contents_imported_to": "docs/agent-runs/run-20261005-goal-oriented-codex-orchestration-pilot/worker-outcomes.json"
+      },
+      "report_status_source": "file-backed worker report",
+      "thread_status_from_app_listing": "NOT_OBSERVED",
+      "terminal_or_close_status": "NOT_OBSERVED"
+    },
+    {
+      "label": "worker-c",
+      "client_thread_id": "client-new-thread:38499155-455d-4a85-884c-2e3ba67697ad",
+      "thread_id": "NOT_OBSERVED",
+      "task": "E_CHAIN_DAG",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "worker_model_override": "SUPPORTED",
+      "worker_reasoning_override": "SUPPORTED",
+      "status": "DONE",
+      "report_path": "/tmp/vip-goal-orchestration-pilot-20261005/worker-c.json",
+      "authoritative_refs": [
+        "docs/superpowers/specs/2026-10-05-goal-oriented-codex-orchestration-pilot-design.md",
+        "docs/superpowers/plans/2026-10-05-goal-oriented-codex-orchestration-pilot-execution-plan.md",
+        "docs/decisions/2026-10-05-goal-oriented-codex-orchestration-direction.md",
+        ".orchestration/remaining-work/atlas/atlas.json#H3-E02,H3-E03,H3-E04,H3-E05",
+        ".orchestration/remaining-work/atlas/progress.json",
+        ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+        ".orchestration/remaining-work/prompts/H3-E02/overlay-after-bootstrap-closure-002.json",
+        ".orchestration/remaining-work/prompts/H3-E03/core.md",
+        ".orchestration/remaining-work/prompts/H3-E04/core.md",
+        ".orchestration/remaining-work/prompts/H3-E05/core.md",
+        "docs/agent-runs/run-20261005-b-minimal-plus-c01-vnext-audit/audit.md",
+        "docs/agent-runs/run-20261005-b-minimal-plus-current-state-impact/impact-audit.md"
+      ],
+      "findings": [
+        "The Atlas encodes a strict serial H3 chain: H3-E02 unlocks H3-E03; H3-E03 unlocks H3-E04; H3-E04 unlocks H3-E05. Each downstream edge is HARD_BUILD_DEPENDENCY. H3-E01 is also a HARD_BUILD_DEPENDENCY of E02 and E03.",
+        "Current Atlas dispositions are E02 READY, E03 DIRTY_BY_CONTRACT_DELTA (Problem H3-E01-CD-001), E04 PLANNED, and E05 PLANNED. Progress names only H3-E02 as READY. These states prevent advancing downstream execution merely because the DAG is known.",
+        "E02 is the first executable node, subject to a fresh launch overlay and exact dependency/contract reconciliation. Its contract requires immutable review-bundle lineage and a distinct successor/v2 generation while retaining historical v1 read compatibility. The successor fingerprint cannot be predicted; it must come from a separately authorized, implemented, frozen candidate.",
+        "E03 cannot become READY until E02 completes and a later reconciliation binds E03's vip_fvs_review_bundle consumer to the actual verified E02 successor fingerprint, while preserving the E02 hard dependency and historical sealed-v1 compatibility. E03's existing DIRTY_BY_CONTRACT_DELTA state is an explicit stop on build dispatch pending that reconciliation.",
+        "E04 waits for E03's generalized versioned edit-plan candidate. E05 waits for E04's generated/synthetic non-production render and verification candidate. E04's title/core scope is synthetic/generated fixtures; this does not authorize protected/archive media or production render/export.",
+        "Dependency-safe read-only preparation can proceed without changing state: inspect exact current E02/E01 inputs and E03-E05 cores; map E03's stale consumer fingerprint and list evidence required for future reconciliation; inventory downstream consumed contracts, exclusive path ownership, focused verification hooks, and stated synthetic/non-production boundaries; prepare a read-only dependency/authority checklist. Such preparation does not make a node READY or satisfy a hard dependency.",
+        "The B-Minimal+ vNext audit is a separate authority consideration: its cited sequence requires exact E02 successor verification and a complete controller proposal/root verification before any expected-old non-force authority update, then a fresh C01 successor. The impact audit says the E02-vNext service transition still needs explicit producer authority. Do not assume the ordinary E02 READY state authorizes that B-Minimal+ registry/controller transition or fold those steps into this E chain without the exact task authority.",
+        "Owner/action gates remain for any architecture/spec or authority widening; B-Minimal+ E02 producer/registry/controller transition and pointer/CAS work absent its explicit authorization; protected/archive media; model acquisition/change; provider/cloud activity; production render/export; Gate promotion; destructive Git; canonical-main integration where separate approval is required; or unresolved shared-writer authority conflict. Pilot authorization does not authorize E02-E05 implementation."
+      ],
+      "blockers": [],
+      "concerns": [
+        "The H3 E-chain itself is a Remaining Work Atlas execution chain, whereas the B-Minimal+ E02-vNext producer-authority sequence is a separate governance/authority stream. Confusing them could turn read-only DAG analysis into unauthorized controller/registry changes.",
+        "E02 readiness and all downstream states are mutable. Any future dispatch must re-read and reconcile current Atlas, prompt overlay, exact dependency heads, contract fingerprints, ownership, and resource leases at launch; the read-only analysis here is anchored to planning SHA 47176e1305719a235e62691ce0d21f30cf179cd6.",
+        "No implementation is proposed or performed. No repository or Atlas/controller state was modified."
+      ],
+      "compact_conversation_return": "NOT_OBSERVED",
+      "source_report_identity": {
+        "sha256": "c72ee4159d819dae1fbb97d2649c97d1c4b85a5c5a6197f9840c3f89b12afc07",
+        "bytes": 4832,
+        "mtime_utc": "2026-10-05T22:20:28Z",
+        "original_report_path": "/tmp/vip-goal-orchestration-pilot-20261005/worker-c.json",
+        "structured_contents_imported_to": "docs/agent-runs/run-20261005-goal-oriented-codex-orchestration-pilot/worker-outcomes.json"
+      },
+      "report_status_source": "file-backed worker report",
+      "thread_status_from_app_listing": "NOT_OBSERVED",
+      "terminal_or_close_status": "NOT_OBSERVED"
+    }
+  ],
+  "parallelism_evidence": {
+    "result": "SUPPORTED_BATCH_DISPATCH",
+    "all_three_create_thread_requests_submitted_before_any_wait": true,
+    "submissions_received_pending_client_thread_ids": true,
+    "worker_reports_written_to_unique_shared_temp_files": true,
+    "reports_completed_with_overlapping_timestamps": true,
+    "report_mtimes_utc": {
+      "worker-a": "2026-10-05T22:20:23",
+      "worker-b": "2026-10-05T22:19:57",
+      "worker-c": "2026-10-05T22:20:28"
+    },
+    "claim_basis": "The plan accepts one parallel batch before any await; three independent peer create requests were submitted together. Report creation times overlap within 31 seconds.",
+    "compact_worker_conversation_returns": "NOT_OBSERVED",
+    "report_integrity_binding": "Each temporary original report is identified by SHA-256, byte length, UTC mtime, and imported structured content in worker-outcomes.json."
+  },
+  "recovery": {
+    "result": "NOT_SUPPORTED",
+    "required_flow": "NEEDS_CONTEXT -> controller supplies missing context -> SAME WORKER resumes -> DONE",
+    "observed": "worker-b wrote NEEDS_CONTEXT to file; create_thread returned only clientThreadId and list_threads did not expose an actual threadId; send_message_to_thread requires threadId. No replacement worker or controller-edited report was used.",
+    "limitation_scope": "This run could not address the same worker because create_thread yielded only clientThreadId and no actual threadId surfaced in list_threads; APIs requiring threadId could not safely be used."
+  },
+  "user_interventions": [],
+  "repository_mutation_audit": {
+    "product_or_shared_controller_mutation": "NONE_OBSERVED",
+    "durable_writer": "main_controller_only",
+    "durable_paths": [
+      "docs/agent-runs/run-20261005-goal-oriented-codex-orchestration-pilot/"
+    ],
+    "worker_repo_changes": "NONE_OBSERVED",
+    "pilot_worktree_started_clean": true
+  },
+  "disagreements": [
+    {
+      "topic": "E02 current disposition versus run-level preflight evidence",
+      "worker_a_and_c": "Atlas/progress record E02 READY; run evidence includes a later blocked preflight and open bootstrap Problem.",
+      "ruling": "Preserve the current pilot baseline disposition H3-E02 READY as explicitly directed, while recording the run-level inconsistency as an unresolved reconciliation concern. No project state was edited."
+    },
+    {
+      "topic": "E-chain versus B-Minimal+ transition authority",
+      "worker-c": "The E02->E03->E04->E05 Atlas chain is separate from the B-Minimal+ E02-vNext producer/registry/controller authority stream.",
+      "ruling": "Keep these streams distinct; this read-only pilot does not dispatch or resolve either."
+    }
+  ],
+  "recommendation": "Retain peer-thread dispatch and file-backed reports as proven. Repair the app creation/status handle path so clientThreadId resolves to a durable threadId and same-worker follow-up can be exercised; separately add effective model/reasoning observability before claiming Luna Medium routing.",
+  "six_cycle_refinement": [
+    {
+      "cycle": 1,
+      "focus": "Strip product risk",
+      "application": "Only three read-only probes; no product, Atlas, or shared controller writes."
+    },
+    {
+      "cycle": 2,
+      "focus": "Separate unknowns",
+      "application": "Peer threads distinguished from subagents; model and reasoning routing fields separate from orchestration result."
+    },
+    {
+      "cycle": 3,
+      "focus": "Minimize context",
+      "application": "Reports written to unique files; no worker report body returned in controller chat."
+    },
+    {
+      "cycle": 4,
+      "focus": "Test concurrency safely",
+      "application": "Three independent create requests submitted as one batch before waiting."
+    },
+    {
+      "cycle": 5,
+      "focus": "Test recovery",
+      "application": "Worker B encountered NEEDS_CONTEXT; same-worker recovery remained unavailable due missing resolved thread handle."
+    },
+    {
+      "cycle": 6,
+      "focus": "Make result decision-bearing",
+      "application": "PARTIAL points to handle resolution and effective model observability as narrow next architecture steps."
+    }
+  ],
+  "verification": {
+    "pilot_json_parse": "PASS (three durable JSON files)",
+    "git_diff_check": "PASS",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "exit_status": 1,
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity status INPUT_NOT_AVAILABLE"
+      ],
+      "secret_scan": "PASS (high-confidence tracked-file scan had no matches)",
+      "other_note": "Verifier reported SOURCE-AUTH remote-freshness and current-root-identity as NOT_OBSERVED; no unrelated baseline issue was repaired."
+    }
+  },
+  "review_history": [
+    {
+      "stage": "FIRST_FRESH_REVIEW",
+      "status": "REQUEST_CHANGES",
+      "reviewer_model_requested": "gpt-6-luna",
+      "reviewer_reasoning_requested": "medium",
+      "finding": "Important: compact return evidence/report identity not durably bound; resolved by marking compact returns NOT_OBSERVED and adding report SHA-256/size/mtime."
+    }
+  ],
+  "final_review": {
+    "stage": "FINAL_FRESH_REVIEW",
+    "status": "APPROVE",
+    "reviewer_model_requested": "gpt-6-luna",
+    "reviewer_reasoning_requested": "medium",
+    "unresolved_critical_findings": 0,
+    "unresolved_important_findings": 0,
+    "note": "Reviewer approved evidence content and PARTIAL classification; requested only that review metadata identify the first review as history. Metadata correction is now applied."
+  },
+  "worker_lifecycle": {
+    "thread_status_by_report": "A=DONE report; B=NEEDS_CONTEXT report; C=DONE report",
+    "app_thread_status": "NOT_OBSERVED",
+    "terminal_or_close_status": "NOT_OBSERVED",
+    "reason": "No actual threadId was available for any async clientThreadId handle."
+  }
+}

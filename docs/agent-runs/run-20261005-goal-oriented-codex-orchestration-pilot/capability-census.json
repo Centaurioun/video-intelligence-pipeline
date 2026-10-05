@@ -1,0 +1,105 @@
+{
+  "run_id": "run-20261005-goal-oriented-codex-orchestration-pilot",
+  "controller": {
+    "session_kind": "pinned_MAIN_CONTROLLER",
+    "requested_model": "Luna",
+    "requested_reasoning": "High",
+    "observed_model": "NOT_OBSERVED_BY_HARNESS",
+    "observed_reasoning": "NOT_OBSERVED_BY_HARNESS"
+  },
+  "planning": {
+    "branch": "planning/goal-oriented-codex-orchestration-pilot-20261005",
+    "head_sha": "47176e1305719a235e62691ce0d21f30cf179cd6",
+    "tree_sha": "deac2b7648120c949ff0fe4944048588ba7854e4",
+    "current_at_fetch": true
+  },
+  "pilot": {
+    "branch": "experiment/goal-oriented-codex-orchestration-pilot-20261005",
+    "base_sha": "47176e1305719a235e62691ce0d21f30cf179cd6",
+    "worktree": "/Users/yusuf/.codex/worktrees/goal-oriented-codex-pilot/video-intelligence-pipeline",
+    "clean_at_start": true
+  },
+  "capabilities": {
+    "isolated_subagent_spawn": "SUPPORTED",
+    "peer_worker_thread_start": "SUPPORTED",
+    "same_worker_followup": "SUPPORTED",
+    "worker_status_listing": "SUPPORTED",
+    "bounded_wait": "SUPPORTED",
+    "callable_app_server_or_bridge": "NOT_OBSERVED",
+    "worker_model_override": "SUPPORTED",
+    "worker_reasoning_override": "SUPPORTED"
+  },
+  "capability_evidence": {
+    "peer_worker_thread_start": "mcp__codex_app__create_thread exposed and callable with project worktree target and explicit model/thinking parameters",
+    "same_worker_followup": "mcp__codex_app__send_message_to_thread is exposed and accepts a threadId; the async create_thread responses supplied only clientThreadId values, and list_threads did not surface these pilot threads, so the specific recovery attempt could not be safely targeted.",
+    "worker_status_listing": "mcp__codex_app__list_threads is callable and lists existing threads; it did not expose an actual threadId/status row for any of the three new clientThreadId handles during this pilot.",
+    "bounded_wait": "mcp__codex_app__wait_threads exposed and callable with timeoutMs and cursors",
+    "isolated_subagent_spawn": "collaboration.spawn_agent exposed and callable to this controller; not used because peer threads were callable",
+    "callable_app_server_or_bridge": "No callable app-server or orchestration-bridge primitive is exposed in the available controller tool list",
+    "worker_model_override": "create_thread accepts model; concrete exposed Luna identifier selected: gpt-6-luna",
+    "worker_reasoning_override": "create_thread accepts thinking; selected supported effort: medium"
+  },
+  "requested_controller_model": "Luna",
+  "requested_controller_reasoning": "High",
+  "requested_worker_model": "Luna",
+  "requested_worker_reasoning": "Medium",
+  "worker_model_identifier_requested": "gpt-6-luna",
+  "preferred_worker_mode": "PEER_THREAD",
+  "workers": [
+    {
+      "label": "worker-a",
+      "client_thread_id": "client-new-thread:57484322-c6d2-48ec-890d-a63d23d8613a",
+      "thread_id": "NOT_OBSERVED",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "worker_model_override": "SUPPORTED",
+      "worker_reasoning_override": "SUPPORTED",
+      "status": "DONE",
+      "report_path": "/tmp/vip-goal-orchestration-pilot-20261005/worker-a.json",
+      "source_report_sha256": "8e6b90d599ce5d1cea4516d0df2987b9a20606536557abad9428f94f8f153257",
+      "source_report_bytes": 6632,
+      "source_report_mtime_utc": "2026-10-05T22:20:23Z",
+      "thread_status_from_app_listing": "NOT_OBSERVED",
+      "terminal_or_close_status": "NOT_OBSERVED"
+    },
+    {
+      "label": "worker-b",
+      "client_thread_id": "client-new-thread:bbbae645-cf47-4655-aeb3-03bf3e69a5b2",
+      "thread_id": "NOT_OBSERVED",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "worker_model_override": "SUPPORTED",
+      "worker_reasoning_override": "SUPPORTED",
+      "status": "NEEDS_CONTEXT",
+      "report_path": "/tmp/vip-goal-orchestration-pilot-20261005/worker-b.json",
+      "source_report_sha256": "2a8ea39e56d093b121b8735c92433eb364ce0ac17076a152a70c7b235f6917db",
+      "source_report_bytes": 2995,
+      "source_report_mtime_utc": "2026-10-05T22:19:57Z",
+      "thread_status_from_app_listing": "NOT_OBSERVED",
+      "terminal_or_close_status": "NOT_OBSERVED"
+    },
+    {
+      "label": "worker-c",
+      "client_thread_id": "client-new-thread:38499155-455d-4a85-884c-2e3ba67697ad",
+      "thread_id": "NOT_OBSERVED",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "worker_model_override": "SUPPORTED",
+      "worker_reasoning_override": "SUPPORTED",
+      "status": "DONE",
+      "report_path": "/tmp/vip-goal-orchestration-pilot-20261005/worker-c.json",
+      "source_report_sha256": "c72ee4159d819dae1fbb97d2649c97d1c4b85a5c5a6197f9840c3f89b12afc07",
+      "source_report_bytes": 4832,
+      "source_report_mtime_utc": "2026-10-05T22:20:28Z",
+      "thread_status_from_app_listing": "NOT_OBSERVED",
+      "terminal_or_close_status": "NOT_OBSERVED"
+    }
+  ],
+  "observed_effective_worker_model_routing": "NOT_OBSERVED"
+}
