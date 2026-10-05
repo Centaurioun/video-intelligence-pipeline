@@ -28,6 +28,7 @@ Assign:
 
 - `benchmark_id`;
 - `benchmark_protocol_version`;
+- `benchmark_protocol_digest`;
 - `corpus_version`;
 - `query_set_version`;
 - `judgment_protocol_version`;
@@ -35,7 +36,8 @@ Assign:
 - `metrics_protocol_digest`;
 - `performance_protocol_digest`;
 - `winner_rules_digest`;
-- `result_schema_version`.
+- `result_schema_version`;
+- `result_schema_digest`.
 
 Any substantive change to these creates a new benchmark version.
 
@@ -56,14 +58,15 @@ Before any candidate run:
 1. verify corpus manifest digest;
 2. verify B17-compatible sample-plan digest;
 3. verify query-set digest;
-4. verify relevance-protocol digest;
-5. verify metrics-protocol digest;
-6. verify performance-protocol digest;
-7. verify winner-rules digest;
-8. verify result-schema version;
-9. verify candidate code/model/runtime identities;
-10. verify index root isolation;
-11. verify no candidate index contains vectors from another semantic space.
+4. verify benchmark-protocol digest;
+5. verify relevance-protocol digest;
+6. verify metrics-protocol digest;
+7. verify performance-protocol digest;
+8. verify winner-rules digest;
+9. verify result-schema version and digest;
+10. verify candidate code/model/runtime identities;
+11. verify index root isolation;
+12. verify no candidate index contains vectors from another semantic space.
 
 Stop on mismatch.
 
