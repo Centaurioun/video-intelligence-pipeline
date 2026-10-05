@@ -1,0 +1,64 @@
+{
+  "schema_version": "h3-b05-t4-test-matrix-durability-recovery.v1",
+  "task": "H3-B05-TRUST-LICENSE-T4-TEST-MATRIX-DURABILITY-RECOVERY",
+  "status": "REMOTE_DURABLE_PREFLIGHT",
+  "type": "DOCUMENTATION_RECOVERY_ONLY",
+  "branch": "preflight/h3-b05-trust-license-t4-test-matrix-durable-20261005",
+  "base_sha": "2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+  "integration_candidate_status": "UNDERGOING_SEPARATE_EXACT_VERIFICATION; this receipt makes no verification claim",
+  "authorities": {
+    "T1": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+    "T2": "ba5578bfdec75939efa328a8790aaa2a03d7c6a2",
+    "T3": "37c424da5a87426bec463bbc99b6922f70323849",
+    "T4_plan": "e94e1125630836ada8ef219305da47f9e6ba8b27"
+  },
+  "identity_architecture_status": "ARCHITECTURE_GAP_REQUIRES_APPROVAL",
+  "test_case_count": 28,
+  "case_counts": {
+    "trust": 9,
+    "license": 8,
+    "gate_independence": 4,
+    "aggregate": 7
+  },
+  "identity_disposition": {
+    "equality_only_available_now_count": 19,
+    "equality_only_available_now_cases": ["TR-01", "TR-02", "TR-05", "TR-08", "TR-09", "LI-01", "LI-03", "LI-04", "LI-05", "LI-06", "LI-07", "IN-01", "IN-02", "IN-03", "IN-04", "AG-01", "AG-02", "AG-03", "AG-05"],
+    "blocked_by_identity_construction_contract_count": 9,
+    "blocked_by_identity_construction_contract_cases": ["TR-03", "TR-04", "TR-06", "TR-07", "LI-02", "LI-08", "AG-04", "AG-06", "AG-07"],
+    "equality_fixture_rule": "Fixed synthetic identity strings may be supplied to test equality/comparison only. Do not compute a candidate hash or treat supplied sentinels as canonical construction."
+  },
+  "semantic_guard": "authority.local_synthetic_benchmark_candidate_admission=false is not a SOURCE_TRUST failure; it means the trust-root record alone cannot grant aggregate admission.",
+  "proposed_refusal_codes_status": "PROPOSALS_ONLY_NOT_ADOPTED_AUTHORITY",
+  "proposed_refusal_codes": [
+    "SOURCE_TRUST_ROOT_ABSENT", "SOURCE_TRUST_ROOT_MALFORMED", "SOURCE_TRUST_EVIDENCE_PENDING", "SOURCE_TRUST_HISTORICAL_ONLY", "SOURCE_TRUST_CURRENT_DIGEST_MISMATCH", "SOURCE_TRUST_PUBLISHER_AUTHENTICATION_OVERCLAIM", "SOURCE_TRUST_AUTHORITY_WIDENED",
+    "LICENSE_OWNER_DISPOSITION_PENDING", "LICENSE_KNOWN_PROHIBITION", "LICENSE_REQUIRED_NOTICE_UNFULFILLED", "LICENSE_LABEL_NOT_CLEARANCE",
+    "PROCESSOR_BINDING_GATE_FAILED", "MANIFEST_V2_GATE_FAILED",
+    "AGGREGATE_GATE_MISSING", "AGGREGATE_GATE_DUPLICATE", "AGGREGATE_GATE_STATUS_MALFORMED", "CANDIDATE_IDENTITY_MISMATCH", "AGGREGATE_PURPOSE_MISMATCH", "OWNER_DISPOSITION_IDENTITY_MISMATCH"
+  ],
+  "implementation_performed": false,
+  "test_implementation_performed": false,
+  "candidate_hash_computed": false,
+  "problems": [
+    {
+      "id": "H3-B05-T4-IDENTITY-CONSTRUCTION",
+      "status": "BLOCKED_BY_IDENTITY_CONSTRUCTION_CONTRACT",
+      "detail": "Identity architecture status is ARCHITECTURE_GAP_REQUIRES_APPROVAL. Nine matrix cases have construction-dependent assertions; retain as blocked until a construction contract is supplied and approved."
+    },
+    {
+      "id": "H3-B05-T4-CANDIDATE-VERIFICATION",
+      "status": "OPEN_SEPARATE_VERIFICATION",
+      "detail": "Integration candidate 2ed1f1446987142a3fec6690f5ecc6a60cee6825 is undergoing separate exact verification; this task does not certify it."
+    },
+    {
+      "id": "H3-B05-T4-REFUSAL-CODE-NAMES",
+      "status": "PROPOSED_NOT_ADOPTED",
+      "detail": "Refusal-code names are matrix proposals, not adopted T1 authority."
+    }
+  ],
+  "artifacts": [
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-t4-test-preflight/test-matrix.md",
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-t4-test-preflight/receipt.json"
+  ],
+  "push_status": "PENDING",
+  "next_action": "Exact verification of the integration candidate remains separate. Keep construction-dependent matrix assertions blocked until identity architecture approval; execute no verifier or tests under this task."
+}
