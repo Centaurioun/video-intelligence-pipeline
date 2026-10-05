@@ -40,6 +40,8 @@ Do not execute the benchmark until:
 - metric definitions are frozen;
 - performance/resource protocol is frozen;
 - winner rules are frozen;
+- `B16_PRE_EXECUTION_FREEZE_CHECKLIST.md` is completed and records the frozen protocol digests;
+- a B17-compatible exact source-native sample-plan artifact is frozen;
 - any protected-media execution authorization is current.
 
 If any required precondition is missing, benchmark execution is `BLOCKED`.
@@ -49,7 +51,7 @@ If any required precondition is missing, benchmark execution is `BLOCKED`.
 All candidate arms should receive, as far as technically applicable:
 
 - the same source revisions;
-- the same source-native sample positions;
+- the same source-native sample positions, represented in one frozen B17-compatible sample-plan artifact;
 - the same query set;
 - the same relevance judgments;
 - the same metric definitions;
