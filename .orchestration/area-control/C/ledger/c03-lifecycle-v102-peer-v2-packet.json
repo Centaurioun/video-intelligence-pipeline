@@ -1,0 +1,102 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-LIFECYCLE-V102",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "READY_FOR_PEER_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": null,
+  "observed_reasoning": null,
+  "portfolio_goal": "C-GOAL",
+  "generation": "c-main-20261005-2323z",
+  "migration_from_pre_v2": ".orchestration/area-control/C/ledger/pre-v2-rescue-inspection-20261006.json",
+  "pre_v2_peer_handle_observational_only": "client-new-thread:38390a79-4aff-49a3-89e6-9e5476fa790c",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "authorization_source": "C-GOAL plus the exact registered H3-C03 frozen core v1.0.2; bounded lifecycle scope only.",
+  "exact_base": {
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "authority_ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "core_path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+    "core_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c"
+  },
+  "candidate": {
+    "branch": "implementation/c03-lifecycle-v102-areaC-v2-20261006-0001",
+    "worktree": "/Users/yusuf/.codex/worktrees/c03-lifecycle-v102-areaC-v2-20261006/video-intelligence-pipeline",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json"
+  },
+  "hard_dependencies": [
+    {
+      "node": "H3-C02",
+      "status_at_base": "SATISFIED",
+      "candidate_sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "candidate_tree": "5206b1f5c326596a02ec2295202db374f8d42ce5"
+    },
+    {
+      "node": "H3-B02",
+      "status_at_base": "SATISFIED",
+      "candidate_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "candidate_tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+      "produced_contract": "persistent_index_indexer@8400a3fb52945a539995b041f72f1c1370f64d40"
+    }
+  ],
+  "consumed_contracts": {
+    "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+    "persistent_index_indexer": "8400a3fb52945a539995b041f72f1c1370f64d40",
+    "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+    "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+  },
+  "exclusive_write_domain": [
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    ".orchestration/remaining-work/runs/H3-C03/C03-LIFECYCLE-V102/",
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json"
+  ],
+  "read_only_inputs": [
+    "AGENTS.md",
+    ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+    ".orchestration/remaining-work/runs/H3-C03/c02-dependency-reconciliation-20261005.json",
+    "src/vip_fvs/source_adapter.py",
+    "src/vip_fvs/multi_source_index.py",
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/storage.py",
+    "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md"
+  ],
+  "required_tests": [
+    "RED: test_manifest_delta_classifies_unchanged_added_changed_removed_deterministically",
+    "RED: test_same_digest_move_adds_new_location_before_removing_old_location",
+    "RED: test_failed_same_digest_replacement_defers_old_location_removal",
+    "RED: test_unrelated_removal_can_complete_when_another_addition_fails",
+    "RED: test_changed_path_indexes_new_digest_without_pre_removing_old_location",
+    "RED: test_last_location_removal_supersedes_object_and_hides_samples_after_successful_reconciliation",
+    "RED: test_nonlast_duplicate_removal_keeps_digest_active_and_searchable",
+    "RED: test_reconciliation_is_idempotent_when_reapplied_to_same_previous_current_pair",
+    "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "git diff --check"
+  ],
+  "forbidden_scope": [
+    "successor enumeration or snapshot-policy transition",
+    "changing frozen core, overlay, Atlas, canonical controller, or authority state",
+    "changing B02/C02 APIs or code unless a genuine defect is found and separately authorized in packet scope",
+    "archive or protected media access, providers, cloud, models or downloads, production export, Gate promotion, canonical-main integration",
+    "force push, hard reset, git clean, or worktree destruction"
+  ],
+  "terminal_statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+  "worker_must": [
+    "reconcile exact base contracts and core identity before writes",
+    "write only on the assigned branch and worktree",
+    "record each durable checkpoint in a commit and non-force push it",
+    "write the exact terminal receipt path with exact candidate SHA/tree, tests, contract deltas, Problem/blocker, and status",
+    "commit and non-force push the terminal receipt before returning one terminal status",
+    "never rely on same-thread follow-up or parent chat observability"
+  ],
+  "parent_advance_gate": "This lifecycle candidate does not resolve C-OWNER-C03-SUCCESSOR-AUTHORITY-01 and cannot by itself unlock C04. Exact-candidate independent review, verification, and fresh C03 reconciliation remain required.",
+  "created_at": "2026-10-06T00:13:40+03:00"
+}
