@@ -1,0 +1,73 @@
+{
+  "schema_version": "b-aux-peer-terminal-receipt-v1",
+  "task_packet_id": "B-AUX-F4R-VERIFY-20261006",
+  "task_id": "B-AUX-F4R-VERIFY",
+  "status": "DONE",
+  "result": "VERIFICATION=VERIFIED_PASS",
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "sha": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
+    "tree": "aef58764852445614f49fbc033e948f4d881e158",
+    "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "base_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "parent_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "branch": "implementation/baux-manifest-v2-t4r-20261006-g01"
+  },
+  "verifier": {
+    "branch": "evidence/baux-f4r-verify-20261006-g01",
+    "receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g01-20261006.json"
+  },
+  "changed_paths": [
+    "experiments/persistent_local_index/protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release_cli.py",
+    "scripts/verify-protected-model-release.py"
+  ],
+  "evidence": {
+    "exact_sha_tree": "PASS: candidate commit object resolves to the assigned SHA/tree; commit parent is the exact base SHA.",
+    "changed_paths": "PASS: exact diff from base contains only the four T4R authorized product/test paths listed above.",
+    "base_staleness": "PASS: exact base is an ancestor and the candidate is its direct child; no stale-base discrepancy observed.",
+    "required_tests": {
+      "command": "PYTHONPATH=experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_protected_model_release.py::test_precommit_stage_verification_failure_leaves_destination_absent experiments/persistent_local_index/tests/test_protected_model_release.py::test_tampered_or_extra_stage_refuses_before_publication experiments/persistent_local_index/tests/test_protected_model_release.py::test_existing_generation_refuses_without_mutating_occupant experiments/persistent_local_index/tests/test_protected_model_release.py::test_two_writer_atomic_no_replace_race_has_exactly_one_winner experiments/persistent_local_index/tests/test_protected_model_release.py::test_atomic_publish_preserves_verified_staged_object_identity experiments/persistent_local_index/tests/test_protected_model_release.py::test_no_content_write_occurs_after_publication_commit experiments/persistent_local_index/tests/test_protected_model_release.py::test_postcommit_diagnostic_failure_does_not_withdraw_and_never_admits experiments/persistent_local_index/tests/test_protected_model_release.py::test_source_identity_and_bytes_remain_unchanged experiments/persistent_local_index/tests/test_protected_model_release.py::test_unsupported_atomic_primitive_refuses_before_publication",
+      "outcome": "PASS: 9 passed in 0.04s"
+    },
+    "persistent_index_suite": {
+      "command": "PYTHONPATH=experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests",
+      "outcome": "PASS: 286 passed, 10 skipped in 8.54s"
+    },
+    "cli_outputs": {
+      "command": "PYTHONPATH=experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_protected_model_release_cli.py",
+      "outcome": "PASS: 4 passed in 0.22s; tests assert verify-only status/digests/no writes, publication status/digests/published_path, refusal stage/reason, and distinct diagnostic failure status/stage/reason."
+    },
+    "static_checks": {
+      "command": "PYTHONPATH=experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m py_compile experiments/persistent_local_index/protected_model_release.py scripts/verify-protected-model-release.py; git diff --check 547bffd0bb819bf31ad23b592ac7dac985ef0525 eca56a54a542b6383d2eeebf934cdacbb59f8261",
+      "outcome": "PASS: exit 0; no whitespace errors."
+    },
+    "publication_contract": "PASS: code and assertions implement private same-root staging, complete precommit verification and digest finalization, atomic no-replace rename commit, untouched race winner, no postcommit withdrawal, distinct diagnostic failure, and no admission implication.",
+    "provenance_and_secret_scan": {
+      "outcome": "PASS: candidate is direct child of exact authorized base; gitleaks 8.30.1 scanned the one candidate commit (30.56 KB) and reported no leaks."
+    },
+    "environment_recovery": [
+      "python -m pytest failed before collection because python was not on PATH (zsh exit 127).",
+      "python3 -m pytest and bundled Codex Python 3.12.14 lacked pytest; collection/runtime test execution was not attempted with those launchers.",
+      "Reused known project environment /Users/yusuf/Repos/video-intelligence-pipeline/.venv (Python 3.14.7, pytest 8.3.3) and set PYTHONPATH=experiments; all checks above completed. No environment mutation or package installation was needed."
+    ],
+    "remote_preflight": "PASS: fetch confirmed evidence/baux-f4r-verify-20261006-g01 does not yet exist remotely; no remote branch advancement to reconcile before first push."
+  },
+  "blockers": [],
+  "problem_ids": [],
+  "limitations": [
+    "Effective peer-thread model and reasoning are not exposed to this verifier and are recorded NOT_OBSERVED."
+  ],
+  "completion": {
+    "terminal_status": "DONE",
+    "candidate_verification": "VERIFIED_PASS",
+    "six_cycle_refinement": "N/A for exact-candidate verification role; review was constrained to the pinned task packet, reconciliation contract, candidate, and required checks."
+  }
+}
