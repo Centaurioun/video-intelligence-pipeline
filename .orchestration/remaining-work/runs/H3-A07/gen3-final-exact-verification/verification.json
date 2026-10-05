@@ -25,7 +25,9 @@
     "all_paths_within_authorized_fg02_gen3_directory": true
   },
   "product_delta": {
-    "changed_paths": ["tests/gate0/unit/test_evidence_projection.py"],
+    "changed_paths": [
+      "tests/gate0/unit/test_evidence_projection.py"
+    ],
     "candidate_file_sha256": "8e3f90ca024a11ab097ed632e27df61bc895bcad6dbdd5f0b3b827998996abfa",
     "manifest_sha256_match": true
   },
@@ -104,7 +106,8 @@
   "problems": [],
   "test_environment_note": "The isolated candidate worktree has no local .venv-gate0; all requested test commands ran with the existing repository .venv-gate0 executable by absolute path and candidate-root PYTHONPATH.",
   "durable_handoff": ".orchestration/remaining-work/runs/H3-A07/gen3-final-exact-verification/verification.json",
-  "push_status": "PENDING_NON_FORCE_PUSH",
+  "push_status": "PUSHED_NON_FORCE",
   "unlocks": "Consideration of SERIAL H3-A07 shared-controller adoption; adoption not performed here.",
-  "next_action": "Owner may consider SERIAL H3-A07 shared-controller adoption."
+  "next_action": "Owner may consider SERIAL H3-A07 shared-controller adoption.",
+  "verification_evidence_commit": "504fac664114e2dfe67a3774c8545cf90f20b877"
 }
