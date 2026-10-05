@@ -23,7 +23,7 @@
     "return_offsets_mapping": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
     "return_length": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
     "verbose": {"disposition": "EXPLICIT_ARGUMENT", "value": true},
-    "tokenizer_kwargs": {"disposition": "EXPLICIT_ARGUMENT", "value": null},
+    "tokenizer_kwargs": {"disposition": "UNSUPPORTED_BY_PROCESSOR_TEXT_KWARGS", "reason": "Not a SiglipProcessor text call keyword in the installed Transformers ProcessingKwargs contract; no tokenizer kwargs mapping is passed"},
     "text_pair": {"disposition": "LIBRARY_DEFAULT", "value": null, "reason": "No paired text was provided"},
     "special_token_ids": {"disposition": "CONFIG_DERIVED", "reason": "Read from the exact local tokenizer assets; model config warning IDs are not used to supply tokenizer IDs"}
   },

@@ -35,8 +35,7 @@
       "return_special_tokens_mask": false,
       "return_offsets_mapping": false,
       "return_length": false,
-      "verbose": true,
-      "tokenizer_kwargs": null
+      "verbose": true
     },
     "library_default_or_config_derived_values": {
       "text_pair": "None; unused and omitted",

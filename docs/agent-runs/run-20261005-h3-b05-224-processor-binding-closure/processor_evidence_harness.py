@@ -69,7 +69,6 @@ TEXT_CALL_ARGUMENTS = {
     "return_offsets_mapping": False,
     "return_length": False,
     "verbose": True,
-    "tokenizer_kwargs": None,
 }
 
 IMAGE_CALL_ARGUMENTS = {
