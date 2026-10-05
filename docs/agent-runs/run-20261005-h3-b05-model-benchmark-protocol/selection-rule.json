@@ -53,9 +53,12 @@
   "winner_rule": {
     "primary_ordering_metric": "mean_query_macro_ndcg_at_10",
     "unique_winner_required": true,
-    "minimum_margin_over_second_passing_candidate": 0.02,
+    "minimum_margin_over_highest_other_valid_candidate": 0.02,
+    "comparator_includes_valid_quality_failures": true,
+    "comparator_excludes_blocked_invalid_artifact_license_resource_or_repeatability_candidates": true,
+    "exactly_one_quality_passing_candidate": "may be selected only if it beats highest other valid admitted repeatable candidate by the same margin and interval rule",
     "paired_winner_minus_runner_up_95_percent_interval_lower_bound_gt": 0.0,
-    "tie_or_insufficient_margin": "NO_SELECTION",
+    "tie_or_insufficient_margin_or_no_valid_comparator": "NO_SELECTION",
     "secondary_or_subjective_tiebreak": "NONE"
   },
   "terminal_dispositions": ["BENCHMARK_RECOMMENDATION_ONLY", "NO_SELECTION", "BLOCKED_PREREQUISITE", "INVALID_PROTOCOL"],

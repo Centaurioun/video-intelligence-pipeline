@@ -99,7 +99,7 @@
 
 - [ ] Independently recompute metrics and 10,000 stratified paired bootstrap resamples from saved rows.
 - [ ] Verify repeatability, complete identity/coverage, license/use, baseline lift, absolute/per-family/per-source gates, and resource ceilings.
-- [ ] Recommend only the unique eligible highest-nDCG candidate meeting the minimum 0.02 margin and positive paired interval; otherwise report `NO_SELECTION`.
+- [ ] Recommend the highest-nDCG candidate that passes all gates only if it beats every other valid admitted repeatable candidate (including quality-gate failures) by the 0.02 margin and positive paired interval; if exactly one candidate passes, apply the same comparator rule; otherwise report `NO_SELECTION`.
 - [ ] Record exact identity/revision, artifact manifest digest, nine semantic-space fields, `space_id`, license/use disposition, and inference limits.
 - [ ] Stop after the recommendation. Acquisition, protected release, deployment, and archive execution each require separate explicit authority.
 
