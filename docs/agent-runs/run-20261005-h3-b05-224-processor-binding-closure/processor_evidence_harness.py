@@ -159,8 +159,8 @@ def main() -> None:
     all_deltas = text_deltas + image_deltas
     observed_bos_id = processor.tokenizer.bos_token_id
     observed_eos_id = processor.tokenizer.eos_token_id
-    configured_bos_id = model.config.bos_token_id
-    configured_eos_id = model.config.eos_token_id
+    configured_bos_id = model.config.text_config.bos_token_id
+    configured_eos_id = model.config.text_config.eos_token_id
     token_values = set(int(value) for value in first[0]["input_ids"][0].tolist())
     warning_ids = {49406, 49407}
 
@@ -180,6 +180,16 @@ def main() -> None:
                 },
                 {
                     "attempt": 2,
+                    "status": "ABORTED_DURING_RECEIPT_FINALIZATION",
+                    "failure": "SiglipConfig exposes BOS/EOS through text_config rather than top-level fields.",
+                    "processor_calls_completed": True,
+                    "embeddings_and_repeats_completed": True,
+                    "receipt_written": False,
+                    "network_attempts": 0,
+                    "downloads_performed": False
+                },
+                {
+                    "attempt": 3,
                     "status": "BOUNDED_OFFLINE_REPEATABILITY_RUN",
                     "failure": None
                 }
