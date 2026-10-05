@@ -1,0 +1,25 @@
+synthetic raw bytes: PASS got=daa8eac9dcb9959a436b35d5dedd9a516690af96a3db00ca8125c52ef9652358 expected=daa8eac9dcb9959a436b35d5dedd9a516690af96a3db00ca8125c52ef9652358
+one-file weight-set: PASS got=4fc4c9e6c77a783dba9006509b85cadf7adcb0af3aa230965c9359f3120d2aad expected=4fc4c9e6c77a783dba9006509b85cadf7adcb0af3aa230965c9359f3120d2aad
+role assignment: PASS got=d17a7837daaae787a0e95fecfcb51a88278f5c912bfa47f3162d976b0c6ac2d5 expected=d17a7837daaae787a0e95fecfcb51a88278f5c912bfa47f3162d976b0c6ac2d5
+one-file source/release set: PASS got=7ca72229a796243c3c3ed96fff9b3c8221f8b0e1305bf4f95702b75c27b8ee9a expected=7ca72229a796243c3c3ed96fff9b3c8221f8b0e1305bf4f95702b75c27b8ee9a
+sorted multi-record source set: PASS got=7956014d63dfd4696d72903f6d0fde35e71e88a229a8c6db4d961aac1c4a6982 expected=7956014d63dfd4696d72903f6d0fde35e71e88a229a8c6db4d961aac1c4a6982
+full manifest, omit one self field: PASS got=c5b7a3ec9e123d696c5f38d6aeca28f19d8e1b9b0ece838fff284b78552fdd45 expected=c5b7a3ec9e123d696c5f38d6aeca28f19d8e1b9b0ece838fff284b78552fdd45
+generation-change full manifest: PASS got=71710feda06787d815b096a9ab5579409f687ecfee1343446dca3ccab3143e6e expected=71710feda06787d815b096a9ab5579409f687ecfee1343446dca3ccab3143e6e
+historical raw one-file digest: PASS got=2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8 expected=2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8
+historical raw distinct from weight-set: PASS set=2196c28b86feb5c67ba729ea09adbaea5b883fe74fbc5273493e3200ce0bd76d
+SemanticSpace identity projection: PASS got=2252832543452e1f8d4dd996bce7696be77b4a88f58a693fa68975eacc0966ce expected=2252832543452e1f8d4dd996bce7696be77b4a88f58a693fa68975eacc0966ce
+canonical serializer matches established model-space bytes: PASS got=b'{"a":{"b":"value"},"\xc3\xa9":[1,true]}' expected=b'{"a":{"b":"value"},"\xc3\xa9":[1,true]}'
+dispatch refusal DUPLICATE_JSON_KEY: PASS observed=DUPLICATE_JSON_KEY:schema_version
+dispatch refusal MISSING_SCHEMA_VERSION: PASS observed=MISSING_SCHEMA_VERSION
+dispatch refusal MALFORMED_SCHEMA_VERSION: PASS observed=MALFORMED_SCHEMA_VERSION
+dispatch refusal MALFORMED_SCHEMA_VERSION: PASS observed=MALFORMED_SCHEMA_VERSION
+dispatch refusal UNKNOWN_SCHEMA_VERSION: PASS observed=UNKNOWN_SCHEMA_VERSION:protected-model-release-manifest.v3
+dispatch refusal V2_DISABLED: PASS observed=V2_DISABLED
+dispatch refusal INVALID_MANIFEST_UTF8: PASS observed=INVALID_MANIFEST_UTF8
+dispatch refusal INVALID_MANIFEST_JSON: PASS observed=INVALID_MANIFEST_JSON
+dispatch refusal MANIFEST_NOT_OBJECT: PASS observed=MANIFEST_NOT_OBJECT
+dispatch refusal SCHEMA_VALIDATION_FAILED: PASS observed=SCHEMA_VALIDATION_FAILED:$:additionalProperties
+dispatch refusal NON_FINITE_NUMBER: PASS observed=NON_FINITE_NUMBER:NaN
+schema pin: PASS
+schema pin mismatch refusal: PASS observed=V2_SCHEMA_CONTRACT_MISMATCH
+public API and digest helpers: PASS missing=[]
