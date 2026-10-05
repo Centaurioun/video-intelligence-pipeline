@@ -1,0 +1,45 @@
+{
+  "schema": "h3-b05-public-model-required-external-evidence.v1",
+  "task": "H3-B05-PUBLIC-MODEL-SOURCE-TRUST-AND-LICENSE-EVIDENCE-DESIGN",
+  "status": "NO_EXTERNAL_LOOKUP_PERFORMED",
+  "rule": "The design uses retained repository evidence. Any needed current external fact is listed here for a later separately authorized candidate review; do not infer it or fetch it during this design task.",
+  "evidence": [
+    {
+      "id": "PLATFORM_CURRENT_REVISION_SEMANTICS",
+      "required_when": "A candidate relies on a hosting platform's claim that a revision is immutable and revision-bound metadata/tree/file endpoints identify the same revision.",
+      "needed": "Current primary platform documentation or retained platform response/API schema establishing revision identifier format, immutability semantics, metadata-to-file binding, and relevant retention/deletion behavior; capture retrieval time and exact platform/version/reference.",
+      "not_established_by_repo_evidence": "One historical 224 acquisition receipt proves that this flow was recorded then, not current or universal platform behavior.",
+      "network_performed_in_this_task": false
+    },
+    {
+      "id": "PLATFORM_PUBLISHER_IDENTITY_AND_ACCOUNT_CONTROLS",
+      "required_when": "The owner trust decision relies on the platform's publisher identity verification, account ownership, or repository namespace controls.",
+      "needed": "Current primary evidence for exactly what identity signal means, what it verifies, whether verification is cryptographic or administrative, account recovery/transfer controls relevant to the threat model, and residual compromise assumptions.",
+      "not_established_by_repo_evidence": "Organization/repository namespace presence does not itself provide cryptographic proof of publisher identity.",
+      "network_performed_in_this_task": false
+    },
+    {
+      "id": "SIGNED_RELEASE_SUPPORT_AND_KEY_BINDING",
+      "required_when": "A named candidate claims signed releases or policy/owner chooses alternative A.",
+      "needed": "Primary evidence for signature format, exact signed objects/files, trusted-key-to-publisher binding, verification/revocation procedure, and whether the exact pinned revision has a valid signature.",
+      "not_established_by_repo_evidence": "No universal model-ecosystem signature availability claim and no signature claim for the 224 case.",
+      "network_performed_in_this_task": false
+    },
+    {
+      "id": "INDEPENDENT_PUBLISHER_CORROBORATION",
+      "required_when": "Alternative C is used as corroboration for a candidate.",
+      "needed": "Evidence that the second channel is controlled by the publisher, operationally independent of the hosting account, current, and binds the exact same immutable revision and preferably closed-manifest digest.",
+      "not_established_by_repo_evidence": "No independent publisher-controlled statement for 224 was established by this design task.",
+      "network_performed_in_this_task": false
+    },
+    {
+      "id": "CANDIDATE_LICENSE_TERMS_COVERAGE",
+      "required_when": "A specific candidate is considered for local execution, deployment, or redistribution.",
+      "needed": "Revision-bound authoritative license/use terms and a mapping of covered model/tokenizer/assets, plus separately applicable implementation and runtime-component terms; any current restrictions/acceptable-use conditions and later change/withdrawal evidence must be recorded.",
+      "not_established_by_repo_evidence": "224's historical model-card and Big Vision license digests do not settle full file coverage, training-data terms, acceptable-use terms, or runtime dependency licenses.",
+      "network_performed_in_this_task": false
+    }
+  ],
+  "owner_decision_required_before_policy_change": true,
+  "provider_or_model_network_calls_authorized_or_performed": false
+}

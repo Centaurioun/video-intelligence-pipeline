@@ -1,0 +1,70 @@
+{
+  "schema": "h3-b05-public-model-license-scope-matrix.v1",
+  "task": "H3-B05-PUBLIC-MODEL-SOURCE-TRUST-AND-LICENSE-EVIDENCE-DESIGN",
+  "status": "B05_SOURCE_TRUST_LICENSE_DESIGN_READY",
+  "principle": "Record evidence and owner disposition by component and intended use. This project record is not legal advice or a legal opinion.",
+  "scopes": [
+    "LOCAL_SYNTHETIC_BENCHMARK_EXECUTION_ONLY",
+    "PRODUCTION_DEPLOYMENT",
+    "REDISTRIBUTION_OR_COMMERCIAL_DISTRIBUTION"
+  ],
+  "components": [
+    {
+      "id": "model_artifact_license",
+      "covers": "Weights and other model artifact bytes at exact immutable revision.",
+      "local_synthetic_benchmark_execution_only": {"required": true, "evidence": "Applicable artifact license/use terms or documented absence; exact source/revision/date, covered files, text digest, execution restriction review, and owner disposition.", "blocker_when": "Known term forbids proposed execution, or applicable evidence remains materially ambiguous under current policy/owner rule.", "non_requirement": "Redistribution permission is not needed solely because bytes are used locally when the applicable terms grant execution/use and do not require it."},
+      "production_deployment": {"required": true, "evidence": "Fresh disposition for deployment audience, geography, commercial status, access pattern, and applicable use/output restrictions.", "blocker_when": "Applicable restrictions prohibit the deployment or owner disposition is absent where required."},
+      "redistribution_or_commercial_distribution": {"required": true, "evidence": "Explicit rights and obligations for copying, sublicensing, commercial distribution, notices, attribution and downstream restrictions.", "blocker_when": "Distribution/commercial terms are absent, incompatible, or materially unresolved."}
+    },
+    {
+      "id": "repository_model_card_metadata",
+      "covers": "Repository README/model card, license badges/identifiers, metadata, and declared intended use.",
+      "local_synthetic_benchmark_execution_only": {"required": true, "evidence": "Retain revision-bound metadata and provenance as evidence; distinguish publisher-authored statements from platform-authored content and corroborate a license identifier with applicable license text when available.", "blocker_when": "Metadata is the only basis for a required permission claim and is conflicting or insufficient under owner disposition.", "non_requirement": "A badge or namespace alone is not complete license clearance and is not publisher authentication."},
+      "production_deployment": {"required": true, "evidence": "Use to identify declared conditions and restrictions, but verify the governing terms and record scope-specific owner disposition.", "blocker_when": "Known declaration or restriction conflicts with intended deployment."},
+      "redistribution_or_commercial_distribution": {"required": true, "evidence": "Identify all covered files and establish actual distribution permissions/obligations from applicable terms; metadata is discovery evidence only.", "blocker_when": "Coverage of redistributed files or distribution rights is unresolved."}
+    },
+    {
+      "id": "upstream_implementation_code",
+      "covers": "Upstream architecture/model implementation and any source code actually copied, installed, or executed.",
+      "local_synthetic_benchmark_execution_only": {"required": "conditional_on_use", "evidence": "Record source/version and license for implementation code actually used, plus modifications/attribution obligations.", "blocker_when": "Used code's applicable terms prohibit local execution or required notices/conditions cannot be met.", "non_requirement": "A separately licensed implementation does not automatically define the weights license."},
+      "production_deployment": {"required": "conditional_on_use", "evidence": "Review licenses and obligations for every implementation component deployed, including copied patches.", "blocker_when": "Deployed code terms conflict with deployment or obligations are unaddressed."},
+      "redistribution_or_commercial_distribution": {"required": "conditional_on_redistribution", "evidence": "Review source/binary code license, notices, source disclosure, copyleft and commercial terms for redistributed components.", "blocker_when": "Redistribution obligations are incompatible or not fulfilled."}
+    },
+    {
+      "id": "tokenizer_assets",
+      "covers": "Tokenizer model/data and tokenizer/config/special-token assets, including assets packaged with the model.",
+      "local_synthetic_benchmark_execution_only": {"required": true, "evidence": "Exact asset paths/revision/digests and governing license/terms; state whether covered by model repository terms or separate terms.", "blocker_when": "A known separate asset term prohibits the proposed local use, or material coverage conflict remains unresolved."},
+      "production_deployment": {"required": true, "evidence": "Confirm deployment coverage and obligations for tokenizer runtime and assets; preserve notices/attribution as applicable.", "blocker_when": "Known term prohibits deployment or required obligations are unmet."},
+      "redistribution_or_commercial_distribution": {"required": true, "evidence": "Determine copying/sublicensing/commercial rights and notices for each separately licensed asset.", "blocker_when": "Any asset's redistribution terms are absent/incompatible or unresolved."}
+    },
+    {
+      "id": "training_data_provenance_and_terms",
+      "covers": "Disclosed sources, provenance, restrictions, or terms for training/fine-tuning data; not a substitute for the model artifact license.",
+      "local_synthetic_benchmark_execution_only": {"required": "record_available_evidence; not_automatic_blocker", "evidence": "Retain applicable published provenance/terms; classify missing data as NOT_OBSERVED; record known restrictions and owner disposition.", "blocker_when": "An applicable known term/restriction bars local execution, or governing policy/owner explicitly requires this evidence and it is missing.", "non_requirement": "Unknown or incomplete training-data rights are not automatically a blocker under this design."},
+      "production_deployment": {"required": true, "evidence": "Reassess known provenance and terms for the concrete production/commercial context; document undisclosed provenance and rights claims as unresolved evidence.", "blocker_when": "Known restriction prohibits use or governing policy/owner requires evidence not obtained."},
+      "redistribution_or_commercial_distribution": {"required": true, "evidence": "Review known terms/rights claims that could constrain model or output distribution; do not infer artifact rights from data rights or vice versa.", "blocker_when": "Known applicable restriction prohibits distribution/commercial use or required policy/owner review remains open."}
+    },
+    {
+      "id": "runtime_dependency_licenses",
+      "covers": "Exact runtime libraries and packaged dependencies used for model loading, preprocessing, inference, and benchmark harness execution.",
+      "local_synthetic_benchmark_execution_only": {"required": true, "evidence": "Inventory dependency names/versions and applicable licenses for software actually used; record notices/conditions and owner disposition.", "blocker_when": "Known dependency term prohibits the intended local use or obligations for execution are not met.", "non_requirement": "No redistribution analysis is needed solely for local use when dependencies are not redistributed."},
+      "production_deployment": {"required": true, "evidence": "Review the deployed dependency closure, updates, notices, source and service obligations for the actual deployment model.", "blocker_when": "Known terms conflict with deployment or required controls/obligations are missing."},
+      "redistribution_or_commercial_distribution": {"required": true, "evidence": "Review exact packaged/transitive dependency licenses and all distribution obligations, including notices, source offer/disclosure, attribution, and commercial restrictions.", "blocker_when": "Any included dependency obligation is incompatible or unfulfilled."}
+    }
+  ],
+  "decision_rules": [
+    "A local synthetic benchmark disposition is purpose-limited and does not carry forward to production or redistribution.",
+    "Do not equate a repository/model-card badge with complete license clearance or publisher proof.",
+    "Do not infer weights rights from implementation-code licensing or implementation rights from model artifact licensing.",
+    "Record missing evidence as NOT_OBSERVED and known uncertainty explicitly; do not silently turn absence into permission.",
+    "Training-data provenance/terms are recorded when available but are not an automatic local-benchmark blocker absent an applicable restriction or explicit governing-policy/owner requirement.",
+    "The evidence record captures the project's facts and disposition; it is not legal advice. Legal interpretation, if required, is a separate owner-directed process."
+  ],
+  "current_224_disposition": "LICENSE_USE_UNRESOLVED; no admission decision made",
+  "source_refs": [
+    "docs/superpowers/specs/2026-10-05-h3-b05-model-selection-benchmark.md#3.1",
+    "docs/agent-runs/run-20261005-h3-b05-model-selection-dossier/authority-gaps.json#/gaps/4",
+    "docs/agent-runs/run-20261005-h3-b05-model-selection-dossier/decision-dossier.md"
+  ],
+  "independent_lane_memo": "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/lanes/license-scope-decomposition.md"
+}
