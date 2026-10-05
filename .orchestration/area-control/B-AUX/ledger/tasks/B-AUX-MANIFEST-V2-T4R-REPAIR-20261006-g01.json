@@ -1,0 +1,57 @@
+{
+  "schema_version": "b-aux-peer-task-v1",
+  "task_packet_id": "B-AUX-MANIFEST-V2-T4R-REPAIR-20261006-g01",
+  "task_id": "B-AUX-MANIFEST-V2-T4R-REPAIR",
+  "status": "DISPATCHED",
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "explicit_at_thread_creation": true,
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate_lineage": {
+    "base_sha": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
+    "base_tree": "aef58764852445614f49fbc033e948f4d881e158",
+    "original_f3_base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "review_receipt": "refs/heads/evidence/baux-f4r-review-20261006-g02:.orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g02-20261006.json",
+    "candidate_branch": "implementation/baux-manifest-v2-t4r-repair-20261006-g01",
+    "candidate_workspace": "/private/tmp/baux-manifest-v2-t4r-repair-20261006-g01"
+  },
+  "exact_product_write_domain": [
+    "experiments/persistent_local_index/protected_model_release.py",
+    "scripts/verify-protected-model-release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+  ],
+  "operational_write_allowance": [
+    ".orchestration/worker-receipts/B-AUX/B-AUX-MANIFEST-V2-T4R-REPAIR-20261006-g01/g01-20261006.json"
+  ],
+  "required_change": "Reject generation names containing NUL before any staging or publication. Add an assertion-based regression test proving the operation refuses and the destination remains absent. Preserve reconciled private staging, digest finalization, closed write phase, atomic no-replace commit point, and post-commit diagnostic semantics.",
+  "required_workflow": ["using-superpowers", "test-driven-development", "systematic-debugging on unexpected failures", "verification-before-completion", "six-cycle iterative refinement"],
+  "required_tests": [
+    "test_precommit_stage_verification_failure_leaves_destination_absent",
+    "test_tampered_or_extra_stage_refuses_before_publication",
+    "test_existing_generation_refuses_without_mutating_occupant",
+    "test_two_writer_atomic_no_replace_race_has_exactly_one_winner",
+    "test_atomic_publish_preserves_verified_staged_object_identity",
+    "test_no_content_write_occurs_after_publication_commit",
+    "test_postcommit_diagnostic_failure_does_not_withdraw_and_never_admits",
+    "test_source_identity_and_bytes_remain_unchanged",
+    "test_unsupported_atomic_primitive_refuses_before_publication",
+    "NUL generation refusal regression"
+  ],
+  "forbidden": ["write_outside_four_product_paths_and_unique_receipt", "use_historical_failed_T4_base", "modify_review_or_verifier_receipts", "force_push", "canonical_main_merge", "atlas_or_controller_authority_mutation", "T5_or_gate_promotion", "protected_media_or_provider_execution"],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-MANIFEST-V2-T4R-REPAIR-20261006-g01/g01-20261006.json",
+  "lifecycle": "PEER_WORKER_LIFECYCLE_V2",
+  "supersedes": "review request-changes finding for candidate eca56a54a542b6383d2eeebf934cdacbb59f8261",
+  "created_at": "2026-10-06T01:45:07+03:00",
+  "dispatch": {
+    "thread_id": "01a10e3f-bef2-7952-a824-9adfadf2a815",
+    "host_id": "local",
+    "model_override_at_creation": "gpt-6-luna",
+    "reasoning_override_at_creation": "medium",
+    "dispatch_recorded_at": "2026-10-06T01:45:07+03:00"
+  }
+}
