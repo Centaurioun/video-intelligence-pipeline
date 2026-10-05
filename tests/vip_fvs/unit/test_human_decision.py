@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -9,7 +10,15 @@ from pathlib import Path
 import pytest
 
 from tests.vip_fvs.unit.test_review_bundle import payload
-from vip_fvs.review_bundle import ReviewBundle, save_review_bundle
+from tests.vip_fvs.unit.test_review_bundle import _legacy_v1_record
+from gate3.fixturegen import build_mp4
+from gate3.pts import PtsTable
+from gate3.rational import TimeBase
+from gate3.refinement import is_binding_eligible, refine
+from gate3.authority import RECORD_KIND_REFINEMENT, evidence_digest
+from vip_fvs.review_bundle import (
+    ReviewBundle, dependency_digest, record_digest, save_review_bundle,
+)
 from vip_fvs.human_decision import (
     create_human_decision,
     load_human_decision,
@@ -23,6 +32,125 @@ def bundle(tmp_path: Path) -> ReviewBundle:
     value = ReviewBundle.create(payload(), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
     save_review_bundle(value, tmp_path / "bundle.json")
     return value
+
+
+def _e01_bound_v1_bundle(tmp_path: Path, *, mutate=None) -> tuple[ReviewBundle, Path]:
+    """Build an actual current-E01 byte-bound refinement and a historical v1 bundle."""
+    source = tmp_path / "source.mp4"
+    source.write_bytes(build_mp4(media_timescale=25, sample_deltas=(13, 12, 13, 12)))
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    record = refine(
+        PtsTable(TimeBase(1, 25), (0, 13, 25, 38)), (0, 13),
+        attempt_id="attempt-1", tool_identity={"name": "human-decision-test"},
+        time_domain="source_pts", precision="source-pts", source_revision_id="rev-1",
+        source_content_digest=source_digest, stream_index=0,
+        container_path=str(source), selected_stream_index=0,
+    )
+    assert is_binding_eligible(record)
+    evidence_path = tmp_path / "refinement.json"
+    evidence_path.write_text(json.dumps(record, sort_keys=True, separators=(",", ":")))
+
+    value = payload()
+    value["source"]["source_sha256"] = source_digest
+    value["source"]["source_byte_count"] = source.stat().st_size
+    value["source"]["selected_stream_index"] = record["stream_index"]
+    value["source"]["timebase"] = record["time_base"]
+    value["refinement"].update({
+        "source_revision_id": record["source_revision_id"],
+        "selected_stream_index": record["stream_index"],
+        "source_pts_interval": {"start": record["start_ticks"], "end": record["end_ticks"],
+                                "time_domain": "source_pts", "endpoint_semantics": "half_open"},
+        "timebase": record["time_base"], "attempt_id": record["attempt_id"],
+        "refinement_id": record["refinement_id"],
+        "evidence_artifact_ref": str(evidence_path),
+        "evidence_digest": record["evidence_digest"],
+    })
+    value["refinement"]["evidence_class"] = "MEASURED"
+    if mutate is not None:
+        mutate(value, record, evidence_path)
+    value["dependency_digest"] = dependency_digest(value)
+    legacy = _legacy_v1_record()
+    legacy["payload"] = value
+    legacy["record_id"] = value["bundle_id"]
+    legacy["record_digest"] = record_digest(legacy)
+    return ReviewBundle.from_record(legacy), evidence_path
+
+
+def test_historical_noncanonical_v1_is_readable_but_rejected_for_new_decision(tmp_path: Path):
+    def noncanonical(value, _record, _evidence_path):
+        value["source"]["timebase"] = {"num": 2, "den": 50}
+        value["refinement"]["timebase"] = {"num": 2, "den": 50}
+
+    historical, _ = _e01_bound_v1_bundle(tmp_path, mutate=noncanonical)
+    assert historical.to_record()["record_schema_version"] == "vip_fvs.review_bundle.v1"
+    assert historical.payload["source"]["timebase"] == {"num": 2, "den": 50}
+    with pytest.raises(ValueError, match="E01|current|timebase|binding"):
+        create_human_decision(bundle=historical, **decision_args(historical))
+
+
+def test_historical_v1_source_refinement_mismatch_with_current_e01_is_rejected(tmp_path: Path):
+    def mismatch(value, _record, _evidence_path):
+        value["source"]["source_revision_id"] = "different-revision"
+        value["refinement"]["source_revision_id"] = "different-revision"
+
+    historical, _ = _e01_bound_v1_bundle(tmp_path, mutate=mismatch)
+    with pytest.raises(ValueError, match="E01|current|source|refinement|binding"):
+        create_human_decision(bundle=historical, **decision_args(historical))
+
+
+def test_historical_v1_wrong_named_byte_source_digest_is_rejected(tmp_path: Path):
+    def wrong_digest(value, record, evidence_path):
+        wrong = "f" * 64
+        record["source_content_digest"] = wrong
+        for entry in record["validation_results"]:
+            if entry.get("check") == "C2_named_byte_binding":
+                entry["source_bytes_sha256"] = wrong
+        record["evidence_digest"] = evidence_digest(RECORD_KIND_REFINEMENT, record)
+        evidence_path.write_text(json.dumps(record, sort_keys=True, separators=(",", ":")))
+        value["source"]["source_sha256"] = wrong
+        value["refinement"]["evidence_digest"] = record["evidence_digest"]
+
+    historical, _ = _e01_bound_v1_bundle(tmp_path, mutate=wrong_digest)
+    with pytest.raises(ValueError, match="E01|current|source|digest|binding"):
+        create_human_decision(bundle=historical, **decision_args(historical))
+
+
+def test_historical_v1_probe_only_artifact_is_rejected(tmp_path: Path):
+    def probe_only(_value, _record, evidence_path):
+        evidence_path.write_text(json.dumps({"source_sha256": "0" * 64, "probe_digest": "0" * 64}))
+
+    historical, _ = _e01_bound_v1_bundle(tmp_path, mutate=probe_only)
+    with pytest.raises(ValueError, match="E01|current|binding|refinement"):
+        create_human_decision(bundle=historical, **decision_args(historical))
+
+
+def test_canonical_historical_v1_requires_and_accepts_exact_current_e01_validation(tmp_path: Path):
+    historical, _ = _e01_bound_v1_bundle(tmp_path)
+    decision = create_human_decision(bundle=historical, **decision_args(historical))
+    assert decision.payload["decision_class"] == "ACCEPT"
+    assert decision.payload["evidence_class"] == "EDITORIAL_INFERENCE"
+    assert historical.to_record()["record_schema_version"] == "vip_fvs.review_bundle.v1"
+
+
+def test_historical_v1_is_not_resaved_or_mutated_by_decision_flow(tmp_path: Path):
+    historical, _ = _e01_bound_v1_bundle(tmp_path)
+    path = tmp_path / "historical-v1.json"
+    raw = json.dumps(historical.to_record(), sort_keys=True, separators=(",", ":")).encode() + b"\n"
+    path.write_bytes(raw)
+    before = path.read_bytes()
+    decision = create_human_decision(bundle=historical, **decision_args(historical))
+    save_human_decision(decision, tmp_path / "decision.json")
+    with pytest.raises(ValueError, match="v1|republished"):
+        save_review_bundle(historical, path)
+    assert path.read_bytes() == before
+
+
+def test_v2_decision_path_remains_unchanged(tmp_path: Path):
+    current = bundle(tmp_path)
+    decision = create_human_decision(bundle=current, **decision_args(current))
+    assert decision.payload["decision_class"] == "ACCEPT"
+    assert decision.payload["plan_action"] == "BUILD_REAL_PLAN"
+    assert decision.payload["evidence_class"] == "EDITORIAL_INFERENCE"
 
 
 def decision_args(value: ReviewBundle, **overrides):

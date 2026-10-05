@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 import gate3.authority as _gate3_authority
+import gate3.refinement as _gate3_refinement
 
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
 from persistent_local_index.model_space import semantic_space_id
@@ -296,6 +297,11 @@ def _measured_timebase(authoritative: Mapping[str, Any]) -> dict[str, int]:
     for value in (num, den):
         if type(value) is not int or value <= 0:
             raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
+    # Gate-3 byte measurements define source PTS as 1/media_timescale. Preserve
+    # that exact stored representation here as an additional producer boundary;
+    # rationally equivalent forms such as 2/25 or 2/50 are not normalized.
+    if num != 1:
+        raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
     return {"num": num, "den": den}
 
 
@@ -402,7 +408,19 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     except Exception as exc:
         raise _refuse(f"AUTHORITATIVE_REFINEMENT_FAILED:{type(exc).__name__}:{exc}") from exc
     authoritative = dict(getattr(refined, "measured_refinement", {}) or {})
-    if not authoritative or not bool(getattr(refined, "binding_eligible", False)):
+    if not authoritative:
+        raise _refuse("AUTHORITATIVE_REFINEMENT_NOT_BINDING_ELIGIBLE")
+    # The adapter result is only a transport wrapper: its boolean is not Gate-3
+    # authority. Re-run the current authoritative predicate against the exact
+    # record, which resolves and measures its named bytes (or byte-resolved
+    # measurement artifact), including the stored 1/N timebase denominator.
+    # This rejects self-consistent but byte-inconsistent records before any
+    # refinement artifact or ReviewBundle can be published.
+    try:
+        binding_eligible = _gate3_refinement.is_binding_eligible(authoritative)
+    except Exception as exc:
+        raise _refuse(f"AUTHORITATIVE_REFINEMENT_BINDING_CHECK_FAILED:{type(exc).__name__}") from exc
+    if not binding_eligible or not bool(getattr(refined, "binding_eligible", False)):
         raise _refuse("AUTHORITATIVE_REFINEMENT_NOT_BINDING_ELIGIBLE")
     # D6: never upgrade an authoritative evidence class.  The adapter's
     # `binding_eligible` flag is a caller-supplied wrapper claim and must not be
