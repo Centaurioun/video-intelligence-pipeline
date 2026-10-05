@@ -1,0 +1,68 @@
+{
+  "task": "H3-B05-TRUST-LICENSE-T2-T3-VERIFIED-INTERFACE-INTEGRATION",
+  "status": "T2_T3_INTEGRATION_GREEN",
+  "branch": "integration/h3-b05-trust-license-t2-t3-verified-interfaces-20261005",
+  "t1_base": {
+    "sha": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+    "tree": "3ad7d88fe81e4fe7ade21c972f38c5c21224dd4b"
+  },
+  "t2_source": {
+    "candidate_sha": "ba5578bfdec75939efa328a8790aaa2a03d7c6a2",
+    "tree": "8acc43fb8d8a3f85b34efae13cc75a8f0d8e3063",
+    "verification_head": "9b1dc605589d1add1804ae5bd3d17bc25273ecd8",
+    "verification_status": "VERIFIED_PASS"
+  },
+  "t3_source": {
+    "candidate_sha": "37c424da5a87426bec463bbc99b6922f70323849",
+    "tree": "8001094032751d96e2edc48cba0fe882a44a7459",
+    "verification_head": "2afcc8f588be22e18681fbd9cfcc5ce15436a258",
+    "verification_status": "VERIFIED_PASS"
+  },
+  "integration_candidate": {
+    "sha": "2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+    "tree": "2deb5431f5408a4b5d8c70377db94d983c59b61e",
+    "changed_paths_from_t1": [
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json",
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition.schema.json",
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json",
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json"
+    ],
+    "path_count": 4,
+    "source_blob_equality": {
+      "expected": 4,
+      "verified": 4,
+      "result": "PASS"
+    }
+  },
+  "preflight_finding": "B05-T2-T3-PREFLIGHT-INTERFACE-001",
+  "preflight_finding_disposition": "NOT_A_BLOCKER_FALSE_POSITIVE_AS_PHRASED",
+  "interface_compatibility": "PASS_FOR_MODEL_IDENTITY_IMMUTABLE_REVISION_PURPOSE; candidate identity hash normalization is detectable; T4 must compare all fields to the frozen candidate and treat null as unobserved",
+  "actual_224_status": "PENDING_CANDIDATE_EVIDENCE; candidate identity and T3 owner disposition remain null/unobserved/pending; no positive disposition created",
+  "validation": {
+    "json_parse_all_four": "PASS",
+    "task_local_synthetic_probes": "PASS",
+    "draft_2020_12_full_validator": "NOT_RUN_NOT_INSTALLED",
+    "no_validator_installed": true
+  },
+  "independent_interface_review": {
+    "status": "ACCEPT_WITH_NON_BLOCKING_FOLLOW_UP",
+    "review_lane_head": "ea4caf756322dfcb55da2bfbc106a68e976c97dc",
+    "memo": "docs/agent-runs/run-20261005-h3-b05-trust-license-t2-t3-integration/lanes/independent-interface-review.md",
+    "finding_id": "B05-INTERFACE-IDENTITY-CROSSRECORD-CHECK",
+    "finding_status": "OPEN_NONBLOCKING_FOR_THIS_INTEGRATION; REQUIRED_BEFORE_T4_AUTHORIZATION"
+  },
+  "problems": [
+    {
+      "id": "B05-INTERFACE-IDENTITY-CROSSRECORD-CHECK",
+      "status": "OPEN",
+      "impact": "T4 must normalize and compare T2 candidate_identity.identity_sha256, each T2 per-digest candidate_identity_sha256, T3 candidate.candidate_identity_sha256, and T3 owner_disposition.candidate_identity_sha256 against the same frozen candidate identity; null remains NOT_OBSERVED and cannot pass.",
+      "blocks_current_integration": false,
+      "blocks_t4": true
+    }
+  ],
+  "no_t4_implementation": true,
+  "no_model_provider_network_or_224_execution": true,
+  "unlocks": "ONE_EXACT_INTEGRATION_VERIFICATION_ONLY",
+  "t4_authorized": false,
+  "push_status": "PENDING"
+}
