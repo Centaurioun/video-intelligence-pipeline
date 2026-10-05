@@ -1,0 +1,33 @@
+{
+  "schema_version": "area-e-startup-review-receipt.v1",
+  "area": "E",
+  "run_id": "E-main-20261005T232713+0300",
+  "lane_id": "E-STARTUP-REVIEW-GATE-01",
+  "role": "reviewer",
+  "model_routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model_observation": "NOT_OBSERVED_BY_SPAWN_TOOL"
+  },
+  "write_mode": "READ_ONLY",
+  "reviewer_disposition": "APPROVE",
+  "severity_counts": {
+    "critical": 0,
+    "important": 0,
+    "minor": 1
+  },
+  "minor_finding": {
+    "finding": "Primary checkout was dirty and behind its tracking ref during review; reviewer correctly used specified immutable Git refs.",
+    "parent_action": "Independently verify review receipt is committed on the expected coordination ref before writer dispatch."
+  },
+  "review_scope": {
+    "area_coordination_base": "2dfc04718f8d8f3cdac098db3dd2e089d65ddd7a",
+    "runtime_package": "c770348578b43ca0729bce0aa271e0c37800c19e",
+    "canonical_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "published_remaining_work_state": "2cd6095587a957575f02c2b996e881ee26c6285a"
+  },
+  "review_findings": [],
+  "review_summary": "No Critical or Important findings. E02 readiness reconciliation is supported by exact E01 verification, current overlay bindings, and passing exact-head launch preflight. The older blocked rerun remains historical. Area claim evidence satisfies bootstrap ownership checks.",
+  "gate_effect": "Product writer may be dispatched after parent verifies this receipt commit; E03 remains blocked on accepted E02 outputs.",
+  "reviewer_final_message_is_non_authoritative": true
+}

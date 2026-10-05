@@ -18,13 +18,14 @@
     }
   ],
   "active_tasks": [
-    "H3-E02-STARTUP-REVIEW-GATE"
+    "H3-E02-ORDINARY-EXECUTION-READY"
   ],
   "dependency_waits": [],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
-    ".orchestration/area-control/E/receipts/E02-readiness-reconciliation-20261005.json"
+    ".orchestration/area-control/E/receipts/E02-readiness-reconciliation-20261005.json",
+    ".orchestration/area-control/E/receipts/startup-review-20261005.json"
   ],
   "updated_at": "2026-10-05T23:27:13+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
