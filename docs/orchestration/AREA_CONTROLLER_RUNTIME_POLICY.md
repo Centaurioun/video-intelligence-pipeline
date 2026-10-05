@@ -103,6 +103,7 @@ In particular:
 - `Waiting for chat` is not a valid Area scheduling state;
 - substantial peer tasks must have a predetermined candidate branch and terminal receipt path;
 - terminal peer evidence must be committed and non-force pushed;
+- substantial peers use the unique append-only receipt namespace `.orchestration/worker-receipts/<AREA>/<TASK_PACKET_ID>/<WORKER_GENERATION>.json`;
 - the parent discovers completion from Git;
 - same-thread follow-up is optional, not required;
 - no duplicate writer is created while an earlier peer worktree's ownership/quiescence is ambiguous.
