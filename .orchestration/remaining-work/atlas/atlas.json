@@ -35,7 +35,7 @@
     "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
     "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
     "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
-    "vip_fvs_cli": "7c2d0e6d1bbf7a44d6f65e993816c9a7aabb7d7b",
+    "vip_fvs_cli": "835d9c9bd8569d7efe9fc0943f5bfc6cf6d986cc",
     "vip_fvs_source_adapter": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
     "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
     "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
@@ -857,7 +857,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -927,7 +927,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -997,7 +997,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -1349,10 +1349,10 @@
       "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "VERIFY_READY",
+      "state": "VERIFIED",
       "candidate_generation": {
-        "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
-        "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd",
+        "sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+        "tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4",
         "prompt_core_version": "h3-b05-core-v1.0.1",
         "overlay_version": "h3-b05-build-overlay-after-b04-v1.0.0-batch-006-authority-reconciled",
         "contract_fingerprints": {
@@ -1399,8 +1399,8 @@
         },
         {
           "id": "vip_fvs_cli",
-          "fingerprint": "7c2d0e6d1bbf7a44d6f65e993816c9a7aabb7d7b",
-          "candidate_blob": "7c2d0e6d1bbf7a44d6f65e993816c9a7aabb7d7b"
+          "fingerprint": "835d9c9bd8569d7efe9fc0943f5bfc6cf6d986cc",
+          "candidate_blob": "835d9c9bd8569d7efe9fc0943f5bfc6cf6d986cc"
         }
       ],
       "write_domain": [
@@ -1414,7 +1414,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
       "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-verify-batch008.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json",
       "problem_ids": [],
       "unlocks": [
         "H3-C05",

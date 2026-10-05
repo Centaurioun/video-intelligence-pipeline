@@ -1,0 +1,99 @@
+{
+  "schema_version": "h3-b05-primary-verified-controller-adoption.v1",
+  "task": "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY",
+  "status": "ADOPTION_VERIFIED",
+  "controller": {
+    "branch": "integration/h3-a07-verified-adoption-20261005",
+    "expected_old_sha": "fc4b3db701a02f47b1c51b1b36aa33c307fdde8c",
+    "expected_old_tree": "47e0843e7fb32051b0f400cc853cd01ceb5c2596"
+  },
+  "adopted_candidate": {
+    "sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4"
+  },
+  "verification_binding": {
+    "branch": "verification/h3-b05-primary-top-k-repaired-exact-20261005",
+    "sha": "d09721a373d350680b7419e7e0f7deed63274ea8",
+    "receipt": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json",
+    "status": "VERIFIED_PASS",
+    "focused_tests": "27 passed"
+  },
+  "b05_state": {
+    "old": "VERIFY_READY",
+    "new": "VERIFIED",
+    "prompt_core_version": "h3-b05-core-v1.0.1",
+    "consumed_contracts_preserved": true
+  },
+  "contracts": {
+    "vip_fvs_coordinator": {
+      "fingerprint": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+      "old_provenance": "src/vip_fvs/coordinator.py@b9e81b72142754d253ea845201eab243fbea46a7",
+      "new_provenance": "src/vip_fvs/coordinator.py@31c195f1437815b351a5a555927c9edf7a2fc4f1",
+      "candidate_blob_verified_equal": true
+    },
+    "vip_fvs_cli": {
+      "fingerprint": "835d9c9bd8569d7efe9fc0943f5bfc6cf6d986cc",
+      "new_provenance": "src/vip_fvs/cli.py@31c195f1437815b351a5a555927c9edf7a2fc4f1",
+      "candidate_blob_verified_equal": true
+    }
+  },
+  "downstream_consumer_impact": {
+    "H3-C05": {
+      "consumes_vip_fvs_coordinator": true,
+      "consumes_vip_fvs_cli": false,
+      "coordinator_contract_delta": false,
+      "state": "PLANNED",
+      "reason": "H3-C04 remains unsatisfied"
+    },
+    "H3-A07": {
+      "state": "VERIFIED",
+      "changed": false
+    },
+    "H3-E02": {
+      "state": "READY",
+      "changed": false
+    },
+    "H3-G01": {
+      "state": "PLANNED",
+      "changed": false
+    },
+    "H3-G03": {
+      "state": "PLANNED",
+      "changed": false
+    }
+  },
+  "progress_before": {
+    "build_green_weight": 54.0,
+    "verified_weight": 49.0,
+    "ready_weight": 3.0,
+    "planned_or_blocked_weight": 30.0,
+    "build_progress_percent": 54.0,
+    "verification_progress_percent": 49.0
+  },
+  "progress_after": {
+    "build_green_weight": 54.0,
+    "verified_weight": 52.0,
+    "ready_weight": 3.0,
+    "planned_or_blocked_weight": 30.0,
+    "build_progress_percent": 54.0,
+    "verification_progress_percent": 52.0
+  },
+  "problems": {
+    "H3-B05-PRIMARY-001": "CLOSED",
+    "historical_NEEDS_REPAIR_preserved": true,
+    "repair_evidence_preserved": true
+  },
+  "validation": {
+    "atlas_verifier": "PASS: PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "json_validation": "PASS: all seven JSON artifacts parse",
+    "progress_arithmetic": "PASS: build-green 54 unchanged; verified 49 to 52; ready remains 3; verification progress 49% to 52%",
+    "registry_provenance_and_candidate_blobs": "PASS: exact git blob IDs match both registry fingerprints and adopted candidate provenance",
+    "downstream_and_state_invariants": "PASS: C05 remains PLANNED; A07 VERIFIED; E02 READY; G01/G03 unchanged PLANNED; no unrelated node state changes",
+    "historical_snapshot_preservation": "PASS: B05 consumed contracts and prompt core version unchanged",
+    "git_diff_check": "PASS",
+    "secret_scan": "PASS: high-confidence patterns found no matches in staged Goal files",
+    "independent_review": "PENDING"
+  },
+  "push_status": "NOT_PUSHED",
+  "next_action": "Run exact verifier and required integrity checks, obtain independent review, then fetch and perform expected-old CAS non-force push."
+}

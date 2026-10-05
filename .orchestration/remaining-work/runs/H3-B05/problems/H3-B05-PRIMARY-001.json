@@ -1,0 +1,29 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-B05-PRIMARY-001",
+  "task_id": "H3-B05",
+  "status": "CLOSED",
+  "classification": "TOP_K_AUTHORIZATION_MISMATCH",
+  "source_batch": "Batch-008 exact verification and repaired candidate adoption",
+  "candidate_generation": {
+    "sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4"
+  },
+  "historical_evidence": {
+    "needs_repair_verification_ref": "verification/h3-b05-primary-node-exact-20261005:.orchestration/remaining-work/runs/H3-B05/primary-exact-verification/receipt.json",
+    "repair_evidence_ref": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-repair/receipt.json",
+    "repair_candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "repair_candidate_tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4"
+  },
+  "closure_evidence": {
+    "verification_status": "VERIFIED_PASS",
+    "verification_branch": "verification/h3-b05-primary-top-k-repaired-exact-20261005",
+    "verification_sha": "d09721a373d350680b7419e7e0f7deed63274ea8",
+    "verification_ref": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json",
+    "candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "candidate_tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4",
+    "focused_tests": "27 passed",
+    "closed_by": "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY"
+  },
+  "resolution": "The exact repaired candidate passed fresh focused verification; exact top_k authorization is bound and validated before runtime access. Historical NEEDS_REPAIR and repair evidence remain preserved."
+}

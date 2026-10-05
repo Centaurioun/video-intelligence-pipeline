@@ -3,13 +3,13 @@
   "frozen_at": "2026-10-05",
   "baseline_total_weight": 100,
   "build_green_weight": 54.0,
-  "verified_weight": 49.0,
+  "verified_weight": 52.0,
   "ready_weight": 3.0,
   "planned_or_blocked_weight": 30.0,
   "ready_h3_ids": [
     "H3-E02"
   ],
   "build_progress_percent": 54.0,
-  "verification_progress_percent": 49.0,
-  "note": "A05 adopted VERIFIED (805dfc07); D04 repaired candidate 41aa675f adopted VERIFIED (568095a1 preserved as historical; source-authorization ledger debt recorded as administrative baseline debt only); A06 VERIFIED on exact candidate 1d53b3ec; A07 VERIFIED on exact candidate 92dc9ebb (tree 3ac9286d), bound to gen3-final-exact-verification/verification.json; prior FG02 failed verification preserved; D05 remains PLANNED (D02 unsatisfied). Batch-008 exact outcomes reconciled: C02 VERIFIED against its exact P008 staging-repair candidate; A03 and B05 remain VERIFY_READY pending exact-candidate verification. B05 same-ID coordinator/CLI output transitions are closed with exact registry/blob and C05 v1.0.2 consumer binding evidence. Batch-006 is preserved with its pre-existing historical lease-mismatch verifier result; Batch-007 E02 remains launch-ready but undispatched. A04 v1.0.1 is READY on exact A03 candidate materialization and joins the successor frontier; Batch-008 remains GENERATED_NOT_DISPATCHED with remaining VERIFY entries."
+  "verification_progress_percent": 52.0,
+  "note": "A05 adopted VERIFIED (805dfc07); D04 repaired candidate 41aa675f adopted VERIFIED (568095a1 preserved as historical; source-authorization ledger debt recorded as administrative baseline debt only); A06 VERIFIED on exact candidate 1d53b3ec; A07 VERIFIED on exact candidate 92dc9ebb (tree 3ac9286d), bound to gen3-final-exact-verification/verification.json; prior FG02 failed verification preserved; D05 remains PLANNED (D02 unsatisfied). Batch-008 exact outcomes reconciled: C02 VERIFIED against its exact P008 staging-repair candidate; A03 and B05 VERIFIED on exact repaired candidate 31c195f1 with bound VERIFIED_PASS receipt; C05 remains PLANNED because C04 is unsatisfied. B05 same-ID coordinator/CLI output transitions are closed with exact registry/blob and C05 v1.0.2 consumer binding evidence. Batch-006 is preserved with its pre-existing historical lease-mismatch verifier result; Batch-007 E02 remains launch-ready but undispatched. A04 v1.0.1 is READY on exact A03 candidate materialization and joins the successor frontier; Batch-008 remains GENERATED_NOT_DISPATCHED with remaining VERIFY entries."
 }
