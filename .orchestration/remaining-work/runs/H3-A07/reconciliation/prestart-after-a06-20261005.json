@@ -1,0 +1,107 @@
+{
+  "schema_version": "h3-a07-prestart-reconciliation.v1",
+  "task": "H3-A07-PRESTART-RECONCILIATION-AFTER-A06-ADOPTION",
+  "controller_base_sha": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
+  "a06_candidate_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+  "a06_candidate_tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+  "a05_transitive_accepted_candidate_sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+  "prebuild_evidence": {
+    "task11_branch": "codex/h3-a07-task11-prebuild-20261005",
+    "task11_head": "1e02a52e5626d8e0cf2a428f6f88795ffaec44a0",
+    "task11_status": "A07_TASK11_PREBUILD_READY",
+    "task12_branch": "codex/h3-a07-task12-verification-shards-20261005",
+    "task12_head": "6f065ad67be03f5ee94482360e0b2d45bfc3f32b",
+    "task12_status": "A07_TASK12_SHARD_PLAN_READY",
+    "evidence_role": "DESIGN_ONLY; historical controller state not copied"
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "interface_reconciliation": [
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "observed": true,
+      "maps_to": [
+        "N4ASealHandoff",
+        "_bind_n4a_handoff",
+        "_claim_n4a_lifecycle"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "observed": true,
+      "maps_to": [
+        "capture_signed_image_projection_source",
+        "_parse_signed_image_projection_source",
+        "project_signed_image"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "observed": true,
+      "maps_to": [
+        "seal_n4b(s7, handoff)"
+      ]
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "observed": true,
+      "maps_to": [
+        "plan-owned evidence path/member constants"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_boundary.py",
+      "observed": true,
+      "maps_to": [
+        "boundary and handoff identity seam"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_projection.py",
+      "observed": true,
+      "maps_to": [
+        "capture/parse/project seams and projection oracle"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_seal.py",
+      "observed": true,
+      "maps_to": [
+        "seal_n4b handoff and publication seam"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_constants.py",
+      "observed": true,
+      "maps_to": [
+        "constants and independent interface manifest checks"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py",
+      "observed": true,
+      "maps_to": [
+        "test-only fixture construction seam"
+      ]
+    },
+    {
+      "path": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "observed": true,
+      "maps_to": [
+        "Task 10 exact successor interface manifest"
+      ]
+    }
+  ],
+  "assumption_disposition": {
+    "task11_false_green_seams": "MATCHED_TO_FROZEN_SUCCESSOR_CONTRACT",
+    "task12_verification_shards": "DESIGN_ONLY; rebind shard execution to fresh A07 overlay and A06 exact candidate",
+    "contradictions": [],
+    "problem_ids": []
+  },
+  "scope_boundary": "Reconciliation only; no A07 BUILD, no product/test changes, no Gate promotion"
+}

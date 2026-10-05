@@ -1,0 +1,33 @@
+{
+  "schema_version": "h3-a06-controller-adoption.v1",
+  "task": "H3-A06-VERIFIED-ADOPTION",
+  "status": "VERIFIED_ADOPTED",
+  "controller_base_sha": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
+  "candidate_generation": {
+    "sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+    "product_base_a05_sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+    "prompt_core_version": "h3-a06-core-v1.0.0",
+    "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+    "consumed_contract_fingerprints": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+    }
+  },
+  "verification": {
+    "branch": "verification/h3-a06-tasks9-10-exact-20261005",
+    "head": "801689a4abd4a4768671b0ea421e6a9c7b4dc573",
+    "status": "VERIFIED_PASS",
+    "evidence_ref": ".orchestration/remaining-work/runs/H3-A06/verification/exact-candidate-tasks9-10-20261005.json",
+    "candidate_to_verification_delta": [
+      ".orchestration/remaining-work/runs/H3-A06/verification/exact-candidate-tasks9-10-20261005.json"
+    ]
+  },
+  "problems": [],
+  "product_merge_into_controller": false,
+  "historical_a05_state_preserved": true,
+  "next_action": "A07 exact packet preflight; BUILD remains out of scope"
+}

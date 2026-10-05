@@ -930,8 +930,20 @@
       "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+        "tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+        "prompt_core_version": "h3-a06-core-v1.0.0",
+        "overlay_version": "h3-a06-overlay-after-a05-verified-v1.0.0-20261005",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A05",
@@ -971,7 +983,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
       "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-after-a05-verified-20261005.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A06/verification/exact-candidate-tasks9-10-20261005.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A07"
@@ -988,7 +1000,7 @@
       "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1029,7 +1041,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A07/core.md",
       "prompt_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-after-a06-verified-20261005.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [

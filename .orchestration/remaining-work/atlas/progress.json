@@ -3,14 +3,14 @@
   "frozen_at": "2026-10-05",
   "baseline_total_weight": 100,
   "build_green_weight": 54.0,
-  "verified_weight": 43.0,
+  "verified_weight": 46.0,
   "ready_weight": 6.0,
-  "planned_or_blocked_weight": 36.0,
+  "planned_or_blocked_weight": 30.0,
   "ready_h3_ids": [
-    "H3-A06",
+    "H3-A07",
     "H3-E02"
   ],
   "build_progress_percent": 54.0,
-  "verification_progress_percent": 43.0,
-  "note": "A05 adopted VERIFIED (805dfc07); D04 repaired candidate 41aa675f adopted VERIFIED (568095a1 preserved as historical; source-authorization ledger debt recorded as administrative baseline debt only); A06 READY on exact A05; D05 remains PLANNED (D02 unsatisfied). Batch-008 exact outcomes reconciled: C02 VERIFIED against its exact P008 staging-repair candidate; A03 and B05 remain VERIFY_READY pending exact-candidate verification. B05 same-ID coordinator/CLI output transitions are closed with exact registry/blob and C05 v1.0.2 consumer binding evidence. Batch-006 is preserved with its pre-existing historical lease-mismatch verifier result; Batch-007 E02 remains launch-ready but undispatched. A04 v1.0.1 is READY on exact A03 candidate materialization and joins the successor frontier; Batch-008 remains GENERATED_NOT_DISPATCHED with remaining VERIFY entries."
+  "verification_progress_percent": 46.0,
+  "note": "A05 adopted VERIFIED (805dfc07); D04 repaired candidate 41aa675f adopted VERIFIED (568095a1 preserved as historical; source-authorization ledger debt recorded as administrative baseline debt only); A06 VERIFIED on exact candidate 1d53b3ec; A07 READY on exact A06 candidate; D05 remains PLANNED (D02 unsatisfied). Batch-008 exact outcomes reconciled: C02 VERIFIED against its exact P008 staging-repair candidate; A03 and B05 remain VERIFY_READY pending exact-candidate verification. B05 same-ID coordinator/CLI output transitions are closed with exact registry/blob and C05 v1.0.2 consumer binding evidence. Batch-006 is preserved with its pre-existing historical lease-mismatch verifier result; Batch-007 E02 remains launch-ready but undispatched. A04 v1.0.1 is READY on exact A03 candidate materialization and joins the successor frontier; Batch-008 remains GENERATED_NOT_DISPATCHED with remaining VERIFY entries."
 }
