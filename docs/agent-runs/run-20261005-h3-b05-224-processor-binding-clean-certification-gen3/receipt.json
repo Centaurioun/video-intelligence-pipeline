@@ -30,8 +30,8 @@
       "description": "Review-01 found that the configured class parser reopened the preprocessor config after hashing; Gen3 now hashes and parses the same byte buffer."
     }
   ],
-  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH; Gen3 remote ref absent; exact Gen2 ancestry retained",
+  "PUSH_STATUS": "PUSHED; initial non-force checkpoint c6d8d03ce0ddc27d014cfb40fda8fbc56feffee2 succeeded; final receipt commit will be fast-forward-pushed",
   "PREPUSH_WORKSPACE_VERIFIER": "FAIL_WITH_3_KNOWN_BASELINE_CHECKS; details in prepush-checks.json",
   "SECRET_AUDIT": "PASS; zero high-confidence tracked-file matches",
-  "NEXT_ACTION": "Fetch again and non-force push the assigned Gen3 branch; no model retry"
+  "NEXT_ACTION": "Verify final execution-branch local/remote equality; do not retry the model process"
 }
