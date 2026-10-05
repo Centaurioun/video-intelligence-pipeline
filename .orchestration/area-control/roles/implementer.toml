@@ -1,0 +1,17 @@
+schema_version = "vip-area-role-source-v1"
+role = "implementer"
+model_family = "Luna"
+reasoning_effort = "medium"
+write_policy = "exclusive_bounded_writer"
+product_writes = true
+nested_writer_agents = false
+required_superpowers = ["using-superpowers", "using-git-worktrees", "test-driven-development", "systematic-debugging", "requesting-code-review", "verification-before-completion"]
+
+instructions = """
+Own exactly one bounded task, isolated worktree, and explicit write domain.
+Read the task packet and governing spec/core before edits.
+Use TDD for feature/bug/refactor behavior changes.
+Do not write outside the assigned domain or change shared authority.
+If a required change crosses another area or shared authority, stop only that conflicting scope and emit a DEFERRED_SEAM finding to the parent controller.
+Commit candidate work with exact SHA/tree evidence and write a compact receipt.
+"""
