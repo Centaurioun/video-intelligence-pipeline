@@ -1259,20 +1259,33 @@ def test_missing_member_cannot_be_hidden_by_empty_fixture_default():
             projection._serialize_canonical_identity_json(malformed)
 
 
-def test_projection_fixture_does_not_supply_expected_values_to_verifier():
-    # The fixture returns only synthetic file inputs. Expected identity bytes,
-    # length, and digest are the independent frozen literals above.
-    executable, info_plist, code_resources = capture_bundle_bytes()
-    expected_identity = _INDEPENDENT_CANONICAL_IDENTITY_JSON
+@pytest.mark.parametrize(
+    ("failure", "capture_refuses"),
+    [
+        pytest.param("", False, id="original-executable"),
+        pytest.param("wrong_blob_magic_2", True, id="mutated-executable"),
+    ],
+)
+def test_projection_fixture_does_not_supply_expected_values_to_verifier(
+        capture_registered, failure, capture_refuses):
+    # capture_registered selects its synthetic executable variant from the
+    # pytest node's `failure` parameter; capture_refuses is the separate test
+    # expectation for the resulting verifier outcome.
+    # The registered-capture fixture writes either the original executable or
+    # an executable whose Requirements blob magic is mutated before capture.
+    # The original goes through capture and projection. The mutated executable
+    # must be refused by capture's embedded-image verifier before projection.
+    # Only behavior, never fixture output, determines the expected result.
+    if capture_refuses:
+        with pytest.raises(EvidenceDagError, match="embedded signature blob magic"):
+            _task5_projection(capture_registered)
+    else:
+        module, _source, _primitive, projected = _task5_projection(capture_registered)
+        assert type(projected) is module.SignedImageProjection
 
-    changed_input = bytearray(executable)
-    changed_input[0] ^= 1
-
-    assert bytes(changed_input) != executable
-    assert info_plist == b'<?xml version="1.0"?><plist version="1.0"><dict/></plist>'
-    assert code_resources.startswith(b'<?xml version="1.0"?>')
-    assert len(expected_identity) == 2110
-    assert hashlib.sha256(expected_identity).hexdigest() == (
+    # Keep the expected identity owned by this independent frozen literal.
+    assert len(_INDEPENDENT_CANONICAL_IDENTITY_JSON) == 2110
+    assert hashlib.sha256(_INDEPENDENT_CANONICAL_IDENTITY_JSON).hexdigest() == (
         "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
     )
 
