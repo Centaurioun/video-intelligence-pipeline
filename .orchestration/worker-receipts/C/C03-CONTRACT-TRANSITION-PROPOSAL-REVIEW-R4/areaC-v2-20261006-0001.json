@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R4",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "status": "DONE",
+  "review_disposition": "APPROVED_WITHIN_PROPOSAL_SCOPE",
+  "proposal_id": "C03-INDEXER-TRANSITION-AFTER-C02-P008-20261006-R3",
+  "candidate_branch": "verification/c03-contract-transition-proposal-review4-areaC-v2-20261006-0001",
+  "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+  "candidate_sha": "PENDING_COMMIT",
+  "candidate_tree": "PENDING_COMMIT",
+  "findings": [
+    {
+      "severity": "PASS",
+      "finding": "The exact composed-base gate requires resolving and recording every frozen C03 consumed contract ID/fingerprint pair on the authorized composed staging/integration base, comparing each pair, and forbids inferring equality from unchanged C02 paths/source, ancestry, or prior verification scope.",
+      "evidence": "Proposal exact_staging_base_contract_gate.comparison_rule"
+    },
+    {
+      "severity": "PASS",
+      "finding": "Missing, unknown, mismatching, or unbound consumed contracts keep C03 blocked; shared authority must resolve/version the relevant contract and C03 core/overlay and exact-verify/adopt the dependency before launch. Composition changes to C02 verified product/test paths or exact source fingerprints require exact re-verification/adoption and updated provenance.",
+      "evidence": "Proposal exact_staging_base_contract_gate.mismatch_disposition and composition_verification"
+    },
+    {
+      "severity": "PASS",
+      "finding": "The frozen H3-C03 v1.0.2 consumed pairs are persistent_index_terminal=3a799fdc1c928a7b04a8f55c05ad098a80878bcd, persistent_index_indexer=8400a3fb52945a539995b041f72c1f1370f64d40, persistent_index_storage=c95c180dc44abc59590249880d3162cc8aab7b56, and locator_source_observation_semantics_v1=8dcbaaff709457652c9bc46ccf627f3854ae4f66. v1.0.2 remains immutable; any adopted indexer result requires a versioned successor through shared authority.",
+      "evidence": "Exact base frozen core consumed_contracts; proposal contract_lineage_reconciliation and proposed_shared_authority_decisions"
+    },
+    {
+      "severity": "PASS",
+      "finding": "The lineage is accurately distinguished: 8400a3fb52945a539995b041f72c1f1370f64d40 is the approved H3-B02 source; 4ff898d5b60d6b9125a4fd9b6ad7dcb7b684e8ee is the C02 candidate-parent source; 875122c70f9b35bd6fae2a68d734f602bb7aeb84 is the final adopted C02 source; b61db24259cf53f76b687ea572c24bee0037295b is the integration source. No direct byte-parentage claim is made.",
+      "evidence": "Proposal verified_candidates and contract_lineage_reconciliation; independently recomputed Git blob IDs"
+    },
+    {
+      "severity": "PASS",
+      "finding": "The successor-enumeration/snapshot authority boundary C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains separate and unresolved, with no owner decision asserted. Atlas keeps H3-C03 DIRTY_BY_CONTRACT_DELTA with candidate_generation null; H3-C04 hard-depends on C03 and H3-C05 hard-depends on C04 (and B05), preserving C04/C05 sequencing.",
+      "evidence": "Proposal not_authorized_by_this_proposal; exact-base Atlas entries H3-C03/H3-C04/H3-C05"
+    }
+  ],
+  "evidence_refs": [
+    "origin/controller/area/C:.orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-r3-20261006.json",
+    "origin/controller/area/C:.orchestration/area-control/C/ledger/c03-contract-transition-proposal-review4-v2-packet.json",
+    "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json",
+    "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/atlas.json#H3-C03,H3-C04,H3-C05",
+    "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/contract-transition-ledger.json#persistent_index_indexer:2",
+    "f7f415648e4e7521502efe8da7fd0f352d8fc7bc:experiments/persistent_local_index/indexer.py@blob=8400a3fb52945a539995b041f72c1f1370f64d40",
+    "9fda5902049a29da2f88425cad46e89a3196f373:experiments/persistent_local_index/indexer.py@blob=4ff898d5b60d6b9125a4fd9b6ad7dcb7b684e8ee",
+    "44a7d4d931d5219efc781f8da54fab850ba8bcc1:experiments/persistent_local_index/indexer.py@blob=875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "2cd6095587a957575f02c2b996e881ee26c6285a:experiments/persistent_local_index/indexer.py@blob=b61db24259cf53f76b687ea572c24bee0037295b"
+  ],
+  "limitations": [
+    "This review does not authorize a composed staging base, canonical contract/Atlas/core changes, C03 launch, owner decision, or C04/C05 launch."
+  ]
+}
