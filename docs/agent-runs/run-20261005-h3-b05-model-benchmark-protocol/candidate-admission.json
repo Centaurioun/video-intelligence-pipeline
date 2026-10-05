@@ -1,5 +1,6 @@
 {
-  "schema": "h3-b05-model-selection-candidate-admission.v1",
+  "schema": "h3-b05-model-selection-candidate-admission.v2",
+  "contract_version": 2,
   "protocol": "docs/superpowers/specs/2026-10-05-h3-b05-model-selection-benchmark.md",
   "task": "H3-B05-T1-MODEL-SELECTION-OPTION-B-BENCHMARK-PROTOCOL",
   "status": "NO_CANDIDATES_CURRENTLY_ADMITTED",
@@ -11,10 +12,87 @@
     "processor_identity_and_revision", "processor_digest", "image_preprocessing_digest",
     "weights_sha256_and_closed_weight_file_list", "required_processor_assets_exactly_once",
     "text_preprocessing_contract", "embedding_dim", "dtype", "normalization", "space_id",
-    "output_contract_smoke_evidence", "expected_source_trust_channel", "artifact_source_provenance",
+    "output_contract_smoke_evidence", "source_trust_root_record_ref", "artifact_acquisition_provenance",
     "candidate_specific_license_use_evidence", "separate_artifact_acquisition_authority",
-    "expected_artifact_manifest_digest"
+    "expected_artifact_manifest_digest", "processor_binding_gate", "manifest_v2_gate",
+    "source_trust_gate", "license_use_gate", "candidate_identity_sha256",
+    "local_scope_owner_disposition"
   ],
+  "candidate_gate_contract": {
+    "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+    "gate_ids": ["PROCESSOR_BINDING", "MANIFEST_V2", "SOURCE_TRUST", "LICENSE_USE"],
+    "gate_result_fields": {
+      "processor_binding_gate": "PROCESSOR_BINDING",
+      "manifest_v2_gate": "MANIFEST_V2",
+      "source_trust_gate": "SOURCE_TRUST",
+      "license_use_gate": "LICENSE_USE"
+    },
+    "required_gate_result_fields": ["gate_id", "status", "evidence_record_ref", "candidate_identity_sha256"],
+    "status_vocabulary": ["PASS", "FAIL", "NOT_OBSERVED", "UNRESOLVED"],
+    "candidate_identity_binding": "All four gate results must bind the same frozen candidate_identity_sha256 for the same exact model identity, immutable revision, and closed artifact/semantic digest set.",
+    "source_trust_evidence_ref_field": "source_trust_root_record_ref",
+    "acquisition_provenance_field": "artifact_acquisition_provenance",
+    "license_use_evidence_ref_field": "candidate_specific_license_use_evidence",
+    "license_use_evidence_status_vocabulary": ["OBSERVED", "NOT_OBSERVED", "UNRESOLVED", "NOT_APPLICABLE"],
+    "license_use_owner_disposition_field": "local_scope_owner_disposition",
+    "required_notice_fulfillment_vocabulary": ["FULFILLED", "UNFULFILLED", "NOT_APPLICABLE"],
+    "aggregate_rule": {
+      "admitted_only_if": [
+        "processor_binding_gate.status == PASS",
+        "manifest_v2_gate.status == PASS",
+        "source_trust_gate.status == PASS",
+        "license_use_gate.status == PASS",
+        "all four gate results bind the same frozen candidate_identity_sha256",
+        "candidate identity, immutable revision, and exact artifact/semantic digest set are frozen and match across all gate evidence",
+        "local_scope_owner_disposition is present, valid, and explicitly scoped to LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"
+      ],
+      "otherwise": "NOT_ADMITTED",
+      "independence": "No gate may set, infer, upgrade, or substitute for another gate; any missing or malformed gate result is not PASS."
+    },
+    "training_data_rule": "Unknown or incomplete training-data provenance/terms alone is visible and is not an automatic blocker for this exact local synthetic purpose unless a known applicable restriction exists or governing policy/owner explicitly requires the missing evidence.",
+    "broader_authority_implied": false
+  },
+  "license_use_evidence_coverage": {
+    "required_components": [
+      "model_artifact_terms",
+      "repository_model_card_metadata",
+      "tokenizer_runtime_assets",
+      "implementation_code_actually_used",
+      "runtime_dependencies_actually_used",
+      "known_restrictions",
+      "required_notices_and_fulfillment",
+      "training_data_provenance_terms"
+    ],
+    "evidence_status_vocabulary": ["OBSERVED", "NOT_OBSERVED", "UNRESOLVED", "NOT_APPLICABLE"],
+    "known_applicable_prohibition": "BLOCKS_LICENSE_USE_GATE",
+    "applicable_required_notice_unfulfilled": "BLOCKS_LICENSE_USE_GATE",
+    "license_label_global_clearance": false,
+    "project_evidence_and_owner_disposition_not_legal_advice": true
+  },
+  "trust_policy": {
+    "model": "B_PLUS_D",
+    "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+    "trust_root_binding_fields": [
+      "platform",
+      "canonical_repository",
+      "exact_immutable_revision",
+      "exact_candidate_identity_and_artifact_digests",
+      "evidence_references",
+      "permitted_purpose"
+    ],
+    "bounded_project_evidence_basis": [
+      "official_canonical_platform_and_repository_identity",
+      "exact_immutable_revision",
+      "revision_bound_retained_metadata",
+      "retained_acquisition_receipt_or_chain_of_custody",
+      "exact_artifact_byte_hashes"
+    ],
+    "cryptographic_publisher_attestation_claimed": false,
+    "hashes_are_publisher_authentication": false,
+    "repository_namespace_alone_is_sufficient": false,
+    "trust_root_is_candidate_specific_and_revision_bound": true,
+    "trust_root_is_wildcard": false
+  },
   "semantic_space_requirements": {
     "text_preprocessing_contract": "padding=max_length",
     "embedding_dim": 768,
@@ -46,8 +124,15 @@
     "File set must be closed: exact relative paths, sizes, SHA-256 digests, no unlisted or aliased files.",
     "No model code loads before independent authority, license/use, trust, digest, and identity checks pass.",
     "No download or network lookup is authorized by this protocol.",
-    "Missing or conflicting license/use evidence is NOT_ADMITTED.",
+    "Missing or conflicting required license/use evidence is NOT_ADMITTED; unknown training-data provenance/terms alone is not blocking unless a known applicable restriction exists or governing policy/owner explicitly requires that evidence.",
     "At least two exact candidates must pass all gates before any comparative model run starts."
   ],
-  "blocked_reason": "No exact candidate is currently permitted and separately authorized for this benchmark. Historical pilot identity remains evidence only."
+  "current_aggregate_admission": "NOT_ADMITTED",
+  "broader_authority": {
+    "production_authority": false,
+    "redistribution_authority": false,
+    "download_authority": false,
+    "protected_media_authority": false
+  },
+  "blocked_reason": "No exact candidate has independently passed all four gates and the exact-scope owner disposition. Historical pilot identity remains evidence only."
 }
