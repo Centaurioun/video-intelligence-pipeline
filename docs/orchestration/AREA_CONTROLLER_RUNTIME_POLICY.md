@@ -90,6 +90,23 @@ Every worker receipt must report the actual execution mode:
 
 Do not label a subagent as a peer thread.
 
+## Peer worker lifecycle
+
+All substantial peer tasks follow:
+
+`docs/orchestration/PEER_WORKER_LIFECYCLE_V2.md`
+
+A Main Controller must not use chat/thread observability as a correctness dependency.
+
+In particular:
+- unresolved `clientThreadId` is observational metadata only;
+- `Waiting for chat` is not a valid Area scheduling state;
+- substantial peer tasks must have a predetermined candidate branch and terminal receipt path;
+- terminal peer evidence must be committed and non-force pushed;
+- the parent discovers completion from Git;
+- same-thread follow-up is optional, not required;
+- no duplicate writer is created while an earlier peer worktree's ownership/quiescence is ambiguous.
+
 ## Ownership
 
 Every candidate write task classifies touched surfaces as:
