@@ -1,0 +1,78 @@
+{
+  "schema_version": "deferred-seam-v1",
+  "seam_id": "SEAM-BMIN-E02-VNEXT-001",
+  "affected_areas": [
+    "B-AUX",
+    "C",
+    "E"
+  ],
+  "conflict_dimensions": [
+    "FILE_OVERLAP",
+    "DEPENDENCY_OVERLAP",
+    "AUTHORITY_OVERLAP"
+  ],
+  "paths": [
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/review_bundle.py",
+    "src/vip_fvs/human_decision.py",
+    "schemas/vip_fvs/review_bundle.json",
+    "tests/vip_fvs/integration/test_review_bundle_persistence.py"
+  ],
+  "contracts": [
+    "B-Minimal+ E02-vNext proposal; not an adopted or authorized product contract"
+  ],
+  "authority_surfaces": [
+    "P0a expected-old remote semantics",
+    "P0a accepted-root uniqueness",
+    "current C03 and E02 ordinary-task write ownership",
+    "B-AUX authority to dispatch B-Minimal+ E02-vNext (currently absent)"
+  ],
+  "candidate_refs": [
+    {
+      "ref": "refs/heads/implementation/h3-b-minimal-plus-p0a-authority-bootstrap-20261005",
+      "sha": "c0e46c8cc8cdef9ba1cd441c622966e271cc28df"
+    },
+    {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "abbf8b56200d9d6c2e6e3d2b8fa7aea429f91aa1"
+    },
+    {
+      "ref": "refs/heads/controller/area/E",
+      "sha": "300fd1c85828156e14771e8ab97bb045b70b1980"
+    }
+  ],
+  "evidence_refs": [
+    "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
+    "refs/heads/implementation/h3-b-minimal-plus-p0a-authority-bootstrap-20261005@c0e46c8cc8cdef9ba1cd441c622966e271cc28df:docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/blocked-disposition.json",
+    "refs/heads/controller/area/C@abbf8b56200d9d6c2e6e3d2b8fa7aea429f91aa1:.orchestration/area-control/C/state.json",
+    "refs/heads/controller/area/C@abbf8b56200d9d6c2e6e3d2b8fa7aea429f91aa1:.orchestration/area-control/goals/C-GOAL.md",
+    "refs/heads/controller/area/E@300fd1c85828156e14771e8ab97bb045b70b1980:.orchestration/area-control/E/state.json",
+    "refs/heads/controller/area/E@300fd1c85828156e14771e8ab97bb045b70b1980:.orchestration/area-control/goals/E-GOAL.md"
+  ],
+  "blocking_scope": [
+    "B-Minimal+ E02-vNext product implementation and any changes that overlap the listed C/E owned paths or contracts"
+  ],
+  "independent_work_allowed": [
+    "Manifest-v2 T4 exact four-path integrity implementation under its own packet",
+    "other B-AUX work whose file, contract, dependency and authority surfaces are proven disjoint"
+  ],
+  "required_tests": [
+    "Before any future B-Minimal+ E02-vNext writer, rerun fresh exact file/contract/dependency/authority overlap checks against current C/E task state; task-specific tests are not authorized at this seam stage."
+  ],
+  "requalification_requirements": [
+    "Resolve P0A-REMOTE-EXPECTED-OLD under explicit authority without force-with-lease.",
+    "Close P0A-ROOT-INVENTORY-COMPLETENESS with independently verified unique accepted root.",
+    "Fresh-fetch and reconcile B-Minimal+ authority plus current C and E controller state/task ownership.",
+    "Obtain explicit authority for B-Minimal+ E02-vNext and assign an exclusive, non-overlapping write domain or a separately governed seam resolution."
+  ],
+  "forbidden_scope": [
+    "P0b",
+    "P1",
+    "controller cutover",
+    "force-with-lease",
+    "mutation of C/E refs or product-owned paths",
+    "B-Minimal+ E02-vNext product writing while this seam is open"
+  ],
+  "seam_controller_recommendation": "Keep this packet immutable on B-AUX. Requalify only after the listed authority and ownership predicates change; no cross-area acceleration request is issued because this is a natural external dependency.",
+  "created_at": "2026-10-05T23:37:27+03:00"
+}

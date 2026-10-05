@@ -1,0 +1,52 @@
+{
+  "schema_version": "b-aux-frontier-reconciliation-v1",
+  "goal_id": "01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "base_area_ref_head": "4b1509243c7dc34eb642ff80931c83a8fd09a0cb",
+  "project_authority": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a"
+  },
+  "substreams": {
+    "manifest_v2_t4": {
+      "status": "ACTIVE",
+      "candidate_base": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+      "exact_f3_verification_head": "a2830c0bf21207038c996b20cf314b21e1bdcf68",
+      "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-MANIFEST-V2-T4-20261005.json",
+      "implementation_branch": "implementation/h3-b05-manifest-v2-t4-staging-publish-20261005",
+      "limiting_problem": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY"
+    },
+    "candidate_identity_processor_binding": {
+      "status": "WAIT_OWNER_AUTHORITY",
+      "evidence": "refs/heads/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:docs/agent-runs/run-20261005-h3-b05-candidate-identity-v1-amended-draft/owner-decision-checklist.md",
+      "required": "Owner-approved versioned identity and processor-binding contracts and dependent plan reconciliation; no candidate-224 identity computation."
+    },
+    "trust_license_t4": {
+      "status": "BLOCKED_ON_IDENTITY_AUTHORITY_AND_PLAN_RECONCILIATION",
+      "integrated_t2_t3_verified_candidate": "2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+      "exact_verification_head": "18d1aa24f234806995c89122d7c94fbea69cd727",
+      "required": "Preserve T4 as one serial node; wait for owner-approved identity/binding and reconciled T4 contracts."
+    },
+    "b_minimal_plus_e02_vnext": {
+      "status": "DEFERRED_SHARED_SEAM",
+      "seam_id": "SEAM-BMIN-E02-VNEXT-001",
+      "p0a_ref": "refs/heads/implementation/h3-b-minimal-plus-p0a-authority-bootstrap-20261005@c0e46c8cc8cdef9ba1cd441c622966e271cc28df",
+      "open_problems": [
+        "P0A-REMOTE-EXPECTED-OLD",
+        "P0A-ROOT-INVENTORY-COMPLETENESS"
+      ],
+      "current_c_area_ref": "refs/heads/controller/area/C@abbf8b56200d9d6c2e6e3d2b8fa7aea429f91aa1",
+      "current_c_task": "C03-TASK5",
+      "current_e_area_ref": "refs/heads/controller/area/E@300fd1c85828156e14771e8ab97bb045b70b1980",
+      "current_e_task": "H3-E02-ORDINARY-EXECUTION-READY",
+      "product_writer_dispatched": false
+    }
+  },
+  "current_model_resolution": {
+    "requested_family": "LUNA",
+    "resolved_model": "gpt-6-luna",
+    "reasoning": "medium",
+    "effective_identity": "NOT_OBSERVED"
+  },
+  "created_at": "2026-10-05T23:37:27+03:00"
+}

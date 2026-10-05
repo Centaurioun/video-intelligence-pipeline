@@ -20,13 +20,26 @@
   "active_tasks": [
     "B-AUX-MANIFEST-V2-T4-20261005"
   ],
-  "dependency_waits": [],
+  "dependency_waits": [
+    {
+      "node_id": "B05-CANDIDATE-IDENTITY-AND-TRUST-T4",
+      "kind": "EXTERNAL_AUTHORITY",
+      "required_state": "Owner-approved versioned processor-binding and candidate-identity contracts; exact trust/license T4 plan reconciliation; do not compute candidate-224 identity."
+    },
+    {
+      "node_id": "B-MINIMAL-PLUS-E02-VNEXT",
+      "kind": "EXTERNAL_AUTHORITY",
+      "required_state": "Resolve P0A-REMOTE-EXPECTED-OLD and P0A-ROOT-INVENTORY-COMPLETENESS; obtain authority advancement; recheck current C/E ownership before any product writer."
+    }
+  ],
   "open_outbound_request_ids": [],
-  "open_seam_ids": [],
+  "open_seam_ids": [
+    "SEAM-BMIN-E02-VNEXT-001"
+  ],
   "latest_receipt_refs": [
     ".orchestration/area-control/B-AUX/receipts/startup-review-20261005.json"
   ],
-  "updated_at": "2026-10-05T23:33:03+03:00",
+  "updated_at": "2026-10-05T23:37:27+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "c770348578b43ca0729bce0aa271e0c37800c19e"
