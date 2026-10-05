@@ -2,7 +2,7 @@
   "schema_version": "b-aux-task-packet-v1",
   "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
   "area": "B-AUX",
-  "status": "GATING_PEER_VERIFICATION_AND_REVIEW",
+  "status": "NEEDS_WORK_VERIFIER_IN_FLIGHT",
   "authorization_basis": {
     "user_goal": "Advance B-AUX to the maximum currently authorized verified state; generate bounded task packets and use Luna Medium workers.",
     "area_goal_ref": "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
@@ -130,7 +130,7 @@
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "DISPATCHED"
+      "status": "IN_PROGRESS"
     },
     "independent_review": {
       "worker_mode": "PEER_THREAD",
@@ -139,7 +139,27 @@
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "DISPATCHED"
+      "status": "COMPLETE_NEEDS_WORK",
+      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-independent-review-20261005.json",
+      "disposition": "NEEDS_WORK"
     }
+  },
+  "repair_gate": {
+    "findings": [
+      {
+        "severity": "P1",
+        "summary": "Destination path race: destination validated, then reopened by path for stage creation; concurrent rename/symlink replacement may redirect staging. Use validated directory identity through publication and add path-swap race test."
+      },
+      {
+        "severity": "P2",
+        "summary": "Failed verification after publication may leave generation visible under final name; add safe withdrawal/quarantine behavior and post-publication mutation test."
+      },
+      {
+        "severity": "P2",
+        "summary": "Changed tests do not cover valid CLI verification/publication and post-publication mutation cases called out by plan."
+      }
+    ],
+    "candidate_mutation_allowed": false,
+    "next_action": "After exact verifier completes, create a fresh peer/top-level Luna Medium repair task from its durable checkpoint; resolve review findings within the same four-path write domain."
   }
 }
