@@ -1,6 +1,7 @@
 {
   "checks": {
     "configured_class_from_immutable_preprocessor_bytes": true,
+    "configured_class_uses_same_hash_verified_bytes": true,
     "configured_runtime_classes_separate": true,
     "fallback_warning_required_unsuppressed": true,
     "frozen_config_and_supporting_json_parse": true,

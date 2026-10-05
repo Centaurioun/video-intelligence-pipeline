@@ -300,13 +300,21 @@ def main() -> int:
     try:
         if not MODEL_ROOT.is_dir() or MODEL_ROOT.is_symlink():
             raise RuntimeError("EXPECTED_MODEL_ROOT_ABSENT_OR_SYMLINK")
-        observed_asset_digests = {name: _sha256(MODEL_ROOT / name) for name in EXPECTED_ASSET_DIGESTS}
+        observed_asset_bytes = {
+            name: (MODEL_ROOT / name).read_bytes() for name in EXPECTED_ASSET_DIGESTS
+        }
+        observed_asset_digests = {
+            name: hashlib.sha256(content).hexdigest()
+            for name, content in observed_asset_bytes.items()
+        }
         if observed_asset_digests != EXPECTED_ASSET_DIGESTS:
             raise RuntimeError(f"PROCESSOR_ASSET_DIGEST_MISMATCH:{observed_asset_digests}")
         observed_processor_digest = _digest_processor_assets()
         if observed_processor_digest != EXPECTED_PROCESSOR_DIGEST:
             raise RuntimeError(f"PROCESSOR_DIGEST_MISMATCH:{observed_processor_digest}")
-        observed_image_digest = _sha256(MODEL_ROOT / "preprocessor_config.json")
+        observed_image_digest = hashlib.sha256(
+            observed_asset_bytes["preprocessor_config.json"]
+        ).hexdigest()
         if observed_image_digest != EXPECTED_IMAGE_PREPROCESSING_DIGEST:
             raise RuntimeError(f"IMAGE_PREPROCESSING_DIGEST_MISMATCH:{observed_image_digest}")
         observed_weight_digest = _sha256(MODEL_ROOT / "model.safetensors")
@@ -351,7 +359,9 @@ def main() -> int:
         torch.set_num_threads(1)
         torch.use_deterministic_algorithms(True)
         expected_configured_image_class = frozen_config["model"]["configured_image_processor_class"]
-        configured_image_class = json.loads((MODEL_ROOT / "preprocessor_config.json").read_bytes())["image_processor_type"]
+        configured_image_class = json.loads(
+            observed_asset_bytes["preprocessor_config.json"]
+        )["image_processor_type"]
         PROCESSOR_BINDING["configured_image_processor_class"] = configured_image_class
         if configured_image_class != expected_configured_image_class:
             raise RuntimeError(f"CONFIGURED_IMAGE_PROCESSOR_CLASS_MISMATCH:{configured_image_class}")

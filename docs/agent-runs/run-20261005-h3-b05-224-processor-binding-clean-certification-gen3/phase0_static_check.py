@@ -24,13 +24,14 @@ SUPERVISOR_SOURCE = (RUN / "supervise_once.py").read_text()
 SUPERVISOR_TREE = ast.parse(SUPERVISOR_SOURCE, filename="supervise_once.py")
 
 expected_assets = CONFIG["model"]["processor_assets"]
+asset_bytes = {name: (MODEL / name).read_bytes() for name in expected_assets}
 asset_hashes = {
-    name: hashlib.sha256((MODEL / name).read_bytes()).hexdigest()
-    for name in expected_assets
+    name: hashlib.sha256(content).hexdigest()
+    for name, content in asset_bytes.items()
 }
 expected_weights = CONFIG["model"]["weights_sha256"]
 observed_weights = hashlib.sha256((MODEL / "model.safetensors").read_bytes()).hexdigest()
-preprocessor_bytes = (MODEL / "preprocessor_config.json").read_bytes()
+preprocessor_bytes = asset_bytes["preprocessor_config.json"]
 preprocessor = json.loads(preprocessor_bytes)
 configured_class = preprocessor["image_processor_type"]
 
@@ -64,7 +65,7 @@ network_guard_positions = [
     SOURCE.index("urllib.request.urlopen ="),
 ]
 configured_assignment = re.search(
-    r'configured_image_class\s*=\s*json\.loads\(\(MODEL_ROOT\s*/\s*"preprocessor_config\.json"\)\.read_bytes\(\)\)\["image_processor_type"\]',
+    r'configured_image_class\s*=\s*json\.loads\(\s*observed_asset_bytes\["preprocessor_config\.json"\]\s*\)\["image_processor_type"\]',
     SOURCE,
 )
 runtime_assignment = re.search(
@@ -104,6 +105,7 @@ checks = {
     "weights_sha256": observed_weights == expected_weights,
     "preprocessor_digest": hashlib.sha256(preprocessor_bytes).hexdigest() == CONFIG["model"]["image_preprocessing_digest"],
     "configured_class_from_immutable_preprocessor_bytes": configured_class == CONFIG["model"]["configured_image_processor_class"] == "SiglipImageProcessor",
+    "configured_class_uses_same_hash_verified_bytes": "observed_asset_bytes[\"preprocessor_config.json\"]" in SOURCE and "hashlib.sha256(content).hexdigest()" in SOURCE and "json.loads(\n            observed_asset_bytes[\"preprocessor_config.json\"]\n        )" in SOURCE,
     "package_versions_without_ml_import": versions == {
         name: value for name, value in CONFIG["runtime"]["expected_versions"].items()
         if name != "python"

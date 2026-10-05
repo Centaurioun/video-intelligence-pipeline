@@ -1,0 +1,16 @@
+{
+  "schema": "h3-b05-224-gen3-independent-phase0-review.v1",
+  "review_generation": 1,
+  "reviewed_candidate_commit": "b707cac369a3729f24a1c8fd3455783fe6f2ba66",
+  "status": "FAIL",
+  "model_process_started": false,
+  "ml_framework_or_model_imported": false,
+  "blocking_finding": {
+    "id": "P-H3-B05-224-GEN3-PHASE0-REVIEW-001",
+    "severity": "BLOCKING",
+    "description": "The harness hashed preprocessor_config.json, then reopened it to derive image_processor_type; class identity was not guaranteed to come from the same verified bytes.",
+    "required_repair": "Read the preprocessor config once, calculate the frozen SHA256 from that byte buffer, and parse image_processor_type from that same buffer."
+  },
+  "all_other_review_checks": "PASS as summarized by reviewer; exact record retained in task transcript",
+  "disposition": "Preserved. No model launch permitted for this candidate."
+}
