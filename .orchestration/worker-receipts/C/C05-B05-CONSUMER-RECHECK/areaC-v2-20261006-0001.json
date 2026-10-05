@@ -63,8 +63,9 @@
   "changed_paths": [
     ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json"
   ],
-  "push_status": "INITIAL_RECEIPT_COMMIT_PUSHED; FINAL_RECEIPT_COMMIT_PENDING",
+  "push_status": "FINAL_RECEIPT_COMMIT_PUSHED; local HEAD equals origin branch",
   "head_sha_before_receipt": "2cd6095587a957575f02c2b996e881ee26c6285a",
   "final_disposition": "Do not launch or mark C05 ready. Reconcile committed adoption evidence and coordinator contract delta before this consumer-side check can pass.",
-  "evidence_branch_commit": "23ca8315398e7ed65f36a74461463577573d37dd"
+  "evidence_branch_commit": "23ca8315398e7ed65f36a74461463577573d37dd",
+  "final_receipt_commit": "a52eaefe2be8a817c811df79e48189fc55852766"
 }
