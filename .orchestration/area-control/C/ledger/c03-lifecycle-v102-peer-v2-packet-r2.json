@@ -1,0 +1,38 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "task_packet_id": "C03-LIFECYCLE-V102",
+  "packet_revision": 2,
+  "status": "NEEDS_CONTEXT_WAITING_CONTRACT_QUERY",
+  "previous_worker_generation": "areaC-v2-20261006-0001",
+  "previous_worker_terminal_status": "NEEDS_CONTEXT",
+  "previous_checkpoint": {
+    "branch": "implementation/c03-lifecycle-v102-areaC-v2-20261006-0001",
+    "candidate_sha": "b73618e53b3456d8ff979752bca2982d0a340cb2",
+    "candidate_tree": "563bd17d10f1115818ad98e526a7b74988c7a763",
+    "receipt_commit_head": "a57abcf514a2b9f617ea76e4bd177571ae95850a",
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-C03/C03-LIFECYCLE-V102/areaC-v2-20261006-0001-reconciliation.json",
+      ".orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json"
+    ],
+    "product_or_test_source_changes": false
+  },
+  "exact_missing_context": {
+    "frozen_core_contract": "persistent_index_indexer@8400a3fb52945a539995b041f72f1c1370f64d40",
+    "task_base": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "task_base_indexer_blob": "b61db24259cf53f76b687ea572c24bee0037295b",
+    "accepted_B02_candidate": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+    "accepted_B02_candidate_indexer_blob": "8400a3fb52945a539995b041f72f1c1370f64d40",
+    "B02_candidate_is_ancestor_of_task_base": false,
+    "integration_is_ancestor_of_B02_candidate": false,
+    "needed_ruling": "An authorized code base/staging path or explicit owner/controller ruling; C03 must not directly merge another area's product branch or substitute a fingerprint."
+  },
+  "authority_unchanged": {
+    "frozen_core_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+    "successor_enumeration_snapshot_authority": "UNRESOLVED_AND_OUT_OF_SCOPE",
+    "C04_launch": "FORBIDDEN_UNTIL_FULL_C03_EXACTLY_RECONCILED",
+    "C05_launch": "FORBIDDEN_UNTIL_C04_EXACTLY_COMPLETE"
+  },
+  "contract_query_ref": ".orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0001.json",
+  "next_action": "Do not create a new lifecycle writer until the exact accepted B02 code base is resolved. Then create a new unique branch and terminal receipt path and redispatch remaining scope using Luna Medium PEER_THREAD under Lifecycle v2.",
+  "created_at": "2026-10-06T00:22:00+03:00"
+}

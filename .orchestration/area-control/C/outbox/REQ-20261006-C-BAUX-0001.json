@@ -1,0 +1,25 @@
+{
+  "schema_version": "area-message-v1",
+  "message_id": "REQ-20261006-C-BAUX-0001",
+  "from_area": "C",
+  "to_area": "B-AUX",
+  "type": "CONTRACT_QUERY",
+  "created_from_controller_ref": "refs/heads/controller/area/C",
+  "created_from_controller_sha": "204b8f439f44c58a47e136f10935bcf3f5ef1ee6",
+  "created_at": "2026-10-06T00:22:00+03:00",
+  "blocking": true,
+  "subject": "H3-C03 base lacks the exact accepted H3-B02 indexer contract source",
+  "evidence_refs": [
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json#persistent_index_indexer=8400a3fb52945a539995b041f72f1c1370f64d40",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:experiments/persistent_local_index/indexer.py@blob=b61db24259cf53f76b687ea572c24bee0037295b",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/contract-transition-ledger.json#H3-B02-candidate=f7f415648e4e7521502efe8da7fd0f352d8fc7bc,blob=8400a3fb52945a539995b041f72f1c1370f64d40",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-C03/C03-LIFECYCLE-V102/areaC-v2-20261006-0001-reconciliation.json",
+    "origin/implementation/c03-lifecycle-v102-areaC-v2-20261006-0001@a57abcf514a2b9f617ea76e4bd177571ae95850a:.orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json"
+  ],
+  "requested_outcome": "Please identify the authorized code base/staging path on which C03 can consume the adopted H3-B02 indexer contract 8400a3fb... while retaining current project integration authority 2cd6095...; or reply NOT_OWNED and identify the responsible controller. Clarify whether C03 may use the exact B02 candidate f7f4156 as a dependency base without directly merging another area's product branch. No product or coordination-ref change is requested from B-AUX.",
+  "forbidden_scope": [
+    "Do not edit H3-B02 product code or the B-AUX coordination ref.",
+    "Do not merge the B02 branch or change canonical Atlas/controller authority through this query.",
+    "Do not alter C03 frozen core, expand successor-enumeration/snapshot authority, or launch C04/C05."
+  ]
+}
