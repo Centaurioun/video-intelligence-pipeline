@@ -17,4 +17,10 @@ Ruling: production-code RED→GREEN TDD is not applicable to this docs/control-p
 
 ## Task 1
 
-Status: in progress.
+Status: complete.
+
+Validation:
+- authority map exact root/source/runtime identities: PASS;
+- materialization path count/uniqueness: PASS 7/7;
+- remote root/E01 blob identity recheck: PASS 7/7;
+- historical launch objects remain diagnostic/non-authoritative: PASS.
