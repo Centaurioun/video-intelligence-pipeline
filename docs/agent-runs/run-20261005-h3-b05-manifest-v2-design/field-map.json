@@ -27,7 +27,8 @@
     {"name":"frozen_revision","type":"string","required":true,"constraints":"lowercase 40-hex immutable source revision"},
     {"name":"model_family","type":"string","required":true,"constraints":"const SigLIP under current B05 family constraint"},
     {"name":"runtime_weights","type":"array<file_record>","required":true,"constraints":"non-empty; complete weight file/shard set; sorted by UTF-8 bytewise relative_path; unique role assignment"},
-    {"name":"weights_sha256","type":"string","required":true,"constraints":"lowercase SHA-256 of canonical ordered list of each runtime weight relative_path, byte_size, and sha256"},
+    {"name":"raw_weights_content_sha256","type":"string|null","required":true,"constraints":"For exactly one weight file, SHA-256 of that file's exact bytes; for model.safetensors preserve 2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8. Null is allowed only for multi-file weight sets, where no single raw-file digest exists."},
+    {"name":"weight_set_manifest_digest","type":"string","required":true,"constraints":"SHA-256 over canonical JSON of the ordered list of each runtime weight {relative_path, byte_size, sha256}; always separate from the raw single-file content digest."},
     {"name":"runtime_processor_tokenizer_assets","type":"array<file_record>","required":true,"constraints":"exactly one each of config.json, preprocessor_config.json, tokenizer.json, tokenizer_config.json, special_tokens_map.json, spiece.model; sorted by relative_path"},
     {"name":"processor_digest","type":"string","required":true,"constraints":"existing algorithm: SHA-256 over sorted UTF-8 path, NUL, lowercase per-file SHA-256 hex, LF"},
     {"name":"image_preprocessing_digest","type":"string","required":true,"constraints":"SHA-256 of exact preprocessor_config.json bytes"},
@@ -45,18 +46,20 @@
     {"name":"protected_release_path","type":"string","required":true,"constraints":"absolute canonical destination"},
     {"name":"publication_generation","type":"integer","required":true,"constraints":"positive monotonically assigned generation"},
     {"name":"network_policy","type":"object","required":true,"constraints":"same v1 fail-closed offline, no download/fallback/cache override"},
-    {"name":"closed_file_set_digest","type":"string","required":true,"constraints":"SHA-256 of canonical complete role-tagged file records across weights, processor/tokenizer assets, and auxiliary evidence; integrity only, not authority"}
+    {"name":"role_assignment_digest","type":"string","required":true,"constraints":"SHA-256 of canonical ordered path-to-role assignments for the full release set; the independently verified authority must bind the expected value, so a role change with unchanged bytes is unauthorized."},
+    {"name":"full_release_manifest_digest","type":"string","required":true,"constraints":"SHA-256 of canonical full v2 manifest with only this field omitted; includes all file records, roles, source/release binding, transformations, policy, and other fields."}
   ],
   "file_record": {
     "required": ["relative_path", "byte_size", "sha256"],
     "types": {"relative_path":"string", "byte_size":"integer >= 0", "sha256":"lowercase 64-hex"},
-    "role_binding":"Role is assigned by containing array; one path may occur in exactly one role.",
+    "role_binding":"Role is assigned by containing array; one path may occur in exactly one role. Role assignment is authority-bound and included in full_release_manifest_digest.",
     "path_constraints": [
       "normalized relative POSIX path beneath source root",
       "reject absolute paths, empty/dot/dot-dot components, backslashes, NUL, duplicate paths, and Unicode/case-fold collisions",
       "reject symlinks, hard-link aliases, special files, and unlisted regular files",
-      "published regular-file path set exactly equals union of all three role arrays",
-      "independently verify sizes and full-file SHA-256 before and after copy/publication"
+    "published regular-file path set exactly equals union of all three role arrays and the explicitly declared release set",
+    "independently verify sizes and full-file SHA-256 before and after copy/publication",
+    "for the default identity-preserving release, source and release path/size/hash sets are identical; any difference requires a separate audited transformation manifest"
     ]
   },
   "proposed_constraints": [
@@ -73,7 +76,8 @@
     "frozen_revision":"0123456789abcdef0123456789abcdef01234567",
     "model_family":"SigLIP",
     "runtime_weights":[{"relative_path":"model.safetensors","byte_size":123,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],
-    "weights_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "raw_weights_content_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "weight_set_manifest_digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "runtime_processor_tokenizer_assets":[
       {"relative_path":"config.json","byte_size":1,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
       {"relative_path":"preprocessor_config.json","byte_size":1,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
@@ -92,17 +96,18 @@
     "runtime_processor_tokenizer_implementation":{"name":"transformers","version":"PINNED_VERSION","revision":null,"implementation_digest":null},
     "auxiliary_evidence":[{"evidence_kind":"license_notice","relative_path":"evidence/LICENSE.txt","byte_size":1,"sha256":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}],
     "auxiliary_evidence_digest":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-    "selection_authority":{"authority_source_ref":"authority.json","authority_source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","expected_model_identity":"example/siglip-model","expected_frozen_revision":"0123456789abcdef0123456789abcdef01234567","expected_weights_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","expected_processor_digest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","expected_image_preprocessing_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","expected_space_id":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","expected_schema_version":"protected-model-release-manifest.v2"},
+    "selection_authority":{"authority_source_ref":"authority.json","authority_source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","expected_model_identity":"example/siglip-model","expected_frozen_revision":"0123456789abcdef0123456789abcdef01234567","expected_raw_weights_content_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","expected_weight_set_manifest_digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","expected_processor_digest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","expected_image_preprocessing_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","expected_space_id":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","expected_schema_version":"protected-model-release-manifest.v2","expected_role_assignment_digest":"8888888888888888888888888888888888888888888888888888888888888888"},
     "artifact_source_provenance":{"source_kind":"already_present_local_bytes","provenance_ref":"inventory.json","provenance_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","source_revision":"inventory-rev-1"},
     "source_path_identity":{"canonical_absolute_path":"/protected/source","device_id":1,"inode":1,"owner_uid":1,"owner_gid":1,"mode_octal":"0700","symlink_free":true},
     "protected_release_path":"/protected/releases/model/generation-1",
     "publication_generation":1,
     "network_policy":{"offline_required":true,"downloads_allowed":false,"network_fallback_allowed":false,"caller_cache_or_path_override_allowed":false},
-    "closed_file_set_digest":"9999999999999999999999999999999999999999999999999999999999999999"
+    "role_assignment_digest":"8888888888888888888888888888888888888888888888888888888888888888",
+    "full_release_manifest_digest":"9999999999999999999999999999999999999999999999999999999999999999"
   },
   "limitations": [
     "Example digest values are placeholders and intentionally do not form a verifiable manifest.",
-    "This field map does not define final canonical serialization details for the role-tagged closed_file_set_digest; those must be fixed before schema/verifier implementation.",
+    "Canonical serialization for role_assignment_digest and full_release_manifest_digest is defined in digest-model.json; it must be adopted verbatim by any future schema/verifier implementation.",
     "This proposal does not authorize model acquisition, loading, protected execution, or release publication."
   ]
 }

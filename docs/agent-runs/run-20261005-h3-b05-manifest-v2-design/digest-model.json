@@ -24,6 +24,12 @@
       "algorithm": "SHA-256(UTF-8(canonical_json(input_projection))).",
       "single_file_rule": "For the one model.safetensors case, preserve weights_sha256/semantic-space weights_sha256 as the recorded raw_weights_content_sha256 value above for historical space_id compatibility; record weight_set_manifest_digest separately. Do not substitute the set digest into SemanticSpace.weights_sha256. For any future multi-shard identity semantics that require set digest in SemanticSpace, that is a separately versioned identity change and cannot be silently introduced by manifest v2."
     },
+    "role_assignment_digest": {
+      "meaning": "Binds the authorized classification of every release path, independently of its bytes.",
+      "input_projection": "Array of exactly {relative_path, role} pairs for every release file; sorted by ascending UTF-8 bytewise relative_path. Role is one of runtime_weight, runtime_processor_tokenizer_asset, auxiliary_evidence.",
+      "algorithm": "SHA-256(UTF-8(canonical_json(input_projection))).",
+      "authority_rule": "The independently verified selection authority must bind expected_role_assignment_digest; integrity of the manifest alone cannot authorize reclassification."
+    },
     "processor_digest": {
       "meaning": "Existing semantic processor asset identity; preserve its established algorithm.",
       "input_projection": "Exactly the six v1 required processor/tokenizer asset records: config.json, preprocessor_config.json, tokenizer.json, tokenizer_config.json, special_tokens_map.json, spiece.model, in lexical path order.",
