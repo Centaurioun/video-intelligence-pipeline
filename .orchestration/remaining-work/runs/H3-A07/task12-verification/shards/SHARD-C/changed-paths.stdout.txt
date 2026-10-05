@@ -1,0 +1,7 @@
+.orchestration/remaining-work/runs/H3-A07/task11/changed-paths.json
+.orchestration/remaining-work/runs/H3-A07/task11/oracle-results.json
+.orchestration/remaining-work/runs/H3-A07/task11/task11-receipt.json
+tests/gate0/unit/evidence_dag_fixtures.py
+tests/gate0/unit/test_evidence_boundary.py
+tests/gate0/unit/test_evidence_projection.py
+tests/gate0/unit/test_evidence_seal.py

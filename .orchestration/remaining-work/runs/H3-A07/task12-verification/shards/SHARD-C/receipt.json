@@ -1,0 +1,70 @@
+{
+  "schema_version": "h3-a07-task12-verification-shard-receipt.v1",
+  "task": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION",
+  "run_id": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION",
+  "lane_id": "SHARD-C",
+  "candidate_generation": "h3-a07-task12-g1-90af719c",
+  "base_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+  "head_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "tree_sha": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+  "candidate_worktree_head_observed": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_manifest_sha256_expected": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "candidate_manifest_sha256_before": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "candidate_manifest_sha256_after": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "candidate_manifest_rows": 92,
+  "manifest_canonicalization": "UTF-8 JSON sorted keys compact separators; rows sorted by path",
+  "manifest_validation": "Each of 92 product/test paths matched declared SHA-256 bytes and git blob SHA-1; aggregate manifest digest matched expected before and after checks.",
+  "checks": [
+    {
+      "id": "diff_check",
+      "argv": ["git", "diff", "--check", "1d53b3ece46c93bb02dac64298087b55febd30cb", "90af719c6c7de590331ebe7e62e924d8580b34c8"],
+      "exit_code": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "PASS"
+    },
+    {
+      "id": "changed_path_and_scope_audit",
+      "argv": ["git", "diff", "--name-only", "--no-renames", "1d53b3ece46c93bb02dac64298087b55febd30cb", "90af719c6c7de590331ebe7e62e924d8580b34c8"],
+      "exit_code": 0,
+      "stdout_sha256": "67fbe98177b93bfbabaeff1cda8f62d03de69ddbcc5f91074e6ca57cc02c2dd7",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "frozen_core_source": "origin/integration/h3-a06-verified-adoption-a07-ready-20261005:.orchestration/remaining-work/prompts/H3-A07/core.json",
+      "per_path_classification": {
+        ".orchestration/remaining-work/runs/H3-A07/task11/changed-paths.json": "inside .orchestration/remaining-work/runs/H3-A07/ write domain; no prohibited-scope match",
+        ".orchestration/remaining-work/runs/H3-A07/task11/oracle-results.json": "inside .orchestration/remaining-work/runs/H3-A07/ write domain; no prohibited-scope match",
+        ".orchestration/remaining-work/runs/H3-A07/task11/task11-receipt.json": "inside .orchestration/remaining-work/runs/H3-A07/ write domain; no prohibited-scope match",
+        "tests/gate0/unit/evidence_dag_fixtures.py": "inside tests/gate0/unit/ write domain; no prohibited-scope match",
+        "tests/gate0/unit/test_evidence_boundary.py": "inside tests/gate0/unit/ write domain; no prohibited-scope match",
+        "tests/gate0/unit/test_evidence_projection.py": "inside tests/gate0/unit/ write domain; no prohibited-scope match",
+        "tests/gate0/unit/test_evidence_seal.py": "inside tests/gate0/unit/ write domain; no prohibited-scope match"
+      },
+      "write_domain_result": "all 7 changed paths are inside the exact frozen core write_domain",
+      "prohibited_scope_result": "no changed path matches any frozen prohibited_scope item; no waiver used",
+      "result": "PASS"
+    },
+    {
+      "id": "read_only_ast_parse",
+      "argv": ["python3", "-B", "-c", "import ast,pathlib; roots=(pathlib.Path(\"src/gate0/feasibility\"),pathlib.Path(\"tests/gate0/unit\")); files=sorted(p for root in roots for p in root.rglob(\"*.py\")); [ast.parse(p.read_text(encoding=\"utf-8\"),filename=str(p)) for p in files]; print(f\"parsed={len(files)}\")"],
+      "exit_code": 0,
+      "stdout": "parsed=91\n",
+      "stdout_sha256": "f265a35ac07ae5dbf3301ed92780742356dd1b532aa2497f5d6f6d9fe7754e7f",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "PASS"
+    }
+  ],
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-A07/task11/changed-paths.json",
+    ".orchestration/remaining-work/runs/H3-A07/task11/oracle-results.json",
+    ".orchestration/remaining-work/runs/H3-A07/task11/task11-receipt.json",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "contract_deltas": [],
+  "problems": [],
+  "blocker": null,
+  "scope": "read-only candidate/product/test verification; wrote only this exclusive SHARD-C directory",
+  "push_status": "NOT_APPLICABLE"
+}

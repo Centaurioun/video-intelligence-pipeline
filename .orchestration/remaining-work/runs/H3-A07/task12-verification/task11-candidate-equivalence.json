@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "git",
+    "diff",
+    "--name-only",
+    "90af719c6c7de590331ebe7e62e924d8580b34c8",
+    "c2d014e7cd52fe570b1b493d18f4faedeace81cf",
+    "--",
+    "src/gate0/feasibility/",
+    "tests/gate0/unit/",
+    "scripts/verify-gate0.py"
+  ],
+  "candidate_head_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "check": "Task11 evidence-head product/test equivalence",
+  "exit_code": 0,
+  "result": "PASS",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout": "",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "task11_evidence_head": "c2d014e7cd52fe570b1b493d18f4faedeace81cf"
+}

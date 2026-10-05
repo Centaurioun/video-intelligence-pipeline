@@ -1,0 +1,128 @@
+{
+  "candidate_generation": "h3-a07-task12-g1-90af719c",
+  "candidate_head_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_tree_sha": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check",
+        "1d53b3ece46c93bb02dac64298087b55febd30cb",
+        "90af719c6c7de590331ebe7e62e924d8580b34c8"
+      ],
+      "collected": null,
+      "combined_output_sha256": "3b7546ed79e3e5a7907381b093c5a182cbf364c5dd0443dfa956c8cca271cc33",
+      "completed_at_utc": "2026-10-05T05:15:06.813Z",
+      "cwd": "/Users/yusuf/.codex/worktrees/h3-a07-task12-verification/video-intelligence-pipeline",
+      "duration_seconds": 0.0,
+      "exit_code": 0,
+      "failed": 0,
+      "passed": null,
+      "skipped": 0,
+      "started_at_utc": "2026-10-05T05:15:06.813Z",
+      "stderr_ref": null,
+      "stdout_ref": null,
+      "timing_note": "individual command timing NOT_OBSERVED; receipt creation mtime is an upper-bound proxy",
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "1d53b3ece46c93bb02dac64298087b55febd30cb",
+        "90af719c6c7de590331ebe7e62e924d8580b34c8"
+      ],
+      "collected": null,
+      "combined_output_sha256": "6c72697aed73cfd4341ff658c00304971e16700c0bfb5bb1ce1c73f889bdc8a3",
+      "completed_at_utc": "2026-10-05T05:15:06.813Z",
+      "cwd": "/Users/yusuf/.codex/worktrees/h3-a07-task12-verification/video-intelligence-pipeline",
+      "duration_seconds": 0.0,
+      "exit_code": 0,
+      "failed": 0,
+      "passed": null,
+      "skipped": 0,
+      "started_at_utc": "2026-10-05T05:15:06.813Z",
+      "stderr_ref": null,
+      "stdout_ref": null,
+      "timing_note": "individual command timing NOT_OBSERVED; receipt creation mtime is an upper-bound proxy",
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    {
+      "argv": [
+        "python3",
+        "-B",
+        "-c",
+        "import ast,pathlib; roots=(pathlib.Path(\"src/gate0/feasibility\"),pathlib.Path(\"tests/gate0/unit\")); files=sorted(p for root in roots for p in root.rglob(\"*.py\")); [ast.parse(p.read_text(encoding=\"utf-8\"),filename=str(p)) for p in files]; print(f\"parsed={len(files)}\")"
+      ],
+      "collected": null,
+      "combined_output_sha256": "7cfab35c90a1d5187d69d84223329597e9934891bb6e7766a4f620460ac88ae8",
+      "completed_at_utc": "2026-10-05T05:15:06.813Z",
+      "cwd": "/Users/yusuf/.codex/worktrees/h3-a07-task12-verification/video-intelligence-pipeline",
+      "duration_seconds": 0.0,
+      "exit_code": 0,
+      "failed": 0,
+      "passed": null,
+      "skipped": 0,
+      "started_at_utc": "2026-10-05T05:15:06.813Z",
+      "stderr_ref": null,
+      "stdout_ref": null,
+      "timing_note": "individual command timing NOT_OBSERVED; receipt creation mtime is an upper-bound proxy",
+      "xfailed": 0,
+      "xpassed": 0
+    }
+  ],
+  "completed_at_utc": "2026-10-05T05:15:06.813Z",
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "environment_identity": {
+    "environment_fingerprint": "97a8d68d9eaaeb43a2a42f530495ed20844ddea9469c25a442b1744b0ebd8b81",
+    "environment_ref": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
+    "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "pytest_version": "8.3.3",
+    "python_version": "3.11.9"
+  },
+  "evidence_refs": [
+    {
+      "media_type": "application/json",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/receipt.json",
+      "role": "receipt.json",
+      "sha256": "57ad7fee78ae3c74cfa81a3f5fc37a1ccceea3d14318033df433f44c6ed3866f"
+    }
+  ],
+  "product_test_manifest_sha256": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "provenance_note": "This acceptance receipt is an immutable aggregator-normalized attempt; the original shard receipt bytes are preserved at receipt.json and hash-bound as source evidence. Times for A-C are reconstructed/proxy from process duration or receipt mtime where individual timestamps were not captured.",
+  "receipt_sha256": "a276e9d48cd824eb56f7c58653354270ea640c0ee96510e616ad03f9fd2096f7",
+  "result": {
+    "checks_failed": 0,
+    "checks_passed": 3,
+    "checks_total": 3,
+    "failure_class": null,
+    "failure_summary": "diff/path/prohibited-scope/AST checks passed; parsed=91",
+    "invocation_count": 0
+  },
+  "runner_identity": {
+    "branch_or_worktree": "execution/h3-a07-task12-verification-20261005 @ /Users/yusuf/.codex/worktrees/h3-a07-task12-verification/video-intelligence-pipeline",
+    "executor": "Codex LUNA medium child; parent normalized receipt without changing source evidence",
+    "lane_id": "SHARD-C",
+    "pid_or_run_id": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION/SHARD-C"
+  },
+  "schema_version": "h3-a07-task12-shard-receipt.v1",
+  "shard_id": "SHARD-C",
+  "source_receipt_ref": {
+    "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-C/receipt.json",
+    "sha256": "57ad7fee78ae3c74cfa81a3f5fc37a1ccceea3d14318033df433f44c6ed3866f"
+  },
+  "started_at_utc": "2026-10-05T05:15:06.813Z",
+  "status": "PASS",
+  "task_id": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION"
+}

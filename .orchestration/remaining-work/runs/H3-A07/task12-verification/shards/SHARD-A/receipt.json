@@ -1,0 +1,57 @@
+{
+  "base_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_generation": "h3-a07-task12-g1-90af719c",
+  "candidate_tree_sha": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+  "command": {
+    "argv": [
+      "PYTHONPATH=.:src",
+      ".venv-gate0/bin/pytest",
+      "-q",
+      "-ra",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "duration_seconds": 200.04,
+    "environment": {
+      "PYTHONPATH": ".:src"
+    },
+    "exit_code": 0,
+    "invocations": 1
+  },
+  "evidence_refs": [
+    {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-A/stdout.txt",
+      "role": "pytest_stdout",
+      "sha256": "2be2138b43263efdcb71594258d854e50f1f39c805c088b9bfdb0d654091ee23"
+    },
+    {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-A/stderr.txt",
+      "role": "pytest_stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-A/exit-code.txt",
+      "role": "process_exit_code",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    }
+  ],
+  "lane_id": "SHARD-A",
+  "manifest_after_sha256": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "manifest_before_sha256": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "product_test_manifest_sha256": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "receipt_sha256": "9882addb53affe527b4c5d3e57841a8e3ef3e8b0ad4766c33204b55379bc18ab",
+  "results": {
+    "collected": 320,
+    "failed": 0,
+    "passed": 320,
+    "skipped": 0,
+    "summary": "320 passed in 200.04s (0:03:20)",
+    "xfailed": 0,
+    "xpassed": 0
+  },
+  "run_id": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION",
+  "schema_version": "task12-shard-receipt-v1",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "2be2138b43263efdcb71594258d854e50f1f39c805c088b9bfdb0d654091ee23"
+}

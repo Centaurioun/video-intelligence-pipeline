@@ -1,0 +1,47 @@
+{
+  "run_id": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION",
+  "lane_id": "SHARD-D",
+  "generation": "h3-a07-task12-g1-90af719c",
+  "candidate_head": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_tree": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+  "candidate_manifest_path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/candidate-manifest.json",
+  "candidate_manifest_file_sha256": "9e8493b11e8c077d35b6dafa7e83cc3c36e8e74e60ffcf20df062bcbfc1ae0c8",
+  "product_test_manifest_sha256": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "invocation": {
+    "count": 1,
+    "argv": [
+      "PYTHONPATH=.:src",
+      ".venv-gate0/bin/pytest",
+      "-q",
+      "-ra",
+      "tests/gate0/unit"
+    ],
+    "environment": {
+      "PYTHONPATH": ".:src"
+    },
+    "start_utc": "2026-10-05T05:13:32Z",
+    "end_utc": "2026-10-05T05:17:04Z",
+    "duration_seconds": 211.86,
+    "exit_code": 0
+  },
+  "result": "PASS",
+  "counts": {
+    "collected": 1560,
+    "passed": 1560,
+    "failed": 0,
+    "skipped": 0,
+    "xfail": 0,
+    "xpass": 0
+  },
+  "evidence": {
+    "stdout_path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/stdout.txt",
+    "stdout_sha256": "29399c7db914585cc17a4e81e8ec55f215db26db58738b880e0edbed77c5d11d",
+    "stderr_path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/stderr.txt",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "start_path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/start_utc.txt",
+    "end_path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/end_utc.txt",
+    "exit_code_path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/exit_code.txt"
+  },
+  "wrapper_note": "A preceding timestamp wrapper attempt stopped before pytest because command python was unavailable; no pytest invocation occurred during that attempt. The sole pytest invocation is the recorded invocation above.",
+  "receipt_sha256": "c99afadf19d9408f25a434747721ff9f7b6b3699278a19aa07e4c5c6838f77b6"
+}

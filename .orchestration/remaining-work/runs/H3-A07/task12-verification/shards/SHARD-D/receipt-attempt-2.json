@@ -1,0 +1,109 @@
+{
+  "candidate_generation": "h3-a07-task12-g1-90af719c",
+  "candidate_head_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_tree_sha": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+  "commands": [
+    {
+      "argv": [
+        "PYTHONPATH=.:src",
+        ".venv-gate0/bin/pytest",
+        "-q",
+        "-ra",
+        "tests/gate0/unit"
+      ],
+      "collected": 1560,
+      "combined_output_sha256": "29399c7db914585cc17a4e81e8ec55f215db26db58738b880e0edbed77c5d11d",
+      "completed_at_utc": "2026-10-05T05:17:04.000Z",
+      "cwd": "/Users/yusuf/.codex/worktrees/h3-a07-task12-verification/video-intelligence-pipeline",
+      "duration_seconds": 211.86,
+      "exit_code": 0,
+      "failed": 0,
+      "passed": 1560,
+      "skipped": 0,
+      "started_at_utc": "2026-10-05T05:13:32.000Z",
+      "stderr_ref": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/stderr.txt",
+      "stdout_ref": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/stdout.txt",
+      "xfailed": 0,
+      "xpassed": 0
+    }
+  ],
+  "completed_at_utc": "2026-10-05T05:17:04.000Z",
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "environment_identity": {
+    "environment_fingerprint": "97a8d68d9eaaeb43a2a42f530495ed20844ddea9469c25a442b1744b0ebd8b81",
+    "environment_ref": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
+    "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "pytest_version": "8.3.3",
+    "python_version": "3.11.9"
+  },
+  "evidence_refs": [
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/stdout.txt",
+      "role": "stdout.txt",
+      "sha256": "29399c7db914585cc17a4e81e8ec55f215db26db58738b880e0edbed77c5d11d"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/stderr.txt",
+      "role": "stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/start_utc.txt",
+      "role": "start_utc.txt",
+      "sha256": "b03fce11e194a841dc79a37eb74e8c0c729160e5b36e92159c81d3e1e6257b89"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/end_utc.txt",
+      "role": "end_utc.txt",
+      "sha256": "ca31daff163fd44450caf5f7602e5153975947856dfaf65ffff70275b29f6ae2"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/exit_code.txt",
+      "role": "exit_code.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "media_type": "text/plain",
+      "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/receipt.sha256",
+      "role": "receipt.sha256",
+      "sha256": "eedb56a246731d332761da3a4748ff1ad460460096a0dc43c1eecd631008c3d6"
+    }
+  ],
+  "product_test_manifest_sha256": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "provenance_note": "This acceptance receipt is an immutable aggregator-normalized attempt; the original shard receipt bytes are preserved at receipt.json and hash-bound as source evidence. Times for A-C are reconstructed/proxy from process duration or receipt mtime where individual timestamps were not captured.",
+  "receipt_sha256": "283540884d7215c7756f80f73dbc385f7ad49875b78509c268f043766536013c",
+  "result": {
+    "checks_failed": 0,
+    "checks_passed": 1560,
+    "checks_total": 1560,
+    "failure_class": null,
+    "failure_summary": "1560 passed in 211.86s (0:03:31)",
+    "invocation_count": 1
+  },
+  "runner_identity": {
+    "branch_or_worktree": "execution/h3-a07-task12-verification-20261005 @ /Users/yusuf/.codex/worktrees/h3-a07-task12-verification/video-intelligence-pipeline",
+    "executor": "Codex LUNA medium child; parent normalized receipt without changing source evidence",
+    "lane_id": "SHARD-D",
+    "pid_or_run_id": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION/SHARD-D"
+  },
+  "schema_version": "h3-a07-task12-shard-receipt.v1",
+  "shard_id": "SHARD-D",
+  "source_receipt_ref": {
+    "path": ".orchestration/remaining-work/runs/H3-A07/task12-verification/shards/SHARD-D/receipt.json",
+    "sha256": "f653fce8679b01c0866f0086d799e5d4c8c5d97dfa85fec28f56391ade0be21d"
+  },
+  "started_at_utc": "2026-10-05T05:13:32.000Z",
+  "status": "PASS",
+  "task_id": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION"
+}

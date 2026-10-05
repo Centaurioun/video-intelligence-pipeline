@@ -1,0 +1,50 @@
+{
+  "base_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "blocker": null,
+  "candidate_head_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+  "candidate_tree_sha": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+  "command": {
+    "argv": [
+      "PYTHONPATH=.:src",
+      ".venv-gate0/bin/pytest",
+      "-q",
+      "-ra",
+      "tests/gate0/unit/test_evidence_constants.py",
+      "tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec"
+    ],
+    "duration_seconds": 0.3669735419098288,
+    "environment": {
+      "PYTHONPATH": ".:src"
+    },
+    "exit_code": 0,
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 99,
+    "stdout_sha256": "56ea348f1fc76e5c0c1cafd78ff8dba7d8e5696f5b8677c26c42362ab2d8b9c7"
+  },
+  "evidence_refs": {
+    "command.json": {
+      "path": "command.json",
+      "sha256": "97c201764d4e0d1c2dd324b361ec79a3d9a3401215b87d24343e22087c17e054"
+    },
+    "stderr.txt": {
+      "path": "stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout.txt": {
+      "path": "stdout.txt",
+      "sha256": "56ea348f1fc76e5c0c1cafd78ff8dba7d8e5696f5b8677c26c42362ab2d8b9c7"
+    }
+  },
+  "generation": "h3-a07-task12-g1-90af719c",
+  "lane_id": "SHARD-B",
+  "product_test_manifest_sha256_after": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "product_test_manifest_sha256_before": "36b200decb18f5c84c5503fb07e92d674d74927d94f9ec2f47430aa04e759fc6",
+  "receipt_sha256": "4fff936b4568d657e2512f0fdfbb703a60da6ab380ee0406bc8c2a9e761610d9",
+  "required_tests": {
+    "test_plan_owned_interface_manifest_is_unique_and_complete": "COLLECTED_AND_PASSED_AS_PART_OF_TEST_MODULE",
+    "test_successor_interface_manifest_matches_frozen_spec": "COLLECTED_AND_PASSED_AS_EXPLICIT_NODEID"
+  },
+  "run_id": "H3-A07-TASK12-IMMUTABLE-CANDIDATE-SHARDS-AND-AGGREGATION",
+  "status": "PASS"
+}
