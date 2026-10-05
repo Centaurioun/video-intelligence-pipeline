@@ -19,7 +19,10 @@ def test_protocol_names_one_authority_and_forward_only_recovery():
     assert "<proposal_sha>" in protocol["transition"]["command_shape"]
     assert protocol["stale_result"] == "STALE_NOT_ADOPTED"
     assert protocol["recovery"] == "FORWARD_CORRECTION_ONLY_AFTER_CUTOVER"
+    assert protocol["recovery_snapshot"]["immutable"] is True
+    assert protocol["recovery_snapshot"]["sha"] == "7c598e82a3713290613456c9cbf411b0114ef96a"
     assert protocol["alternate_authority_refs"] == []
+    assert "POST_COMPLETION_ONLY SigLIP2/migration documentation" in protocol["scope_exclusions"]
     assert protocol["unrelated_controller_refs"] == [
         "refs/heads/controller/gate1/*",
         "refs/heads/controller/gate2/*",
@@ -36,6 +39,11 @@ def test_receipt_schema_binds_base_candidate_and_pointer_separately():
 
     assert schema["properties"]["task"]["const"] == "P0a"
     assert "selected_base" in properties
+    assert properties["selected_base"]["properties"]["authority_domain"]["const"] == "REMAINING_WORK_CONTROLLER"
+    assert properties["accepted_outcome_reconciliation"]["contains"]["properties"]["task"]["const"] == "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY"
+    assert "authority_domain" in properties["selected_base"]["required"]
+    assert "registry_fingerprints" in properties["base_state_summary"]["required"]
+    assert "recovery_snapshot" in schema["required"]
     assert "p0a_candidate" in properties
     assert "evidence_head" in properties
     assert "authority_ref" in properties
@@ -60,5 +68,8 @@ def test_race_fixture_uses_disposable_git_repositories():
     fixture = (RUN / "git-ref-race-fixtures.sh").read_text()
     assert "git init --bare" in fixture
     assert "update-ref" in fixture
+    assert 'update-ref "$authority_fixture" "$proposal_b" "$expected_old"' in fixture
+    assert 'recorded_old=$(awk' in fixture
+    assert "object_format" in fixture
     assert "refs/heads/controller/remaining-work/authoritative" in fixture
     assert "push origin" in fixture

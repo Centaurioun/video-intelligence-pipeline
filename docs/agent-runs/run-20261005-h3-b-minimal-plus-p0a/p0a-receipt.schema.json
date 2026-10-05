@@ -6,9 +6,9 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "task", "status", "owner_authorization_reference",
-    "selected_base", "base_state_summary", "accepted_outcome_reconciliation",
+    "selected_base", "recovery_snapshot", "base_state_summary", "accepted_outcome_reconciliation",
     "unresolved_inflight_outcomes", "authority_ref", "authority_ref_before",
-    "authority_ref_after", "bootstrap_operation", "expected_old_semantics",
+    "authority_ref_after", "unrelated_controller_refs", "bootstrap_operation", "expected_old_semantics",
     "fixture_tests", "remote_semantics", "p0a_candidate", "evidence_head",
     "atlas_registry_mutation", "code_review", "problems", "p0b_required_base"
   ],
@@ -19,18 +19,46 @@
     "owner_authorization_reference": {"type": "string", "minLength": 1},
     "selected_base": {
       "type": "object", "additionalProperties": false,
-      "required": ["sha", "tree", "branch_ref", "parent_lineage"],
+      "required": ["sha", "tree", "branch_ref", "authority_domain", "parent_lineage"],
       "properties": {
         "sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
         "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
         "branch_ref": {"type": "string"},
+        "authority_domain": {"const": "REMAINING_WORK_CONTROLLER"},
         "parent_lineage": {"type": "array", "items": {"type": "string"}}
       }
     },
-    "base_state_summary": {"type": "object"},
-    "accepted_outcome_reconciliation": {"type": "array", "items": {"type": "object"}},
+    "recovery_snapshot": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ref", "sha", "tree", "immutable"],
+      "properties": {
+        "ref": {"const": "refs/heads/snapshot/pre-h3-e02-c01-c02-b-minimal-plus-20261005"},
+        "sha": {"const": "7c598e82a3713290613456c9cbf411b0114ef96a"},
+        "tree": {"const": "b486ea879e082391db511edefe479626567b9b1f"},
+        "immutable": {"const": true}
+      }
+    },
+    "base_state_summary": {
+      "type": "object",
+      "required": ["controller_state_blob", "atlas_blob", "registry_blob", "progress_blob", "node_states", "registry_fingerprints", "progress"],
+      "properties": {
+        "controller_state_blob": {"type": "string"},
+        "atlas_blob": {"type": "string"},
+        "registry_blob": {"type": "string"},
+        "progress_blob": {"type": "string"},
+        "node_states": {"type": "object"},
+        "registry_fingerprints": {"type": "object"},
+        "progress": {"type": "object"}
+      }
+    },
+    "accepted_outcome_reconciliation": {
+      "type": "array",
+      "items": {"type": "object", "required": ["task", "status", "evidence_ref"], "properties": {"task": {"type": "string"}, "status": {"type": "string"}, "evidence_ref": {"type": "string"}}},
+      "contains": {"type": "object", "properties": {"task": {"const": "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY"}, "status": {"const": "ADOPTION_VERIFIED"}}, "required": ["task", "status"]}
+    },
     "unresolved_inflight_outcomes": {"type": "array", "items": {"type": "object"}},
     "authority_ref": {"const": "refs/heads/controller/remaining-work/authoritative"},
+    "unrelated_controller_refs": {"const": ["refs/heads/controller/gate1/*", "refs/heads/controller/gate2/*"]},
     "authority_ref_before": {"type": "object"},
     "authority_ref_after": {"type": "object"},
     "bootstrap_operation": {"type": "object"},

@@ -19,6 +19,13 @@
     "selection": "select the unique latest complete accepted controller root; do not synthesize it from unrelated result branches",
     "stop_if": "no unique complete accepted root exists or a relevant accepted result cannot be reconciled"
   },
+  "recovery_snapshot": {
+    "ref": "refs/heads/snapshot/pre-h3-e02-c01-c02-b-minimal-plus-20261005",
+    "sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
+    "tree": "b486ea879e082391db511edefe479626567b9b1f",
+    "immutable": true,
+    "may_be_selected_as_current_base_without_fresh_inventory": false
+  },
   "bootstrap": {
     "mode": "CREATE_IF_ABSENT",
     "initial_target": "the uniquely selected complete accepted controller BASE_SHA",
@@ -66,6 +73,7 @@
     "alternate mutable authority pointer",
     "Atlas or contract-registry mutation in P0a",
     "canonical-main integration",
-    "Gate promotion"
+    "Gate promotion",
+    "POST_COMPLETION_ONLY SigLIP2/migration documentation"
   ]
 }

@@ -25,7 +25,7 @@ init_case() {
     git -C "$seed" push -q origin main
     git --git-dir="$bare" symbolic-ref HEAD refs/heads/main
     if [ "$with_authority" = yes ]; then
-        git --git-dir="$bare" update-ref refs/heads/controller/remaining-work/authoritative "$old" "$(printf '%040d' 0)"
+        git --git-dir="$bare" update-ref refs/heads/controller/remaining-work/authoritative "$old" "$zero"
     fi
     git clone -q "$bare" "$case_root/a"
     git clone -q "$bare" "$case_root/b"
@@ -146,7 +146,7 @@ init_case absent no
 explicit_expected_old_checks "$root/absent"
 run_competing_pushes "$root/absent"
 winner=$(cat "$root/absent/winner.sha")
-if git --git-dir="$root/absent/remote.git" update-ref refs/heads/controller/remaining-work/authoritative "$winner" "$(printf '%040d' 0)" > "$root/absent/second-create.log" 2>&1; then
+if git --git-dir="$root/absent/remote.git" update-ref refs/heads/controller/remaining-work/authoritative "$winner" "$zero" > "$root/absent/second-create.log" 2>&1; then
     echo 'second expected-absent create unexpectedly succeeded' >&2
     exit 1
 fi
