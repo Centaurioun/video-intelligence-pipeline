@@ -9,9 +9,23 @@
 
 ## Goal
 
+## Worker-mode amendment
+
+This Goal uses the runtime's worker-mode routing:
+
+- substantial implementation writer → peer/top-level Luna Medium worker thread;
+- exact-candidate gating verifier → peer/top-level Luna Medium worker thread;
+- gating reviewer that can block/approve continuation → peer/top-level Luna Medium worker thread;
+- shared-seam resolution → peer/top-level Luna Medium worker thread;
+- lightweight read-only exploration/preflight/evidence lookup → native Luna Medium subagent allowed.
+
+Do not silently fall back from a required peer worker to a native subagent.
+
+Already-completed or currently-running read-only helper subagents from before this amendment remain valid and should not be restarted solely for routing purity.
+
 ## Mandatory first-writer review gate
 
-Before the first product-code writer is dispatched, spawn one fresh Luna Medium `reviewer` against:
+Before the first product-code writer is dispatched, create one fresh peer/top-level Luna Medium `reviewer` thread against:
 - the current rollout runtime package;
 - `docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md`;
 - this Area Goal;
