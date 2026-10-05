@@ -37,7 +37,14 @@
     "P-H3-B05-224-TRUST-LICENSE-DISPOSITION-PENDING"
   ],
   "durable_handoff": "docs/agent-runs/run-20261005-h3-b05-224-candidate-identity-input-availability-audit/audit.md",
-  "push_status": "PENDING_NON_FORCE_PUSH",
-  "pre_push_checks": {"workspace_verifier": "EXIT_1_EXPECTED_BRANCH_NOT_MAIN_ONLY; all other checks including embedded tracked-file secret scan passed", "scoped_secret_scan": "NO_MATCHES", "json_parse": "PASS", "git_diff_check": "PASS"},
-  "next_action": "Obtain explicit architecture approval of a versioned exact identity construction; separately establish F3 exact VERIFIED_PASS and complete the authorized manifest evidence path before any hash computation."
+  "push_status": "NON_FORCE_PUSH_SUCCEEDED",
+  "pre_push_checks": {
+    "workspace_verifier": "EXIT_1_EXPECTED_BRANCH_NOT_MAIN_ONLY; all other checks including embedded tracked-file secret scan passed",
+    "scoped_secret_scan": "NO_MATCHES",
+    "json_parse": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "next_action": "Obtain explicit architecture approval of a versioned exact identity construction; separately establish F3 exact VERIFIED_PASS and complete the authorized manifest evidence path before any hash computation.",
+  "audit_commit": "5933d26e8adc00091449caaf45745a025ae91987",
+  "execution_remote_checkpoint": "origin/integration/h3-a07-verified-adoption-20261005 advanced from fdafe26482485a2ee1d945cc63998c29f16f5c63 to 5933d26e8adc00091449caaf45745a025ae91987 via normal fast-forward push"
 }
