@@ -228,12 +228,26 @@ Do not:
 - compare candidate raw cosine magnitudes;
 - rerun only the losing candidate after protocol changes.
 
+## Run-Manifest / Result Digest Ordering
+
+Avoid circular provenance references.
+
+Required ordering:
+
+1. finalize the candidate run manifest after the run configuration/results references are known;
+2. compute the immutable run-manifest digest;
+3. build the analyzed result artifact under `B10_result-schema.json` v2 and include that run-manifest digest;
+4. the run manifest may contain a non-hashed result artifact reference, but must not embed the result artifact digest if the result itself embeds the run-manifest digest.
+
+This creates a directed provenance chain rather than an impossible digest cycle.
+
 ## Output Files
 
 Each benchmark execution should produce:
 
 - one run manifest per candidate/run;
 - raw ranked result records;
+- analyzed result artifacts validating against `B10_result-schema.json` v2;
 - blinded pooled annotation input;
 - frozen relevance judgments;
 - metric output;
