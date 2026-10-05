@@ -65,8 +65,8 @@ source verification
 → private staging
 → complete private staged-set verification
 → finalize all deterministic release/manifest digests
-→ freeze the staged generation for publication
-→ atomic no-replace rename into the fresh final generation name
+→ close the implementation write phase for the staged generation
+→ atomic no-replace rename within the same release-root/filesystem namespace into the fresh final generation name
 → transaction COMMITTED
 ```
 
@@ -76,7 +76,7 @@ No content-verification step that can make the transaction fail remains after th
 
 ### 4.2 Mandatory verification happens before visibility
 
-Before publication, the implementation must prove against the private staged generation:
+Before publication, the implementation must prove against the private staged generation. The private staging directory must be created inside the same release-root/filesystem namespace required for the final atomic rename:
 
 - exact closed file set;
 - exact path/role/size/digest bindings;
@@ -107,11 +107,13 @@ It must not:
 
 The implementation must preserve the already-verified object identity across the rename operation using the strongest descriptor/inode evidence available on the supported platform.
 
+"Close the implementation write phase" is a logical transaction boundary: after private verification succeeds, this implementation performs no more content writes to the staged generation. This spec does not require a new chmod/immutable-bit protocol.
+
 ## 5. Post-commit diagnostics
 
 The original mandatory "re-open/reverify published output and roll it back on failure" contract is superseded.
 
-A post-commit diagnostic may still:
+A post-commit diagnostic may still be run for observability or later admission evidence. It never gates or rolls back the already-committed publication transaction. Such a diagnostic may:
 
 - confirm the final namespace entry resolves to the object that was published;
 - re-read bytes for observability or integrity monitoring;
