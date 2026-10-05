@@ -1,0 +1,43 @@
+{
+  "common_base": "786b5a14b8d40452e74edb0e1fc903cc821d533b",
+  "product_candidate": "d9d37c616ba38d30b3981af6123e81c5f881ca58",
+  "product_candidate_tree": "60061a680c4b94853383edd5d8827bca856972d6",
+  "files": [
+    {
+      "path": "src/vip_fvs/enumeration_store.py",
+      "source_candidate": "f06e424c14be416a0600ac48b0190726fc301958",
+      "expected_blob": "a87f5d0d13f5029a54fb8dd89e9a93f0e705426b",
+      "integrated_blob": "a87f5d0d13f5029a54fb8dd89e9a93f0e705426b",
+      "result": "MATCH"
+    },
+    {
+      "path": "src/vip_fvs/source_scope_view.py",
+      "source_candidate": "ec034db2f750d856c75b602da685bf6ce548b607",
+      "expected_blob": "cffdcba13668d28240a9c41426910e7d2c18af8e",
+      "integrated_blob": "cffdcba13668d28240a9c41426910e7d2c18af8e",
+      "result": "MATCH"
+    },
+    {
+      "path": "src/vip_fvs/scope_enumeration_policy.py",
+      "source_candidate": "ec034db2f750d856c75b602da685bf6ce548b607",
+      "expected_blob": "0454dda9506d0b65ee1b6c07995054d13b2c81cc",
+      "integrated_blob": "0454dda9506d0b65ee1b6c07995054d13b2c81cc",
+      "result": "MATCH"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_enumeration_store.py",
+      "source_candidate": "f06e424c14be416a0600ac48b0190726fc301958",
+      "expected_blob": "1c821cb49ed1873a9daad2ad36204936dd96009c",
+      "integrated_blob": "1c821cb49ed1873a9daad2ad36204936dd96009c",
+      "result": "MATCH"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_source_view_and_policy.py",
+      "source_candidate": "ec034db2f750d856c75b602da685bf6ce548b607",
+      "expected_blob": "15a3c3cd7c89abe243a837c75ba10d3303dd74ac",
+      "integrated_blob": "15a3c3cd7c89abe243a837c75ba10d3303dd74ac",
+      "result": "MATCH"
+    }
+  ],
+  "all_match": true
+}

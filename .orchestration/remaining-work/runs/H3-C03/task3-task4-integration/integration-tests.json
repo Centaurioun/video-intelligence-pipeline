@@ -1,0 +1,77 @@
+{
+  "task": "H3-C03-TASK3-TASK4-VERIFIED-DELTA-INTEGRATION",
+  "product_candidate_sha": "d9d37c616ba38d30b3981af6123e81c5f881ca58",
+  "product_candidate_tree": "60061a680c4b94853383edd5d8827bca856972d6",
+  "environment": {
+    "python": "3.14.7",
+    "pytest": "8.3.3",
+    "project_interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "network_or_install": false
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/vip_fvs/unit/test_enumeration_store.py tests/vip_fvs/unit/test_enumeration_contracts.py tests/vip_fvs/unit/test_source_view_and_policy.py tests/vip_fvs/unit/test_source_adapter.py",
+    "result": "PASS",
+    "passed": 105,
+    "failed": 0,
+    "note": "The requested test_source_scope_view_and_policy.py path is absent; the exact existing module is test_source_view_and_policy.py."
+  },
+  "integration_probe": {
+    "method": "temporary evidence-local runtime probe; no product/test path added",
+    "public_put_revocation_to_task4_resolution": "PASS",
+    "immutable_snapshot_and_policy_allow_before_revocation": "PASS",
+    "fresh_store_observes_revoked": "PASS",
+    "fresh_task4_resolution_refuses_after_revocation": "PASS_DECISION_REVOKED",
+    "fabricated_equal_generation_stability_lease": "REFUSED_BEFORE_POLICY_OR_STORE_INTERACTION",
+    "stability_lease_supported": false,
+    "refusal_availability": "NOT_OBSERVED",
+    "refusal_completeness": "NOT_OBSERVED",
+    "member_enumeration_calls": 0,
+    "concurrent_distinct_public_revocations": {
+      "result": "PASS",
+      "one_success": true,
+      "one_IDENTITY_PAYLOAD_CONFLICT_refusal": true,
+      "revocation_records_for_decision": 1,
+      "authority_events_for_decision": 1,
+      "task4_resolution_during_race": "DECISION_REVOKED",
+      "fresh_resolution_after_race": "DECISION_REVOKED",
+      "hang": false,
+      "false_allow_after_completed_durable_revocation": false
+    },
+    "lower_level_store_primitives_required_for_public_revocation": false,
+    "diagnostic_retries": [
+      "Initial system-python probe could not import Pillow; rerun with the existing project .venv interpreter passed.",
+      "Initial race harness did not catch the API's ValueError refusal; corrected harness caught IDENTITY_PAYLOAD_CONFLICT and passed."
+    ]
+  },
+  "task3_deterministic_races": {
+    "result": "PASS",
+    "evidence": "focused test_enumeration_store.py included in the 105-pass run",
+    "cases": [
+      "same-root thread race",
+      "two EnumerationStore instances",
+      "cross-process race",
+      "crash record-without-event remains DURABLE_RECORD_UNRESOLVED"
+    ]
+  },
+  "compileall": "PASS",
+  "git_diff_check": "PASS",
+  "generic_workspace_verifier": {
+    "result": "FAIL_WITH_RECORDED_BASELINE_FINDINGS",
+    "exit_code": 1,
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "unexpected source files outside verifier authorized paths, including candidate files and pre-existing enumeration_contracts.py, multi_source_index.py, and semantic_index.py"
+    ],
+    "candidate_classification": "Verifier reports branch/source-authorization policy findings; exact candidate delta is the five authorized paths and no unrelated controller/Atlas/product paths were introduced."
+  },
+  "secret_scan": "PASS: generic workspace verifier high-confidence tracked-file scan found no matches",
+  "exact_changed_path_audit": "PASS: cumulative product/test delta contains exactly five authorized paths",
+  "task4_reproduced_verification": {
+    "head": "75746d2ead977452a99f6c891dadbc7be122f8a6",
+    "focused_test_result": "97 focused tests PASS",
+    "product_test_delta_after_product_candidate": [],
+    "original_independent_review_artifact": "NOT_OBSERVED"
+  }
+}

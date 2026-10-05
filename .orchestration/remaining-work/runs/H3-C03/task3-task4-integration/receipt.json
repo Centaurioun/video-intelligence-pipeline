@@ -1,0 +1,40 @@
+{
+  "TASK": "H3-C03-TASK3-TASK4-VERIFIED-DELTA-INTEGRATION",
+  "STATUS": "C03_TASK3_TASK4_INTEGRATION_GREEN",
+  "COMMON_BASE": "786b5a14b8d40452e74edb0e1fc903cc821d533b",
+  "TASK3_CANDIDATE": "f06e424c14be416a0600ac48b0190726fc301958",
+  "TASK3_TREE": "46f4ec157fe4c0630ddace481148ae5aec132b3c",
+  "TASK4_CANDIDATE": "ec034db2f750d856c75b602da685bf6ce548b607",
+  "TASK4_TREE": "87f0305ca69183d062190d0d12e161237e1e1f46",
+  "PRODUCT_CANDIDATE_SHA": "d9d37c616ba38d30b3981af6123e81c5f881ca58",
+  "PRODUCT_CANDIDATE_TREE": "60061a680c4b94853383edd5d8827bca856972d6",
+  "CHANGED_PATHS": [
+    "src/vip_fvs/enumeration_store.py",
+    "src/vip_fvs/source_scope_view.py",
+    "src/vip_fvs/scope_enumeration_policy.py",
+    "tests/vip_fvs/unit/test_enumeration_store.py",
+    "tests/vip_fvs/unit/test_source_view_and_policy.py"
+  ],
+  "BLOB_EQUALITY": "PASS: all five blobs MATCH; see blob-map.json",
+  "TASK3_ATOMICITY": "PASS: typed identities, serialized revocation uniqueness, thread/instance/cross-process races, REVOKED status, one record/event, and crash unresolved behavior covered",
+  "TASK4_STABILITY_LEASE": "PASS: unsupported and fail-closed; equal-generation forged lease refused",
+  "PUBLIC_REVOCATION_POLICY_INTEGRATION": "PASS: public put_revocation used; lower-level write primitives not required",
+  "IMMUTABLE_SNAPSHOT_POSITIVE_PATH": "PASS: valid snapshot + current exact-scope policy + UNREVOKED decision resolves ALLOW",
+  "REVOCATION_RESOLUTION": "PASS: fresh resolution and separate store instance observe REVOKED; post-race resolution refuses",
+  "NO_MEMBER_ENUMERATION": "PASS: zero calls during view/policy authority resolution",
+  "FOCUSED_TESTS": "PASS: 105 passed",
+  "RACE_TESTS": "PASS: deterministic Task3 races and integrated public revocation race; no hang, one record/event, no post-commit false ALLOW",
+  "REGRESSIONS": "compileall PASS; git diff --check PASS; high-confidence tracked secret scan PASS; exact changed-path audit PASS; workspace verifier FAIL with findings recorded in integration-tests.json",
+  "CODE_REVIEW": "APPROVE WITH MINOR SUGGESTION; independent reviewer found no Critical/Important issues; integration probe closes the suggested public-revocation-to-policy-resolution gap",
+  "PROBLEMS": [
+    "Canonical main sync blocker: origin/main is 61 commits ahead while its local main worktree has pre-existing staged modifications/deletions; preserved without mutation.",
+    "Workspace verifier repository-wide findings are listed in integration-tests.json."
+  ],
+  "CONTRACT_DELTAS": [],
+  "CONTROLLER_STATE_CHANGED": false,
+  "TASK5_STARTED": false,
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "exact combined-candidate verification; Task5 remains blocked pending later orchestration reconciliation",
+  "TASK4_VERIFICATION_HEAD": "75746d2ead977452a99f6c891dadbc7be122f8a6",
+  "TASK4_VERIFICATION_PRODUCT_TEST_DELTA_AFTER_CANDIDATE": []
+}
