@@ -94,7 +94,7 @@
     "H3-A07 exact-candidate verification",
     "Task 11 downstream compatibility input"
   ],
-  "PUSH_STATUS": "PUSHED_NON_FORCE; receipt-only checkpoint follows",
+  "PUSH_STATUS": "PUSHED_NON_FORCE",
   "INITIAL_PUSHED_HEAD_SHA": "3919a7961784e89965b5c08ec5c63ccf976b4b76",
   "NEXT_ACTION": "exact-candidate verification before A07"
 }
