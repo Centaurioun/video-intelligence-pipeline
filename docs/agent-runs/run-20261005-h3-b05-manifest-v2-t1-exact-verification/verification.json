@@ -1,0 +1,93 @@
+{
+  "task": "H3-B05-MANIFEST-V2-T1-F1-EXACT-CANDIDATE-VERIFICATION",
+  "type": "VERIFY_ONLY",
+  "status": "VERIFIED_FAIL_EVIDENCE_INCONSISTENCY",
+  "plan_base": "734d85b9bbb7e975af231240488907135fbd2856",
+  "plan_base_tree": "f82309d41f31b4d821e76f2a14e70278de1b02ea",
+  "approved_design": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+  "candidate_sha": "59b5c7546ee05306547fa734447db3f6988cdae5",
+  "candidate_tree": "cf8dd703ac83f3086f43820a8d4ca91adef6f753",
+  "candidate_blobs": {
+    "schemas/protected-model-release-manifest.v2.json": "66a23d67080be8f5cbb2cd36effe02a4af08d8d9",
+    "experiments/persistent_local_index/tests/test_model_release_manifest.py": "2b0b41dc505a94aa9f46f019047ea637892c7732"
+  },
+  "plan_base_is_candidate_ancestor": true,
+  "merge_base": "734d85b9bbb7e975af231240488907135fbd2856",
+  "plan_base_to_candidate_changed_paths": [
+    "experiments/persistent_local_index/tests/test_model_release_manifest.py",
+    "schemas/protected-model-release-manifest.v2.json"
+  ],
+  "candidate_to_evidence_head": "2f5f89d5a5a22af5f33f422fe2f6c2434bff41b9",
+  "candidate_to_evidence_changed_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/green.log",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/independent-review-v2.md",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/independent-review.md",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/receipt.json",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/red.log",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/repair-green.log",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/repair-red.log",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/schema-freeze.json",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/workspace-verifier.log"
+  ],
+  "v1": {
+    "path": "docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/model-admission-manifest-schema.json",
+    "absent_from_plan_base_and_candidate": true,
+    "historical_commit": "162436e298fe636b47023bc3db0b0b75ed1563b4",
+    "historical_blob": "981977e06e0e3154b770739bf7523c1e477523dc",
+    "historical_semantics_confirmed": [
+      "schema_version is protected-model-release-manifest.v1",
+      "weights_sha256 remains the v1 aggregate field"
+    ],
+    "candidate_did_not_add_or_change_path": true
+  },
+  "structural_checks": {
+    "exact_v2_schema_version": "PASS",
+    "closed_top_level_and_governed_nested_objects": "PASS",
+    "role_enum_exact": ["runtime_weight", "runtime_processor_tokenizer_asset", "auxiliary_evidence"],
+    "source_and_release_sets_distinct": "PASS",
+    "at_least_one_runtime_weight_per_set": "PASS",
+    "processor_role_limited_to_exactly_six_approved_paths": "PASS",
+    "all_six_processor_paths_required_in_each_set": "PASS",
+    "raw_weights_content_sha256_and_weight_set_manifest_digest_distinct": "PASS",
+    "processor_digest_and_image_preprocessing_digest_distinct": "PASS",
+    "source_and_release_set_digests_distinct": "PASS",
+    "full_release_manifest_digest_explicit": "PASS",
+    "role_assignment_digest_explicit": "PASS",
+    "selection_authority_expected_digest_bindings_explicit": "PASS",
+    "transformation_nullable_only_for_documented_identical_set_projection_otherwise_immutable_ref_hash_and_both_set_bindings_required": "PASS",
+    "v1_weights_sha256_alias_not_reused_in_v2": "PASS"
+  },
+  "fresh_commands": {
+    "json": "python3 -m json.tool schemas/protected-model-release-manifest.v2.json",
+    "pytest": "PYTHONPATH=experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_release_manifest.py",
+    "pytest_result": "14 passed in 0.02s",
+    "environment": "Existing repository .venv; Python 3.14.7, pytest 8.3.3, numpy 2.5.3; no environment mutation or network use",
+    "compileall": "passed using existing repository .venv Python",
+    "diff_check": "git diff --check PLAN_BASE F1_CANDIDATE passed"
+  },
+  "evidence_count_disposition": {
+    "green_log": "14 passed in 0.01s",
+    "schema_freeze_green_result": "12 passed",
+    "repair_red": "2 failed, 12 passed",
+    "repair_green": "14 passed",
+    "receipt": "14 passed",
+    "independent_review_v2": "PASS; records exact candidate and 14 tests",
+    "history": "schema-freeze.json and green.log were introduced together in commit acafbe4b2b1af47579268535115ee114361c2401; no prior green-log revision or intervening correction exists",
+    "disposition": "UNRESOLVED. Twelve corresponds to the pre-repair passing-test count visible in repair-red, so stale pre-repair bookkeeping is plausible. However the committed schema-freeze result names the same green.log whose bytes say 14, and repository history does not establish that the 12 value is a pre-repair record. Do not weaken the evidence chain or treat this as conclusively nonblocking.",
+    "blocking": true
+  },
+  "review_findings": [
+    {
+      "id": "P-H3-B05-T1-VERIFY-EVIDENCE-COUNT-001",
+      "severity": "BLOCKING",
+      "finding": "The initial freeze record reports 12 passed for green.log while that log, repair-green.log, receipt.json, independent-review-v2.md, and fresh exact-F1 verification report 14 passed. Evidence available does not conclusively establish that schema-freeze.json is stale pre-repair bookkeeping.",
+      "product_or_test_files_modified": false,
+      "historical_evidence_files_modified": false
+    }
+  ],
+  "problems": ["P-H3-B05-T1-VERIFY-EVIDENCE-COUNT-001"],
+  "writes": ["docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-exact-verification/verification.json"],
+  "push_status": "PENDING",
+  "unlocks": [],
+  "next_action": "Owner-directed reconciliation of the historical evidence-count inconsistency, then rerun exact F1 verification. Do not begin T2."
+}
