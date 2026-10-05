@@ -9,7 +9,7 @@
     {"fact":"accepted checkpoint","source":"independent immutable controller publication receipt/checkpoint referenced by current vector","authority":"exact accepted ledger/handoff head; missing or mismatch blocks"},
     {"fact":"approved target identity and head","source":"current-publication vector and independently resolved exact approved target binding","authority":"exact identity + commit; disagreement blocks"},
     {"fact":"selection currentness","source":"equality of six selected ledger/checkpoint/handoff tuples and target binding with current vector, plus full-history proof of one eligible leaf","authority":"validated by G02 preflight; never caller asserted"},
-    {"fact":"mutation race exclusion","source":"CAS integration reservation on the publication serialization domain","authority":"blocks root publication until G02 commit/abort/recovery disposition"}
+    {"fact":"mutation race exclusion","source":"CAS integration reservation on the publication serialization domain","authority":"blocks root publication and every approved-target writer until G02 commit/abort/recovery disposition; if target writers can bypass it, E2 remains blocked"}
   ],
   "bypass_sources_forbidden": ["caller-supplied current history","selection manifest as freshness oracle","Atlas current-state value","branch or latest lookup","filesystem newest-file search","raw remote ref tip"],
   "implementation_authorized": false

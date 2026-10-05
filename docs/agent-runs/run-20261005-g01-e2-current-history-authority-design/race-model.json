@@ -14,7 +14,7 @@
     {"case":"checkpoint replaced, missing, rolled back, or divergent","result":"current tuple/history validation fails; no reservation or integration"},
     {"case":"selected handoff superseded after selection","result":"current vector mismatch or full-history unique-leaf proof fails; no substitution; new selection/matrix required"},
     {"case":"approved target moves before reservation","result":"exact target comparison/CAS condition fails; classify stale and refuse before integration mutation"},
-    {"case":"approved target writer bypasses controller after reservation","result":"all target writers must participate in the reservation domain or first target mutation must use expected-head CAS from reserved head; otherwise E2 remains blocked"},
+    {"case":"approved target writer bypasses controller during reservation","result":"all target writers must participate in the reservation domain for the full interval; first-mutation CAS alone is insufficient; otherwise E2 remains blocked"},
     {"case":"successful integration result recorded but governed target head not advanced","result":"COMMITTED is invalid; target head and terminal attempt receipt advance jointly with reservation CAS"},
     {"case":"crash or lost response during joint target/reservation commit","result":"compare immutable attempt receipt, exact target state, and governed vector; finish only the same idempotent CAS or enter RECOVERY_REQUIRED"},
     {"case":"crash after reservation before any integration write","result":"recover from immutable attempt evidence; explicit CAS to ABORTED only with proof no mutation started"},
@@ -22,6 +22,6 @@
     {"case":"lost CAS response","result":"read current record and immutable attempt receipt; match exact publication/attempt identity; never blindly replay"}
   ],
   "reservation_states": ["ACQUIRED","INTEGRATING","COMMITTED","ABORTED","RECOVERY_REQUIRED"],
-  "unsafe_shortcuts": ["timeout-based lock stealing","read-then-write without CAS","independent per-root pointer reads as an atomic vector","raw Git ref trust","caller asserted freeze"],
+  "unsafe_shortcuts": ["timeout-based lock stealing","read-then-write without CAS","independent per-root pointer reads as an atomic vector","raw Git ref trust","caller asserted freeze","first-mutation target CAS while outside writers can still move target"],
   "implementation_authorized": false
 }
