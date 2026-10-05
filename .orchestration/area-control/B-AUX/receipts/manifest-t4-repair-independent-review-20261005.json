@@ -1,0 +1,51 @@
+{
+  "schema_version": "area-receipt-v1",
+  "area": "B-AUX",
+  "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
+  "worker_mode": "PEER_THREAD",
+  "thread_id": "01a10dd8-1c98-7891-8a27-0f4589a0bd81",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "candidate_sha": "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
+  "candidate_tree": "9d469b768db0ee533c358cc559e3d73563f211ab",
+  "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+  "changed_paths": [
+    "experiments/persistent_local_index/protected_model_release.py",
+    "scripts/verify-protected-model-release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+  ],
+  "review_disposition": "NEEDS_WORK",
+  "findings": [
+    {
+      "severity": "P1",
+      "file": "experiments/persistent_local_index/protected_model_release.py",
+      "line": 177,
+      "summary": "Destination swap protection ends after stage creation: code resolves the pinned descriptor to a path then path-based mkdir/open can redirect subsequent staged writes; current test exercises only initial mkdir swap."
+    },
+    {
+      "severity": "P1",
+      "file": "experiments/persistent_local_index/protected_model_release.py",
+      "line": 134,
+      "summary": "Quarantine is not an atomic exact-inode operation: stat(name) then rename-by-name can move an unrelated replacement; attempted restore may fail and result is ignored; caller ignores withdrawal failure."
+    },
+    {
+      "severity": "P2",
+      "file": "experiments/persistent_local_index/tests/test_protected_model_release_cli.py",
+      "line": 11,
+      "summary": "Missing successful CLI verify-only no-write and explicit synthetic-publication opt-in cases; current post-publish failure test does not mutate published bytes to verify detection."
+    }
+  ],
+  "reviewed_claims": {
+    "no_replace_fallback": "PASS_SOURCE_INSPECTION_DARWIN_RENAMEATX_NP_EXCLUSIVE",
+    "target_filesystem_behavior": "NOT_EXECUTED_BY_REVIEWER",
+    "changed_path_scope": "PASS",
+    "checkout_clean": "PASS",
+    "diff_check": "PASS",
+    "test_suite": "NOT_RUN_READ_ONLY_REVIEW"
+  },
+  "writer_continuation": "GATED_NEEDS_WORK; candidate frozen until current exact verification concludes, then dispatch next bounded PEER_THREAD repair.",
+  "created_at": "2026-10-05T20:41:07Z"
+}

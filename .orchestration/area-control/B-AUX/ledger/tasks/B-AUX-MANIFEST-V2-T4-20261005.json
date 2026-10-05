@@ -2,7 +2,7 @@
   "schema_version": "b-aux-task-packet-v1",
   "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
   "area": "B-AUX",
-  "status": "REPAIRED_CANDIDATE_GATING",
+  "status": "NEEDS_WORK_VERIFIER_IN_FLIGHT",
   "authorization_basis": {
     "user_goal": "Advance B-AUX to the maximum currently authorized verified state; generate bounded task packets and use Luna Medium workers.",
     "area_goal_ref": "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
@@ -132,7 +132,7 @@
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "DISPATCHED"
+      "status": "IN_PROGRESS"
     },
     "independent_review": {
       "worker_mode": "PEER_THREAD",
@@ -141,7 +141,9 @@
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "DISPATCHED"
+      "status": "COMPLETE_NEEDS_WORK",
+      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-repair-independent-review-20261005.json",
+      "disposition": "NEEDS_WORK"
     }
   },
   "repair_gate": {
@@ -169,6 +171,27 @@
     ],
     "candidate_sha": "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
     "candidate_tree": "9d469b768db0ee533c358cc559e3d73563f211ab",
-    "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-peer-repair-20261005.json"
+    "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-peer-repair-20261005.json",
+    "review_followup_required": [
+      {
+        "severity": "P1",
+        "file": "experiments/persistent_local_index/protected_model_release.py",
+        "line": 177,
+        "summary": "Destination swap protection ends after stage creation: code resolves the pinned descriptor to a path then path-based mkdir/open can redirect subsequent staged writes; current test exercises only initial mkdir swap."
+      },
+      {
+        "severity": "P1",
+        "file": "experiments/persistent_local_index/protected_model_release.py",
+        "line": 134,
+        "summary": "Quarantine is not an atomic exact-inode operation: stat(name) then rename-by-name can move an unrelated replacement; attempted restore may fail and result is ignored; caller ignores withdrawal failure."
+      },
+      {
+        "severity": "P2",
+        "file": "experiments/persistent_local_index/tests/test_protected_model_release_cli.py",
+        "line": 11,
+        "summary": "Missing successful CLI verify-only no-write and explicit synthetic-publication opt-in cases; current post-publish failure test does not mutate published bytes to verify detection."
+      }
+    ],
+    "candidate_mutation_allowed": false
   }
 }
