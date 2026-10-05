@@ -1,0 +1,2 @@
+sample_id,pseudonymous_source_id,source_revision_or_digest,selected_stream,sample_ordinal,pts,time_base_num,time_base_den,display_seconds_derived_only,sampling_policy_id,include_in_all_arms,freeze_status,notes
+SMP000001,SRC001,<AUTHORIZED_REPRODUCIBILITY_VALUE>,<STREAM_ID>,1,<INTEGER_PTS>,<INTEGER_NUM>,<INTEGER_DEN>,<DERIVED_DISPLAY_ONLY>,<FROZEN_POLICY_ID>,true,DRAFT,<OPTIONAL_NON_SENSITIVE_NOTE>
