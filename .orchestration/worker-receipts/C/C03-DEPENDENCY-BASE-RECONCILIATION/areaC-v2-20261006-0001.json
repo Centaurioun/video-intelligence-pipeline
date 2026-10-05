@@ -1,0 +1,71 @@
+{
+  "schema_version": "peer-reconciliation-receipt.v1",
+  "task_packet_id": "C03-DEPENDENCY-BASE-RECONCILIATION",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "NEEDS_CONTEXT",
+  "authority": {
+    "branch": "verification/c03-dependency-base-reconciliation-areaC-v2-20261006-0001",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "candidate_identity": {
+    "h3_b02": {
+      "sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+      "indexer_blob": "8400a3fb52945a539995b041f72f1c1370f64d40"
+    },
+    "h3_c02": {
+      "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+      "parent": "9fda5902049a29da2f88425cad46e89a3196f373",
+      "indexer_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+    },
+    "current_integration": {
+      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+      "indexer_blob": "b61db24259cf53f76b687ea572c24bee0037295b"
+    },
+    "c03_frozen_core": {
+      "version": "h3-c03-core-v1.0.2",
+      "sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+      "consumed_indexer_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40"
+    }
+  },
+  "ancestry": {
+    "b02_is_ancestor_of_c02": true,
+    "c02_is_ancestor_of_current_integration": false,
+    "b02_is_ancestor_of_current_integration": false,
+    "current_integration_is_ancestor_of_c02": false
+  },
+  "evidence": [
+    {
+      "source": ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+      "finding": "persistent_index_indexer sequence 1 has two edges; latest is H3-B02 f7f4156... producing 8400a3f... from f5c936d.... No edge declares 875122c..."
+    },
+    {
+      "source": ".orchestration/remaining-work/atlas/atlas.json",
+      "finding": "H3-C02 candidate_generation is 44a7d4d... with VERIFIED state, consumed contract_fingerprints omit persistent_index_indexer, and produced_contracts is empty. H3-C03 remains DIRTY_BY_CONTRACT_DELTA with candidate_generation null and consumed persistent_index_indexer=8400a3f..."
+    },
+    {
+      "source": ".orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md",
+      "finding": "Exact C02 diff changes only indexer.py and test_indexer.py; code moves staging mkdir into the per-source try and guards/truncates failure reporting. Receipt states CONTRACT_DELTAS=NONE observed and says no contract changes, but provides no indexer produced fingerprint or reconciliation to 8400a3f..."
+    },
+    {
+      "source": ".orchestration/remaining-work/runs/H3-C02/controller-adoption-p008-verified-20261005.json",
+      "finding": "C02 is adopted VERIFIED at exact 44a7d4d.../5206b1f...; consumed contracts omit indexer fingerprint. This adoption does not declare 875122c... as a produced contract."
+    },
+    {
+      "source": ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+      "finding": "Frozen C03 v1.0.2 explicitly pins persistent_index_indexer=8400a3f... and names H3-C02 and H3-B02 as hard build dependencies."
+    }
+  ],
+  "disposition": {
+    "c02_candidate_dependency_complete_for_frozen_c03": false,
+    "classification": "UNRESOLVED_CONTRACT_DELTA",
+    "reason": "The exact C02 candidate's indexer blob is 875122c..., while the B02-produced fingerprint and frozen C03 consumed fingerprint are both 8400a3f.... The available C02 contract records do not declare 875122c... as a produced contract or reconcile it to the frozen C03 pin. No API compatibility inference is made.",
+    "current_integration_satisfies_c03_dependencies_and_pin": false,
+    "reason_current_integration": "Current integration has indexer blob b61db242... and is not an ancestor of either candidate; the supplied exact B02/C02 candidate pair is not present as an ancestry-complete integration base."
+  },
+  "narrow_next_step": "Before any further C03 writer, the authorized Atlas/core authority must reconcile exact adopted C02 and B02 heads against the actual indexer blob. Either declare and verify the consumed C03 contract against an exact producer output through an authorized versioned core/Atlas reconciliation, or retain the 8400a3f... pin only on a base whose exact dependency composition actually contains that blob. Do not substitute blobs, cherry-pick, merge, or mark C03 ready as part of this receipt task.",
+  "terminal_identity_note": "The terminal commit SHA and remote branch tip cannot be embedded in the same immutable commit receipt without self-reference. They are reported alongside this receipt after push; no receipt amendment will be made."
+}
