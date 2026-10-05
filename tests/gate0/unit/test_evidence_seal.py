@@ -28,6 +28,7 @@ from gate0.feasibility import macos_stage_b_evidence_snapshot as snapshot_mod
 from gate0.feasibility import macos_stage_b_evidence_projection as projection_mod
 from gate0.feasibility import macos_stage_b_evidence_boundary as boundary_mod
 from tests.gate0.unit.evidence_dag_fixtures import write_capture_bundle
+from tests.gate0.unit.evidence_dag_interface_manifest import INTERFACE_MANIFEST
 
 
 _EXPECTED_S9_PROJECTION_MEMBERS = (
@@ -825,3 +826,53 @@ def test_normal_b_tree_reads_back_exact_git_objects(n4b_case):
         assert git_mod.read_blob_at(
             result.commit_sha, path,
         ) == getattr(n4b_case["handoff"].projection, field_name)
+
+# H3-A06 Task 10: downstream compatibility is frozen by the interface manifest.
+def test_downstream_task10_subject_remains_transient_application():
+    downstream = INTERFACE_MANIFEST["successor_downstream"]
+    assert downstream["task10"] == {
+        "n5_subject": "N4ATransientApplication",
+        "subject_source": "N4AProductionResult.transient_application",
+        "retargeting_forbidden": ["N4ASealHandoff", "S9"],
+    }
+
+
+def test_task11_p19_p20_and_measurement_only_keys_are_unchanged():
+    downstream = INTERFACE_MANIFEST["successor_downstream"]
+    assert downstream["task11"] == {
+        "predicates": ["P19", "P20"],
+        "p19_contract": "Every declared reference resolves to exactly one arm of §9.4, with the reference class tagged.",
+        "p20_contract": "The verifier assigns each recorded evidence value to exactly one declared retention mode; measurement-only is limited to the two closed-set digests, their P12 elision binding, and an absent pre-image.",
+        "p20_recording_artifacts": ["S8", "S9", "S11", "S12", "S10"],
+        "p20_modes": ["RETAINED_OBJECT", "RETAINED_SEAL_TIME_MEASUREMENT_ONLY"],
+        "p20_unbound_special_slots_outside_domain": [-4, -6],
+        "measurement_only_digest_keys": [
+            "requirements_blob_sha256",
+            "cms_signature_blob_sha256",
+        ],
+    }
+
+
+def test_tasks12_13_14_16_s9_inventory_is_exact():
+    downstream = INTERFACE_MANIFEST["successor_downstream"]
+    expected_members = [
+        ["S9/executable-code-region.bin", "executable_code_region_bytes"],
+        ["S9/Info.plist", "info_plist_bytes"],
+        ["S9/CodeResources", "code_resources_bytes"],
+        ["S9/superblob-index.bin", "superblob_index_bytes"],
+        ["S9/CodeDirectory", "code_directory_bytes"],
+        ["S9/Entitlements.blob", "entitlements_blob_bytes"],
+        ["S9/DER-Entitlements.blob", "der_entitlements_blob_bytes"],
+        ["S9/identity.json", "canonical_identity_json_bytes"],
+    ]
+    assert downstream["tasks12_13_14_16_s9_members"] == expected_members
+    assert len({path for path, _field in expected_members}) == 8
+    assert len({field for _path, field in expected_members}) == 8
+
+
+def test_task15_has_no_successor_behavior_delta():
+    downstream = INTERFACE_MANIFEST["successor_downstream"]
+    assert downstream["task15"] == {
+        "behavior_delta": [],
+        "authority_delta": [],
+    }

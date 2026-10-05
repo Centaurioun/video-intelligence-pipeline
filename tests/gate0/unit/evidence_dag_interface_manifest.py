@@ -1,6 +1,8 @@
-"""Plan-owned V7 interface truth copied from approved plan blob aad90adf.
+"""Plan-owned V7 interface truth with approved successor interface deltas.
 
-Do not edit this manifest to match implementation output.
+The original V7 declarations remain frozen; successor compatibility additions are
+copied from the approved projection-dataflow successor contract, not implementation
+output.
 """
 import json
 
@@ -5045,7 +5047,40 @@ INTERFACE_MANIFEST = json.loads(r'''{
       ],
       "classification": "PROTOCOL"
     }
-  ]
+  ],
+  "successor_downstream": {
+    "task10": {
+      "n5_subject": "N4ATransientApplication",
+      "subject_source": "N4AProductionResult.transient_application",
+      "retargeting_forbidden": ["N4ASealHandoff", "S9"]
+    },
+    "task11": {
+      "predicates": ["P19", "P20"],
+      "p19_contract": "Every declared reference resolves to exactly one arm of §9.4, with the reference class tagged.",
+      "p20_contract": "The verifier assigns each recorded evidence value to exactly one declared retention mode; measurement-only is limited to the two closed-set digests, their P12 elision binding, and an absent pre-image.",
+      "p20_recording_artifacts": ["S8", "S9", "S11", "S12", "S10"],
+      "p20_modes": ["RETAINED_OBJECT", "RETAINED_SEAL_TIME_MEASUREMENT_ONLY"],
+      "p20_unbound_special_slots_outside_domain": [-4, -6],
+      "measurement_only_digest_keys": [
+        "requirements_blob_sha256",
+        "cms_signature_blob_sha256"
+      ]
+    },
+    "tasks12_13_14_16_s9_members": [
+      ["S9/executable-code-region.bin", "executable_code_region_bytes"],
+      ["S9/Info.plist", "info_plist_bytes"],
+      ["S9/CodeResources", "code_resources_bytes"],
+      ["S9/superblob-index.bin", "superblob_index_bytes"],
+      ["S9/CodeDirectory", "code_directory_bytes"],
+      ["S9/Entitlements.blob", "entitlements_blob_bytes"],
+      ["S9/DER-Entitlements.blob", "der_entitlements_blob_bytes"],
+      ["S9/identity.json", "canonical_identity_json_bytes"]
+    ],
+    "task15": {
+      "behavior_delta": [],
+      "authority_delta": []
+    }
+  }
 }''')
 
 
