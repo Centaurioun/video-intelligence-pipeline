@@ -1,0 +1,11 @@
+{
+  "id": "B05-T2-T3-PREFLIGHT-INTERFACE-001",
+  "disposition": "FALSE_POSITIVE_AS_PHRASED_NOT_A_BLOCKER",
+  "basis": [
+    "candidate-admission.v2 requires separate PROCESSOR_BINDING, MANIFEST_V2, SOURCE_TRUST, and LICENSE_USE gate result fields and admits only through the separate final aggregate rule when all four pass and exact-purpose owner disposition requirements pass",
+    "owner decision explicitly keeps trust, license/use, processor, and manifest gates independent and says closure of one must neither set nor imply another",
+    "T4 plan requires all four independent gate outcomes plus exact-purpose owner disposition; no clause makes authority.local_synthetic_benchmark_candidate_admission=true a prerequisite for merely carrying SOURCE_TRUST evidence/status"
+  ],
+  "trust_record_cannot_grant_aggregate_admission": true,
+  "contrary_authoritative_evidence_found": false
+}

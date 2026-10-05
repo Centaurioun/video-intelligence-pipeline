@@ -1,0 +1,9 @@
+# Fresh Read-Only Interface Review — H3-B05 T2/T3 Integration
+
+**Disposition: ACCEPT_FOR_INTERFACE_INTEGRATION.** The frozen T2/T3 artifacts are interface-compatible for exact model identity, immutable revision, and purpose. Both sides expose the required candidate-identity hash slots: T2 candidate identity and each current digest binding; T3 candidate and owner disposition. The actual record values remain null/unobserved. The schemas permit consumer-visible differing hash values; they do not themselves enforce cross-record equality, which is a T4 verifier obligation.
+
+The T2 trust-root record is pending, with candidate identity and present-byte verification unobserved, owner approval false, and all authority booleans false. The T3 owner disposition is pending, with candidate identity null/unobserved. These records assert neither SOURCE_TRUST PASS nor LICENSE_USE PASS and cannot yield final admission. The separate aggregate rule in candidate-admission.v2 and the owner decision preserve gate independence; the trust record cannot grant aggregate admission. Therefore `B05-T2-T3-PREFLIGHT-INTERFACE-001` is a false positive as phrased when it treats `authority.local_synthetic_benchmark_candidate_admission=false` as a blocker to the interface integration.
+
+Notice semantics represent FULFILLED, UNFULFILLED, and NOT_APPLICABLE; unresolved applicability or requirement keeps fulfillment null; a known applicable prohibition and an observed applicable unfulfilled notice are blocking conditions. Unknown training-data terms alone are visible and nonblocking for this exact local purpose. Global license clearance remains false.
+
+The interface integration passes while `P-H3-B05-CANDIDATE-IDENTITY-CONSTRUCTION-UNSPECIFIED` remains an external architecture blocker for T4. No candidate hash was computed, no interface was repaired, and no T4 implementation was performed or authorized.

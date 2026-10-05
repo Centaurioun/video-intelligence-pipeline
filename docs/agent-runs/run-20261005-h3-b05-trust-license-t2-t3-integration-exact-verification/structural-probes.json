@@ -1,0 +1,13 @@
+{
+  "probe_status": "PASS",
+  "json_parse_all_four_candidate_artifacts": "PASS",
+  "git_identity_and_lineage": "PASS",
+  "exact_four_path_delta": "PASS",
+  "candidate_to_evidence_path_scope": "PASS",
+  "source_blob_equality": "PASS",
+  "model_identity_revision_purpose": "PASS",
+  "hash_slots_and_mismatch_detectability": "PASS",
+  "actual_224_pending_and_nonadmission": "PASS",
+  "notice_and_training_semantics": "PASS",
+  "candidate_identity_construction_computed": false
+}

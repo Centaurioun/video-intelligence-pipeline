@@ -1,0 +1,149 @@
+{
+  "task": "H3-B05-TRUST-LICENSE-T2-T3-INTEGRATION-EXACT-VERIFICATION",
+  "type": "VERIFY_ONLY",
+  "status": "VERIFIED_PASS",
+  "verification_only": true,
+  "product_repair_performed": false,
+  "t1_base": {
+    "sha": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+    "tree": "3ad7d88fe81e4fe7ade21c972f38c5c21224dd4b"
+  },
+  "integration_candidate": {
+    "sha": "2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+    "tree": "2deb5431f5408a4b5d8c70377db94d983c59b61e",
+    "parent_exact_t1": true
+  },
+  "source_verifications": {
+    "t2": {
+      "candidate_sha": "ba5578bfdec75939efa328a8790aaa2a03d7c6a2",
+      "verification_head": "9b1dc605589d1add1804ae5bd3d17bc25273ecd8",
+      "status": "VERIFIED_PASS"
+    },
+    "t3": {
+      "candidate_sha": "37c424da5a87426bec463bbc99b6922f70323849",
+      "verification_head": "2afcc8f588be22e18681fbd9cfcc5ce15436a258",
+      "status": "VERIFIED_PASS"
+    }
+  },
+  "source_blob_equality": {
+    "source_trust_root_schema.json": {
+      "candidate_blob": "b28bad5890e4a69834e62ec75998b03ec9bd5994",
+      "t2_blob": "b28bad5890e4a69834e62ec75998b03ec9bd5994",
+      "equal": true
+    },
+    "source_trust_root_record.json": {
+      "candidate_blob": "e7d71f050f7e29e2df832839516ff51ab822a810",
+      "t2_blob": "e7d71f050f7e29e2df832839516ff51ab822a810",
+      "equal": true
+    },
+    "license_disposition_schema.json": {
+      "candidate_blob": "135c851cd3f910c219f38c7b3b2dbcaab0fb3fc1",
+      "t3_blob": "135c851cd3f910c219f38c7b3b2dbcaab0fb3fc1",
+      "equal": true
+    },
+    "license_disposition_record.json": {
+      "candidate_blob": "e914c20824fac96e19b1c79437ab17feafd38147",
+      "t3_blob": "e914c20824fac96e19b1c79437ab17feafd38147",
+      "equal": true
+    }
+  },
+  "candidate_to_evidence_delta": {
+    "evidence_head": "5bc1e3e8f6b010b61d60fc919190fb6b0acc245f",
+    "changed_paths_only_in_integration_evidence_directory": true,
+    "changed_paths": [
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-t2-t3-integration/integration-receipt.json",
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-t2-t3-integration/interface-probes.json",
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-t2-t3-integration/lanes/independent-interface-review.md",
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-t2-t3-integration/preflight-finding-adjudication.json"
+    ],
+    "post_freeze_schema_or_record_mutation": false
+  },
+  "preflight_finding": {
+    "id": "B05-T2-T3-PREFLIGHT-INTERFACE-001",
+    "disposition": "FALSE_POSITIVE_AS_PHRASED_NOT_A_BLOCKER",
+    "basis": [
+      "candidate-admission.v2 requires separate PROCESSOR_BINDING, MANIFEST_V2, SOURCE_TRUST, and LICENSE_USE gate result fields and admits only through the separate final aggregate rule when all four pass and exact-purpose owner disposition requirements pass",
+      "owner decision explicitly keeps trust, license/use, processor, and manifest gates independent and says closure of one must neither set nor imply another",
+      "T4 plan requires all four independent gate outcomes plus exact-purpose owner disposition; no clause makes authority.local_synthetic_benchmark_candidate_admission=true a prerequisite for merely carrying SOURCE_TRUST evidence/status"
+    ],
+    "trust_record_cannot_grant_aggregate_admission": true,
+    "contrary_authoritative_evidence_found": false
+  },
+  "interface_compatibility": {
+    "model_identity_exact_equal": true,
+    "immutable_revision_exact_equal": true,
+    "purpose_exact_equal": true,
+    "t2_identity_hash_slot": "candidate_identity.identity_sha256",
+    "t2_current_digest_hash_slots": "each current digest candidate_identity_sha256",
+    "t3_candidate_hash_slot": "candidate.candidate_identity_sha256",
+    "t3_owner_hash_slot": "owner_disposition.candidate_identity_sha256",
+    "different_supplied_hashes_representable_for_consumer_detection": true,
+    "cross_record_equality_enforcement_is_t4_consumer_obligation": true,
+    "actual_values_null_or_unobserved": true
+  },
+  "actual_224_status": {
+    "t2": "PENDING_CANDIDATE_EVIDENCE",
+    "t3_owner_disposition": "PENDING",
+    "candidate_hash": "NOT_OBSERVED_NULL",
+    "owner_approval": "ABSENT",
+    "current_bytes": "NOT_OBSERVED",
+    "license_owner_disposition": "PENDING",
+    "broader_authority": false,
+    "source_trust_pass": false,
+    "license_use_pass": false,
+    "final_admission": false
+  },
+  "notice_license_semantics": {
+    "known_applicable_unfulfilled_notice_representable_and_blocking": true,
+    "fulfilled_representable": true,
+    "unresolved_notice_fulfillment_null": true,
+    "known_applicable_prohibition_representable_and_blocking": true,
+    "unknown_training_terms_alone_nonblocking_for_exact_local_purpose": true,
+    "license_label_is_global_clearance": false
+  },
+  "validation": {
+    "json_parse_four_artifacts": "PASS",
+    "draft_2020_12_validator": "NOT_RUN_NOT_INSTALLED",
+    "task_local_structural_interface_probes": "PASS",
+    "git_diff_check": "PASS",
+    "exact_four_path_audit": "PASS",
+    "high_confidence_secret_scan": "PASS"
+  },
+  "feature_review": {
+    "type": "FRESH_READ_ONLY_INTERFACE_REVIEW",
+    "status": "ACCEPT_FOR_INTERFACE_INTEGRATION",
+    "integration_blockers": [],
+    "t4_follow_up": "MUST enforce equality across T2 candidate identity, all T2 current digest bindings, T3 candidate binding, and T3 owner disposition binding; null remains NOT_OBSERVED and cannot pass."
+  },
+  "architecture_blockers": [
+    {
+      "id": "P-H3-B05-CANDIDATE-IDENTITY-CONSTRUCTION-UNSPECIFIED",
+      "blocks": "T4",
+      "blocks_this_interface_integration": false,
+      "disposition": "EXTERNAL_ARCHITECTURE_BLOCKER; no canonical construction was found or approved; do not compute candidate_identity_sha256; separate owner-approved contract required before T4."
+    }
+  ],
+  "problems": [
+    {
+      "id": "B05-INTERFACE-IDENTITY-CROSSRECORD-CHECK",
+      "status": "OPEN",
+      "blocks_this_integration": false,
+      "blocks_t4": true
+    }
+  ],
+  "no_t4_implementation": true,
+  "no_candidate_identity_hash_computed": true,
+  "durable_handoff": {
+    "directory": "docs/agent-runs/run-20261005-h3-b05-trust-license-t2-t3-integration-exact-verification",
+    "files": [
+      "verification-receipt.json",
+      "interface-review.md",
+      "preflight-finding-adjudication.json",
+      "structural-probes.json"
+    ]
+  },
+  "branch": "verification/h3-b05-trust-license-t2-t3-integration-exact-20261005",
+  "push_status": "PENDING_EVIDENCE_COMMIT_AND_NON_FORCE_PUSH",
+  "unlocks": "Trust/License T4 only after a separate owner-approved candidate-identity construction contract exists; this verification does not authorize T4.",
+  "next_action": "Commit authorized verification evidence only and push the named branch non-force."
+}
