@@ -75,7 +75,7 @@
     }
   ],
   "durable_handoff": ".orchestration/remaining-work/runs/H3-B05/primary-exact-verification/receipt.json",
-  "push_status": "PENDING",
+  "push_status": "PUSHED_NON_FORCE; post-push equality pending final fetch",
   "unlocks": [],
   "next_action": "Repair H3-B05-PRIMARY-001 in an authorized repair task, then rerun this exact candidate verification."
 }
