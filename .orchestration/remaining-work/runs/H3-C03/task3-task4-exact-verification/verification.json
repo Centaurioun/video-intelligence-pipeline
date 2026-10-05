@@ -131,9 +131,22 @@
   "PROBLEMS": [
     "Repository-wide workspace verifier reports the four baseline/policy findings above; exact candidate-focused verification and tracked-secret scan pass."
   ],
-  "CONTRACT_DELTAS": [],
+  "CONTRACT_DELTAS": [
+    {
+      "surface": "H3-C03 frozen core identity",
+      "declared_by_verification_packet": {
+        "version": "h3-c03-core-v1.0.2",
+        "sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2f"
+      },
+      "observed_in_candidate_checkout_core.json": {
+        "version": "h3-c03-core-v1.0.0",
+        "sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02"
+      },
+      "disposition": "UNRESOLVED_BROADER_CONTRACT_RECONCILIATION; does not invalidate exact-candidate behavioral verification and blocks broader H3-C03 readiness"
+    }
+  ],
   "BROADER_STATE": {
-    "H3_C03": "remains DIRTY_BY_CONTRACT_DELTA at broader controller layer",
+    "H3_C03": "remains DIRTY_BY_CONTRACT_DELTA at broader controller layer; declared v1.0.2 core identity does not match candidate checkout frozen core v1.0.0",
     "B_Minimal_plus_C02_successor_contract_reconciliation": "unresolved and outside this verifier scope"
   },
   "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-C03/task3-task4-exact-verification/verification.json",
