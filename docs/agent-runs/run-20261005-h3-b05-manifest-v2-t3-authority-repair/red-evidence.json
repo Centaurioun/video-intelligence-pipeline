@@ -1,0 +1,54 @@
+{
+  "schema": "h3-b05-manifest-v2-t3-authority-repair-red-evidence.v1",
+  "task": "H3-B05-MANIFEST-V2-T3-AUTHORITY-PROVENANCE-REPAIR",
+  "candidate_sha": "f3a63d2b3960bd64eaace1a97950d20e1c956e3e",
+  "candidate_tree": "9bb1fa8a441496d99ae38edc44d8398c78ff24e6",
+  "red_1": {
+    "status": "REPRODUCED",
+    "command": "PYTHONPATH=experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python - <<'PY' [inline caller-authored OWNER_AUTHORIZED JSON, hash, verifier call] PY",
+    "api_signature": "(authority_bytes: bytes, expected_authority_sha256: str) -> VerifiedTransformationAuthority",
+    "authority_source_ref": "caller://self-authored",
+    "payload": {
+      "schema_version": "protected-model-release-transformation-authority.v1",
+      "authority_source_ref": "caller://self-authored",
+      "status": "OWNER_AUTHORIZED",
+      "immutable": true,
+      "expected_transformation_manifest_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "expected_source_file_set_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "expected_release_file_set_digest": "3333333333333333333333333333333333333333333333333333333333333333",
+      "expected_model_identity": "attacker-selected-model",
+      "expected_frozen_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected_raw_weights_content_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "expected_weight_set_manifest_digest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "expected_processor_digest": "6666666666666666666666666666666666666666666666666666666666666666",
+      "expected_image_preprocessing_digest": "7777777777777777777777777777777777777777777777777777777777777777",
+      "expected_space_id": "8888888888888888888888888888888888888888888888888888888888888888",
+      "expected_role_assignment_digest": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "caller_computed_sha256": "01bda17490bf5332b7309907c76de3bb0ba733d185fb537f7a93ceec5352ad98",
+    "accepted": true,
+    "finding": "The frozen candidate returned VerifiedTransformationAuthority for caller-authored bytes pinned only by the caller-computed digest."
+  },
+  "red_2": {
+    "status": "REPRODUCED",
+    "observation": "The verifier accepted only two inputs: authority bytes and a digest. It accepted the caller-authored inline byte string in RED-1 and had no resolver or selection-authority input by which to distinguish where identical bytes had been obtained.",
+    "independent_source_case_representable_by_api": false,
+    "caller_authored_case_representable_by_api": true,
+    "finding": "The docstring required independent provenance, but the behavioral API did not carry provenance evidence."
+  },
+  "repair_red": {
+    "status": "REPRODUCED",
+    "command": "PYTHONPATH=experiments:. .venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_protected_model_release.py -k 'authority_requires_a_trusted_resolver or authority_source_reference_and_expectations_match_selection_binding or transform_requires_independent_digest_authority'",
+    "result": "3 failed because the old function rejected the new resolve_authority_source interface with TypeError; the feature-specific refusal and trusted-resolver behaviors were absent.",
+    "failed_tests": [
+      "test_authority_requires_a_trusted_resolver_and_independent_digest_binding",
+      "test_authority_source_reference_and_expectations_match_selection_binding",
+      "test_transform_requires_independent_digest_authority_and_complete_accounting"
+    ]
+  },
+  "scope": {
+    "schema_changed": false,
+    "filesystem_or_network_authority_service_added": false,
+    "cryptographic_publisher_authentication_claimed": false
+  }
+}

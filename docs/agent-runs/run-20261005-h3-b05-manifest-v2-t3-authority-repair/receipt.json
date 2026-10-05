@@ -1,0 +1,96 @@
+{
+  "schema": "h3-b05-manifest-v2-t3-authority-repair-receipt.v1",
+  "task": "H3-B05-MANIFEST-V2-T3-AUTHORITY-PROVENANCE-REPAIR",
+  "status": "F3_AUTHORITY_REPAIR_GREEN",
+  "root_cause": "verify_transformation_authority accepted caller-supplied authority bytes and their self-selected digest without requiring a separately supplied selection-authority binding and source resolver.",
+  "approved_design_commit": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+  "approved_implementation_plan_commit": "734d85b9bbb7e975af231240488907135fbd2856",
+  "old_f3_sha": "f3a63d2b3960bd64eaace1a97950d20e1c956e3e",
+  "old_f3_tree": "9bb1fa8a441496d99ae38edc44d8398c78ff24e6",
+  "new_f3_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+  "new_f3_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+  "candidate_freeze_commit": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+  "changed_product_paths": [
+    "experiments/persistent_local_index/protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py"
+  ],
+  "evidence_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t3-authority-repair/red-evidence.json",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t3-authority-repair/feature-review.md",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t3-authority-repair/receipt.json"
+  ],
+  "authority_trust_interface": {
+    "entrypoint": "verify_transformation_authority(selection_authority, *, resolve_authority_source)",
+    "selection_binding_fields": [
+      "authority_source_ref", "authority_source_sha256", "expected_schema_version",
+      "expected_model_identity", "expected_frozen_revision", "expected_raw_weights_content_sha256",
+      "expected_weight_set_manifest_digest", "expected_processor_digest", "expected_image_preprocessing_digest",
+      "expected_space_id", "expected_role_assignment_digest", "expected_source_file_set_digest",
+      "expected_release_file_set_digest", "expected_transformation_manifest_sha256"
+    ],
+    "resolver": "In-memory synthetic resolver in tests; no filesystem service or network.",
+    "publisher_authentication_claimed": false,
+    "schema_changed": false
+  },
+  "red_1": "REPRODUCED: frozen F3 accepted caller://self-authored OWNER_AUTHORIZED JSON when paired only with its caller-computed SHA-256.",
+  "red_2": "REPRODUCED: old API had no origin/resolver/binding input and therefore could not distinguish identical caller-authored bytes from bytes obtained independently.",
+  "trust_resolver_cases": {
+    "unknown_ref": "REFUSED",
+    "resolver_absent": "REFUSED",
+    "digest_mismatch": "REFUSED",
+    "payload_ref_mismatch": "REFUSED",
+    "expectation_mismatch": "REFUSED",
+    "self_authored_without_matching_binding": "REFUSED",
+    "valid_independent_binding_and_resolver": "ACCEPTED",
+    "verified_authority_immutable_and_sealed": "VERIFIED",
+    "forged_or_modified_verified_authority": "REFUSED",
+    "existing_transform_expected_bindings": "RETAINED_AND_TESTED"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:. .venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_protected_model_release.py -k 'authority_requires_a_trusted_resolver or authority_source_reference_and_expectations_match_selection_binding or transform_requires_independent_digest_authority or authority_digest_pins_reference_and_expectations or verified_result_dataclasses'",
+    "result": "5 passed, 26 deselected"
+  },
+  "regression_tests": [
+    {
+      "command": "PYTHONPATH=experiments:. .venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "result": "31 passed"
+    },
+    {
+      "command": "PYTHONPATH=experiments:. .venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_release_manifest.py",
+      "result": "61 passed"
+    },
+    {
+      "command": ".venv/bin/python -m compileall -q experiments/persistent_local_index",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "exact_write_domain_audit": "PASS: product/test files match the two authorized paths; evidence is confined to the authorized run directory.",
+  "secret_scan": "PASS: workspace verifier high-confidence tracked-file scan and staged-index scan had no matches; changed evidence files were separately scanned with the same high-confidence patterns and had no matches.",
+  "workspace_verifier": {
+    "status": "FAIL_WITH_BASELINE_WORKTREE_CONDITIONS",
+    "failures": [
+      "local branch is not main (repair branch is required by this task)",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored in the isolated exact-candidate worktree"
+    ],
+    "secret_audit_subchecks": "PASS"
+  },
+  "code_review": {
+    "candidate_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "candidate_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "review_path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t3-authority-repair/feature-review.md",
+    "status": "PASS",
+    "critical": 0,
+    "important": 0,
+    "minor": 0,
+    "note": "Initial Important finding was withdrawn after reassessment against the task-defined trust-channel precondition and explicit non-goal of publisher authentication."
+  },
+  "problems": [],
+  "push_status": "PENDING",
+  "unlocks": "one exact repaired-F3 verification only",
+  "next_action": "Non-force push the repair branch after final fetch and synchronization checks; do not start Manifest-v2 Task 4."
+}
