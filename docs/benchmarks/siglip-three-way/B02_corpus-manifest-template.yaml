@@ -49,7 +49,7 @@ coverage_summary:
 sources:
   - source_id: "SRC001"
     source_revision_or_digest: "<AUTHORIZED_REPRODUCIBILITY_VALUE>"
-    protected_locator: "<DO_NOT_COMMIT_IF_POLICY_FORBIDS>"
+    private_identity_receipt_reference: "<REFERENCE_TO_AUTHORIZED_PRIVATE_MANIFEST_NOT_A_LOCAL_PATH>"
     protected_locator_committable: false
     duration_seconds: "<MEASURED_VALUE>"
     selected_stream: "<STREAM_ID_OR_POLICY_REFERENCE>"
