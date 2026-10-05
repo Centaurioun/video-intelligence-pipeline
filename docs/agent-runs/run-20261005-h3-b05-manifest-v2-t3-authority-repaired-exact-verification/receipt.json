@@ -38,9 +38,11 @@
   "SECRET_SCAN": "PASS; high-confidence tracked-file patterns had no matches; no tracked credential environment paths",
   "CODE_REVIEW": "PASS; independent feature review found no actionable findings",
   "WORKSPACE_VERIFIER": "FAIL with three unrelated checkout/reference-state checks: local branch is not main (required isolated verification branch), reference-pack source/map integrity check failed, and prototype .env.local is absent; high-confidence secret scan passed",
-  "PROBLEMS": [],
+  "PROBLEMS": [
+    "scripts/verify-workspace.sh reports local branch is not main, reference-pack source/map integrity mismatch, and absent prototype .env.local; these checks are outside the isolated candidate verification scope and the script secret scan passed"
+  ],
   "UNLOCKS": "H3-B05-MANIFEST-V2-T4-STAGE-PUBLISH-BUILD",
   "NEXT_ACTION": "T4 may proceed under its own authority; this verification did not launch T4",
-  "EVIDENCE_HEAD": "PENDING_COMMIT",
-  "PUSH_STATUS": "PENDING"
+  "EVIDENCE_HEAD": "6f920b5cbe18fe7ad94b3153d8165594e4667e2a",
+  "PUSH_STATUS": "PUSHED_NON_FORCE; remote verification branch created at 6f920b5cbe18fe7ad94b3153d8165594e4667e2a"
 }
