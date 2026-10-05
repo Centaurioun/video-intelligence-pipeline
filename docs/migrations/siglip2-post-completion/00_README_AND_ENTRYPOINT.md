@@ -1,0 +1,107 @@
+# SigLIP2 Post-Completion Migration Preparation Pack
+
+**Information state:** `FROZEN_DECISION` + `NOT_AUTHORIZED_FOR_EXECUTION`  
+**Authority parent:** `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`  
+**Preparation design:** `docs/superpowers/specs/2026-10-05-siglip2-post-completion-preparation-pack-design.md`  
+**Preparation plan:** `docs/superpowers/plans/2026-10-05-siglip2-post-completion-preparation-pack-implementation-plan.md`
+
+## Purpose
+
+This directory is the durable preparation surface for the model-evolution work that begins only after the current SigLIP1 Base Video Intelligence Pipeline reaches its separately verified completion boundary.
+
+The committed sequence is:
+
+`VIP V1 Base -> VIP V2 Base -> VIP V2 So400m -> frozen three-way mini-benchmark -> representation decision -> separately authorized full-archive indexing`
+
+The three required candidates are:
+
+- **VIP V1 Base:** `google/siglip-base-patch16-224`
+- **VIP V2 Base:** `google/siglip2-base-patch16-224`
+- **VIP V2 So400m:** `google/siglip2-so400m-patch14-384`
+
+This package reduces later rediscovery. It does not replace final verification and does not activate the migration.
+
+## Read This First
+
+At post-V1 activation, a fresh ChatGPT/Codex session should read in this order:
+
+1. repository `AGENTS.md`;
+2. `docs/INDEX.md`;
+3. current project handoff files under `docs/project/`;
+4. `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`;
+5. this file;
+6. `01_AUTHORITY_SCOPE_AND_ACTIVATION.md`;
+7. `02_PACKAGE_MANIFEST.yaml`;
+8. `19_POST_COMPLETION_REFRESH_PROTOCOL.md` once it exists;
+9. refreshed model/migration documents in manifest order.
+
+Current repository evidence always supersedes a stale preparation snapshot.
+
+## Information-State Labels
+
+Preparation artifacts use these labels:
+
+- **FROZEN_DECISION** — accepted project decision or invariant; do not silently reinterpret it.
+- **VERIFIED_CURRENT** — verified against canonical repository state at the stated SHA.
+- **SNAPSHOT** — true when captured but expected to drift as V1 evolves.
+- **REVERIFY_AT_V1_COMPLETION** — must be checked before migration work begins.
+- **OFFICIAL_EXTERNAL** — supported by a primary external source such as an official model card, Transformers documentation, or the SigLIP2 paper.
+- **INFERRED_DESIGN** — future architectural/design conclusion, not implemented state.
+- **TEMPLATE** — intentionally incomplete artifact to be filled later.
+- **NOT_AUTHORIZED_FOR_EXECUTION** — preparation exists, but execution remains deferred.
+
+A document may carry more than one label.
+
+## What This Package Will Contain
+
+The migration preparation tree will contain:
+
+- authority and activation rules;
+- V1 baseline snapshots;
+- model contracts;
+- compatibility and migration-surface maps;
+- hard-coded assumption registers;
+- preserve/no-touch boundaries;
+- future model-profile design;
+- migration runbooks;
+- dependency/runtime notes;
+- test/acceptance matrices;
+- semantic-space/index-isolation strategy;
+- risk, rollback, staleness, and refresh procedures;
+- primary-source receipts;
+- future Codex and ChatGPT handoffs;
+- readiness and post-migration verification checklists.
+
+The companion benchmark package lives at:
+
+`docs/benchmarks/siglip-three-way/`
+
+and will define the future 10-20-video frozen comparison protocol.
+
+## Critical Interpretation Rules
+
+1. **Same dimensionality does not mean same semantic space.** SigLIP1 Base and SigLIP2 Base embeddings must never be mixed merely because both are expected to use a 768-dimensional space.
+2. **Model timestamps are not edit boundaries.** Migration does not change source-native PTS/timebase requirements.
+3. **Public benchmark superiority is not local proof.** The three-way project benchmark decides project-specific usefulness.
+4. **Pre-completion paths are snapshots.** Current file names, symbols, constants, and dependencies must be refreshed after V1 completion.
+5. **No execution by implication.** A runbook, template, or launch packet is not permission to download a model, process protected media, or index the archive.
+
+## Current Package State
+
+This package is being created incrementally in bounded documentation batches to avoid timeout and stale-context risk.
+
+Consult `02_PACKAGE_MANIFEST.yaml` for exact artifact state.
+
+## Activation Trigger
+
+Do not begin model migration merely because this directory exists.
+
+The package becomes actionable only after:
+
+1. the current SigLIP1 Base project reaches its verified V1 completion boundary;
+2. V1 is preserved at an immutable SHA/tag or equivalent reproducible identity;
+3. `19_POST_COMPLETION_REFRESH_PROTOCOL.md` is run against that completed V1 state;
+4. the migration-readiness checklist is satisfied;
+5. any execution requiring model acquisition, protected media, or broader processing has the applicable current authorization.
+
+Until then, this directory is preparation only.
