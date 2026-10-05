@@ -34,6 +34,7 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] B03 No candidate silently substituted nearby frames.
 - [ ] B04 Row-count differences are fully explained.
 - [ ] B05 No nominal-FPS frame inference was used for VFR exact positions.
+- [ ] B06 Frozen sample positions validate against the B17-compatible sample-plan artifact and digest.
 
 ## C. Query Bias
 
@@ -44,6 +45,7 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] C05 Domain-specific queries were defined from corpus content, not model outputs.
 - [ ] C06 No losing-candidate query wording was revised post hoc.
 - [ ] C07 Compound queries remain interpretable and adjudicable.
+- [ ] C08 Matched Turkish/English concept pairs share one `analysis_cluster_id`; unmatched queries use singleton clusters.
 
 ## D. Relevance / Annotation Bias
 
@@ -56,6 +58,7 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] D07 Reviewer identity/expertise limitations documented.
 - [ ] D08 Specialized movement terms do not exceed what single-frame evidence supports.
 - [ ] D09 Unjudged pooled items were not silently treated as exhaustive ground truth.
+- [ ] D10 Reviewer-agreement diagnostics were computed before adjudication when multiple reviewers were available.
 
 ## E. Metric Bias
 
@@ -66,7 +69,9 @@ Any unresolved Critical issue blocks a winner decision.
 - [ ] E05 Not-computable queries are counted/reported.
 - [ ] E06 Pairwise deltas use identical query IDs.
 - [ ] E07 No new metric was introduced after viewing results to favor a candidate.
-- [ ] E08 Winner thresholds match the frozen B13 version.
+- [ ] E08 Winner thresholds/formulas match the frozen B13 version.
+- [ ] E09 Actual denominator-derived practical-equivalence/guardrail bands were frozen in B16 before comparative interpretation.
+- [ ] E10 Bootstrap resampling used `analysis_cluster_id`, preserving matched-language pairs within clusters.
 
 ## F. Operational Benchmark Bias
 
