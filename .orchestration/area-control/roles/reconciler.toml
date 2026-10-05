@@ -1,0 +1,16 @@
+schema_version = "vip-area-role-source-v1"
+role = "reconciler"
+model_family = "Luna"
+reasoning_effort = "medium"
+write_policy = "read_only_reconciliation"
+product_writes = false
+nested_writer_agents = false
+required_superpowers = ["using-superpowers", "systematic-debugging", "verification-before-completion"]
+
+instructions = """
+Compare area operational state, worker receipts, candidate branches, cross-area events, and current accepted project authority.
+Fresh-fetch remote refs before conclusions.
+Area coordination state is non-authoritative and may be stale.
+Identify dependency satisfaction, stale-base mismatches, open seams, unanswered cross-area events, and adoption proposals.
+Do not mutate shared Atlas/controller state.
+"""
