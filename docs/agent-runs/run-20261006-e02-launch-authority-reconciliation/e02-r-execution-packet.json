@@ -1,0 +1,106 @@
+{
+  "schema_version": "h3-e02-r-execution-packet-v1",
+  "task_id": "H3-E02-R",
+  "purpose": "Implement ordinary reconciled E02 only after an exact reviewed and verified E02-MAT1 base exists.",
+  "template_launchable": false,
+  "required_runtime_binding": {
+    "e02_mat1_candidate_sha": null,
+    "e02_mat1_candidate_tree": null,
+    "binding_rule": "Both values must be populated from the exact E02-MAT1 freeze after review APPROVE and verification VERIFIED_PASS. A null or predicted value cannot launch."
+  },
+  "authority_refs": {
+    "reconciliation_spec": "docs/superpowers/specs/2026-10-06-e02-launch-authority-reconciliation-design.md",
+    "v2_contract": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/review-bundle-v2-contract.json",
+    "write_domain_amendment": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/e02-write-domain-amendment.json",
+    "task_dag": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/task-dag-amendment.json"
+  },
+  "write_domain": [
+    "src/gate3/editorial.py",
+    "src/vip_fvs/review_bundle.py",
+    "src/vip_fvs/human_decision.py",
+    "schemas/vip_fvs/review_bundle.v2.json",
+    "tests/vip_fvs/unit/test_review_bundle.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/integration/test_editorial_resume.py"
+  ],
+  "read_only_dependencies": [
+    "schemas/vip_fvs/review_bundle.json",
+    "exact E02-MAT1 seven-path dependency materialization",
+    "current H3-E02 frozen core and reconciliation package"
+  ],
+  "operational_evidence_allowances": [
+    ".orchestration/remaining-work/runs/H3-E02/",
+    ".orchestration/worker-receipts/E/"
+  ],
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "native_subagent_writer_fallback": false,
+    "tdd_required": true
+  },
+  "candidate_branch_template": "implementation/h3-e02-r-<YYYYMMDD>-<WORKER_GENERATION>",
+  "terminal_receipt_template": ".orchestration/worker-receipts/E/H3-E02-R/<WORKER_GENERATION>.json",
+  "required_behaviors": [
+    "historical v1 sealed bundle read/round-trip/digest semantics remain unchanged",
+    "historical v1 is never rewritten or resaved as v2",
+    "new v2 records use record_schema_version vip_fvs.review_bundle.v2",
+    "v2 top-level envelope remains exactly five closed fields",
+    "v2 refinement contains closed request_identity and closed nested request",
+    "request identity participates in dependency digest",
+    "omitted or malformed request identity refuses current binding authority",
+    "source and refinement timebase numerators are exactly 1 for new v2 binding authority",
+    "source and refinement timebases match exactly",
+    "timebase denominator is revalidated against current-E01 byte-measured media timescale",
+    "equivalent noncanonical rationals are rejected rather than normalized",
+    "historical v1 requires exact current-E01 revalidation before new binding/editorial authority",
+    "ACCEPT REJECT MODIFY remain exact human-only decision classes",
+    "MODIFY and REJECT remain planless",
+    "decision lineage fork cycle dangling and cross-lineage supersession fail closed",
+    "sealed bundle and decision publication remain append-only/no-clobber",
+    "actual vip_fvs_review_bundle successor fingerprint is measured from exact verified candidate"
+  ],
+  "focused_verification": {
+    "pytest_command": "PYTHONPATH=src:. .venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py",
+    "additional_checks": [
+      "git diff --check",
+      "v1 schema blob unchanged from E02-MAT1 base",
+      "changed product/test paths remain within exact write_domain"
+    ],
+    "missing_required_environment_disposition": "BLOCKED_NOT_DONE"
+  },
+  "terminal_requirements": [
+    "commit candidate",
+    "non-force push candidate branch",
+    "record exact candidate SHA/tree",
+    "record actual successor vip_fvs_review_bundle fingerprint",
+    "commit and non-force push unique terminal receipt"
+  ],
+  "acceptance_gates": [
+    "writer terminal status DONE",
+    "independent peer reviewer APPROVE",
+    "independent exact-candidate peer verifier VERIFIED_PASS",
+    "historical v1 compatibility VERIFIED",
+    "actual successor fingerprint recorded"
+  ],
+  "downstream": {
+    "e03_state": "DIRTY_BY_CONTRACT_DELTA",
+    "e03_writer_authorized": false,
+    "e03_requires_separate_consumer_reconciliation": true
+  },
+  "forbidden_actions": [
+    "modify schemas/vip_fvs/review_bundle.json",
+    "write any MAT1 dependency path",
+    "predict successor contract fingerprint",
+    "use old E02 base or dirty pre-v2 worktree as task base",
+    "native subagent product writer",
+    "force push",
+    "canonical main merge",
+    "shared Atlas/controller mutation",
+    "protected/archive media execution",
+    "provider/cloud call",
+    "model download/change",
+    "production render/export",
+    "Gate promotion"
+  ]
+}
