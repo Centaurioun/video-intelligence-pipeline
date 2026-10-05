@@ -1,0 +1,87 @@
+{
+  "schema_version": "b-aux-peer-worker-terminal-receipt-v1",
+  "task_id": "B-AUX-F4R-VERIFY",
+  "task_packet_id": "B-AUX-F4R-VERIFY-20261006-g02",
+  "worker_generation": "g02-20261006",
+  "status": "DONE",
+  "created_at": "2026-10-05T22:43:46Z",
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "branch": "implementation/baux-manifest-v2-t4r-20261006-g01",
+    "sha": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
+    "tree": "aef58764852445614f49fbc033e948f4d881e158",
+    "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "base_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "parent_matches_base": true,
+    "changed_paths": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release_cli.py",
+      "scripts/verify-protected-model-release.py"
+    ]
+  },
+  "verification": {
+    "disposition": "VERIFIED_PASS",
+    "basis": {
+      "controller_task_packet": "refs/heads/controller/area/B-AUX:.orchestration/area-control/B-AUX/ledger/tasks/B-AUX-F4R-VERIFY-20261006.json",
+      "writer_task_packet": "refs/heads/controller/area/B-AUX:.orchestration/area-control/B-AUX/ledger/tasks/B-AUX-MANIFEST-V2-T4R-20261006.json",
+      "writer_receipt": "eca56a54a542b6383d2eeebf934cdacbb59f8261:.orchestration/worker-receipts/B-AUX/B-AUX-MANIFEST-V2-T4R/g01-20261006.json",
+      "area_goal": "7ccc298f9750df835f98e5bb5347343ccbb34dc8:.orchestration/area-control/goals/B-AUX-GOAL.md",
+      "routing_policy": "7ccc298f9750df835f98e5bb5347343ccbb34dc8:docs/agent-runs/run-20261005-area-controller-v1-rollout/worker-mode-routing-amendment.md",
+      "verifier_role": "controller/area/B-AUX:.orchestration/area-control/roles/verifier.toml",
+      "reconciliation": "planning/baux-manifest-v2-t4-publication-protocol-reconciliation-20261006@8e800d4f6c7b93c5652134b74799ec0bd87685ca"
+    },
+    "required_tests": {
+      "focused_and_relevant_regressions": {
+        "command": "PYTHONPATH=experiments uv run --offline --with pytest --with jsonschema --python 3.14 python -m pytest -q experiments/persistent_local_index/tests/test_protected_model_release.py experiments/persistent_local_index/tests/test_protected_model_release_cli.py experiments/persistent_local_index/tests/test_model_release_manifest.py",
+        "result": "107 passed in 0.54s"
+      },
+      "nine_required_publication_tests": {
+        "command": "PYTHONPATH=experiments uv run --offline --with pytest --with jsonschema --python 3.14 python -m pytest -q experiments/persistent_local_index/tests/test_protected_model_release.py -k 'test_precommit_stage_verification_failure_leaves_destination_absent or test_tampered_or_extra_stage_refuses_before_publication or test_existing_generation_refuses_without_mutating_occupant or test_two_writer_atomic_no_replace_race_has_exactly_one_winner or test_atomic_publish_preserves_verified_staged_object_identity or test_no_content_write_occurs_after_publication_commit or test_postcommit_diagnostic_failure_does_not_withdraw_and_never_admits or test_source_identity_and_bytes_remain_unchanged or test_unsupported_atomic_primitive_refuses_before_publication'",
+        "result": "9 passed, 33 deselected in 0.04s"
+      },
+      "full_persistent_index_suite": {
+        "command": "PYTHONPATH=experiments uv run --offline --with pytest --with jsonschema --with pillow --with torch --python 3.14 python -m pytest -q experiments/persistent_local_index/tests",
+        "result": "286 passed, 10 skipped in 8.67s"
+      }
+    },
+    "static_and_integrity": {
+      "candidate_identity": "git rev-parse HEAD/tree matched requested immutable SHA/tree; candidate parent equals exact base SHA",
+      "changed_paths": "git diff --name-status exact base candidate listed exactly the four authorized product paths",
+      "commit_integrity": "git show --check candidate and git diff --check exact base..candidate passed",
+      "syntax": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -c 'import ast,pathlib; files=[pathlib.Path(p) for p in [\"experiments/persistent_local_index/protected_model_release.py\",\"scripts/verify-protected-model-release.py\",\"experiments/persistent_local_index/tests/test_protected_model_release.py\",\"experiments/persistent_local_index/tests/test_protected_model_release_cli.py\"]]; [ast.parse(p.read_text()) for p in files]; print(f\"{len(files)}/4 parsed\")'",
+        "result": "4/4 parsed"
+      },
+      "publication_contract": "Tests exercise private stage tampering/extra-file refusal, absent destination on precommit failure, occupant preservation, atomic no-replace race with exactly one winner, staged object identity at published path, no content writes after commit, retained publication plus NOT_ADMITTED diagnostic-failure handling, source identity/bytes unchanged, and unsupported primitive refusal. Implementation and tests distinguish rename commit point from later diagnostics and never withdraw after commit.",
+      "cli_contract": "107-test regression set passed; CLI tests assert verify-only digest fields and no writes, publication success digest fields and published_path, refusal stage/reason, and PUBLISHED_DIAGNOSTIC_FAILURE stage/reason.",
+      "provenance": "Writer receipt binds base/head/tree, exact four changed product paths, remote candidate ref, and source identity/bytes test. No additional candidate paths observed.",
+      "secret_scan": {
+        "command": "PYTHONPYCACHEPREFIX=/tmp/baux-f4r-verify-pycache bash scripts/verify-workspace.sh",
+        "result": "Tracked-file high-confidence secret scan passed with no matches; source-authorization unauthorized-count=0. No credential environment file tracked."
+      }
+    },
+    "workspace_verifier": {
+      "command": "PYTHONPYCACHEPREFIX=/tmp/baux-f4r-verify-pycache bash scripts/verify-workspace.sh",
+      "result": "Exit 1 on three unrelated repository checks: local branch is not main; reference-pack source/map integrity check failed; prototype .env.local is absent or not ignored. Secret scan passed and source-authorization unauthorized-count=0. These checks are outside the exact four-path candidate gate."
+    },
+    "prerequisite_recovery": "Tests ran via uv offline ephemeral Python 3.14 environment, using cached dependencies. uv emitted a MarkupSafe registry-download warning, but offline mode was used and the full suite completed successfully; no project-tree dependency files changed and no network was used.",
+    "packet_note": "The controller coordination ref contains the parent verification packet B-AUX-F4R-VERIFY-20261006, not a separate g02 packet. Its immutable candidate, base, gates, and evidence requirements match this dispatch; the exact g02 dispatch receipt path and worker identity come from the thread instruction."
+  },
+  "blocker": "NONE",
+  "problem_ids": [],
+  "write_domain": [
+    ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g02-20261006.json"
+  ],
+  "candidate_mutated": false,
+  "product_code_writes": false,
+  "cross_area_event_refs": [],
+  "unlocks": [],
+  "user_intervention_count": 0
+}
