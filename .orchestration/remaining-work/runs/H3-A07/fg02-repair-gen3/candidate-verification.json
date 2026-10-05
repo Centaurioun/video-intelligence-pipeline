@@ -1,0 +1,75 @@
+{
+  "schema_version": "h3-a07-fg02-gen3-candidate-verification.v1",
+  "task": "H3-A07-FG02-FIXTURE-INDEPENDENCE-REPAIR-GEN3",
+  "status": "REPAIR_BUILD_GREEN",
+  "product_base_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+  "product_base_tree": "21b49f887eca0266a48a37f377fc6416405ea1e5",
+  "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+  "candidate_tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+  "candidate_changed_paths": ["tests/gate0/unit/test_evidence_projection.py"],
+  "product_test_manifest_sha256": "8e3f90ca024a11ab097ed632e27df61bc895bcad6dbdd5f0b3b827998996abfa",
+  "independent_derivation": {
+    "method": "One-off Python standard-library script recreates deterministic blob/Mach-O/CodeDirectory/superblob bytes from fixed documented values, computes SHA-256 values directly, then emits the canonical JSON document with UTF-8 key sorting and compact JSON separators. It imports no repository module and does not call or read any capture/projection runtime output.",
+    "script": ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/derive_real_identity.py",
+    "output": ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/derivation-output.txt",
+    "expected_length": 2112,
+    "expected_sha256": "f432a8e46abf4d4ac8aeb57712963b19c0d03f78504b99c36d6e598169fa3f34",
+    "matches_required_pin": true
+  },
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_projection.py::test_projection_fixture_does_not_supply_expected_values_to_verifier",
+      "result": "2 passed"
+    },
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "result": "321 passed in 152.12s"
+    },
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_constants.py tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
+      "result": "38 passed in 3.55s"
+    }
+  ],
+  "broad_regression": {
+    "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit",
+    "result": "1561 passed in 169.43s; no failures, errors, skips, xfails, or xpasses reported"
+  },
+  "feature_review": {
+    "reviewed_exact_candidate": true,
+    "critical_findings": 0,
+    "important_findings": 0,
+    "red_b_confirmed_after_durable_evidence_followup": true,
+    "answers": {
+      "serializer_and_real_literals_distinct": true,
+      "real_expectation_offline_derived": true,
+      "original_executable_uses_real_capture_and_projection": true,
+      "full_canonical_output_compared_to_static_real_expectation": true,
+      "malformed_executable_traverses_capture_and_refuses": true,
+      "red_b_identity_preimage_mutation_reaches_projection_and_fails_equality": true,
+      "circular_expected_value_dependency": false,
+      "existing_serializer_seal_and_missing_member_oracles_weakened": false
+    }
+  },
+  "static_checks": {
+    "diff_check": "PASS",
+    "write_domain_audit": "PASS: exactly the authorized test path differs from product base",
+    "ast_parse": "PASS: 91 Python files under src/gate0/feasibility and tests/gate0/unit",
+    "high_confidence_tracked_secret_scan": "PASS: no matches"
+  },
+  "workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "result": "Four aggregate existing workspace failures: active branch is not main; reference-pack source/map integrity; ignored prototype .env.local absent; seven pre-existing Gate-0 source modules are outside the legacy source-authorization set. The verifier's high-confidence tracked-secret scan passed."
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "problems": [],
+  "contract_deltas": [],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/"
+}

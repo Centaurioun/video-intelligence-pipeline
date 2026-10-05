@@ -1,0 +1,27 @@
+{
+  "schema_version": "h3-a07-fg02-gen3-red-efficacy.v1",
+  "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+  "candidate_tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+  "red_a": {
+    "purpose": "Prove wrong_blob_magic_2 mutation wiring is required while refusal remains expected.",
+    "temporary_change": "In tests/gate0/unit/test_evidence_boundary.py, changed if failure.startswith(\"wrong_blob_magic_\") to if False and failure.startswith(\"wrong_blob_magic_\").",
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_projection.py::test_projection_fixture_does_not_supply_expected_values_to_verifier[mutated-executable]",
+    "observed_result": "Expected failing pytest assertion: DID NOT RAISE EvidenceDagError.",
+    "exit_code": 1,
+    "restored_byte_for_byte": true,
+    "restored_file_sha256": "f13474b1203d489a7462e50817e50c7dd1ee3f2538d874db7093667c9cc01ca1"
+  },
+  "red_b": {
+    "purpose": "Prove the valid identity oracle is independent of runtime fixture output.",
+    "temporary_change": "In tests/gate0/unit/evidence_dag_fixtures.py, replaced the fixed CMS preimage SYNTHETIC_CMS_PREIMAGE with ALTERED_CMS_PREIMAGE___ while retaining valid fixture structure; the static expectation in test_evidence_projection.py was unchanged.",
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_projection.py::test_projection_fixture_does_not_supply_expected_values_to_verifier[original-executable]",
+    "observed_result": "Capture and projection completed; pytest failed exactly at projected.canonical_identity_json_bytes equality with _INDEPENDENT_REAL_CAPTURE_CANONICAL_IDENTITY_JSON. The byte diff began at index 30, inside the changed CMS digest.",
+    "exit_code": 1,
+    "restored_byte_for_byte": true,
+    "restored_file_sha256": "49dbe1db3ec94830aff41ff7f8ec7daf5ea605aaa9997a2802c02da9ccf9b634"
+  },
+  "post_restore_green": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_projection.py::test_projection_fixture_does_not_supply_expected_values_to_verifier",
+    "result": "2 passed"
+  }
+}

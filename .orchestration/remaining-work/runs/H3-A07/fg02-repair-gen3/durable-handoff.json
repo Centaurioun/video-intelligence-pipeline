@@ -1,0 +1,27 @@
+{
+  "schema_version": "h3-a07-fg02-gen3-durable-handoff.v1",
+  "task": "H3-A07-FG02-FIXTURE-INDEPENDENCE-REPAIR-GEN3",
+  "status": "REPAIR_BUILD_GREEN",
+  "branch": "repair/h3-a07-fg02-fixture-independence-gen3-20261005",
+  "base_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+  "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+  "candidate_tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+  "evidence_head": null,
+  "changed_paths": ["tests/gate0/unit/test_evidence_projection.py"],
+  "shared_surface_or_contract_deltas": [],
+  "open_problem_ids": [],
+  "review": {
+    "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "result": "No Critical or Important findings; RED-B confirmed in read-only reviewer follow-up.",
+    "artifact": ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/feature-review.json"
+  },
+  "verification_artifact": ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/candidate-verification.json",
+  "red_efficacy_artifact": ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/red-efficacy.json",
+  "independent_derivation_artifacts": [
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/derive_real_identity.py",
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/derivation-output.txt"
+  ],
+  "push_status": "PENDING_NON_FORCE_PUSH",
+  "unlocks": "One final exact-candidate A07 feature verification",
+  "next_action": "Persist evidence-only receipt, then non-force push the assigned repair branch after required checks."
+}
