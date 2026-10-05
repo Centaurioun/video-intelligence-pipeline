@@ -120,8 +120,8 @@
     ".orchestration/remaining-work/runs/H3-A07/task11/ and task12-verification/ histories were not rewritten"
   ],
   "problems": [],
-  "push_status": "PENDING_FINAL_FETCH_AND_NON_FORCE_PUSH",
-  "next_action": "Fetch origin, confirm the old controller base and target branch CAS conditions, then push this integration branch non-force and verify remote equality.",
+  "push_status": "PUSHED_NON_FORCE",
+  "next_action": "Refresh controller/portfolio reconciliation as a separate authorized controller task; do not change Batch-008 in this adoption transaction.",
   "code_review": {
     "reviewer_lane": "H3-A07-CONTROLLER-ADOPTION-REVIEW",
     "reviewed_base_sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
@@ -159,5 +159,10 @@
       "secret_scan": "PASS: high-confidence secret scan has no tracked-file matches",
       "disposition": "Recorded; no unrelated files changed."
     }
+  },
+  "first_remote_checkpoint": {
+    "branch": "integration/h3-a07-verified-adoption-20261005",
+    "sha": "905bd8328018bcc311712e5c7c61fcc1ba701eba",
+    "method": "git push --set-upstream; non-force"
   }
 }
