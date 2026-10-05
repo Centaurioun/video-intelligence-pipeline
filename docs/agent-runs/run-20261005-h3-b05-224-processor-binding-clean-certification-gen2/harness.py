@@ -282,7 +282,6 @@ def _failure_artifacts(error: BaseException, started: str, elapsed: float) -> No
             "STATUS": "B05_224_PROCESSOR_BINDING_GEN2_FAILED",
             "MODEL": MODEL_ID,
             "REVISION": REVISION,
-            "MODEL_PROCESS_INVOCATIONS": 1,
             "PROBLEMS": [f"{type(error).__name__}:{error}"],
         },
     )
