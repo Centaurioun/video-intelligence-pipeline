@@ -21,6 +21,7 @@ from scripts.remaining_work_convergence_evidence import (
 )
 from scripts.remaining_work_convergence_git import resolve_candidate_identity
 from scripts import g01_root_selection as selection_core
+from scripts import g01_root_candidate_handoff as handoff_core
 
 
 ROOT_TASK_IDS = (
@@ -181,6 +182,8 @@ def _selected_handoff(
     _check_equal(selection.get("root_ledger_head_sha"), handoff_ref.get("source_revision"), "SELECTION_HANDOFF_MISMATCH", "selected ledger head")
     _check_equal(selection.get("artifact_revision"), handoff_ref.get("source_revision"), "SELECTION_HANDOFF_MISMATCH", "selected artifact revision")
     handoff = _binding_json(repo_root, handoff_ref, f"{candidate['task_id']} selected handoff", evidence_cache)
+    handoff_raw = evidence_cache[_evidence_cache_key(handoff_ref)]
+    validate_handoff_document(handoff, handoff_raw, f"{candidate['task_id']} selected handoff")
     checkpoint = _binding_json(repo_root, checkpoint_ref, f"{candidate['task_id']} selected checkpoint", evidence_cache)
     _check_equal(checkpoint.get("task_id"), candidate["task_id"], "SELECTION_CHECKPOINT_MISMATCH", "checkpoint task")
     _check_equal(checkpoint.get("generation_id"), selection.get("generation_id"), "SELECTION_CHECKPOINT_MISMATCH", "checkpoint generation")
@@ -189,6 +192,20 @@ def _selected_handoff(
     _check_equal(handoff.get("task_id"), candidate["task_id"], "SELECTION_HANDOFF_MISMATCH", "handoff task")
     _check_equal(handoff.get("generation_id"), selection.get("generation_id"), "SELECTION_HANDOFF_MISMATCH", "handoff generation")
     return handoff
+
+
+def validate_handoff_document(
+    handoff: Mapping[str, object], raw: bytes, label: str
+) -> None:
+    """Require the selected record's exact bytes to satisfy frozen handoff v1."""
+    try:
+        parsed = handoff_core.parse_canonical_json(raw)
+        if dict(parsed) != dict(handoff):
+            raise handoff_core.HandoffValidationError("parsed handoff differs from selected object")
+        handoff_core._schema_validate(parsed)
+        handoff_core.validate_handoff_semantics(parsed)
+    except (handoff_core.HandoffValidationError, KeyError, TypeError, ValueError) as exc:
+        _refuse("SELECTION_HANDOFF_INVALID", f"{label} violates frozen handoff contract: {exc}")
 
 
 def _evidence_cache_key(evidence_ref: Mapping[str, object]) -> tuple[object, ...]:

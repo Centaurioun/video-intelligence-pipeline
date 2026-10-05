@@ -91,15 +91,19 @@ def _inputs(matrix_fixture, *, candidates=None, pairs=None, adjudications=None, 
         contract_ref = _committed_ref(repo, f"writer-input/contracts/{task_id}.json", {"task_id": task_id, "contracts": row["consumed_contracts"]})
         produced_ref = _committed_ref(repo, f"writer-input/produced/{task_id}.json", {"task_id": task_id, "contracts": []})
         handoff = {
-            "task_id": task_id, "generation_id": generation, "candidate_sha": row["candidate_sha"],
+            "schema_version": "g01-root-candidate-handoff.v1", "artifact_kind": "G01_ROOT_CANDIDATE_HANDOFF",
+            "task_id": task_id, "generation_id": generation, "generation_ordinal": 1, "candidate_sha": row["candidate_sha"],
             "tree_sha": row["tree_sha"], "base_sha": row["base_sha"], "changed_paths": row["changed_paths"],
+            "owner": row["owner"], "allowed_mechanical_action": "NONE", "created_by": "synthetic-test", "created_at": "2026-10-05T00:00:00Z",
+            "disposition_ref": refs["receipt"], "prior_ledger_head_sha": None, "prior_publication_checkpoint_ref": refs["stale"],
             "consumed_contracts": row["consumed_contracts"], "produced_contracts": row["produced_contracts"],
             "contract_snapshot_refs": {"consumed": {"contracts": row["consumed_contracts"], "snapshot_ref": contract_ref}, "produced": {"contracts": [], "snapshot_ref": produced_ref}},
             "feature_review": {"status": row["feature_review"]["status"], "candidate_sha": row["candidate_sha"], "tree_sha": row["tree_sha"], "generation_id": generation, "ref": row["feature_review"]["ref"], "sha256": row["feature_review"]["sha256"]},
             "stale_base": {"target_identity": "synthetic-target", "status": row["stale_base"]["status"], "compared_integration_head_sha": row["compared_integration_head_sha"], "comparison_procedure": "EXACT_SHA_EQUALITY", "evidence_ref": row["stale_base"]["evidence_ref"]},
-            "problems": row["problems"], "deltas": row["deltas"], "owner": row["owner"],
-            "allowed_mechanical_action": row["allowed_mechanical_action"], "evidence_refs": [],
+            "problems": row["problems"], "deltas": row["deltas"], "problem_delta_inventory_ref": refs["receipt"],
+            "evidence_refs": sorted([refs["receipt"], refs["review"], refs["stale"]], key=lambda ref: (ref["locator"]["object_id"], ref["locator"]["path"], ref["source_identity"], ref["source_revision"], ref["sha256"])),
             "terminal_receipt_refs": [refs["receipt"]],
+            "supersedes": None, "history": {"prior_generation_id": None, "prior_handoff_ref": None, "supersession_reason": None},
         }
         handoff_ref = _committed_ref(repo, f"writer-input/handoffs/{task_id}.json", handoff)
         checkpoint_ref = _committed_ref(repo, f"writer-input/checkpoints/{task_id}.json", {"task_id": task_id, "generation_id": generation, "root_ledger_head_sha": handoff_ref["source_revision"], "handoff_digest": handoff_ref["sha256"]})
@@ -194,6 +198,19 @@ def test_writer_manifest_has_no_independent_candidate_record_source(tmp_path, ma
     with pytest.raises(writer.ConvergenceMatrixError) as caught:
         writer._validate_selection_manifest(matrix_fixture["repo"], manifest, ref)
     assert caught.value.code == "SELECTION_MANIFEST_INVALID"
+
+
+def test_selected_handoff_rejects_fields_outside_frozen_contract():
+    writer = _writer_module()
+    from test_g01_root_candidate_handoff import valid_handoff
+    from scripts import g01_root_candidate_handoff as handoff_core
+
+    handoff = valid_handoff()
+    handoff["unrecognized_latest_hint"] = "generation-99"
+    raw = handoff_core.canonical_json_bytes(handoff)
+    with pytest.raises(writer.ConvergenceMatrixError) as caught:
+        writer._validate_handoff_document(handoff, raw, "H3-A07 selected handoff")
+    assert caught.value.code == "SELECTION_HANDOFF_INVALID"
 
 
 def test_incomplete_fifteen_pair_set_is_refused_before_output_creation(tmp_path, matrix_fixture):

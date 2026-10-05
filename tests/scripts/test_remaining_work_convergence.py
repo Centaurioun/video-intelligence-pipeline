@@ -208,14 +208,18 @@ def matrix_fixture(tmp_path_factory):
         consumed_snapshot_ref, _ = evidence(repo, f"evidence/{task_id}/consumed-contract-snapshot.json", {"contracts": contracts}, f"consumed snapshot {task_id}")
         produced_snapshot_ref, _ = evidence(repo, f"evidence/{task_id}/produced-contract-snapshot.json", {"contracts": []}, f"produced snapshot {task_id}")
         handoff = {
-            "task_id": task_id, "generation_id": generation, "candidate_sha": candidate_sha,
+            "schema_version": "g01-root-candidate-handoff.v1", "artifact_kind": "G01_ROOT_CANDIDATE_HANDOFF",
+            "task_id": task_id, "generation_id": generation, "generation_ordinal": 1, "candidate_sha": candidate_sha,
             "tree_sha": tree_sha, "base_sha": base_sha, "changed_paths": changed_paths,
+            "owner": f"owner-{task_id}", "allowed_mechanical_action": "NONE", "created_by": "synthetic-test", "created_at": "2026-10-05T00:00:00Z",
+            "disposition_ref": receipt_ref, "prior_ledger_head_sha": None, "prior_publication_checkpoint_ref": stale_ref,
             "consumed_contracts": contracts, "produced_contracts": [],
             "contract_snapshot_refs": {"consumed": {"contracts": contracts, "snapshot_ref": consumed_snapshot_ref}, "produced": {"contracts": [], "snapshot_ref": produced_snapshot_ref}},
             "feature_review": {"status": "PASS", "candidate_sha": candidate_sha, "tree_sha": tree_sha, "generation_id": generation, "ref": review_ref, "sha256": review_ref["sha256"]},
             "stale_base": {"target_identity": "synthetic-target", "status": "CURRENT", "compared_integration_head_sha": head_sha, "comparison_procedure": "EXACT_SHA_EQUALITY", "evidence_ref": stale_ref},
-            "problems": [problem_item], "deltas": [delta_item], "owner": f"owner-{task_id}",
-            "allowed_mechanical_action": "NONE", "evidence_refs": [], "terminal_receipt_refs": [receipt_ref],
+            "problems": [problem_item], "deltas": [delta_item], "problem_delta_inventory_ref": receipt_ref,
+            "evidence_refs": sorted([receipt_ref, review_ref, stale_ref], key=lambda ref: (ref["locator"]["object_id"], ref["locator"]["path"], ref["source_identity"], ref["source_revision"], ref["sha256"])), "terminal_receipt_refs": [receipt_ref],
+            "supersedes": None, "history": {"prior_generation_id": None, "prior_handoff_ref": None, "supersession_reason": None},
         }
         handoff_ref, _ = evidence(repo, f"evidence/{task_id}/selected-handoff.json", handoff, f"selected handoff {task_id}")
         checkpoint_ref, _ = evidence(repo, f"evidence/{task_id}/selected-checkpoint.json", {"task_id": task_id, "generation_id": generation, "root_ledger_head_sha": handoff_ref["source_revision"], "handoff_digest": handoff_ref["sha256"]}, f"selected checkpoint {task_id}")

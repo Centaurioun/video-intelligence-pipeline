@@ -19,6 +19,7 @@ from scripts.remaining_work_convergence import (
     ConvergenceMatrixError,
     ROOT_TASK_IDS,
     _verified_bytes,
+    validate_handoff_document as _validate_handoff_document,
 )
 from scripts.remaining_work_convergence_canonical import canonical_json_bytes, compute_matrix_digest
 from scripts.remaining_work_convergence_evidence import _run_git, require_commit
@@ -102,6 +103,11 @@ def _selection_candidates(
         if not isinstance(handoff_ref, Mapping) or not isinstance(checkpoint_ref, Mapping):
             _fail("SELECTION_MANIFEST_INVALID", f"{task_id} selection refs are malformed")
         handoff = _load_committed_record(repo_root, handoff_ref, f"{task_id} selected handoff")
+        _validate_handoff_document(
+            handoff,
+            _verified_bytes(repo_root, handoff_ref),
+            f"{task_id} selected handoff",
+        )
         generation = selection["generation_id"]
         for field, expected in (("task_id", task_id), ("generation_id", generation),
                                 ("candidate_sha", handoff.get("candidate_sha")),
@@ -114,14 +120,10 @@ def _selection_candidates(
         stale = handoff.get("stale_base")
         if not isinstance(review, Mapping) or not isinstance(stale, Mapping):
             _fail("SELECTION_HANDOFF_MISMATCH", f"{task_id} selected handoff lacks review or stale-base evidence")
+        from scripts.g01_root_candidate_handoff import _all_refs
+
         evidence_refs = [selection_manifest_ref, handoff_ref, checkpoint_ref]
-        evidence_refs.extend(handoff.get("evidence_refs", []))
-        evidence_refs.extend(handoff.get("terminal_receipt_refs", []))
-        evidence_refs.extend(handoff.get("contract_snapshot_refs", {}).get(key, {}).get("snapshot_ref")
-                             for key in ("consumed", "produced"))
-        evidence_refs.extend([review.get("ref"), stale.get("evidence_ref")])
-        evidence_refs.extend(item.get("ref") for item in handoff.get("problems", []))
-        evidence_refs.extend(item.get("ref") for item in handoff.get("deltas", []))
+        evidence_refs.extend(_all_refs(handoff))
         if any(not isinstance(ref, Mapping) for ref in evidence_refs):
             _fail("SELECTION_HANDOFF_MISMATCH", f"{task_id} selected handoff has incomplete immutable evidence refs")
         unique_refs = {json.dumps(ref, sort_keys=True, separators=(",", ":")): dict(ref) for ref in evidence_refs}  # type: ignore[arg-type]
