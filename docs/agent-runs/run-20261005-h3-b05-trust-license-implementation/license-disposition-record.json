@@ -1,0 +1,191 @@
+{
+  "schema": "h3-b05-license-disposition.v1",
+  "record_id": "license-disposition:google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed:contract-interface-repair-20261005",
+  "candidate": {
+    "model_identity": "google/siglip-base-patch16-224",
+    "immutable_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "candidate_identity_sha256": null,
+    "candidate_identity_status": "NOT_OBSERVED"
+  },
+  "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+  "record_metadata": {
+    "created_by": "Codex implementation lane H3-B05 T3",
+    "created_at": "2026-10-05",
+    "owner": null,
+    "owner_decided_at": null
+  },
+  "supersession": {
+    "supersedes_record_id": "license-disposition:google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed:initial",
+    "superseded_by_record_id": null,
+    "immutable_successor_rule": "Corrections create a new immutable record that links to the record it supersedes; prior records are not edited."
+  },
+  "components": {
+    "model_artifact": {
+      "applicability": "APPLICABLE",
+      "coverage_status": "UNRESOLVED",
+      "path_coverage": {"status": "NOT_OBSERVED", "entries": []},
+      "evidence": [
+        {
+          "reference": "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/224-case-study.json#/existing_evidence/weights_sha256_historical",
+          "sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+          "status": "OBSERVED",
+          "proves": "A historical weights digest was recorded; it does not verify present bytes or establish license coverage for the artifact set."
+        },
+        {
+          "reference": "docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/license-use-evidence.json#/license",
+          "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+          "status": "OBSERVED",
+          "proves": "The retained evidence identifies Big Vision license text by digest and records a conditional audit; it does not prove that those terms cover every model artifact byte or the exact current use."
+        }
+      ],
+      "license_identifiers": ["Apache-2.0"]
+    },
+    "repository_model_card_metadata": {
+      "applicability": "APPLICABLE",
+      "coverage_status": "UNRESOLVED",
+      "path_coverage": {"status": "NOT_OBSERVED", "entries": []},
+      "evidence": [
+        {
+          "reference": "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/224-case-study.json#/existing_evidence/local_model_card_digest_sha256",
+          "sha256": "86c231c4a7bf0ee2435295413ad5c7cf567c9426f00b79711ce8eda884b7a8d3",
+          "status": "OBSERVED",
+          "proves": "Historical model-card evidence is identified by digest and states an Apache-2.0 declaration; it is not a global clearance or authenticated grant for every component."
+        }
+      ],
+      "license_identifiers": ["Apache-2.0"]
+    },
+    "tokenizer_runtime_assets": {
+      "applicability": "APPLICABLE",
+      "coverage_status": "UNRESOLVED",
+      "path_coverage": {"status": "NOT_OBSERVED", "entries": []},
+      "evidence": [
+        {
+          "reference": "docs/audits/2026-09-13-gate0-model-acquisition-reconciliation.md#Verified-acquisition-state; docs/model-acquisition/gate0/siglip-base-patch16-224/artifact-manifest.json (historical path cited in reconciliation)",
+          "status": "OBSERVED",
+          "proves": "Historical acquisition evidence included processor/tokenizer/config assets and file digests; current local byte coverage and applicable terms for each asset remain unverified."
+        }
+      ],
+      "license_identifiers": []
+    },
+    "implementation_code": {
+      "applicability": "UNRESOLVED",
+      "coverage_status": "NOT_OBSERVED",
+      "path_coverage": {"status": "NOT_OBSERVED", "entries": []},
+      "evidence": [],
+      "license_identifiers": [],
+      "condition": "Review implementation/code actually copied, installed, or executed; if none applies, record NOT_APPLICABLE with evidence."
+    },
+    "runtime_dependencies": {
+      "applicability": "APPLICABLE",
+      "coverage_status": "NOT_OBSERVED",
+      "path_coverage": {"status": "NOT_OBSERVED", "entries": []},
+      "evidence": [
+        {
+          "reference": "docs/agent-runs/run-20261005-h3-b05-model-selection-dossier/authority-gaps.json#/gaps/4",
+          "status": "OBSERVED",
+          "proves": "The existing dossier identifies runtime dependency licenses as unresolved; this is not an inventory or license review of exact dependencies used."
+        }
+      ],
+      "license_identifiers": []
+    },
+    "training_data": {
+      "applicability": "APPLICABLE",
+      "coverage_status": "UNRESOLVED",
+      "path_coverage": {"status": "NOT_APPLICABLE", "entries": []},
+      "evidence": [
+        {
+          "reference": "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/224-case-study.json#/license_scope_interpretation/training_data_provenance_or_terms",
+          "status": "NOT_OBSERVED",
+          "proves": "The cited acquisition evidence does not settle training-data provenance or terms; this unknown is recorded and is not an independent blocker for this local synthetic purpose."
+        },
+        {
+          "reference": "docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/license-use-evidence.json#/restrictions_and_use/training_data_terms",
+          "status": "OBSERVED",
+          "proves": "Historical model-card evidence identifies WebLI, but independent rights and acceptable-use terms were not observed."
+        }
+      ],
+      "license_identifiers": []
+    }
+  },
+  "known_restrictions": {
+    "status": "UNRESOLVED",
+    "items": [
+      {
+        "description": "The retained Big Vision Apache-2.0 text includes notice/copy conditions for distribution where it applies; applicability to this exact artifact set and local-purpose disposition remain unresolved.",
+        "status": "OBSERVED",
+        "applicability": "UNRESOLVED",
+        "prohibits_purpose": "UNRESOLVED",
+        "evidence": [
+          {
+            "reference": "docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/license-use-evidence.json#/restrictions_and_use/retention",
+            "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+            "status": "OBSERVED",
+            "proves": "The historical evidence records the stated conditional notice/copy condition; it does not resolve exact applicability or current terms."
+          }
+        ]
+      },
+      {
+        "description": "No known applicable prohibition for this exact local synthetic purpose is established by this record; restriction coverage remains open.",
+        "status": "UNRESOLVED",
+        "applicability": "UNRESOLVED",
+        "prohibits_purpose": "UNRESOLVED",
+        "evidence": []
+      }
+    ],
+    "blocking_rule": "A known applicable prohibition blocks this exact purpose. Do not infer nonblocking status from an absent restriction record."
+  },
+  "required_notices": {
+    "status": "UNRESOLVED",
+    "items": [
+      {
+        "description": "Determine whether an Apache-2.0 license copy and notices are required for the applicable covered components and whether required notices are fulfilled.",
+        "applicability": "UNRESOLVED",
+        "requirement_status": "UNRESOLVED",
+        "fulfillment_status": null,
+        "evidence": [
+          {
+            "reference": "docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/license-use-evidence.json#/restrictions_and_use/retention",
+            "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+            "status": "OBSERVED",
+            "proves": "The retained license evidence records conditions if the license applies; no fulfillment check for this candidate purpose is recorded."
+          }
+        ]
+      }
+    ],
+    "blocking_rule": "An applicable required notice or condition that is not fulfilled blocks this exact purpose."
+  },
+  "training_data_rule": {
+    "status": "UNRESOLVED",
+    "provenance_and_terms": [
+      {
+        "reference": "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/224-case-study.json#/license_scope_interpretation/training_data_provenance_or_terms",
+        "status": "NOT_OBSERVED",
+        "proves": "Training-data provenance or terms are not settled by the cited acquisition evidence."
+      },
+      {
+        "reference": "docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/license-use-evidence.json#/restrictions_and_use/training_data_terms",
+        "status": "OBSERVED",
+        "proves": "The historical model-card evidence identifies WebLI, while independent WebLI rights and acceptable-use terms were not observed."
+      }
+    ],
+    "unknown_alone_blocks": false,
+    "blocking_conditions": ["KNOWN_APPLICABLE_PROHIBITION", "GOVERNING_POLICY_EXPLICITLY_REQUIRES_MISSING_EVIDENCE"]
+  },
+  "owner_disposition": {
+    "status": "PENDING",
+    "owner_decision_ref": null,
+    "owner_id": null,
+    "owner_authority_evidence_ref": null,
+    "decision_timestamp_utc": null,
+    "candidate_identity_sha256": null,
+    "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"
+  },
+  "authority_boundary": {
+    "download": false,
+    "production": false,
+    "deployment": false,
+    "redistribution": false,
+    "protected_media": false,
+    "global_license_clearance": false
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "schema": "h3-b05-source-trust-root-record.v2",
+  "schema_version": 2,
+  "trust_model": "B_PLUS_D",
+  "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+  "decision_id": "H3-B05-LOCAL-SYNTHETIC-MODEL-TRUST-LICENSE-2026-10-05",
+  "immutable_record_id": "h3-b05-source-trust-root-siglip-base-patch16-224-7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed-v2",
+  "owner_decision_ref": {
+    "repository_commit": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+    "path": "docs/decisions/2026-10-05-h3-b05-local-synthetic-model-trust-license-owner-decision.md",
+    "sha256": "6fcc85bf20f07fdde2026032fdb088b63f3ee731f691ebdd79cfc6c28eb628c1",
+    "evidence_time_scope": "HISTORICAL_REPOSITORY_EVIDENCE"
+  },
+  "owner_identity": {
+    "status": "NOT_OBSERVED",
+    "identity": null,
+    "authority_reference": {
+      "repository_commit": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+      "path": "docs/decisions/2026-10-05-h3-b05-local-synthetic-model-trust-license-owner-decision.md",
+      "sha256": "6fcc85bf20f07fdde2026032fdb088b63f3ee731f691ebdd79cfc6c28eb628c1",
+      "evidence_time_scope": "HISTORICAL_REPOSITORY_EVIDENCE"
+    }
+  },
+  "decision_timestamp_utc": null,
+  "platform": {
+    "host": "huggingface.co",
+    "canonical_repository_identity_basis": "HISTORICAL_REPOSITORY_RECORD_ONLY_CURRENT_PLATFORM_STATE_NOT_OBSERVED"
+  },
+  "repository": {
+    "canonical_identity": "google/siglip-base-patch16-224",
+    "namespace_alone_sufficient": false
+  },
+  "model_identity": "google/siglip-base-patch16-224",
+  "immutable_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "candidate_identity": {
+    "candidate_id": "google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "identity_sha256": null,
+    "identity_digest_state": "NOT_OBSERVED"
+  },
+  "closed_file_list_digest": {
+    "status": "NOT_OBSERVED",
+    "algorithm": "SHA-256",
+    "value": null,
+    "time_scope": "HISTORICAL_EVIDENCE_ONLY",
+    "candidate_identity_sha256": null
+  },
+  "artifact_digest": {
+    "status": "OBSERVED",
+    "algorithm": "SHA-256",
+    "value": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+    "time_scope": "HISTORICAL_EVIDENCE_ONLY",
+    "candidate_identity_sha256": null
+  },
+  "semantic_digest": {
+    "status": "OBSERVED",
+    "algorithm": "SHA-256",
+    "value": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+    "time_scope": "HISTORICAL_EVIDENCE_ONLY",
+    "candidate_identity_sha256": null
+  },
+  "digest_interpretation": "BYTE_INTEGRITY_ONLY_NOT_PUBLISHER_AUTHENTICATION_OR_IDENTITY_AUTHORITY",
+  "evidence_references": [
+    {
+      "repository_commit": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+      "path": "docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/source-trust-evidence.json",
+      "sha256": "eb11a6f0447172e1677d0466bef3d15c1d731f25538dd243048fdb88e662ac2e",
+      "evidence_time_scope": "HISTORICAL_REPOSITORY_EVIDENCE"
+    },
+    {
+      "repository_commit": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+      "path": "docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/artifact-binding.json",
+      "sha256": "8721edb090e56f479d0ebd554970483f52f49c963860d7b379964a0610d1e35b",
+      "evidence_time_scope": "HISTORICAL_REPOSITORY_EVIDENCE"
+    },
+    {
+      "repository_commit": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+      "path": "docs/agent-runs/run-20261005-h3-b05-224-candidate-admission/candidate-register-entry.json",
+      "sha256": "61903fd6f6ab2f9b7623d0e1ad7e3c8022b9afe8829636abc98bd73b303fbcf2",
+      "evidence_time_scope": "HISTORICAL_REPOSITORY_EVIDENCE"
+    },
+    {
+      "repository_commit": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+      "path": "docs/agent-runs/run-20261005-h3-b05-source-trust-license-design/224-case-study.json",
+      "sha256": "4568a4e3fcb5ba519db81ee211c47bbb5cf1181932f175848f55bee461a5ef78",
+      "evidence_time_scope": "HISTORICAL_REPOSITORY_EVIDENCE"
+    },
+    {
+      "repository_commit": "fd72fe2ad4401d64f50457dcb9c6b3ff6a106299",
+      "path": "docs/model-acquisition/gate0/siglip-base-patch16-224/acquisition-receipt.md",
+      "sha256": "89e122beb9c461cebf90aa108fb8cdeac33a528fe6f9c31bfb4fd8dcecb01243",
+      "evidence_time_scope": "HISTORICAL_REPOSITORY_EVIDENCE"
+    },
+    {
+      "repository_commit": "fd72fe2ad4401d64f50457dcb9c6b3ff6a106299",
+      "path": "docs/model-acquisition/gate0/siglip-base-patch16-224/artifact-manifest.json",
+      "sha256": "71e9cffe8994d546803d0fe595c531cb136c1e7fe0bc35912cadc7d1e24dd171",
+      "evidence_time_scope": "HISTORICAL_REPOSITORY_EVIDENCE"
+    }
+  ],
+  "acquisition_receipt": {
+    "status": "HISTORICAL_EVIDENCE_ONLY",
+    "reference": "fd72fe2ad4401d64f50457dcb9c6b3ff6a106299:docs/model-acquisition/gate0/siglip-base-patch16-224/acquisition-receipt.md",
+    "sha256": "89e122beb9c461cebf90aa108fb8cdeac33a528fe6f9c31bfb4fd8dcecb01243",
+    "git_blob_sha1": "61723f17a96227a886fe6b5bfe42f1be0c9bf279",
+    "evidence_time_scope": "HISTORICAL_ACQUISITION_NOT_CURRENT_BYTE_VERIFICATION"
+  },
+  "trust_assumptions": [
+    "HISTORICAL_PLATFORM_MEDIATED_METADATA_AND_REVISION_RECORDS_ARE_BOUNDED_PROJECT_EVIDENCE_SUBJECT_TO_ENDPOINT_AND_ACCOUNT_SECURITY_ASSUMPTIONS",
+    "ACQUISITION_RECEIPT_AND_ARTIFACT_HASHES_SUPPORT_HISTORICAL_CHAIN_OF_CUSTODY_AND_BYTE_INTEGRITY_ONLY",
+    "OWNER_TRUST_ROOT_IS_A_BOUNDED_PROJECT_DECISION_NOT_SOURCE_AUTHENTICATION_OR_LEGAL_RIGHTS"
+  ],
+  "non_claims": [
+    "CRYPTOGRAPHIC_PUBLISHER_ATTESTATION",
+    "PUBLISHER_SIGNATURE",
+    "PUBLISHER_INTENT",
+    "PLATFORM_IMPOSSIBILITY_OF_COMPROMISE",
+    "LEGAL_CLEARANCE",
+    "GLOBAL_REUSE_PERMISSION",
+    "PRODUCTION_PERMISSION",
+    "DEPLOYMENT_PERMISSION",
+    "REDISTRIBUTION_PERMISSION",
+    "CURRENT_BYTE_VERIFICATION"
+  ],
+  "supplemental_evidence": {
+    "C_independent_publisher_corroboration": "NOT_OBSERVED",
+    "A_signed_publisher_release": "NOT_OBSERVED"
+  },
+  "authority": {
+    "local_synthetic_benchmark_candidate_admission": false,
+    "production": false,
+    "deployment": false,
+    "redistribution": false,
+    "absent_byte_download": false,
+    "protected_media": false
+  },
+  "review_state": {
+    "status": "PENDING_CANDIDATE_EVIDENCE",
+    "owner_approval_for_candidate": false,
+    "current_byte_verification": "NOT_OBSERVED"
+  },
+  "revocation_triggers": [
+    "CREDIBLE_PLATFORM_COMPROMISE",
+    "CREDIBLE_PUBLISHER_ACCOUNT_COMPROMISE",
+    "OWNERSHIP_TRANSFER",
+    "IDENTITY_MISMATCH",
+    "REVISION_MISMATCH",
+    "METADATA_MISMATCH",
+    "BYTE_MISMATCH",
+    "MATERIAL_TERMS_CHANGE",
+    "SOURCE_DISPUTE_OR_TAKEDOWN",
+    "CORROBORATION_INVALIDATED",
+    "RECEIPT_INCOMPLETE_OR_MISBOUND"
+  ],
+  "supersedes": "h3-b05-source-trust-root-siglip-base-patch16-224-7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed-v1",
+  "superseded_by": null
+}
