@@ -1,0 +1,85 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
+  "area": "B-AUX",
+  "status": "DISPATCH_READY",
+  "authorization_basis": {
+    "user_goal": "Advance B-AUX to the maximum currently authorized verified state; generate bounded task packets and use Luna Medium workers.",
+    "area_goal_ref": "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
+    "area_goal_scope": "Manifest-v2: T4 staging/publish/CLI is the next known implementation boundary; fresh-verify before dispatch.",
+    "authorization_interpretation": "This user-invoked Area Goal is the separate implementation-task authorization required by the approved plan; this packet grants only serial Task 4 within its exact write domain."
+  },
+  "runtime": {
+    "package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "package_sha": "c770348578b43ca0729bce0aa271e0c37800c19",
+    "area_coordination_ref": "refs/heads/controller/area/B-AUX",
+    "area_coordination_base_sha": "a54876449246b4b017bed8231a5209e387db07ca",
+    "goal_id": "01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+    "lane_id": "B-AUX-MANIFEST-V2-T4-WRITER"
+  },
+  "model": {
+    "requested_family": "LUNA",
+    "resolved_model": "gpt-6-luna",
+    "reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "routing": "explicit collaboration spawn parameters; repository role TOML is source only, not automatically loaded"
+  },
+  "approved_plan": {
+    "ref": "refs/heads/planning/h3-b05-manifest-v2-implementation-plan-20261005",
+    "sha": "734d85b9bbb7e975af231240488907135fbd2856",
+    "receipt": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-plan/receipt.json",
+    "design_commit": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+    "task_dag": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-plan/task-dag.json"
+  },
+  "fresh_dependency": {
+    "candidate_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "candidate_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "verification_ref": "refs/heads/verification/h3-b05-manifest-v2-t3-authority-repaired-exact-20261005",
+    "verification_head": "a2830c0bf21207038c996b20cf314b21e1bdcf68",
+    "verification_receipt": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t3-authority-repaired-exact-verification/receipt.json",
+    "disposition": "VERIFIED_PASS exact candidate/tree; 31 protected-release tests and 61 manifest tests; compileall and independent feature review PASS; old F3 receipt is stale/NEEDS_WORK and must not be used."
+  },
+  "preflight": {
+    "ref": "refs/heads/preflight/h3-b05-manifest-v2-t4-staging-publish-durable-20261005",
+    "head": "5380b7b6ffa10c152d7aa3670d76597596e388d5",
+    "receipt": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t4-preflight/t4-preflight.json",
+    "refreshed_gate": "the prior exact-F3-pending condition is superseded by the exact repaired-F3 verification above; retain the portability problem until directly verified."
+  },
+  "execution": {
+    "branch": "implementation/h3-b05-manifest-v2-t4-staging-publish-20261005",
+    "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "base_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "write_mode": "ONE_EXCLUSIVE_SERIAL_WRITER",
+    "write_domain": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "scripts/verify-protected-model-release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+    ],
+    "forbidden_paths_and_actions": [
+      "schemas/**, parser/schema/frozen-v1 paths, semantic identity and runtime loader paths, unrelated product tests, Atlas/controller authority, canonical main",
+      "candidate identity construction or candidate-224 digest computation",
+      "admission, model load/inference/download, benchmark, provider/network, protected/archive media, production deployment/export, Gate promotion"
+    ]
+  },
+  "required_behavior": [
+    "Execute only Manifest-v2 Task 4 per the approved plan and exact T4 preflight; preserve all T3 authority/refusal behavior.",
+    "Use synthetic temporary file trees only; verify/copy bytes from checked descriptors, re-enumerate and hash closed staged sets, reverify published output, keep source bytes/identity unchanged.",
+    "Bounded offline CLI only: explicit local paths, verify-only default, synthetic/test publication opt-in, version refusal before source/release path access; no network/download/cache/model/environment overrides.",
+    "Resolve P-T4-PUBLISH-PRIMITIVE-PORTABILITY on this macOS target and supported filesystem using an atomic directory no-replace primitive and race tests. If guarantee is unavailable, fail closed and return the exact blocker; no replacing rename fallback.",
+    "If a new schema/contract/path or cross-owned surface is necessary, stop and report PLAN_RECONCILIATION_REQUIRED; do not widen ownership.",
+    "Integrity success must remain NOT_ADMITTED absent independent selection, license/use, and acquisition decisions."
+  ],
+  "required_verification": [
+    "TDD with assertion-based RED and GREEN; environment/collection errors are not RED.",
+    "Run focused tests for experiments/persistent_local_index/tests/test_protected_model_release.py and experiments/persistent_local_index/tests/test_protected_model_release_cli.py; run plan-mandated regressions where T4 changed behavior.",
+    "Record macOS/filesystem/primitive/probe and race-test outcomes, exact commands/results, source-preservation evidence, diff/path ownership, and secret scan.",
+    "Before any product-branch push: fetch, task-relevant validation, workspace verifier and secret audit; if broader verifier retains documented unrelated baseline failures, report them precisely and do not claim PASS for that verifier.",
+    "Commit only the four owned paths; no canonical-main integration. Return exact base/head/tree, changed paths, verification evidence, open Problem IDs, and routing limitation."
+  ],
+  "open_problem_ids": [
+    "P-T4-PUBLISH-PRIMITIVE-PORTABILITY"
+  ],
+  "cross_area_events": [],
+  "created_at": "2026-10-05T23:33:03+03:00"
+}
