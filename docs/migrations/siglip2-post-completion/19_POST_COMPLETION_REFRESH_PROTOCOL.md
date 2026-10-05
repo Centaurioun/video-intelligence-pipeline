@@ -1,0 +1,232 @@
+# Post-Completion Refresh Protocol
+
+**Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`  
+**When to run:** immediately after current V1 Base reaches its separately verified completion boundary, before actual SigLIP2 migration design/implementation.
+
+## Purpose
+
+Convert the pre-completion preparation package into a completion-SHA-bound migration input.
+
+This protocol is mandatory because repository-specific preparation snapshots may be stale by the time V1 finishes.
+
+## Inputs
+
+Required:
+
+- canonical repository `main`;
+- verified V1 completion SHA/tag;
+- current `AGENTS.md`;
+- current project handoff files;
+- ADR-0002;
+- this preparation package;
+- final V1 test/verification evidence.
+
+Optional only when separately authorized:
+
+- future acquired model bundles.
+
+Do not acquire models merely to run Steps 1–7.
+
+## Step 1 — Verify Authority
+
+Read, in order:
+
+1. `AGENTS.md`;
+2. `docs/INDEX.md`;
+3. current `docs/project/00_PROJECT_CHARTER.md`;
+4. current `docs/project/01_CURRENT_STATE_AND_HANDOFF.md`;
+5. current `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md`;
+6. `docs/project/STATE_MAINTENANCE_PROTOCOL.md`;
+7. ADR-0002;
+8. this package entrypoint and authority file.
+
+Record any superseding user/repository decision.
+
+If ADR-0002 has been superseded, stop and reconcile authority before continuing.
+
+## Step 2 — Freeze V1 Completion Identity
+
+Record:
+
+- V1 completion SHA;
+- tag/release identity if used;
+- branch ancestry;
+- dirty/clean status evidence;
+- exact V1 model ID;
+- exact model revision;
+- weights digest;
+- processor/preprocessing digests;
+- semantic-space ID;
+- runtime identity;
+- final relevant test/verification receipts.
+
+Do not infer missing values.
+
+Missing required reproducibility data is `BLOCKED`.
+
+## Step 3 — Delta the Repository Against Preparation Snapshot
+
+Preparation baseline snapshots were captured before V1 completion.
+
+Compare final V1 against the preparation baseline and identify:
+
+- moved/new/deleted model-related files;
+- changed semantic-space structures;
+- changed embedding constants;
+- changed storage/index/search geometry;
+- changed loader/processor boundaries;
+- changed CLI/runtime construction;
+- changed authorization gates;
+- changed tests;
+- changed dependency/runtime manifests.
+
+Do not edit production code in this refresh step.
+
+## Step 4 — Re-run Model-Coupling Searches
+
+Search current code/tests for at least:
+
+- `google/siglip-base-patch16-224`;
+- `EMBEDDING_DIM`;
+- literal `768`;
+- literal `768 * 4`;
+- `ROW_WIDTH_BYTES`;
+- `DEFAULT_ROW_WIDTH_BYTES`;
+- `SiglipModel`;
+- `SiglipProcessor`;
+- `AutoModel`;
+- `AutoProcessor`;
+- `padding=max_length`;
+- `spiece.model`;
+- `tokenizer.model`;
+- `PROCESSOR_ASSETS`;
+- `embedding_dim`;
+- `processor_digest`;
+- `SemanticSpace(`.
+
+Update:
+
+- `03_V1_BASELINE_SNAPSHOT.md`;
+- `07_MIGRATION_SURFACE_SNAPSHOT.md`;
+- `08_HARDCODE_AND_ASSUMPTION_REGISTER.md`;
+- `18_STALENESS_AND_REVERIFY_REGISTER.md`.
+
+## Step 5 — Reconcile the Target Design
+
+Compare final V1 architecture with `10_TARGET_MODEL_PROFILE_DESIGN.md`.
+
+Possible outcomes:
+
+- final V1 still needs the proposed profile boundary;
+- final V1 already implements an equivalent boundary;
+- final V1 has a better seam that should replace the preparatory design.
+
+Do not stack a new abstraction on top of an equivalent final-V1 abstraction.
+
+Record the decision as current migration design input.
+
+## Step 6 — Refresh Tests and Acceptance Mapping
+
+Map `14_TEST_AND_ACCEPTANCE_MATRIX.md` to the final V1 test suite.
+
+For each T001–T026 item:
+
+- identify existing coverage;
+- mark missing future RED test;
+- identify obsolete/renamed paths;
+- identify exact future test command.
+
+Run the final V1 baseline suite before migration work begins.
+
+Any existing failure must be understood before attributing later failures to migration.
+
+## Step 7 — Refresh Dependency / Runtime State
+
+Record the actual final V1:
+
+- Python version;
+- package/dependency manager;
+- exact relevant dependency lock/receipt;
+- Transformers version;
+- PyTorch version;
+- NumPy/Pillow/tokenizer dependencies;
+- MPS device/runtime facts;
+- FFmpeg/ffprobe identity used by relevant indexing paths.
+
+Update `13_DEPENDENCY_RUNTIME_COMPATIBILITY.md`.
+
+Do not preserve obsolete 2026-10-05 runtime observations merely for consistency.
+
+## Step 8 — Refresh External Sources
+
+Re-fetch primary sources listed in:
+
+- `20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md`;
+- `21_source-receipts.yaml`.
+
+Update:
+
+- retrieval date;
+- relevant upstream revision/file inventory;
+- Transformers preprocessing behavior;
+- checkpoint config;
+- PyTorch MPS references.
+
+External source changes are not local implementation changes. Record both.
+
+## Step 9 — Resolve Target Checkpoint Identity
+
+Only when model acquisition is separately authorized:
+
+- choose immutable V2 Base revision;
+- acquire/freeze it;
+- compute local weights/processor/preprocessing digests;
+- verify exact model config/output width;
+- update model contracts.
+
+Repeat later for So400m at its authorized stage.
+
+Do not guess hashes from public file listings.
+
+## Step 10 — Update Future Runbooks and Handoffs
+
+Refresh:
+
+- V1→V2 Base runbook;
+- V2 Base→So400m runbook;
+- future Codex launch packet;
+- future ChatGPT orchestrator handoff;
+- readiness checklist.
+
+Remove stale paths and replace them with final V1 references.
+
+## Step 11 — Run Readiness Checklist
+
+Complete `26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md`.
+
+Migration implementation remains blocked until required readiness items pass.
+
+## Step 12 — Re-enter Superpowers Design Flow
+
+ADR-0002 defines the direction, but final V1 repository evidence controls the exact implementation design.
+
+Run:
+
+`brainstorming -> approved current design -> writing-plans -> isolated implementation -> TDD -> review -> verification`
+
+Do not jump directly from this preparation package into production edits.
+
+## Refresh Output
+
+A successful refresh produces:
+
+- final V1 completion identity;
+- refreshed migration surface;
+- refreshed hard-code register;
+- refreshed dependency/runtime state;
+- current target model contracts;
+- current test/acceptance mapping;
+- current runbooks/handoffs;
+- explicit unresolved/blocked items.
+
+It does not itself produce a SigLIP2 implementation.

@@ -1,0 +1,124 @@
+schema_version: 1
+document_state:
+  labels:
+    - OFFICIAL_EXTERNAL
+    - REVERIFY_AT_V1_COMPLETION
+    - NOT_AUTHORIZED_FOR_EXECUTION
+  captured_at: "2026-10-05"
+authority_parent: "docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md"
+
+sources:
+  - source_id: E01
+    title: "SigLIP 2: Multilingual Vision-Language Encoders with Improved Semantic Understanding, Localization, and Dense Features"
+    authority: "PRIMARY_RESEARCH_PAPER"
+    url: "https://arxiv.org/abs/2502.14786"
+    retrieved_at: "2026-10-05"
+    supports:
+      - "SigLIP2 builds on SigLIP with an expanded training recipe."
+      - "Authors report improvements over SigLIP counterparts across scales in image-text retrieval and other core capabilities."
+      - "SigLIP2 explicitly targets multilingual understanding, localization, and dense features."
+      - "Released scale families include ViT-B and So400m."
+    does_not_support:
+      - "VIP-specific retrieval superiority."
+      - "Local MPS speed or memory."
+      - "Exact edit-boundary authority."
+    refresh_required: true
+
+  - source_id: E02
+    title: "SigLIP2 — Transformers Documentation"
+    authority: "OFFICIAL_LIBRARY_DOCUMENTATION"
+    url: "https://huggingface.co/docs/transformers/model_doc/siglip2"
+    retrieved_at: "2026-10-05"
+    supports:
+      - "SigLIP2 retrieval/text embedding is supported in Transformers."
+      - "Default text preprocessing lowercases input text."
+      - "Default text preprocessing uses padding=max_length, max_length=64, truncation=True."
+      - "AutoProcessor can apply the trained preprocessing."
+    refresh_required: true
+
+  - source_id: E03
+    title: "google/siglip2-base-patch16-224"
+    authority: "OFFICIAL_MODEL_REPOSITORY"
+    url: "https://huggingface.co/google/siglip2-base-patch16-224"
+    files_url: "https://huggingface.co/google/siglip2-base-patch16-224/tree/main"
+    retrieved_at: "2026-10-05"
+    supports:
+      - "Official model identity is google/siglip2-base-patch16-224."
+      - "Repository currently exposes Safetensors/config/preprocessor/tokenizer assets."
+      - "Current tokenizer asset filename includes tokenizer.model."
+      - "Repository displays Apache-2.0 license."
+    runtime_identity_warning: "Public main is mutable and is not the future frozen VIP model revision."
+    refresh_required: true
+
+  - source_id: E04
+    title: "google/siglip2-base-patch16-224 config.json"
+    authority: "OFFICIAL_MODEL_CONFIG"
+    url: "https://huggingface.co/google/siglip2-base-patch16-224/blob/main/config.json"
+    retrieved_at: "2026-10-05"
+    supports:
+      - "model_type=siglip."
+      - "text model_type=siglip_text_model."
+      - "text vocab_size=256000."
+      - "vision model_type=siglip_vision_model."
+      - "serialized config records transformers_version=4.49.0.dev0."
+    caution: "Omitted Base geometry fields inherit library defaults; verify exact frozen checkpoint/runtime before hard-coding."
+    refresh_required: true
+
+  - source_id: E05
+    title: "google/siglip2-so400m-patch14-384"
+    authority: "OFFICIAL_MODEL_REPOSITORY"
+    url: "https://huggingface.co/google/siglip2-so400m-patch14-384"
+    files_url: "https://huggingface.co/google/siglip2-so400m-patch14-384/tree/main"
+    retrieved_at: "2026-10-05"
+    supports:
+      - "Official model identity is google/siglip2-so400m-patch14-384."
+      - "Repository currently exposes Safetensors/config/preprocessor/tokenizer assets."
+      - "Repository displays Apache-2.0 license."
+    runtime_identity_warning: "Public main is mutable and is not the future frozen VIP model revision."
+    refresh_required: true
+
+  - source_id: E06
+    title: "google/siglip2-so400m-patch14-384 config.json"
+    authority: "OFFICIAL_MODEL_CONFIG"
+    url: "https://huggingface.co/google/siglip2-so400m-patch14-384/blob/main/config.json"
+    retrieved_at: "2026-10-05"
+    supports:
+      - "vision image_size=384."
+      - "vision patch_size=14."
+      - "vision hidden_size=1152."
+      - "text hidden_size=1152."
+      - "text projection_size=1152."
+      - "text and vision num_hidden_layers=27."
+      - "text and vision num_attention_heads=16."
+      - "text vocab_size=256000."
+    refresh_required: true
+
+  - source_id: E07
+    title: "MPS backend — PyTorch documentation"
+    authority: "OFFICIAL_LIBRARY_DOCUMENTATION"
+    url: "https://docs.pytorch.org/docs/stable/notes/mps.html"
+    retrieved_at: "2026-10-05"
+    supports:
+      - "PyTorch exposes the mps device on supported Apple systems."
+      - "MPS build and availability can be checked explicitly."
+      - "Models and tensors can be moved to the mps device."
+    refresh_required: true
+
+  - source_id: E08
+    title: "MPS Environment Variables — PyTorch documentation"
+    authority: "OFFICIAL_LIBRARY_DOCUMENTATION"
+    url: "https://docs.pytorch.org/docs/stable/mps_environment_variables.html"
+    retrieved_at: "2026-10-05"
+    supports:
+      - "MPS allocator/runtime behavior is configurable through environment variables."
+      - "PYTORCH_ENABLE_MPS_FALLBACK=1 enables CPU fallback for unsupported MPS operations."
+    migration_implication:
+      - "Benchmark runtime receipts should capture relevant MPS environment variables."
+      - "No-silent-fallback verification must include process environment as well as code path."
+    refresh_required: true
+
+rules:
+  public_main_is_runtime_identity: false
+  external_claim_is_local_measured_evidence: false
+  paper_results_select_vip_winner: false
+  reverify_before_migration_implementation: true
