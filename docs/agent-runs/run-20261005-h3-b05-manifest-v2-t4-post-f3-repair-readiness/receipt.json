@@ -1,0 +1,107 @@
+{
+  "schema": "h3-b05-manifest-v2-t4-post-f3-repair-readiness.v1",
+  "task": "H3-B05-MANIFEST-V2-T4-POST-F3-REPAIR-READINESS",
+  "type": "READ_ONLY_PREPARATORY",
+  "status": "CONDITIONAL_READY",
+  "repository": "Centaurioun/video-intelligence-pipeline",
+  "approved_plan": {
+    "sha": "734d85b9bbb7e975af231240488907135fbd2856",
+    "task_scope": "Manifest-v2 Task 4 only"
+  },
+  "f3_status": "BUILD_GREEN / EXACT_VERIFICATION_PENDING",
+  "f3": {
+    "old_candidate_sha": "f3a63d2b3960bd64eaace1a97950d20e1c956e3e",
+    "old_candidate_tree": "9bb1fa8a441496d99ae38edc44d8398c78ff24e6",
+    "repaired_candidate_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "repaired_candidate_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "repair_evidence_commit": "47cdc79bbeb37c1e00e909393c123013768d1d7e",
+    "repair_receipt": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t3-authority-repair/receipt.json",
+    "repaired_exact_verification": "PENDING_NOT_FOUND_IN_FETCHED_REFS",
+    "old_exact_verification_commit": "190852cb16895be7d864ae14a39f23f805b78a42",
+    "old_exact_verification_status": "NEEDS_WORK",
+    "t4_gate": "LOCKED_PENDING_REPAIRED_F3_EXACT_VERIFIED_PASS"
+  },
+  "durable_t4_preflight": {
+    "branch": "preflight/h3-b05-manifest-v2-t4-staging-publish-durable-20261005",
+    "head": "f3d94833d49e5ee596ce6cdc39b4f55047ca3e82",
+    "remote_equal_at_start": true
+  },
+  "api_delta": {
+    "old": "verify_transformation_authority(authority_bytes, expected_authority_sha256)",
+    "new": "verify_transformation_authority(selection_authority, *, resolve_authority_source)",
+    "impact": "T4 must take selection_authority from parsed Manifest-v2 and use an offline local resolver to obtain the exact referenced authority bytes; then pass the sealed VerifiedTransformationAuthority into verify_transformation_manifest.",
+    "f3_repair_root_cause": "The old API accepted caller-supplied authority bytes and their self-selected digest without requiring resolution and binding to the separately supplied selection-authority record."
+  },
+  "authority_binding_impact": {
+    "source_release_transform_verification": "REQUIRED for non-null source_release_transformation; no resolution for identical projections with null transform.",
+    "staging": "Consume the same sealed VerifiedTransformationAuthority and VerifiedTransform bound to the parsed selection_authority; if transform validation is repeated, pass the same binding/resolver.",
+    "post_stage_reverification": "Reverify the closed staged release projection and retain/recheck the same authority/ref/digest/transform binding.",
+    "post_publication_reverification": "Reopen and reverify published projection against the same sealed transform/authority binding; mismatch remains failure, not admission.",
+    "resolver_reuse": "A retained sealed authority object may be reused across stages; repeated fetch/resolution is not required when the exact selection ref, authority digest, expected projections, and transform digest are rechecked."
+  },
+  "task4_path_impact": {
+    "status": "NO_NEW_PATH_REQUIRED",
+    "paths": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "scripts/verify-protected-model-release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+    ],
+    "reason": "Manifest-v2 already defines selection_authority; API plumbing and its regressions fit the approved Task 4 module, CLI, and tests. No new schema/parser/frozen artifact/runtime/lockfile/product path is indicated solely by the F3 repair.",
+    "plan_reconciliation_trigger": "If a new schema/contract/path or new CLI path is required to resolve the local authority source, stop and return PLAN_RECONCILIATION_REQUIRED."
+  },
+  "identity_contract_dependency": {
+    "candidate_identity_sha256_approval_is_task4_prerequisite": false,
+    "approved_plan_boundary": "Task 4 verifies/publishes synthetic integrity only and cannot claim ADMITTED; Task 5 owns admission evidence and identity regression work.",
+    "trust_license_t4_gating_imported": false
+  },
+  "conditional_launch_packet": {
+    "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t4-post-f3-repair-readiness/conditional-task4-packet.md",
+    "status": "PREPARED_BUT_NOT_LAUNCHABLE",
+    "mandatory_gate": "Fetched remote exact verification receipt must say VERIFIED_PASS for repaired candidate 547bffd0bb819bf31ad23b592ac7dac985ef0525 and tree c57351ad26ecf23f111ac0924f28b3ea27e75b29; bind that receipt commit/path before dispatch."
+  },
+  "portability_open_items": [
+    {
+      "id": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY",
+      "status": "OPEN_FOR_IMPLEMENTATION",
+      "item": "Confirm actual supported macOS/filesystem atomic no-replace directory publication primitive, race behavior, and fail-closed unsupported behavior. POSIX T3 preflight does not establish this."
+    }
+  ],
+  "pre_push_checks": {
+    "git_diff_check": "PASS",
+    "receipt_json_parse": "PASS",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "exit_status": "FAIL_WITH_3_EXISTING_BASELINE_FINDINGS",
+      "findings": [
+        "local branch is not main (authorized task preflight branch)",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "high_confidence_tracked_file_secret_scan": "PASS_NO_MATCHES"
+    }
+  },
+  "problems": [
+    {
+      "id": "P-T4-DEPENDENCY-F3-EXACT-VERIFICATION-PENDING",
+      "status": "OPEN_GATE",
+      "summary": "Repaired F3 exact VERIFIED_PASS receipt was not present in the fetched refs at this readiness check; T4 must remain locked."
+    },
+    {
+      "id": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY",
+      "status": "OPEN_FOR_IMPLEMENTATION",
+      "summary": "Verify macOS atomic no-replace directory publication guarantee; fail closed if no supported primitive exists."
+    }
+  ],
+  "durable_handoff": {
+    "branch": "preflight/h3-b05-manifest-v2-t4-staging-publish-durable-20261005",
+    "base_head": "f3d94833d49e5ee596ce6cdc39b4f55047ca3e82",
+    "changed_paths": [
+      "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t4-post-f3-repair-readiness/launch-readiness.md",
+      "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t4-post-f3-repair-readiness/conditional-task4-packet.md",
+      "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t4-post-f3-repair-readiness/receipt.json"
+    ],
+    "implementation_performed": false,
+    "push_status": "PENDING"
+  }
+}
