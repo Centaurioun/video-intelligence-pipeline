@@ -94,7 +94,12 @@ Select **V2 Base over V1 Base** when:
 
 If quality is practically equivalent:
 
-- prefer **V1 Base** because it is the already-established reproducible baseline and avoids migration cost/complexity.
+1. compare ongoing operational cost using index-build median, warm-query median, peak process RSS, and total index storage;
+2. classify V2 Base as having a **clear operational advantage** only if it improves at least two of those four measures by >=20% relative to V1 while worsening none of the four by >20% and introducing no material stability regression;
+3. if V2 Base has that clear operational advantage, select **V2 Base**;
+4. otherwise prefer **V1 Base**, because a numerically equivalent representation should not replace the established baseline without a material ongoing operational benefit.
+
+The 20% rule is a project governance threshold, not a universal performance standard.
 
 If quality is conflicted:
 
