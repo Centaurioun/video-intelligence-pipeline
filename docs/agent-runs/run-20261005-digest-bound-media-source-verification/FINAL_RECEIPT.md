@@ -24,7 +24,7 @@ Date: 2026-10-05 (Europe/Istanbul)
 - REGRESSIONS: `11 passed` — `tests/vip_fvs/unit/test_real_source_probe.py` and `tests/vip_fvs/unit/test_local_preview.py`.
 - CODE_REVIEW: Independent GPT-6 Luna Medium Code Reviewer inspected exact candidate SHA read-only and reported no concrete findings in its checklist. Main-agent adversarial cleanup-race reproduction found `DBMS-VERIFY-001`, which the independent review did not identify.
 - PROBLEMS: `DBMS-VERIFY-001` (OPEN, P2): `MediaSourceLease.close()` expires and unlinks the snapshot without coordinating with in-flight `run_tool` calls (`src/vip_fvs/media_source.py:258-264`; `src/vip_fvs/media_tool_input_binding.py:229-253`). Closing while the synchronous runner is blocked removes its pathname before child completion. The runner later refuses because the capability is expired, so no false evidence was minted, but the requested snapshot lifetime/cleanup guarantee is not met. The task is read-only; no product fix was made.
-- PUSH_STATUS: SUCCESS — non-force push to the requested branch completed; final fetch will verify local/remote ref equality before this receipt is treated as terminal.
+- PUSH_STATUS: SUCCESS — non-force push to the requested branch completed; the terminal post-push fetch confirmed local and remote execution refs equal.
 - NEXT_ACTION: `E04/E05 integration may consume primitive only after their own hard dependencies permit`; resolve `DBMS-VERIFY-001` and rerun exact-candidate verification before treating this primitive as accepted.
 
 ## Commands and observed results
