@@ -17,7 +17,9 @@
 - Do not delete/reset/clean/reassign its branch or worktree.
 - Do not merge current E01 wholesale into the old E02 base.
 - Materialization root is exactly `2cd6095587a957575f02c2b996e881ee26c6285a`.
+- At execution time, `integration/h3-a07-verified-adoption-20261005` must still resolve to that exact SHA; otherwise return `MATERIALIZATION_AUTHORITY_STALE` and reconcile again.
 - Materialization source is exactly `fe8bb575866522939d93a535ff1dab132bd25c4f`.
+- At execution time, current E01 dependency authority must still designate that exact SHA/tree; otherwise return `MATERIALIZATION_DEPENDENCY_STALE` and reconcile again.
 - Materialization changes exactly seven pinned product/test blobs and no orchestration/authority files.
 - The old E02 launch base `0f5b2c22965870578a4f57bd5fdcf84569c07a89` is historical/diagnostic only.
 - Historical `schemas/vip_fvs/review_bundle.json` is immutable v1.
@@ -31,7 +33,7 @@
 
 ## Review Focus
 
-1. **Stale materialization root:** if any of the seven root-side blobs no longer equals the pinned integration-root blob, materialization must refuse with `MATERIALIZATION_BASE_STALE` rather than merge/guess.
+1. **Stale materialization authority:** if the integration authority ref no longer equals `2cd6095...`, current E01 authority no longer equals `fe8bb575...`, or any of the seven root-side blobs differs, materialization must refuse (`MATERIALIZATION_AUTHORITY_STALE`, `MATERIALIZATION_DEPENDENCY_STALE`, or `MATERIALIZATION_BASE_STALE`) rather than merge/guess.
 2. **Authority-file leakage:** MAT1 must change exactly seven product/test paths; importing Atlas/overlay/controller/history files is a blocking error.
 3. **V1 mutation:** no future E02 task may modify `schemas/vip_fvs/review_bundle.json` or republish historical v1 as v2.
 4. **V2 authority under-specification:** request identity and current-E01 timebase invariants must be explicit in the E02 execution packet/schema contract rather than delegated to worker interpretation.
@@ -225,13 +227,24 @@ Node properties:
 - unique candidate branch + worker receipt;
 - commit + non-force push required.
 
-- [ ] **Step 2: Define MAT1 focused verification**
+- [ ] **Step 2: Define MAT1 pre-dispatch authority guards**
 
-Require at least:
+Before any MAT1 writer starts, require:
+- `integration/h3-a07-verified-adoption-20261005 == 2cd6095587a957575f02c2b996e881ee26c6285a`;
+- current H3-E01 dependency authority still designates `fe8bb575866522939d93a535ff1dab132bd25c4f` / tree `63688e31fb063509ad23c64551dee519e2997b14`;
+- all seven root-side blobs equal the pinned root blobs.
 
-`PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py`
+Fail closed on any mismatch; do not reinterpret the packet.
 
-plus:
+- [ ] **Step 3: Define MAT1 focused verification**
+
+Use the proven E01-focused regression command, adapted to repository-relative interpreter lookup:
+
+`PYTHONPATH=src:experiments:. .venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py`
+
+Historical evidence for this suite: E01 repair verification recorded `122 passed`.
+
+Also require:
 - exact changed-path count = 7;
 - exact candidate blob map = E01 pinned blobs;
 - no `.orchestration/remaining-work/**` changes;
@@ -239,7 +252,7 @@ plus:
 
 If environment-specific tests are unavailable, terminal status cannot be `DONE`; return exact `BLOCKED` evidence rather than weakening verification.
 
-- [ ] **Step 3: Define MAT1 gates and freeze**
+- [ ] **Step 4: Define MAT1 gates and freeze**
 
 MAT1 candidate becomes `E02-MAT1` only after:
 - writer = DONE;
@@ -248,7 +261,7 @@ MAT1 candidate becomes `E02-MAT1` only after:
 
 Until then H3-E02-R remains locked.
 
-- [ ] **Step 4: Define `H3-E02-R` node**
+- [ ] **Step 5: Define `H3-E02-R` node**
 
 Hard dependency = exact accepted `E02-MAT1` SHA/tree, unknown until runtime.
 
@@ -260,7 +273,7 @@ Worker:
 - no native-subagent writer fallback;
 - Peer Worker Lifecycle v2.
 
-- [ ] **Step 5: Define future E02 tests**
+- [ ] **Step 6: Define future E02 tests**
 
 Packet requires RED→GREEN tests for:
 - unchanged v1 read/digest behavior;
@@ -283,7 +296,7 @@ Focused test command must include:
 
 and `git diff --check`.
 
-- [ ] **Step 6: Define E02 candidate gates**
+- [ ] **Step 7: Define E02 candidate gates**
 
 E02-R candidate is not accepted until:
 - independent peer review = APPROVE;
@@ -291,14 +304,14 @@ E02-R candidate is not accepted until:
 - actual `vip_fvs_review_bundle` successor fingerprint is measured and recorded;
 - historical v1 compatibility is verified.
 
-- [ ] **Step 7: Keep E03 locked**
+- [ ] **Step 8: Keep E03 locked**
 
 Task DAG states:
 - E03 = `DIRTY_BY_CONTRACT_DELTA`;
 - dependency = verified/accepted E02-R + actual successor fingerprint;
 - separate E03 consumer reconciliation required before any E03 writer.
 
-- [ ] **Step 8: Validate both packets**
+- [ ] **Step 9: Validate both packets**
 
 Assert:
 - MAT1 and E02-R are serial, not parallel writers;
@@ -310,7 +323,7 @@ Assert:
 
 Expected: PASS.
 
-- [ ] **Step 9: Commit Task 3 artifacts**
+- [ ] **Step 10: Commit Task 3 artifacts**
 
 Commit message:
 `docs: define E02 MAT1 and reconciled execution packets`
