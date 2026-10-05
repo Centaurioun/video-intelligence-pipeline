@@ -1,0 +1,64 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C05-B05-CONSUMER-RECHECK",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "READY_FOR_PEER_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": null,
+  "observed_reasoning": null,
+  "portfolio_goal": "C-GOAL",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "read_only_candidate": {
+    "node": "H3-B05",
+    "sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4",
+    "adoption_record": ".orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json",
+    "exact_verification_sha": "d09721a373d350680b7419e7e0f7deed63274ea8",
+    "exact_verification_receipt": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json"
+  },
+  "current_authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "C05_current_state": "PLANNED",
+  "C05_hard_dependencies": [
+    {"node": "H3-C04", "status_at_authority": "UNSATISFIED", "candidate_generation": null},
+    {"node": "H3-B05", "status_at_authority": "VERIFIED", "candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1", "candidate_tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4"}
+  ],
+  "C05_consumed_contracts": {
+    "vip_fvs_coordinator": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+    "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+    "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+  },
+  "candidate": {
+    "branch": "verification/c05-b05-consumer-recheck-areaC-v2-20261006-0001",
+    "worktree": "/Users/yusuf/.codex/worktrees/c05-b05-consumer-recheck-areaC-v2-20261006/video-intelligence-pipeline",
+    "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json"
+  ],
+  "required_checks": [
+    "Validate the B05 adoption record identifies the exact candidate SHA/tree above and status ADOPTION_VERIFIED.",
+    "Validate the B05 exact verification receipt is VERIFIED_PASS, bound to the adopted candidate SHA/tree, and contains its focused test result.",
+    "Independently compare the H3-C05 coordinator consumed-contract fingerprint to B05's produced coordinator fingerprint, and verify the adopted candidate coordinator blob matches the current integration coordinator blob.",
+    "Confirm C05 does not consume B05's CLI contract and remains PLANNED solely because hard dependency C04 is unsatisfied.",
+    "Write exact evidence and a terminal DONE|NEEDS_CONTEXT|BLOCKED|FAILED receipt at the assigned path; commit and non-force push only this evidence branch."
+  ],
+  "forbidden_scope": [
+    "Do not launch, implement, or mark C05 ready.",
+    "Do not edit product code, Atlas/controller state, or another area's ref.",
+    "Do not infer C04 completion from C03 partial evidence.",
+    "No provider/cloud/model/media/export/Gate work, force push, reset, clean, or main integration."
+  ],
+  "created_at": "2026-10-06T00:18:11+03:00"
+}

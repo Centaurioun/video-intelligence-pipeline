@@ -18,7 +18,8 @@
     }
   ],
   "active_tasks": [
-    "C03-LIFECYCLE-V102"
+    "C03-LIFECYCLE-V102",
+    "C05-B05-CONSUMER-RECHECK"
   ],
   "dependency_waits": [
     {
