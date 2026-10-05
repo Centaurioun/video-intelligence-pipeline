@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import hashlib
+import fcntl
 import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import tempfile
 
@@ -302,16 +304,78 @@ def _verify_published_candidate(
         ) from exc
 
 
+class _PublicationLock:
+    """Stable POSIX lock object kept through real-ODB verification.
+
+    This deliberately avoids a generator-based context manager: the project
+    error base freezes diagnostic fields, while generator context managers
+    attempt to reassign ``__traceback__`` during exception propagation.
+    """
+
+    def __init__(self, root: Path):
+        if os.name != "posix" or not hasattr(fcntl, "flock"):
+            _fail("N4B publication requires POSIX advisory locks")
+        common_git_dir = Path(
+            _git_input(("rev-parse", "--git-common-dir"), root, b"")
+            .decode("utf-8", "strict").strip()
+        )
+        if not common_git_dir.is_absolute():
+            common_git_dir = root / common_git_dir
+        common_git_dir = common_git_dir.resolve(strict=True)
+        self.lock_path = common_git_dir / "gate0-n4b-pack-publication.lock"
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        self.descriptor = os.open(self.lock_path, flags, 0o600)
+        self.locked = False
+        if not stat.S_ISREG(os.fstat(self.descriptor).st_mode):
+            os.close(self.descriptor)
+            self.descriptor = -1
+            _fail("N4B publication lock is not a regular file")
+
+    def __enter__(self):
+        fcntl.flock(self.descriptor, fcntl.LOCK_EX)
+        self.locked = True
+        return self
+
+    def __exit__(self, exception_type, exception, traceback):
+        if self.locked:
+            fcntl.flock(self.descriptor, fcntl.LOCK_UN)
+            self.locked = False
+        os.close(self.descriptor)
+        self.descriptor = -1
+        return False
+
+
+def _publication_lock(root: Path) -> _PublicationLock:
+    """Serialize cooperating publishers; intentionally retain the lock file."""
+    return _PublicationLock(root)
+
+
+def _fsync_directory(path: Path) -> None:
+    """Persist directory-entry changes on supported POSIX filesystems."""
+    if os.name != "posix":
+        raise OSError("directory fsync requires a supported POSIX filesystem")
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    descriptor = os.open(path, flags)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 def _publish_object_pack(
     object_directory: Path, pack_sha: str, pack_bytes: bytes, index_bytes: bytes,
+    commit_sha: str, tree_sha: str,
 ) -> None:
     """Publish the index first and the pack last as the visibility point."""
     pack_directory = object_directory / "pack"
     try:
+        pack_directory_existed = pack_directory.is_dir()
         pack_directory.mkdir(parents=True, exist_ok=True)
+        if not pack_directory_existed:
+            _fsync_directory(pack_directory.parent)
         pack_path = pack_directory / f"pack-{pack_sha}.pack"
         index_path = pack_directory / f"pack-{pack_sha}.idx"
-        if pack_path.exists() or index_path.exists():
+        if os.path.lexists(pack_path) or os.path.lexists(index_path):
             _fail("N4B validated pack path already exists in the repository")
         staged_pack: Path | None = None
         staged_index: Path | None = None
@@ -331,13 +395,28 @@ def _publish_object_pack(
             staged_index = stage(index_bytes)
             os.link(staged_index, index_path)
             try:
+                _fsync_directory(pack_directory)
+            except OSError as exc:
+                _fail(
+                    "N4B index was linked but its directory sync failed; "
+                    f"orphan index residue preserved at {index_path.name}: {type(exc).__name__}"
+                )
+            try:
                 os.link(staged_pack, pack_path)
-            except OSError:
-                try:
-                    index_path.unlink()
-                except OSError:
-                    pass
-                _fail("N4B validated pack could not be published")
+            except OSError as exc:
+                if not os.path.lexists(pack_path):
+                    _fail(
+                        "N4B validated pack could not be published; "
+                        f"orphan index residue preserved at {index_path.name}: {type(exc).__name__}"
+                    )
+            try:
+                _fsync_directory(pack_directory)
+            except OSError as exc:
+                raise N4BPublicationIndeterminateError(
+                    EvidenceFailureCode.EVIDENCE_REFERENCE_UNRESOLVED,
+                    f"N4B pack is visible but its directory sync failed: {type(exc).__name__}",
+                    commit_sha, tree_sha, pack_sha, "pack_directory_sync",
+                ) from exc
         finally:
             for staged_path in (staged_pack, staged_index):
                 if staged_path is None:
@@ -415,10 +494,14 @@ def _write_b(s7: S7AnchorCreateResult, members: tuple[tuple[str, bytes], ...]) -
             object_directory=object_directory,
             alternate_object_directory=alternate_object_directory,
         )
-    _publish_object_pack(real_object_directory, pack_sha, pack_bytes, index_bytes)
-    published_entries = _verify_published_candidate(
-        commit_sha, tree_sha, s7.commit_sha, pack_sha, members, root,
-    )
+    with _publication_lock(root):
+        _publish_object_pack(
+            real_object_directory, pack_sha, pack_bytes, index_bytes,
+            commit_sha, tree_sha,
+        )
+        published_entries = _verify_published_candidate(
+            commit_sha, tree_sha, s7.commit_sha, pack_sha, members, root,
+        )
     identity = dict(members)["S9/identity.json"]
     result_members = tuple(
         (path, published_entries[path][2]) for path in _FIXED_S9_PATHS

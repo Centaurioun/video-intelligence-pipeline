@@ -5,6 +5,7 @@ import ast
 import copy
 import hashlib
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import subprocess
@@ -291,6 +292,14 @@ def _repository_object_ids(root):
     return frozenset(result.stdout.decode("ascii", "strict").splitlines())
 
 
+def _publication_lock_process(repo, attempted, acquired, release):
+    module = _seal_module()
+    attempted.set()
+    with module._publication_lock(Path(repo)):
+        acquired.set()
+        release.wait(10)
+
+
 def _install_tree_drift(module, n4b_case, monkeypatch, drift, *, commit_calls=None):
     original = module._git_input
     commit_calls = [] if commit_calls is None else commit_calls
@@ -442,13 +451,10 @@ def test_failed_object_index_publication_leaves_real_object_database_unchanged(
 
     monkeypatch.setattr(module.os, "link", fail_pack_link)
     monkeypatch.setattr(module.Path, "unlink", fail_orphan_index_cleanup)
-    refused = False
-    try:
+    with pytest.raises(EvidenceDagError) as captured:
         module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
-    except EvidenceDagError:
-        refused = True
     objects_after = _repository_object_ids(n4b_case["root"])
-    assert refused and len(link_calls) == 2, (
+    assert len(link_calls) == 2, (
         "seal did not refuse the injected final pack-publication failure; "
         f"link_calls={len(link_calls)}; before={sorted(objects_before)!r}; "
         f"after={sorted(objects_after)!r}; "
@@ -458,7 +464,193 @@ def test_failed_object_index_publication_leaves_real_object_database_unchanged(
     assert [Path(destination).suffix for _source, destination in link_calls] == [
         ".idx", ".pack",
     ]
+    assert captured.value.outcome is constants_mod.N4BPublicationOutcome.REFUSED
+    assert "residue" in captured.value.reason
+    assert Path(link_calls[0][1]).exists()
     assert not Path(link_calls[-1][1]).exists()
+
+
+def test_index_directory_sync_failure_refuses_before_pack_visibility(n4b_case, monkeypatch):
+    module = _seal_module()
+    objects_before = _repository_object_ids(n4b_case["root"])
+    syncs = []
+
+    def fail_index_sync(path):
+        syncs.append(Path(path))
+        raise OSError("synthetic index directory sync failure")
+
+    monkeypatch.setattr(module, "_fsync_directory", fail_index_sync, raising=False)
+    with pytest.raises(EvidenceDagError) as captured:
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    assert captured.value.outcome is constants_mod.N4BPublicationOutcome.REFUSED
+    assert syncs and all(path.name == "pack" for path in syncs)
+    assert _repository_object_ids(n4b_case["root"]) == objects_before
+    assert not list((n4b_case["root"] / ".git" / "objects" / "pack").glob("pack-*.pack"))
+
+
+def test_pack_directory_sync_failure_is_indeterminate_without_rollback(n4b_case, monkeypatch):
+    module = _seal_module()
+    original_unlink = module.Path.unlink
+    sync_count = 0
+    final_unlinks = []
+
+    def fail_second_sync(path):
+        nonlocal sync_count
+        sync_count += 1
+        if sync_count == 2:
+            raise OSError("synthetic post-pack directory sync failure")
+
+    def record_final_unlink(path, *args, **kwargs):
+        if Path(path).suffix in {".pack", ".idx"}:
+            final_unlinks.append(Path(path))
+        return original_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(module, "_fsync_directory", fail_second_sync, raising=False)
+    monkeypatch.setattr(module.Path, "unlink", record_final_unlink)
+    with pytest.raises(EvidenceDagError) as captured:
+        module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+    error = captured.value
+    assert type(error).__name__ == "N4BPublicationIndeterminateError"
+    assert error.outcome is constants_mod.N4BPublicationOutcome.PUBLICATION_INDETERMINATE
+    assert error.failed_check == "pack_directory_sync"
+    assert sync_count == 2
+    assert not final_unlinks
+    pack_path = n4b_case["root"] / ".git" / "objects" / "pack" / f"pack-{error.pack_sha}.pack"
+    assert pack_path.exists()
+
+
+def test_publication_lock_serializes_processes_and_keeps_stable_file(n4b_case):
+    module = _seal_module()
+    assert hasattr(module, "_publication_lock"), "same-repository publisher lock is missing"
+    context = multiprocessing.get_context("spawn")
+    attempted_first, attempted_second = context.Event(), context.Event()
+    acquired_first, acquired_second = context.Event(), context.Event()
+    release_first, release_second = context.Event(), context.Event()
+    first = context.Process(
+        target=_publication_lock_process,
+        args=(str(n4b_case["root"]), attempted_first, acquired_first, release_first),
+    )
+    second = context.Process(
+        target=_publication_lock_process,
+        args=(str(n4b_case["root"]), attempted_second, acquired_second, release_second),
+    )
+    first.start()
+    try:
+        assert attempted_first.wait(5) and acquired_first.wait(5)
+        second.start()
+        assert attempted_second.wait(5)
+        assert not acquired_second.wait(0.2)
+    finally:
+        release_first.set()
+    try:
+        assert acquired_second.wait(5)
+    finally:
+        release_second.set()
+        first.join(5)
+        second.join(5)
+    assert first.exitcode == 0 and second.exitcode == 0
+    lock_files = list((n4b_case["root"] / ".git").glob("*n4b*lock*"))
+    assert len(lock_files) == 1 and lock_files[0].is_file()
+
+
+def test_concurrent_git_readers_see_absence_then_complete_pack(n4b_case, monkeypatch):
+    module = _seal_module()
+    root = n4b_case["root"]
+    objects_before = _repository_object_ids(root)
+    original_link = module.os.link
+    original_sync = module._fsync_directory
+    index_visible = threading.Event()
+    allow_pack = threading.Event()
+    pack_visible = threading.Event()
+    reader_stop = threading.Event()
+    reader_errors = []
+    reader_observations = []
+    events = []
+
+    def observe_link(source, destination, *args, **kwargs):
+        suffix = Path(destination).suffix
+        result = original_link(source, destination, *args, **kwargs)
+        if suffix in {".idx", ".pack"}:
+            events.append(f"link:{suffix}")
+        if suffix == ".idx":
+            index_visible.set()
+            if not allow_pack.wait(10):
+                raise AssertionError("test did not release the final pack link")
+        elif suffix == ".pack":
+            pack_visible.set()
+        return result
+
+    def observe_sync(path):
+        events.append("fsync:pack-directory")
+        return original_sync(path)
+
+    def ordinary_reader():
+        while not reader_stop.is_set():
+            observed = _repository_object_ids(root)
+            new_objects = observed - objects_before
+            reader_observations.append(new_objects)
+            if new_objects:
+                pack_dir = root / ".git" / "objects" / "pack"
+                indexes = list(pack_dir.glob("pack-*.idx"))
+                try:
+                    indexed = set()
+                    for index_path in indexes:
+                        shown = subprocess.run(
+                            ("git", "show-index"), cwd=root, input=index_path.read_bytes(),
+                            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        ).stdout.decode("ascii", "strict").splitlines()
+                        indexed.update(row.split()[1] for row in shown if row.split())
+                    if new_objects != indexed:
+                        reader_errors.append(("partial-set", new_objects, indexed))
+                    checked = subprocess.run(
+                        ("git", "cat-file", "--batch-check"), cwd=root,
+                        input=("".join(f"{oid}\n" for oid in sorted(indexed))).encode("ascii"),
+                        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    ).stdout.decode("ascii", "strict").splitlines()
+                    if len(checked) != len(indexed) or any(" missing" in line for line in checked):
+                        reader_errors.append(("unreadable-indexed-object", checked, indexed))
+                except Exception as exc:  # surfaced as a test assertion below
+                    reader_errors.append((type(exc).__name__, str(exc)))
+                if pack_visible.is_set():
+                    return
+
+    monkeypatch.setattr(module.os, "link", observe_link)
+    monkeypatch.setattr(module, "_fsync_directory", observe_sync)
+    reader = threading.Thread(target=ordinary_reader, daemon=True)
+    reader.start()
+    outcome = []
+    failures = []
+
+    def publish():
+        try:
+            outcome.append(module.seal_n4b(n4b_case["s7"], n4b_case["handoff"]))
+        except Exception as exc:
+            failures.append(exc)
+
+    publisher = threading.Thread(target=publish, daemon=True)
+    publisher.start()
+    try:
+        assert index_visible.wait(10)
+        # The index alone is not a visibility boundary for ordinary Git readers.
+        assert _repository_object_ids(root) == objects_before
+        assert all(not observed for observed in reader_observations)
+    finally:
+        allow_pack.set()
+    publisher.join(15)
+    reader.join(15)
+    reader_stop.set()
+    assert not publisher.is_alive()
+    assert not reader.is_alive()
+    assert not failures, failures
+    assert len(outcome) == 1
+    assert pack_visible.is_set()
+    assert reader_observations
+    assert all(not observed or observed == reader_observations[-1] for observed in reader_observations)
+    assert reader_observations[-1], "reader never observed the complete candidate pack"
+    assert not reader_errors, reader_errors
+    assert events == [
+        "link:.idx", "fsync:pack-directory", "link:.pack", "fsync:pack-directory",
+    ]
 
 
 def test_production_path_oracle_is_independent_of_member_field_table(n4b_case, monkeypatch):
