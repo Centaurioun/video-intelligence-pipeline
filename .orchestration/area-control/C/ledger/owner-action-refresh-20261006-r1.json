@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-owner-decision-refresh.v1",
+  "area": "C",
+  "status": "OWNER_ACTION_REQUIRED",
+  "existing_request_id": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01",
+  "existing_boundary_preserved": true,
+  "decision_question": "Should successor-enumeration/snapshot authority work remain a required part of full H3-C03 completion?",
+  "options": [
+    {
+      "id": "A",
+      "decision": "No. Explicitly disposition the separately pending successor-enumeration/snapshot work outside current C03 completion criteria and authorize the owning controller to reconcile C03 against frozen v1.0.2 scope."
+    },
+    {
+      "id": "B",
+      "decision": "Yes. Define the bounded successor-enumeration/snapshot scope and explicitly authorize the required versioned core/Atlas/controller authority transition before any C04 launch."
+    }
+  ],
+  "completed_independent_work": [
+    "Performed the one bounded pre-v2 rescue inspection: original branch/worktree was exact-base, clean, zero commits ahead, and quiescent; preserved it unchanged.",
+    "The v2 lifecycle peer committed and pushed an exact NEEDS_CONTEXT checkpoint with no product/test source changes because the assigned base indexer blob b61db24259cf53f76b687ea572c24bee0037295b does not satisfy the frozen v1.0.2 indexer fingerprint 8400a3fb52945a539995b041f72f1c1370f64d40.",
+    "Prepared R3 contract-transition proposal; independent R5 Luna Medium peer review was accepted against exact current authority with an immutable Git receipt.",
+    "Reconciled all four frozen C03 consumed-contract fingerprints and confirmed no authorized staging/composition or shared contract transition has been supplied."
+  ],
+  "separate_external_dependency": {
+    "kind": "SHARED_AUTHORITY_CONTRACT_AND_STAGING_ROUTE",
+    "status": "UNRESOLVED",
+    "needed": "The separately authorized shared-authority writer must decide/adopt the proposed exact C02 indexer contract result and versioned C03 core as required, then provide an authorized exact composed base with all consumed C03 fingerprints reconciled. C must not compose or mutate canonical authority."
+  },
+  "current_execution_state": {
+    "C03": "DIRTY_BY_CONTRACT_DELTA; no accepted product candidate; lifecycle lane terminal NEEDS_CONTEXT pending an authorized exact base/contract route.",
+    "C04": "PLANNED; forbidden until full C03 is complete and exact-verified.",
+    "C05": "PLANNED; forbidden until C04 is complete; future B05 source reconciliation remains deferred until transition-ready.",
+    "active_C_writers": [],
+    "independent_authorized_C_work_remaining": false
+  },
+  "stale_resume_condition_disposition": "The prior request's thread-identity/status condition is superseded by Peer Worker Lifecycle v2. Peer completion is transported by immutable Git candidate/checkpoint/receipt; unresolved clientThreadId is not a dependency. The exact blocked lifecycle checkpoint and terminal receipt are referenced in the C ledger.",
+  "evidence_refs": [
+    ".orchestration/area-control/C/outbox/C-OWNER-C03-SUCCESSOR-AUTHORITY-01.json",
+    ".orchestration/area-control/C/ledger/pre-v2-rescue-inspection-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v102-peer-v2-packet-r2.json",
+    "implementation/c03-lifecycle-v102-areaC-v2-20261006-0001:.orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json",
+    ".orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-r3-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-contract-transition-review5-disposition-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-four-consumed-contract-fingerprint-matrix-20261006.json",
+    ".orchestration/area-control/C/ledger/inbound-baux-responses-20261006.json"
+  ],
+  "created_at": "2026-10-06T01:58:23+03:00"
+}
