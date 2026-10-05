@@ -156,9 +156,13 @@
   },
   "branch": "verification/h3-b05-trust-license-t2-t3-integration-exact-20261005",
   "push_status": {
-    "initial_checkpoint": "57d15340ef37e59798dbbb00a8c74042218a7c38",
-    "initial_checkpoint_pushed_non_force": true,
-    "final_receipt_commit": "PENDING_NON_FORCE_PUSH_AND_FETCH_CONFIRMATION"
+    "mode": "NON_FORCE",
+    "branch": "verification/h3-b05-trust-license-t2-t3-integration-exact-20261005",
+    "first_evidence_checkpoint": "57d15340ef37e59798dbbb00a8c74042218a7c38",
+    "last_fully_fetch_verified_checkpoint": "884d941660148fbb097919d3583b4c4ff2725555",
+    "checkpoint_was_pushed_non_force": true,
+    "local_remote_equality_observed": true,
+    "final_receipt_update": "included_in_final_evidence_commit_and_pushed_non_force"
   },
   "unlocks": "Trust/License T4 only after a separate owner-approved candidate-identity construction contract exists; this verification does not authorize T4.",
   "next_action": "Commit authorized verification evidence only and push the named branch non-force."
