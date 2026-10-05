@@ -1,8 +1,8 @@
 # Independent review — account provisioner selection
 
-**Review lane:** `VERIFY-ACCOUNT-PROVISIONER-SELECTION`  
-**Plan/base:** `7ab9d6065ae1c677e7d34b3febf3f1644668fa4d`  
-**Reviewed candidate:** `ad6c0d8f9d5f5a9e88298a5d952bfce3c90e9ba6`  
+**Review lane:** `VERIFY-ACCOUNT-PROVISIONER-SELECTION`
+**Plan/base:** `7ab9d6065ae1c677e7d34b3febf3f1644668fa4d`
+**Reviewed candidate:** `ad6c0d8f9d5f5a9e88298a5d952bfce3c90e9ba6`
 **Mode:** read-only review of the four task artifacts, user acceptance criteria, and cited source evidence. No files or host state were changed during review.
 
 ## Assessment
@@ -26,5 +26,5 @@ Initial review identified that source hashes and paraphrases were recorded, but 
 
 ## Disposition
 
-**Decision accepted:** `ACCOUNT_PROVISIONER_SELECTION_UNRESOLVED`.  
+**Decision accepted:** `ACCOUNT_PROVISIONER_SELECTION_UNRESOLVED`.
 **Selection gate:** not passed; do not proceed to disposable S1 rehearsal until a supported exact-host mechanism and the separate S0 `GO` are available.
