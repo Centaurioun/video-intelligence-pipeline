@@ -1,0 +1,31 @@
+{
+  "task": "H3-B05-MANIFEST-V2-T3-EXACT-SOURCE-RELEASE-TREE-VERIFIER",
+  "status": "T3_BUILD_GREEN",
+  "base": {"sha": "a90f9d6b16d170c7f6a2f4c3f7ad01f14afe6673", "tree": "d54183779b9ee63cce193193408a2b8ec53b52fc"},
+  "candidate": {"sha": "f3a63d2b3960bd64eaace1a97950d20e1c956e3e", "tree": "9bb1fa8a441496d99ae38edc44d8398c78ff24e6"},
+  "product_changed_paths": [
+    "experiments/persistent_local_index/protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py"
+  ],
+  "public_api": ["inspect_closed_file_set", "verify_source_set", "verify_release_set", "verify_transformation_manifest"],
+  "unicode_data_version": "16.0.0",
+  "attack_matrix": {
+    "covered": [
+      "undeclared extra file", "missing declared file", "hidden file", "absolute/dot/dot-dot/backslash/NUL path", "duplicate path",
+      "NFC collision", "casefold collision", "leaf symlink", "parent-component symlink", "hardlink alias/link-count violation", "special file",
+      "root escape", "byte-size mismatch", "SHA-256 mismatch", "role/path mismatch", "processor/preprocessor mismatch", "source root identity change",
+      "file identity change during hash", "TOCTOU mutation", "source/release mismatch", "missing transformation evidence", "wrong transformation digest",
+      "authority transformation mismatch", "incomplete transformation disposition", "semantic-identity laundering", "unavailable required Unicode behavior"
+    ],
+    "result": "all requested categories covered with synthetic temporary byte trees"
+  },
+  "transformation_behavior": "Returns None only for exact source/release projection identity over relative_path, role, byte_size, and sha256. Otherwise requires digest-bound transformation evidence and independently pinned authority; every source record receives explicit copy-or-omit disposition; copies must match release bytes/role and omissions are restricted to auxiliary evidence. Semantic space identity is recomputed.",
+  "focused_tests": "29 passed: test_protected_model_release.py",
+  "regression_tests": "61 passed: test_model_release_manifest.py",
+  "additional_checks": {"compileall": "passed", "git_diff_check": "passed", "secret_scan": "no matches", "exact_write_domain": "two product paths plus authorized run evidence only"},
+  "code_review": {"reviewer": "feature-review-f3a63d2b", "disposition": "ACCEPT", "critical_or_important_findings": 0, "reviewed_candidate": "f3a63d2b3960bd64eaace1a97950d20e1c956e3e"},
+  "workspace_verifier": {"result": "blocked by pre-existing unrelated workspace checks", "failed_checks": ["reference-pack source/map integrity", "prototype .env.local absent/not ignored"]},
+  "problems": [],
+  "unlocks": "one exact F3 verification; do not begin Manifest-v2 Task 4",
+  "next_action": "Run one exact verification against candidate SHA f3a63d2b3960bd64eaace1a97950d20e1c956e3e"
+}
