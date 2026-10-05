@@ -64,7 +64,12 @@
   "no_model_provider_network_or_224_execution": true,
   "unlocks": "ONE_EXACT_INTEGRATION_VERIFICATION_ONLY",
   "t4_authorized": false,
-  "push_status": "PENDING",
+  "push_status": {
+    "mode": "NON_FORCE",
+    "initial_checkpoint": "802434bf78bba90cd7ff104abe0d80e293bc02be",
+    "initial_checkpoint_equal_to_origin": true,
+    "final_status_receipt_commit": "FOLLOWING_EVIDENCE_ONLY_COMMIT; WILL_BE_PUSHED_NON_FORCE_AND_FETCH_VERIFIED"
+  },
   "workspace_verification": {
     "command": "bash scripts/verify-workspace.sh",
     "exit_status": 1,
