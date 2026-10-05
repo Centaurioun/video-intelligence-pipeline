@@ -71,7 +71,9 @@ A newly bootstrapped area writes:
 {
   "schema_version": "area-state-v1",
   "area": "<AREA>",
-  "controller_generation": "<unique-controller-generation-id>",
+  "controller_generation": "bootstrap-unclaimed-<AREA>-20261005",
+  "writer_ownership": "UNCLAIMED",
+  "writer_claimed_at": null,
   "coordination_ref": "refs/heads/controller/area/<AREA>",
   "area_status": "RUNNING",
   "goal_ref": ".orchestration/area-control/goals/<AREA>-GOAL.md",
@@ -87,6 +89,11 @@ A newly bootstrapped area writes:
 ```
 
 B-AUX uses `B-AUX-GOAL.md`.
+
+The bootstrap state is not a writer claim. On startup, the real pinned Main Controller must, after proving quiescence and exact head:
+- replace `controller_generation` with its unique generation ID;
+- set `writer_ownership` to `CLAIMED`;
+- set `writer_claimed_at` to the claim timestamp.
 
 The controller fills `last_reconciled_authority_refs` only after fresh-fetching current accepted refs.
 
