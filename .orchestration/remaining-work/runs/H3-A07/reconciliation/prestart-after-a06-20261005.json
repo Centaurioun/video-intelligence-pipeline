@@ -12,7 +12,18 @@
     "task12_branch": "codex/h3-a07-task12-verification-shards-20261005",
     "task12_head": "6f065ad67be03f5ee94482360e0b2d45bfc3f32b",
     "task12_status": "A07_TASK12_SHARD_PLAN_READY",
-    "evidence_role": "DESIGN_ONLY; historical controller state not copied"
+    "evidence_role": "DESIGN_ONLY; historical controller state not copied",
+    "task11_files": [
+      "docs/agent-runs/run-20261005-h3-a07-task11-prebuild/audit.md",
+      "docs/agent-runs/run-20261005-h3-a07-task11-prebuild/lane-map.json",
+      "docs/agent-runs/run-20261005-h3-a07-task11-prebuild/oracle-map.json"
+    ],
+    "task12_files": [
+      "docs/agent-runs/run-20261005-h3-a07-task12-sharding/shard-plan.md",
+      "docs/agent-runs/run-20261005-h3-a07-task12-sharding/shard-contracts.json",
+      "docs/agent-runs/run-20261005-h3-a07-task12-sharding/aggregation-rules.json",
+      "docs/agent-runs/run-20261005-h3-a07-task12-sharding/independent-review.md"
+    ]
   },
   "contract_fingerprints": {
     "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",

@@ -1,0 +1,32 @@
+{
+  "schema_version": "h3-a07-packet-preflight.v1",
+  "task": "H3-A07-EXACT-PACKET-PREFLIGHT-AFTER-A06-ADOPTION",
+  "status": "PASS",
+  "controller_generation_commit": "e7d09d40301e1034772ae455c80d44d30a9f0640",
+  "controller_base_sha": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-after-a06-verified-20261005.json",
+  "overlay_base_sha": "c818ae7ff32571161757c367b2ec79eb717775c6",
+  "a06_dependency": {
+    "state": "VERIFIED",
+    "candidate_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "candidate_tree": "97bc06a01be08896499f748ff127d23e7c57e073"
+  },
+  "a07_core": {
+    "version": "h3-a07-core-v1.0.0",
+    "sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7"
+  },
+  "checks": {
+    "lane": "BUILD",
+    "dependency": "MATCH",
+    "core_hash": "MATCH",
+    "contract_fingerprints": "MATCH",
+    "resource_lease": 16,
+    "implementation_authority": "MATCH",
+    "problem_set": "EMPTY",
+    "base_to_main_relevant_delta": "NONE"
+  },
+  "problems": [],
+  "a07_candidate_generation": null,
+  "build_started": false,
+  "next_action": "H3-A07 Task-11 false-green BUILD"
+}
