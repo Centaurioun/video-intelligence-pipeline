@@ -126,7 +126,7 @@
     }
   ],
   "durable_handoff": "docs/agent-runs/run-20261005-h3-b05-trust-license-t2-t3-integration-preflight/preflight.json",
-  "push_status": "READY_FOR_EVIDENCE_ONLY_NON_FORCE_PUSH",
+  "push_status": "PUSHED_NON_FORCE",
   "next_action": "Repair and independently verify the T2 authority-interface contradiction. Re-run preflight against exact accepted successor SHAs; do not create integration candidate until both exact verifications pass and interface compatibility is established.",
   "workspace_verification": {
     "command": "bash scripts/verify-workspace.sh",
@@ -139,5 +139,8 @@
     ],
     "secret_audit": "PASS: high-confidence secret scan has no tracked-file matches",
     "disposition": "Recorded as verifier/baseline failures; no unrelated workspace repair performed."
-  }
+  },
+  "evidence_commit": "8c6610e555b4f376e888b17b855f7dd7a331e468",
+  "remote_branch": "origin/preflight/h3-b05-trust-license-t2-t3-integration-20261005",
+  "remote_equality_at_push": "PENDING_FINAL_FETCH_COMPARE"
 }
