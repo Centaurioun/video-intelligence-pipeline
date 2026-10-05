@@ -1,0 +1,53 @@
+{
+  "schema_version": "area-frontier-reconciliation-v1",
+  "area": "C",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority_refs": {
+    "refs/heads/main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "refs/heads/integration/h3-a07-verified-adoption-20261005": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "refs/heads/controller/area/B-AUX": "a4ee32ee242b3bba37a8183dc16c08b4ff84b22e"
+  },
+  "dispatch_recovery": {
+    "prior_project_worktree_attempts": "Four create_thread requests for project worktrees were rejected as invalid arguments; evidence remains in peer-thread-dispatch-debug-review3-20261006.json.",
+    "accepted_route": "A projectless top-level Codex peer was accepted with requested gpt-6-luna / Medium and assigned the existing clean isolated review worktree at exact authority base 2cd6095/tree 1db1e32f.",
+    "thread_id": "01a10e30-cb6e-7f53-aaf3-4154a51a780b",
+    "candidate_branch": "verification/c03-contract-transition-proposal-review3-areaC-v2-20261006-0001",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3/areaC-v2-20261006-0001.json",
+    "chat_dependency": false
+  },
+  "C03": {
+    "lifecycle_lane": {
+      "task_packet_id": "C03-LIFECYCLE-V102",
+      "terminal_status": "NEEDS_CONTEXT",
+      "candidate_sha": "b73618e53b3456d8ff979752bca2982d0a340cb2",
+      "candidate_tree": "563bd17d10f1115818ad98e526a7b74988c7a763",
+      "blocker": "Await authorized exact source/base route for accepted predecessor contracts; requests REQ-20261006-C-BAUX-0001 and -0003 remain open."
+    },
+    "proposal_r3_review": "DISPATCHED_TO_PEER; not terminal until candidate branch and immutable Git receipt are observed."
+  },
+  "C04": {
+    "state": "PLANNED",
+    "launch": "FORBIDDEN_UNTIL_FULL_C03_EXACTLY_RECONCILED"
+  },
+  "C05": {
+    "state": "PLANNED",
+    "launch": "FORBIDDEN_UNTIL_C04_EXACTLY_COMPLETE_AND_B05_SOURCE_AVAILABLE"
+  },
+  "separate_owner_boundary": {
+    "request_id": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01",
+    "status": "OPEN_UNCHANGED",
+    "peer_chat_identity_is_a_blocker": false
+  },
+  "external_dependencies": [
+    "REQ-20261006-C-BAUX-0001",
+    "REQ-20261006-C-BAUX-0002",
+    "REQ-20261006-C-BAUX-0003"
+  ],
+  "area_disposition": {
+    "area_status": "RUNNING",
+    "active_tasks": ["C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3"],
+    "next_reconciliation": "At a bounded Git checkpoint, fetch the candidate branch and terminal receipt; do not poll or wait for chat."
+  },
+  "created_at": "2026-10-06T01:31:07+03:00"
+}

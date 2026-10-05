@@ -3,7 +3,7 @@
   "area": "C",
   "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3",
   "worker_generation": "areaC-v2-20261006-0001",
-  "status": "PEER_THREAD_DISPATCH_BLOCKED",
+  "status": "DISPATCHED_TO_PEER",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -19,7 +19,7 @@
   },
   "candidate": {
     "branch": "verification/c03-contract-transition-proposal-review3-areaC-v2-20261006-0001",
-    "worktree": "Codex-managed PEER_THREAD worktree starting at the exact authority branch above",
+    "worktree": "/Users/yusuf/.codex/worktrees/c03-contract-transition-proposal-review3-areaC-v2-20261006/video-intelligence-pipeline",
     "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
     "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
     "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3/areaC-v2-20261006-0001.json"
@@ -49,12 +49,17 @@
   "prior_attempt_context": "A prior R2 review peer left a DONE receipt only as an untracked local file in its own worktree; no remote candidate/receipt exists. Parent preserved that worktree and file unchanged. This R3 task has a distinct task ID, branch, and receipt path and must perform a fresh independent review.",
   "created_at": "2026-10-06T01:20:05+03:00",
   "dispatch": {
-    "accepted": false,
+    "accepted": true,
     "tool": "mcp__codex_app__create_thread",
-    "attempts": 4,
-    "result": "create_thread received invalid arguments",
-    "thread_handle": null,
-    "worktree_handle": null,
-    "resolution": "No native-subagent fallback; packet retained for resumption after peer-dispatch configuration is recoverable."
+    "projectless_peer": true,
+    "thread_id": "01a10e30-cb6e-7f53-aaf3-4154a51a780b",
+    "host_id": "local",
+    "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-06/c03-contract-transition-proposal-review-r3/outputs",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "accepted_at": "2026-10-06T01:31:07+03:00",
+    "completion_transport": "Git candidate branch and immutable terminal receipt; do not wait for chat.",
+    "prior_rejected_project_worktree_variants": 4,
+    "prior_attempt_diagnostic": ".orchestration/area-control/C/ledger/peer-thread-dispatch-debug-review3-20261006.json"
   }
 }
