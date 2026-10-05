@@ -10,6 +10,16 @@
 
 **Spec:** `docs/superpowers/specs/2026-10-05-goal-oriented-codex-orchestration-pilot-design.md`
 
+## Required Superpowers Routing
+
+- At execution start: use `using-superpowers` and `executing-plans`.
+- For the isolated pilot workspace: use `using-git-worktrees`.
+- If the harness falls back to native subagents for the three independent probes: use `dispatching-parallel-agents`.
+- If any unexpected tool/worktree/recovery behavior fails: use `systematic-debugging` before proposing a fix or workaround.
+- Before any completion claim: use `verification-before-completion`.
+- For the final fresh evidence review: use `requesting-code-review`.
+- Do not invoke implementation-oriented custom-agent creation in this spike; permanent role definitions are a post-pilot architecture step.
+
 ## Global Constraints
 
 - No product source or product-test modification.
@@ -50,7 +60,7 @@
 - Consumes: approved pilot spec and current repository state.
 - Produces: `capabilities.json` with exact observed orchestration primitives and a clean pilot execution branch/worktree identity.
 
-- [ ] **Step 1: Create or verify a clean isolated pilot branch/worktree**
+- [ ] **Step 1: Create or verify a clean isolated pilot branch/worktree using `using-git-worktrees`**
 
 Use a fresh branch derived from the exact planning-branch HEAD at execution start:
 
@@ -177,6 +187,7 @@ If `preferred_worker_mode=PEER_THREAD`:
 - create three peer/top-level worker threads/tasks through the actual callable primitive.
 
 If `preferred_worker_mode=SUBAGENT_FALLBACK`:
+- invoke `dispatching-parallel-agents`;
 - spawn three isolated subagents using clean context where supported.
 
 If `preferred_worker_mode=NONE`:
@@ -374,7 +385,7 @@ Non-force push only to:
 
 Do not merge canonical main.
 
-- [ ] **Step 8: Perform one fresh whole-pilot review**
+- [ ] **Step 8: Perform one fresh whole-pilot review using `requesting-code-review`**
 
 Fresh reviewer reads:
 - approved spec;
@@ -388,7 +399,7 @@ If review finds a Critical/Important defect in evidence classification:
 - correct evidence/classification only;
 - do not rerun product work because none exists.
 
-- [ ] **Step 9: Return one compact controller result**
+- [ ] **Step 9: Apply `verification-before-completion`, then return one compact controller result**
 
 Return only:
 - pilot status;
