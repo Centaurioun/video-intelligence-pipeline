@@ -115,10 +115,13 @@ def _embedding_pair(processor, model, image):
     text_inputs = processor(text=TEXT, **TEXT_CALL_ARGUMENTS)
     image_inputs = processor(images=image, **IMAGE_CALL_ARGUMENTS)
     with torch.inference_mode():
-        text_embedding = model.get_text_features(input_ids=text_inputs["input_ids"])
-        image_embedding = model.get_image_features(
+        text_output = model.get_text_features(input_ids=text_inputs["input_ids"])
+        image_output = model.get_image_features(
             pixel_values=image_inputs["pixel_values"]
         )
+    # Transformers 5.17 returns BaseModelOutputWithPooling from these methods.
+    text_embedding = text_output.pooler_output
+    image_embedding = image_output.pooler_output
     return text_inputs, image_inputs, text_embedding.cpu(), image_embedding.cpu()
 
 
@@ -165,6 +168,22 @@ def main() -> None:
         "schema": "h3-b05-224-processor-binding-offline-rerun.v1",
         "status": "PASS" if max(all_deltas) <= 1e-6 else "FAIL_REPEATABILITY",
         "execution": {
+            "attempt_history": [
+                {
+                    "attempt": 1,
+                    "status": "ABORTED_BEFORE_REPEATABILITY",
+                    "failure": "Feature methods returned BaseModelOutputWithPooling; initial harness treated them as tensors.",
+                    "processor_calls_completed": True,
+                    "embeddings_or_repeats_completed": False,
+                    "network_attempts": 0,
+                    "downloads_performed": False
+                },
+                {
+                    "attempt": 2,
+                    "status": "BOUNDED_OFFLINE_REPEATABILITY_RUN",
+                    "failure": None
+                }
+            ],
             "device": "cpu",
             "torch_num_threads": torch.get_num_threads(),
             "deterministic_algorithms": torch.are_deterministic_algorithms_enabled(),
