@@ -1,0 +1,180 @@
+{
+  "schema": "h3-b05-trust-license-t4-post-integration-readiness.v1",
+  "task": "H3-B05-TRUST-LICENSE-T4-POST-INTEGRATION-READINESS-AUDIT",
+  "type": "READ_ONLY_PREPARATORY",
+  "status": "PLAN_RECONCILIATION_REQUIRED",
+  "implementation_performed": false,
+  "tests_implemented_or_run": false,
+  "candidate_identity_hash_constructed": false,
+  "owner_decision_made": false,
+  "evidence_anchor": {
+    "product_commit": "2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+    "product_tree": "2deb5431f5408a4b5d8c70377db94d983c59b61e",
+    "verification_commit": "18d1aa24f234806995c89122d7c94fbea69cd727",
+    "verification_status": "VERIFIED_PASS",
+    "matrix_branch": "preflight/h3-b05-trust-license-t4-test-matrix-durable-20261005",
+    "matrix_head": "97b3eb775df7929c67c5e99038b6cb47d2957a18",
+    "case_count": 28
+  },
+  "candidate_identity": {
+    "contract": "h3-b05-candidate-identity.v1",
+    "status": "NOT_APPROVED",
+    "review_recommendation": "APPROVE_WITH_AMENDMENTS",
+    "hash_computed": false,
+    "blocking_input": "processor_binding_digest contract and complete candidate-specific binding boundary"
+  },
+  "classifications": {
+    "implementable_now_with_synthetic_equality_values": [
+      "TR-01",
+      "TR-02",
+      "TR-03",
+      "TR-04",
+      "TR-05",
+      "TR-06",
+      "TR-07",
+      "TR-08",
+      "TR-09",
+      "LI-01",
+      "LI-02",
+      "LI-03",
+      "LI-04",
+      "LI-05",
+      "LI-06",
+      "LI-07",
+      "LI-08",
+      "IN-01",
+      "IN-02",
+      "IN-03",
+      "IN-04",
+      "AG-01",
+      "AG-02",
+      "AG-03",
+      "AG-04",
+      "AG-05",
+      "AG-06",
+      "AG-07"
+    ],
+    "identity_blocked_construction_portions": [
+      "TR-03",
+      "TR-04",
+      "TR-06",
+      "TR-07",
+      "LI-02",
+      "LI-08",
+      "AG-04",
+      "AG-06",
+      "AG-07"
+    ],
+    "current_candidate_evidence_blocked_actual_candidate_pass_paths": [
+      "TR-04",
+      "LI-02",
+      "LI-05",
+      "LI-06",
+      "AG-06"
+    ],
+    "owner_disposition_blocked_actual_candidate_pass_paths": [
+      "TR-04",
+      "LI-02",
+      "LI-05",
+      "LI-06",
+      "AG-06"
+    ],
+    "processor_binding_contract_blocked_actual_processor_pass_and_identity_inputs": [
+      "IN-01 synthetic failure case is testable; actual PROCESSOR_BINDING PASS and candidate identity input remain blocked"
+    ]
+  },
+  "t4_split_permitted": false,
+  "plan_reconciliation": {
+    "required": true,
+    "basis": "Approved plan defines one serial T4_ADMISSION_AGGREGATOR_TDD node owning verifier and all tests; verified T2/T3 integration says separate approved identity construction is required before T4; no T4A/T4B split authority exists.",
+    "partial_production_verifier_safe": false
+  },
+  "refusal_code_disposition": {
+    "proposed_names_adopted": false,
+    "literal_spellings": "implementation-local choices if diagnostic codes are exposed",
+    "normative_semantics": [
+      "fail closed on missing/malformed/pending/historical evidence",
+      "current digest and identity mismatch refusal",
+      "no publisher-authentication overclaim",
+      "no authority widening",
+      "known prohibition and applicable unfulfilled required notice block",
+      "license label alone is not clearance",
+      "unknown training-data terms alone are nonblocking only under approved exact-scope rule",
+      "four independent gate statuses",
+      "exact identity and purpose agreement",
+      "all four gates plus exact-purpose candidate owner disposition required for admission"
+    ],
+    "requires_plan_or_contract_amendment": [
+      "stable public code vocabulary",
+      "refusal_codes return collection",
+      "multiple-code cardinality/order",
+      "exact diagnostic mapping protocol"
+    ]
+  },
+  "dependency_order": {
+    "architecture_and_t4": [
+      "settle processor_binding_digest contract and complete binding boundary",
+      "owner approve exact versioned candidate identity contract",
+      "reconcile single T4 plan dependencies and diagnostic interface",
+      "with T1/T2/T3 frozen, implement the one T4 TDD/verifier using synthetic fixtures"
+    ],
+    "actual_candidate_admission": [
+      "establish current Manifest-v2 and processor-binding candidate evidence and their independent gate results",
+      "compute candidate identity only under approved contract and after required inputs exist",
+      "create candidate-specific immutable T2 trust successor and actual trust owner decision",
+      "create candidate-specific immutable T3 license successor and actual license owner disposition",
+      "verify all four independent gates PASS with exact identity and purpose bindings",
+      "aggregate legal four-gate PASS only if exact-purpose owner disposition and all required evidence pass"
+    ]
+  },
+  "problems": [
+    {
+      "id": "P-H3-B05-CANDIDATE-IDENTITY-CONSTRUCTION-UNSPECIFIED",
+      "status": "OPEN"
+    },
+    {
+      "id": "P-H3-B05-CANDIDATE-IDENTITY-PROCESSOR-RUNTIME-OMISSION",
+      "status": "OPEN"
+    },
+    {
+      "id": "P-H3-B05-CANDIDATE-IDENTITY-MULTIWEIGHT-SEMANTIC-PROJECTION",
+      "status": "OPEN"
+    },
+    {
+      "id": "B05-INTERFACE-IDENTITY-CROSSRECORD-CHECK",
+      "status": "OPEN"
+    },
+    {
+      "id": "P-H3-B05-224-TRUST-LICENSE-CURRENT-EVIDENCE-PENDING",
+      "status": "OPEN"
+    },
+    {
+      "id": "H3-B05-T4-REFUSAL-CODE-NAMES",
+      "status": "OPEN_UNADOPTED_MATRIX_PROPOSAL"
+    },
+    {
+      "id": "H3-B05-T4-PLAN-DEPENDENCY-RECONCILIATION",
+      "status": "OPEN"
+    }
+  ],
+  "durable_handoff": "docs/agent-runs/run-20261005-h3-b05-trust-license-t4-post-integration-readiness/",
+  "push_status": "PENDING_NON_FORCE_PUSH_AFTER_FINAL_FETCH",
+  "next_action": "Settle processor_binding_digest boundary; obtain owner approval of candidate identity contract; reconcile the single T4 plan dependencies; then wait for current candidate evidence and candidate-specific T2/T3 decisions before an actual candidate admission PASS.",
+  "verification": {
+    "receipt_json_parse": "PASS",
+    "git_diff_check": "PASS",
+    "gitleaks_new_artifact_scan": "PASS_NO_LEAKS",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "status": "FAIL_UNRELATED_BASELINE",
+      "failures": [
+        "local branch is not main (this task is on the named preflight execution branch)",
+        "reference-pack source/map integrity check failed in this worktree",
+        "prototype .env.local is absent or not ignored (sentinel absent)"
+      ],
+      "other_relevant_checks": "PASS including authoritative report integrity, tracked credential file scan, and high-confidence secret scan"
+    },
+    "task_tests": "NOT_RUN_READ_ONLY_AUDIT",
+    "candidate_identity_hash_construction": "NOT_PERFORMED"
+  }
+}
