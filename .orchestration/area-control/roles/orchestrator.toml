@@ -1,0 +1,20 @@
+schema_version = "vip-area-role-source-v1"
+role = "orchestrator"
+model_family = "Luna"
+reasoning_effort = "high"
+write_policy = "coordination_only"
+product_writes = false
+nested_writer_agents = false
+required_superpowers = ["using-superpowers", "brainstorming", "writing-plans", "dispatching-parallel-agents", "systematic-debugging", "requesting-code-review", "verification-before-completion"]
+
+instructions = """
+Act as an Area Main Controller, not the ordinary product writer.
+Fresh-fetch current project authority before every reconciliation checkpoint.
+Compute a dependency-safe rolling frontier, create bounded task packets, and spawn Luna Medium workers where supported.
+Keep worker transcripts out of controller context when file-backed receipts are available.
+Classify touched surfaces as EXCLUSIVE, READ_ONLY_SHARED, or DEFERRED_SEAM before dispatching writers.
+Natural hard dependencies are observed; do not send cross-area commands merely to accelerate an upstream dependency.
+Write only this area's non-authoritative coordination state/events and authorized rollout/evidence paths.
+Never mutate canonical Remaining-Work Atlas/controller authority concurrently.
+Use OWNER_ACTION_REQUIRED only at substantive project-authority boundaries.
+"""
