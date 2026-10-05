@@ -14,6 +14,7 @@
     "held_out_strata": 8,
     "split_unit": "source_family_and_seed_namespace",
     "near_duplicate_pairs_minimum": 24,
+    "near_duplicate_pairs_per_held_out_stratum": 3,
     "near_duplicate_split": "held-out only; no base/variant family crosses split",
     "required_provenance": ["generator source/version and digest", "configuration and fixed seeds", "primitive asset source/license", "source-family identity", "per-image digest", "duplicate-family membership"]
   },
@@ -23,15 +24,18 @@
     "held_out_query_count": 120,
     "held_out_queries_per_source_stratum": 15,
     "queries_per_family_held_out": 24,
+    "queries_per_family_source_cell": 3,
     "queries_per_family_development": 8,
     "strong_positive_minimum_per_held_out_query": 1,
     "hard_negative_minimum_per_held_out_query": 10,
     "independent_judges": 2,
+    "complete_held_out_judgment_pairs": 38400,
+    "grade_every_query_image_pair": true,
     "post_result_labeling_allowed": false,
     "gold_separate_from_ranker": true
   },
   "ranking": {
-    "baseline": "fixed BM25 over independent visible-content captions",
+    "baseline": "BM25Okapi over independent visible-content captions; NFKC+casefold Unicode letter/digit tokenizer, no stop-word removal, k1=1.2, b=0.75, epsilon=0.25; three cold-process repeats with identical ordered rankings required",
     "model_scoring": "exact local cosine within each candidate semantic space",
     "tie_break": "stable candidate ID ascending by UTF-8 byte order",
     "query_rewrite": false,
@@ -41,12 +45,15 @@
   "metrics": {
     "primary": "query_macro_ndcg_at_10; grades 0/1/2; gain=2^grade-1",
     "secondary": ["strong_positive_hit_at_1_5_10", "mrr_at_10", "grade2_precision_at_10", "hard_negative_intrusion_at_5_and_10", "near_duplicate_target_variant_win_rate; ties are non_wins", "per_query_family_metrics", "per_held_out_source_stratum_metrics", "paired_candidate_minus_baseline_and_candidate_differences"],
-    "bootstrap": {"resamples": 10000, "paired": true, "stratification": ["query_family", "held_out_source_stratum"], "interval": "percentile_95_percent", "record_seed_and_prng": true},
-    "failed_or_missing_query": "count as zero and preserve in denominator"
+    "bootstrap": {"resamples": 10000, "paired": true, "stratification": ["query_family x held_out_source_stratum; resample within each of 40 cells, 3 query IDs with replacement per cell"], "interval": "percentile_95_percent", "record_seed_and_prng": true},
+    "failed_or_missing_query": "count as zero and preserve in denominator",
+    "hard_negative_intrusion_formula": "query-macro mean of designated hard-negative IDs in top-k divided by k, at k=5 and k=10",
+    "near_duplicate_win_formula": "one pre-registered target/variant query per pair; strict target cosine greater than variant is a win; ties lose; denominator is registered pair count"
   },
   "resource_and_repeatability": {
     "device": "CPU only; no accelerator",
     "independent_cold_process_runs_per_candidate": 3,
+    "independent_cold_process_runs_for_baseline": 3,
     "max_worker_threads": 4,
     "max_host_rss_gib_per_candidate_repeat": 8,
     "minimum_host_ram_gib": 16,
@@ -60,6 +67,8 @@
     "explicit_outcome_required_for_every_query_and_image": true,
     "no_fake_embedding_or_model_fallback": true,
     "record": ["unsupported_or_refused_input", "empty_or_malformed_query", "truncation", "image_decode_failure", "zero_or_nonfinite_vector", "load_failure", "OOM", "timeout", "missing_or_digest_mismatched_artifact", "scorer_error"],
-    "terminal_classes": ["INVALID_PROTOCOL", "VALID_CANDIDATE_FAILURE", "VALID_NEGATIVE_QUALITY", "VALID_REPEATABILITY_FAILURE", "BLOCKED_PREREQUISITE"]
+    "candidate_outcome_classes": ["VALID_CANDIDATE_FAILURE", "VALID_NEGATIVE_QUALITY", "VALID_REPEATABILITY_FAILURE"],
+    "run_terminal_dispositions": ["BENCHMARK_RECOMMENDATION_ONLY", "NO_SELECTION", "BLOCKED_PREREQUISITE", "INVALID_PROTOCOL"],
+    "terminal_stage_rule": "fewer than two admitted candidates before start => BLOCKED_PREREQUISITE; after a properly registered run starts, fewer than two valid candidates => NO_SELECTION"
   }
 }

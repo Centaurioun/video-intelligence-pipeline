@@ -70,7 +70,7 @@
 - Produces 40 development and 120 held-out queries; each held-out query has one grade-2 positive and ten hard negatives; exactly 15 queries are assigned to each held-out source stratum.
 
 - [ ] Author eight development and 24 held-out queries per each of five families before model scoring.
-- [ ] Have two independent judges label held-out positives/hard negatives blind to scores; adjudicate and record disagreements.
+- [ ] Have two independent judges assign grade 0/1/2 to every held-out query/image pair (120×320), blind to scores; adjudicate and record disagreements. Separately designate at least ten hard negatives per query.
 - [ ] Write independent short image captions for the BM25 baseline without model results or query text.
 - [ ] Freeze query/caption/judgment/adjudication digests; keep held-out gold separate from ranking inputs.
 
@@ -81,9 +81,9 @@
 
 **Interfaces:**
 - Consumes the candidate register and frozen corpus/query/configuration digests.
-- Produces one baseline ranking and three independent cold-process runs per candidate.
+- Produces three independent cold-process rankings for the BM25 baseline and three independent cold-process runs per candidate.
 
-- [ ] Run fixed BM25 with frozen captions, tokenizer, parameters, and candidate-ID tie rule.
+- [ ] Run fixed BM25Okapi (frozen tokenizer/formula/k1/b/epsilon/captions) three times with candidate-ID tie rule; require identical ordered rankings across repeats and report CPU/RAM/time.
 - [ ] For each admitted candidate, perform three CPU-only cold runs using its own exact `space_id`; enforce fixed threads and resource ceilings.
 - [ ] Write one explicit success/failure row per expected query and candidate image; retain all errors and never substitute or fake an embedding.
 - [ ] Freeze ranked outputs before giving scorer access to held-out labels.
@@ -95,7 +95,7 @@
 
 **Interfaces:**
 - Consumes frozen rankings and separately frozen gold; cannot alter candidates, prompts, labels, thresholds, or runtime.
-- Produces `BENCHMARK_RECOMMENDATION_ONLY`, `NO_SELECTION`, `BLOCKED_PREREQUISITE`, or `INVALID_PROTOCOL`.
+- Produces one run-level disposition: `BENCHMARK_RECOMMENDATION_ONLY`, `NO_SELECTION`, `BLOCKED_PREREQUISITE`, or `INVALID_PROTOCOL`. Candidate-level failures remain individual records; fewer than two valid candidates after a properly started run yields `NO_SELECTION`.
 
 - [ ] Independently recompute metrics and 10,000 stratified paired bootstrap resamples from saved rows.
 - [ ] Verify repeatability, complete identity/coverage, license/use, baseline lift, absolute/per-family/per-source gates, and resource ceilings.

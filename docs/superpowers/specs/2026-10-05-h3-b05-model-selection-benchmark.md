@@ -52,17 +52,17 @@ Compute `space_id` with the repository's canonical JSON algorithm over exactly t
 
 ### 4.1 Permitted data
 
-Use only a deterministic, generated, public-safe image corpus made for this benchmark with documented procedural generators and permissively usable primitive assets. Do not use protected/archive media, private/user photos, scraped or undisclosed datasets, or model-generated imagery. Do not invoke a generative model. Freeze generator source/version, seeds, configuration, asset provenance/license, and hashes before candidate scoring. The run may not fetch corpus assets.
+Use only a deterministic, generated, public-safe image corpus made for this benchmark with documented procedural generators and permissively usable primitive assets. Do not use protected/archive media, private/user photos, scraped or undisclosed datasets, or model-generated imagery. Do not invoke a generative model. Freeze generator source/version, seeds, configuration, asset provenance/license, and hashes before candidate scoring. The run may not fetch corpus assets. Freeze the caption corpus tokenizer and BM25 implementation/formula in a content-addressed baseline manifest; use the standard BM25Okapi formula with `idf=ln((N-df+0.5)/(df+0.5))`, replace negative IDF with `epsilon × mean_IDF` (`epsilon=0.25`), and score terms as `idf × tf×(k1+1)/(tf+k1×(1-b+b×doc_len/avgdl))`; parameters are `k1=1.2`, `b=0.75`.
 
-Minimum corpus: **480 images from 12 independent source strata**, 40 images each. Four strata are development; eight disjoint strata are held-out evaluation. A stratum is an independently authored procedural scene/render family with separate seed namespace and rendering implementation; split by family, not by image. No scene seed, source family, base image, or near-duplicate family may cross the split. Assign exactly 15 held-out queries to each held-out source stratum before judgment/scoring; each query has one designated target stratum and at least ten hard negatives in that stratum. If 12 genuinely distinct strata cannot be made and documented, block the benchmark.
+Minimum corpus: **480 images from 12 independent source strata**, 40 images each. Four strata are development; eight disjoint strata are held-out evaluation. A stratum is an independently authored procedural scene/render family with separate seed namespace and rendering implementation; split by family, not by image. No scene seed, source family, base image, or near-duplicate family may cross the split. Assign exactly 15 held-out queries to each held-out source stratum and exactly three queries to each query-family/source-stratum cell before judgment/scoring; each query has one designated target stratum and at least ten hard negatives in that stratum. If 12 genuinely distinct strata cannot be made and documented, block the benchmark.
 
-Include at least **24 near-duplicate pairs/families** in held-out data. Each pair is visually similar but differs in a controlled query-relevant property such as count, color, action, relation, or spatial arrangement. Give each image a stable content ID and digest.
+Include exactly three near-duplicate pairs/families per held-out source stratum (24 total) in held-out data. Each pair is visually similar but differs in a controlled query-relevant property such as count, color, action, relation, or spatial arrangement. Give each image a stable content ID and digest.
 
 ### 4.2 Queries and labels
 
 Freeze **120 held-out queries**, 24 in each family: object/appearance; attribute/count; visible action; interaction/relation; and scene/composition/spatial arrangement. Freeze another **40 development queries**, eight per family, using development strata only. Write query text before any candidate ranking; never copy from model output or revise it after inspecting scores.
 
-Every held-out query must have at least one grade-2 strong positive and ten hard negatives. Hard negatives share a salient object or attribute but fail the distinguishing action, count, attribute, or relation. Store query text, image metadata, gold judgments, and rankings separately. Two independent judges label positives and hard negatives blind to scores; adjudicate disagreements before scoring and retain rationale. One judge or post-result labels make the run exploratory only.
+Every held-out query must have at least one grade-2 strong positive and ten designated hard negatives. Hard negatives share a salient object or attribute but fail the distinguishing action, count, attribute, or relation. Two independent judges must assign grade 0/1/2 to every one of the 320 held-out image/query pairs, blind to candidate scores; adjudicate disagreements before scoring and retain rationale. This complete 120×320 judgment matrix is required for nDCG and precision; unjudged pairs may not be silently treated as grade 0. The ten designated hard negatives are a labeled subset, not the only labeled grade-0 items. One judge or post-result labels make the run exploratory only.
 
 Development data may validate the harness and fixed design. No held-out query, image-label pair, or judgment may tune prompts, thresholds, settings, or corpus generation. Hash the entire held-out corpus/query/gold manifest before scoring and keep gold away from ranking until outputs are frozen.
 
@@ -70,7 +70,7 @@ Development data may validate the harness and fixed design. No held-out query, i
 
 ### 5.1 Fixed baseline and ranking
 
-Run a fixed BM25 lexical baseline against short, independently authored visible-content captions for each generated image. Captioners do not see candidate scores or query text. Freeze tokenizer, Unicode normalization, stop words, BM25 parameters, caption digest, candidate IDs, and ties. This is a transparent floor, not an estimate of a human editor's full workflow.
+Run a fixed BM25 lexical baseline against short, independently authored visible-content captions for each generated image. Captioners do not see candidate scores or query text. Freeze tokenizer (Unicode NFKC, casefold, maximal Unicode letter/digit runs, no stop-word removal), BM25Okapi scoring with `k1=1.2`, `b=0.75`, and `epsilon=0.25`, caption digest, candidate IDs, and ties. This is a transparent floor, not an estimate of a human editor's full workflow.
 
 For each admitted model, embed unchanged held-out images and queries locally and rank by exact cosine within that candidate's semantic space. No approximate search, reranking, fusion, query rewriting/expansion, crops, learned baseline, or cross-model score calibration. Freeze inference and configuration details before the held-out gold join. Equal scores sort by stable candidate ID in UTF-8 byte order.
 
@@ -80,12 +80,12 @@ Primary metric: query-macro `nDCG@10`, grades 0/1/2, gain `2^grade-1`. Also repo
 
 - strong-positive `Hit@1`, `Hit@5`, `Hit@10` (a query is a hit iff at least one grade-2 image is in top k);
 - `MRR@10` to first grade-2 result and grade-2 `Precision@10`;
-- hard-negative intrusion rates at top 5 and top 10;
-- near-duplicate target-vs-variant win rate (ties count as non-wins);
+- hard-negative intrusion at k=5 and k=10, defined as a query-macro mean of `(number of designated hard-negative IDs in that query’s top k) / k`; each query contributes equally and the denominator includes all k rank positions;
+- near-duplicate target-vs-variant win rate: exactly one distinct, pre-registered query from the 120 held-out queries per duplicate pair/family (the 24 comparisons are part of, not additional to, the 120); count a win iff the designated target image’s cosine is strictly greater than its paired variant’s cosine in the same candidate space; ties are non-wins; denominator is the fixed number of registered pairs (minimum 24);
 - all metrics by five query families and eight held-out source strata;
 - paired candidate-minus-baseline and candidate-minus-candidate differences.
 
-Use 10,000 paired bootstrap resamples over query IDs stratified by query family and held-out source stratum; record PRNG algorithm/seed and percentile 95% intervals. This is uncertainty for the fixed synthetic benchmark, not population generalization.
+Use 10,000 paired bootstrap resamples over query IDs, resampling with replacement within each of the 40 query-family × held-out-source cells while preserving each cell’s three-query size; compute intrusion and near-duplicate metrics using their fixed query/pair denominators within each resample. Record the PRNG algorithm/seed and percentile 95% intervals. This is uncertainty for the fixed synthetic benchmark, not population generalization.
 
 ### 5.3 Absolute and lift thresholds
 
@@ -99,11 +99,11 @@ Candidate must satisfy every complete held-out gate:
 - hard-negative intrusion at top 5 `<= 0.10`;
 - near-duplicate target-vs-variant win rate `>= 0.80`.
 
-Also require candidate-minus-baseline mean `nDCG@10 >= +0.03` and paired 95% bootstrap interval lower bound above zero. Missing/failed queries count as zero and remain in the denominator. A valid complete candidate missing a threshold is `VALID_NEGATIVE_QUALITY`, not an invalid protocol.
+Also require candidate-minus-baseline mean `nDCG@10 >= +0.03` and paired 95% bootstrap interval lower bound above zero. Missing/failed queries count as zero for Hit/MRR/nDCG/precision and remain in the denominator. For hard-negative intrusion, a failed query contributes the worst case `1.0`; a failed duplicate-pair query is a non-win. A valid complete candidate missing a threshold is `VALID_NEGATIVE_QUALITY`, not an invalid protocol.
 
 ## 6. Repeatability and resources
 
-Run each candidate and baseline in **three independent cold processes** from frozen inputs on one documented host. CPU only, no accelerator; fix batch size, four maximum CPU worker threads, deterministic runtime settings, BLAS/OpenMP thread counts, runtime/library versions, OS, CPU model/core count, RAM, and thermal/power mode when observable. Do not change host/runtime midway; record CPU-only device verification.
+Run each candidate and the BM25 baseline in **three independent cold processes** from frozen inputs on one documented host. The baseline must reproduce identical ordered rankings in all three runs; it is subject to the same coverage/order checks, while CPU/RSS/time are reported (the model-specific ceiling gate applies to candidate runs). CPU only, no accelerator; fix batch size, four maximum CPU worker threads, deterministic runtime settings, BLAS/OpenMP thread counts, runtime/library versions, OS, CPU model/core count, RAM, and thermal/power mode when observable. Do not change host/runtime midway; record CPU-only device verification.
 
 Per candidate per repeat ceilings: **30 minutes wall clock**, **120 CPU-minutes**, **8 GiB peak RSS**, **4 worker threads**. Host requires at least 16 GiB installed RAM or status is `BLOCKED_RESOURCE_PREREQUISITE`. Measure load, image embedding, query embedding and exact ranking wall time separately; CPU time, peak RSS, worker count, throughput and all failures. A ceiling exceedance is a visible valid operability failure and makes the candidate unselectable; it does not authorize a larger host.
 
@@ -113,13 +113,13 @@ Repeatability passes only when all three runs have identical candidate/query cov
 
 Every expected query and image has exactly one explicit outcome. Record unsupported/refused input, empty/malformed query, truncation, image decode failure, zero/non-finite vector, model load failure, OOM, timeout, missing file/digest mismatch, and scorer error in a candidate/query-linked ledger. Include phase, code, counts and redacted diagnostic. No row may be silently dropped, replaced by a fake embedding, rerun with a substitute, or hidden from denominators.
 
-Terminal classifications:
+Candidate-level outcome classifications (records, not run-level terminal dispositions):
 
-- `INVALID_PROTOCOL`: identity/digest/split/label leakage, unauthorized data/egress, incomplete registration, scorer defect, or missing provenance compromises comparison; no winner.
 - `VALID_CANDIDATE_FAILURE`: candidate load/inference/refusal/resource failure under a valid frozen run; candidate is ineligible and failure stays recorded.
 - `VALID_NEGATIVE_QUALITY`: complete valid run misses quality gates.
 - `VALID_REPEATABILITY_FAILURE`: repeated runs disagree.
-- `BLOCKED_PREREQUISITE`: fewer than two admitted candidates, missing acquisition authority, required resource/runtime absent, or unresolved license/use.
+
+Run-level terminal disposition is one of `BENCHMARK_RECOMMENDATION_ONLY`, `NO_SELECTION`, `BLOCKED_PREREQUISITE`, or `INVALID_PROTOCOL`. Before any run begins, a pool smaller than two admitted candidates is `BLOCKED_PREREQUISITE`. After a properly registered run begins, candidate failures and repeatability failures are recorded per candidate; if fewer than two valid candidates remain, the run terminates `NO_SELECTION`. A protocol-integrity violation terminates `INVALID_PROTOCOL` at any stage.
 
 Do not repair an invalid/blocked run in place after scores are observed. Any changed candidate set, corpus, query/gold labels, processor/model config, runtime, threshold, scoring rule, or resource ceiling requires a new protocol version and fresh held-out corpus or queries. Preserve attempts and failure records.
 
@@ -132,7 +132,7 @@ Select no model unless all conditions hold:
 3. Among passing candidates, the highest mean `nDCG@10` is unique; its margin over the second-highest passing candidate is **at least 0.02**, and paired candidate-vs-candidate bootstrap 95% interval lower bound is above zero.
 4. Independent scoring reproduces metrics from frozen rankings and gold; all required records are complete.
 
-If no candidate passes, fewer than two candidates complete valid runs, or the top two fail the unique-margin rule, return `NO_SELECTION`. There is no tiebreak by size, speed, date, popularity, permissiveness, historical status, or subjective preference. New candidates or a changed comparison require new authorization/protocol version and fresh held-out data.
+If no candidate passes, fewer than two candidates complete valid runs after a properly registered run has begun, or the top two fail the unique-margin rule, return `NO_SELECTION`. There is no tiebreak by size, speed, date, popularity, permissiveness, historical status, or subjective preference. New candidates or a changed comparison require new authorization/protocol version and fresh held-out data.
 
 A passing result is `BENCHMARK_RECOMMENDATION_ONLY`, naming one exact identity/revision, manifest digest, all nine semantic-space fields and `space_id`, license/use disposition, metrics, and provenance. It requires a subsequent explicit owner decision. It authorizes no acquisition, protected release, deployment, or protected/archive execution.
 
