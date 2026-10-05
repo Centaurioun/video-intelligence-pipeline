@@ -49,7 +49,38 @@ Record each capability as:
 
 The target architecture prefers persistent peer worker threads for bounded work. Native subagents remain a fallback and specialist mechanism.
 
-## 4. Pilot controller
+## 4. Model / reasoning routing
+
+The pilot controller itself is launched by the user as:
+
+- model family: **Luna**
+- reasoning effort: **High**
+
+Every worker created by the controller should be requested/configured as:
+
+- model family: **Luna**
+- reasoning effort: **Medium**
+
+This applies to:
+- peer/top-level worker threads/tasks;
+- native subagents used as fallback;
+- optional nested read-only helper agents.
+
+The capability census must record separately:
+
+- whether worker model can be selected explicitly;
+- whether worker reasoning effort can be selected explicitly;
+- whether workers inherit the parent model/reasoning when no override is provided;
+- the actual observed model/reasoning of each worker where the harness exposes it.
+
+Do not invent a model identifier. Use the actual Luna identifier exposed by the harness/configuration.
+
+If explicit Luna Medium routing is unavailable:
+- use the safest supported worker mode without silently changing the requested model;
+- record the mismatch accurately;
+- preserve the orchestration-capability result separately from the model-routing result.
+
+## 5. Pilot controller
 
 Use one pinned Codex session as:
 
@@ -69,7 +100,7 @@ Controller rules:
 
 The controller may use its own read-only helper agents if needed, but must not create hidden product writers.
 
-## 5. Three worker probes
+## 6. Three worker probes
 
 All three are read-only and intentionally independent.
 
@@ -97,7 +128,7 @@ Goal:
 - identify serial constraints and currently preparable read-only work;
 - identify owner/authority gates without proposing implementation.
 
-## 6. Handoff contract
+## 7. Handoff contract
 
 Each child writes a small report file under a controller-owned pilot-local ignored workspace.
 
@@ -133,7 +164,7 @@ The child returns conversationally only:
 
 The controller must not request the full report to be pasted into the conversation.
 
-## 7. Controller reconciliation output
+## 8. Controller reconciliation output
 
 The controller produces one final pilot receipt containing:
 
@@ -143,6 +174,7 @@ The controller produces one final pilot receipt containing:
 - whether child follow-up/resume worked;
 - whether children ran concurrently;
 - whether a child could use an allowed read-only helper child if tested;
+- requested versus observed model/reasoning for each worker;
 - report paths;
 - worker outcomes;
 - disagreements between workers;
@@ -152,7 +184,7 @@ The controller produces one final pilot receipt containing:
 - failure/recovery behavior;
 - recommendation: `PASS`, `PARTIAL`, or `FAIL`.
 
-## 8. Failure injection
+## 9. Failure injection
 
 One bounded failure/recovery probe is required.
 
@@ -166,7 +198,7 @@ This tests controller-to-child continuation without risking repository changes.
 
 If the harness cannot safely perform this exact probe, record `NOT_SUPPORTED` rather than inventing behavior.
 
-## 9. Success criteria
+## 10. Success criteria
 
 ### PASS
 
@@ -204,7 +236,7 @@ Any load-bearing failure:
 - shared/product files are mutated;
 - failures cannot be recovered without restarting the entire controller Goal.
 
-## 10. Six-cycle refinement applied to pilot
+## 11. Six-cycle refinement applied to pilot
 
 ### Cycle 1 — Strip product risk
 No product code or Atlas/controller mutation.
@@ -224,7 +256,7 @@ One controlled `NEEDS_CONTEXT -> follow-up -> DONE` path.
 ### Cycle 6 — Make the result decision-bearing
 PASS/PARTIAL/FAIL directly determines the next architecture step.
 
-## 11. Post-pilot routing
+## 12. Post-pilot routing
 
 If PASS:
 1. use pilot evidence to draft permanent Goal-Oriented Codex Orchestration v1 architecture;
@@ -245,7 +277,7 @@ If FAIL:
 - do not build the permanent system on the failed assumption;
 - choose either native subagent-only orchestration or a small app-server/MCP bridge architecture and re-brainstorm that subsystem.
 
-## 12. Role architecture deferred from this spike
+## 13. Role architecture deferred from this spike
 
 Target roles remain:
 
@@ -258,7 +290,7 @@ Target roles remain:
 
 Permanent `.codex/agents/*.toml` files are deliberately not created until the pilot confirms the execution model.
 
-## 13. Existing project state preserved
+## 14. Existing project state preserved
 
 At this design baseline:
 - current-scope progress is 54% BUILD_GREEN / 52% VERIFIED;
