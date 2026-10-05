@@ -16,6 +16,8 @@
   ],
   "execution_branch_start_sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
   "execution_branch_sync_at_checkpoint": "local integration/h3-a07-verified-adoption-20261005 equals fetched origin/integration/h3-a07-verified-adoption-20261005 at 66b67fdb036a590eb9e568279c0394e115e12100; the branch advanced with two A07 durability commits during this task and was rechecked before staging this task's artifacts",
+  "first_non_force_push": "succeeded for task report commit 3fb7f88355e982354b16b1bbbf774cf6ddf72a88 to integration/h3-a07-verified-adoption-20261005",
+  "final_execution_sync": "refreshed after the receipt update and verified by final fetch/compare",
   "canonical_main_observation": "local main equals fetched origin/main at canonical_main_sha",
   "verification": {
     "performed": [
@@ -27,5 +29,5 @@
     ],
     "product_tests": "NOT_RUN_READ_ONLY_DESIGN_DIAGNOSTIC"
   },
-  "push_status": "PENDING_NON_FORCE_PUSH_OF_TASK_ONLY_COMMIT"
+  "push_status": "NON_FORCE_PUSH_SUCCEEDED; final receipt update checkpoint follows on the same execution branch"
 }
