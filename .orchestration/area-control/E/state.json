@@ -28,7 +28,8 @@
     ".orchestration/area-control/E/receipts/startup-review-20261005.json",
     ".orchestration/area-control/E/receipts/runtime-amendment-adoption-20261005.json",
     ".orchestration/area-control/E/receipts/E02-frontier-reconciliation-20261005.json",
-    ".orchestration/area-control/E/receipts/E02-pre-v2-peer-rescue-20261006.json"
+    ".orchestration/area-control/E/receipts/E02-pre-v2-peer-rescue-20261006.json",
+    ".orchestration/area-control/E/receipts/E02-materialization-audit-peer-check-20261006.json"
   ],
   "updated_at": "2026-10-06T00:13:04+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
