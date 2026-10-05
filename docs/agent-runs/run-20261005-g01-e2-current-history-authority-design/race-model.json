@@ -4,7 +4,7 @@
   "linearization_points": {
     "root_publication": "successful CAS from exact expected current-vector generation/digest to successor vector, after immutable ledger/checkpoint/handoff evidence is durable",
     "g02_start": "successful CAS acquisition of reservation conditioned on exact pointer generation/digest, six selected tuple digests, target head, and matrix digest",
-    "g02_finish": "CAS transition to COMMITTED with exact resulting integration state, or ABORTED only when evidence proves no mutation began"
+    "g02_finish": "joint CAS transition of reservation and governed target head to COMMITTED with exact resulting integration state, or ABORTED only when evidence proves no mutation began"
   },
   "interleavings": [
     {"case":"root publication wins before G02 reservation","result":"pointer generation changes; reservation CAS fails; refuse before integration mutation; create new G01 selection/matrix"},
@@ -14,6 +14,9 @@
     {"case":"checkpoint replaced, missing, rolled back, or divergent","result":"current tuple/history validation fails; no reservation or integration"},
     {"case":"selected handoff superseded after selection","result":"current vector mismatch or full-history unique-leaf proof fails; no substitution; new selection/matrix required"},
     {"case":"approved target moves before reservation","result":"exact target comparison/CAS condition fails; classify stale and refuse before integration mutation"},
+    {"case":"approved target writer bypasses controller after reservation","result":"all target writers must participate in the reservation domain or first target mutation must use expected-head CAS from reserved head; otherwise E2 remains blocked"},
+    {"case":"successful integration result recorded but governed target head not advanced","result":"COMMITTED is invalid; target head and terminal attempt receipt advance jointly with reservation CAS"},
+    {"case":"crash or lost response during joint target/reservation commit","result":"compare immutable attempt receipt, exact target state, and governed vector; finish only the same idempotent CAS or enter RECOVERY_REQUIRED"},
     {"case":"crash after reservation before any integration write","result":"recover from immutable attempt evidence; explicit CAS to ABORTED only with proof no mutation started"},
     {"case":"crash after possible partial integration","result":"reservation becomes/ remains RECOVERY_REQUIRED; block publishers and new integration until separately authorized recovery proves state"},
     {"case":"lost CAS response","result":"read current record and immutable attempt receipt; match exact publication/attempt identity; never blindly replay"}

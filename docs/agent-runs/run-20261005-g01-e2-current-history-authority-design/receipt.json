@@ -18,11 +18,11 @@
   "supersession_detection": "Later accepted publication advances vector; selected tuple mismatch or full-history leaf check refuses without substituting a newer handoff.",
   "ledger_authority": "Immutable append-only root ledger histories; current accepted head is named by governed vector and immutable publication receipt.",
   "checkpoint_authority": "Exact independent immutable checkpoint ref/digest named by governed vector; replacement, missing value, rollback, divergence, or mismatch refuses.",
-  "target_movement_authority": "Exact approved target identity/head bound in current vector and rechecked at preflight and reservation CAS; mismatch refuses.",
-  "race_model": "Single serialization domain; atomic expected-generation CAS for publication and reservation; no publication during active G02; uncertain partial mutation enters RECOVERY_REQUIRED; no timeout stealing.",
+  "target_movement_authority": "Exact approved target identity/head bound in current vector and rechecked at preflight and reservation CAS; all target writers must join the same serialization domain or G02 first mutation must be expected-head CAS; mismatch refuses before target mutation.",
+  "race_model": "Single serialization domain; atomic expected-generation CAS for publication and reservation; no publication during active G02; target writers participate or first-mutation expected-head CAS; COMMITTED jointly advances target head and binds result receipt; uncertain partial mutation enters RECOVERY_REQUIRED; no timeout stealing.",
   "new_authority_surface": "One mutable six-root current-publication vector plus active reservation state and immutable append-only publication/attempt receipts; single-writer controller/storage authority.",
-  "code_review": "NOT_OBSERVED; independent reviewer was not dispatched and no approval is claimed.",
+  "code_review": "Reviewer 001: APPROVE_WITH_CHANGES on base 82b64f733a24a74ed87f236adb10cde45924d7dc; two Important findings addressed in follow-up design commit. See review-lanes/reviewer-001.md. Owner approval pending.",
   "problems": ["Owner decisions required: authoritative storage location, controller identity/ownership, CAS primitive, reservation recovery authority, and exact integration serialization boundary."],
-  "push_status": "NOT_PUSHED; owner design approval and independent review remain open.",
+  "push_status": "PENDING_FINAL_VERIFICATION_AND_PUSH; owner design approval remains open.",
   "next_action": "owner design approval before E2 implementation planning/resume"
 }
