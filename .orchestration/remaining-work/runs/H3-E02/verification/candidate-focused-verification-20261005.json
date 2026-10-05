@@ -1,0 +1,42 @@
+{
+  "schema_version": "h3-e02-candidate-focused-verification.v1",
+  "task_id": "H3-E02-VERIFIED-ADOPTION-AND-E03-SUCCESSOR-RECONCILIATION",
+  "status": "FOCUSED_TESTS_PASS_ADOPTION_BLOCKED",
+  "candidate_generation": {
+    "sha": "68e43c3c4e833f3ec4b8cf40a5445c3bdef61b6e",
+    "tree": "cac6717d105f0c803ba1af4cce367b144ced5ca2"
+  },
+  "prompt_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+    "version": "h3-e02-core-v1.0.1",
+    "sha256": "014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585"
+  },
+  "candidate_blobs": {
+    "vip_fvs_review_bundle": {
+      "path": "src/vip_fvs/review_bundle.py",
+      "blob": "0e0f802385e8393caf63c92e9b4629cefb2bc258"
+    },
+    "vip_fvs_human_decision": {
+      "path": "src/vip_fvs/human_decision.py",
+      "blob": "ecc7c76ff8153f75c85e7e328a4bd22c38fea18d"
+    },
+    "vip_fvs_real_source_service": {
+      "path": "src/vip_fvs/real_source_service.py",
+      "blob": "0649d75ef004bf164407d3e69b4b3fe0334f118d"
+    }
+  },
+  "focused_tests": {
+    "status": "PASS",
+    "passed": 142,
+    "failed": 0,
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -p no:cacheprovider -q tests/vip_fvs/integration/test_real_source_prepare.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_review_bundle.py",
+    "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/h3-e02-milestone-d-full-build-20261005",
+    "head": "68e43c3c4e833f3ec4b8cf40a5445c3bdef61b6e"
+  },
+  "scope": {
+    "owner_supplied_verification_status": "VERIFIED_PASS",
+    "independently_reproduced_scope": "FOCUSED_TESTS_ONLY",
+    "controller_adoption": "NOT_PERFORMED",
+    "reason": "H3-E02 cannot be promoted without a registry transition for vip_fvs_real_source_service; existing candidate-bound producer/self-transition semantics do not authorize that transition while H3-C02 remains VERIFIED unchanged."
+  }
+}

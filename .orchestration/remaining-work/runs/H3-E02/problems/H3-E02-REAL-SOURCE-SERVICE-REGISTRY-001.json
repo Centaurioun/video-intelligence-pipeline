@@ -1,0 +1,59 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-E02-REAL-SOURCE-SERVICE-REGISTRY-001",
+  "task_id": "H3-E02-VERIFIED-ADOPTION-AND-E03-SUCCESSOR-RECONCILIATION",
+  "status": "OPEN",
+  "classification": "CONTRACT_TRANSITION_BLOCKED_BY_PRODUCER_AND_VERIFIED_CONSUMER_BINDING",
+  "base_controller_tip": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
+  "candidate_generation": {
+    "sha": "68e43c3c4e833f3ec4b8cf40a5445c3bdef61b6e",
+    "tree": "cac6717d105f0c803ba1af4cce367b144ced5ca2"
+  },
+  "required_transition": {
+    "contract_id": "vip_fvs_real_source_service",
+    "old_fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+    "new_fingerprint": "0649d75ef004bf164407d3e69b4b3fe0334f118d",
+    "source_path": "src/vip_fvs/real_source_service.py",
+    "candidate_blob_verified": true,
+    "current_registry_source": "src/vip_fvs/real_source_service.py@main"
+  },
+  "violated_transition_preconditions": [
+    {
+      "rule": "authorized_self_transition requires the exact producer node consumed snapshot and candidate_generation.contract_fingerprints to match and contain the historical input fingerprint for the transitioned contract",
+      "evidence": "H3-E02 consumed_contracts and candidate core snapshot do not contain vip_fvs_real_source_service."
+    },
+    {
+      "rule": "authorized_self_transition requires the producer produced_contracts to declare the exact current output fingerprint and the registry source to pin that output to the candidate commit",
+      "evidence": "H3-E02 produced_contracts is empty and registry source remains @main, not @68e43c3c4e833f3ec4b8cf40a5445c3bdef61b6e."
+    },
+    {
+      "rule": "A non-DIRTY consumer whose consumed fingerprint differs from the registry must pass an authorized producer self-transition or Atlas verification fails",
+      "evidence": "H3-C02 remains VERIFIED at candidate 44a7d4d931d5219efc781f8da54fab850ba8bcc1 and consumes vip_fvs_real_source_service=f90ec1430a83e125f42e88d8a76e7c9d4910fb0f. It has no matching produced_contract for the E02 output."
+    }
+  ],
+  "preserved_state": {
+    "H3-E02": "READY; candidate_generation null; existing verification/reconciliation evidence preserved",
+    "H3-E03": "DIRTY_BY_CONTRACT_DELTA; candidate_generation null",
+    "H3-C02": "VERIFIED; candidate generation and consumed fingerprints unchanged",
+    "contract_registry": "unchanged; all three E02-related fingerprints remain at their prior values",
+    "H3-E02-BOOTSTRAP-001": "historical Problem record unchanged"
+  },
+  "authority_reconciliation": {
+    "owner_ratification": "User supplied, candidate-specific C2 extension for exactly src/vip_fvs/real_source_service.py, tests/vip_fvs/integration/test_real_source_prepare.py, and tests/vip_fvs/unit/test_real_source_temporal_authority.py.",
+    "generic_authority_inferred": false,
+    "historical_core_rewritten": false
+  },
+  "evidence_refs": [
+    ".orchestration/remaining-work/runs/H3-E02/verification/candidate-focused-verification-20261005.json",
+    ".orchestration/remaining-work/runs/H3-E02/reconciliation/registry-transition-independent-review-20261005.json"
+  ],
+  "independent_review_disposition": "STOP",
+  "e03_preflight": {
+    "existing_packet_command": "PYTHONPATH=src:experiments:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/preflight-remaining-work-launch.py packet --task-id H3-E03 --overlay .orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
+    "existing_packet_status": "FAIL",
+    "existing_packet_problems": ["overlay_ref_mismatch"],
+    "fresh_successor_overlay_preflight": "NOT_RUN",
+    "reason": "STOP occurred before partial controller publication because the required real-source-service registry transition is not authorized under current candidate-bound semantics and would invalidate VERIFIED H3-C02. No successor E03 core/overlay was published."
+  },
+  "next_action": "Do not partially publish E02 or advance any contract registry entry. Obtain a governed candidate-bound producer and consumer reconciliation that preserves C02's required disposition, then rerun the Atlas and packet verifiers."
+}
