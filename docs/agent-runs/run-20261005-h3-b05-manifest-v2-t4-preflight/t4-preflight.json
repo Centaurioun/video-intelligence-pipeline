@@ -62,7 +62,7 @@
   ],
   "workspace_verifier": {"command": "bash scripts/verify-workspace.sh", "exit_code": 1, "secret_scan": "PASS_NO_TRACKED_MATCHES", "baseline_failures": ["local branch is not main", "reference-pack source/map integrity", "prototype .env.local absent or not ignored"]},
   "remote_branch": "preflight/h3-b05-manifest-v2-t4-staging-publish-durable-20261005",
-  "remote_head": "PENDING",
-  "push_status": "PENDING",
+  "remote_head": "821efbce7eb4e86e7b281185c924da89c420013f",
+  "push_status": "NON_FORCE_PUSHED; final receipt checkpoint follows on same branch",
   "next_action": "Obtain exact remote F3 VERIFIED_PASS, then authorize/assign T4 implementation from its accepted exact candidate; this preflight does not unlock T4."
 }

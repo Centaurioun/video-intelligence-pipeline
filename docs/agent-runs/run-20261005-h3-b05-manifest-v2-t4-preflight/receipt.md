@@ -116,7 +116,7 @@ Required sequence: **verified opened bytes → isolated fresh stage → stage cl
 
 ## PUSH_STATUS
 
-`PENDING`. This receipt is on the isolated branch `preflight/h3-b05-manifest-v2-t4-staging-publish-durable-20261005`, based on synchronized `origin/main` `9f95b25f93cf6e5011b966209d882bc0fb2e60e6`. No product/test files were changed. Push outcome is recorded only after final fetch and non-force push.
+`NON_FORCE_PUSHED`. The first durable receipt commit `821efbce7eb4e86e7b281185c924da89c420013f` was pushed to `origin/preflight/h3-b05-manifest-v2-t4-staging-publish-durable-20261005`; a final status checkpoint is included in the current branch head. This receipt is on the isolated branch `preflight/h3-b05-manifest-v2-t4-staging-publish-durable-20261005`, based on synchronized `origin/main` `9f95b25f93cf6e5011b966209d882bc0fb2e60e6`. No product/test files were changed. Push outcome is recorded only after final fetch and non-force push.
 
 ## NEXT_ACTION
 
