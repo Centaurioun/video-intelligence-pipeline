@@ -21,6 +21,7 @@ def test_protocol_names_one_authority_and_forward_only_recovery():
     assert protocol["recovery"] == "FORWARD_CORRECTION_ONLY_AFTER_CUTOVER"
     assert protocol["recovery_snapshot"]["immutable"] is True
     assert protocol["recovery_snapshot"]["sha"] == "7c598e82a3713290613456c9cbf411b0114ef96a"
+    assert protocol["base_selection"]["selection_evidence_ref"] == "root-selection-evidence.json"
     assert protocol["alternate_authority_refs"] == []
     assert "POST_COMPLETION_ONLY SigLIP2/migration documentation" in protocol["scope_exclusions"]
     assert protocol["unrelated_controller_refs"] == [
@@ -40,10 +41,17 @@ def test_receipt_schema_binds_base_candidate_and_pointer_separately():
     assert schema["properties"]["task"]["const"] == "P0a"
     assert "selected_base" in properties
     assert properties["selected_base"]["properties"]["authority_domain"]["const"] == "REMAINING_WORK_CONTROLLER"
-    assert properties["accepted_outcome_reconciliation"]["contains"]["properties"]["task"]["const"] == "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY"
+    b05 = properties["accepted_outcome_reconciliation"]["contains"]["properties"]
+    assert b05["task"]["const"] == "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY"
+    assert b05["verification_status"]["const"] == "VERIFIED_PASS"
+    assert b05["adoption_status"]["const"] == "ADOPTION_VERIFIED"
     assert "authority_domain" in properties["selected_base"]["required"]
     assert "registry_fingerprints" in properties["base_state_summary"]["required"]
     assert "recovery_snapshot" in schema["required"]
+    assert properties["authority_ref_after"]["properties"]["sha"]["pattern"]
+    assert properties["bootstrap_operation"]["properties"]["force"]["const"] is False
+    assert properties["fixture_tests"]["required"] == ["existing_ref_race", "absent_ref_race"]
+    assert properties["remote_semantics"]["properties"]["real_remote_race_tested"]["const"] is False
     assert "p0a_candidate" in properties
     assert "evidence_head" in properties
     assert "authority_ref" in properties

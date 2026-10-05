@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "task", "status", "owner_authorization_reference",
-    "selected_base", "recovery_snapshot", "base_state_summary", "accepted_outcome_reconciliation",
+    "selected_base", "recovery_snapshot", "selection_evidence_ref", "base_state_summary", "accepted_outcome_reconciliation",
     "unresolved_inflight_outcomes", "authority_ref", "authority_ref_before",
     "authority_ref_after", "unrelated_controller_refs", "bootstrap_operation", "expected_old_semantics",
     "fixture_tests", "remote_semantics", "p0a_candidate", "evidence_head",
@@ -38,8 +38,9 @@
         "immutable": {"const": true}
       }
     },
+    "selection_evidence_ref": {"const": "root-selection-evidence.json"},
     "base_state_summary": {
-      "type": "object",
+      "type": "object", "additionalProperties": false,
       "required": ["controller_state_blob", "atlas_blob", "registry_blob", "progress_blob", "node_states", "registry_fingerprints", "progress"],
       "properties": {
         "controller_state_blob": {"type": "string"},
@@ -52,19 +53,19 @@
       }
     },
     "accepted_outcome_reconciliation": {
-      "type": "array",
-      "items": {"type": "object", "required": ["task", "status", "evidence_ref"], "properties": {"task": {"type": "string"}, "status": {"type": "string"}, "evidence_ref": {"type": "string"}}},
-      "contains": {"type": "object", "properties": {"task": {"const": "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY"}, "status": {"const": "ADOPTION_VERIFIED"}}, "required": ["task", "status"]}
+      "type": "array", "minItems": 3, "uniqueItems": true,
+      "items": {"type": "object", "additionalProperties": false, "required": ["task", "verification_status", "adoption_status", "evidence_ref"], "properties": {"task": {"type": "string"}, "verification_status": {"type": "string"}, "adoption_status": {"type": "string"}, "evidence_ref": {"type": "string"}}},
+      "contains": {"type": "object", "properties": {"task": {"const": "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY"}, "verification_status": {"const": "VERIFIED_PASS"}, "adoption_status": {"const": "ADOPTION_VERIFIED"}}, "required": ["task", "verification_status", "adoption_status"]}
     },
-    "unresolved_inflight_outcomes": {"type": "array", "items": {"type": "object"}},
+    "unresolved_inflight_outcomes": {"type": "array", "items": {"type": "object", "required": ["task", "status", "evidence_ref"], "additionalProperties": false, "properties": {"task": {"type": "string"}, "status": {"type": "string"}, "evidence_ref": {"type": "string"}}}},
     "authority_ref": {"const": "refs/heads/controller/remaining-work/authoritative"},
     "unrelated_controller_refs": {"const": ["refs/heads/controller/gate1/*", "refs/heads/controller/gate2/*"]},
-    "authority_ref_before": {"type": "object"},
-    "authority_ref_after": {"type": "object"},
-    "bootstrap_operation": {"type": "object"},
-    "expected_old_semantics": {"type": "object"},
-    "fixture_tests": {"type": "object"},
-    "remote_semantics": {"type": "object"},
+    "authority_ref_before": {"type": "object", "additionalProperties": false, "required": ["state", "sha", "tree"], "properties": {"state": {"enum": ["ABSENT", "PRESENT"]}, "sha": {"type": ["string", "null"]}, "tree": {"type": ["string", "null"]}}},
+    "authority_ref_after": {"type": "object", "additionalProperties": false, "required": ["state", "sha", "tree"], "properties": {"state": {"const": "PRESENT"}, "sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}, "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}}},
+    "bootstrap_operation": {"type": "object", "additionalProperties": false, "required": ["command", "force", "result", "actor"], "properties": {"command": {"type": "string", "pattern": "^git push origin [0-9a-f]{40,64}:refs/heads/controller/remaining-work/authoritative$"}, "force": {"const": false}, "result": {"enum": ["CREATED_AT_SELECTED_BASE", "ALREADY_PRESENT_AT_SELECTED_BASE"]}, "actor": {"type": "object", "required": ["configured_name", "configured_email", "authenticated_identity"], "additionalProperties": false, "properties": {"configured_name": {"type": "string"}, "configured_email": {"type": "string"}, "authenticated_identity": {"const": "NOT_OBSERVED"}}}}},
+    "expected_old_semantics": {"type": "object", "additionalProperties": false, "required": ["bootstrap_expected_old", "future_update_expected_old", "source", "stale_result"], "properties": {"bootstrap_expected_old": {"const": "ALL_ZERO_OID_FOR_OBJECT_FORMAT"}, "future_update_expected_old": {"const": "EXACT_ADVERTISED_OLD_OID_IN_RECEIVE_PACK"}, "source": {"const": "same_git_push_receive_pack_update_command"}, "stale_result": {"const": "STALE_NOT_ADOPTED"}}},
+    "fixture_tests": {"type": "object", "additionalProperties": false, "required": ["existing_ref_race", "absent_ref_race"], "properties": {"existing_ref_race": {"type": "object", "required": ["exit_status", "winner_count", "both_old_oids_equal_expected", "loser_rejected", "winner_unchanged_by_loser"], "properties": {"exit_status": {"const": 0}, "winner_count": {"const": 1}, "both_old_oids_equal_expected": {"const": true}, "loser_rejected": {"const": true}, "winner_unchanged_by_loser": {"const": true}}}, "absent_ref_race": {"type": "object", "required": ["exit_status", "winner_count", "both_old_oids_zero", "loser_rejected_as_already_exists", "winner_unchanged_by_loser"], "properties": {"exit_status": {"const": 0}, "winner_count": {"const": 1}, "both_old_oids_zero": {"const": true}, "loser_rejected_as_already_exists": {"const": true}, "winner_unchanged_by_loser": {"const": true}}}}},
+    "remote_semantics": {"type": "object", "additionalProperties": false, "required": ["hosting", "normal_nonforce_push", "create_if_absent", "exact_old_oid", "evidence_refs", "real_remote_race_tested"], "properties": {"hosting": {"const": "GitHub"}, "normal_nonforce_push": {"const": true}, "create_if_absent": {"const": true}, "exact_old_oid": {"const": "DOCUMENTED_BY_GIT_RECEIVE_PACK"}, "evidence_refs": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "real_remote_race_tested": {"const": false}}},
     "p0a_candidate": {
       "type": "object", "additionalProperties": false,
       "required": ["sha", "tree"],
@@ -73,10 +74,10 @@
         "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}
       }
     },
-    "evidence_head": {"type": "object", "required": ["sha", "tree"], "properties": {"sha": {"type": "string"}, "tree": {"type": "string"}}},
+    "evidence_head": {"type": "object", "additionalProperties": false, "required": ["sha", "tree"], "properties": {"sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}, "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}}},
     "atlas_registry_mutation": {"const": "NONE"},
-    "code_review": {"type": "object"},
-    "problems": {"type": "array"},
-    "p0b_required_base": {"type": "object", "required": ["sha", "tree"], "properties": {"sha": {"type": "string"}, "tree": {"type": "string"}}}
+    "code_review": {"type": "object", "additionalProperties": false, "required": ["verdict", "memo_ref", "reviewed_candidate_sha", "critical_count", "important_count"], "properties": {"verdict": {"const": "APPROVE"}, "memo_ref": {"type": "string"}, "reviewed_candidate_sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}, "critical_count": {"const": 0}, "important_count": {"const": 0}}},
+    "problems": {"type": "array", "items": {"type": "object", "required": ["id", "status", "note"], "additionalProperties": false, "properties": {"id": {"type": "string"}, "status": {"enum": ["RESOLVED", "OPEN"]}, "note": {"type": "string"}}}},
+    "p0b_required_base": {"type": "object", "additionalProperties": false, "required": ["sha", "tree"], "properties": {"sha": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}, "tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"}}}
   }
 }

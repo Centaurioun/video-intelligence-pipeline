@@ -1,0 +1,103 @@
+{
+  "schema_version": "p0a-root-selection-evidence.v1",
+  "task": "H3-B-MINIMAL-PLUS-P0A-AUTHORITY-BOOTSTRAP",
+  "inventory_method": "fresh git fetch origin without pruning; inspect accepted controller refs and terminal reconciliation receipts; do not choose by name or commit timestamp alone",
+  "fetched_origin_ref": "refs/remotes/origin/integration/h3-a07-verified-adoption-20261005",
+  "selected_base": {
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "ref": "refs/remotes/origin/integration/h3-a07-verified-adoption-20261005",
+    "authority_domain": "REMAINING_WORK_CONTROLLER",
+    "complete_coherent_root": true,
+    "selection_rationale": "This is the latest accepted controller lineage after the exact B05 adoption and later C01 audit-only commit. Its parent chain retains the B05 controller adoption and prior A06/A07 adoptions. The C01 commit changes only its audit receipt and audit markdown; it does not change controller, Atlas, registry, progress, source, or tests. No result-only divergent branch is combined into this root."
+  },
+  "recovery_snapshot": {
+    "ref": "refs/heads/snapshot/pre-h3-e02-c01-c02-b-minimal-plus-20261005",
+    "sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
+    "tree": "b486ea879e082391db511edefe479626567b9b1f",
+    "immutable": true,
+    "selected_as_current_base": false
+  },
+  "base_state_blobs": {
+    "controller_state": "c41ee09a270b3e9452215338814b9aebf1ae33d9",
+    "atlas": "0b8530266c0623d6a29a6a2bcce2eb7eb6abac7a",
+    "contract_registry": "dd1ae9492ea050473f4517f83d6bd63f3d66e3fe",
+    "progress": "57cafe5662bda07d9258ff4e16270555abfd0a02"
+  },
+  "controller_state": {
+    "last_reconciliation_ref": ".orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json",
+    "next_chunk": "EXECUTION_BATCH_008",
+    "open_problems": []
+  },
+  "atlas_node_states": {
+    "H3-A06": "VERIFIED",
+    "H3-A07": "VERIFIED",
+    "H3-B05": "VERIFIED",
+    "H3-C01": "VERIFIED",
+    "H3-C02": "VERIFIED",
+    "H3-C03": "DIRTY_BY_CONTRACT_DELTA",
+    "H3-E02": "READY"
+  },
+  "registry_fingerprints": {
+    "source": ".orchestration/remaining-work/atlas/contract-registry.json",
+    "blob": "dd1ae9492ea050473f4517f83d6bd63f3d66e3fe",
+    "entries_recorded_in_base": true
+  },
+  "progress": {
+    "baseline_total_weight": 100,
+    "build_green_weight": 54,
+    "verified_weight": 52,
+    "ready_weight": 3,
+    "planned_or_blocked_weight": 30,
+    "ready_h3_ids": [
+      "H3-E02"
+    ]
+  },
+  "accepted_outcomes": [
+    {
+      "task": "H3-A06",
+      "verification_status": "VERIFIED",
+      "adoption_status": "VERIFIED_ADOPTED",
+      "evidence_ref": ".orchestration/remaining-work/runs/H3-A06/controller-adoption-verified-20261005.json"
+    },
+    {
+      "task": "H3-A07",
+      "verification_status": "VERIFIED",
+      "adoption_status": "ADOPTED_VERIFIED",
+      "evidence_ref": ".orchestration/remaining-work/runs/H3-A07/controller-adoption-verified-20261005.json"
+    },
+    {
+      "task": "H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY",
+      "verification_status": "VERIFIED_PASS",
+      "adoption_status": "ADOPTION_VERIFIED",
+      "candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+      "candidate_tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4",
+      "verification_sha": "d09721a373d350680b7419e7e0f7deed63274ea8",
+      "evidence_ref": ".orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json"
+    }
+  ],
+  "non_authoritative_outcomes": [
+    {
+      "task": "H3-C03",
+      "status": "DIRTY_BY_CONTRACT_DELTA; verification receipt invalid for candidate under v1.0.2",
+      "evidence_ref": ".orchestration/remaining-work/runs/H3-C03/core-version-reconciliation/reconciliation.json"
+    },
+    {
+      "task": "H3-E02",
+      "status": "READY; no candidate adopted",
+      "evidence_ref": ".orchestration/remaining-work/runs/H3-E02/reconciliation/controller-reconciliation.json"
+    },
+    {
+      "task": "H3-C01-VNEXT-AUDIT",
+      "status": "PARAMETER_REFRESH; read-only; implementation_started=false",
+      "evidence_ref": "docs/agent-runs/run-20261005-b-minimal-plus-c01-vnext-audit/receipt.json"
+    }
+  ],
+  "superseded_evidence": [
+    {
+      "evidence_ref": "docs/agent-runs/run-20261005-b-minimal-plus-current-state-impact/receipt.json",
+      "disposition": "PRE_B05_ADOPTION; its B05 unresolved note is superseded by the exact terminal ADOPTION_VERIFIED receipt above"
+    }
+  ],
+  "uniqueness_disposition": "No newer complete accepted controller outcome after this root was found; divergent product-result branches without accepted controller reconciliation are excluded, and no synthetic merge is used. Gate1/Gate2 refs are separate authorities and excluded."
+}

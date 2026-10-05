@@ -8,6 +8,7 @@
     "refs/heads/controller/gate2/*"
   ],
   "base_selection": {
+    "selection_evidence_ref": "root-selection-evidence.json",
     "inventory_basis": "accepted outcome evidence and controller-root coherence, not branch name or commit timestamp",
     "acceptance_predicate": [
       "the exact commit tree contains mutually coherent controller-state, Atlas, registry, and progress artifacts",
