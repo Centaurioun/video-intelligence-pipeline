@@ -1,9 +1,11 @@
 {
   "schema": "h3-b05-license-disposition.v1",
-  "record_id": "license-disposition:google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed:initial",
+  "record_id": "license-disposition:google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed:contract-interface-repair-20261005",
   "candidate": {
     "model_identity": "google/siglip-base-patch16-224",
-    "immutable_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed"
+    "immutable_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "candidate_identity_sha256": null,
+    "candidate_identity_status": "NOT_OBSERVED"
   },
   "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
   "record_metadata": {
@@ -13,7 +15,7 @@
     "owner_decided_at": null
   },
   "supersession": {
-    "supersedes_record_id": null,
+    "supersedes_record_id": "license-disposition:google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed:initial",
     "superseded_by_record_id": null,
     "immutable_successor_rule": "Corrections create a new immutable record that links to the record it supersedes; prior records are not edited."
   },
@@ -171,9 +173,12 @@
   },
   "owner_disposition": {
     "status": "PENDING",
-    "decision": "NOT_MADE",
-    "candidate_specific": true,
-    "basis_reference": "docs/decisions/2026-10-05-h3-b05-local-synthetic-model-trust-license-owner-decision.md#224-case-boundary; this policy decision does not make the final candidate-specific license/use disposition."
+    "owner_decision_ref": null,
+    "owner_id": null,
+    "owner_authority_evidence_ref": null,
+    "decision_timestamp_utc": null,
+    "candidate_identity_sha256": null,
+    "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"
   },
   "authority_boundary": {
     "download": false,

@@ -14,11 +14,17 @@
     "record_id": {"type": "string", "pattern": "^license-disposition:[a-z0-9._-]+/[a-z0-9._-]+@[a-f0-9]{40}:[a-z0-9._-]+$"},
     "candidate": {
       "type": "object", "additionalProperties": false,
-      "required": ["model_identity", "immutable_revision"],
+      "required": ["model_identity", "immutable_revision", "candidate_identity_sha256", "candidate_identity_status"],
       "properties": {
         "model_identity": {"const": "google/siglip-base-patch16-224"},
-        "immutable_revision": {"const": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed"}
-      }
+        "immutable_revision": {"const": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed"},
+        "candidate_identity_sha256": {"oneOf": [{"type": "null"}, {"type": "string", "pattern": "^[a-f0-9]{64}$"}]},
+        "candidate_identity_status": {"enum": ["OBSERVED", "NOT_OBSERVED", "UNRESOLVED"]}
+      },
+      "allOf": [
+        {"if": {"properties": {"candidate_identity_status": {"const": "OBSERVED"}}, "required": ["candidate_identity_status"]}, "then": {"properties": {"candidate_identity_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}}},
+        {"if": {"properties": {"candidate_identity_status": {"enum": ["NOT_OBSERVED", "UNRESOLVED"]}}, "required": ["candidate_identity_status"]}, "then": {"properties": {"candidate_identity_sha256": {"type": "null"}}}}
+      ]
     },
     "purpose": {"const": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"},
     "record_metadata": {
@@ -85,13 +91,27 @@
     },
     "owner_disposition": {
       "type": "object", "additionalProperties": false,
-      "required": ["status", "decision", "candidate_specific", "basis_reference"],
+      "required": ["status", "owner_decision_ref", "owner_id", "owner_authority_evidence_ref", "decision_timestamp_utc", "candidate_identity_sha256", "purpose"],
       "properties": {
-        "status": {"enum": ["PENDING", "UNRESOLVED"]},
-        "decision": {"enum": ["NOT_MADE", "PENDING"]},
-        "candidate_specific": {"const": true},
-        "basis_reference": {"type": "string", "minLength": 1}
-      }
+        "status": {"enum": ["APPROVED_FOR_EXACT_LOCAL_PURPOSE", "DECLINED", "PENDING", "REVOKED", "UNRESOLVED"]},
+        "owner_decision_ref": {"type": ["string", "null"], "minLength": 1},
+        "owner_id": {"type": ["string", "null"], "minLength": 1},
+        "owner_authority_evidence_ref": {"type": ["string", "null"], "minLength": 1},
+        "decision_timestamp_utc": {"type": ["string", "null"], "format": "date-time", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"},
+        "candidate_identity_sha256": {"oneOf": [{"type": "null"}, {"type": "string", "pattern": "^[a-f0-9]{64}$"}]},
+        "purpose": {"const": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"}
+      },
+      "allOf": [{
+        "if": {"properties": {"status": {"const": "APPROVED_FOR_EXACT_LOCAL_PURPOSE"}}, "required": ["status"]},
+        "then": {"properties": {
+          "owner_decision_ref": {"type": "string", "minLength": 1},
+          "owner_id": {"type": "string", "minLength": 1},
+          "owner_authority_evidence_ref": {"type": "string", "minLength": 1},
+          "decision_timestamp_utc": {"type": "string", "format": "date-time", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"},
+          "candidate_identity_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "purpose": {"const": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"}
+        }}
+      }]
     },
     "authority_boundary": {
       "type": "object", "additionalProperties": false,
