@@ -3,12 +3,13 @@ import hashlib
 import os
 import socket
 import unicodedata
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from persistent_local_index.protected_model_release import (
-    FileRecord, ReleaseVerificationError, inspect_closed_file_set,
+    FileRecord, ReleaseVerificationError, VerifiedFileSet, inspect_closed_file_set,
     verify_source_set, verify_release_set, verify_transformation_authority,
     verify_transformation_manifest,
 )
@@ -137,6 +138,13 @@ def test_content_role_and_unicode_version_checks(tmp_path):
     refusal(root, [record("weights.bin", b"actual")], "UNICODE_VERSION_UNAVAILABLE", "0.0-test")
 
 
+def test_unsupported_nofollow_platform_fails_closed(tmp_path, monkeypatch):
+    import persistent_local_index.protected_model_release as verifier
+    root = tree(tmp_path, {"a": b"x"})
+    monkeypatch.setattr(verifier, "_OPEN_SUPPORTS_DIR_FD", False)
+    refusal(root, [record("a")], "NOFOLLOW_DIRFD_UNSUPPORTED")
+
+
 def test_root_and_file_identity_are_pinned_and_source_is_not_mutated(tmp_path):
     root = tree(tmp_path, {"a": b"x"})
     before = (root.stat().st_dev, root.stat().st_ino, (root / "a").read_bytes())
@@ -185,6 +193,27 @@ def test_source_root_path_replacement_during_scan_is_detected(tmp_path, monkeypa
     with pytest.raises(ReleaseVerificationError) as err:
         inspect_closed_file_set(root, [record("a")], unicode_data_version=unicodedata.unidata_version)
     assert err.value.reason in {"SOURCE_ROOT_IDENTITY_CHANGED", "TREE_CHANGED_DURING_VERIFICATION"}
+
+
+def test_nested_directory_replacement_after_open_is_detected(tmp_path, monkeypatch):
+    import persistent_local_index.protected_model_release as verifier
+    root = tree(tmp_path, {"nested/a": b"x"})
+    original_open = verifier.os.open
+    replaced = False
+
+    def racing_open(path, *args, **kwargs):
+        nonlocal replaced
+        fd = original_open(path, *args, **kwargs)
+        if path == "nested" and kwargs.get("dir_fd") is not None and not replaced:
+            replaced = True
+            (root / "nested").rename(root / "old-nested")
+            (root / "nested").mkdir()
+            (root / "nested" / "a").write_bytes(b"x")
+        return fd
+
+    monkeypatch.setattr(verifier.os, "open", racing_open)
+    with pytest.raises(ReleaseVerificationError, match="DIRECTORY_PATH_CHANGED"):
+        inspect_closed_file_set(root, [record("nested/a")], unicode_data_version=unicodedata.unidata_version)
 
 
 def verified_set(tmp_path, records, name):
@@ -300,6 +329,23 @@ def test_authority_digest_pins_reference_and_expectations(tmp_path):
     tampered_auth = verify_transformation_authority(raw, hashlib.sha256(raw).hexdigest())
     with pytest.raises(ReleaseVerificationError, match="AUTHORITY_EXPECTATION_TAMPER"):
         verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), tampered_auth)
+
+
+def test_verified_result_dataclasses_cannot_be_forged_or_modified(tmp_path):
+    from persistent_local_index.protected_model_release import VerifiedFile
+    src = verified_set(tmp_path, [record("a")], "sealed-src")
+    dst = verified_set(tmp_path, [record("b")], "sealed-dst")
+    payload = transform_bytes(src, dst, {"a": "copy:b"})
+    auth = authority_for(payload, src, dst)
+    forged = VerifiedFileSet(src.root, src.root_device, src.root_inode, (VerifiedFile("a", "runtime_weight", 1, "0" * 64, 1, 2, 1),), True, src.unicode_data_version)
+    with pytest.raises(ReleaseVerificationError, match="SOURCE_RELEASE_NOT_VERIFIED"):
+        verify_transformation_manifest(forged, dst, payload, hashlib.sha256(payload).hexdigest(), auth)
+    modified = replace(src, files=(replace(src.files[0], sha256="0" * 64),))
+    with pytest.raises(ReleaseVerificationError, match="SOURCE_RELEASE_NOT_VERIFIED"):
+        verify_transformation_manifest(modified, dst, payload, hashlib.sha256(payload).hexdigest(), auth)
+    forged_auth = replace(auth, expected={**auth.expected, "expected_release_file_set_digest": "0" * 64})
+    with pytest.raises(ReleaseVerificationError, match="MISSING_VERIFIED_INDEPENDENT_AUTHORITY"):
+        verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), forged_auth)
 
 
 def test_copy_or_omit_rejects_changed_copied_bytes(tmp_path):

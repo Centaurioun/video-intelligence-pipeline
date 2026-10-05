@@ -6,6 +6,7 @@ loads an artifact.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import stat
@@ -59,6 +60,7 @@ class VerifiedFileSet:
     unicode_data_version: str
     refusal_stage: str | None = None
     refusal_reason: str | None = None
+    _attestation: str = ""
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,38 @@ class VerifiedTransformationAuthority:
     authority_ref: str
     authority_sha256: str
     expected: Mapping[str, object]
+    _attestation: str = ""
+
+
+_SEAL_KEY = os.urandom(32)
+_OPEN_SUPPORTS_DIR_FD = hasattr(os, "supports_dir_fd") and os.open in os.supports_dir_fd
+_STAT_SUPPORTS_DIR_FD = hasattr(os, "supports_dir_fd") and os.stat in os.supports_dir_fd
+
+
+def _seal(payload: bytes) -> str:
+    return hmac.new(_SEAL_KEY, payload, hashlib.sha256).hexdigest()
+
+
+def _file_set_payload(root: str, device: int, inode: int, files: Sequence[VerifiedFile], complete: bool, unicode_version: str) -> bytes:
+    value = {
+        "root": root, "device": device, "inode": inode, "complete": complete,
+        "unicode_version": unicode_version,
+        "files": [[f.path, f.role, f.byte_size, f.sha256, f.device, f.inode, f.link_count] for f in files],
+    }
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def _has_valid_file_set_seal(value: VerifiedFileSet) -> bool:
+    expected = _seal(_file_set_payload(value.root, value.root_device, value.root_inode, value.files, value.scan_complete, value.unicode_data_version))
+    return value.scan_complete and hmac.compare_digest(value._attestation, expected)
+
+
+def _authority_payload(ref: str, digest: str, expected: Mapping[str, object]) -> bytes:
+    return json.dumps({"ref": ref, "digest": digest, "expected": dict(expected)}, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def _has_valid_authority_seal(value: VerifiedTransformationAuthority) -> bool:
+    return hmac.compare_digest(value._attestation, _seal(_authority_payload(value.authority_ref, value.authority_sha256, value.expected)))
 
 
 def _refuse(stage: str, reason: str) -> None:
@@ -207,7 +241,16 @@ def _walk_names(root_fd: int) -> tuple[set[str], dict[str, tuple[int, int, int, 
                 except OSError:
                     _refuse("SCAN", "DIRECTORY_CHANGED_DURING_SCAN")
                 try:
+                    opened_dir = os.fstat(sub)
+                    if not stat.S_ISDIR(opened_dir.st_mode) or (st.st_dev, st.st_ino) != (opened_dir.st_dev, opened_dir.st_ino):
+                        _refuse("SCAN", "DIRECTORY_IDENTITY_CHANGED")
                     visit(sub, rel)
+                    try:
+                        path_after = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                    except OSError:
+                        _refuse("SCAN", "DIRECTORY_PATH_CHANGED")
+                    if (path_after.st_dev, path_after.st_ino) != (opened_dir.st_dev, opened_dir.st_ino):
+                        _refuse("SCAN", "DIRECTORY_PATH_CHANGED")
                 finally:
                     os.close(sub)
             elif stat.S_ISREG(st.st_mode):
@@ -224,7 +267,7 @@ def _walk_names(root_fd: int) -> tuple[set[str], dict[str, tuple[int, int, int, 
 
 
 def inspect_closed_file_set(root: Path, declared_records: Sequence[FileRecord], *, unicode_data_version: str) -> VerifiedFileSet:
-    if not all(hasattr(os, name) for name in ("open", "stat", "listdir")) or not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "supports_dir_fd") or os.open not in os.supports_dir_fd or os.stat not in os.supports_dir_fd:
+    if not all(hasattr(os, name) for name in ("open", "stat", "listdir")) or not hasattr(os, "O_NOFOLLOW") or not _OPEN_SUPPORTS_DIR_FD or not _STAT_SUPPORTS_DIR_FD:
         _refuse("PLATFORM", "NOFOLLOW_DIRFD_UNSUPPORTED")
     if not isinstance(unicode_data_version, str) or unicode_data_version != unicodedata.unidata_version:
         _refuse("UNICODE", f"UNICODE_VERSION_UNAVAILABLE:{unicodedata.unidata_version}")
@@ -275,7 +318,9 @@ def inspect_closed_file_set(root: Path, declared_records: Sequence[FileRecord], 
                 _refuse("ROOT", "SOURCE_ROOT_IDENTITY_CHANGED")
         finally:
             os.close(check_fd)
-        return VerifiedFileSet(root_name, root_stat.st_dev, root_stat.st_ino, tuple(files), True, unicodedata.unidata_version)
+        frozen_files = tuple(files)
+        payload = _file_set_payload(root_name, root_stat.st_dev, root_stat.st_ino, frozen_files, True, unicodedata.unidata_version)
+        return VerifiedFileSet(root_name, root_stat.st_dev, root_stat.st_ino, frozen_files, True, unicodedata.unidata_version, _attestation=_seal(payload))
     finally:
         os.close(root_fd)
 
@@ -346,11 +391,12 @@ def verify_transformation_authority(authority_bytes: bytes, expected_authority_s
             _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
     if not isinstance(value["expected_model_identity"], str) or not value["expected_model_identity"]:
         _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
-    return VerifiedTransformationAuthority(value["authority_source_ref"], digest, MappingProxyType(dict(value)))
+    frozen_expected = MappingProxyType(dict(value))
+    return VerifiedTransformationAuthority(value["authority_source_ref"], digest, frozen_expected, _seal(_authority_payload(value["authority_source_ref"], digest, frozen_expected)))
 
 
 def verify_transformation_manifest(source, release, transform_bytes, expected_transform_sha256, authority: VerifiedTransformationAuthority) -> VerifiedTransform | None:
-    if not isinstance(source, VerifiedFileSet) or not isinstance(release, VerifiedFileSet) or not source.scan_complete or not release.scan_complete:
+    if not isinstance(source, VerifiedFileSet) or not isinstance(release, VerifiedFileSet) or not _has_valid_file_set_seal(source) or not _has_valid_file_set_seal(release):
         _refuse("TRANSFORM", "SOURCE_RELEASE_NOT_VERIFIED")
     src = _records(source)
     dst = _records(release)
@@ -363,7 +409,7 @@ def verify_transformation_manifest(source, release, transform_bytes, expected_tr
     digest = hashlib.sha256(transform_bytes).hexdigest()
     if digest != expected_transform_sha256:
         _refuse("TRANSFORM", "TRANSFORMATION_DIGEST_MISMATCH")
-    if not isinstance(authority, VerifiedTransformationAuthority):
+    if not isinstance(authority, VerifiedTransformationAuthority) or not _has_valid_authority_seal(authority):
         _refuse("AUTHORITY", "MISSING_VERIFIED_INDEPENDENT_AUTHORITY")
     expected_authority = authority.expected
     if expected_authority.get("expected_transformation_manifest_sha256") != digest:
