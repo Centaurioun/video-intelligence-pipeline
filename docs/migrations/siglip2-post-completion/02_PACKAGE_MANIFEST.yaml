@@ -5,7 +5,7 @@ design_spec: docs/superpowers/specs/2026-10-05-siglip2-post-completion-preparati
 implementation_plan: docs/superpowers/plans/2026-10-05-siglip2-post-completion-preparation-pack-implementation-plan.md
 package_state: IN_PROGRESS
 migration_pack_state: COMPLETE
-benchmark_pack_state: PLANNED
+benchmark_pack_state: IN_PROGRESS
 execution_authorized: false
 baseline_snapshot:
   canonical_main_sha_at_batch_1_start: e9eeaf939c7ab233b34d5c03298fd1399fa15c47
@@ -159,42 +159,42 @@ artifacts:
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B00_BENCHMARK_CHARTER.md
     role: three-way benchmark charter
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_1
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B01_CORPUS_SELECTION_AND_FREEZE_PROTOCOL.md
     role: benchmark corpus selection and freeze protocol
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_1
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B02_corpus-manifest-template.yaml
     role: benchmark corpus manifest template
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_1
     refresh_at_v1_completion: false
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B03_QUERY_TAXONOMY.md
     role: benchmark query taxonomy
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_1
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B04_query-set-template.csv
     role: benchmark query-set template
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_1
     refresh_at_v1_completion: false
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B05_RELEVANCE_AND_ANNOTATION_GUIDE.md
     role: relevance and annotation rules
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_1
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B06_relevance-judgment-template.csv
     role: relevance-judgment template
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_1
     refresh_at_v1_completion: false
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B07_METRICS_AND_STATISTICAL_PROTOCOL.md
     role: benchmark metrics and aggregation protocol
-    state: PLANNED
+    state: CREATED_BENCHMARK_BATCH_1
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B08_PERFORMANCE_AND_RESOURCE_PROTOCOL.md

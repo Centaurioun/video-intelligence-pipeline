@@ -1,0 +1,74 @@
+schema_version: 1
+template_state: TEMPLATE
+execution_authorized: false
+
+benchmark:
+  benchmark_id: "<FILL_AFTER_BENCHMARK_FREEZE>"
+  corpus_version: "<FILL_AFTER_BENCHMARK_FREEZE>"
+  freeze_status: "NOT_FROZEN"
+  selection_date: "<YYYY-MM-DD>"
+  selection_authority: "<CURRENT_AUTHORITY_REFERENCE>"
+
+privacy:
+  protected_media_identifiers_committed_here: false
+  protected_locator_policy: "<DESCRIBE_PRIVATE_OR_AUTHORIZED_LOCATION_POLICY>"
+  note: "Use pseudonymous source IDs in committable benchmark artifacts."
+
+corpus_summary:
+  source_count: "<INTEGER_AFTER_SELECTION>"
+  total_duration_seconds: "<MEASURED_VALUE>"
+  frozen_sample_count: "<INTEGER_AFTER_SAMPLE_PLAN_FREEZE>"
+  corpus_manifest_digest: "<SHA256_OR_EQUIVALENT_AFTER_FREEZE>"
+  sample_plan_digest: "<SHA256_OR_EQUIVALENT_AFTER_FREEZE>"
+
+sampling_contract:
+  policy_id: "<FROZEN_SAMPLING_POLICY_ID>"
+  interval_or_policy: "<FROZEN_POLICY_DESCRIPTION>"
+  selected_stream_policy: "<FROZEN_STREAM_POLICY>"
+  source_native_pts_required: true
+  nominal_fps_frame_inference_forbidden: true
+
+coverage_summary:
+  performance_structure:
+    solo: "<COUNT_OR_NOT_PRESENT>"
+    pair_or_duet: "<COUNT_OR_NOT_PRESENT>"
+    small_group: "<COUNT_OR_NOT_PRESENT>"
+    large_ensemble: "<COUNT_OR_NOT_PRESENT>"
+  framing:
+    wide_stage: "<COUNT_OR_NOT_PRESENT>"
+    medium: "<COUNT_OR_NOT_PRESENT>"
+    closer_performer_view: "<COUNT_OR_NOT_PRESENT>"
+  visual_conditions:
+    crowded_scene: "<COUNT_OR_NOT_PRESENT>"
+    sparse_scene: "<COUNT_OR_NOT_PRESENT>"
+    difficult_lighting: "<COUNT_OR_NOT_PRESENT>"
+    visually_simple: "<COUNT_OR_NOT_PRESENT>"
+  known_imbalances:
+    - "<NONE_OR_DESCRIBE_PRE_FREEZE_IMBALANCE>"
+
+sources:
+  - source_id: "SRC001"
+    source_revision_or_digest: "<AUTHORIZED_REPRODUCIBILITY_VALUE>"
+    private_identity_receipt_reference: "<REFERENCE_TO_AUTHORIZED_PRIVATE_MANIFEST_NOT_A_LOCAL_PATH>"
+    protected_locator_committable: false
+    duration_seconds: "<MEASURED_VALUE>"
+    selected_stream: "<STREAM_ID_OR_POLICY_REFERENCE>"
+    domain_tags:
+      - "<BALLET_OR_OTHER_ACTUAL_ARCHIVE_CATEGORY>"
+    performance_structure: "<SOLO_PAIR_SMALL_GROUP_LARGE_ENSEMBLE_OTHER>"
+    framing_tags:
+      - "<WIDE_MEDIUM_CLOSE_OTHER>"
+    visual_condition_tags:
+      - "<LIGHTING_STAGE_DENSITY_OR_OTHER_PREDECLARED_TAG>"
+    inclusion_rationale: "<WHY_THIS_SOURCE_ADDS_COVERAGE>"
+    duplicate_group: "<NONE_OR_PSEUDONYMOUS_GROUP_ID>"
+    frozen_sample_count: "<INTEGER>"
+    sample_plan_reference: "<PRIVATE_OR_COMMITTABLE_REFERENCE>"
+    notes: "<OPTIONAL_NON_SENSITIVE_NOTES>"
+
+validation:
+  comparative_model_outputs_seen_before_freeze: false
+  source_ids_pseudonymous: true
+  real_protected_paths_present_in_template: false
+  all_sources_reproducibly_identified: "<TRUE_FALSE_AT_FREEZE>"
+  all_sources_authorized_for_benchmark_use: "<TRUE_FALSE_AT_FREEZE>"

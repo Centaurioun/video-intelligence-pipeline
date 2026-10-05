@@ -1,0 +1,3 @@
+query_id,concept_pair_id,language,category,subcategory,difficulty,query_text,visual_target_definition,ground_truth_mode,relevance_notes,freeze_status
+Q001,PAIR001,tr,performer_count,single_performer,D1,<TURKISH_QUERY_TEXT>,<VISIBLE_TARGET_DEFINITION>,POOLED,<PREDECLARED_NOTES>,DRAFT
+Q002,PAIR001,en,performer_count,single_performer,D1,<ENGLISH_QUERY_TEXT>,<SAME_CONCEPT_VISIBLE_TARGET_DEFINITION>,POOLED,<PREDECLARED_NOTES>,DRAFT
