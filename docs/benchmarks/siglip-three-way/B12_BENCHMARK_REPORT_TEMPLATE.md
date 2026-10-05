@@ -45,6 +45,8 @@ Record:
 - run-manifest template version and digest;
 - completed B16 pre-execution freeze receipt reference;
 - actual Success@5 practical-equivalence band derived before execution;
+- actual Success@1 secondary practical-equivalence band derived before execution;
+- frozen nDCG@10/secondary equivalence bands;
 - actual Turkish Success@5 guardrail band derived before execution.
 
 ## 4. Corpus Coverage
