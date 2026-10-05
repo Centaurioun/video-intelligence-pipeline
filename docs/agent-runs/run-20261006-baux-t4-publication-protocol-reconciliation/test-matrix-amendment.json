@@ -1,0 +1,97 @@
+{
+  "schema_version": "baux-t4-publication-test-matrix-amendment-v1",
+  "task": "B-AUX-MANIFEST-V2-T4R",
+  "supersedes": {
+    "original_plan_ref": "planning/h3-b05-manifest-v2-implementation-plan-20261005@734d85b9bbb7e975af231240488907135fbd2856",
+    "original_oracle_id": "PUBLICATION_RACE_OR_PARTIAL_COMMIT",
+    "old_green_oracle": "Fresh generation and atomic publish only after exact stage verification; failure leaves destination unpublished."
+  },
+  "new_green_oracle": "Every pre-commit failure leaves the final destination absent. Publication occurs only after complete private staged verification and uses atomic no-replace rename as the commit point. If rename succeeds, publication is committed and is not automatically rolled back. Any later diagnostic failure is reported distinctly and leaves the generation ineligible for admission without unsafe namespace mutation.",
+  "publication_commit_point": "ATOMIC_NO_REPLACE_RENAME",
+  "post_commit_rollback_required": false,
+  "post_commit_diagnostic_failure_state": "PUBLISHED_DIAGNOSTIC_FAILURE",
+  "required_tests": [
+    {
+      "name": "test_precommit_stage_verification_failure_leaves_destination_absent",
+      "proves": [
+        "precommit verification failure",
+        "final destination absent"
+      ]
+    },
+    {
+      "name": "test_tampered_or_extra_stage_refuses_before_publication",
+      "proves": [
+        "closed staged set",
+        "tamper/extra path refusal",
+        "final destination absent"
+      ]
+    },
+    {
+      "name": "test_existing_generation_refuses_without_mutating_occupant",
+      "proves": [
+        "no-replace refusal",
+        "existing occupant unchanged"
+      ]
+    },
+    {
+      "name": "test_two_writer_atomic_no_replace_race_has_exactly_one_winner",
+      "proves": [
+        "exactly one publication winner",
+        "loser does not alter winner"
+      ]
+    },
+    {
+      "name": "test_atomic_publish_preserves_verified_staged_object_identity",
+      "proves": [
+        "published path maps to previously verified staged object"
+      ]
+    },
+    {
+      "name": "test_no_content_write_occurs_after_publication_commit",
+      "proves": [
+        "no content writes or manifest regeneration after commit"
+      ]
+    },
+    {
+      "name": "test_postcommit_diagnostic_failure_does_not_withdraw_and_never_admits",
+      "proves": [
+        "PUBLISHED_DIAGNOSTIC_FAILURE",
+        "no automatic withdrawal",
+        "no admission success"
+      ]
+    },
+    {
+      "name": "test_source_identity_and_bytes_remain_unchanged",
+      "proves": [
+        "source immutability across stage/publish"
+      ]
+    },
+    {
+      "name": "test_unsupported_atomic_primitive_refuses_before_publication",
+      "proves": [
+        "unsupported platform/filesystem/primitive fails before visibility"
+      ]
+    }
+  ],
+  "cli_assertions": {
+    "success_fields": [
+      "status",
+      "full_release_manifest_digest",
+      "source_file_set_digest",
+      "release_file_set_digest"
+    ],
+    "publication_success_additional_fields": [
+      "published_path"
+    ],
+    "refusal_or_diagnostic_fields": [
+      "stage",
+      "reason"
+    ],
+    "verify_only_must_write": false
+  },
+  "admission_semantics": {
+    "final_path_exists_implies_admission": false,
+    "published_diagnostic_failure_admissible": false,
+    "downstream_requires_exact_verified_receipt": true
+  }
+}
