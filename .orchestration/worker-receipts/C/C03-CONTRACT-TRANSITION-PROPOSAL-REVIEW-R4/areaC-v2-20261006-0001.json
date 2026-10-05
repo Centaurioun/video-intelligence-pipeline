@@ -11,8 +11,8 @@
   "candidate_branch": "verification/c03-contract-transition-proposal-review4-areaC-v2-20261006-0001",
   "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
   "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
-  "candidate_sha": "PENDING_COMMIT",
-  "candidate_tree": "PENDING_COMMIT",
+  "candidate_sha": "0f8391eb698989b921863c1a1f90e497e634fe90",
+  "candidate_tree": "3c38730c1f067ceb245277fc5e42697e0a3a9435",
   "findings": [
     {
       "severity": "PASS",
