@@ -15,7 +15,11 @@
     "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition.schema.json",
     "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json"
   ],
-  "fulfillment_vocabulary": ["FULFILLED", "UNFULFILLED", "NOT_APPLICABLE"],
+  "fulfillment_vocabulary": [
+    "FULFILLED",
+    "UNFULFILLED",
+    "NOT_APPLICABLE"
+  ],
   "notice_conditionals": {
     "not_applicable_requires_not_applicable": true,
     "applicable_and_requirement_observed_requires_fulfilled_or_unfulfilled": true,
@@ -35,8 +39,22 @@
     "final_admission": false
   },
   "owner_interface": {
-    "states": ["APPROVED_FOR_EXACT_LOCAL_PURPOSE", "DECLINED", "PENDING", "REVOKED", "UNRESOLVED"],
-    "seven_fields": ["status", "owner_decision_ref", "owner_id", "owner_authority_evidence_ref", "decision_timestamp_utc", "candidate_identity_sha256", "purpose"],
+    "states": [
+      "APPROVED_FOR_EXACT_LOCAL_PURPOSE",
+      "DECLINED",
+      "PENDING",
+      "REVOKED",
+      "UNRESOLVED"
+    ],
+    "seven_fields": [
+      "status",
+      "owner_decision_ref",
+      "owner_id",
+      "owner_authority_evidence_ref",
+      "decision_timestamp_utc",
+      "candidate_identity_sha256",
+      "purpose"
+    ],
     "approved_disposition_representable": true,
     "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
     "timestamp_must_end_in_Z": true
@@ -67,8 +85,12 @@
   },
   "review_findings": [],
   "problems": [],
-  "durable_handoff": "docs/agent-runs/run-20261005-h3-b05-trust-license-t3-notice-exact-verification/verification-receipt.json",
-  "push_status": "PENDING",
+  "durable_handoff": {
+    "path": "docs/agent-runs/run-20261005-h3-b05-trust-license-t3-notice-exact-verification/verification-receipt.json",
+    "commit": "497a958bb40ca7fd43a6100f6cee60ece353e884",
+    "branch": "verification/h3-b05-trust-license-t3-notice-exact-20261005"
+  },
+  "push_status": "PUSHED_NON_FORCE; local HEAD equals origin/verification/h3-b05-trust-license-t3-notice-exact-20261005",
   "unlocks": "T2/T3 integration contingent on T2 pass",
   "next_action": "Proceed with T2/T3 integration only after T2 pass; preserve the exact T3 SHA and keep T4 owner-hash equality check in the consumer."
 }
