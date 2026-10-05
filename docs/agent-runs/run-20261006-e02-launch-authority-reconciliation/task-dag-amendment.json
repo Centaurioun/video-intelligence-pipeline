@@ -1,0 +1,46 @@
+{
+  "schema_version": "e02-launch-task-dag-amendment-v1",
+  "sequence": [
+    {
+      "id": "E02-MAT1",
+      "kind": "DEPENDENCY_MATERIALIZATION",
+      "hard_dependencies": [
+        "integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a",
+        "H3-E01@fe8bb575866522939d93a535ff1dab132bd25c4f"
+      ],
+      "produces": "E02-MAT1_FREEZE",
+      "gates": [
+        "PEER_WRITER_DONE",
+        "INDEPENDENT_PEER_REVIEW_APPROVE",
+        "EXACT_CANDIDATE_PEER_VERIFICATION_PASS"
+      ]
+    },
+    {
+      "id": "H3-E02-R",
+      "kind": "ORDINARY_E02_PRODUCT_IMPLEMENTATION",
+      "hard_dependency": "EXACT_E02_MAT1_FREEZE_SHA_TREE",
+      "launchable_before_binding": false,
+      "produces": [
+        "E02_R_CANDIDATE",
+        "ACTUAL_VIP_FVS_REVIEW_BUNDLE_SUCCESSOR_FINGERPRINT"
+      ],
+      "gates": [
+        "PEER_WRITER_DONE",
+        "INDEPENDENT_PEER_REVIEW_APPROVE",
+        "EXACT_CANDIDATE_PEER_VERIFICATION_PASS"
+      ]
+    },
+    {
+      "id": "H3-E03-CONSUMER-RECONCILIATION",
+      "kind": "DOWNSTREAM_CONSUMER_RECONCILIATION",
+      "state": "LOCKED_DIRTY_BY_CONTRACT_DELTA",
+      "hard_dependencies": [
+        "EXACT_VERIFIED_H3_E02_R",
+        "ACTUAL_VIP_FVS_REVIEW_BUNDLE_SUCCESSOR_FINGERPRINT"
+      ],
+      "writer_dispatch_authorized": false
+    }
+  ],
+  "serial_writer_rule": "E02-MAT1 and H3-E02-R may never be concurrent writers.",
+  "b_minimal_plus_e02_vnext": "SEPARATE_UNCHANGED_AUTHORITY_STREAM"
+}
