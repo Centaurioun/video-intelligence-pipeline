@@ -1,0 +1,78 @@
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 68, in test_all_six_digest_concepts_are_distinct_required_fields
+    required = set(schema["required"])
+                   ~~~~~~^^^^^^^^^^^^
+KeyError: 'required'
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 110, in test_authority_binds_expected_release_and_transformation_digests
+    authority = schema["$defs"]["selection_authority"]["properties"]
+                ~~~~~~^^^^^^^^^
+KeyError: '$defs'
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 153, in test_authority_digest_fields_use_lowercase_full_sha256_pattern
+    authority = schema["$defs"]["selection_authority"]["properties"]
+                ~~~~~~^^^^^^^^^
+KeyError: '$defs'
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 144, in test_digest_fields_use_lowercase_full_sha256_pattern
+    assert schema["properties"][field]["pattern"] == SHA256_PATTERN
+           ~~~~~~^^^^^^^^^^^^^^
+KeyError: 'properties'
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 52, in test_every_governed_nested_object_is_closed
+    assert node["additionalProperties"] is False
+           ~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'additionalProperties'
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 58, in test_file_records_require_exact_path_role_size_and_digest_fields
+    record = schema["$defs"]["role_file_record"]
+             ~~~~~~^^^^^^^^^
+KeyError: '$defs'
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 37, in test_schema_has_exact_v2_version_and_closed_top_level_object
+    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+           ~~~~~~^^^^^^^^^^^
+KeyError: '$schema'
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 85, in test_source_and_release_are_separate_closed_role_file_sets
+    assert field in schema["required"]
+                    ~~~~~~^^^^^^^^^^^^
+KeyError: 'required'
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 164, in test_transformation_and_weight_nullability_are_narrowly_documented
+    assert schema["properties"]["raw_weights_content_sha256"]["x-null-allowed-only-when"] == (
+           ~~~~~~^^^^^^^^^^^^^^
+KeyError: 'properties'
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 92, in test_transformation_reference_and_nullable_identity_rule_are_explicit
+    transform = schema["properties"]["source_release_transformation"]
+                ~~~~~~^^^^^^^^^^^^^^
+KeyError: 'properties'
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+  File "/Users/yusuf/.codex/worktrees/h3-b05-manifest-v2-t1-schema-20261005/video-intelligence-pipeline/experiments/persistent_local_index/tests/test_model_release_manifest.py", line 125, in test_unknown_fields_are_disallowed_in_every_declared_schema_object
+    assert schema["additionalProperties"] is False
+           ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'additionalProperties'
+FAIL: test_all_six_digest_concepts_are_distinct_required_fields
+FAIL: test_authority_binds_expected_release_and_transformation_digests
+FAIL: test_authority_digest_fields_use_lowercase_full_sha256_pattern
+FAIL: test_digest_fields_use_lowercase_full_sha256_pattern
+FAIL: test_every_governed_nested_object_is_closed
+FAIL: test_file_records_require_exact_path_role_size_and_digest_fields
+FAIL: test_schema_has_exact_v2_version_and_closed_top_level_object
+FAIL: test_source_and_release_are_separate_closed_role_file_sets
+FAIL: test_transformation_and_weight_nullability_are_narrowly_documented
+FAIL: test_transformation_reference_and_nullable_identity_rule_are_explicit
+FAIL: test_unknown_fields_are_disallowed_in_every_declared_schema_object
+RESULT: 11 failed, 0 passed

@@ -1,0 +1,64 @@
+{
+  "TASK": "H3-B05-MANIFEST-V2-T1-SCHEMA-AND-STRUCTURAL-FREEZE",
+  "STATUS": "B05_MANIFEST_V2_T1_SCHEMA_GREEN",
+  "PLAN_HEAD": "734d85b9bbb7e975af231240488907135fbd2856",
+  "BASE_SHA": "734d85b9bbb7e975af231240488907135fbd2856",
+  "BASE_TREE": "f82309d41f31b4d821e76f2a14e70278de1b02ea",
+  "PRODUCT_CANDIDATE_SHA": "59b5c7546ee05306547fa734447db3f6988cdae5",
+  "PRODUCT_CANDIDATE_TREE": "cf8dd703ac83f3086f43820a8d4ca91adef6f753",
+  "SCHEMA_VERSION": "protected-model-release-manifest.v2",
+  "SCHEMA_BLOB": "66a23d67080be8f5cbb2cd36effe02a4af08d8d9",
+  "SCHEMA_SHA256": "9acf61218db300d305c898b4f988893aa96284277f062518094470aa24ddc994",
+  "ROLE_ENUM": [
+    "runtime_weight",
+    "runtime_processor_tokenizer_asset",
+    "auxiliary_evidence"
+  ],
+  "REQUIRED_FIELDS": {
+    "top_level": [
+      "schema_version", "model_identity", "frozen_revision", "model_family",
+      "source_file_set", "source_file_set_digest", "release_file_set",
+      "release_file_set_digest", "raw_weights_content_sha256",
+      "weight_set_manifest_digest", "source_release_transformation",
+      "processor_digest", "image_preprocessing_digest", "text_preprocessing_contract",
+      "embedding_dim", "dtype", "normalization", "space_id",
+      "runtime_processor_tokenizer_implementation", "selection_authority",
+      "artifact_source_provenance", "source_root_identity", "protected_release_path",
+      "publication_generation", "network_policy", "role_assignment_digest",
+      "full_release_manifest_digest"
+    ],
+    "file_record": ["relative_path", "role", "byte_size", "sha256"],
+    "required_processor_paths": [
+      "config.json", "preprocessor_config.json", "tokenizer.json",
+      "tokenizer_config.json", "special_tokens_map.json", "spiece.model"
+    ],
+    "minimum_runtime_weight_records_per_set": 1
+  },
+  "V1_UNCHANGED": "No v1 path changed or added. The specified v1 path is absent from the exact plan-base and candidate trees; historical v1 blob 981977e06e0e3154b770739bf7523c1e477523dc at 162436e298fe636b47023bc3db0b0b75ed1563b4 remains reachable with literal protected-model-release-manifest.v1 and original weights_sha256 semantics.",
+  "RED": "red.log records 11 schema assertion failures against valid {} seed after successful standard-library import; repair-red.log records 2 targeted assertion failures and 12 passing tests for review finding before schema repair.",
+  "GREEN": "green.log: 14 passed on exact candidate using the required focused pytest command; repair-green.log independently records the 14-pass repair GREEN.",
+  "FOCUSED_TESTS": [
+    "PYTHONPATH=experiments:. .venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_release_manifest.py — 14 passed",
+    "python3 -m json.tool schemas/protected-model-release-manifest.v2.json — passed",
+    ".venv/bin/python -m compileall -q experiments/persistent_local_index/tests/test_model_release_manifest.py — passed",
+    "git diff --check — passed",
+    "Python regex compilation check for schema patterns — passed"
+  ],
+  "ENVIRONMENT": "The preferred .venv was unavailable in the exact plan-base checkout. Created an ignored, worktree-local .venv with uv; pytest 9.1.1 and numpy 2.5.3 were installed because pytest was absent and the existing shared conftest imports numpy. No project dependency files changed.",
+  "CHANGED_PATHS": [
+    "schemas/protected-model-release-manifest.v2.json",
+    "experiments/persistent_local_index/tests/test_model_release_manifest.py",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/"
+  ],
+  "CODE_REVIEW": "VERIFY-01 found missing runtime_weight cardinality and extra processor-role paths. Repaired test-first; VERIFY-02 independently reviewed exact candidate 59b5c7546ee05306547fa734447db3f6988cdae5 and passed. Full memos: independent-review.md and independent-review-v2.md.",
+  "WORKSPACE_VERIFIER": "scripts/verify-workspace.sh exited 1. Three unrelated baseline checks failed: the execution branch is not main; reference-pack source/map integrity; prototype .env.local is absent. Its embedded tracked-file secret scan passed. Full output is workspace-verifier.log.",
+  "HIGH_CONFIDENCE_SECRET_SCAN": "Passed; no token/key matches among the two candidate paths and all current task evidence files.",
+  "PROBLEMS": [],
+  "F1_FROZEN": true,
+  "MODEL_EXECUTION": false,
+  "DOWNLOADS": false,
+  "PROTECTED_MEDIA": false,
+  "POST_COMPLETION_DOCS_INCLUDED": false,
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "exact-candidate verification of F1 before T2"
+}
