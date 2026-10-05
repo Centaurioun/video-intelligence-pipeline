@@ -78,12 +78,13 @@ Completing this checklist does **not** authorize protected-media execution; the 
 
 ## H. Schema / Reproducibility Freeze
 
-- [ ] **H01** Result schema version recorded.
-- [ ] **H02** Run-manifest template version recorded.
-- [ ] **H03** Deterministic tie-breaker frozen.
-- [ ] **H04** Benchmark code SHA frozen.
-- [ ] **H05** Invalid-run rules frozen.
-- [ ] **H06** All protocol digests are copied into the run-manifest template instance.
+- [ ] **H01** Benchmark execution protocol version and digest recorded.
+- [ ] **H02** Result schema version and digest recorded.
+- [ ] **H03** Run-manifest template version and digest recorded.
+- [ ] **H04** Deterministic tie-breaker frozen.
+- [ ] **H05** Benchmark code SHA frozen.
+- [ ] **H06** Invalid-run rules frozen.
+- [ ] **H07** All protocol/schema digests are copied into the run-manifest template instance.
 
 ## I. Authorization
 
@@ -98,6 +99,8 @@ Completing this checklist does **not** authorize protected-media execution; the 
 benchmark_id:
 freeze_date:
 benchmark_code_sha:
+benchmark_protocol_version:
+benchmark_protocol_digest:
 corpus_version:
 corpus_manifest_digest:
 sample_plan_digest:
@@ -108,7 +111,9 @@ metrics_protocol_digest:
 performance_protocol_digest:
 winner_rules_digest:
 result_schema_version:
+result_schema_digest:
 run_manifest_template_version:
+run_manifest_template_digest:
 common_success5_query_count:
 success5_equivalence_band:
 common_turkish_query_count:
