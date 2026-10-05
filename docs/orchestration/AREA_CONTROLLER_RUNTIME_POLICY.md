@@ -42,7 +42,13 @@ Peer workers run Luna Medium.
 
 The controller must use the actual peer/top-level worker creation primitive exposed by the active Codex harness. It must not implement a substantial task inline merely because peer dispatch is inconvenient.
 
-If peer worker creation is unexpectedly unavailable:
+If a project-bound peer creation request returns `create_thread received invalid arguments`:
+- do not immediately classify peer creation as unavailable;
+- apply the projectless top-level compatibility path in `PEER_WORKER_LIFECYCLE_V2.md`;
+- initial projectless creation is bootstrap-only and omits creation-time routing overrides when required by the wrapper;
+- substantive work starts only after corrective same-thread routing to requested Luna Medium is sent successfully.
+
+If peer worker creation remains unavailable after the proven compatibility path:
 - do not silently substitute a native subagent for a substantial writer/verifier/reviewer;
 - record `PEER_THREAD_DISPATCH_BLOCKED`;
 - continue only dependency-safe read-only/helper work;
