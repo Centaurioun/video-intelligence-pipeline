@@ -36,11 +36,13 @@ Record:
 - frozen sample count;
 - query-set digest;
 - query count;
+- benchmark-execution protocol version and digest;
 - relevance-protocol digest;
 - metrics-protocol digest;
 - performance-protocol digest;
 - winner-rules version and digest;
-- result-schema version;
+- result-schema version and digest;
+- run-manifest template version and digest;
 - completed B16 pre-execution freeze receipt reference;
 - actual Success@5 practical-equivalence band derived before execution;
 - actual Turkish Success@5 guardrail band derived before execution.
