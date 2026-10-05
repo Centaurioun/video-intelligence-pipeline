@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "portfolio_goal": "C-GOAL",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "proposal_path": ".orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-20261006.json",
+  "proposal_to_review": "C03-INDEXER-TRANSITION-AFTER-C02-P008-20261006",
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "candidate": {
+    "branch": "verification/c03-contract-transition-proposal-review-areaC-v2-20261006-0001",
+    "worktree": "/Users/yusuf/.codex/worktrees/c03-contract-transition-proposal-review-areaC-v2-20261006/video-intelligence-pipeline",
+    "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW/areaC-v2-20261006-0001.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW/areaC-v2-20261006-0001.json"
+  ],
+  "review_scope": [
+    "Verify exact base/candidate SHA/tree and indexer blobs across H3-B02 f7f4156..., H3-C02 44a7d4d..., and integration 2cd6095....",
+    "Verify H3-C02 adoption and exact verification binding, and whether the evidence verifies its indexer blob as a new produced contract or only verifies task behavior/tests.",
+    "Review each proposed shared-authority transition step for correctness, authority boundaries, and sufficiency to form a valid C03 exact base/core contract.",
+    "Check whether proposed transition edge 8400->8751 and C03 core successor are appropriately conditional on authorized shared-controller interpretation, or whether the proposal overstates a fact or misses a required authority step.",
+    "Check proposal does not mutate or direct C to mutate canonical Atlas/controller, another area's branch, or the existing successor-enumeration owner boundary."
+  ],
+  "required_review": [
+    "Return DONE|NEEDS_CONTEXT|BLOCKED|FAILED with exact evidence and actionable findings.",
+    "Review only the immutable proposal and exact named Git evidence; do not edit the proposal or any source/authority file.",
+    "Write one terminal receipt at the exact path, commit it once, non-force push branch, and include exact receipt commit/tree plus confirmed branch tip; do not amend after terminal commit."
+  ],
+  "forbidden_scope": [
+    "No product/test/schema code, Atlas, frozen core, canonical controller, or area state edits.",
+    "No contract substitution, merge/cherry-pick, C03 implementation, C04/C05 launch, or owner decision.",
+    "No provider/cloud/media/export/model/Gate work, force-push, reset, clean, or main integration."
+  ],
+  "created_at": "2026-10-06T01:10:00+03:00"
+}
