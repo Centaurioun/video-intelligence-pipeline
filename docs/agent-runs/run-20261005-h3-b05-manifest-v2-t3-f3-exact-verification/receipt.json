@@ -109,7 +109,7 @@
     }
   ],
   "durable_handoff": "NEEDS_WORK; do not unlock Task 4 until independent authority provenance is established and this exact F3 candidate is reverified.",
-  "push_status": "PENDING_EVIDENCE_COMMIT_AND_NON_FORCE_PUSH",
+  "push_status": "FIRST_EVIDENCE_CHECKPOINT_PUSHED_NON_FORCE; FINAL_RECEIPT_CHECKPOINT_PENDING",
   "unlocks": [],
   "next_action": "Return the authority-provenance finding to the implementation owner for separately authorized remediation; do not repair in this VERIFY_ONLY task."
 }
