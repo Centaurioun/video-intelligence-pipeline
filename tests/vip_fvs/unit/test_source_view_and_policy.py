@@ -22,7 +22,12 @@ _TASK4_MODULES_EXIST = all(
 )
 if _TASK4_MODULES_EXIST:
     from vip_fvs.scope_enumeration_policy import ScopePolicyRefused, issue_scope_policy, resolve_scope_policy
-    from vip_fvs.source_scope_view import SourceScopeViewRefused, resolve_stable_source_view
+    from vip_fvs.source_scope_view import (
+        STABILITY_LEASE_DISPOSITION,
+        STABILITY_LEASE_SUPPORTED,
+        SourceScopeViewRefused,
+        resolve_stable_source_view,
+    )
 
 
 POLICY = {"rule": "exact-scope-view-test"}
@@ -74,13 +79,17 @@ class SyntheticStore(EnumerationStore):
         return verify_registry_pin(self.registry, self.pin)
 
 
+_UNSET = object()
+
+
 class TrapAdapter:
-    def __init__(self, *, scope="archive:synthetic-a", token="snapshot:42", before="generation:42", after="generation:42", proof_kind=None, corrupt_digest=False, members="immutable-generation"):
+    def __init__(self, *, scope="archive:synthetic-a", token="snapshot:42", before="generation:42", after="generation:42", proof_kind=None, proof_ref=_UNSET, corrupt_digest=False, members="immutable-generation"):
         self.scope = scope
         self.token = token
         self.before = before
         self.after = after
         self.proof_kind = proof_kind or ("IMMUTABLE_SNAPSHOT" if token else "STABILITY_LEASE")
+        self.proof_ref = proof_ref
         self.corrupt_digest = corrupt_digest
         self.members = members
         self.enumeration_calls = 0
@@ -106,7 +115,7 @@ class TrapAdapter:
             "source_view_descriptor": descriptor,
             "source_view_digest": "0" * 64 if self.corrupt_digest else view_digest,
             "proof_kind": self.proof_kind,
-            "proof_ref": self.token if self.proof_kind == "IMMUTABLE_SNAPSHOT" else "stability-lease:42",
+            "proof_ref": self.proof_ref if self.proof_ref is not _UNSET else (self.token if self.proof_kind == "IMMUTABLE_SNAPSHOT" else "stability-lease:42"),
             "membership_generation_before": self.before,
             "membership_generation_after": self.after,
         }
@@ -140,6 +149,8 @@ def _issue(store, view, decision="ALLOW", **kwargs):
 
 def test_task4_modules_are_implemented_before_authority_tests_run():
     assert _TASK4_MODULES_EXIST, "Task 4 source-view and policy modules are missing"
+    assert STABILITY_LEASE_SUPPORTED is False
+    assert STABILITY_LEASE_DISPOSITION == "FAIL_CLOSED_PENDING_REVIEWED_LIFETIME_CONTRACT"
 
 
 def test_exact_snapshot_view_resolves_immutable_scope_and_view_digests():
@@ -202,6 +213,54 @@ def test_mutation_during_acquisition_and_unavailable_snapshot_are_not_observed()
         resolve_stable_source_view(unavailable, source_scope_id=unavailable.scope)
     assert missing.value.completeness == "NOT_OBSERVED"
     assert mutating.enumeration_calls == unavailable.enumeration_calls == 0
+
+
+@pytest.mark.parametrize(
+    "proof_ref,before,after",
+    [
+        ("stability-lease:forged", "generation:42", "generation:42"),
+        ("", "generation:42", "generation:42"),
+        (None, "generation:42", "generation:42"),
+        ("stability-lease:forged", "generation:42", "generation:43"),
+        ("stability-lease:forged", "", ""),
+    ],
+)
+def test_stability_lease_never_establishes_a_stable_view(proof_ref, before, after):
+    adapter = TrapAdapter(
+        token="snapshot:forged",
+        before=before,
+        after=after,
+        proof_kind="STABILITY_LEASE",
+        proof_ref=proof_ref,
+    )
+    with pytest.raises(SourceScopeViewRefused, match="UNSTABLE_SOURCE_VIEW") as refusal:
+        resolve_stable_source_view(adapter, source_scope_id=adapter.scope)
+    assert refusal.value.availability == "NOT_OBSERVED"
+    assert refusal.value.completeness == "NOT_OBSERVED"
+    assert adapter.enumeration_calls == 0
+
+
+def test_fabricated_stability_lease_cannot_issue_or_resolve_an_allow(tmp_path):
+    adapter = TrapAdapter(
+        token="snapshot:forged",
+        proof_kind="STABILITY_LEASE",
+        proof_ref="stability-lease:forged",
+    )
+    store = SyntheticStore(tmp_path)
+    with pytest.raises(SourceScopeViewRefused, match="UNSTABLE_SOURCE_VIEW"):
+        view = resolve_stable_source_view(adapter, source_scope_id=adapter.scope)
+        _issue(store, view)
+    assert list(tmp_path.iterdir()) == []
+    assert adapter.enumeration_calls == 0
+
+
+def test_immutable_snapshot_proof_reference_must_equal_exact_view_reference():
+    adapter = TrapAdapter(proof_ref="snapshot:other")
+    with pytest.raises(SourceScopeViewRefused, match="UNSTABLE_SOURCE_VIEW") as refusal:
+        resolve_stable_source_view(adapter, source_scope_id=adapter.scope)
+    assert refusal.value.availability == "NOT_OBSERVED"
+    assert refusal.value.completeness == "NOT_OBSERVED"
+    assert adapter.enumeration_calls == 0
 
 
 def test_boolean_trusted_view_and_mutable_or_cross_scope_view_are_rejected():

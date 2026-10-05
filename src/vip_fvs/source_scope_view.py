@@ -13,6 +13,8 @@ from . import enumeration_contracts as contracts
 
 
 _VIEW_SEAL = object()
+STABILITY_LEASE_SUPPORTED = False
+STABILITY_LEASE_DISPOSITION = "FAIL_CLOSED_PENDING_REVIEWED_LIFETIME_CONTRACT"
 _CAPTURE_FIELDS = {
     "source_scope_id",
     "scope_definition_digest",
@@ -131,15 +133,16 @@ def resolve_stable_source_view(
     after = capture["membership_generation_after"]
     if not isinstance(view_ref, str) or not view_ref or not isinstance(descriptor, Mapping):
         raise SourceScopeViewRefused("UNSTABLE_SOURCE_VIEW")
+    if proof_kind == "STABILITY_LEASE":
+        raise SourceScopeViewRefused(
+            "UNSTABLE_SOURCE_VIEW",
+            "stability leases are unsupported pending a reviewed lifetime contract",
+        )
+    if proof_kind != "IMMUTABLE_SNAPSHOT":
+        raise SourceScopeViewRefused("UNSTABLE_SOURCE_VIEW")
     if not isinstance(before, str) or not before or before != after:
         raise SourceScopeViewRefused("UNSTABLE_SOURCE_VIEW", "source membership changed or could not be checked during acquisition")
-    if proof_kind == "IMMUTABLE_SNAPSHOT":
-        if not isinstance(proof_ref, str) or not proof_ref or proof_ref != view_ref:
-            raise SourceScopeViewRefused("UNSTABLE_SOURCE_VIEW")
-    elif proof_kind == "STABILITY_LEASE":
-        if not isinstance(proof_ref, str) or not proof_ref or not isinstance(before, str) or not before or before != after:
-            raise SourceScopeViewRefused("UNSTABLE_SOURCE_VIEW", "source membership stability was not established")
-    else:
+    if not isinstance(proof_ref, str) or not proof_ref or proof_ref != view_ref:
         raise SourceScopeViewRefused("UNSTABLE_SOURCE_VIEW")
 
     try:
