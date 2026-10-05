@@ -2,7 +2,7 @@
   "schema_version": "b-aux-task-packet-v1",
   "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
   "area": "B-AUX",
-  "status": "NEEDS_WORK_VERIFIER_IN_FLIGHT",
+  "status": "PEER_REPAIR2_ACTIVE",
   "authorization_basis": {
     "user_goal": "Advance B-AUX to the maximum currently authorized verified state; generate bounded task packets and use Luna Medium workers.",
     "area_goal_ref": "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
@@ -102,7 +102,9 @@
     "candidate_sha": "44133305a852ddb4be4896f5d209409347feb37a",
     "candidate_tree": "b4e02288758dff0305d5408a2027b588d03d29f4",
     "exact_candidate_verification": "NEEDS_WORK; focused 36 tests, compileall, diff check, and changed-path secret scan pass; deterministic destination-root symlink race reproduced; portability problem remains open.",
-    "independent_review": "NEEDS_WORK; destination-root race, post-publish visible-on-failure, and missing planned coverage."
+    "independent_review": "NEEDS_WORK; destination-root race, post-publish visible-on-failure, and missing planned coverage.",
+    "current_candidate_sha": "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
+    "current_candidate_tree": "9d469b768db0ee533c358cc559e3d73563f211ab"
   },
   "required_behavior": [
     "Execute only Manifest-v2 Task 4 per the approved plan and exact T4 preflight; preserve all T3 authority/refusal behavior.",
@@ -132,7 +134,9 @@
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "IN_PROGRESS"
+      "status": "COMPLETE_NEEDS_WORK",
+      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-repair-exact-verification-20261005.md",
+      "disposition": "NEEDS_WORK"
     },
     "independent_review": {
       "worker_mode": "PEER_THREAD",
@@ -193,5 +197,29 @@
       }
     ],
     "candidate_mutation_allowed": false
+  },
+  "repair_round_2": {
+    "worker_mode": "PEER_THREAD",
+    "thread_id": "01a10ddb-4e2c-7dd2-a8d3-79c2f64d9d93",
+    "candidate_workspace": "/private/tmp/baux-t4-peer-repair2-20261005",
+    "branch": "codex/baux-manifest-v2-t4-repair2-20261005",
+    "base_sha": "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
+    "base_tree": "9d469b768db0ee533c358cc559e3d73563f211ab",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED",
+    "status": "DISPATCHED",
+    "write_domain": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "scripts/verify-protected-model-release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+    ],
+    "findings": [
+      "P1: post-stage-creation path-based writes may be redirected after destination swap; bind every write to pinned descriptors and add late-swap regression.",
+      "P1: name check then quarantine rename can move replacement occupant; caller ignores withdrawal failure; make withdrawal race-safe, propagate failure, add occupant preservation race test.",
+      "P2: add planned --verify-only CLI path and successful no-write verify test, explicit synthetic opt-in coverage, and post-publication byte mutation detection."
+    ]
   }
 }
