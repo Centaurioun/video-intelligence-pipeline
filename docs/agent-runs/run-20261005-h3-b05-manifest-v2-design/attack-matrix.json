@@ -78,9 +78,10 @@
       "evidence": [
         "listed paths in bytewise order",
         "collision groups",
-        "source-root identity"
+        "source-root identity",
+        "pinned Unicode Character Database version and computed NFC/full-default-casefold collision keys"
       ],
-      "oracle": "Reject; do not normalize into acceptance or resolve outside root."
+      "oracle": "Reject traversal and aliases without rewriting exact paths; collision key is NFC(full_default_casefold(NFC(path))) under the pinned Unicode Character Database version recorded in verifier identity. If that version or operation is unavailable, fail closed."
     },
     {
       "id": "A07_SYMLINK_HARDLINK_SPECIAL_FILE",

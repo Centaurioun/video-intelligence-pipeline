@@ -214,7 +214,8 @@
       "reject symlinks, hard-link aliases, special files, and unlisted regular files",
       "observed source regular-file path set exactly equals source_file_set; published regular-file path set exactly equals release_file_set",
       "independently verify sizes and full-file SHA-256 before and after copy/publication",
-      "for the default identity-preserving release, source and release path/role/size/hash sets are identical; any difference requires a separate audited transformation manifest"
+      "for the default identity-preserving release, source and release path/role/size/hash sets are identical; any difference requires a separate audited transformation manifest",
+      "Compute path collision keys as NFC(full default case fold(NFC(path))) with a pinned Unicode Character Database version recorded in verifier identity; reject collisions and fail closed if the pinned operation/version is unavailable. Preserve original path bytes/string exactly; never normalize paths into acceptance."
     ]
   },
   "proposed_constraints": [
