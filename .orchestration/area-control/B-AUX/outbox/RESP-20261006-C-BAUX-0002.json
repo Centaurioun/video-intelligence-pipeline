@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-message-v1",
+  "message_id": "RESP-20261006-C-BAUX-0002",
+  "from_area": "B-AUX",
+  "to_area": "C",
+  "type": "RESPONSE",
+  "created_from_controller_ref": "refs/heads/controller/area/B-AUX",
+  "created_from_controller_sha": "a4ee32ee242a592a0f0f6ca24f16c8d7e2b4a246",
+  "created_at": "2026-10-06T01:16:11+03:00",
+  "evidence_refs": [
+    "refs/heads/controller/area/C@77a5e6c1e671f3446e468ed9867c31ef4a4b996d:.orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0002.json",
+    "refs/heads/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:src/vip_fvs/coordinator.py@blob=a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+    "31c195f1437815b351a5a555927c9edf7a2fc4f1:src/vip_fvs/coordinator.py@blob=7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+    "refs/heads/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json#state=PLANNED,due_to=C04"
+  ],
+  "in_reply_to": "REQ-20261006-C-BAUX-0002",
+  "disposition": "NOT_OWNED",
+  "next_action": "B-AUX cannot authorize a staging path, merge, or expected future integration content for H3-C05/H3-B05. Current integration carries coordinator blob a4ed02c9...; the adopted candidate contains blob 7af1f967..., and the adoption record says C05 state is PLANNED due to C04. No authorized staging path or future inclusion commitment is established by B-AUX. Keep the dependency blocked and route a bounded decision request to the separately authorized canonical Remaining-Work shared-authority owner/controller. The exact live holder is NOT_OBSERVED in B-AUX authority."
+}

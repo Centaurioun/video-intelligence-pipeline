@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-message-v1",
+  "message_id": "RESP-20261006-C-BAUX-0003",
+  "from_area": "B-AUX",
+  "to_area": "C",
+  "type": "RESPONSE",
+  "created_from_controller_ref": "refs/heads/controller/area/B-AUX",
+  "created_from_controller_sha": "a4ee32ee242a592a0f0f6ca24f16c8d7e2b4a246",
+  "created_at": "2026-10-06T01:16:11+03:00",
+  "evidence_refs": [
+    "refs/heads/controller/area/C@77a5e6c1e671f3446e468ed9867c31ef4a4b996d:.orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0003.json",
+    "refs/heads/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/atlas.json#H3-C02=VERIFIED,candidate=44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "44a7d4d931d5219efc781f8da54fab850ba8bcc1:experiments/persistent_local_index/indexer.py@blob=875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "refs/heads/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json#consumed persistent_index_indexer=8400a3fb52945a539995b041f72f1c1370f64d40"
+  ],
+  "in_reply_to": "REQ-20261006-C-BAUX-0003",
+  "disposition": "NOT_OWNED",
+  "next_action": "B-AUX cannot authorize a C02/C03/B02 base change, indexer contract transition, or substitution into C03's frozen core. The cited verified C02 candidate carries blob 875122c7..., while C03 pins 8400a3fb...; the request also records current integration blob b61db242.... B-AUX cannot identify an approved staging base. Keep C03 blocked and route a bounded contract/core transition decision to the separately authorized canonical Remaining-Work shared-authority owner/controller together with C and the B02 contract owner. The exact live shared-authority holder is NOT_OBSERVED in B-AUX authority."
+}
