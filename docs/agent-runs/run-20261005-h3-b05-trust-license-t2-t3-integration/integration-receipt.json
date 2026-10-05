@@ -64,5 +64,18 @@
   "no_model_provider_network_or_224_execution": true,
   "unlocks": "ONE_EXACT_INTEGRATION_VERIFICATION_ONLY",
   "t4_authorized": false,
-  "push_status": "PENDING"
+  "push_status": "PENDING",
+  "workspace_verification": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_status": 1,
+    "result": "FAIL: 3 repository/environment baseline checks",
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "high_confidence_secret_audit": "PASS: no tracked-file matches",
+    "source_authorization": "unauthorized-count=0; remote freshness NOT_OBSERVED; current-root identity NOT_OBSERVED",
+    "disposition": "Recorded; no unrelated baseline repair performed."
+  }
 }
