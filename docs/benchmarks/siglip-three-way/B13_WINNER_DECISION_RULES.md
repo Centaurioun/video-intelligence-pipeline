@@ -154,16 +154,42 @@ Otherwise select V2 Base.
 
 If memory cannot be measured reliably, use index-build ratio plus model-storage ratio and state the limitation.
 
-## Step 7 — V2 So400m Versus V1 Base
+## Step 7 — V2 So400m Versus V1 Base and Final Candidate Matrix
 
-This comparison is reported for completeness and sanity checking.
+The direct So400m-versus-V1 comparison is required; So400m is allowed to justify moving beyond V1 even when V2 Base alone does not.
 
-The final operational choice should still respect the staged logic:
+Apply this matrix before guardrails/sensitivity review:
 
-1. establish whether moving beyond V1 is justified;
-2. if V2 is justified, determine whether So400m adds enough over V2 Base.
+### Case A — Neither V2 candidate is quality-superior to V1
 
-A direct So400m win over V1 does not erase a failure to justify its extra cost over V2 Base.
+Select **V1 Base** unless one comparison is `QUALITY_CONFLICTED`, in which case return inconclusive rather than forcing V1.
+
+### Case B — V2 Base is quality-superior to V1; So400m is not
+
+Select **V2 Base**, subject to stability/language/sensitivity guardrails.
+
+### Case C — So400m is quality-superior to V1; V2 Base is not
+
+So400m may be selected only if:
+
+- it is operationally eligible;
+- its comparison with V2 Base meets the applicable C1/C2/C3 cost-tier requirement from Step 6; and
+- it passes stability/language/sensitivity guardrails.
+
+Otherwise:
+
+- if V2 Base is practically equivalent to V1, select **V1 Base**;
+- if the evidence is conflicted, return inconclusive.
+
+### Case D — Both V2 Base and So400m are quality-superior to V1
+
+Choose between V2 Base and So400m using Step 6 cost-tier rules.
+
+### Case E — Any required pairwise comparison is materially conflicted or not fairly computable
+
+Return `INCONCLUSIVE_NEW_BENCHMARK_REQUIRED` unless the predeclared secondary/guardrail evidence resolves the exact conflict without inventing a new rule.
+
+This matrix prevents a weak V2 Base result from blocking a genuinely strong So400m result while still requiring So400m to justify its additional cost.
 
 ## Step 8 — Stability Veto
 
