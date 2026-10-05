@@ -1,0 +1,52 @@
+{
+  "schema": "h3-b05-224-candidate-license-use-evidence.v1",
+  "status":"LICENSE_USE_UNRESOLVED",
+  "model_identity":"google/siglip-base-patch16-224",
+  "immutable_revision":"7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "intended_use":"LOCAL_SYNTHETIC_BENCHMARK_ONLY",
+  "model_card": {
+    "source":"https://huggingface.co/google/siglip-base-patch16-224",
+    "frozen_revision":"7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "local_readme_sha256":"86c231c4a7bf0ee2435295413ad5c7cf567c9426f00b79711ce8eda884b7a8d3",
+    "acquisition_date":"2026-09-13",
+    "states":"Apache-2.0; SigLIP first released in Google Research big_vision; model trained on WebLI",
+    "authorship_caveat":"The model card says the releasing team did not write it; Hugging Face authored the card."
+  },
+  "license": {
+    "identifier":"Apache-2.0",
+    "exact_text_file":"BIG_VISION_LICENSE.txt",
+    "exact_text_size_bytes":11356,
+    "exact_text_sha256":"43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+    "text_source":"https://raw.githubusercontent.com/google-research/big_vision/main/LICENSE",
+    "text_source_revision":"historical comparison reports LICENSE unchanged since google-research/big_vision commit 95ccb1594a (2022-05-03)",
+    "text_source_checked_date":"2026-10-05",
+    "covered_artifact_files":"Model card declares Apache-2.0 for this model repository and ties SigLIP to Google Research big_vision, but the releasing team did not author the model card and reviewed evidence does not independently establish the exact license grant coverage for each model/tokenizer artifact byte."
+  },
+  "publisher_attribution_evidence": {
+    "claim":"Google / Google Research",
+    "basis":"Hugging Face repository namespace and model card attribution to big_vision and cited authors",
+    "publisher_signed_binding_to_exact_revision":"NOT_OBSERVED"
+  },
+  "restrictions_and_use": {
+    "retention":"Apache-2.0 text itself imposes notice/copy conditions on distribution; no local deletion or retention term is identified in reviewed evidence.",
+    "redistribution":"If redistributed, Apache-2.0 conditions apply where that license covers the work; no redistribution is planned or authorized here.",
+    "local_execution":"The license text grants use subject to its terms if it covers the artifacts; exact publisher grant coverage remains unverified.",
+    "benchmark_use":"Local synthetic benchmark use is consistent with ordinary Apache-2.0 use rights if the declared license applies; evidence does not independently authenticate the grant for the exact artifact set.",
+    "runtime_dependency_licenses":"Outside the model-artifact scope and not assessed here.",
+    "training_data_terms":"Model card identifies WebLI; independent WebLI rights/acceptable-use terms were not observed and are not resolved by the Big Vision license text."
+  },
+  "big_vision_license_reconciliation": {
+    "reconciliation_commit":"dac6d937a505d7352a1ce028b9582b8b409783cf",
+    "status":"ARTIFACT_MANIFEST_STALE",
+    "correct_bytes":11356,
+    "historical_manifest_size_error":18673,
+    "historical_manifest_mutated":false,
+    "finding":"Local license bytes match the reported upstream Big Vision Apache-2.0 LICENSE by digest; the historical manifest size scalar is erroneous while its SHA and aggregate byte arithmetic match actual 11356-byte content."
+  },
+  "unresolved_terms":[
+    "publisher-authenticated coverage of the exact weights and six processor/tokenizer assets",
+    "whether model-card Apache-2.0 metadata faithfully records the releasing team's grant for this exact immutable artifact set",
+    "WebLI training-data rights and acceptable-use terms are not established by the retained license text"
+  ],
+  "project_disposition":"Material license coverage and publisher attribution questions remain unresolved; per the frozen protocol this blocks admission. This is evidence reconciliation, not legal advice."
+}

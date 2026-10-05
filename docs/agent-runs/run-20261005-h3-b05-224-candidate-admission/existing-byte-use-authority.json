@@ -1,0 +1,23 @@
+{
+  "schema":"h3-b05-existing-byte-use-authority.v1",
+  "authority_id":"h3-b05-224-existing-byte-use-20261005",
+  "immutability":"content-address this exact record in the run commit; changes require a new authority record",
+  "model_identity":"google/siglip-base-patch16-224",
+  "revision":"7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "weights_sha256":"2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+  "processor_digest":"4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+  "image_preprocessing_digest":"d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+  "space_id":"3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+  "source_path":"/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "use_scope":"SYNTHETIC_BENCHMARK_CANDIDATE_ONLY",
+  "existing_bytes_only":true,
+  "network_allowed":false,
+  "downloads_allowed":false,
+  "protected_media_allowed":false,
+  "deployment_allowed":false,
+  "protected_host_release_allowed":false,
+  "gate_promotion_allowed":false,
+  "benchmark_execution_authorized_by_this_record":false,
+  "authority_source":"Direct owner authorization in task H3-B05-224-BENCHMARK-CANDIDATE-ADMISSION-RECONCILIATION, 2026-10-05",
+  "no_acquisition_authority":"This binds use of already-present exact local bytes for candidate admission only. It is not authority to acquire, download, substitute, or resolve absent bytes."
+}

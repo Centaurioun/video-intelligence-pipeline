@@ -1,0 +1,39 @@
+{
+  "schema": "h3-b05-model-selection-candidate-register-entry.v1",
+  "protocol_id": "h3-b05-model-selection-benchmark.v1",
+  "candidate_identity_key_not_an_admission": "google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "status": "B05_224_BENCHMARK_CANDIDATE_NOT_ADMITTED",
+  "identity": {
+    "model_identity": "google/siglip-base-patch16-224",
+    "frozen_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+    "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+    "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+    "text_preprocessing_contract": "padding=max_length",
+    "embedding_dim": 768,
+    "dtype": "float32",
+    "normalization": "l2",
+    "space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a"
+  },
+  "evidence_refs": {
+    "artifact_binding": "artifact-binding.json",
+    "processor_binding": "processor-binding.json",
+    "source_trust": "source-trust-evidence.json",
+    "license_use": "license-use-evidence.json",
+    "existing_byte_use_authority": "existing-byte-use-authority.json",
+    "bos_eos_warning": "bos-eos-warning-disposition.json",
+    "output_smoke": "docs/agent-runs/run-20261005-h3-b05-224-offline-smoke/embedding-contract.json",
+    "processor_smoke": "docs/agent-runs/run-20261005-h3-b05-224-offline-smoke/processor-contract.json",
+    "runtime_smoke": "docs/agent-runs/run-20261005-h3-b05-224-offline-smoke/runtime-environment.json"
+  },
+  "blockers": [
+    "SCHEMA_VERSION_REQUIRED",
+    "SOURCE_TRUST_UNRESOLVED",
+    "LICENSE_USE_UNRESOLVED",
+    "PROCESSOR_BINDING_INCOMPLETE"
+  ],
+  "historical_pilot_treatment": "CONTEXT_ONLY_NOT_BENCHMARK_RESULT",
+  "benchmark_scoring_run": "NOT_RUN",
+  "model_selection": "NOT_MADE",
+  "protected_release_or_deployment_authority": false
+}

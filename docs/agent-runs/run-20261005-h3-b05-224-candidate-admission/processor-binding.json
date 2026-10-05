@@ -1,0 +1,36 @@
+{
+  "schema": "h3-b05-224-candidate-processor-binding.v1",
+  "status": "PROCESSOR_BINDING_INCOMPLETE",
+  "model_identity": "google/siglip-base-patch16-224",
+  "frozen_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+  "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+  "processor_class": "SiglipProcessor",
+  "image_processor_class": "SiglipImageProcessor",
+  "tokenizer_class": "SiglipTokenizer",
+  "token_limit": 64,
+  "image_size": {"width":224,"height":224},
+  "image_settings": {
+    "input_color_mode":"RGB","do_resize":true,"resample":3,"size":{"height":224,"width":224},
+    "do_rescale":true,"rescale_factor":0.00392156862745098,"do_normalize":true,
+    "image_mean":[0.5,0.5,0.5],"image_std":[0.5,0.5,0.5]
+  },
+  "text_call_evidence": {"padding":"max_length","padding_side":"right","observed_input_shape":[1,64]},
+  "runtime_and_library_versions": {
+    "python":"3.14.7","platform":"macOS-26.6.2-arm64-arm-64bit-Mach-O","Pillow":"12.3.0",
+    "huggingface-hub":"1.31.0","numpy":"2.5.3","safetensors":"0.8.0",
+    "sentencepiece":"0.2.2","tokenizers":"0.23.2","torch":"2.14.0","transformers":"5.17.0"
+  },
+  "preprocessing_code_identity": {
+    "required": true,
+    "status":"NOT_OBSERVED_IN_SMOKE_RECEIPTS",
+    "missing_field":"exact source path and SHA-256 digest of the code that invoked the processor and produced image_preprocessing_digest"
+  },
+  "exact_call_arguments": {
+    "observed": {"padding":"max_length","local_files_only":true,"trust_remote_code":false},
+    "missing": ["complete processor invocation keyword set for both text and image", "text truncation argument/value", "image processor override arguments", "return_tensors argument as captured from the smoke execution source"]
+  },
+  "image_crop_setting": "NOT_EXPLICITLY_RECORDED; processor config contains resize=true and fixed 224x224 size but no crop argument record",
+  "evidence_ref": "docs/agent-runs/run-20261005-h3-b05-224-offline-smoke/processor-contract.json",
+  "smoke_sha256": "73aff8bbefd0d5e3ae4a87bd15a1e95f5131065118e569ac77705aa491bb9b7d"
+}

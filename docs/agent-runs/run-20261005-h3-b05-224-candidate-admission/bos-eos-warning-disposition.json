@@ -1,0 +1,24 @@
+{
+  "schema":"h3-b05-224-bos-eos-warning-disposition.v1",
+  "disposition":"EXPECTED_NONBLOCKING_LIBRARY_WARNING",
+  "warning":"Transformers emitted default bos_token_id/eos_token_id out-of-vocabulary warnings for values 49406/49407 against vocab_size=32000.",
+  "exact_smoke_evidence":"docs/agent-runs/run-20261005-h3-b05-224-offline-smoke/runtime-environment.json",
+  "tokenizer_evidence": {
+    "tokenizer_config_sha256":"d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb",
+    "tokenizer_json_sha256":"c6e405cb7c670d56636a9402c81023a55bc6c3c53d89cf02b92f5c5005bfe920",
+    "model_vocab_size":32000,
+    "tokenizer_vocab_size":32000,
+    "added_token_ids":[0,1,2],
+    "eos_and_pad_token":"</s> (tokenizer ID 1)",
+    "bos_token":"not configured in tokenizer_config.json or special_tokens_map.json",
+    "config_json":"contains no explicit bos_token_id/eos_token_id; observed defaults are library-added values"
+  },
+  "contract_effect": {
+    "processor_input_ids_observed_shape":[1,64],
+    "smoke_output_contract_passed_with_warning_present":true,
+    "why_nonblocking":"The out-of-vocabulary numbers are model-config defaults reported by Transformers; the exact tokenizer assets expose a 32000-entry vocabulary and configured token IDs 0/1/2. The frozen contract requires fixed-length tokenization and observed output shapes/dtypes/finiteness/normalization, all of which the smoke passed. These config defaults are not tokenizer input IDs, and no warning suppression was used.",
+    "unverified_scope":"This disposition does not assert semantic quality or endorse the defaults for other generation tasks."
+  },
+  "warning_suppressed":false,
+  "blocks_admission":false
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "h3-b05-224-candidate-source-trust-evidence.v1",
+  "status": "SOURCE_TRUST_UNRESOLVED",
+  "model_identity": "google/siglip-base-patch16-224",
+  "source_repository": "google/siglip-base-patch16-224",
+  "source_url": "https://huggingface.co/google/siglip-base-patch16-224",
+  "immutable_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "historical_acquisition_evidence": {
+    "receipt_ref":"docs/model-acquisition/gate0/siglip-base-patch16-224/acquisition-receipt.md",
+    "receipt_git_blob":"61723f17a96227a886fe6b5bfe42f1be0c9bf279",
+    "manifest_ref":"docs/model-acquisition/gate0/siglip-base-patch16-224/artifact-manifest.json",
+    "manifest_git_blob":"f801383f406fae7aa6a9b4916ad16df4bc245f8c",
+    "historical_commit":"fd72fe2a",
+    "resolution_claim":"official Hugging Face REST model metadata and revision-bound tree endpoint, resolved 2026-09-13",
+    "local_acquisition_path":"/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed"
+  },
+  "integrity_evidence": {
+    "weights_sha256":"2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+    "exact_runtime_files_rehashed":true,
+    "historical_license_discrepancy":"ARTIFACT_MANIFEST_STALE; corrected size 11356 and SHA-256 43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+  },
+  "trust_assessment": {
+    "source_channel_observed":"Hugging Face repository identity, immutable revision, revision-bound tree metadata and acquisition record",
+    "publisher_authentication":"NOT_OBSERVED: no publisher signature, signed release attestation, or independent Google-controlled binding of this exact repository revision to the acquired bytes is present in the reviewed evidence",
+    "hashes_mean":"byte integrity and consistency only; not publisher authentication or authorization",
+    "organization_name_used_as_authenticity_proof":false,
+    "decision":"The frozen source/trust channel is not sufficiently established for admission from available evidence."
+  },
+  "required_resolution":"Independent evidence that authenticates the exact source publisher/channel and binds it to this immutable revision and artifact set; no network or artifact acquisition is authorized by this record."
+}
