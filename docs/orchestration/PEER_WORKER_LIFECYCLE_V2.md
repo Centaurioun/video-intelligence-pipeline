@@ -59,6 +59,22 @@ The peer prompt MUST require the worker to:
    - `FAILED`
 7. never depend on the parent being able to resume the same thread.
 
+## Worker terminal receipt namespace
+
+Every substantial peer receives one unique append-only terminal receipt path:
+
+`.orchestration/worker-receipts/<AREA>/<TASK_PACKET_ID>/<WORKER_GENERATION>.json`
+
+Rules:
+- the receipt path is added explicitly to that worker's operational write allowance;
+- no other worker edits that receipt;
+- receipt files are immutable after terminal commit;
+- receipts are non-authoritative operational evidence until independently reviewed/verified as required;
+- the namespace is never a substitute for canonical Atlas/controller state.
+
+The receipt uses the existing area-receipt semantics plus a terminal `status` of:
+`DONE|NEEDS_CONTEXT|BLOCKED|FAILED`.
+
 ## Parent behavior after dispatch
 
 Once create-thread accepts the task:
