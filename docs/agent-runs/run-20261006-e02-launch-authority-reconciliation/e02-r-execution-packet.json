@@ -102,5 +102,11 @@
     "model download/change",
     "production render/export",
     "Gate promotion"
-  ]
+  ],
+  "historical_v1_schema_guard": {
+    "path": "schemas/vip_fvs/review_bundle.json",
+    "required_base_blob": "040d19f2770795e19cc2d2452a4101e07245ac12",
+    "required_candidate_blob": "040d19f2770795e19cc2d2452a4101e07245ac12",
+    "failure_status": "HISTORICAL_V1_SCHEMA_MUTATION"
+  }
 }
