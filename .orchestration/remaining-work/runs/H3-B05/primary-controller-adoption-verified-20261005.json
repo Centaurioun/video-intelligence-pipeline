@@ -92,8 +92,19 @@
     "historical_snapshot_preservation": "PASS: B05 consumed contracts and prompt core version unchanged",
     "git_diff_check": "PASS",
     "secret_scan": "PASS: high-confidence patterns found no matches in staged Goal files",
-    "independent_review": "PENDING"
+    "independent_review": "PASS: independent GPT-6 Luna Medium review approved; no Critical, Important, or Minor findings"
   },
-  "push_status": "NOT_PUSHED",
-  "next_action": "Run exact verifier and required integrity checks, obtain independent review, then fetch and perform expected-old CAS non-force push."
+  "push_status": "PENDING_EXPECTED_OLD_CAS",
+  "next_action": "Fetch origin and require integration branch still equals expected_old_sha, then non-force push; fetch again and verify equality.",
+  "code_review": {
+    "reviewer_model": "GPT-6 Luna",
+    "reasoning": "medium",
+    "base_sha": "fc4b3db701a02f47b1c51b1b36aa33c307fdde8c",
+    "head_sha": "4a62cdd470d2292afa527c146077e5a2118c1004",
+    "disposition": "APPROVE",
+    "critical_findings": 0,
+    "important_findings": 0,
+    "minor_findings": 0,
+    "note": "Verifier receipt records four unrelated pre-existing workspace-verifier conditions."
+  }
 }
