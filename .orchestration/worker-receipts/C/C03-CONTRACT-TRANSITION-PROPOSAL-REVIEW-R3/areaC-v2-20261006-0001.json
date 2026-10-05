@@ -1,0 +1,47 @@
+{
+  "schema_version": "area-worker-review-receipt.v1",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "terminal_status": "DONE",
+  "review_disposition": "DONE_WITH_ACTIONABLE_PRECISION_NOTE",
+  "proposal_id": "C03-INDEXER-TRANSITION-AFTER-C02-P008-20261006-R2",
+  "candidate": {
+    "branch": "verification/c03-contract-transition-proposal-review3-areaC-v2-20261006-0001",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "candidate_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "candidate_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "candidate_scope_note": "Review candidate is the exact authority base; terminal receipt is committed separately on the assigned candidate branch."
+  },
+  "findings": [
+    {
+      "id": "C03-R3-01",
+      "severity": "PRECISION",
+      "finding": "Proposal r2 correctly separates the approved prior contract fingerprint 8400a3fb..., C02 candidate-parent source blob 4ff898d..., final adopted C02 source blob 875122c..., and current integration source blob b61db...; it does not assert direct byte-parentage. The exact C02 verification receipt establishes VERIFIED_PASS for candidate 44a7d4d/tree 5206b1f and scoped locator/source-observation behavior, but explicitly records CONTRACT_DELTAS=NONE and does not adopt an indexer contract transition. The shared-authority decision sequence and conditional exact re-verification are suitable to keep C03 gated. For the dependency-complete staging base, make the gate operationally explicit by checking every frozen C03 consumed-contract fingerprint against the exact composed base; if any differs, resolve/update and verify that exact dependency before C03 launch, even when the indexer blob and C02 product/test paths are unchanged.",
+      "evidence": [
+        "origin/controller/area/C:.orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-r2-20261006.json#contract_lineage_reconciliation,proposed_shared_authority_decisions[1-4],not_authorized_by_this_proposal",
+        "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/contract-transition-ledger.json#persistent_index_indexer:2",
+        "f7f415648e4e7521502efe8da7fd0f352d8fc7bc:experiments/persistent_local_index/indexer.py@blob=8400a3fb52945a539995b041f72f1c1370f64d40",
+        "9fda5902049a29da2f88425cad46e89a3196f373:experiments/persistent_local_index/indexer.py@blob=4ff898d5b60d6b9125a4fd9b6ad7dcb7b684e8ee",
+        "44a7d4d931d5219efc781f8da54fab850ba8bcc1:experiments/persistent_local_index/indexer.py@blob=875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+        "2cd6095587a957575f02c2b996e881ee26c6285a:experiments/persistent_local_index/indexer.py@blob=b61db24259cf53f76b687ea572c24bee0037295b",
+        "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md#SCOPED_CONTRACT,CONTRACT_DELTAS,FOCUSED_TESTS",
+        "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-C02/controller-adoption-p008-verified-20261005.json#candidate,verification"
+      ]
+    }
+  ],
+  "preserved_boundaries": {
+    "c03_frozen_core": "v1.0.2 remains immutable; proposal calls for a versioned successor bound to an authority-approved exact indexer output.",
+    "owner_boundary": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains separate and unresolved by this proposal.",
+    "c04_c05_sequence": "C04 remains downstream of C03 and C05 downstream of C04; no launch before authorized contract resolution and exact dependency-complete base."
+  },
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "reviewed_at": "2026-10-06"
+}
