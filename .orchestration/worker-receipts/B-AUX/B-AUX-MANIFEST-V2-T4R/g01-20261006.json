@@ -1,0 +1,142 @@
+{
+  "schema_version": "b-aux-peer-worker-terminal-receipt-v1",
+  "task_id": "B-AUX-MANIFEST-V2-T4R",
+  "task_packet_id": "B-AUX-MANIFEST-V2-T4R-20261006",
+  "worker_generation": "g01-20261006",
+  "status": "DONE",
+  "created_at": "2026-10-05T22:04:41Z",
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "branch": "implementation/baux-manifest-v2-t4r-20261006-g01",
+    "workspace": "/private/tmp/baux-manifest-v2-t4r-20261006-g01",
+    "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "base_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "head_sha": "eca56a54a542b6383d2eeebf934cdacbb59f8261",
+    "tree": "aef58764852445614f49fbc033e948f4d881e158",
+    "changed_product_paths": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "scripts/verify-protected-model-release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+    ],
+    "remote_tracking_ref": "origin/implementation/baux-manifest-v2-t4r-20261006-g01",
+    "candidate_push": "NON_FORCE_PUSHED"
+  },
+  "implementation_summary": [
+    "Stage verified source bytes privately under the release root, finalize manifest and file-set digests, then close writes before atomic Darwin renameatx_np RENAME_EXCL publication.",
+    "Treat atomic no-replace rename as the commit point; never withdraw after commit; classify post-commit verification errors as PUBLISHED_DIAGNOSTIC_FAILURE and leave the namespace intact.",
+    "Keep publication status explicitly NOT_ADMITTED and add offline CLI success digests, published_path, and refusal/diagnostic stage and reason fields; verify-only performs no writes."
+  ],
+  "verification": {
+    "focused_and_relevant_regressions": {
+      "command": "PYTHONPATH=experiments uv run --offline --with pytest --with jsonschema --python 3.14 python -m pytest -q experiments/persistent_local_index/tests/test_protected_model_release.py experiments/persistent_local_index/tests/test_protected_model_release_cli.py experiments/persistent_local_index/tests/test_model_release_manifest.py",
+      "result": "107 passed"
+    },
+    "full_persistent_index_suite": {
+      "command": "PYTHONPATH=experiments uv run --offline --with pytest --with jsonschema --with pillow --with torch --python 3.14 python -m pytest -q experiments/persistent_local_index/tests",
+      "result": "286 passed, 10 skipped in 10.31s",
+      "prerequisite_recovery": {
+        "packages": {
+          "pillow": "12.3.0",
+          "torch": "2.14.1"
+        },
+        "source": "local uv cache, offline ephemeral environment",
+        "project_tree_mutation": false,
+        "network_used": false
+      }
+    },
+    "syntax": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments python3 - AST-parse the four authorized product files",
+      "result": "4/4 parsed"
+    },
+    "patch_and_ownership": {
+      "command": "git show --check HEAD; git diff --name-only 547bffd0bb819bf31ad23b592ac7dac985ef0525 HEAD; git status --porcelain=v1",
+      "result": "No whitespace errors; candidate changes exactly the four product paths; clean worktree before receipt creation"
+    },
+    "secret_audit": {
+      "command": "scripts/verify-workspace.sh staged-file secret scan and direct high-confidence credential-pattern scan of the four changed product files",
+      "result": "No tracked-file or changed-file secret matches"
+    },
+    "workspace_verifier": {
+      "command": "PYTHONPYCACHEPREFIX=/tmp/baux-manifest-v2-t4r-pycache bash scripts/verify-workspace.sh",
+      "result": "Exit 1 with three unrelated checks: candidate branch is not main; reference-pack source/map integrity check failed; prototype .env.local is absent or not ignored. Its secret scan passed and source-authorization check reported unauthorized-count=0. No workspace verifier remediation was in T4R scope."
+    }
+  },
+  "tdd_evidence": {
+    "assertion_replay": "The new test_synthetic_publication_entrypoint_is_available assertion was run against the exact base implementation source and failed as expected (1 failed, 41 deselected: publisher entrypoint absent), then passed against the candidate implementation (1 passed, 41 deselected). The test was authored after initial implementation, so this is a test-efficacy RED/GREEN replay; chronological pre-implementation RED for the full behavior suite is NOT_OBSERVED.",
+    "environment_errors_not_counted_as_red": [
+      "Initial shell python/pytest commands were unavailable; used uv's offline ephemeral environment.",
+      "Initial uv test invocation lacked PYTHONPATH=experiments and failed conftest import; rerun with the package path passed.",
+      "Initial broad suite collection required Pillow; after offline Pillow recovery, embedding tests required torch; after offline torch recovery, the full suite passed."
+    ]
+  },
+  "required_test_names_present": [
+    "test_precommit_stage_verification_failure_leaves_destination_absent",
+    "test_tampered_or_extra_stage_refuses_before_publication",
+    "test_existing_generation_refuses_without_mutating_occupant",
+    "test_two_writer_atomic_no_replace_race_has_exactly_one_winner",
+    "test_atomic_publish_preserves_verified_staged_object_identity",
+    "test_no_content_write_occurs_after_publication_commit",
+    "test_postcommit_diagnostic_failure_does_not_withdraw_and_never_admits",
+    "test_source_identity_and_bytes_remain_unchanged",
+    "test_unsupported_atomic_primitive_refuses_before_publication"
+  ],
+  "problem_ids": [],
+  "blocker": "NONE",
+  "six_cycle_iterative_refinement": [
+    {
+      "cycle": 1,
+      "focus": "authority, scope, accuracy, traceability",
+      "critique": "Implementation must stay on exact verified F3 and avoid failed T4 bases or edits outside four product paths.",
+      "disposition": "PASS; based on exact SHA/tree and used historical T4 candidates only as read-only diagnostics.",
+      "regression_evidence": "Candidate diff names exactly the four authorized product paths; base SHA/tree recorded above."
+    },
+    {
+      "cycle": 2,
+      "focus": "completeness, structure, ownership, dependencies",
+      "critique": "Publication, offline CLI, required digest output, required edge-case tests, and terminal evidence all need explicit ownership.",
+      "disposition": "PASS; implementation and tests remained within the four product paths; receipt uses the separately authorized operational path.",
+      "regression_evidence": "All nine packet-required test names are present; CLI tests cover verify-only no-write, digest output, publication path, and refusal/diagnostic reporting."
+    },
+    {
+      "cycle": 3,
+      "focus": "verification and evidence discipline",
+      "critique": "Distinguish behavioral failures from missing runtime prerequisites and require machine-observable digest and state outputs.",
+      "disposition": "PASS with noted TDD chronology limitation; environment failures were not classified as RED.",
+      "regression_evidence": "Focused set 107 passed; full persistent-index set 286 passed and 10 skipped; base-source assertion replay failed by assertion and candidate replay passed."
+    },
+    {
+      "cycle": 4,
+      "focus": "architecture and integration consistency",
+      "critique": "All fallible content checks and deterministic digest finalization must precede visibility; rename is the only commit point and post-commit diagnostics cannot withdraw.",
+      "disposition": "PASS; private staging, closed write phase, atomic no-replace rename, and PUBLISHED_DIAGNOSTIC_FAILURE semantics implemented.",
+      "regression_evidence": "Tests cover precommit absence, occupant preservation, exactly-one atomic primitive winner, staged object identity, no writes after commit, and retained namespace after diagnostic failure."
+    },
+    {
+      "cycle": 5,
+      "focus": "repository safety, provenance, execution readiness",
+      "critique": "Preserve source identity and bytes, verify path ownership and secrets, and avoid protected/runtime or external side effects.",
+      "disposition": "PASS; descriptor-based no-follow source reads and final source identity check used; no model/provider/media execution or network calls.",
+      "regression_evidence": "Source immutability test passed; path ownership was exactly four product files; staged secret scan had no matches. Workspace verifier's three unrelated failures are recorded above."
+    },
+    {
+      "cycle": 6,
+      "focus": "strategic refinement and handoff usability",
+      "critique": "Durable branch and receipt must make candidate identity, worker metadata, remaining gates, and verification limits recoverable without chat observability.",
+      "disposition": "PASS; candidate is non-force pushed, exact candidate identity and task constraints are recorded, and receipt is committed/pushed separately.",
+      "regression_evidence": "Candidate HEAD/tree and remote tracking ref recorded; T5 remains LOCKED_PENDING_F4R. Independent peer review and exact-candidate verification were not performed by this implementation worker."
+    }
+  ],
+  "downstream": {
+    "produced_freeze": "F4R",
+    "t5_status": "LOCKED_PENDING_F4R",
+    "independent_peer_review": "NOT_PERFORMED_BY_IMPLEMENTATION_WORKER",
+    "exact_candidate_verification": "NOT_PERFORMED_BY_IMPLEMENTATION_WORKER"
+  }
+}
