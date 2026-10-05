@@ -1,0 +1,212 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-MANIFEST-V2-T4R-20261006",
+  "task_id": "B-AUX-MANIFEST-V2-T4R",
+  "area": "B-AUX",
+  "status": "READY_FOR_DISPATCH",
+  "authorization_basis": {
+    "user_goal": "Advance the newly authorized reconciled Manifest-v2 T4R lane to the maximum currently authorized verified state.",
+    "area_goal_ref": ".orchestration/area-control/goals/B-AUX-GOAL.md",
+    "reconciliation_ref": "refs/heads/planning/baux-manifest-v2-t4-publication-protocol-reconciliation-20261006@8e800d4f6c7b93c5652134b74799ec0bd87685ca",
+    "reconciliation_receipt": "docs/agent-runs/run-20261006-baux-t4-publication-protocol-reconciliation/reconciliation-receipt.json",
+    "authorization_interpretation": "Owner-approved reconciliation authorizes one reconciled T4R product implementation task from exact verified F3. It does not authorize any other substream or downstream T5 work."
+  },
+  "runtime": {
+    "package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "area_coordination_ref": "refs/heads/controller/area/B-AUX",
+    "area_coordination_base_sha": "ffef45cd083628e911e686af3d236bde16b3b537",
+    "goal_id": "01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+    "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5"
+  },
+  "reconciliation": {
+    "ref": "refs/heads/planning/baux-manifest-v2-t4-publication-protocol-reconciliation-20261006",
+    "head": "8e800d4f6c7b93c5652134b74799ec0bd87685ca",
+    "spec_commit": "2bec4e6a5615ca68a97a6c206769382e363eb908",
+    "plan_commit": "7bc6a4a25654a82ac35533f8c97e9fd48ddfeff2",
+    "authority_map": "docs/agent-runs/run-20261006-baux-t4-publication-protocol-reconciliation/authority-map.json",
+    "publication_state_machine": "docs/agent-runs/run-20261006-baux-t4-publication-protocol-reconciliation/publication-state-machine.md",
+    "test_matrix_amendment": "docs/agent-runs/run-20261006-baux-t4-publication-protocol-reconciliation/test-matrix-amendment.json",
+    "task_dag_amendment": "docs/agent-runs/run-20261006-baux-t4-publication-protocol-reconciliation/task-dag-amendment.json",
+    "t4_execution_packet": "docs/agent-runs/run-20261006-baux-t4-publication-protocol-reconciliation/t4-execution-packet.json"
+  },
+  "exact_base": {
+    "sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "policy": "EXACT_VERIFIED_F3_ONLY",
+    "failed_t4_candidates_are_not_bases": [
+      "44133305a852ddb4be4896f5d209409347feb37a",
+      "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
+      "11d392b7e152c792670abf1fcac4d0258bf70108",
+      "c3c35bdf197524032963f12d18f13e58b5b92173"
+    ]
+  },
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED",
+    "nested_delegation": false,
+    "one_substantial_writer_only": true,
+    "native_subagent_writer_fallback": false,
+    "candidate_branch": "implementation/baux-manifest-v2-t4r-20261006-g01",
+    "candidate_workspace": "/private/tmp/baux-manifest-v2-t4r-20261006-g01",
+    "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-MANIFEST-V2-T4R/g01-20261006.json",
+    "conversation_handle": "NOT_CREATED_YET"
+  },
+  "exact_write_domain": [
+    "experiments/persistent_local_index/protected_model_release.py",
+    "scripts/verify-protected-model-release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+  ],
+  "additional_operational_write_allowance": [
+    ".orchestration/worker-receipts/B-AUX/B-AUX-MANIFEST-V2-T4R/g01-20261006.json"
+  ],
+  "publication_contract": {
+    "private_staging_same_release_root_filesystem": true,
+    "complete_fallible_content_verification_before_visibility": true,
+    "deterministic_digests_finalized_before_write_phase_closes": true,
+    "write_phase_closes_before_publication": true,
+    "commit_point": "ATOMIC_NO_REPLACE_RENAME",
+    "automatic_post_commit_withdrawal": false,
+    "post_commit_diagnostic_failure_state": "PUBLISHED_DIAGNOSTIC_FAILURE",
+    "final_path_existence_implies_admission": false,
+    "every_precommit_failure_leaves_destination_absent": true
+  },
+  "required_tests": [
+    "test_precommit_stage_verification_failure_leaves_destination_absent",
+    "test_tampered_or_extra_stage_refuses_before_publication",
+    "test_existing_generation_refuses_without_mutating_occupant",
+    "test_two_writer_atomic_no_replace_race_has_exactly_one_winner",
+    "test_atomic_publish_preserves_verified_staged_object_identity",
+    "test_no_content_write_occurs_after_publication_commit",
+    "test_postcommit_diagnostic_failure_does_not_withdraw_and_never_admits",
+    "test_source_identity_and_bytes_remain_unchanged",
+    "test_unsupported_atomic_primitive_refuses_before_publication"
+  ],
+  "required_cli_outputs": {
+    "common_success": [
+      "status",
+      "full_release_manifest_digest",
+      "source_file_set_digest",
+      "release_file_set_digest"
+    ],
+    "publication_success_additional": [
+      "published_path"
+    ],
+    "refusal_or_diagnostic": [
+      "stage",
+      "reason"
+    ],
+    "verify_only_writes": false
+  },
+  "allowed_actions": [
+    "synthetic_local_filesystem_staging",
+    "synthetic_local_atomic_no_replace_publication",
+    "bounded_tdd_within_write_domain",
+    "focused_tests",
+    "compile_static_checks",
+    "candidate_commit",
+    "non_force_candidate_push",
+    "terminal_receipt_commit_and_non_force_push"
+  ],
+  "forbidden_actions": [
+    "write_outside_exact_four_path_domain",
+    "use_failed_t4_candidate_as_base",
+    "wholesale_cherry_pick_failed_candidate",
+    "native_subagent_product_writer",
+    "force_push",
+    "force_with_lease",
+    "canonical_main_merge",
+    "atlas_or_controller_authority_mutation",
+    "gate_promotion",
+    "protected_or_archive_media_execution",
+    "model_download_or_acquisition",
+    "provider_or_cloud_call",
+    "production_render_or_export",
+    "runtime_model_execution",
+    "automatic_post_commit_withdrawal",
+    "widen_scope_on_contract_or_path_question"
+  ],
+  "required_workflow": {
+    "tdd": "Use red-green-refactor with assertion-based failures; run pre-implementation test and distinguish environment errors from RED.",
+    "superpowers": [
+      "using-superpowers",
+      "test-driven-development",
+      "systematic-debugging on unexpected failures",
+      "verification-before-completion"
+    ],
+    "six_cycle_iterative_refinement": [
+      "Cycle 1: authority, scope, accuracy, traceability",
+      "Cycle 2: completeness, structure, ownership, dependencies",
+      "Cycle 3: verification and evidence discipline",
+      "Cycle 4: architecture and integration consistency",
+      "Cycle 5: repository safety, provenance, execution readiness",
+      "Cycle 6: strategic refinement and handoff usability"
+    ],
+    "receipts_must_report": [
+      "base/head/tree",
+      "changed paths",
+      "test commands and exact outcomes",
+      "TDD evidence and environment limitations",
+      "Problem IDs/blocker",
+      "requested and observed worker model/reasoning",
+      "six cycle refinement disposition"
+    ]
+  },
+  "lifecycle": {
+    "required_terminal_statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "candidate_sha_and_tree_must_be_recorded": true,
+    "commit_and_non_force_push_terminal_receipt": true,
+    "no_chat_observability_dependency": true
+  },
+  "downstream": {
+    "produced_freeze": "F4R",
+    "t5_status": "LOCKED_PENDING_F4R",
+    "f4r_acceptance_requires": [
+      "INDEPENDENT_PEER_REVIEW_APPROVE",
+      "EXACT_CANDIDATE_VERIFIED_PASS"
+    ]
+  },
+  "six_cycle_packet_review": [
+    {
+      "cycle": 1,
+      "focus": "authority, scope, accuracy, traceability",
+      "disposition": "PASS: packet binds only approved T4R, exact F3 and current coordination/runtime/reconciliation SHAs."
+    },
+    {
+      "cycle": 2,
+      "focus": "completeness, structure, ownership, dependencies",
+      "disposition": "PASS: branch, workspace, receipt path, four product paths, task gates and T5 dependency are explicit."
+    },
+    {
+      "cycle": 3,
+      "focus": "verification and evidence discipline",
+      "disposition": "PASS: required nine test names, CLI output assertions, evidence fields and verifier receipt are pinned."
+    },
+    {
+      "cycle": 4,
+      "focus": "architecture and integration consistency",
+      "disposition": "PASS: rename commit point, no post-commit withdrawal, diagnostic/admission separation match the amended state machine."
+    },
+    {
+      "cycle": 5,
+      "focus": "repository safety, provenance, execution readiness",
+      "disposition": "PASS: exact F3 base only; historical candidates read-only; forbidden side effects listed; peer lifecycle paths fixed."
+    },
+    {
+      "cycle": 6,
+      "focus": "strategic refinement and handoff usability",
+      "disposition": "PASS: one self-contained peer task, clear terminal statuses, durable push/receipt, T5 remains locked."
+    }
+  ],
+  "created_at": "2026-10-05T21:46:06Z"
+}

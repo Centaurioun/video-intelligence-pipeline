@@ -1,0 +1,67 @@
+{
+  "schema_version": "b-aux-reconciliation-adoption-v1",
+  "area": "B-AUX",
+  "goal_id": "01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "previous_terminal_state": "AREA_BLOCKED_INTERNAL",
+  "adopted_authority": {
+    "ref": "refs/heads/planning/baux-manifest-v2-t4-publication-protocol-reconciliation-20261006",
+    "sha": "8e800d4f6c7b93c5652134b74799ec0bd87685ca",
+    "package_root": "docs/agent-runs/run-20261006-baux-t4-publication-protocol-reconciliation/",
+    "required_files": [
+      "authority-map.json",
+      "historical-candidate-disposition.json",
+      "publication-state-machine.md",
+      "test-matrix-amendment.json",
+      "task-dag-amendment.json",
+      "t4-execution-packet.json",
+      "reconciliation-receipt.json",
+      "baux-resume-handoff.md",
+      "final-self-review.md"
+    ],
+    "spec": {
+      "path": "docs/superpowers/specs/2026-10-06-baux-manifest-v2-t4-publication-protocol-reconciliation-design.md",
+      "approved_commit": "2bec4e6a5615ca68a97a6c206769382e363eb908"
+    },
+    "plan": {
+      "path": "docs/superpowers/plans/2026-10-06-baux-manifest-v2-t4-publication-protocol-reconciliation-plan.md",
+      "approved_content_commit": "7bc6a4a25654a82ac35533f8c97e9fd48ddfeff2"
+    },
+    "package_receipt_status": "READY_FOR_T4R_EXECUTION"
+  },
+  "runtime_package": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "required_files": [
+      "docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md",
+      "docs/orchestration/PEER_WORKER_LIFECYCLE_V2.md"
+    ],
+    "semantics": "OPERATIONAL_RUNTIME_POLICY_NOT_PROJECT_AUTHORITY"
+  },
+  "t4r_execution_authorized": {
+    "task_id": "B-AUX-MANIFEST-V2-T4R",
+    "exact_base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "exact_base_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "write_domain": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "scripts/verify-protected-model-release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+    ],
+    "historical_candidates_are_diagnostic_only": [
+      "44133305a852ddb4be4896f5d209409347feb37a",
+      "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
+      "11d392b7e152c792670abf1fcac4d0258bf70108",
+      "c3c35bdf197524032963f12d18f13e58b5b92173"
+    ],
+    "downstream_t5": "LOCKED_PENDING_F4R"
+  },
+  "prior_terminal_receipt_preserved": ".orchestration/area-control/B-AUX/receipts/area-terminal-disposition-20261006.json",
+  "area_goal_changed": false,
+  "project_authority_changed": false,
+  "dependency_graph_changed": false,
+  "canonical_main_changed": false,
+  "atlas_controller_authority_changed": false,
+  "old_t4_completion_claimed": false,
+  "recorded_at": "2026-10-05T21:46:06Z"
+}
