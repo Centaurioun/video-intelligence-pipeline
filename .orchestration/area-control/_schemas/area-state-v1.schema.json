@@ -12,6 +12,8 @@
     "writer_ownership",
     "area_status",
     "goal_ref",
+    "runtime_package_ref",
+    "runtime_package_sha",
     "last_reconciled_authority_refs",
     "active_tasks",
     "dependency_waits",
@@ -121,6 +123,14 @@
         "null"
       ],
       "format": "date-time"
+    },
+    "runtime_package_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runtime_package_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
     }
   },
   "allOf": [
