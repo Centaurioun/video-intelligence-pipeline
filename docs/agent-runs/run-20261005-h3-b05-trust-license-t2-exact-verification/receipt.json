@@ -1,0 +1,52 @@
+{
+  "task": "H3-B05-SOURCE-TRUST-LICENSE-T2-EXACT-CANDIDATE-VERIFICATION",
+  "status": "VERIFIED_FAIL_INTERFACE",
+  "t1_base_sha": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+  "t1_base_tree": "3ad7d88fe81e4fe7ade21c972f38c5c21224dd4b",
+  "t2_candidate_sha": "007049681d9fb24133f9a1d8bd626eef58829053",
+  "t2_candidate_tree": "2a0626cbe757e0171eaf00a9001a087504cd6ab7",
+  "merge_base": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+  "candidate_parent": "5805623908dc37da940cc21e2c47f55ca7a22d6f",
+  "remote_branch": "implementation/h3-b05-trust-license-t2-trust-root-20261005",
+  "remote_branch_sha": "007049681d9fb24133f9a1d8bd626eef58829053",
+  "remote_branch_tree": "2a0626cbe757e0171eaf00a9001a087504cd6ab7",
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json",
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json"
+  ],
+  "policy_alignment": "PASS",
+  "pending_record_semantics": "PASS_NO_CURRENT_SOURCE_TRUST_PASS_INFERRED",
+  "validation": {
+    "json_tool_schema": "PASS",
+    "json_tool_record": "PASS",
+    "jsonschema_draft_2020_12": "UNAVAILABLE_NOT_INSTALLED",
+    "dependency_free_refusal_probes": "PASS",
+    "git_diff_check_against_t1": "PASS",
+    "gitleaks_t2_product_directory": "PASS_NO_LEAKS",
+    "workspace_verifier": "FAIL_EXISTING_EXPECTATIONS_INCOMPATIBLE_WITH_VERIFICATION_WORKTREE",
+    "workspace_verifier_failures": [
+      "local branch is not main (verification branch required by task)",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ]
+  },
+  "t4_interface_compatibility": "FAIL_REQUIRED_POSITIVE_SOURCE_TRUST_STATE_UNREPRESENTABLE",
+  "review_findings": [
+    "T4 independent-gate plan requires a valid source-trust PASS case alongside processor or manifest failure.",
+    "T2 schema constants only permit pending review, false candidate approval, NOT_OBSERVED current bytes, and a fixed v1 record ID; it cannot represent a schema-valid evidence-complete successor.",
+    "Do not bypass or modify the frozen T2 schema in T4; obtain an authorized successor-capable interface first."
+  ],
+  "problems": [
+    {
+      "id": "H3-B05-T2-T4-TRUST-ROOT-SUCCESSOR-STATE-UNREPRESENTABLE",
+      "severity": "BLOCKING_INTERFACE",
+      "owner_action": "Authorize and freeze a successor-capable trust-root schema contract before T4 implementation."
+    }
+  ],
+  "external_evidence_gathering": false,
+  "model_execution": false,
+  "download": false,
+  "t2_product_files_modified": false,
+  "unlocks": "NONE_T4_INTERFACE_BLOCKED",
+  "next_action": "Resolve the T2/T4 schema state contract under explicit authority; rerun exact interface verification before T4."
+}

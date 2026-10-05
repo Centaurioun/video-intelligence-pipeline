@@ -1,0 +1,20 @@
+{
+  "probe_type": "DEPENDENCY_FREE_T2_POLICY_INVARIANT_PROBES",
+  "jsonschema_draft_2020_12_validator": "UNAVAILABLE_NOT_INSTALLED",
+  "outcomes": {
+    "legitimate_pending_record": true,
+    "broader_purpose": true,
+    "production_authority_true": true,
+    "deployment_authority_true": true,
+    "redistribution_authority_true": true,
+    "download_authority_true": true,
+    "protected_media_authority_true": true,
+    "malformed_revision": true,
+    "malformed_digest": true,
+    "wildcard_candidate_binding": true,
+    "historical_evidence_promoted_to_current": true,
+    "cryptographic_publisher_claim": true,
+    "repository_namespace_sufficient": true
+  },
+  "all_pass": true
+}
