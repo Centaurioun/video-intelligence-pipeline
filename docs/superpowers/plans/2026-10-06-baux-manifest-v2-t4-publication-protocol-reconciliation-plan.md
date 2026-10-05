@@ -19,7 +19,7 @@
 - Failed/unaccepted T4 candidates, including `c3c35bdf197524032963f12d18f13e58b5b92173`, remain diagnostic-only and must never become execution bases.
 - Reconciled T4 write domain remains exactly four paths:
   - `experiments/persistent_local_index/protected_model_release.py`
-  - `scripts/verify-protected-model_release.py` is **not** a valid path; the correct path is `scripts/verify-protected-model-release.py`
+  - `scripts/verify-protected-model-release.py`
   - `experiments/persistent_local_index/tests/test_protected_model_release.py`
   - `experiments/persistent_local_index/tests/test_protected_model_release_cli.py`
 - Private staging and final generation must share the same release-root/filesystem namespace required by the verified atomic no-replace primitive.
