@@ -1,7 +1,7 @@
 # Area-Controller Portfolio Orchestration v1 — Design
 
 **Date:** 2026-10-05  
-**Status:** WRITTEN DESIGN FOR REVIEW  
+**Status:** APPROVED; WAVE-1 CONTROL-PLANE ROLLOUT AUTHORIZED  
 **Parent direction:** `docs/decisions/2026-10-05-goal-oriented-codex-orchestration-direction.md`  
 **Pilot evidence:** `experiment/goal-oriented-codex-orchestration-pilot-20261005@bdb8b05ed12eeed80f7a3643f07332be2e03d191`
 
