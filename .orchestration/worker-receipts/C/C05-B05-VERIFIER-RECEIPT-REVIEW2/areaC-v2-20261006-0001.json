@@ -3,23 +3,74 @@
   "task_packet_id": "C05-B05-VERIFIER-RECEIPT-REVIEW2",
   "worker_generation": "areaC-v2-20261006-0001",
   "status": "DONE",
-  "requested_routing": {"worker_mode": "PEER_THREAD", "model": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
-  "authority": {"ref": "refs/heads/integration/h3-a07-verified-adoption-20261005", "sha": "2cd6095587a957575f02c2b996e881ee26c6285a", "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"},
-  "review_target": {"branch": "verification/c05-b05-consumer-recheck-areaC-v2-20261006-0001", "sha": "bda9c03e78b2f176edcf0a42800ef4b61f18a047", "receipt_path": ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json", "receipt_blob": "a52eaefe2be8a817c811df79e48189fc55852766"},
-  "prior_review": {"branch": "verification/c05-b05-consumer-recheck-review-areaC-v2-20261006-0001", "head": "5c02ba4cadc460bb6963ac2eb82b4c103a59cc93", "receipt_path": ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json"},
+  "requested_routing": {
+    "worker_mode": "PEER_THREAD",
+    "model": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "review_target": {
+    "branch": "verification/c05-b05-consumer-recheck-areaC-v2-20261006-0001",
+    "sha": "bda9c03e78b2f176edcf0a42800ef4b61f18a047",
+    "receipt_path": ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json",
+    "receipt_blob": "a52eaefe2be8a817c811df79e48189fc55852766"
+  },
+  "prior_review": {
+    "branch": "verification/c05-b05-consumer-recheck-review-areaC-v2-20261006-0001",
+    "head": "5c02ba4cadc460bb6963ac2eb82b4c103a59cc93",
+    "receipt_path": ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json"
+  },
   "checks": {
-    "adoption_record_and_verification_binding": {"result": "PARTIAL_PASS", "evidence": "At authority 2cd6095587a957575f02c2b996e881ee26c6285a, .orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json exists (blob c6330baac4f4f109e47f687b060c774d13a5b5ca), status ADOPTION_VERIFIED, adopted candidate 31c195f1437815b351a5a555927c9edf7a2fc4f1/tree 386c3cdd5ad14fa79632ddcb123d64dace3604f4, verification d09721a373d350680b7419e7e0f7deed63274ea8 status VERIFIED_PASS with 27 focused tests. Record is absent from candidate tree 31c195f1437815b351a5a555927c9edf7a2fc4f1, but present in authority tree. Thus original verifier's assertion 'absent from both' is false; prior review is correct that authority record exists. Original exact verification receipt PASS is supported."},
-    "coordinator_contract_domains": {"result": "ORIGINAL_VERIFIER_CORRECT; PRIOR_REVIEW_INCORRECT", "evidence": "In authority atlas.json blob 0b8530266c0623d6a29a6a2bcce2eb7eb6abac7a, H3-B05 candidate_generation.contract_fingerprints.vip_fvs_coordinator is a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e (input contract); H3-B05 produced_contracts.vip_fvs_coordinator is 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c (H3-B05 entry lines 1347-1404). Adopted candidate tree 386c3cdd5ad14fa79632ddcb123d64dace3604f4 has coordinator.py blob 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c; adoption record lines 39-44 confirms produced fingerprint equals candidate blob. H3-C05 v1.0.3 core.json blob fca9ff3cec4c21d496f0e384c5b15a85be0b6979 and authority Atlas H3-C05 consumed_contracts both pin 7af1...; Atlas path lines 1691-1699. Current integration coordinator.py at authority is blob a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e. Therefore original verifier is right that C05 core and Atlas agree with B05's produced/adopted coordinator and that current integration source differs. Prior review's claim that Atlas H3-C05 pins a4ed02c... is wrong: it mistakes B05's input fingerprint for C05's consumed fingerprint."},
-    "cli_and_dependency_state": {"result": "PASS_WITH_C04_HARD_BLOCKER", "evidence": "H3-C05 v1.0.3 core consumed_contracts has coordinator and no vip_fvs_cli entry. Authority Atlas H3-C05 is PLANNED with candidate_generation null and HARD_BUILD_DEPENDENCY on H3-C04 and H3-B05 (atlas.json lines 1674-1699). H3-B05 is VERIFIED with candidate 31c195f... (Atlas lines 1347-1355); H3-C04 is PLANNED with candidate_generation null (lines 1620-1626). Thus no-launch/no-ready is supported by the unsatisfied C04 hard dependency alone; no C04 completion is inferred."},
-    "disposition_and_next_reconciliation": {"result": "NO_LAUNCH_SUPPORTED; REASONING_PARTLY_WRONG", "evidence": "Keep C05 unlaunched and not ready because H3-C04 remains PLANNED. The original verifier's missing-adoption-record blocker is false for the authority tree. Its candidate-versus-current-integration coordinator delta is accurately observed, but that does not establish a C05 consumed-contract mismatch: C05 core and Atlas both pin B05's 7af1 produced contract. The prior review correctly disputes the claimed Atlas a4ed pin but incorrectly characterized that as a core-to-Atlas pin divergence. Once C04 is satisfied, reconcile H3-C05 launch against exact then-current dependencies and ensure the B05-produced coordinator contract is available in the candidate/integration baseline; do not change authority in this review."}
+    "adoption_record_and_verification_binding": {
+      "result": "PARTIAL_PASS",
+      "evidence": "At authority 2cd6095587a957575f02c2b996e881ee26c6285a, .orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json exists (blob c6330baac4f4f109e47f687b060c774d13a5b5ca), status ADOPTION_VERIFIED, adopted candidate 31c195f1437815b351a5a555927c9edf7a2fc4f1/tree 386c3cdd5ad14fa79632ddcb123d64dace3604f4, verification d09721a373d350680b7419e7e0f7deed63274ea8 status VERIFIED_PASS with 27 focused tests. Record is absent from candidate tree 31c195f1437815b351a5a555927c9edf7a2fc4f1, but present in authority tree. Thus original verifier's assertion 'absent from both' is false; prior review is correct that authority record exists. Original exact verification receipt PASS is supported."
+    },
+    "coordinator_contract_domains": {
+      "result": "ORIGINAL_VERIFIER_CORRECT; PRIOR_REVIEW_INCORRECT",
+      "evidence": "In authority atlas.json blob 0b8530266c0623d6a29a6a2bcce2eb7eb6abac7a, H3-B05 candidate_generation.contract_fingerprints.vip_fvs_coordinator is a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e (input contract); H3-B05 produced_contracts.vip_fvs_coordinator is 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c (H3-B05 entry lines 1347-1404). Adopted candidate tree 386c3cdd5ad14fa79632ddcb123d64dace3604f4 has coordinator.py blob 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c; adoption record lines 39-44 confirms produced fingerprint equals candidate blob. H3-C05 v1.0.3 core.json blob fca9ff3cec4c21d496f0e384c5b15a85be0b6979 and authority Atlas H3-C05 consumed_contracts both pin 7af1...; Atlas path lines 1691-1699. Current integration coordinator.py at authority is blob a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e. Therefore original verifier is right that C05 core and Atlas agree with B05's produced/adopted coordinator and that current integration source differs. Prior review's claim that Atlas H3-C05 pins a4ed02c... is wrong: it mistakes B05's input fingerprint for C05's consumed fingerprint."
+    },
+    "cli_and_dependency_state": {
+      "result": "PASS_WITH_C04_HARD_BLOCKER",
+      "evidence": "H3-C05 v1.0.3 core consumed_contracts has coordinator and no vip_fvs_cli entry. Authority Atlas H3-C05 is PLANNED with candidate_generation null and HARD_BUILD_DEPENDENCY on H3-C04 and H3-B05 (atlas.json lines 1674-1699). H3-B05 is VERIFIED with candidate 31c195f... (Atlas lines 1347-1355); H3-C04 is PLANNED with candidate_generation null (lines 1620-1626). Thus no-launch/no-ready is supported by the unsatisfied C04 hard dependency alone; no C04 completion is inferred."
+    },
+    "disposition_and_next_reconciliation": {
+      "result": "NO_LAUNCH_SUPPORTED; REASONING_PARTLY_WRONG",
+      "evidence": "Keep C05 unlaunched and not ready because H3-C04 remains PLANNED. The original verifier's missing-adoption-record blocker is false for the authority tree. Its candidate-versus-current-integration coordinator delta is accurately observed, but that does not establish a C05 consumed-contract mismatch: C05 core and Atlas both pin B05's 7af1 produced contract. The prior review correctly disputes the claimed Atlas a4ed pin but incorrectly characterized that as a core-to-Atlas pin divergence. Once C04 is satisfied, reconcile H3-C05 launch against exact then-current dependencies and ensure the B05-produced coordinator contract is available in the candidate/integration baseline; do not change authority in this review."
+    }
   },
   "findings": [
-    {"id": "C05-B05-RECHECK-ADOPTION-ABSENCE-PARTLY-FALSE", "severity": "material", "detail": "ADOPTION_VERIFIED record is committed at authority and binds the verified candidate; it is absent from the B05 candidate tree only."},
-    {"id": "C05-B05-RECHECK-COORDINATOR-DOMAIN-CONFLATION", "severity": "material", "detail": "Keep B05 input fingerprint a4ed02c... separate from produced/adopted coordinator blob 7af1f967... and C05 consumed pin 7af1f967.... Current authority source remains a4ed02c.... First review incorrectly swapped Atlas C05 pin to the input fingerprint."},
-    {"id": "C05-B05-RECHECK-C04-DEPENDENCY-UNSATISFIED", "severity": "blocking", "detail": "Atlas marks H3-C04 PLANNED, and H3-C05 declares it a HARD_BUILD_DEPENDENCY. No-launch/no-ready remains supported irrespective of B05 verification/adoption."}
+    {
+      "id": "C05-B05-RECHECK-ADOPTION-ABSENCE-PARTLY-FALSE",
+      "severity": "material",
+      "detail": "ADOPTION_VERIFIED record is committed at authority and binds the verified candidate; it is absent from the B05 candidate tree only."
+    },
+    {
+      "id": "C05-B05-RECHECK-COORDINATOR-DOMAIN-CONFLATION",
+      "severity": "material",
+      "detail": "Keep B05 input fingerprint a4ed02c... separate from produced/adopted coordinator blob 7af1f967... and C05 consumed pin 7af1f967.... Current authority source remains a4ed02c.... First review incorrectly swapped Atlas C05 pin to the input fingerprint."
+    },
+    {
+      "id": "C05-B05-RECHECK-C04-DEPENDENCY-UNSATISFIED",
+      "severity": "blocking",
+      "detail": "Atlas marks H3-C04 PLANNED, and H3-C05 declares it a HARD_BUILD_DEPENDENCY. No-launch/no-ready remains supported irrespective of B05 verification/adoption."
+    }
   ],
-  "changed_paths": [".orchestration/worker-receipts/C/C05-B05-VERIFIER-RECEIPT-REVIEW2/areaC-v2-20261006-0001.json"],
-  "candidate": {"branch": "verification/c05-b05-receipt-review2-areaC-v2-20261006-0001", "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a", "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a", "head_before_receipt": "2cd6095587a957575f02c2b996e881ee26c6285a"},
-  "push_status": "PENDING_NON_FORCE_FAST_FORWARD_PUSH",
-  "final_disposition": "Review complete. Do not launch or mark C05 ready; H3-C04 remains a hard dependency in PLANNED state."
+  "changed_paths": [
+    ".orchestration/worker-receipts/C/C05-B05-VERIFIER-RECEIPT-REVIEW2/areaC-v2-20261006-0001.json"
+  ],
+  "candidate": {
+    "branch": "verification/c05-b05-receipt-review2-areaC-v2-20261006-0001",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "head_before_receipt": "2cd6095587a957575f02c2b996e881ee26c6285a"
+  },
+  "push_status": "PUSHED_NON_FORCE_FAST_FORWARD; post-push fetch must confirm final branch tip equals origin",
+  "final_disposition": "Review complete. Do not launch or mark C05 ready; H3-C04 remains a hard dependency in PLANNED state.",
+  "receipt_content_commit": "557fe650a223d3a701dfe6918151b1f127cc2e10",
+  "receipt_content_tree": "cd3aba0fe4ff3feb6fe0af23ca41b5bd867af28c"
 }
