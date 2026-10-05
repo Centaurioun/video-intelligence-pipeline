@@ -1,7 +1,7 @@
 # Goal-Oriented Codex Orchestration — Direction Decision
 
 **Date:** 2026-10-05  
-**Status:** DESIGN DIRECTION APPROVED; IMPLEMENTATION NOT YET AUTHORIZED  
+**Status:** PILOT EXECUTION AUTHORIZED; ORCHESTRATION PROCEDURAL GATES PRE-APPROVED  
 **Branch:** `planning/goal-oriented-codex-orchestration-pilot-20261005`
 
 ## Decision
@@ -179,6 +179,53 @@ Start with one writer per task; nested agents are read-only. Expand only when me
 
 ### Cycle 6 — Validate before formalizing
 Run a small no-product-code orchestration capability spike before freezing the permanent role/configuration architecture.
+
+## Execution model policy
+
+The approved default execution policy is:
+
+- **Main Goal Controller:** Luna, **High** reasoning.
+- **Peer worker threads/tasks:** Luna, **Medium** reasoning.
+- **Native subagents:** Luna, **Medium** reasoning.
+- **Nested read-only helper agents:** Luna, **Medium** reasoning unless a later approved role policy explicitly says otherwise.
+
+The controller must request or configure workers at Luna Medium where the active Codex harness exposes per-worker model/reasoning controls.
+
+If a worker cannot be forced to Luna Medium because the harness only inherits the parent model/reasoning configuration:
+- record the actual observed behavior;
+- do not misreport it as compliant;
+- continue the capability pilot if otherwise safe;
+- classify the model-routing capability separately in the final evidence.
+
+The pilot's PASS/PARTIAL/FAIL classification continues to follow the approved pilot spec. A model-routing mismatch is an architecture finding and must be reported; it does not authorize hidden model substitution.
+
+## Superpowers approval policy
+
+For the **Goal-Oriented Codex Orchestration initiative**, the owner pre-approves routine Superpowers process gates that do not widen project authority, including:
+- brainstorming/design refinement;
+- spec drafting/refinement;
+- writing-plans;
+- execution of an already-approved bounded orchestration plan;
+- read-only capability experiments;
+- custom-agent role design after the pilot;
+- task-packet/receipt-schema design;
+- verification/review iterations;
+- bounded remediation of findings inside already-approved orchestration scope.
+
+The assistant/controller should not repeatedly stop merely to ask whether to continue from one Superpowers methodology stage to the next.
+
+This pre-approval does **not** authorize or imply:
+- protected/archive media execution;
+- model download/acquisition/change;
+- provider/cloud calls or new network egress;
+- production promotion;
+- real-media editing/export;
+- Gate promotion;
+- destructive Git;
+- canonical-main merge when separate approval is required;
+- widening a Frozen Core, governing specification, task write domain, or other project authority beyond what is already authorized.
+
+Those remain explicit current-authorization boundaries.
 
 ## Relationship to B-Minimal+ P0a
 
