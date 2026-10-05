@@ -1,0 +1,24 @@
+TASK=H3-B05-MANIFEST-V2-T1-F1-EXACT-CANDIDATE-REVERIFICATION
+CANDIDATE_SHA=59b5c7546ee05306547fa734447db3f6988cdae5
+CANDIDATE_TREE=cf8dd703ac83f3086f43820a8d4ca91adef6f753
+PLAN_BASE=734d85b9bbb7e975af231240488907135fbd2856
+RECONCILIATION_HEAD=afc3201fd433df6363d7bb6730f8e8a5712b2e2d
+PYTHON=/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python
+PYTHON_VERSION=Python 3.14.7
+
+$ python3 -m json.tool schemas/protected-model-release-manifest.v2.json
+PASS (exit 0)
+
+$ PYTHONPATH=experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_release_manifest.py
+..............                                                           [100%]
+14 passed in 0.01s
+
+$ /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m compileall -q experiments/persistent_local_index/tests/test_model_release_manifest.py
+PASS (exit 0)
+
+$ git diff --check 734d85b9bbb7e975af231240488907135fbd2856 59b5c7546ee05306547fa734447db3f6988cdae5
+PASS (exit 0)
+
+Historical reconciliation: all nine recorded historical blob IDs and SHA-256 digests matched exact blob bytes and a reachable historical path revision.
+Historical v1 preservation: PASS; v1 path absent from PLAN_BASE and F1, preserved historical blob 981977e06e0e3154b770739bf7523c1e477523dc retains protected-model-release-manifest.v1 and weights_sha256 semantics.
+Environment mutation, model execution, downloads, and protected media access: none.
