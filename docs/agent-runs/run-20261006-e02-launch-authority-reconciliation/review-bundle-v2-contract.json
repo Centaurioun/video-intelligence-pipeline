@@ -7,7 +7,9 @@
     "record_schema_version": "vip_fvs.review_bundle.v1",
     "disposition": "IMMUTABLE_READ_ONLY",
     "republish_as_v2": false,
-    "generic_v1_parser_inherits_v2_timebase_rule": false
+    "generic_v1_parser_inherits_v2_timebase_rule": false,
+    "blob_sha": "040d19f2770795e19cc2d2452a4101e07245ac12",
+    "blob_policy": "MUST_REMAIN_BYTE_IDENTICAL"
   },
   "successor_v2": {
     "path": "schemas/vip_fvs/review_bundle.v2.json",
