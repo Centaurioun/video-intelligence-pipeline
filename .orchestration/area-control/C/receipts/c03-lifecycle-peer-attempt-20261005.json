@@ -1,0 +1,33 @@
+{
+  "schema_version": "area-receipt-v1",
+  "area": "C",
+  "task_packet_id": "C03-LIFECYCLE-V102",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": null,
+  "observed_reasoning": null,
+  "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "write_domain": [
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    ".orchestration/remaining-work/runs/H3-C03/"
+  ],
+  "candidate": null,
+  "verification_disposition": "NOT_RUN",
+  "review_disposition": "NOT_RUN",
+  "consumed_contracts": [
+    "runtime=implementation/area-controller-v1-rollout-20261005@7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "core=h3-c03-core-v1.0.2@sha256:b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+    "project_authority=refs/heads/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a"
+  ],
+  "produced_contracts": [],
+  "problems": [
+    "PEER_THREAD_DISPATCH_BLOCKED"
+  ],
+  "unlocks": [],
+  "cross_area_event_refs": [],
+  "user_intervention_count": 0,
+  "created_at": "2026-10-06T00:00:34+03:00"
+}

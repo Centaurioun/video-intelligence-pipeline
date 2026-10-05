@@ -1,0 +1,34 @@
+{
+  "schema_version": "area-owner-decision-request.v1",
+  "request_id": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01",
+  "area": "C",
+  "status": "OWNER_ACTION_REQUIRED",
+  "question": "Should successor-enumeration/snapshot authority work remain a required part of full H3-C03 completion?",
+  "options": [
+    {
+      "id": "A",
+      "decision": "No. Explicitly disposition the separately pending successor-enumeration/snapshot work outside current C03 completion criteria and authorize the owning controller to reconcile the C03 dirty state against the existing frozen v1.0.2 lifecycle scope."
+    },
+    {
+      "id": "B",
+      "decision": "Yes. Define the bounded successor-enumeration/snapshot scope and explicitly authorize the required versioned core/Atlas/controller authority transition before any C04 launch."
+    }
+  ],
+  "evidence": [
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-C03/c02-dependency-reconciliation-20261005.json",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-C03/core-version-reconciliation/reconciliation.json",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md#sha256=b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+    ".orchestration/area-control/C/ledger/peer-thread-dispatch-debug-20261005.json"
+  ],
+  "current_state": {
+    "C03": "DIRTY_BY_CONTRACT_DELTA; no current candidate generation",
+    "C04": "PLANNED; hard dependency C03",
+    "C05": "PLANNED; hard dependencies C04 and B05",
+    "execution_disposition": "No C04 or C05 work launched; C03 v1.0.2 lifecycle peer task has no resolvable thread ID/status; exact-base worktree remains clean."
+  },
+  "resume_conditions": [
+    "Record option A or B as explicit owner authority.",
+    "Restore an observable actual peer thread ID/status for the already-provisioned C03-LIFECYCLE-V102 task, or safely disposition its queued setup before a new peer dispatch."
+  ],
+  "created_at": "2026-10-06T00:00:34+03:00"
+}

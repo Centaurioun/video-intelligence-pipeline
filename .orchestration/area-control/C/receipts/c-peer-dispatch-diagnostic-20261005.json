@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-receipt-v1",
+  "area": "C",
+  "task_packet_id": "C-PEER-DISPATCH-DIAG-01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": null,
+  "observed_reasoning": null,
+  "base_sha": "4af4c90d47eac0531191c11c76516c2590d70e37",
+  "write_domain": [],
+  "candidate": null,
+  "verification_disposition": "NOT_APPLICABLE_READ_ONLY_DIAGNOSTIC",
+  "review_disposition": "NOT_APPLICABLE",
+  "consumed_contracts": [
+    "C03-LIFECYCLE-V102 packet at controller/area/C@5c8a582f4e2c2f4178e8a6a7bec130b71d9007a3",
+    "create_thread client handle client-new-thread:38390a79-4aff-49a3-89e6-9e5476fa790c"
+  ],
+  "produced_contracts": [],
+  "problems": [
+    "PEER_THREAD_DISPATCH_BLOCKED"
+  ],
+  "unlocks": [],
+  "cross_area_event_refs": [],
+  "user_intervention_count": 0,
+  "created_at": "2026-10-06T00:00:34+03:00"
+}
