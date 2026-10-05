@@ -1,0 +1,120 @@
+schema_version: 1
+template_state: TEMPLATE
+execution_authorized: false
+
+benchmark:
+  benchmark_id: "<FROZEN_BENCHMARK_ID>"
+  benchmark_protocol_version: "<FROZEN_PROTOCOL_VERSION>"
+  corpus_version: "<FROZEN_CORPUS_VERSION>"
+  corpus_manifest_digest: "<DIGEST>"
+  sample_plan_digest: "<DIGEST>"
+  query_set_version: "<FROZEN_QUERY_SET_VERSION>"
+  query_set_digest: "<DIGEST>"
+  judgment_protocol_version: "<FROZEN_VERSION>"
+  metrics_protocol_version: "<FROZEN_VERSION>"
+  winner_rules_version: "<FROZEN_VERSION>"
+
+run:
+  run_id: "<UNIQUE_RUN_ID>"
+  candidate: "<VIP_V1_BASE_OR_VIP_V2_BASE_OR_VIP_V2_SO400M>"
+  run_status: "NOT_STARTED"
+  started_at: "<ISO8601>"
+  ended_at: "<ISO8601>"
+  actual_candidate_order_position: "<INTEGER_OR_NOT_APPLICABLE>"
+
+code:
+  repository: "Centaurioun/video-intelligence-pipeline"
+  code_sha: "<40_CHAR_SHA>"
+  branch_or_tag: "<REFERENCE>"
+  dirty_worktree_allowed: false
+
+model:
+  model_id: "<EXACT_MODEL_ID>"
+  frozen_revision: "<IMMUTABLE_REVISION>"
+  weights_sha256: "<LOCAL_HASH>"
+  processor_digest: "<LOCAL_HASH>"
+  image_preprocessing_digest: "<LOCAL_HASH>"
+  text_preprocessing_contract: "<FROZEN_CONTRACT>"
+  embedding_dimension: "<INTEGER>"
+  dtype: "float32"
+  normalization: "l2"
+  semantic_space_id: "<ID>"
+
+runtime:
+  os_name: "<VALUE>"
+  os_version_build: "<VALUE>"
+  architecture: "<VALUE>"
+  python_version: "<VALUE>"
+  python_executable_identity: "<VALUE>"
+  transformers_version: "<VALUE>"
+  torch_version: "<VALUE>"
+  numpy_version: "<VALUE>"
+  pillow_version: "<VALUE>"
+  tokenizer_dependencies:
+    - "<PACKAGE_VERSION_OR_NONE>"
+  ffmpeg_identity: "<VALUE>"
+  ffprobe_identity: "<VALUE>"
+  device: "<cpu_or_mps>"
+  mps_built: "<TRUE_FALSE_NOT_APPLICABLE>"
+  mps_available: "<TRUE_FALSE_NOT_APPLICABLE>"
+  relevant_environment:
+    PYTORCH_ENABLE_MPS_FALLBACK: "<VALUE_OR_UNSET>"
+    other_mps_variables: "<MAP_OR_NONE>"
+
+hardware:
+  machine_identifier: "<PSEUDONYMOUS_STABLE_ID>"
+  cpu: "<VALUE>"
+  gpu_or_accelerator: "<VALUE>"
+  memory_bytes: "<INTEGER>"
+  storage_volume_type: "<VALUE>"
+  power_mode: "<VALUE>"
+
+index:
+  isolated_index_root_reference: "<NON_SENSITIVE_REFERENCE>"
+  generation_id: "<ID>"
+  row_count: "<INTEGER>"
+  committed_vector_bytes: "<INTEGER>"
+  total_index_bytes: "<INTEGER>"
+  build_repetition_number: "<INTEGER>"
+  clean_build: true
+
+query_execution:
+  requested_top_k: 20
+  deterministic_tie_breaker: "<FROZEN_RULE>"
+  latency_probe_query_ids:
+    - "<QUERY_ID>"
+  warmup_count: 5
+  timed_repetitions_per_query: 20
+  cold_query_ids:
+    - "<QUERY_ID>"
+
+statistics:
+  bootstrap_resamples: 10000
+  bootstrap_seed: "<INTEGER>"
+  annotation_randomization_seed: "<INTEGER>"
+
+performance_measurement:
+  memory_method: "<FROZEN_COMMAND_OR_API>"
+  storage_method: "<FROZEN_COMMAND_OR_API>"
+  cooldown_policy: "<FROZEN_POLICY>"
+  os_cache_state_claim: "<WARM_UNKNOWN_OR_EXPLICITLY_CONTROLLED>"
+
+authorization:
+  model_acquisition_authority: "<REFERENCE_OR_NOT_APPLICABLE>"
+  benchmark_media_execution_authority: "<REFERENCE>"
+  full_archive_indexing_authorized: false
+
+outputs:
+  raw_ranked_results: "<REFERENCE>"
+  performance_results: "<REFERENCE>"
+  failure_log: "<REFERENCE>"
+  result_schema_version: 1
+
+validation:
+  candidate_identity_verified: "<TRUE_FALSE>"
+  corpus_digest_verified: "<TRUE_FALSE>"
+  sample_plan_digest_verified: "<TRUE_FALSE>"
+  query_set_digest_verified: "<TRUE_FALSE>"
+  semantic_space_isolated: "<TRUE_FALSE>"
+  protected_local_paths_committed: false
+  notes: "<OPTIONAL>"
