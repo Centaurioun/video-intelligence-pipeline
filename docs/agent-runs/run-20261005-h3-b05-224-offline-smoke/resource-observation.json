@@ -1,0 +1,15 @@
+{
+  "benchmarks_or_repetitions_satisfied": false,
+  "device": "cpu",
+  "model_load_wall_seconds": 0.1890234580496326,
+  "note": "Single-process smoke observations only; not benchmark evidence.",
+  "peak_rss_method": "resource.getrusage(RUSAGE_SELF).ru_maxrss",
+  "process_peak_rss": {
+    "bytes": 1092386816,
+    "raw_unit": "bytes",
+    "raw_value": 1092386816
+  },
+  "schema": "h3-b05-224-offline-smoke.resource-observation.v1",
+  "status": "B05_224_OUTPUT_CONTRACT_SMOKE_PASS",
+  "total_process_wall_seconds": 3.72886449994985
+}

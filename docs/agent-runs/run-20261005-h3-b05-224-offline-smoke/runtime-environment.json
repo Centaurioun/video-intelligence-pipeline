@@ -1,0 +1,63 @@
+{
+  "artifact_within_expected_root": true,
+  "downloads_performed": false,
+  "execution_device": "cpu",
+  "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+  "model_identity": "google/siglip-base-patch16-224",
+  "model_loaded": true,
+  "model_root": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "model_root_resolved": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "network_attempt_guard": {
+    "attempt_count": 0,
+    "attempts": [],
+    "create_connection": true,
+    "getaddrinfo": true,
+    "socket_connect": true,
+    "socket_connect_ex": true
+  },
+  "network_used": false,
+  "offline_controls": {
+    "DO_NOT_TRACK": "1",
+    "HF_DATASETS_OFFLINE": "1",
+    "HF_HUB_DISABLE_TELEMETRY": "1",
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1"
+  },
+  "package_install_performed": false,
+  "processor_assets_verified": [
+    "config.json",
+    "preprocessor_config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "spiece.model"
+  ],
+  "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+  "protected_media_used": false,
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "runtime": {
+    "deterministic_algorithms": true,
+    "executable": "/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python",
+    "packages": {
+      "Pillow": "12.3.0",
+      "huggingface-hub": "1.31.0",
+      "numpy": "2.5.3",
+      "safetensors": "0.8.0",
+      "sentencepiece": "0.2.2",
+      "tokenizers": "0.23.2",
+      "torch": "2.14.0",
+      "transformers": "5.17.0"
+    },
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7 (main, Aug  5 2026, 10:29:49) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "torch_num_threads": 1
+  },
+  "runtime_config_warnings": [
+    "Transformers emitted default bos_token_id/eos_token_id out-of-vocabulary warnings for values 49406/49407 against vocab_size=32000."
+  ],
+  "schema": "h3-b05-224-offline-smoke.runtime-environment.v1",
+  "status": "B05_224_OUTPUT_CONTRACT_SMOKE_PASS",
+  "status_timestamp_utc": "2026-10-05T03:08:56.852581+00:00",
+  "task": "H3-B05-HISTORICAL-224-OFFLINE-OUTPUT-CONTRACT-SMOKE",
+  "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8"
+}

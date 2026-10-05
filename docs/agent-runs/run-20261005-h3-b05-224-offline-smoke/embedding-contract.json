@@ -1,0 +1,85 @@
+{
+  "config_identity": {
+    "architectures": [
+      "SiglipModel"
+    ],
+    "config_sha256": "cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688",
+    "model_type": "siglip",
+    "text_hidden_size": 768,
+    "text_max_position_embeddings": 64,
+    "text_model_type": "siglip_text_model",
+    "text_projection_size": 768,
+    "vision_hidden_size": 768,
+    "vision_image_size": 224,
+    "vision_model_type": "siglip_vision_model",
+    "vision_patch_size": 16
+  },
+  "input_shapes": {
+    "input_ids": [
+      1,
+      64
+    ],
+    "pixel_values": [
+      1,
+      3,
+      224,
+      224
+    ]
+  },
+  "model_class": "SiglipModel",
+  "pipeline_outputs": {
+    "dimension": 768,
+    "dtype": "float32",
+    "finite": true,
+    "image_l2_norm": 1.0000000031379264,
+    "image_shape": [
+      1,
+      768
+    ],
+    "norm_absolute_tolerance": 1e-05,
+    "normalization_function": "persistent_local_index.embedding.l2_normalize",
+    "operation": "row-wise L2 normalization with float64 norm accumulation; contiguous float32 output",
+    "text_l2_norm": 0.9999999985449649,
+    "text_shape": [
+      1,
+      768
+    ]
+  },
+  "raw_model_outputs": {
+    "image_dtype": "float32",
+    "image_embedding_shape": [
+      1,
+      768
+    ],
+    "image_finite": true,
+    "raw_image_l2_norm": 14.798361205761063,
+    "raw_text_l2_norm": 17.375214084716568,
+    "text_dtype": "float32",
+    "text_embedding_shape": [
+      1,
+      768
+    ],
+    "text_finite": true
+  },
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "schema": "h3-b05-224-offline-smoke.embedding-contract.v1",
+  "semantic_space": {
+    "canonical_identity_procedure": "persistent_local_index.model_space.semantic_space_id(SemanticSpace)",
+    "historical_space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+    "identity_fields": {
+      "dtype": "float32",
+      "embedding_dim": 768,
+      "frozen_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+      "model_identity": "google/siglip-base-patch16-224",
+      "normalization": "l2",
+      "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+      "text_preprocessing_contract": "padding=max_length",
+      "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8"
+    },
+    "matches_historical_space_id": true,
+    "space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a"
+  },
+  "status": "B05_224_OUTPUT_CONTRACT_SMOKE_PASS",
+  "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8"
+}

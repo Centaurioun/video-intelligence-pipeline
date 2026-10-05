@@ -1,0 +1,125 @@
+{
+  "image": {
+    "configured_size": {
+      "height": 224,
+      "width": 224
+    },
+    "input_color_mode": "RGB",
+    "normalization": {
+      "do_normalize": true,
+      "do_rescale": true,
+      "image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "image_std": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "rescale_factor": 0.00392156862745098
+    },
+    "pixel_values_dtype": "torch.float32",
+    "pixel_values_shape": [
+      1,
+      3,
+      224,
+      224
+    ],
+    "synthetic_input_size": [
+      320,
+      240
+    ],
+    "tensor_keys": [
+      "pixel_values"
+    ]
+  },
+  "local_files_only": true,
+  "processor_class": "SiglipProcessor",
+  "processor_loaded_from_exact_local_root": true,
+  "schema": "h3-b05-224-offline-smoke.processor-contract.v1",
+  "status": "B05_224_OUTPUT_CONTRACT_SMOKE_PASS",
+  "synthetic_input": {
+    "image": {
+      "background_rgb": [
+        236,
+        238,
+        240
+      ],
+      "canvas_size": [
+        320,
+        240
+      ],
+      "drawing_operations": [
+        {
+          "bounds_xyxy": [
+            36,
+            28,
+            171,
+            185
+          ],
+          "fill_rgb": [
+            40,
+            120,
+            220
+          ],
+          "shape": "rectangle"
+        },
+        {
+          "bounds_xyxy": [
+            184,
+            54,
+            278,
+            148
+          ],
+          "fill_rgb": [
+            230,
+            142,
+            30
+          ],
+          "shape": "ellipse"
+        },
+        {
+          "fill_rgb": [
+            30,
+            70,
+            45
+          ],
+          "points_xy": [
+            20,
+            210,
+            300,
+            210
+          ],
+          "shape": "line",
+          "width": 7
+        }
+      ],
+      "generation": "Pillow RGB canvas with deterministic fixed drawing operations; no random seed or external asset"
+    },
+    "text": "A blue square beside an orange circle."
+  },
+  "text": {
+    "attention_mask_present": false,
+    "input_ids_dtype": "torch.int64",
+    "input_ids_shape": [
+      1,
+      64
+    ],
+    "model_config_text_max_position_embeddings": 64,
+    "padding_argument": "max_length",
+    "padding_side": "right",
+    "tensor_keys": [
+      "input_ids"
+    ],
+    "text_projection_size": 768,
+    "tokenizer_config_model_max_length": 64,
+    "tokenizer_model_input_names": [
+      "input_ids"
+    ],
+    "tokenizer_runtime_model_max_length": 64
+  },
+  "tokenizer_class": "SiglipTokenizer",
+  "trust_remote_code": false
+}

@@ -1,0 +1,25 @@
+{
+  "overall_pass": true,
+  "process": "single controlled CPU process",
+  "repeats": [
+    {
+      "image_max_abs_difference": 0.0,
+      "repeat": 1,
+      "text_max_abs_difference": 0.0,
+      "within_tolerance": true
+    },
+    {
+      "image_max_abs_difference": 0.0,
+      "repeat": 2,
+      "text_max_abs_difference": 0.0,
+      "within_tolerance": true
+    }
+  ],
+  "same_input_total_runs": 3,
+  "schema": "h3-b05-224-offline-smoke.repeatability.v1",
+  "status": "B05_224_OUTPUT_CONTRACT_SMOKE_PASS",
+  "tolerance": {
+    "metric": "maximum absolute elementwise difference",
+    "threshold": 1e-06
+  }
+}
