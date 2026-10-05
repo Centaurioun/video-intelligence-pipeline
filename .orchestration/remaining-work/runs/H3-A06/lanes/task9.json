@@ -1,12 +1,13 @@
 {
   "TASK": "H3-A06-H4-A-TASK9",
-  "STATUS": "COMPLETE",
+  "STATUS": "BUILD_GREEN",
   "GOAL": "H3-A06",
   "LANE": "H4-A-TASK9",
   "MODEL": "gpt-6-luna",
   "REASONING": "medium",
   "CONTROLLER_SNAPSHOT": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
   "BASE_SHA": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+  "HEAD_SHA": "64e25982bc76d2916d402b6e39dd2fd266b97cd7",
   "BRANCH": "agent/h3-a06/task9",
   "WRITE_SCOPE": [
     "tests/gate0/unit/test_h3_a06_task9_adversarial.py",
