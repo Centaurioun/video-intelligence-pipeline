@@ -52,6 +52,9 @@
     "host_id": "local",
     "model_override_at_creation": "gpt-6-luna",
     "reasoning_override_at_creation": "medium",
-    "dispatch_recorded_at": "2026-10-06T01:45:07+03:00"
+    "dispatch_recorded_at": "2026-10-06T01:45:07+03:00",
+    "order_deviation": "THREAD_CREATED_BEFORE_REMOTE_PACKET_PUSH",
+    "packet_became_remote_durable_at": "refs/heads/controller/area/B-AUX@d5cbb352c897ecb0dc4dbfd8e715bf3157de1721",
+    "original_prompt_scope_matches_packet": true
   }
 }
