@@ -1,0 +1,29 @@
+{
+  "schema": "h3-b05-224-processor-binding-identity-reconciliation.v1",
+  "task": "H3-B05-224-PROCESSOR-BINDING-IDENTITY-SUFFICIENCY-RECONCILIATION",
+  "type": "READ_ONLY_DIAGNOSTIC",
+  "status": "COMPLETE_NO_PRODUCT_OR_CONTRACT_CHANGES",
+  "source_branch": "codex/h3-b05-224-processor-binding-certification-gen3-20261005",
+  "source_head": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+  "processor_gate_status": "STILL_VERIFIED",
+  "candidate_identity_processor_binding": "INCOMPLETE",
+  "t1_required_but_missing": [],
+  "future_only_missing": [
+    "separately approved versioned closed processor/runtime payload and digest contract",
+    "processor_binding_digest value under that contract",
+    "runtime_processor_tokenizer_implementation name/version/revision/implementation_digest, or a separately mandatory approved runtime binding"
+  ],
+  "historical_candidate_status": "B05_224_BENCHMARK_CANDIDATE_NOT_ADMITTED",
+  "retroactive_status_impact": "Do not reopen the T1 PROCESSOR_BINDING evidence gate solely for the absent future identity binding; keep candidate identity binding incomplete and preserve separate admission blockers.",
+  "model_execution_during_task": false,
+  "network_used": false,
+  "product_contract_changed": false,
+  "authorized_write_scope": "docs/agent-runs/run-20261005-h3-b05-processor-binding-identity-reconciliation/**",
+  "durable_handoff": "docs/agent-runs/run-20261005-h3-b05-processor-binding-identity-reconciliation/reconciliation.md",
+  "problems": [
+    "P-H3-B05-CANDIDATE-IDENTITY-PROCESSOR-RUNTIME-OMISSION",
+    "P-H3-B05-CANDIDATE-IDENTITY-CONSTRUCTION-UNSPECIFIED",
+    "P-H3-B05-224-PROCESSOR-BINDING-REGISTER-STALE"
+  ],
+  "push_status": "PENDING_VERIFICATION"
+}
