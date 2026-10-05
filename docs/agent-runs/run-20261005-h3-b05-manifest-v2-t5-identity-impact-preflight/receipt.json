@@ -1,0 +1,73 @@
+{
+  "task": "H3-B05-MANIFEST-V2-T5-IDENTITY-IMPACT-PREFLIGHT-DURABILITY",
+  "type": "DOCUMENTATION_RECOVERY_ONLY",
+  "status": "REMOTE_DURABLE_PREFLIGHT",
+  "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
+  "branch": "preflight/h3-b05-manifest-v2-t5-identity-impact-durable-20261005",
+  "base_sha": "734d85b9bbb7e975af231240488907135fbd2856",
+  "authorities": {
+    "manifest_plan": "734d85b9bbb7e975af231240488907135fbd2856",
+    "candidate_identity_review": "APPROVE_WITH_AMENDMENTS",
+    "amended_identity_draft": "NOT_APPROVED",
+    "processor_binding_contract": "NOT_YET_APPROVED"
+  },
+  "scope": {
+    "authorized_paths": [
+      "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t5-identity-impact-preflight/preflight.md",
+      "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t5-identity-impact-preflight/receipt.json"
+    ],
+    "product_changes": false,
+    "test_changes": false,
+    "manifest_plan_modified": false,
+    "t4_implemented": false,
+    "t5_implemented": false,
+    "candidate_identity_sha256_constructed_or_accepted": false,
+    "ordinary_git_integrity_verifier_and_secret_scan_hashing_allowed": true
+  },
+  "findings": {
+    "unchanged_task5_fields": [
+      "Manifest schema version",
+      "raw_weights_content_sha256",
+      "weight_set_manifest_digest",
+      "processor_digest",
+      "image_preprocessing_digest",
+      "source_file_set_digest",
+      "release_file_set_digest",
+      "role_assignment_digest",
+      "status"
+    ],
+    "cross_check_only": [
+      "full_release_manifest_digest",
+      "space_id",
+      "source_release_transformation_manifest_sha256",
+      "verifier/tool identity",
+      "selection/license/acquisition evidence"
+    ],
+    "conditional_new_t5_fields": [
+      "candidate_identity_schema_version",
+      "candidate_identity_sha256"
+    ],
+    "conditional_additional_prerequisite": "processor_binding_digest under a separately approved closed/versioned processor-binding contract with complete evidence",
+    "t4_blocked_by_identity_contract": false,
+    "t4_separate_readiness_dependency": "Exact repaired T3/F3 candidate must be remotely durable and independently VERIFIED_PASS; prior T4 preflight reported REPORTED_NOT_VERIFIED.",
+    "t5_plan_impact": "Task-5-only plan amendment before identity-dependent implementation, unless fresh authority proves an already-approved exact contract supersedes this finding.",
+    "recommended_plan_action": "Keep the current plan unchanged and identity NOT_APPROVED; obtain owner approval of exact versioned candidate-identity and processor-binding contracts, then amend only Task 5 and its dependent packet."
+  },
+  "problems": [
+    "P-H3-B05-CANDIDATE-IDENTITY-CONSTRUCTION-UNSPECIFIED",
+    "P-H3-B05-CANDIDATE-IDENTITY-PROCESSOR-RUNTIME-OMISSION",
+    "P-H3-B05-CANDIDATE-IDENTITY-MULTIWEIGHT-SEMANTIC-PROJECTION",
+    "P-T4-DEPENDENCY-F3-UNVERIFIED"
+  ],
+  "verification": {
+    "workspace_verifier": "EXIT_1 with three findings: branch is not main; reference-pack source/map integrity check failed; prototype .env.local is absent or not ignored. Remaining verifier checks passed, including its tracked-file secret scan.",
+    "document_integrity": {
+      "preflight_md_sha256": "bb80fa69a31e15b3d21d600635f249014416444e906af7a8ae3ec37cd2c52432",
+      "verification_method": "shasum -a 256"
+    },
+    "receipt_json_parse": "PASS: python3 -m json.tool",
+    "scoped_secret_scan": "PASS: no high-confidence secret patterns in staged repository content",
+    "git_diff_check": "PASS: git diff --cached --check; staged paths are exactly the two authorized documentation files"
+  },
+  "push_status": "NON_FORCE_PUSH_PENDING"
+}
