@@ -447,6 +447,21 @@ def test_v2_file_sets_must_arrive_in_utf8_path_order(field):
         release_manifest.load_v2_manifest(_encoded(payload))
 
 
+def test_v2_single_runtime_weight_requires_raw_content_digest():
+    payload = _valid_v2_payload()
+    payload["raw_weights_content_sha256"] = None
+    with pytest.raises(ValueError, match="RAW_WEIGHT_DIGEST_NULLABILITY_INVALID"):
+        release_manifest.load_v2_manifest(_encoded(payload))
+
+
+def test_v2_null_transformation_requires_identical_file_projections():
+    payload = _valid_v2_payload()
+    payload["release_file_set"] = [dict(record) for record in payload["release_file_set"]]
+    payload["release_file_set"][0]["sha256"] = "9" * 64
+    with pytest.raises(ValueError, match="TRANSFORMATION_NULL_REQUIRES_IDENTICAL_FILE_SETS"):
+        release_manifest.load_v2_manifest(_encoded(payload))
+
+
 def test_non_finite_numeric_values_are_refused():
     raw = _encoded(_valid_v2_payload()).replace(b'"embedding_dim":768', b'"embedding_dim":NaN')
     with pytest.raises(ValueError, match="NON_FINITE_NUMBER"):

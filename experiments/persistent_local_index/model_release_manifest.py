@@ -320,6 +320,24 @@ def _validate_v2(value: Mapping[str, object]) -> None:
         ordered_paths = [record["relative_path"] for record in ordered]
         if actual_paths != ordered_paths:
             raise ValueError(f"FILE_SET_PATH_ORDER_INVALID:{field}")
+    release_weights = [
+        record for record in value["release_file_set"]
+        if record["role"] == "runtime_weight"
+    ]
+    if (len(release_weights) == 1) != (value["raw_weights_content_sha256"] is not None):
+        raise ValueError("RAW_WEIGHT_DIGEST_NULLABILITY_INVALID")
+    if value["source_release_transformation"] is None:
+        fields = ("relative_path", "role", "byte_size", "sha256")
+        source_projection = [
+            {field: record[field] for field in fields}
+            for record in value["source_file_set"]
+        ]
+        release_projection = [
+            {field: record[field] for field in fields}
+            for record in value["release_file_set"]
+        ]
+        if source_projection != release_projection:
+            raise ValueError("TRANSFORMATION_NULL_REQUIRES_IDENTICAL_FILE_SETS")
 
 
 def load_release_manifest(raw: bytes, *, enable_v2: bool) -> V1Manifest | V2Manifest:
