@@ -1,12 +1,25 @@
 # SigLIP2 Post-Completion Preparation Pack Design
 
 **Date:** 2026-10-05  
-**Status:** DRAFT FOR WRITTEN-SPEC REVIEW — underlying in-chat design approved  
+**Status:** IMPLEMENTED — original preparation design completed; package remains dormant and execution-unapproved  
 **Authority parent:** `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`  
 **Current implementation baseline snapshot:** `main@c818ae7ff32571161757c367b2ec79eb717775c6` (`SNAPSHOT`; reverify before later execution)  
 **Execution effect:** none; this design does not authorize SigLIP2 implementation, model acquisition, protected/archive-media execution, or full-archive indexing
 
 ---
+
+## Implementation Reconciliation
+
+The original design was implemented and final-audited through PR #51. The original package contained 45 planned artifacts: 29 migration-preparation artifacts and 16 benchmark-preparation artifacts.
+
+A later owner-authorized six-cycle hardening pass adds four **supplemental** artifacts without changing ADR-0002's migration direction:
+
+- `docs/migrations/siglip2-post-completion/29_SIX_CYCLE_HARDENING_AUDIT.md`
+- `docs/migrations/siglip2-post-completion/30_post-completion-refresh-receipt-template.yaml`
+- `docs/benchmarks/siglip-three-way/B16_PRE_EXECUTION_FREEZE_CHECKLIST.md`
+- `docs/benchmarks/siglip-three-way/B17_sample-plan-template.csv`
+
+These supplements close documentation lifecycle, post-completion refresh receipt, benchmark pre-freeze, and exact source-native sample-plan gaps identified after the original plan completed. They do not authorize model acquisition, migration implementation, protected-media execution, or full-archive indexing.
 
 ## 1. Purpose
 
