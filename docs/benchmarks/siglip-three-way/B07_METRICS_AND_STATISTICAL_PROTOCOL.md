@@ -239,7 +239,7 @@ These diagnostics describe annotation reliability. They are not candidate qualit
 
 Formal hypothesis tests are **not required** for winner selection.
 
-If added later, they must be declared before final result interpretation and appropriate to paired query-level data.
+If added later, they must be declared before final result interpretation and appropriate to the paired, clustered query design.
 
 Do not add a test after seeing a borderline result.
 
@@ -279,6 +279,7 @@ For every headline metric include:
 - K where relevant;
 - ground-truth mode restrictions;
 - number of queries;
+- number of unique analysis clusters;
 - number not computable;
 - candidate value;
 - pairwise deltas;
