@@ -1,0 +1,50 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R5",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "PREPARED",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "portfolio_goal": "C-GOAL",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "proposal_path": ".orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-r3-20261006.json",
+  "proposal_id": "C03-INDEXER-TRANSITION-AFTER-C02-P008-20261006-R3",
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "candidate": {
+    "branch": "verification/c03-contract-transition-proposal-review5-areaC-v2-20261006-0001",
+    "worktree": "/Users/yusuf/.codex/worktrees/c03-contract-proposal-r5/video-intelligence-pipeline",
+    "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R5/areaC-v2-20261006-0001.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R5/areaC-v2-20261006-0001.json"
+  ],
+  "review_scope": [
+    "Independently review proposal R3 against current accepted authority and exact H3-C03 frozen core v1.0.2.",
+    "Check each pinned consumed contract: persistent_index_terminal=3a799fdc1c928a7b04a8f55c05ad098a80878bcd; persistent_index_indexer=8400a3fb52945a539995b041f72c1f1370f64d40; persistent_index_storage=c95c180dc44abc59590249880d3162cc8aab7b56; locator_source_observation_semantics_v1=8dcbaaff709457652c9bc46ccf627f3854ae4f66.",
+    "Assess whether the exact composed-base gate requires recording/comparing every contract, blocks absent/unknown/mismatching fingerprints, requires shared-authority contract/core updates and exact verification before C03 launch, and avoids inference from unchanged paths/source.",
+    "Reconcile indexer source lineage: approved B02 blob 8400..., intermediate C02 parent blob 4ff..., final adopted C02 blob 8751..., current integration blob b61...; check no direct byte-parentage assertion.",
+    "Confirm immutable C03 v1.0.2, separate successor-authority boundary, and C04/C05 hard sequencing."
+  ],
+  "required_tests": [],
+  "required_review": [
+    "Return DONE, NEEDS_CONTEXT, BLOCKED, or FAILED with material findings and exact evidence refs.",
+    "Write only the assigned terminal receipt. It must include actual worker_mode=PEER_THREAD, requested model Luna, requested reasoning Medium, exact base SHA/tree, branch, candidate SHA/tree, review disposition, and evidence refs.",
+    "Compute the final candidate SHA/tree before writing the terminal receipt. Commit the complete terminal receipt exactly once with no placeholders; non-force push; never modify that receipt after terminal commit.",
+    "Git candidate/receipt is completion transport; do not wait for parent chat or depend on same-thread follow-up."
+  ],
+  "forbidden_scope": [
+    "No product/test/schema code, proposal, Atlas, frozen core, canonical controller, or area-state edits.",
+    "No merges/cherry-picks, contract substitution, C03 implementation, C04/C05 launch, owner decision, or R4 receipt modification.",
+    "No provider/cloud/media/export/model/Gate work, force push, reset, clean, or canonical-main integration."
+  ],
+  "created_at": "2026-10-06T01:47:20+03:00"
+}

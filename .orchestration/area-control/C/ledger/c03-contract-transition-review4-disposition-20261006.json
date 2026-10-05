@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-review-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R4",
+  "worker_mode": "PEER_THREAD",
+  "branch": "verification/c03-contract-transition-proposal-review4-areaC-v2-20261006-0001",
+  "terminal_branch_head": "a64c27a0ec08d8eaee8cc74e71253443a89563e8",
+  "terminal_branch_tree": "a2cfc8170b4aa4a08896f759c2b80d3ae23cd317",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R4/areaC-v2-20261006-0001.json",
+  "terminal_receipt_blob": "22a6ec0008e1ad97029d3d8b73ee8c631f3b534c",
+  "worker_status": "DONE",
+  "worker_review_disposition": "APPROVED_WITHIN_PROPOSAL_SCOPE",
+  "parent_disposition": "NOT_ACCEPTED_AS_GATING_REVIEW",
+  "reason": "The same assigned terminal receipt was committed with terminal_status=DONE and candidate_sha/tree=PENDING_COMMIT, then changed in a later commit to populate candidate identity. Lifecycle v2 requires receipt immutability after terminal commit; this gating review receipt is nonconformant.",
+  "receipt_history": [
+    {
+      "commit": "0f8391eb698989b921863c1a1f90e497e634fe90",
+      "parent": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "receipt_blob": "a182cecab4528e7c78ceb0fd68180b5fae75abb6",
+      "terminal_fields": "status=DONE; candidate_sha=PENDING_COMMIT; candidate_tree=PENDING_COMMIT"
+    },
+    {
+      "commit": "a64c27a0ec08d8eaee8cc74e71253443a89563e8",
+      "parent": "0f8391eb698989b921863c1a1f90e497e634fe90",
+      "receipt_blob": "22a6ec0008e1ad97029d3d8b73ee8c631f3b534c",
+      "change": "candidate_sha/tree fields changed after terminal commit"
+    }
+  ],
+  "substantive_findings": "The proposal review findings appear consistent with current C03 v1.0.2 pins and proposal R3, but the parent does not accept the receipt as the required independent gating disposition because its lifecycle violated immutability.",
+  "next_action": "Obtain a fresh independent PEER_THREAD review using a new task ID, unique branch, and unique terminal receipt path; do not modify or reuse R4 receipt.",
+  "created_at": "2026-10-06T01:48:08+03:00"
+}
