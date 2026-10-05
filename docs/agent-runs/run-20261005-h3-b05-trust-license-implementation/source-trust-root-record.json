@@ -55,6 +55,7 @@
     "value": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
     "time_scope": "HISTORICAL_EVIDENCE_ONLY"
   },
+  "digest_interpretation": "BYTE_INTEGRITY_ONLY_NOT_PUBLISHER_AUTHENTICATION_OR_IDENTITY_AUTHORITY",
   "evidence_references": [
     {
       "repository_commit": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
@@ -101,9 +102,9 @@
     "evidence_time_scope": "HISTORICAL_ACQUISITION_NOT_CURRENT_BYTE_VERIFICATION"
   },
   "trust_assumptions": [
-    "Historical platform-mediated repository metadata and revision-bound tree records are accepted as the bounded project evidence basis described by the approved B_PLUS_D policy, subject to their recorded endpoint and account-security assumptions.",
-    "Historical acquisition receipt and artifact hashes support chain-of-custody consistency and byte integrity for the historical acquisition record only.",
-    "An owner trust-root record expresses a bounded project decision and cannot make inaccurate source evidence true or grant legal rights."
+    "HISTORICAL_PLATFORM_MEDIATED_METADATA_AND_REVISION_RECORDS_ARE_BOUNDED_PROJECT_EVIDENCE_SUBJECT_TO_ENDPOINT_AND_ACCOUNT_SECURITY_ASSUMPTIONS",
+    "ACQUISITION_RECEIPT_AND_ARTIFACT_HASHES_SUPPORT_HISTORICAL_CHAIN_OF_CUSTODY_AND_BYTE_INTEGRITY_ONLY",
+    "OWNER_TRUST_ROOT_IS_A_BOUNDED_PROJECT_DECISION_NOT_SOURCE_AUTHENTICATION_OR_LEGAL_RIGHTS"
   ],
   "non_claims": [
     "CRYPTOGRAPHIC_PUBLISHER_ATTESTATION",
