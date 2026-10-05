@@ -20,6 +20,7 @@ benchmark:
   winner_rules_version: "<FROZEN_VERSION>"
   winner_rules_digest: "<DIGEST>"
   pre_execution_freeze_receipt_reference: "<B16_COMPLETED_RECEIPT_REFERENCE>"
+  pre_execution_freeze_receipt_digest: "<DIGEST>"
   result_schema_version: 2
 
 run:
@@ -119,7 +120,7 @@ outputs:
   performance_results: "<REFERENCE>"
   failure_log: "<REFERENCE>"
   result_schema_version: 2
-  completed_result_manifest_digest: "<DIGEST_OR_NOT_YET_AVAILABLE>"
+  result_artifact_reference: "<FUTURE_RESULT_REFERENCE_OR_NOT_YET_AVAILABLE>"
 
 validation:
   candidate_identity_verified: "<TRUE_FALSE>"
