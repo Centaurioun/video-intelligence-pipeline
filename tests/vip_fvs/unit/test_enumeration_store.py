@@ -202,12 +202,37 @@ def test_corrupt_authority_generation_ledger_fails_closed(tmp_path):
         _ = store.authority_generation
 
 
+def test_removed_authority_event_is_detected_instead_of_rolling_back_generation(tmp_path):
+    store = EnumerationStore(tmp_path)
+    store._record_authority_event("decision", "synthetic-decision-1")
+    event_path = next((tmp_path / "authority-events").glob("*.json"))
+    event_path.unlink()
+    with pytest.raises(ValueError, match="AUTHORITY_GENERATION_CHANGED"):
+        _ = store.authority_generation
+
+
+def test_colon_synthetic_marker_cannot_bypass_contract_identity_validation(tmp_path):
+    path = tmp_path / "registry.json"
+    body = json.loads(synthetic_registry(implementation_id="producer-impl"))
+    body["producers"][0]["producer_id"] = "synthetic:producer"
+    body["issuers"][0]["issuer_id"] = "test:issuer"
+    path.write_bytes(canonical_json_bytes(body))
+    with pytest.raises(ValueError):
+        load_production_registry(path, TrustRegistryReleasePin(1, "0" * 64))
+
+
 def test_changed_registry_bytes_are_registry_drift_under_existing_pin():
     first = load_synthetic(synthetic_registry())
-    changed = load_synthetic(synthetic_registry(generation=2))
     pin = TrustRegistryReleasePin(first.registry_generation, first.registry_digest)
+    changed_generation = load_synthetic(synthetic_registry(generation=2))
     with pytest.raises(RegistryDriftError, match="REGISTRY_DRIFT"):
-        verify_registry_pin(changed, pin)
+        verify_registry_pin(changed_generation, pin)
+    body = json.loads(synthetic_registry())
+    body["producers"][0]["implementation_digest"] = "9" * 64
+    changed_bytes = load_synthetic(canonical_json_bytes(body))
+    assert changed_bytes.registry_generation == first.registry_generation
+    with pytest.raises(RegistryDriftError, match="REGISTRY_DRIFT"):
+        verify_registry_pin(changed_bytes, pin)
 
 
 def test_producer_registry_lookup_checks_implementation_and_configuration():

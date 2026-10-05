@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import tempfile
 from typing import Any, Callable, Mapping
 
 from . import enumeration_contracts as contracts
@@ -364,15 +365,16 @@ class EnumerationStore:
         registry.require_issuer(authenticated_writer, contracts.POLICY_ROLE)
         decision = self.get_policy_decision(revocation.decision_id)
         contracts.validate_revocation_binding(decision, revocation)
-        stream_id = self._revocation_stream_id(revocation.decision_id)
-        current = self.resolve_bytes(stream_id)
-        proposed = contracts.canonical_json_bytes(revocation.to_dict())
-        if current == b'{"status":"UNREVOKED"}':
-            # Publish revocation state first: interruption can never expose a
-            # successfully stored revocation as unrevoked.
-            self.create_once_bytes(stream_id, proposed)
-        elif current != proposed:
-            raise ValueError("IDENTITY_PAYLOAD_CONFLICT")
+        self._ensure_revocation_stream(revocation.decision_id)
+        for path in (self.root / "records").glob("*.json"):
+            try:
+                body = json.loads(path.read_bytes(), object_pairs_hook=_unique_object)
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                raise DurableRecordUnresolvedError() from exc
+            if (isinstance(body, Mapping) and body.get("schema_version") == contracts.REVOCATION_SCHEMA
+                    and body.get("decision_id") == revocation.decision_id
+                    and body.get("revocation_id") != revocation.revocation_id):
+                raise ValueError("IDENTITY_PAYLOAD_CONFLICT")
         result = self._put_typed("revocation", revocation.revocation_id, revocation)
         self._record_authority_event("revocation", revocation.revocation_id)
         return result
@@ -385,15 +387,26 @@ class EnumerationStore:
         self.resolve_bytes("decision:" + decision_id)
         raw = self.resolve_bytes(stream_id)
         if raw == b'{"status":"UNREVOKED"}':
-            return "UNREVOKED"
-        try:
-            body = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
-            record = contracts.RevocationRecord.from_dict(body)
-            if record.decision_id != decision_id:
-                raise ValueError("revocation stream binding mismatch")
-            return "REVOKED"
-        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
-            raise DurableRecordUnresolvedError() from exc
+            status_marker = True
+        else:
+            raise DurableRecordUnresolvedError()
+        matches: list[contracts.RevocationRecord] = []
+        records_dir = self.root / "records"
+        if records_dir.exists():
+            for path in records_dir.glob("*.json"):
+                try:
+                    body = json.loads(path.read_bytes(), object_pairs_hook=_unique_object)
+                    if isinstance(body, Mapping) and body.get("schema_version") == contracts.REVOCATION_SCHEMA:
+                        record = contracts.RevocationRecord.from_dict(body)
+                        if record.decision_id == decision_id:
+                            matches.append(record)
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+                    raise DurableRecordUnresolvedError() from exc
+        if not matches:
+            return "UNREVOKED" if status_marker else "UNRESOLVED"
+        if len(matches) != 1 or not self._has_authority_event("revocation", matches[0].revocation_id):
+            raise DurableRecordUnresolvedError()
+        return "REVOKED"
 
     def put_receipt(self, receipt: contracts.CompletedEnumerationReceipt) -> bytes:
         if type(receipt) is not contracts.CompletedEnumerationReceipt:
@@ -430,8 +443,22 @@ class EnumerationStore:
         event_id = f"{kind}:{identity}"
         event_dir = self.root / "authority-events"
         event_dir.mkdir(parents=True, exist_ok=True)
-        path = event_dir / (hashlib.sha256(event_id.encode("utf-8")).hexdigest() + ".json")
-        raw = contracts.canonical_json_bytes({"kind": kind, "id": identity})
+        path = self._authority_event_path(kind, identity)
+        if path.exists():
+            try:
+                existing = path.read_bytes()
+                body = json.loads(existing, object_pairs_hook=_unique_object)
+                if (not isinstance(body, Mapping) or body.get("kind") != kind
+                        or body.get("id") != identity
+                        or set(body) != {"authority_generation", "kind", "id"}
+                        or contracts.canonical_json_bytes(body) != existing):
+                    raise ValueError("corrupt authority event")
+                self.authority_generation
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                raise DurableRecordUnresolvedError() from exc
+            return existing
+        generation = self.authority_generation + 1
+        raw = contracts.canonical_json_bytes({"authority_generation": generation, "kind": kind, "id": identity})
         try:
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except FileExistsError:
@@ -451,28 +478,84 @@ class EnumerationStore:
             os.fsync(directory_fd)
         finally:
             os.close(directory_fd)
+        self._write_generation_head(generation)
         return raw
+
+    def _authority_event_path(self, kind: str, identity: str) -> Path:
+        event_id = f"{kind}:{identity}"
+        return self.root / "authority-events" / (hashlib.sha256(event_id.encode("utf-8")).hexdigest() + ".json")
+
+    def _has_authority_event(self, kind: str, identity: str) -> bool:
+        path = self._authority_event_path(kind, identity)
+        if not path.exists():
+            return False
+        self.authority_generation
+        try:
+            body = json.loads(path.read_bytes(), object_pairs_hook=_unique_object)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise DurableRecordUnresolvedError() from exc
+        return isinstance(body, Mapping) and body.get("kind") == kind and body.get("id") == identity
+
+    def _write_generation_head(self, generation: int) -> None:
+        path = self.root / "authority-generation.json"
+        raw = contracts.canonical_json_bytes({"authority_generation": generation})
+        fd, temporary = tempfile.mkstemp(prefix="authority-generation-", dir=self.root)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, path)
+            directory_fd = os.open(self.root, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
 
     @property
     def authority_generation(self) -> int:
         directory = self.root / "authority-events"
-        if not directory.exists():
-            return 1
-        count = 0
-        for path in directory.glob("*.json"):
+        generations: list[int] = []
+        for path in directory.glob("*.json") if directory.exists() else ():
             try:
                 body = json.loads(path.read_bytes(), object_pairs_hook=_unique_object)
             except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                 raise DurableRecordUnresolvedError() from exc
-            if not isinstance(body, Mapping) or body.get("kind") not in {"decision", "revocation"}:
+            if (not isinstance(body, Mapping)
+                    or set(body) != {"authority_generation", "kind", "id"}
+                    or body.get("kind") not in {"decision", "revocation"}
+                    or not isinstance(body.get("id"), str)
+                    or isinstance(body.get("authority_generation"), bool)
+                    or not isinstance(body.get("authority_generation"), int)):
                 raise DurableRecordUnresolvedError()
             identity = body.get("id")
             event_id = f"{body['kind']}:{identity}" if isinstance(identity, str) and identity else ""
             expected_name = hashlib.sha256(event_id.encode("utf-8")).hexdigest() + ".json" if event_id else ""
             if path.name != expected_name or contracts.canonical_json_bytes(body) != path.read_bytes():
                 raise DurableRecordUnresolvedError()
-            count += 1
-        generation = count + 1
+            generations.append(body["authority_generation"])
+        if sorted(generations) != list(range(2, 2 + len(generations))):
+            raise ValueError("AUTHORITY_GENERATION_CHANGED")
+        generation = max(generations, default=1)
+        head_path = self.root / "authority-generation.json"
+        if head_path.exists():
+            try:
+                head = json.loads(head_path.read_bytes(), object_pairs_hook=_unique_object)
+                head_generation = head["authority_generation"]
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+                raise DurableRecordUnresolvedError() from exc
+            if (set(head) != {"authority_generation"} or isinstance(head_generation, bool)
+                    or not isinstance(head_generation, int)):
+                raise DurableRecordUnresolvedError()
+            if head_generation > generation:
+                raise ValueError("AUTHORITY_GENERATION_CHANGED")
+            if head_generation < generation:
+                self._write_generation_head(generation)
+        elif generation > 1:
+            self._write_generation_head(generation)
         if generation > _MAX_GENERATION:
             raise ValueError("AUTHORITY_GENERATION_CHANGED")
         return generation
@@ -488,18 +571,13 @@ class EnumerationStore:
             self.create_once_bytes(stream_id, b'{"status":"UNREVOKED"}')
             return
         raw = self.resolve_bytes(stream_id)
-        if raw == b'{"status":"UNREVOKED"}':
-            return
-        try:
-            record = contracts.RevocationRecord.from_dict(json.loads(raw.decode("utf-8")))
-            if record.decision_id != decision_id:
-                raise ValueError("revocation stream binding mismatch")
-        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
-            raise DurableRecordUnresolvedError() from exc
+        if raw != b'{"status":"UNREVOKED"}':
+            raise DurableRecordUnresolvedError()
 
     def snapshot_authority(self) -> "AuthoritySnapshot":
         registry = self._require_pinned_registry()
         directory = self.root / "authority-events"
+        event_identities: set[tuple[str, str]] = set()
         if directory.exists():
             for path in directory.glob("*.json"):
                 try:
@@ -509,7 +587,31 @@ class EnumerationStore:
                         self.get_revocation_status(decision.decision_id)
                     else:
                         self.get_revocation(event["id"])
-                except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+                    event_identities.add((event["kind"], event["id"]))
+                except ValueError as exc:
+                    if "AUTHORITY_GENERATION_CHANGED" in str(exc):
+                        raise
+                    raise DurableRecordUnresolvedError() from exc
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
+                    raise DurableRecordUnresolvedError() from exc
+        records = self.root / "records"
+        if records.exists():
+            for path in records.glob("*.json"):
+                try:
+                    body = json.loads(path.read_bytes(), object_pairs_hook=_unique_object)
+                    if isinstance(body, Mapping) and body.get("schema_version") == contracts.POLICY_SCHEMA:
+                        decision = contracts.ScopePolicyDecision.from_dict(body)
+                        if ("decision", decision.decision_id) not in event_identities:
+                            raise ValueError("AUTHORITY_GENERATION_CHANGED")
+                    elif isinstance(body, Mapping) and body.get("schema_version") == contracts.REVOCATION_SCHEMA:
+                        revocation = contracts.RevocationRecord.from_dict(body)
+                        if ("revocation", revocation.revocation_id) not in event_identities:
+                            raise ValueError("AUTHORITY_GENERATION_CHANGED")
+                except ValueError as exc:
+                    if "AUTHORITY_GENERATION_CHANGED" in str(exc):
+                        raise
+                    raise DurableRecordUnresolvedError() from exc
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
                     raise DurableRecordUnresolvedError() from exc
         return AuthoritySnapshot(self.authority_generation, registry.registry_generation, registry.registry_digest)
 
