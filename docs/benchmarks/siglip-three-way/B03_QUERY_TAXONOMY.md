@@ -24,6 +24,7 @@ Each query has:
 
 - unique `query_id`;
 - optional `concept_pair_id` linking Turkish/English equivalents;
+- required `analysis_cluster_id` used for uncertainty resampling: matched Turkish/English concept pairs share one cluster; unmatched queries use their own `query_id`;
 - language;
 - category/subcategory;
 - difficulty tier;
@@ -50,6 +51,8 @@ EN: a single dancer on stage
 The wording should be natural in each language, not mechanically literal when that would change meaning or naturalness.
 
 Do not add one language only after seeing it perform worse.
+
+For matched Turkish/English pairs, assign the same `analysis_cluster_id` to both rows so uncertainty resampling does not incorrectly treat translated versions of one concept as independent queries.
 
 ## Taxonomy
 
@@ -191,7 +194,8 @@ Before freeze, report counts by:
 - language;
 - category;
 - difficulty;
-- matched-language pair status.
+- matched-language pair status;
+- analysis-cluster count.
 
 Avoid a benchmark dominated by:
 
