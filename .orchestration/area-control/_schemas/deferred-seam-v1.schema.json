@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "deferred-seam-v1",
+  "title": "VIP Deferred Cross-Area Seam",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "seam_id",
+    "affected_areas",
+    "conflict_dimensions",
+    "paths",
+    "contracts",
+    "authority_surfaces",
+    "evidence_refs",
+    "blocking_scope",
+    "independent_work_allowed",
+    "required_tests",
+    "requalification_requirements",
+    "forbidden_scope",
+    "seam_controller_recommendation",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {"const": "deferred-seam-v1"},
+    "seam_id": {"type": "string", "pattern": "^SEAM-[A-Z0-9-]+-[0-9]{3}$"},
+    "affected_areas": {"type": "array", "items": {"enum": ["B-AUX", "C", "D", "E", "F", "G"]}, "minItems": 2, "uniqueItems": true},
+    "conflict_dimensions": {"type": "array", "items": {"enum": ["FILE_OVERLAP", "CONTRACT_OVERLAP", "DEPENDENCY_OVERLAP", "AUTHORITY_OVERLAP"]}, "minItems": 1, "uniqueItems": true},
+    "paths": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "contracts": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "authority_surfaces": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "candidate_refs": {"type": "array", "items": {"$ref": "#/$defs/ref_record"}},
+    "evidence_refs": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "uniqueItems": true},
+    "blocking_scope": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "uniqueItems": true},
+    "independent_work_allowed": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "required_tests": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "requalification_requirements": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "uniqueItems": true},
+    "forbidden_scope": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "seam_controller_recommendation": {"type": "string", "minLength": 1},
+    "created_at": {"type": "string", "format": "date-time"}
+  },
+  "$defs": {
+    "ref_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "sha"],
+      "properties": {
+        "ref": {"type": "string", "minLength": 1},
+        "sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+      }
+    }
+  },
+  "description": "Immutable seam packet. Resolution is represented by later evidence and requalification; this packet is not mutated to closed."
+}
