@@ -1,6 +1,6 @@
 # Post-Completion Refresh Protocol
 
-**Information state:** `FROZEN_PROCEDURE` + `NOT_AUTHORIZED_FOR_EXECUTION`  
+**Information state:** `INFERRED_DESIGN` + `REVERIFY_AT_V1_COMPLETION` + `NOT_AUTHORIZED_FOR_EXECUTION`  
 **When to run:** immediately after current V1 Base reaches its separately verified completion boundary, before actual SigLIP2 migration design/implementation.
 
 ## Purpose
