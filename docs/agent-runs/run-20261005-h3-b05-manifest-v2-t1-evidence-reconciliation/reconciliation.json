@@ -175,5 +175,5 @@
     },
     "task_diff_check": "PASS"
   },
-  "push_status": "NON_FORCE_PUSH_AUTHORIZED_BY_TASK; pending final branch synchronization"
+  "push_status": "NON_FORCE_PUSHED; this terminal record is included on reconciliation/h3-b05-manifest-v2-t1-evidence-count-20261005 and its final HEAD-to-origin equality is verified after push/fetch."
 }
