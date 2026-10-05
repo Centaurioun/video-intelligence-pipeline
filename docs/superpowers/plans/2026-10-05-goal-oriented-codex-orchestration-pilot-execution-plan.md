@@ -20,6 +20,16 @@
 - For the final fresh evidence review: use `requesting-code-review`.
 - Do not invoke implementation-oriented custom-agent creation in this spike; permanent role definitions are a post-pilot architecture step.
 
+## Model / reasoning policy
+
+- The Main Controller is launched by the user as **Luna High**.
+- Every controller-created peer worker, native subagent fallback, and nested read-only helper should run as **Luna Medium**.
+- Use the actual Luna model identifier exposed by the harness; do not guess a slug.
+- If the harness exposes per-worker model/reasoning controls, explicitly set Luna + Medium for every worker.
+- If only global subagent defaults are exposed, use/configure the supported defaults for Luna Medium within the bounded pilot environment, without mutating unrelated user configuration when avoidable.
+- If the harness cannot override worker model/reasoning independently of the parent, record `MODEL_ROUTING_NOT_SUPPORTED` or `MODEL_ROUTING_NOT_OBSERVED`; do not claim Medium.
+- Record requested and observed model/reasoning per worker in durable pilot evidence.
+
 ## Global Constraints
 
 - No product source or product-test modification.
@@ -97,7 +107,10 @@ Record independently:
 - worker/thread listing/status;
 - bounded wait/event subscription;
 - app-server or orchestration-bridge primitive, if callable;
-- nested read-only helper support, if observable.
+- nested read-only helper support, if observable;
+- explicit per-worker model selection;
+- explicit per-worker reasoning-effort selection;
+- worker inheritance behavior for model/reasoning.
 
 Do not infer support from documentation alone.
 
@@ -120,8 +133,14 @@ Required shape:
     "same_worker_followup": "SUPPORTED|NOT_SUPPORTED|NOT_OBSERVED",
     "worker_status_listing": "SUPPORTED|NOT_SUPPORTED|NOT_OBSERVED",
     "bounded_wait": "SUPPORTED|NOT_SUPPORTED|NOT_OBSERVED",
-    "callable_app_server_or_bridge": "SUPPORTED|NOT_SUPPORTED|NOT_OBSERVED"
+    "callable_app_server_or_bridge": "SUPPORTED|NOT_SUPPORTED|NOT_OBSERVED",
+    "worker_model_override": "SUPPORTED|NOT_SUPPORTED|NOT_OBSERVED",
+    "worker_reasoning_override": "SUPPORTED|NOT_SUPPORTED|NOT_OBSERVED"
   },
+  "requested_controller_model": "Luna",
+  "requested_controller_reasoning": "High",
+  "requested_worker_model": "Luna",
+  "requested_worker_reasoning": "Medium",
   "preferred_worker_mode": "PEER_THREAD|SUBAGENT_FALLBACK|NONE"
 }
 ```
@@ -175,6 +194,7 @@ Worker C — `E_CHAIN_DAG`
 - no implementation proposal.
 
 Every brief must:
+- request/configure the worker as Luna Medium when the active harness permits it;
 - name exact repository;
 - state read-only scope;
 - state exact output JSON path;
@@ -294,6 +314,8 @@ Do not copy whole child transcripts.
 `worker-outcomes.json` contains:
 - worker IDs;
 - task names;
+- requested model/reasoning;
+- observed model/reasoning when exposed;
 - statuses;
 - report-derived findings/blockers;
 - dispatch/completion evidence;
@@ -333,9 +355,17 @@ Required fields:
   "pilot_base_sha": "...",
   "pilot_base_tree": "...",
   "pilot_branch": "...",
-  "controller": {},
+  "controller": {
+    "requested_model": "Luna",
+    "requested_reasoning": "High"
+  },
   "capabilities": {},
   "worker_mode_used": "PEER_THREAD|SUBAGENT_FALLBACK|NONE",
+  "worker_model_policy": {
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "routing_result": "COMPLIANT|NOT_SUPPORTED|NOT_OBSERVED|MIXED"
+  },
   "workers": [],
   "parallelism_evidence": {},
   "recovery": {},
@@ -404,6 +434,7 @@ If review finds a Critical/Important defect in evidence classification:
 Return only:
 - pilot status;
 - worker mode;
+- worker model-routing result;
 - whether peer worker creation was observed;
 - whether same-worker recovery worked;
 - whether parallel dispatch worked;
