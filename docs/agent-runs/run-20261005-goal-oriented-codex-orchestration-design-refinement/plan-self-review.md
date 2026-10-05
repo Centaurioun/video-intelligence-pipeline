@@ -98,3 +98,25 @@ PASS: outcome directly chooses the next architecture branch.
 Approve this plan for one Codex execution session.
 
 The execution should begin with a single pinned Main Codex controller. Yusuf should paste only the initial Goal/plan handoff; no intermediate routing should be performed unless the controller reaches an explicit owner gate.
+
+## Model-routing amendment review
+
+The user selected the Main Controller as Luna High and requires controller-created workers to use Luna Medium.
+
+Six-cycle amendment check:
+
+1. **Goal fidelity:** PASS — High is reserved for orchestration/reconciliation; Medium is the worker default.
+2. **Capability honesty:** PASS — requested and observed worker model/reasoning are recorded separately.
+3. **No guessed identifiers:** PASS — the active harness supplies the actual Luna identifier; the plan does not invent a slug.
+4. **Fallback safety:** PASS — inability to override workers is recorded as NOT_SUPPORTED/NOT_OBSERVED rather than silently inherited and called compliant.
+5. **Context/cost control:** PASS — worker reasoning is bounded to Medium by policy when supported.
+6. **Decision value:** PASS — orchestration PASS/PARTIAL/FAIL and model-routing compliance are reported as distinct findings.
+
+## Procedural pre-approval review
+
+The owner pre-approved routine Superpowers methodology gates for this orchestration initiative.
+
+This removes repetitive approval pauses between:
+brainstorming -> spec refinement -> writing-plans -> bounded execution -> review/remediation.
+
+It does not widen substantive project authority. Protected/archive execution, model/provider actions, production/Gate promotion, destructive Git, and other explicitly protected boundaries remain separately gated.
