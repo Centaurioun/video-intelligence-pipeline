@@ -1,0 +1,96 @@
+{
+  "schema": "h3-b05-224-processor-exact-call-contract.v1",
+  "recorded_before_execution": true,
+  "model_identity": "google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+  "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+  "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+  "processor_loading": {
+    "processor_class": "SiglipProcessor",
+    "tokenizer_class": "SiglipTokenizer",
+    "image_processor_class": "SiglipImageProcessor",
+    "explicit_arguments": {
+      "pretrained_path": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "local_files_only": true,
+      "trust_remote_code": false
+    }
+  },
+  "text_call": {
+    "api": "SiglipProcessor.__call__",
+    "input": "A blue square beside an orange circle.",
+    "explicit_kwargs": {
+      "padding": "max_length",
+      "truncation": true,
+      "max_length": 64,
+      "return_tensors": "pt",
+      "add_special_tokens": true,
+      "stride": 0,
+      "is_split_into_words": false,
+      "pad_to_multiple_of": null,
+      "padding_side": "right",
+      "return_token_type_ids": false,
+      "return_attention_mask": false,
+      "return_overflowing_tokens": false,
+      "return_special_tokens_mask": false,
+      "return_offsets_mapping": false,
+      "return_length": false,
+      "verbose": true,
+      "tokenizer_kwargs": null
+    },
+    "library_default_or_config_derived_values": {
+      "text_pair": "None; unused and omitted",
+      "token_limit": "Explicit max_length=64; independently agrees with model/tokenizer config value 64",
+      "padding_side": "Explicit right; agrees with tokenizer configuration",
+      "special_token_ids": "Resolved from exact local tokenizer assets; observed in offline-rerun.json"
+    }
+  },
+  "image_call": {
+    "api": "SiglipProcessor.__call__",
+    "input": {
+      "mode": "RGB",
+      "synthetic_image_recipe": "processor_evidence_harness.py::_synthetic_image",
+      "canvas_size": [320, 240],
+      "pixel_bytes_sha256_is_recorded_after_generation": true
+    },
+    "explicit_kwargs": {
+      "return_tensors": "pt",
+      "do_convert_rgb": true,
+      "do_resize": true,
+      "size": {"height": 224, "width": 224},
+      "resample": 3,
+      "default_to_square": true,
+      "crop_size": null,
+      "do_center_crop": false,
+      "do_rescale": true,
+      "rescale_factor": 0.00392156862745098,
+      "do_normalize": true,
+      "image_mean": [0.5, 0.5, 0.5],
+      "image_std": [0.5, 0.5, 0.5],
+      "do_pad": false,
+      "pad_size": null,
+      "data_format": "channels_first",
+      "input_data_format": "channels_last",
+      "disable_grouping": true
+    },
+    "library_default_or_config_derived_values": {
+      "crop": "Explicitly disabled; no crop is applied",
+      "resize": "Explicit overrides mirror exact local preprocessor_config.json values",
+      "unpassed_kwargs": "No implicit image transform override is intended; remaining call/library fields retain processor implementation defaults and are enumerated in defaults-vs-explicit.json"
+    }
+  },
+  "execution": {
+    "device": "CPU",
+    "runs": 3,
+    "repeats": 2,
+    "network": "guarded socket APIs; must record zero attempts",
+    "downloads": "forbidden and must remain false",
+    "benchmark_quality_evidence": false
+  },
+  "source_code": {
+    "path": "docs/agent-runs/run-20261005-h3-b05-224-processor-binding-closure/processor_evidence_harness.py",
+    "git_commit": "recorded after the harness is committed and before execution",
+    "git_blob_oid": "recorded in processor-code-binding.json",
+    "sha256": "recorded in processor-code-binding.json"
+  }
+}
