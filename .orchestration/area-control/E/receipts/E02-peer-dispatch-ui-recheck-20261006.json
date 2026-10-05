@@ -1,0 +1,50 @@
+{
+  "schema_version": "area-controller-peer-dispatch-recheck.v1",
+  "receipt_id": "E02-peer-dispatch-ui-recheck-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "controller_generation": "E-main-20261005T232713+0300",
+  "goal_id": "E02_RECONCILED_LAUNCH_AND_AREA_CONTINUATION",
+  "status": "PEER_THREAD_DISPATCH_BLOCKED",
+  "rechecks": [
+    {
+      "primitive": "mcp__codex_app__create_thread",
+      "requested_model": "Luna",
+      "requested_reasoning": "Medium",
+      "tool_model": "gpt-6-luna",
+      "tool_thinking": "medium",
+      "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+      "branch": "review/e02-mat1-authority-20261006-g01",
+      "result": "create_thread received invalid arguments.",
+      "task_handle_returned": false
+    },
+    {
+      "primitive": "Codex app UI through CUA",
+      "app_bundle": "com.openai.codex",
+      "result": "Computer Use is not allowed to use the app 'com.openai.codex' for safety reasons.",
+      "ui_task_creation_attempted": false,
+      "task_handle_returned": false
+    }
+  ],
+  "alternate_primitive_audit": {
+    "create_thread": "only exposed top-level peer creation primitive with explicit model/reasoning overrides",
+    "fork_thread": "not compliant; no explicit Luna Medium routing controls and forks current task context",
+    "create_worktree": "attaches an isolated worktree to this controller chat, not a peer task",
+    "native_subagent": "prohibited for this substantial gating review"
+  },
+  "area_frontier": {
+    "h3_e02": "READY but MAT1 remains gated on independent peer authority review",
+    "h3_e03": "DIRTY_BY_CONTRACT_DELTA and dependent on E02 plus separate consumer reconciliation",
+    "h3_e04": "PLANNED and dependent on E03",
+    "h3_e05": "PLANNED and dependent on E04",
+    "independent_e_work_remaining": "NONE_IDENTIFIED"
+  },
+  "preservation": {
+    "old_pre_v2_e02_worktree_touched": false,
+    "canonical_main_mutated": false,
+    "shared_atlas_or_controller_mutated": false,
+    "product_paths_changed": false,
+    "area_terminal_state": "OWNER_ACTION_REQUIRED"
+  },
+  "minimum_owner_action": "Diagnose/restore mcp__codex_app__create_thread validation for a local Git project worktree with explicit gpt-6-luna/medium so the already-packeted independent review can be launched as a PEER_THREAD. Resume this same E controller after recovery; do not restart the controller or touch the historical pre-v2 worktree."
+}
