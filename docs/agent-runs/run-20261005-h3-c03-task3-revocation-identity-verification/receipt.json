@@ -40,6 +40,6 @@
     }
   ],
   "INTEGRATION_ADMISSIBLE": false,
-  "PUSH_STATUS": "Receipt branch push pending",
+  "PUSH_STATUS": "NON_FORCE_PUSHED; branch verification/h3-c03-task3-revocation-identity-exact-20261005 published at 822ab907 before this status update; final status update will be pushed fast-forward.",
   "NEXT_ACTION": "Repair and verify the atomicity problem; then integrate with repaired/verified Task4 after Task4 succeeds."
 }
