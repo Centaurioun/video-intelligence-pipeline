@@ -24,10 +24,16 @@ Read:
 - `docs/agent-runs/run-20261006-baux-t4-publication-protocol-reconciliation/t4-execution-packet.json`
 - `docs/agent-runs/run-20261006-baux-t4-publication-protocol-reconciliation/reconciliation-receipt.json`
 
-Also continue to obey:
+Also fresh-fetch the Area Controller runtime policy package:
+
+`implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af`
+
+and obey from that exact runtime package:
 
 - `docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md`
 - `docs/orchestration/PEER_WORKER_LIFECYCLE_V2.md`
+
+This runtime package is operational policy only; it is not project/Atlas authority.
 
 ## State transition
 
