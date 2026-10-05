@@ -37,27 +37,27 @@ artifacts:
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/05_model-contracts.yaml
     role: machine-readable model contracts
-    state: PLANNED
+    state: CREATED_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/06_MODEL_COMPATIBILITY_MATRIX.md
     role: compatibility and migration-delta matrix
-    state: PLANNED
+    state: CREATED_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/07_MIGRATION_SURFACE_SNAPSHOT.md
     role: current model-coupled code test and configuration surface
-    state: PLANNED
+    state: CREATED_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/08_HARDCODE_AND_ASSUMPTION_REGISTER.md
     role: hard-coded and model-specific assumption register
-    state: PLANNED
+    state: CREATED_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/09_PRESERVE_BOUNDARIES.md
     role: migration no-touch boundaries and invariants
-    state: PLANNED
+    state: CREATED_BATCH_2
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/10_TARGET_MODEL_PROFILE_DESIGN.md
