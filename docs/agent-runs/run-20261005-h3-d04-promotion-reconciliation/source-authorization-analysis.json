@@ -1,0 +1,71 @@
+{
+  "task": "H3-D04-VERIFIED-CANDIDATE-PROMOTION-BLOCKER-RECONCILIATION",
+  "analysis_date": "2026-10-05",
+  "disputed_paths": [
+    "src/gate1/canonical_json.py",
+    "src/gate1/contracts/__init__.py",
+    "src/gate1/contracts/types.py",
+    "src/gate1/contracts/validator.py"
+  ],
+  "candidate_interaction": {
+    "commit": "41aa675f3540dd496bfcadc596f729eaeba31734",
+    "paths_added": [],
+    "paths_modified": [],
+    "paths_deleted": [],
+    "candidate_mutated_disputed_paths": false
+  },
+  "history_of_disputed_paths": {
+    "src/gate1/canonical_json.py": {
+      "introduced_in_commit": "c449da6c5e2ec7dd8c6b8156170132cb07153664",
+      "commit_title": "feat(gate1): add canonical JSON helpers",
+      "task": "H3-D01",
+      "date": "2026-10-03T07:22:50+03:00"
+    },
+    "src/gate1/contracts/__init__.py": {
+      "introduced_in_commit": "99ba55b816ba793a38890dbce205167b7389ee76",
+      "commit_title": "feat(gate1): add closed protocol schemas and types",
+      "task": "H3-D01",
+      "date": "2026-10-03T07:23:30+03:00"
+    },
+    "src/gate1/contracts/types.py": {
+      "introduced_in_commit": "99ba55b816ba793a38890dbce205167b7389ee76",
+      "commit_title": "feat(gate1): add closed protocol schemas and types",
+      "task": "H3-D01",
+      "date": "2026-10-03T07:23:30+03:00"
+    },
+    "src/gate1/contracts/validator.py": {
+      "introduced_in_commit": "9c5a58b3a0c50d99a77755b6ef6e6c46a6f1ea12",
+      "commit_title": "feat(gate1): add fail-closed comparison validator",
+      "task": "H3-D01",
+      "date": "2026-10-03T07:24:19+03:00"
+    }
+  },
+  "root_cause_analysis": {
+    "source_authorization_architecture": {
+      "resolver": "scripts/verify-workspace.sh (SOURCE_AUTH_PY block)",
+      "canonical_admin_ref": "execution/execution-portfolio-20260924-v1/bootstrap",
+      "admin_commit": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+      "manifest_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+      "base_record_blob": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+      "amendments_present": [
+        {"ordinal": 1, "blob": "7664a31a36a813af490e26123739c6b4534ac59c"},
+        {"ordinal": 2, "blob": "057776c6c1a2ece3e835da6ac1eef25bde538414"},
+        {"ordinal": 3, "blob": "b02cac9b194b8df0981a56d96a01153f4bfa75d5"}
+      ]
+    },
+    "defect_description": "The frozen baseline contains 88 paths (from commit 581fea73, pre-Gate-1). Post-baseline authority sources contain 45 historical paths across Gate 0, Gate 1, Gate 2, Gate 3, and VIP-FVS. Gate-1 paths in post-baseline authority were derived from Root E (task-packet dcff7bc5) and Root J (amendment 3, commit bf861a9d). They include 16 specific paths (e.g., src/gate1/artifacts.py, src/gate1/verify.py, src/gate1/schema_validator.py), but DO NOT include the new contract/canonical JSON paths added under the Remaining Work Atlas H3-D01 prompt contract. Because the canonical admin ref has not been updated since Root O (commit 6f954a59 on 2026-09-26), the resolver marks any newer src/gate1/ subpaths as UNAUTHORIZED.",
+    "classification": "SOURCE_AUTHORIZATION_LEDGER_DEFECT"
+  },
+  "reconciliation_plan": {
+    "exact_owner": "Portfolio / Admin Authority Owner (governing execution/execution-portfolio-20260924-v1/bootstrap)",
+    "precedent": "Root O Authority 002 Adjudication (Amendment Ordinal 3) in commit 6f954a59",
+    "minimal_reconciliation_needed": [
+      "Author an additive owner-authorized authority normalization amendment (schema: portfolio-authority-normalization-amendment.v1, ordinal: 4) on execution/execution-portfolio-20260924-v1/bootstrap",
+      "Record observed post-baseline authority source for Remaining Work Atlas H3-D01/H3-D04 deliverables with domain citation referencing H3-D01/H3-D04 task packets or Atlas write domains",
+      "Add the four exact paths to observed_src_paths_beyond_baseline: ['src/gate1/canonical_json.py', 'src/gate1/contracts/__init__.py', 'src/gate1/contracts/types.py', 'src/gate1/contracts/validator.py']",
+      "Update manifest.json to include amendment ordinal 4 in authority_normalization_amendments_20260925",
+      "Advance canonical admin ref execution/execution-portfolio-20260924-v1/bootstrap to the resulting commit"
+    ],
+    "interim_handling_rule": "Do NOT modify allowlist or scripts/verify-workspace.sh inline. Acknowledge the ledger defect in controller reconciliation records and treat candidate 41aa675f as clean."
+  }
+}
