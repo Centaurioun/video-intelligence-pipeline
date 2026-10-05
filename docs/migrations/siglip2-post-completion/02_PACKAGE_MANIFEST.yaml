@@ -17,6 +17,17 @@ final_consistency_audit:
     - docs/migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md
     - docs/migrations/siglip2-post-completion/02_PACKAGE_MANIFEST.yaml
     - docs/migrations/siglip2-post-completion/28_CHANGELOG.md
+six_cycle_hardening_review:
+  state: IN_PROGRESS
+  review_base_main_sha: aac950c8d12438b61755dcf53e3521ce3e5eede1
+  artifact_count_after: 49
+  migration_artifact_count_after: 31
+  benchmark_artifact_count_after: 18
+  added_artifacts:
+    - docs/migrations/siglip2-post-completion/29_SIX_CYCLE_HARDENING_AUDIT.md
+    - docs/migrations/siglip2-post-completion/30_post-completion-refresh-receipt-template.yaml
+    - docs/benchmarks/siglip-three-way/B16_PRE_EXECUTION_FREEZE_CHECKLIST.md
+    - docs/benchmarks/siglip-three-way/B17_sample-plan-template.csv
 execution_authorized: false
 baseline_snapshot:
   canonical_main_sha_at_batch_1_start: e9eeaf939c7ab233b34d5c03298fd1399fa15c47
@@ -168,6 +179,16 @@ artifacts:
     state: CREATED_BATCH_5
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/29_SIX_CYCLE_HARDENING_AUDIT.md
+    role: owner-authorized six-cycle hardening audit and correction ledger
+    state: CREATED_HARDENING
+    refresh_at_v1_completion: false
+    authority_parent: ADR-0002
+  - path: docs/migrations/siglip2-post-completion/30_post-completion-refresh-receipt-template.yaml
+    role: machine-readable receipt template for mandatory post-V1 refresh
+    state: CREATED_HARDENING
+    refresh_at_v1_completion: false
+    authority_parent: ADR-0002
   - path: docs/benchmarks/siglip-three-way/B00_BENCHMARK_CHARTER.md
     role: three-way benchmark charter
     state: CREATED_BENCHMARK_BATCH_1
@@ -247,4 +268,14 @@ artifacts:
     role: post-run benchmark audit checklist
     state: CREATED_BENCHMARK_BATCH_2
     refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B16_PRE_EXECUTION_FREEZE_CHECKLIST.md
+    role: fail-closed pre-execution benchmark freeze/preregistration checklist
+    state: CREATED_HARDENING
+    refresh_at_v1_completion: true
+    authority_parent: ADR-0002
+  - path: docs/benchmarks/siglip-three-way/B17_sample-plan-template.csv
+    role: exact source-native PTS/timebase sample-plan template
+    state: CREATED_HARDENING
+    refresh_at_v1_completion: false
     authority_parent: ADR-0002
