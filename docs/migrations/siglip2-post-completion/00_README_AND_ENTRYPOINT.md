@@ -32,8 +32,11 @@ At post-V1 activation, a fresh ChatGPT/Codex session should read in this order:
 5. this file;
 6. `01_AUTHORITY_SCOPE_AND_ACTIVATION.md`;
 7. `02_PACKAGE_MANIFEST.yaml`;
-8. `19_POST_COMPLETION_REFRESH_PROTOCOL.md` once it exists;
-9. refreshed model/migration documents in manifest order.
+8. `29_SIX_CYCLE_HARDENING_AUDIT.md`;
+9. `19_POST_COMPLETION_REFRESH_PROTOCOL.md`;
+10. create a completed receipt from `30_post-completion-refresh-receipt-template.yaml`;
+11. `26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md`;
+12. refreshed model/migration documents in manifest order.
 
 Current repository evidence always supersedes a stale preparation snapshot.
 
@@ -70,13 +73,15 @@ The migration preparation tree contains:
 - risk, rollback, staleness, and refresh procedures;
 - primary-source receipts;
 - future Codex and ChatGPT handoffs;
-- readiness and post-migration verification checklists.
+- readiness and post-migration verification checklists;
+- a machine-readable post-completion refresh receipt template;
+- a six-cycle hardening audit trail.
 
 The companion benchmark package lives at:
 
 `docs/benchmarks/siglip-three-way/`
 
-and defines the future 10-20-video frozen comparison protocol.
+and defines the future 10-20-video frozen comparison protocol, including a pre-execution freeze checklist and an exact source-native sample-plan template.
 
 ## Critical Interpretation Rules
 
@@ -90,9 +95,9 @@ and defines the future 10-20-video frozen comparison protocol.
 
 The preparation package is structurally complete:
 
-- 29 migration-preparation artifacts are present;
-- 16 three-way benchmark-preparation artifacts are present;
-- the final consistency audit has reconciled package state and stale progress wording;
+- 31 migration-preparation artifacts are present;
+- 18 three-way benchmark-preparation artifacts are present;
+- the original consistency audit and the later six-cycle hardening audit have reconciled package state, technical evidence, benchmark methodology, and future handoff gaps;
 - execution remains dormant and unauthorized until the activation conditions below are satisfied.
 
 Consult `02_PACKAGE_MANIFEST.yaml` for exact machine-readable artifact state.
@@ -106,7 +111,8 @@ The package becomes actionable only after:
 1. the current SigLIP1 Base project reaches its verified V1 completion boundary;
 2. V1 is preserved at an immutable SHA/tag or equivalent reproducible identity;
 3. `19_POST_COMPLETION_REFRESH_PROTOCOL.md` is run against that completed V1 state;
-4. the migration-readiness checklist is satisfied;
-5. any execution requiring model acquisition, protected media, or broader processing has the applicable current authorization.
+4. a completed post-completion refresh receipt is emitted from `30_post-completion-refresh-receipt-template.yaml`;
+5. the migration-readiness checklist is satisfied;
+6. any execution requiring model acquisition, protected media, or broader processing has the applicable current authorization.
 
 Until then, this directory is preparation only.
