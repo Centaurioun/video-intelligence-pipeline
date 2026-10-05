@@ -1,0 +1,42 @@
+{
+  "MODEL_PROCESS_INVOCATIONS": 1,
+  "command": [
+    "/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python",
+    "/private/tmp/h3-b05-224-processor-binding-gen3/docs/agent-runs/run-20261005-h3-b05-224-processor-binding-clean-certification-gen3/harness.py"
+  ],
+  "end_timestamp_utc": "2026-10-05T05:26:58.568251+00:00",
+  "evidence_source": "external one-shot standard-library supervisor; one Popen and one wait; count written after child exit",
+  "harness_sha256": "904dd9ae5a7e4139cdbd958ad665b1570f0c4d95e3455ba9453b2b4d3ec04511",
+  "model_load_events": [
+    {
+      "completed_at_utc": "2026-10-05T05:26:57.511908+00:00",
+      "count": 1,
+      "event": "SiglipModel.from_pretrained",
+      "local_files_only": true,
+      "root": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "started_at_utc": "2026-10-05T05:26:57.406479+00:00",
+      "status": "COMPLETED",
+      "trust_remote_code": false
+    }
+  ],
+  "pid": 7265,
+  "process_exit": 0,
+  "process_status": "PASS",
+  "repeat_evaluations": [
+    {
+      "evaluation_index": 0,
+      "same_image_pixel_sha256": "035f9f92b4818232faddfb0bbb02088f436723d0dbf61c89d9e8da4df9134ba1",
+      "same_text": true,
+      "timestamp_utc": "2026-10-05T05:26:57.722781+00:00"
+    },
+    {
+      "evaluation_index": 1,
+      "same_image_pixel_sha256": "035f9f92b4818232faddfb0bbb02088f436723d0dbf61c89d9e8da4df9134ba1",
+      "same_text": true,
+      "timestamp_utc": "2026-10-05T05:26:57.881205+00:00"
+    }
+  ],
+  "schema": "h3-b05-224-gen3-process-count.v1",
+  "start_timestamp_utc": "2026-10-05T05:26:51.834591+00:00",
+  "supervisor_observed_launches": 1
+}

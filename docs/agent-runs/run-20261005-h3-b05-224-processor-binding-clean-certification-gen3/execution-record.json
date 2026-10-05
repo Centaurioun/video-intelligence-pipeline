@@ -1,0 +1,317 @@
+{
+  "checks": {
+    "finite_nonzero": true,
+    "float32": true,
+    "image_shape": true,
+    "network_attempts_zero": true,
+    "normalization_l2_error": true,
+    "processor_fallback_warning_visible": true,
+    "repeatability": true,
+    "text_shape": true,
+    "warned_ids_absent_from_input_ids": true,
+    "warning_stream_contains_exact_warned_ids": true
+  },
+  "downloads": false,
+  "elapsed_seconds": 5.990409708931111,
+  "inputs": {
+    "image_pixel_bytes_sha256": "035f9f92b4818232faddfb0bbb02088f436723d0dbf61c89d9e8da4df9134ba1",
+    "input_ids": [
+      262,
+      266,
+      1712,
+      2393,
+      10972,
+      299,
+      4315,
+      5372,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "synthetic_image_recipe": "frozen-config.json#/image/input",
+    "text": "A blue square beside an orange circle."
+  },
+  "model": {
+    "identity": "google/siglip-base-patch16-224",
+    "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+    "model_class": "SiglipModel",
+    "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+    "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "root": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8"
+  },
+  "model_config_derived_values": {
+    "architectures": [
+      "SiglipModel"
+    ],
+    "model_type": "siglip",
+    "text": {
+      "bos_token_id": 49406,
+      "eos_token_id": 49407,
+      "hidden_size": 768,
+      "max_position_embeddings": 64,
+      "model_type": "siglip_text_model",
+      "projection_size": 768,
+      "vocab_size": 32000
+    },
+    "vision": {
+      "hidden_size": 768,
+      "image_size": 224,
+      "model_type": "siglip_vision_model",
+      "patch_size": 16
+    }
+  },
+  "model_load_events": [
+    {
+      "completed_at_utc": "2026-10-05T05:26:57.511908+00:00",
+      "count": 1,
+      "event": "SiglipModel.from_pretrained",
+      "local_files_only": true,
+      "root": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "started_at_utc": "2026-10-05T05:26:57.406479+00:00",
+      "status": "COMPLETED",
+      "trust_remote_code": false
+    }
+  ],
+  "network_attempts": [],
+  "process": {
+    "command": [
+      "/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python",
+      "/private/tmp/h3-b05-224-processor-binding-gen3/docs/agent-runs/run-20261005-h3-b05-224-processor-binding-clean-certification-gen3/harness.py"
+    ],
+    "end_timestamp_utc": "2026-10-05T05:26:57.882816+00:00",
+    "harness_sha256": "904dd9ae5a7e4139cdbd958ad665b1570f0c4d95e3455ba9453b2b4d3ec04511",
+    "pid": 7265,
+    "start_timestamp_utc": "2026-10-05T05:26:51.877864+00:00"
+  },
+  "processor": {
+    "configured_class_source": "hash-verified local preprocessor_config.json#/image_processor_type",
+    "configured_image_processor_class": "SiglipImageProcessor",
+    "declared_image_processor_config": {
+      "do_convert_rgb": true,
+      "do_normalize": true,
+      "do_rescale": true,
+      "do_resize": true,
+      "image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "image_processor_type": "SiglipImageProcessor",
+      "image_std": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "resample": 3,
+      "rescale_factor": 0.00392156862745098,
+      "size": {
+        "height": 224,
+        "width": 224
+      }
+    },
+    "image_kwargs": {
+      "crop_size": null,
+      "data_format": "channels_first",
+      "default_to_square": true,
+      "disable_grouping": true,
+      "do_center_crop": false,
+      "do_convert_rgb": true,
+      "do_normalize": true,
+      "do_pad": false,
+      "do_rescale": true,
+      "do_resize": true,
+      "image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "image_std": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "input_data_format": "channels_last",
+      "pad_size": null,
+      "resample": 3,
+      "rescale_factor": 0.00392156862745098,
+      "return_tensors": "pt",
+      "size": {
+        "height": 224,
+        "width": 224
+      }
+    },
+    "image_tensors": {
+      "pixel_values": {
+        "dtype": "torch.float32",
+        "shape": [
+          1,
+          3,
+          224,
+          224
+        ]
+      }
+    },
+    "load_kwargs": {
+      "local_files_only": true,
+      "trust_remote_code": false
+    },
+    "processor_class": "SiglipProcessor",
+    "runtime_image_processor_class": "SiglipImageProcessorPil",
+    "text_kwargs": {
+      "add_special_tokens": true,
+      "is_split_into_words": false,
+      "max_length": 64,
+      "pad_to_multiple_of": null,
+      "padding": "max_length",
+      "padding_side": "right",
+      "return_attention_mask": false,
+      "return_length": false,
+      "return_offsets_mapping": false,
+      "return_overflowing_tokens": false,
+      "return_special_tokens_mask": false,
+      "return_tensors": "pt",
+      "return_token_type_ids": false,
+      "stride": 0,
+      "truncation": true,
+      "verbose": true
+    },
+    "text_tensors": {
+      "input_ids": {
+        "dtype": "torch.int64",
+        "shape": [
+          1,
+          64
+        ]
+      }
+    },
+    "tokenizer_class": "SiglipTokenizer",
+    "tokenizer_config": {
+      "additional_special_tokens": null,
+      "backend": "sentencepiece",
+      "clean_up_tokenization_spaces": true,
+      "do_lower_case": true,
+      "eos_token": "</s>",
+      "extra_special_tokens": [],
+      "is_local": true,
+      "local_files_only": true,
+      "model_input_names": [
+        "input_ids"
+      ],
+      "model_max_length": 64,
+      "name_or_path": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "pad_token": "</s>",
+      "processor_class": "SiglipProcessor",
+      "sp_model_kwargs": {},
+      "tokenizer_file": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed/tokenizer.json",
+      "unk_token": "<unk>",
+      "vocab_file": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed/spiece.model"
+    }
+  },
+  "processor_fallback_warning_visible": true,
+  "protected_media": false,
+  "raw_warning_stderr_stream": "[transformers] `SiglipImageProcessor` requires torchvision (not installed); falling back to `SiglipImageProcessorPil` for backward compatibility. Install torchvision to use the default backend, or import `SiglipImageProcessorPil` directly to silence this warning.\n[transformers] Model config: bos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 49406. This may result in unexpected behavior.\n[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 49407. This may result in unexpected behavior.\n\rLoading weights:   0%|          | 0/408 [00:00<?, ?it/s]\rLoading weights: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 408/408 [00:00<00:00, 19140.51it/s]\n",
+  "repeat_evaluations": [
+    {
+      "evaluation_index": 0,
+      "same_image_pixel_sha256": "035f9f92b4818232faddfb0bbb02088f436723d0dbf61c89d9e8da4df9134ba1",
+      "same_text": true,
+      "timestamp_utc": "2026-10-05T05:26:57.722781+00:00"
+    },
+    {
+      "evaluation_index": 1,
+      "same_image_pixel_sha256": "035f9f92b4818232faddfb0bbb02088f436723d0dbf61c89d9e8da4df9134ba1",
+      "same_text": true,
+      "timestamp_utc": "2026-10-05T05:26:57.881205+00:00"
+    }
+  ],
+  "runtime": {
+    "deterministic_algorithms": true,
+    "device": "cpu",
+    "machine": "arm64",
+    "package_versions": {
+      "Pillow": "12.3.0",
+      "numpy": "2.5.3",
+      "sentencepiece": "0.2.2",
+      "tokenizers": "0.23.2",
+      "torch": "2.14.0",
+      "transformers": "5.17.0"
+    },
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7 (main, Aug  5 2026, 10:29:49) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "python_version": [
+      3,
+      14,
+      7
+    ],
+    "torch_num_threads": 1,
+    "torchvision_status": "ABSENT"
+  },
+  "schema": "h3-b05-224-gen3-execution-record.v1",
+  "status": "PASS",
+  "task": "H3-B05-224-PROCESSOR-BINDING-CLEAN-CERTIFICATION-GEN3",
+  "transformers_warning_records": [
+    {
+      "logger": "transformers.configuration_utils",
+      "message": "Model config: bos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 49406. This may result in unexpected behavior."
+    },
+    {
+      "logger": "transformers.configuration_utils",
+      "message": "Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 31999), got 49407. This may result in unexpected behavior."
+    }
+  ],
+  "warnings": []
+}

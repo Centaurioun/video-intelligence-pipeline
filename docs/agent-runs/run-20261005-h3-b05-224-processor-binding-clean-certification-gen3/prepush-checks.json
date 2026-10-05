@@ -1,0 +1,32 @@
+{
+  "schema": "h3-b05-224-gen3-prepush-checks.v1",
+  "workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "status": "FAIL_WITH_3_CHECKS",
+    "failures": [
+      "local branch is not main (execution branch required for this task)",
+      "reference-pack source/map integrity check failed (pre-existing; also recorded by Gen2 receipt)",
+      "prototype .env.local is absent or not ignored (pre-existing; also recorded by Gen2 receipt)"
+    ],
+    "all_other_checks_passed": true,
+    "source_authorization_unauthorized_count": 0,
+    "classification": "Known workspace-baseline failures; no Gen3 evidence-path or secret-scan failure."
+  },
+  "secret_audit": {
+    "command": "high-confidence tracked-file scan inside scripts/verify-workspace.sh",
+    "status": "PASS",
+    "matches": []
+  },
+  "git_diff_check": "PASS",
+  "git_synchronization": {
+    "base_commit": "9382eabec591fede0ae73eb8c3346f919ed0dff7",
+    "gen2_branch_local_remote": "EQUAL",
+    "gen3_remote_ref_before_push": "ABSENT",
+    "origin_main_at_start": "138b48cc3bddc4f92cffa00804923aa935ccd1f4",
+    "origin_main_before_push": "aac950c8d12438b61755dcf53e3521ce3e5eede1",
+    "local_main_before_push": "6cce8777b6aa9ad672a5ca36428506f78d30db6f",
+    "main_relation": "local main is behind origin/main by 61 commits",
+    "main_worktree_disposition": "not fast-forwarded because existing main worktrees are dirty; state preserved",
+    "execution_branch_disposition": "retain user-specified Gen2 base and history; do not rebase on main"
+  }
+}
