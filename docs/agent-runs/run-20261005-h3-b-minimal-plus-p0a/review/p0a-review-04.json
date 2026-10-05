@@ -1,0 +1,70 @@
+{
+  "schema_version": "independent-code-review.v1",
+  "lane_id": "P0A-REVIEW-04",
+  "reviewed_candidate": {
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "head_sha": "e0c64e3682468ae562bb9313ba59815fdfb75f7a",
+    "tree": "66f74c076a125d32d7f5ab90e9520bfc95b88c79"
+  },
+  "verdict": "REQUEST_CHANGES",
+  "findings": [
+    {
+      "id": "P0A-R04-001",
+      "severity": "IMPORTANT",
+      "title": "Plain push does not bind the recorded expected-old SHA",
+      "path": "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/authority-protocol-v1.json",
+      "line": 42,
+      "evidence": "The transition command is a plain `git push origin <proposal_sha>:<ref>` while `receive_pack_old_oid_must_equal` says the server's old OID must equal the recorded expected_old_sha. A normal push advertises and sends the old OID observed for that push; the command has no mechanism to compare it with the receipt's previously recorded expected-old SHA. The race fixture also invokes plain push and then separately tests local `git update-ref` CAS, which does not demonstrate that the production command is pinned to the recorded SHA.",
+      "impact": "A stale attempt is not guaranteed to return STALE_NOT_ADOPTED solely because its recorded expected-old SHA no longer matches the authoritative ref. The protocol's central exact-CAS guarantee is stronger than the implementation and fixture establish.",
+      "suggestion": "Make the transition operation carry the exact expected old OID in the actual Git operation and test that operation end-to-end for stale recorded values, or weaken the claim and define a separate server-side mechanism that enforces the recorded value. Keep any permitted operation consistent with the explicit force/lease exclusions."
+    },
+    {
+      "id": "P0A-R04-002",
+      "severity": "IMPORTANT",
+      "title": "Selection evidence does not preserve the inventory needed to prove uniqueness",
+      "path": "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/root-selection-evidence.json",
+      "line": 5,
+      "evidence": "The evidence records one fetched origin ref and its selected tip, then states that no other non-ancestor tip has a separately accepted shared-controller outcome. It does not record the complete relevant-ref inventory/tips or the per-tip dispositions used to establish that negative claim. The stale impact-audit receipt names a prior current controller at ec45a8e5... and says B05 was not yet adopted there; the exact B05 adoption receipt and ancestry show that this audit predates the accepted adoption, but the evidence does not bind the supersession to the intervening adoption/push-completion commits.",
+      "impact": "A later reviewer cannot reproduce the uniqueness decision or distinguish an exhaustive ref inventory from a selected-branch-only check. This is load-bearing because bootstrap selection must stop when a separately accepted outcome is omitted.",
+      "suggestion": "Record the fetched relevant refs and exact tips, disposition every non-ancestor/relevant controller candidate, and cite the B05 adoption and push completion in the selected lineage when marking the earlier impact audit superseded."
+    }
+  ],
+  "focused_review": {
+    "selection_and_b05": {
+      "selected_tree_contains_b05_adoption": true,
+      "evidence": "2cd6095587a957575f02c2b996e881ee26c6285a descends from b36d25136e18204e94381a4fe0bd57d7321b7729, whose parent is 955bfd285307757f1b3da608529041953bae9433 (B05 adoption push completion); the tree includes the exact H3-B05 adoption receipt and its verified candidate/tree binding.",
+      "stale_impact_audit": "Correctly treated as pre-adoption/stale for current B05 status: it reports ec45a8e5... as controller and says B05 was not adopted there. The later exact adoption evidence supersedes that claim. The lineage and supersession should be made explicit in selection evidence."
+    },
+    "receipt_schema": {
+      "status": "Consistent for the fixed P0a receipt contract; JSON parses and top-level required fields are explicit.",
+      "limitations": [
+        "The schema accepts an empty parent_lineage array and does not itself bind that lineage to the selected SHA.",
+        "The fixture result schema requires counters/booleans but permits omitted properties because the nested result objects do not set additionalProperties false or require all listed properties.",
+        "Bootstrap command pattern validates a normal push string, not that it used the recorded expected-old OID."
+      ]
+    }
+  },
+  "threat_category_review": [
+    {"category": "single authority ref / alternate pointer", "status": "PASS", "note": "One Remaining-Work authority ref is named; alternate authority refs are empty; Gate1/Gate2 pointers are explicitly separate."},
+    {"category": "base selection and root coherence", "status": "FINDING", "note": "Selection claim is plausible and B05 is in ancestry, but complete relevant-ref inventory and dispositions are absent; see P0A-R04-002."},
+    {"category": "accepted outcome adoption vs verification", "status": "PASS_WITH_EVIDENCE_GAP", "note": "B05 exact adoption receipt and adoption/push-completion ancestry are present; stale impact audit predates adoption, but supersession lineage is not explicitly bound."},
+    {"category": "bootstrap create-if-absent race", "status": "PASS_FOR_FIXTURE", "note": "Disposable bare-repo fixture races two pushes from absent and checks only one winner; real remote behavior is correctly marked untested."},
+    {"category": "existing-ref competing updates", "status": "PASS_FOR_FIXTURE", "note": "Fixture races two non-force pushes and confirms one winner and unchanged winner ref."},
+    {"category": "exact expected-old / stale attempt rejection", "status": "FINDING", "note": "Plain push is not bound to the previously recorded OID; fixture's explicit update-ref test is not the production push path; see P0A-R04-001."},
+    {"category": "fast-forward and proposal ancestry", "status": "PARTIAL", "note": "Protocol requires descent/fast-forward, but fixture only pushes divergent siblings and does not test a stale proposal that remains a fast-forward under the intended acceptance conditions."},
+    {"category": "loser cannot mutate authority", "status": "PASS_FOR_FIXTURE", "note": "Fixture checks one winner and confirms final target remains the winning proposal."},
+    {"category": "recovery and rollback behavior", "status": "PASS", "note": "Recovery is forward-correction-only after cutover and snapshot is immutable/non-default."},
+    {"category": "receipt provenance / append-only binding", "status": "PARTIAL", "note": "Protocol requires separate base/proposal and before/after refs plus configured actor; schema has corresponding fields, but does not require all fixture result fields and cannot ensure command evidence matches expected-old semantics."},
+    {"category": "actor identity and attribution", "status": "PASS", "note": "Configured identity is recorded separately; authenticated remote actor is explicitly NOT_OBSERVED unless host exposes it."},
+    {"category": "scope isolation / protected surfaces", "status": "PASS", "note": "P0a excludes Atlas/registry mutation, canonical-main integration, Gate promotion, provider activity, and unrelated controller refs; authority files remain unchanged in candidate diff."}
+  ],
+  "verification": {
+    "candidate_unchanged": true,
+    "commands": [
+      "git diff --check 2cd6095587a957575f02c2b996e881ee26c6285a..e0c64e3682468ae562bb9313ba59815fdfb75f7a",
+      "sh -n docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/git-ref-race-fixtures.sh",
+      "python3 -m json.tool docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/p0a-receipt.schema.json"
+    ],
+    "pytest_and_disposable_race_fixture": "Parent reports rerun after candidate commit; not independently rerun in this review."
+  }
+}

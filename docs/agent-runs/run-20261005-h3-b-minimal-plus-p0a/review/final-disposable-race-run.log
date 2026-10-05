@@ -1,0 +1,26 @@
+EXISTING_REF_RACE: both proposals descend from O; both updates enter receive-pack with expected old O.
+git update-ref refs/heads/controller/remaining-work/authoritative-explicit-cas-fixture <proposal-B> 9f0b03db467d309fa16bf088df00db14225e0adc => rejected; winner remains 9ccfcc026fdb74fbf90ca87f5d74ca75e38fb91c
+fatal: update_ref failed for ref 'refs/heads/controller/remaining-work/authoritative-explicit-cas-fixture': cannot lock ref 'refs/heads/controller/remaining-work/authoritative-explicit-cas-fixture': is at 9ccfcc026fdb74fbf90ca87f5d74ca75e38fb91c but expected 9f0b03db467d309fa16bf088df00db14225e0adc
+push A exit=0; push B exit=1; authority=9ccfcc026fdb74fbf90ca87f5d74ca75e38fb91c; winner=9ccfcc026fdb74fbf90ca87f5d74ca75e38fb91c; loser=bdfcc91373166e6116a1108949a9f0bb2e01a520
+both receive-pack updates carried exact expected-old OID 9f0b03db467d309fa16bf088df00db14225e0adc
+To /var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T//p0a-git-races.lFeD6j/existing/remote.git
+   9f0b03d..9ccfcc0  HEAD -> controller/remaining-work/authoritative
+remote: error: cannot lock ref 'refs/heads/controller/remaining-work/authoritative': is at 9ccfcc026fdb74fbf90ca87f5d74ca75e38fb91c but expected 9f0b03db467d309fa16bf088df00db14225e0adc
+To /var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T//p0a-git-races.lFeD6j/existing/remote.git
+ ! [remote rejected] HEAD -> controller/remaining-work/authoritative (incorrect old value provided)
+error: failed to push some refs to '/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T//p0a-git-races.lFeD6j/existing/remote.git'
+stale expected-old update rejected; authority remains 9ccfcc026fdb74fbf90ca87f5d74ca75e38fb91c
+fatal: update_ref failed for ref 'refs/heads/controller/remaining-work/authoritative': cannot lock ref 'refs/heads/controller/remaining-work/authoritative': is at 9ccfcc026fdb74fbf90ca87f5d74ca75e38fb91c but expected 9f0b03db467d309fa16bf088df00db14225e0adc
+ABSENT_REF_INITIALIZATION_RACE: both initializers observe absence and submit competing create-if-absent updates.
+git update-ref refs/heads/controller/remaining-work/authoritative-explicit-cas-fixture <proposal-B> 0000000000000000000000000000000000000000 => rejected; winner remains 0b9aec03e9a1a78249a31f131578f8c880a16b1c
+fatal: update_ref failed for ref 'refs/heads/controller/remaining-work/authoritative-explicit-cas-fixture': cannot lock ref 'refs/heads/controller/remaining-work/authoritative-explicit-cas-fixture': reference already exists
+push A exit=0; push B exit=1; authority=0b9aec03e9a1a78249a31f131578f8c880a16b1c; winner=0b9aec03e9a1a78249a31f131578f8c880a16b1c; loser=ed51e755b8fff56c955bb194322b4185b2f8d524
+both receive-pack updates carried exact expected-old OID 0000000000000000000000000000000000000000
+To /var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T//p0a-git-races.lFeD6j/absent/remote.git
+ * [new branch]      HEAD -> controller/remaining-work/authoritative
+remote: error: cannot lock ref 'refs/heads/controller/remaining-work/authoritative': reference already exists
+To /var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T//p0a-git-races.lFeD6j/absent/remote.git
+ ! [remote rejected] HEAD -> controller/remaining-work/authoritative (reference already exists)
+error: failed to push some refs to '/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T//p0a-git-races.lFeD6j/absent/remote.git'
+second expected-absent create rejected; authority remains 0b9aec03e9a1a78249a31f131578f8c880a16b1c
+fatal: update_ref failed for ref 'refs/heads/controller/remaining-work/authoritative': cannot lock ref 'refs/heads/controller/remaining-work/authoritative': reference already exists

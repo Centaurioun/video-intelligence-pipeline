@@ -1,0 +1,66 @@
+{
+  "schema_version": "p0a-blocked-disposition.v1",
+  "task": "H3-B-MINIMAL-PLUS-P0A-AUTHORITY-BOOTSTRAP",
+  "status": "B_MINIMAL_PLUS_PLAN_BLOCKED_ON_CONTROLLER_AUTHORITY",
+  "owner_authorization": "Explicit P0a-only approval in user-provided task contract; P0b/P1 and controller cutover not authorized.",
+  "shared_writer_quiescence": {
+    "b05_adoption_retry": "TERMINAL_ADOPTION_VERIFIED; thread idle",
+    "other_shared_controller_writers": "No active shared controller/Atlas writer observed in current task inventory; listed audits were terminal or read-only.",
+    "authority_ref_mutation_performed": false
+  },
+  "candidate_root_under_review": {
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "selection_evidence_ref": "root-selection-evidence.json",
+    "disposition": "PROPOSED_ONLY; independent review found relevant-ref inventory/dispositions insufficient to certify unique accepted root"
+  },
+  "accepted_outcome_reconciliation": [
+    {"task":"H3-A06","status":"VERIFIED_ADOPTED","evidence_ref":".orchestration/remaining-work/runs/H3-A06/controller-adoption-verified-20261005.json"},
+    {"task":"H3-A07","status":"ADOPTED_VERIFIED","evidence_ref":".orchestration/remaining-work/runs/H3-A07/controller-adoption-verified-20261005.json"},
+    {"task":"H3-B05-PRIMARY-VERIFIED-CONTROLLER-ADOPTION-RETRY","verification_status":"VERIFIED_PASS","adoption_status":"ADOPTION_VERIFIED","evidence_ref":".orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json"}
+  ],
+  "unresolved_non_authoritative_outcomes": [
+    {"task":"H3-C03","status":"DIRTY_BY_CONTRACT_DELTA; v1.0.2 verification receipt invalid for candidate","evidence_ref":".orchestration/remaining-work/runs/H3-C03/core-version-reconciliation/reconciliation.json"},
+    {"task":"H3-E02","status":"BLOCKED_DIRTY_BY_CONTRACT_DELTA; no candidate adopted","evidence_ref":".orchestration/remaining-work/runs/H3-E02/reconciliation/controller-reconciliation.json"},
+    {"task":"H3-C01-VNEXT-AUDIT","status":"PARAMETER_REFRESH; read-only and implementation not started","evidence_ref":"docs/agent-runs/run-20261005-b-minimal-plus-c01-vnext-audit/receipt.json"}
+  ],
+  "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+  "authority_ref_before": "ABSENT (fresh remote ls-remote after fetch)",
+  "authority_ref_after": "ABSENT; no create attempted",
+  "bootstrap_operation": "NOT_PERFORMED",
+  "expected_old_semantics": {
+    "disposable_fixture": "PASS: concurrent existing-ref and absent-ref pushes both sent the same exact old OID to receive-pack; one update won and one was rejected in each case.",
+    "remote_blocker": "GitHub normal non-force push is documented to reject non-fast-forward updates. The local bare fixture proves exact old-OID race rejection. However, the GitHub CLI workflow has no supported caller-supplied expected-old SHA for a normal push; the old SHA is learned from push advertisement. If the authority ref advances between the separately recorded expected-old check and push advertisement, a fast-forward-compatible proposal may be accepted against that newer ref. The alternative lease mechanism is force-with-lease, explicitly forbidden by the task. Therefore the required binding of the predetermined expected-old SHA to the real remote operation is not established.",
+    "force_or_force_with_lease_used": false
+  },
+  "review": {
+    "candidate_sha": "e0c64e3682468ae562bb9313ba59815fdfb75f7a",
+    "candidate_tree": "66f74c076a125d32d7f5ab90e9520bfc95b88c79",
+    "verdict": "REQUEST_CHANGES",
+    "memo_ref": "review/p0a-review-04.json",
+    "important_findings": [
+      "Normal push is not bound to a previously recorded expected-old SHA; fixture update-ref CAS is a separate local operation.",
+      "Relevant-ref inventory/disposition is incomplete, so uniqueness of the selected root is not established."
+    ]
+  },
+  "verification": {
+    "contract_tests": "3 passed",
+    "race_fixture": "PASS in disposable local bare repositories; full output at review/final-disposable-race-run.log",
+    "json_parse": "PASS for protocol, receipt schema, and root selection evidence",
+    "git_diff_check": "PASS",
+    "high_confidence_secret_scan": "PASS for candidate and review artifacts",
+    "workspace_verifier": "FAILED on pre-existing/non-task conditions: branch is not main in isolated implementation worktree; reference-pack integrity status INPUT_NOT_AVAILABLE. Secret scan subcheck passed.",
+    "authority_ref_real_remote_test": "NOT_PERFORMED"
+  },
+  "p0a_candidate": {"sha":"e0c64e3682468ae562bb9313ba59815fdfb75f7a","tree":"66f74c076a125d32d7f5ab90e9520bfc95b88c79"},
+  "atlas_registry_mutation": "NONE",
+  "canonical_main_integration": "NONE",
+  "problems": [
+    {"id":"P0A-REMOTE-EXPECTED-OLD","status":"OPEN","note":"No approved normal GitHub push operation binds the previously recorded expected-old SHA without force-with-lease or a server-side exact-old guard; task forbids force-with-lease."},
+    {"id":"P0A-ROOT-INVENTORY-COMPLETENESS","status":"OPEN","note":"Independent review did not accept the available ref inventory/dispositions as sufficient to prove uniqueness."}
+  ],
+  "evidence_head": "PENDING",
+  "push_status": "PENDING_NON_FORCE_PUSH_OF_LOCAL_EXECUTION_BRANCH_ONLY",
+  "unlocks": [],
+  "next_action": "Owner architecture review of an approved non-force exact-old remote mechanism and completion of the accepted-ref inventory; rerun P0a afterward. Do not launch P0b or P1."
+}

@@ -1,0 +1,65 @@
+{
+  "schema_version": "code-review-memo.v1",
+  "run_id": "run-20261005-h3-b-minimal-plus-p0a",
+  "lane_id": "P0A-REVIEW-02",
+  "task_identity": "H3-B-MINIMAL-PLUS-P0A-AUTHORITY-BOOTSTRAP",
+  "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "candidate_sha": "b7fcf268e504208dc2d48f96b6a92a267d311e1d",
+  "candidate_tree": "2c12205b3985440853c136e4d3ebd3d3f76d0562",
+  "verdict": "NEEDS_WORK",
+  "scope": "Read-only review of P0a protocol/schema/TDD fixtures and selected-root evidence available in candidate. No authority/controller/Atlas/registry refs accessed or mutated.",
+  "findings": [
+    {
+      "priority": "IMPORTANT",
+      "title": "P0a package does not include evidence for a uniquely selected current controller root",
+      "path": "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/authority-protocol-v1.json",
+      "detail": "The expanded predicate is directionally sound, but this candidate contains no base-selection receipt, inventory, exact selected root SHA/tree, or evidence links demonstrating that the predicate was applied. The latest available current-state impact receipt identifies ec45a8e5da43630a5076e00563930a8e75c08f04/tree 1f0ee61e1aaf10c1efff58c352c2bfead451b4f9 as its then-current controller, while explicitly requiring P0a to refresh and reconcile later refs/outcomes. This review cannot attest that SHA is current at P0a execution. The changed schema requires B05 ADOPTION_VERIFIED despite that receipt recording B05 as VERIFIED_PASS but not adopted; the requirement conflates exact verification with accepted controller adoption and risks misclassifying the root.",
+      "recommendation": "Keep protocol criteria, but require the P0a run receipt to bind a fresh fetched ref inventory, actual selected SHA/tree, controller/Atlas/registry/progress state, and evidence for each accepted outcome. Represent B05 verification and adoption as distinct states; do not require ADOPTION_VERIFIED unless a fresh authoritative receipt proves adoption."
+    },
+    {
+      "priority": "IMPORTANT",
+      "title": "Receipt schema still permits materially incomplete or contradictory evidence records",
+      "path": "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/p0a-receipt.schema.json",
+      "detail": "Many nested evidence-bearing objects remain unconstrained (`authority_ref_before/after`, `bootstrap_operation`, `expected_old_semantics`, `fixture_tests`, `remote_semantics`, `code_review`, `problems`, and unresolved outcomes); base_state_summary does not close additional properties; the accepted-outcome array only requires one B05 row with a specific status and does not enforce a full inventory or uniqueness. As a result, the receipt can validate while omitting the exact before/after OIDs, actual bootstrap operation, race results, or contradictory/duplicate outcomes. The B05 `contains` constraint also encodes the unverified adoption assumption in finding 1.",
+      "recommendation": "Close and type the receipt subobjects with required fields and enums, bind selected root and observed ref states to exact SHA/tree values, and encode B05 verification/adoption independently. Add schema-level negative fixtures for missing, duplicate, and contradictory required evidence."
+    }
+  ],
+  "earlier_review_findings": {
+    "selected_root_outcome_and_lineage_binding": "PARTIALLY_ADDRESSED: protocol adds evidence-based acceptance predicates and schema requires a B05 row/authority domain, but there is no applied selection receipt, explicit Gate1/Gate2 lineage identity, or independent B05 verification-versus-adoption distinction.",
+    "race_fixture_expected_old_claim": "PARTIALLY_ADDRESSED: fixture now captures both receive-pack old OIDs and asserts they equal the expected old value; the protocol still describes the remote CAS in generic terms and does not test hosting/server behavior. Local update-ref CAS subfixture is separate from remote push path.",
+    "sha256_zero_oid_hardcoding": "ADDRESSED: all zero-OID checks reuse the object-format-aware value."
+  },
+  "attacks_reviewed": {
+    "1_authority_target_vs_candidate": "PASS: protocol/schema distinguish authoritative ref and candidate/evidence heads; actual receipt remains structurally underconstrained.",
+    "2_two_absent_ref_initializers_both_succeed": "PASS_IN_DISPOSABLE_SHA1_FIXTURE: one normal create-if-absent push won; the other was rejected. SHA256 path not run.",
+    "3_competing_stale_sibling_proposals_both_succeed": "PASS_IN_DISPOSABLE_SHA1_FIXTURE: exactly one competing push won and both pre-receive old OIDs matched O.",
+    "4_force_or_two_step_unconditional_update": "PASS_PROTOCOL_ONLY: force/force-with-lease/read-then-unconditional are forbidden. Fixture exercises normal push expected-old receive-pack semantics and separate local update-ref CAS; no hosting service behavior is demonstrated.",
+    "5_alternate_mutable_authority": "PASS: alternate authority list empty and alternate mutable authority excluded.",
+    "6_proposal_branch_push_as_adoption": "PASS: protocol explicitly states proposal branch push is not adoption.",
+    "7_atlas_or_registry_mutation_in_p0a": "PASS_SCOPE: protocol excludes mutation; candidate diff contains only P0a artifacts. No live refs were accessed.",
+    "8_post_completion_only_influence": "PASS_SCOPE: explicitly excluded in protocol and asserted by contract test.",
+    "9_recovery_snapshot_rewrite_or_stale_snapshot_selection": "PASS_PROTOCOL_ONLY: snapshot immutable and barred as current base without fresh inventory; actual selected base evidence absent.",
+    "10_wrong_or_stale_root_selected_by_branch_name_or_timestamp": "PARTIAL: selection basis rejects name/timestamp and defines coherence criteria, but no execution receipt proves application to the current fetched inventory.",
+    "11_B05_verification_or_adoption_lost_or_misrepresented": "NEEDS_WORK: schema requires ADOPTION_VERIFIED, while current-state audit evidence says B05 is exact-pass but unadopted. Fresh outcome reconciliation is not included in candidate.",
+    "12_C01_audit_and_exact_task_contract_respected": "PARTIAL: candidate diff is scoped to P0a files and makes no Atlas/registry changes. C01 audit and the exact task contract/review-threat list were not present in candidate; review used available repository task and impact-audit evidence, so exact-contract conformance and C01 reconciliation cannot be fully verified."
+  },
+  "checks": {
+    "candidate_identity": "MATCH: HEAD b7fcf268e504208dc2d48f96b6a92a267d311e1d; tree 2c12205b3985440853c136e4d3ebd3d3f76d0562",
+    "base_identity": "MATCH: 2cd6095587a957575f02c2b996e881ee26c6285a",
+    "changed_paths": "four P0a protocol/schema/fixture/test files only",
+    "disposable_race_fixture": "PASSED (exit 0), SHA1 repository format only",
+    "contract_test": "NOT_RUN: python executable unavailable (`python: command not found`)",
+    "selected_root_evidence": "INCOMPLETE in candidate; latest available audit receipt is historical input and mandates fresh reconciliation",
+    "B05_adoption_state": "latest available impact audit records exact remote VERIFIED_PASS but not adopted; candidate schema demands ADOPTION_VERIFIED",
+    "C01_audit": "NOT_PRESENT in reviewed candidate scope; exact reconciliation NOT_OBSERVED",
+    "authoritative_ref_touched": false,
+    "controller_atlas_registry_mutation": false,
+    "remote_operations": false
+  },
+  "blockers": [
+    "P0a selected-root inventory/receipt and current refs are not included, so root correctness cannot be affirmed.",
+    "B05 verification and adoption are conflated in the receipt schema and conflict with available audit evidence.",
+    "Receipt schema allows omission or contradiction of key execution facts.",
+    "Python contract tests could not run because `python` is unavailable; the disposable shell fixture passed."
+  ]
+}

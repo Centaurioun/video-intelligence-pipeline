@@ -1,0 +1,54 @@
+{
+  "schema_version": "code-review-memo.v1",
+  "run_id": "run-20261005-h3-b-minimal-plus-p0a",
+  "lane_id": "P0A-REVIEW-01",
+  "base_sha": "b36d25136e18204e94381a4fe0bd57d7321b7729",
+  "candidate_sha": "6c8fbfa2ee0f01e0b2e405706a1bf3c62379b746",
+  "verdict": "NEEDS_WORK",
+  "scope": "Read-only review of base..candidate P0a artifacts and disposable race fixture. The authoritative ref was not accessed.",
+  "findings": [
+    {
+      "priority": "IMPORTANT",
+      "title": "Protocol does not bind selected root to reconciled outcomes or gate lineage",
+      "path": "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/authority-protocol-v1.json",
+      "lines": [6, 7],
+      "detail": "The initializer target is described only as 'the uniquely selected complete accepted controller BASE_SHA'. This protocol does not define the authoritative evidence source or selection predicate, require reconciliation of B05 outcomes, or state how Gate1 versus Gate2 bases are distinguished. The schema has generic accepted_outcome_reconciliation and parent_lineage fields but does not require B05 coverage or gate identity. As written, a stale/wrong root or omission of B05 outcomes could still be represented as complete.",
+      "recommendation": "Bind initialization to the governing run's exact base-selection contract and require explicit B05 outcome reconciliation and applicable gate/lineage identity in the receipt; reject incomplete or unresolved required outcomes."
+    },
+    {
+      "priority": "IMPORTANT",
+      "title": "Race fixture tests ordinary push races but not the claimed expected-old transition command",
+      "path": "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/git-ref-race-fixtures.sh",
+      "lines": [70, 82],
+      "detail": "Both concurrent pushes use 'HEAD:<authority>' without an explicit expected-old lease/CAS input. The fixture demonstrates Git's ordinary ref-update locking and fast-forward rejection for sibling commits, while the protocol says the receive-pack old OID must equal a recorded expected_old_sha. Those are related but not equivalent proof of the specified client operation/expected-old binding. The later local update-ref commands do demonstrate stale compare-and-swap rejection, but not that the actual remote transition path supplies and enforces the recorded expected-old value.",
+      "recommendation": "Make the fixture exercise the exact selected remote update mechanism and assert the transmitted/accepted expected-old value, or narrow the protocol claim to the Git receive-pack semantics actually tested."
+    },
+    {
+      "priority": "MINOR",
+      "title": "Fixture hard-codes SHA-1 zero OIDs in stale CAS checks",
+      "path": "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/git-ref-race-fixtures.sh",
+      "lines": [107, 126],
+      "detail": "The setup computes object-format-sized zero in zero.sha, but the existing-ref stale update and second-create check each use printf '%040d' directly. In a SHA-256 repository these expected-old arguments have the wrong length, so those checks fail for malformed input rather than proving stale/absent compare-and-swap behavior.",
+      "recommendation": "Reuse the object-format-aware zero value already written to zero.sha for both checks."
+    }
+  ],
+  "checks": {
+    "protocol_and_schema_read": "complete",
+    "disposable_race_fixture": "passed with exit code 0",
+    "fixture_observation": "Existing-ref and absent-ref races each produced one successful push and one rejection; stale local compare-and-swap attempts were rejected. This is fixture evidence only.",
+    "authoritative_ref_touched": false,
+    "remote_operations": false,
+    "atlas_registry_mutation": false
+  },
+  "attacks_reviewed": {
+    "authority_target_vs_documentation_candidate": "distinct in the protocol/schema; candidate is separately named in receipt schema",
+    "two_initializers_both_succeed": "disposable fixture rejects one initializer in its SHA-1 run",
+    "competing_stale_proposals_both_succeed": "disposable fixture rejects one sibling proposal in its SHA-1 run",
+    "force_or_two_step_unconditional_update": "protocol explicitly disallows force, force-with-lease, and read-then-unconditional push; fixture does not test an explicit expected-old remote client argument",
+    "alternate_mutable_authority": "protocol declares no alternate authority refs and excludes alternate mutable authority pointer",
+    "branch_push_as_adoption": "protocol explicitly says proposal branch push is not adoption",
+    "atlas_registry_mutation": "explicitly excluded",
+    "post_completion_only_influence": "no explicit treatment found in reviewed P0a artifacts",
+    "recovery_snapshot_rewrite": "protocol specifies forward-correction-only recovery after cutover"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "schema_version": "code-review-memo.v1",
+  "run_id": "run-20261005-h3-b-minimal-plus-p0a",
+  "lane_id": "P0A-REVIEW-03",
+  "task_identity": "H3-B-MINIMAL-PLUS-P0A-AUTHORITY-BOOTSTRAP",
+  "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "candidate_sha": "68855fc6d6f6904554674e40817e9f9d275cbe38",
+  "candidate_tree": "748ddda8dce4076ce3575b9aef4fda79ad27fbd2",
+  "verdict": "NEEDS_WORK",
+  "scope": "Independent read-only review of P0a protocol, receipt schema, root-selection evidence, and fixture source. No candidate/controller/Atlas/registry/authority refs were mutated.",
+  "findings": [
+    {
+      "priority": "IMPORTANT",
+      "title": "Receipt schema still accepts missing or contradictory root and outcome evidence",
+      "path": "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/p0a-receipt.schema.json",
+      "detail": "The prior revision added a selected-root evidence file and requires a B05 row with VERIFIED_PASS/ADOPTION_VERIFIED, but the receipt schema does not bind its selected_base SHA/tree to the contents of that evidence or to base_state_summary. base_state_summary accepts arbitrary object contents; accepted_outcome_reconciliation only requires at least three unique whole objects and one matching B05 row, with arbitrary status strings for other rows. It does not require/reconcile the accepted A06/A07/B05 lineage or reject conflicting duplicate task rows. Several key objects also remain weakly constrained (for example authority_ref_before, bootstrap_operation, fixture_tests, and problems allow omitted internal properties). A receipt can therefore pass while omitting exact state or carrying conflicting root/outcome claims.",
+      "recommendation": "Add a deterministic receipt/evidence validator or strengthen schema constraints so the selected base, state blobs, accepted outcome inventory, and before/after ref states are complete and mutually consistent. Require a unique row per accepted task and bind the B05 evidence reference and candidate/verification identities. Add negative fixtures for missing and contradictory evidence."
+    }
+  ],
+  "earlier_review_findings": {
+    "selected_root_outcome_and_lineage_binding": "PARTIALLY_ADDRESSED: root-selection-evidence.json now records exact selected SHA/tree, state blobs, accepted A06/A07/B05 outcomes, and explains that C01 is a later audit-only commit in the accepted lineage. However receipt-level schema binding and a full accepted-outcome inventory remain unenforced.",
+    "race_fixture_expected_old_claim": "ADDRESSED_IN_FIXTURE_SOURCE: fixture captures both receive-pack old OIDs and compares them to expected O. Actual hosting behavior remains explicitly untested.",
+    "sha256_zero_oid_hardcoding": "ADDRESSED: fixture derives the zero OID length from the repository object format.",
+    "receipt_completeness_and_consistency": "PARTIALLY_ADDRESSED: several fields were tightened, but schema still allows materially incomplete or contradictory evidence (see IMPORTANT finding)."
+  },
+  "attacks_reviewed": {
+    "1_authority_target_vs_candidate": "PASS_PROTOCOL_AND_SCHEMA_SHAPE: distinct authority ref, candidate, and evidence-head fields are present; runtime receipt consistency is not enforced.",
+    "2_two_absent_ref_initializers_both_succeed": "PASS_BY_FIXTURE_DESIGN: normal pushes race against an absent ref and the fixture expects exactly one winner with both old OIDs zero; fixture was not executed in this review.",
+    "3_competing_stale_sibling_proposals_both_succeed": "PASS_BY_FIXTURE_DESIGN: both proposals descend from O and fixture asserts one winner and exact receive-pack old OIDs; fixture was not executed.",
+    "4_force_or_two_step_unconditional_update": "PASS_PROTOCOL_ONLY: force, force-with-lease, and read-then-unconditional updates are explicitly disallowed; hosting-specific behavior is not demonstrated.",
+    "5_alternate_mutable_authority": "PASS: alternate_authority_refs is empty and protocol names one authoritative ref.",
+    "6_proposal_branch_push_as_adoption": "PASS: protocol explicitly says proposal branch push is not adoption.",
+    "7_atlas_or_registry_mutation_in_p0a": "PASS_SCOPE: protocol excludes mutation and candidate changes only P0a artifacts; no live refs accessed.",
+    "8_post_completion_only_influence": "PASS: explicitly excluded and asserted by contract test source.",
+    "9_recovery_snapshot_rewrite_or_stale_snapshot_selection": "PASS_PROTOCOL_ONLY: snapshot is immutable and barred as selected base without fresh inventory; selected root is distinct.",
+    "10_wrong_or_stale_root_selected_by_branch_name_or_timestamp": "PARTIAL: fresh-root evidence gives a rationale and exact identity, but it is declarative evidence and receipt schema does not bind/validate it against claimed state.",
+    "11_B05_verification_or_adoption_lost_or_misrepresented": "PARTIAL: evidence now points to an exact ADOPTION_VERIFIED terminal receipt with candidate and verification identities, reconciling the older impact audit's PRE_B05_ADOPTION snapshot. The schema still does not bind the evidence payload/ref to the receipt's selected root or enforce coherent full lineage.",
+    "12_C01_audit_and_exact_task_contract_respected": "PASS_FOR_AVAILABLE_EVIDENCE: selected-root rationale identifies C01 as later read-only audit-only commit, says controller/Atlas/registry/progress/source/tests are unchanged, and scopes divergent result branches out. No C01 task mutation is introduced by candidate diff."
+  },
+  "checks": {
+    "candidate_identity": "MATCH: HEAD 68855fc6d6f6904554674e40817e9f9d275cbe38; tree 748ddda8dce4076ce3575b9aef4fda79ad27fbd2",
+    "base_identity": "MATCH: 2cd6095587a957575f02c2b996e881ee26c6285a",
+    "changed_paths": "four P0a protocol/schema/evidence/test files only",
+    "B05_reconciliation": "coherent in the presented lineage: exact terminal adoption receipt supersedes the impact audit's earlier not-adopted snapshot; selected base is a descendant and records B05 VERIFIED",
+    "C01_reconciliation": "evidence claims the later C01 commit was audit-only and leaves shared controller artifacts unchanged",
+    "schema_completeness": "NEEDS_WORK: selected root and evidence are not structurally cross-bound; incomplete/contradictory reconciliation remains schema-valid",
+    "fixture_execution": "NOT_RUN: review inspected fixture source only",
+    "authority_ref_touched": false,
+    "controller_atlas_registry_mutation": false,
+    "remote_operations": false
+  },
+  "blockers": [
+    "Receipt schema does not ensure required selection and reconciliation evidence is present and consistent with the exact selected root."
+  ]
+}
