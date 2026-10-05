@@ -1,0 +1,68 @@
+{
+  "schema": "h3-b05-manifest-v2-t4-preflight.v1",
+  "task": "H3-B05-MANIFEST-V2-T4-PREFLIGHT-DURABILITY-RECOVERY",
+  "status": "REMOTE_DURABLE_PREFLIGHT",
+  "type": "DOCUMENTATION_RECOVERY_ONLY",
+  "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "authorities": {
+    "manifest_v2_plan": "734d85b9bbb7e975af231240488907135fbd2856",
+    "f2_verified_candidate": "a90f9d6b16d170c7f6a2f4c3f7ad01f14afe6673",
+    "f2_verification": "e1840fc983be6097552b9048a972f37c676d9d32",
+    "f3_candidate": "f3a63d2b3960bd64eaace1a97950d20e1c956e3e",
+    "f3_remote_evidence": "dbce1076c48c9d60f93c80814bbd0978d9a040ce",
+    "attack_portability_preflight": "3dc4ecd312f0cbe718eea6c20b8f879ef698990b"
+  },
+  "dependency_status": {
+    "f2": "VERIFIED_PASS",
+    "f3": "T3_BUILD_GREEN_REPORTED; EXACT_VERIFIED_PASS_NOT_ESTABLISHED",
+    "t4": "LOCKED_PENDING_F3_EXACT_VERIFIED_PASS"
+  },
+  "write_domain": [
+    "experiments/persistent_local_index/protected_model_release.py",
+    "scripts/verify-protected-model-release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+  ],
+  "red_matrix_summary": {
+    "source_identity_and_immutability": ["source mutation between scan/copy", "root/file device-inode/link/size/time identity drift", "source snapshot unchanged after success and every refusal"],
+    "staging": ["staged byte tamper", "hidden/extra path", "missing evidence", "closed-set enumeration/hash incomplete"],
+    "publication": ["pre-existing generation", "generation race", "partial commit", "atomic primitive failure", "post-publish reopen/reverify mismatch"],
+    "cli_and_policy": ["network/download/cache/model/environment override", "missing/malformed/duplicate/unknown schema version refuses before source/release path access", "verify-only has no writes", "synthetic destination requires explicit opt-in", "unknown options refuse"],
+    "oracle": "ReleaseVerificationError stage/reason or deterministic CLI refusal stage/reason with nonzero exit; zero network/model-loader calls; no success-shaped result on failure"
+  },
+  "staging_publication_sequence": [
+    "verified opened source bytes",
+    "isolated fresh synthetic-only stage",
+    "close stage writers; re-enumerate closed set and hash newly opened staged descriptors",
+    "fresh exact generation target check",
+    "atomic no-replace publication",
+    "reopen and independently re-enumerate/hash published output"
+  ],
+  "portability_bindings": {
+    "traversal": "descriptor-relative component-by-component directory walk, O_NOFOLLOW for each directory and leaf, no path-based fallback; fail closed if required operation is unavailable",
+    "file_identity": "regular files only; bind device/inode/type/size/timestamps and st_nlink at scan/open/read/reopen boundaries; require st_nlink == 1; unavailable metadata refuses",
+    "unicode": "NFC(full default casefold(NFC(path))); record and match authority-pinned unicodedata.unidata_version; no os.path.normcase substitute",
+    "source_bytes": "hash and stage only bytes read from verified opened descriptors; source tree remains immutable",
+    "publication": "atomic no-replace directory publication must be verified on the actual macOS target during implementation; if no guaranteed primitive is available, refuse rather than use replacing rename"
+  },
+  "cli_policy": {
+    "default": "verify-only",
+    "synthetic_destination": "explicit opt-in required for staging/publication",
+    "version_refusal_order": "parse and dispatch manifest version before source/release path stat/open/traversal",
+    "network_model_download_cache_override": "prohibited",
+    "admission_claim": "integrity success only; never ADMITTED"
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t4-preflight/receipt.md",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t4-preflight/t4-preflight.json"
+  ],
+  "problems": [
+    {"id": "P-T4-DEPENDENCY-F3-UNVERIFIED", "status": "OPEN", "summary": "Exact F3 VERIFIED_PASS is absent; T4 remains locked."},
+    {"id": "P-T4-PUBLISH-PRIMITIVE-PORTABILITY", "status": "OPEN_FOR_IMPLEMENTATION", "summary": "Verify macOS atomic no-replace directory publication guarantee at implementation time; fail closed if unavailable."}
+  ],
+  "workspace_verifier": {"command": "bash scripts/verify-workspace.sh", "exit_code": 1, "secret_scan": "PASS_NO_TRACKED_MATCHES", "baseline_failures": ["local branch is not main", "reference-pack source/map integrity", "prototype .env.local absent or not ignored"]},
+  "remote_branch": "preflight/h3-b05-manifest-v2-t4-staging-publish-durable-20261005",
+  "remote_head": "PENDING",
+  "push_status": "PENDING",
+  "next_action": "Obtain exact remote F3 VERIFIED_PASS, then authorize/assign T4 implementation from its accepted exact candidate; this preflight does not unlock T4."
+}
