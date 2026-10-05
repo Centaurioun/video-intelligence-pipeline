@@ -219,9 +219,9 @@
   "code_identity": {
     "harness": {
       "path": "docs/agent-runs/run-20261005-h3-b05-224-processor-binding-clean-certification-gen2/harness.py",
-      "git_blob_oid": "1ea5a917e7fdc47dfc53db421586158decbb6559",
-      "sha256": "c6a69889f349dbc45d4b9f1ccb6b59e28474ad2c6c2c215a58aa9f2cce603267",
-      "git_commit": "d83c87cd4fce4906b03e8897056ffc0dd60bf72a"
+      "git_blob_oid": "eb0c025ec3ffa65feabf85f798b9c4b58be7b78b",
+      "sha256": "1b0aebeeaadb7dee29e523ee44c76913bbd10bc7234f166546a329c1bfcd9e54",
+      "git_commit": "61048798092792a4e8531f3284e4f2a643e0fdcb"
     },
     "normalization": {
       "implementation": "persistent_local_index.embedding.l2_normalize",
