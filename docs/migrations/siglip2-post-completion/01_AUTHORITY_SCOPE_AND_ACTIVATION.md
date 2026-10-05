@@ -1,0 +1,116 @@
+# Authority, Scope, and Activation
+
+**Information state:** `FROZEN_DECISION` + `NOT_AUTHORIZED_FOR_EXECUTION`  
+**Authority parent:** `docs/decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md`
+
+## Role
+
+This document prevents preparation work from being mistaken for execution authority.
+
+The accepted post-completion direction is binding, but the actual SigLIP2 migration is intentionally deferred until the current V1 SigLIP1 Base implementation is complete and separately verified.
+
+## Allowed During Preparation
+
+The following work is within this documentation-only preparation project:
+
+- read current repository files, tests, history, and existing evidence;
+- inspect public official documentation and primary research sources;
+- create new Markdown/YAML/JSON/CSV preparation artifacts;
+- record current repository facts as dated/SHA-bound snapshots;
+- record official external model facts as external evidence;
+- design future runbooks, checklists, manifests, result schemas, and launch packets;
+- specify a future synthetic fake-vector rehearsal without implementing it;
+- identify facts that must be reverified at V1 completion.
+
+This permission does not alter the current V1 product implementation.
+
+## Explicitly Deferred
+
+The following are **not authorized by this preparation package**:
+
+- modifying current production implementation for SigLIP2;
+- modifying current tests for SigLIP2;
+- downloading or acquiring SigLIP2 checkpoints or model assets;
+- provider/cloud model calls or unrelated network egress;
+- real or protected archive-media execution;
+- SigLIP2 MPS/CPU inference;
+- full-archive indexing or re-indexing;
+- production promotion;
+- Gate promotion;
+- destructive cleanup or deletion of V1 evidence;
+- real-media editing, rendering, export, or QC;
+- declaring V2 Base or V2 So400m the winner before the planned project benchmark.
+
+Separate, current authorization remains required wherever repository policy requires it.
+
+## Activation Preconditions
+
+Migration implementation may begin only after all of the following are true:
+
+1. **V1 completion is verified.** The current SigLIP1 Base project has reached its separately defined finish line.
+2. **V1 is preserved.** An immutable completion SHA/tag or equivalent reproducible identity exists.
+3. **Preparation snapshots are refreshed.** The future `19_POST_COMPLETION_REFRESH_PROTOCOL.md` has been run against the completed V1 state.
+4. **Readiness is checked.** The future `26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md` is satisfied.
+5. **Design authority is current.** The actual migration design is revalidated through the applicable Superpowers brainstorming/design flow.
+6. **Required execution authorization exists.** Model acquisition, protected-media use, and other gated actions are separately authorized when needed.
+
+A failure of any prerequisite is a stop condition for migration execution, not permission to infer a missing value.
+
+## Required Post-Completion Sequence
+
+Once activated, the intended order remains:
+
+1. preserve completed V1 Base;
+2. migrate V1 Base to V2 Base;
+3. independently verify V2 Base;
+4. extend the validated SigLIP2 path to V2 So400m;
+5. independently verify V2 So400m;
+6. freeze the small benchmark corpus, queries, relevance rules, metrics, and winner rules;
+7. run V1 Base vs V2 Base vs V2 So400m under the same comparison envelope;
+8. record the comparative evidence;
+9. select the preferred representation;
+10. only then consider separately authorized full-archive indexing.
+
+## Fail-Closed Rules
+
+When authority is ambiguous:
+
+- do not download a model;
+- do not process archive media;
+- do not widen network access;
+- do not infer Gate promotion;
+- do not replace current V1 implementation state;
+- record `BLOCKED` or `NOT_OBSERVED` as appropriate and seek current authorization.
+
+When a preparation fact conflicts with current repository evidence:
+
+- current verified repository evidence wins;
+- mark the preparation fact stale;
+- refresh dependent artifacts before continuing.
+
+When an external source conflicts with local measured evidence:
+
+- preserve both with their evidence classes;
+- do not silently upgrade or erase either;
+- investigate the mismatch before relying on it operationally.
+
+## Invariants That Migration Cannot Override
+
+The model migration does not change these project rules:
+
+- source media remains immutable unless a separately approved policy says otherwise;
+- semantic/model timestamps remain candidate evidence only;
+- exact temporal work requires source-native PTS/timebase evidence;
+- VFR frame positions are never inferred as seconds multiplied by nominal FPS;
+- evidence classes remain `MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`, and `EDITORIAL_INFERENCE`;
+- `NOT_OBSERVED` remains an availability/state marker, not an evidence class;
+- incompatible semantic spaces are never silently mixed;
+- stronger model capability does not silently upgrade evidence strength.
+
+## Dormant State
+
+Before V1 completion, the correct state of this package is:
+
+`PREPARED / DORMANT / NOT_AUTHORIZED_FOR_EXECUTION`
+
+That state is intentional.
