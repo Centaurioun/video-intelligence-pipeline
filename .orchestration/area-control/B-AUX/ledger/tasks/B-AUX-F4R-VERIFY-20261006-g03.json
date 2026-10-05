@@ -2,7 +2,7 @@
   "schema_version": "b-aux-peer-task-v1",
   "task_packet_id": "B-AUX-F4R-VERIFY-20261006-g03",
   "task_id": "B-AUX-F4R-VERIFY",
-  "status": "READY_FOR_DISPATCH",
+  "status": "DISPATCHED",
   "worker": {
     "mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
@@ -34,5 +34,12 @@
     "B-AUX-MANIFEST-V2-T4R-REPAIR-20261006-g01 packet on refs/heads/controller/area/B-AUX"
   ],
   "lifecycle": "PEER_WORKER_LIFECYCLE_V2",
-  "allowed_actions": ["read_exact_candidate", "run_tests_and_static_checks", "write_unique_receipt"]
+  "allowed_actions": ["read_exact_candidate", "run_tests_and_static_checks", "write_unique_receipt"],
+  "dispatch": {
+    "thread_id": "01a10e46-1577-7ac2-958d-d57e030d974c",
+    "host_id": "local",
+    "model_override_at_creation": "gpt-6-luna",
+    "reasoning_override_at_creation": "medium",
+    "dispatch_recorded_at": "2026-10-06T01:52:04+03:00"
+  }
 }
