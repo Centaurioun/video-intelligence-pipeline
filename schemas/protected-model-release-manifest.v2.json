@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "protected-model-release-manifest.v2",
+  "title": "Protected Model Release Manifest v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "model_identity",
+    "frozen_revision",
+    "model_family",
+    "source_file_set",
+    "source_file_set_digest",
+    "release_file_set",
+    "release_file_set_digest",
+    "raw_weights_content_sha256",
+    "weight_set_manifest_digest",
+    "source_release_transformation",
+    "processor_digest",
+    "image_preprocessing_digest",
+    "text_preprocessing_contract",
+    "embedding_dim",
+    "dtype",
+    "normalization",
+    "space_id",
+    "runtime_processor_tokenizer_implementation",
+    "selection_authority",
+    "artifact_source_provenance",
+    "source_root_identity",
+    "protected_release_path",
+    "publication_generation",
+    "network_policy",
+    "role_assignment_digest",
+    "full_release_manifest_digest"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "protected-model-release-manifest.v2" },
+    "model_identity": { "type": "string", "minLength": 1 },
+    "frozen_revision": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "model_family": { "type": "string", "const": "SigLIP" },
+    "source_file_set": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/role_file_record" },
+      "allOf": [
+        { "contains": { "properties": { "relative_path": { "const": "config.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "relative_path": { "const": "preprocessor_config.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "relative_path": { "const": "tokenizer.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "relative_path": { "const": "tokenizer_config.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "relative_path": { "const": "special_tokens_map.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "relative_path": { "const": "spiece.model" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 }
+      ],
+      "x-set-kind": "source",
+      "x-required-processor-paths": ["config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model"],
+      "x-ordering": "ascending UTF-8 bytewise relative_path"
+    },
+    "source_file_set_digest": { "$ref": "#/$defs/sha256" },
+    "release_file_set": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/role_file_record" },
+      "allOf": [
+        { "contains": { "properties": { "relative_path": { "const": "config.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "relative_path": { "const": "preprocessor_config.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "relative_path": { "const": "tokenizer.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "relative_path": { "const": "tokenizer_config.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "relative_path": { "const": "special_tokens_map.json" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "relative_path": { "const": "spiece.model" }, "role": { "const": "runtime_processor_tokenizer_asset" } } }, "minContains": 1, "maxContains": 1 }
+      ],
+      "x-set-kind": "release",
+      "x-required-processor-paths": ["config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model"],
+      "x-ordering": "ascending UTF-8 bytewise relative_path"
+    },
+    "release_file_set_digest": { "$ref": "#/$defs/sha256" },
+    "raw_weights_content_sha256": {
+      "oneOf": [
+        { "$ref": "#/$defs/sha256" },
+        { "type": "null" }
+      ],
+      "x-null-allowed-only-when": "the manifest represents more than one runtime_weight file"
+    },
+    "weight_set_manifest_digest": { "$ref": "#/$defs/sha256" },
+    "source_release_transformation": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "$ref": "#/$defs/source_release_transformation",
+          "x-null-allowed-only-when": "source_file_set and release_file_set have identical relative_path, role, byte_size, and sha256 projections"
+        }
+      ],
+      "x-null-allowed-only-when": "source_file_set and release_file_set have identical relative_path, role, byte_size, and sha256 projections"
+    },
+    "processor_digest": { "$ref": "#/$defs/sha256" },
+    "image_preprocessing_digest": { "$ref": "#/$defs/sha256" },
+    "text_preprocessing_contract": { "type": "string", "const": "padding=max_length" },
+    "embedding_dim": { "type": "integer", "const": 768 },
+    "dtype": { "type": "string", "const": "float32" },
+    "normalization": { "type": "string", "const": "l2" },
+    "space_id": { "$ref": "#/$defs/sha256" },
+    "runtime_processor_tokenizer_implementation": { "$ref": "#/$defs/runtime_processor_tokenizer_implementation" },
+    "selection_authority": { "$ref": "#/$defs/selection_authority" },
+    "artifact_source_provenance": { "$ref": "#/$defs/artifact_source_provenance" },
+    "source_root_identity": { "$ref": "#/$defs/source_root_identity" },
+    "protected_release_path": { "type": "string", "minLength": 1, "pattern": "^/" },
+    "publication_generation": { "type": "integer", "minimum": 1 },
+    "network_policy": { "$ref": "#/$defs/network_policy" },
+    "role_assignment_digest": { "$ref": "#/$defs/sha256" },
+    "full_release_manifest_digest": {
+      "$ref": "#/$defs/sha256",
+      "x-digest-projection": "omit this property and no other property from the complete manifest"
+    }
+  },
+  "x-digest-projection-rules": {
+    "raw_weights_content_sha256": "SHA-256 of the exact bytes of one weight file, with no path, size, or manifest metadata",
+    "weight_set_manifest_digest": "SHA-256 of canonical JSON over ordered runtime_weight records containing relative_path, byte_size, and sha256",
+    "processor_digest": "Existing digest over the six required processor/tokenizer paths in lexical order: UTF-8 path, NUL, lowercase file sha256 ASCII, LF",
+    "image_preprocessing_digest": "SHA-256 of exact preprocessor_config.json bytes",
+    "space_id": "Existing SemanticSpace SHA-256 over exactly its existing nine fields; raw one-file digest maps only to existing weights_sha256 and never to a set digest",
+    "role_assignment_digest": "SHA-256 of canonical JSON over every release relative_path and role pair sorted by UTF-8 bytewise relative_path",
+    "source_file_set_digest": "SHA-256 of canonical JSON over source role-tagged records sorted by UTF-8 bytewise relative_path",
+    "release_file_set_digest": "SHA-256 of canonical JSON over release role-tagged records sorted by UTF-8 bytewise relative_path",
+    "full_release_manifest_digest": "SHA-256 of canonical JSON for the complete manifest with only the full_release_manifest_digest property omitted"
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "role_file_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "relative_path", "role", "byte_size", "sha256" ],
+      "properties": {
+        "relative_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//)[^\\u0000]+$",
+          "x-path-rules": "relative normalized POSIX path; reject absolute paths, empty/dot/dot-dot components, backslashes, NUL, duplicates, and NFC(full default casefold(NFC(path))) collisions; never normalize into acceptance"
+        },
+        "role": {
+          "type": "string",
+          "enum": [ "runtime_weight", "runtime_processor_tokenizer_asset", "auxiliary_evidence" ]
+        },
+        "byte_size": { "type": "integer", "minimum": 0 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "source_release_transformation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "manifest_ref", "manifest_sha256", "source_file_set_digest", "release_file_set_digest" ],
+      "properties": {
+        "manifest_ref": { "type": "string", "minLength": 1 },
+        "manifest_sha256": { "$ref": "#/$defs/sha256" },
+        "source_file_set_digest": { "$ref": "#/$defs/sha256" },
+        "release_file_set_digest": { "$ref": "#/$defs/sha256" }
+      },
+      "x-semantics": "non-null references a separate immutable audited transformation manifest bound to both exact set digests; null is structurally valid only when source/release path-role-size-sha256 projections are identical"
+    },
+    "runtime_processor_tokenizer_implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "name", "version", "revision", "implementation_digest" ],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "revision": { "oneOf": [ { "type": "string", "minLength": 1 }, { "type": "null" } ] },
+        "implementation_digest": { "oneOf": [ { "$ref": "#/$defs/sha256" }, { "type": "null" } ] }
+      }
+    },
+    "selection_authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authority_source_ref", "authority_source_sha256", "expected_model_identity",
+        "expected_frozen_revision", "expected_raw_weights_content_sha256",
+        "expected_weight_set_manifest_digest", "expected_processor_digest",
+        "expected_image_preprocessing_digest", "expected_space_id", "expected_schema_version",
+        "expected_role_assignment_digest", "expected_source_file_set_digest",
+        "expected_release_file_set_digest", "expected_transformation_manifest_sha256"
+      ],
+      "properties": {
+        "authority_source_ref": { "type": "string", "minLength": 1 },
+        "authority_source_sha256": { "$ref": "#/$defs/sha256" },
+        "expected_model_identity": { "type": "string", "minLength": 1 },
+        "expected_frozen_revision": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "expected_raw_weights_content_sha256": { "oneOf": [ { "$ref": "#/$defs/sha256" }, { "type": "null" } ] },
+        "expected_weight_set_manifest_digest": { "$ref": "#/$defs/sha256" },
+        "expected_processor_digest": { "$ref": "#/$defs/sha256" },
+        "expected_image_preprocessing_digest": { "$ref": "#/$defs/sha256" },
+        "expected_space_id": { "$ref": "#/$defs/sha256" },
+        "expected_schema_version": { "type": "string", "const": "protected-model-release-manifest.v2" },
+        "expected_role_assignment_digest": { "$ref": "#/$defs/sha256" },
+        "expected_source_file_set_digest": { "$ref": "#/$defs/sha256" },
+        "expected_release_file_set_digest": { "$ref": "#/$defs/sha256" },
+        "expected_transformation_manifest_sha256": { "oneOf": [ { "$ref": "#/$defs/sha256" }, { "type": "null" } ] }
+      },
+      "x-binding-rule": "independently trusted selection authority binds exact version, model/revision, semantic digests, role assignment, source/release set digests, and transformation digest; null transformation digest only for identical sets"
+    },
+    "artifact_source_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "source_kind", "provenance_ref", "provenance_sha256", "source_revision" ],
+      "properties": {
+        "source_kind": { "type": "string", "const": "already_present_local_bytes" },
+        "provenance_ref": { "type": "string", "minLength": 1 },
+        "provenance_sha256": { "$ref": "#/$defs/sha256" },
+        "source_revision": { "type": "string", "minLength": 1 }
+      }
+    },
+    "source_root_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "canonical_absolute_path", "device_id", "inode", "owner_uid", "owner_gid", "mode_octal", "symlink_free" ],
+      "properties": {
+        "canonical_absolute_path": { "type": "string", "minLength": 1, "pattern": "^/" },
+        "device_id": { "type": "integer", "minimum": 0 },
+        "inode": { "type": "integer", "minimum": 0 },
+        "owner_uid": { "type": "integer", "minimum": 0 },
+        "owner_gid": { "type": "integer", "minimum": 0 },
+        "mode_octal": { "type": "string", "pattern": "^0[0-7]{3,4}$" },
+        "symlink_free": { "type": "boolean", "const": true }
+      }
+    },
+    "network_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "offline_required", "downloads_allowed", "network_fallback_allowed", "caller_cache_or_path_override_allowed" ],
+      "properties": {
+        "offline_required": { "type": "boolean", "const": true },
+        "downloads_allowed": { "type": "boolean", "const": false },
+        "network_fallback_allowed": { "type": "boolean", "const": false },
+        "caller_cache_or_path_override_allowed": { "type": "boolean", "const": false }
+      }
+    }
+  }
+}
