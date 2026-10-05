@@ -75,6 +75,51 @@ Rules:
 The receipt uses the existing area-receipt semantics plus a terminal `status` of:
 `DONE|NEEDS_CONTEXT|BLOCKED|FAILED`.
 
+## Codex App dispatch compatibility
+
+Current repository evidence demonstrates that the Codex App wrapper may reject otherwise valid-looking **project-bound** `create_thread` requests with `create_thread received invalid arguments`.
+
+This is not sufficient evidence that peer-thread creation is unavailable.
+
+A proven recovery pattern exists from B-AUX and is authoritative for runtime compatibility:
+
+1. pre-create or identify the isolated local candidate/review workspace and exact branch;
+2. use a **projectless top-level thread** with that explicit local workspace/task packet;
+3. omit the model/reasoning override on the initial `create_thread` call when the wrapper rejects creation-time routing arguments;
+4. the initial prompt MUST be bootstrap-only and MUST forbid substantive implementation/review/verification work before routing correction;
+5. once a real thread ID is returned, send a corrective follow-up using the same live thread with:
+   - requested model `gpt-6-luna`;
+   - requested reasoning `medium`;
+   - the exact durable task packet / worktree / branch / receipt contract;
+6. only after that corrective follow-up is accepted may the peer begin substantial work;
+7. record:
+   - project-bound attempts and exact error;
+   - projectless creation result;
+   - whether initial routing override was omitted;
+   - whether corrective routing follow-up was sent;
+   - requested versus observed model/reasoning separately.
+
+The bootstrap-only initial thread MUST NOT:
+- inspect or modify product files;
+- perform a gating review;
+- run exact verification;
+- produce a candidate;
+- mutate project authority.
+
+If projectless creation succeeds but corrective model/reasoning follow-up cannot be sent, leave the peer inert and record `PEER_ROUTING_CORRECTION_BLOCKED`. Do not permit substantial work under unconfirmed routing.
+
+If both project-bound and this proven projectless compatibility path fail, then record `PEER_THREAD_DISPATCH_BLOCKED`.
+
+### Proven repository evidence
+
+The compatibility pattern is grounded in durable B-AUX evidence:
+
+- project-bound `create_thread` attempts were recorded as `REJECTED_INVALID_ARGUMENTS`;
+- recovery was recorded as `PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_LOCAL_PROJECT_WORKTREE`;
+- successful B-AUX F4R review and verifier task packets record `initial_create_thread_model_override = OMITTED` followed by a corrective `gpt-6-luna / medium` follow-up.
+
+This evidence establishes a transport compatibility workaround only. It does not widen project/product authority.
+
 ## Parent behavior after dispatch
 
 Once create-thread accepts the task:
