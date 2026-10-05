@@ -1,0 +1,84 @@
+{
+  "schema_version": "remaining-work-goal-handoff.v1",
+  "TASK": "H3-A06",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+  "HEAD_SHA": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+  "BRANCH_DURABILITY_HEAD": "959c25158346d8e63554b2c4873ff382c8ecf824",
+  "PRODUCT_BASE_A05": {
+    "sha": "805dfc07c5813a44d2ae211622f59edc3bf3f704",
+    "tree": "4f9437b53f99e53d73a7678a863c812f5e59b23a",
+    "transitive_h3_a04": "56e6b975840a067c9ee66e15086d24d1a660d78e"
+  },
+  "CONTROLLER_SNAPSHOT": {
+    "readiness_head_sha": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
+    "controller_commit_sha": "9659be2493d152bfb9beb68e53d3f445d8b863cd",
+    "overlay_sha256": "9637e15b082323077c41f5eb501d3230ee5e66147f232783dfd653d489ab09e4",
+    "core": "h3-a06-core-v1.0.0",
+    "core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+    "packet_preflight": "PASS",
+    "consumed_contract_fingerprints": "MATCH"
+  },
+  "TASK9_STATUS": {
+    "status": "BUILD_GREEN",
+    "source_head_sha": "64e25982bc76d2916d402b6e39dd2fd266b97cd7",
+    "handoff": ".orchestration/remaining-work/runs/H3-A06/lanes/task9.json",
+    "other_n4a_invocation": "UNREACHABLE_BY_VALID_FIXTURE",
+    "unreachable_disposition": "Packet rule is satisfied: the prior audit proves the public same-context fixture cannot perform a second successful invocation after context and anchored-S1 consumption; the private helper lacks independent capture/invocation lineage. No invalid fixture or product edit was introduced."
+  },
+  "TASK10_STATUS": {
+    "status": "BUILD_GREEN",
+    "source_head_sha": "aa9e8929da35d8a5aed92e88b57a752d9fd7c67e",
+    "handoff": ".orchestration/remaining-work/runs/H3-A06/lanes/task10.json"
+  },
+  "CANDIDATE_CHANGED_PATHS": [
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_seal.py",
+    "tests/gate0/unit/test_h3_a06_task9_adversarial.py",
+    ".orchestration/remaining-work/runs/H3-A06/lanes/task9.json",
+    ".orchestration/remaining-work/runs/H3-A06/lanes/task10.json"
+  ],
+  "FOCUSED_TESTS": {
+    "a05_baseline": "309 passed",
+    "task9_module": "3 passed",
+    "task10_assertions": "4 passed, 27 deselected",
+    "task10_seal_suite": "31 passed",
+    "task9_focused_suite": "312 passed"
+  },
+  "COMBINED_REGRESSION": {
+    "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_h3_a06_task9_adversarial.py",
+    "result": "316 passed in 166.66s"
+  },
+  "STATIC_VERIFICATION": {
+    "compileall_src_gate0_feasibility_and_tests_gate0_unit": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "CANDIDATE_GENERATION": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-A06/handoff.json",
+  "CODE_REVIEW": {
+    "review_range": "805dfc07c5813a44d2ae211622f59edc3bf3f704..1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "assessment": "READY_WITH_FINDINGS_DISPOSITIONED",
+    "memo": ".orchestration/remaining-work/runs/H3-A06/lanes/feature_review.md",
+    "memo_commit": "08e0189540a7b63da1f1d0c52c92249766026b14",
+    "dispositions": [
+      {
+        "finding": "Task 9 child handoff omitted exact HEAD_SHA",
+        "disposition": "RESOLVED",
+        "evidence": "Task 9 handoff now records 64e25982bc76d2916d402b6e39dd2fd266b97cd7; parent verified base ancestry and changed paths."
+      },
+      {
+        "finding": "other_n4a_invocation not executable with current valid fixtures",
+        "disposition": "CLOSED_PER_EXPLICIT_PACKET_RULE",
+        "evidence": "The packet explicitly requires UNREACHABLE_BY_VALID_FIXTURE with proof when no valid isolated fixture can be constructed; Task 9 records the exact proof. No open Problem or product change is warranted."
+      }
+    ]
+  },
+  "UNLOCKS": [
+    "H3-A07 exact-candidate verification",
+    "Task 11 downstream compatibility input"
+  ],
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH",
+  "NEXT_ACTION": "exact-candidate verification before A07"
+}
