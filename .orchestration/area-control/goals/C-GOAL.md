@@ -9,6 +9,14 @@
 
 ## Goal
 
+## Peer Lifecycle v2
+
+For every substantial peer task, follow `docs/orchestration/PEER_WORKER_LIFECYCLE_V2.md`.
+
+Do not block this Area on `Waiting for chat` or on resolving a `clientThreadId`.
+Peer completion is discovered from the exact candidate branch and terminal receipt.
+Do not create a replacement writer while ownership of a pre-v2 worktree is ambiguous.
+
 ## Worker-mode amendment
 
 This Goal uses the runtime's worker-mode routing:
