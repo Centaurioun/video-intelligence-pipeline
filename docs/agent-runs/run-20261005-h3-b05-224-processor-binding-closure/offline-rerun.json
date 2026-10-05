@@ -1,0 +1,218 @@
+{
+  "bos_eos_observation": {
+    "disposition": "Processor call passes add_special_tokens=True explicitly and receives token IDs from the locally loaded tokenizer; it does not ask the model configuration to infer/fallback BOS or EOS IDs. Warning remains unsuppressed and is reported above.",
+    "model_config_bos_token_id": 49406,
+    "model_config_eos_token_id": 49407,
+    "processor_call_fallback_dependency": false,
+    "tokenizer_bos_token_id": null,
+    "tokenizer_eos_token_id": 1,
+    "warning_ids": [
+      49406,
+      49407
+    ],
+    "warning_ids_present_in_input_ids": [],
+    "warning_preserved": "Transformers warned that config bos_token_id=49406 and eos_token_id=49407 exceed vocab_size=32000."
+  },
+  "execution": {
+    "attempt_history": [
+      {
+        "attempt": 1,
+        "downloads_performed": false,
+        "embeddings_or_repeats_completed": false,
+        "failure": "Feature methods returned BaseModelOutputWithPooling; initial harness treated them as tensors.",
+        "network_attempts": 0,
+        "processor_calls_completed": true,
+        "status": "ABORTED_BEFORE_REPEATABILITY"
+      },
+      {
+        "attempt": 2,
+        "downloads_performed": false,
+        "embeddings_and_repeats_completed": true,
+        "failure": "SiglipConfig exposes BOS/EOS through text_config rather than top-level fields.",
+        "network_attempts": 0,
+        "processor_calls_completed": true,
+        "receipt_written": false,
+        "status": "ABORTED_DURING_RECEIPT_FINALIZATION"
+      },
+      {
+        "attempt": 3,
+        "failure": null,
+        "status": "BOUNDED_OFFLINE_REPEATABILITY_RUN"
+      }
+    ],
+    "deterministic_algorithms": true,
+    "device": "cpu",
+    "downloads_performed": false,
+    "model_root": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "network_attempt_guard": {
+      "attempt_count": 0,
+      "attempts": [],
+      "guarded_socket_apis": [
+        "socket.create_connection",
+        "socket.getaddrinfo",
+        "socket.socket.connect",
+        "socket.socket.connect_ex"
+      ]
+    },
+    "repeats": 2,
+    "torch_num_threads": 1,
+    "total_runs": 3,
+    "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8"
+  },
+  "explicit_call_arguments": {
+    "image": {
+      "crop_size": null,
+      "data_format": "channels_first",
+      "default_to_square": true,
+      "disable_grouping": true,
+      "do_center_crop": false,
+      "do_convert_rgb": true,
+      "do_normalize": true,
+      "do_pad": false,
+      "do_rescale": true,
+      "do_resize": true,
+      "image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "image_std": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "input_data_format": "channels_last",
+      "pad_size": null,
+      "resample": 3,
+      "rescale_factor": 0.00392156862745098,
+      "return_tensors": "pt",
+      "size": {
+        "height": 224,
+        "width": 224
+      }
+    },
+    "processor_load": {
+      "local_files_only": true,
+      "trust_remote_code": false
+    },
+    "text": {
+      "add_special_tokens": true,
+      "is_split_into_words": false,
+      "max_length": 64,
+      "pad_to_multiple_of": null,
+      "padding": "max_length",
+      "padding_side": "right",
+      "return_attention_mask": false,
+      "return_length": false,
+      "return_offsets_mapping": false,
+      "return_overflowing_tokens": false,
+      "return_special_tokens_mask": false,
+      "return_tensors": "pt",
+      "return_token_type_ids": false,
+      "stride": 0,
+      "truncation": true,
+      "verbose": true
+    }
+  },
+  "inputs": {
+    "image_pixel_bytes_sha256": "035f9f92b4818232faddfb0bbb02088f436723d0dbf61c89d9e8da4df9134ba1",
+    "synthetic_image_recipe": {
+      "background_rgb": [
+        236,
+        238,
+        240
+      ],
+      "canvas_size": [
+        320,
+        240
+      ],
+      "mode": "RGB",
+      "operations": [
+        {
+          "bounds_xyxy": [
+            36,
+            28,
+            171,
+            185
+          ],
+          "fill_rgb": [
+            40,
+            120,
+            220
+          ],
+          "shape": "rectangle"
+        },
+        {
+          "bounds_xyxy": [
+            184,
+            54,
+            278,
+            148
+          ],
+          "fill_rgb": [
+            230,
+            142,
+            30
+          ],
+          "shape": "ellipse"
+        },
+        {
+          "fill_rgb": [
+            30,
+            70,
+            45
+          ],
+          "points_xy": [
+            20,
+            210,
+            300,
+            210
+          ],
+          "shape": "line",
+          "width": 7
+        }
+      ]
+    },
+    "text": "A blue square beside an orange circle."
+  },
+  "observed_processor": {
+    "image_pixel_values_dtype": "torch.float32",
+    "image_pixel_values_shape": [
+      1,
+      3,
+      224,
+      224
+    ],
+    "image_processor_class": "SiglipImageProcessorPil",
+    "image_tensor_keys": [
+      "pixel_values"
+    ],
+    "processor_class": "SiglipProcessor",
+    "text_attention_mask_present": false,
+    "text_input_ids_shape": [
+      1,
+      64
+    ],
+    "text_tensor_keys": [
+      "input_ids"
+    ],
+    "tokenizer_class": "SiglipTokenizer"
+  },
+  "repeatability": {
+    "benchmark_quality_evidence": false,
+    "image_max_abs_differences": [
+      0.0,
+      0.0
+    ],
+    "max_abs_difference": 0.0,
+    "metric": "maximum absolute elementwise embedding difference versus run 0",
+    "pass": true,
+    "text_max_abs_differences": [
+      0.0,
+      0.0
+    ],
+    "threshold": 1e-06
+  },
+  "schema": "h3-b05-224-processor-binding-offline-rerun.v1",
+  "status": "PASS"
+}

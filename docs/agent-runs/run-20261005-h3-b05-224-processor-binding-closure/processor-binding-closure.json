@@ -1,0 +1,63 @@
+{
+  "schema": "h3-b05-224-processor-binding-closure.v1",
+  "task": "H3-B05-224-PROCESSOR-BINDING-EVIDENCE-CLOSURE",
+  "status": "B05_224_PROCESSOR_BINDING_STILL_INCOMPLETE",
+  "model": "google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+  "preprocessing_code_identity_ref": "processor-code-binding.json",
+  "text_call_arguments_ref": "exact-call-contract.json#/text_call",
+  "image_call_arguments_ref": "exact-call-contract.json#/image_call",
+  "defaults_disposition_ref": "defaults-vs-explicit.json",
+  "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+  "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+  "rerun_performed": true,
+  "rerun_ref": "offline-rerun.json",
+  "successful_repeatability_result": {
+    "cpu_only": true,
+    "same_synthetic_image_and_text": true,
+    "repeats": 2,
+    "max_absolute_embedding_difference": 0.0,
+    "tolerance": 1e-6,
+    "passed": true,
+    "benchmark_quality_evidence": false
+  },
+  "network_used": false,
+  "guarded_network_attempts": 0,
+  "downloads": false,
+  "protected_media_used": false,
+  "bos_eos_disposition": {
+    "warning_preserved_unsuppressed": true,
+    "warned_ids": [49406, 49407],
+    "tokenizer_bos_token_id": null,
+    "tokenizer_eos_token_id": 1,
+    "warned_ids_present_in_input_ids": [],
+    "processor_call_warning_dependent_fallback": false,
+    "details_ref": "offline-rerun.json#/bos_eos_observation"
+  },
+  "original_invocation_reconstruction": {
+    "status": "NOT_RECONSTRUCTIBLE_FROM_IMMUTABLE_SMOKE_EVIDENCE",
+    "basis": "Smoke commit contains output receipts but no committed invocation harness or exact call kwargs/code identity; truncation, return_tensors, and crop/override dispositions were not recoverable."
+  },
+  "attempt_history": {
+    "process_invocations": 3,
+    "completed_repeatability_receipts": 1,
+    "aborted_attempts": 2,
+    "details_ref": "offline-rerun.json#/execution/attempt_history"
+  },
+  "unresolved_field": {
+    "field": "single_bounded_rerun_limit_compliance",
+    "detail": "Task authorized one bounded offline rerun. Three separate model-process invocations occurred while correcting two harness defects; the final invocation produced the successful saved receipt. The evidence is complete, but the task's one-invocation bound cannot be truthfully certified after the two earlier model loads."
+  },
+  "scope": {
+    "product_source_changed": false,
+    "model_selection_made": false,
+    "benchmark_executed": false,
+    "deployment_performed": false
+  },
+  "code_review": {
+    "status": "REVIEWED_WITH_BLOCKING_PROCESS_LIMIT_FINDING",
+    "review_ref": "independent-review.md"
+  },
+  "next_action": "Owner disposition is required on whether the processor binding may be accepted despite three offline process invocations, or should remain incomplete under the single-rerun limit."
+}

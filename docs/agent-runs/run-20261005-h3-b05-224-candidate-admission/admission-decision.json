@@ -23,7 +23,7 @@
     {
       "code": "PROCESSOR_BINDING_INCOMPLETE",
       "gate": 3,
-      "detail": "Smoke receipts do not bind the exact preprocessing-code digest or complete processor call keyword set, including truncation and image override arguments; missing evidence is enumerated in processor-binding.json."
+      "detail": "Exact preprocessing code, text/image processor call arguments, defaults disposition, and successful offline repeatability evidence are now recorded. Status remains incomplete because three model-process invocations occurred while correcting harness defects, so compliance with the task-authorized single-rerun bound cannot be certified; see processor-binding.json and the linked closure receipt."
     }
   ],
   "passed_or_supported_gates": {

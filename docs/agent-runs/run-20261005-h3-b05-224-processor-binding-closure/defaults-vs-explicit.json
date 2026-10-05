@@ -1,6 +1,7 @@
 {
   "schema": "h3-b05-224-processor-defaults-vs-explicit.v1",
-  "recorded_before_execution": true,
+  "call_arguments_recorded_before_execution": true,
+  "runtime_class_facts_appended_after_execution": true,
   "processor_load": {
     "pretrained_path": {"disposition": "EXPLICIT_ARGUMENT"},
     "local_files_only": {"disposition": "EXPLICIT_ARGUMENT", "value": true},

@@ -1,6 +1,7 @@
 {
   "schema": "h3-b05-224-processor-exact-call-contract.v1",
-  "recorded_before_execution": true,
+  "call_arguments_recorded_before_execution": true,
+  "runtime_class_facts_appended_after_execution": true,
   "model_identity": "google/siglip-base-patch16-224",
   "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
   "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
@@ -9,7 +10,9 @@
   "processor_loading": {
     "processor_class": "SiglipProcessor",
     "tokenizer_class": "SiglipTokenizer",
-    "image_processor_class": "SiglipImageProcessor",
+    "image_processor_class_declared": "SiglipImageProcessor",
+    "image_processor_class_runtime": "SiglipImageProcessorPil",
+    "image_processor_runtime_resolution": "Transformers 5.17.0 used the PIL fallback backend because torchvision was unavailable; class fact observed in offline-rerun.json",
     "explicit_arguments": {
       "pretrained_path": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
       "local_files_only": true,

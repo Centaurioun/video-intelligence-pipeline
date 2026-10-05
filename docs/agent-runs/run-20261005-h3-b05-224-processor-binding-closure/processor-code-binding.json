@@ -1,0 +1,36 @@
+{
+  "schema": "h3-b05-224-processor-code-binding.v1",
+  "status": "BOUND",
+  "model_identity": "google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "preprocessing_code": {
+    "repository_relative_path": "docs/agent-runs/run-20261005-h3-b05-224-processor-binding-closure/processor_evidence_harness.py",
+    "git_commit": "5654fadc7a8eba753280792cfb76967ad1d6b2b4",
+    "git_blob_oid": "be9d1b2ecd3de6316de432ce4479706f3bb05125",
+    "sha256": "bee4a98a956b467b6ffa02f2d6064f4e0be991452b16a9076fc4de77920d4294",
+    "identity_basis": "Exact committed bytes of the run-local harness used for the successful offline rerun; code identity was captured before that execution."
+  },
+  "pipeline_normalization": {
+    "imported": false,
+    "relevant_function_blob_binding": "NOT_APPLICABLE",
+    "reason": "The harness compares SigLIP pooled text/image feature outputs directly and imports no repository normalization function."
+  },
+  "execution_library": {
+    "transformers": "5.17.0",
+    "torch": "2.14.0",
+    "Pillow": "12.3.0"
+  },
+  "runtime_image_processor_class": {
+    "declared_class": "SiglipImageProcessor",
+    "instantiated_class": "SiglipImageProcessorPil",
+    "reason": "Transformers 5.17.0 selected its PIL backend when torchvision was not installed; runtime instance is recorded directly in offline-rerun.json."
+  },
+  "asset_digests": {
+    "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+    "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+    "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8"
+  },
+  "exact_call_contract_ref": "exact-call-contract.json",
+  "defaults_disposition_ref": "defaults-vs-explicit.json",
+  "offline_rerun_ref": "offline-rerun.json"
+}
