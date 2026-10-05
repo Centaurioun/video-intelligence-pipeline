@@ -1,8 +1,8 @@
 # Lane D — Owner Trust Root and Revocation Model
 
-**Run:** `run-20261005-h3-b05-source-trust-license-design`  
-**Lane:** `D / OWNER_TRUST_ROOT_AND_REVOCATION`  
-**Base:** `46261c365a024cfe487cf64df3f0345f142f4710`  
+**Run:** `run-20261005-h3-b05-source-trust-license-design`
+**Lane:** `D / OWNER_TRUST_ROOT_AND_REVOCATION`
+**Base:** `46261c365a024cfe487cf64df3f0345f142f4710`
 **Status:** `DESIGN_INPUT_ONLY`
 
 ## Scope and finding
