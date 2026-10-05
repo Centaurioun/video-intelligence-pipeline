@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/vip/siglip-three-way/result-schema-v1.json",
+  "$id": "urn:vip:siglip-three-way:result-schema:v1",
   "title": "VIP SigLIP Three-Way Benchmark Result",
   "type": "object",
   "additionalProperties": false,
@@ -137,12 +137,18 @@
           "type": "number"
         },
         "relevance_grade": {
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 3
         },
         "editorial_usefulness": {
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 3
         }
@@ -165,11 +171,18 @@
         },
         "language": {
           "type": "string",
-          "enum": ["tr", "en"]
+          "enum": [
+            "tr",
+            "en"
+          ]
         },
         "ground_truth_mode": {
           "type": "string",
-          "enum": ["EXHAUSTIVE", "POOLED", "TARGET_SET"]
+          "enum": [
+            "EXHAUSTIVE",
+            "POOLED",
+            "TARGET_SET"
+          ]
         },
         "hits": {
           "type": "array",
@@ -180,10 +193,17 @@
         },
         "status": {
           "type": "string",
-          "enum": ["OK", "SHORT_RESULT", "FAILED"]
+          "enum": [
+            "OK",
+            "SHORT_RESULT",
+            "FAILED"
+          ]
         },
         "error_code": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
@@ -196,93 +216,170 @@
           "minimum": 0
         },
         "success_at_1": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 1
         },
         "success_at_5": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 1
         },
         "success_at_10": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 1
         },
         "ndcg_at_10": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 1
         },
         "recall_at_5": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 1
         },
         "recall_at_10": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 1
         },
         "irrelevant_at_5": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 1
         },
         "irrelevant_at_10": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 1
         },
         "top5_editorial_usefulness_mean": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 3
         }
-      }
+      },
+      "required": [
+        "query_count",
+        "success_at_1",
+        "success_at_5",
+        "success_at_10",
+        "ndcg_at_10",
+        "recall_at_5",
+        "recall_at_10",
+        "irrelevant_at_5",
+        "irrelevant_at_10",
+        "top5_editorial_usefulness_mean"
+      ]
     },
     "operationalSummary": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "index_build_wall_seconds_median": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "model_load_seconds_median": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "warm_query_ms_median": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "warm_query_ms_p95": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "cold_query_ms_median": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "peak_process_rss_bytes": {
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         },
         "model_storage_bytes": {
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         },
         "raw_vector_storage_bytes": {
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         },
         "total_index_storage_bytes": {
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         }
-      }
+      },
+      "required": [
+        "index_build_wall_seconds_median",
+        "model_load_seconds_median",
+        "warm_query_ms_median",
+        "warm_query_ms_p95",
+        "cold_query_ms_median",
+        "peak_process_rss_bytes",
+        "model_storage_bytes",
+        "raw_vector_storage_bytes",
+        "total_index_storage_bytes"
+      ]
     },
     "failure": {
       "type": "object",
@@ -303,10 +400,16 @@
           "type": "string"
         },
         "query_id": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "source_id": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     }
