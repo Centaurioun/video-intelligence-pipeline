@@ -1,0 +1,74 @@
+{
+  "task": "H3-B05-TRUST-LICENSE-T3-NOTICE-EXACT-CANDIDATE-VERIFICATION",
+  "status": "VERIFIED_PASS",
+  "verification_only": true,
+  "product_repair_performed": false,
+  "t1_base_sha": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+  "old_t3_sha": "1637b382ba7a05fa29fccd6566b46231a0aaef8d",
+  "t3_sha": "37c424da5a87426bec463bbc99b6922f70323849",
+  "t3_tree": "8001094032751d96e2edc48cba0fe882a44a7459",
+  "ancestry": {
+    "t1_base_is_ancestor": true,
+    "old_t3_is_ancestor": true
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition.schema.json",
+    "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json"
+  ],
+  "fulfillment_vocabulary": ["FULFILLED", "UNFULFILLED", "NOT_APPLICABLE"],
+  "notice_conditionals": {
+    "not_applicable_requires_not_applicable": true,
+    "applicable_and_requirement_observed_requires_fulfilled_or_unfulfilled": true,
+    "unresolved_applicability_or_requirement_requires_null": true,
+    "null_never_implies_fulfilled": true,
+    "not_observed_rejected": true,
+    "unresolved_as_fulfillment_rejected": true
+  },
+  "actual_224": {
+    "applicability": "UNRESOLVED",
+    "requirement_status": "UNRESOLVED",
+    "fulfillment_status": null,
+    "owner_disposition": "PENDING",
+    "candidate_identity_status": "NOT_OBSERVED",
+    "candidate_identity_sha256": null,
+    "license_use_pass": false,
+    "final_admission": false
+  },
+  "owner_interface": {
+    "states": ["APPROVED_FOR_EXACT_LOCAL_PURPOSE", "DECLINED", "PENDING", "REVOKED", "UNRESOLVED"],
+    "seven_fields": ["status", "owner_decision_ref", "owner_id", "owner_authority_evidence_ref", "decision_timestamp_utc", "candidate_identity_sha256", "purpose"],
+    "approved_disposition_representable": true,
+    "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+    "timestamp_must_end_in_Z": true
+  },
+  "candidate_identity_interface": {
+    "status_hash_relationship": "OBSERVED requires a 64-character lowercase SHA-256; NOT_OBSERVED and UNRESOLVED require null",
+    "owner_hash_binding": "consumer can compare owner-disposition hash to candidate hash; synthetic matching and mismatch cases distinguished",
+    "actual_candidate_hash": null
+  },
+  "carried_forward_contracts": {
+    "global_license_clearance_false": true,
+    "broader_authority_false": true,
+    "training_data_unknown_alone_blocks_false": true,
+    "known_applicable_prohibition_blocks": true
+  },
+  "t4_interface_compatibility": {
+    "schema_modification_needed": false,
+    "review": "T4 can consume the exact notice vocabulary and conditionals. It must treat null as unresolved/fail-closed, block a known applicable UNFULFILLED notice, and compare the owner-bound candidate hash to the candidate identity hash when identity is observed.",
+    "blocking_findings": []
+  },
+  "validation": {
+    "json_parse": "PASS",
+    "draft_2020_12_validator": "NOT_RUN_NOT_INSTALLED; no installation performed",
+    "verification_local_synthetic_cases": "PASS",
+    "git_diff_check": "PASS",
+    "exact_path_audit": "PASS",
+    "high_confidence_secret_scan": "PASS"
+  },
+  "review_findings": [],
+  "problems": [],
+  "durable_handoff": "docs/agent-runs/run-20261005-h3-b05-trust-license-t3-notice-exact-verification/verification-receipt.json",
+  "push_status": "PENDING",
+  "unlocks": "T2/T3 integration contingent on T2 pass",
+  "next_action": "Proceed with T2/T3 integration only after T2 pass; preserve the exact T3 SHA and keep T4 owner-hash equality check in the consumer."
+}
