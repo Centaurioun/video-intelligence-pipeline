@@ -4,6 +4,7 @@ import json
 import inspect
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 
@@ -163,7 +164,7 @@ def test_public_revocation_identity_conflicts_and_one_per_decision_policy(tmp_pa
 
 @pytest.mark.parametrize("iteration", range(5))
 def test_concurrent_distinct_revocations_for_one_decision_commit_once(tmp_path, monkeypatch, iteration):
-    from threading import Barrier
+    from threading import Barrier, BrokenBarrierError
 
     root = tmp_path / f"race-{iteration}"
     first_store = authorized_store(root, monkeypatch)
@@ -175,10 +176,25 @@ def test_concurrent_distinct_revocations_for_one_decision_commit_once(tmp_path, 
         revocation_record(decision, authority_id("policy-revocation", str(201 + iteration * 2))),
     )
     barrier = Barrier(2)
+    original_glob = Path.glob
+    records_dir = (root / "store" / "records").resolve()
+
+    def gated_glob(path, pattern):
+        matches = list(original_glob(path, pattern))
+        if path.resolve() == records_dir and pattern == "*.json":
+            try:
+                barrier.wait(timeout=0.1)
+            except BrokenBarrierError:
+                # With correct serialization, the first writer times out here
+                # while holding the authority lock; the next sees the broken
+                # barrier and then scans the newly published record.
+                pass
+        return iter(matches)
+
+    monkeypatch.setattr(Path, "glob", gated_glob)
 
     def publish(pair):
         store, record = pair
-        barrier.wait(timeout=5)
         try:
             return ("success", store.put_revocation(record))
         except ValueError as exc:
