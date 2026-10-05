@@ -1,0 +1,46 @@
+{
+  "schema_version": "h3-b05-second-candidate-local-discovery-receipt.v1",
+  "TASK": "H3-B05-OPTION-B-SECOND-CANDIDATE-LOCAL-ARTIFACT-DISCOVERY",
+  "STATUS": "B05_SECOND_LOCAL_ARTIFACT_NOT_OBSERVED",
+  "SEARCH_ROOTS": [
+    "/Users/yusuf/.cache/huggingface/hub",
+    "/Users/yusuf/.codex/model-acquisition",
+    "/Users/yusuf/.lmstudio/models",
+    "/Users/yusuf/Repos/video-intelligence-pipeline"
+  ],
+  "CANDIDATES": [
+    {
+      "priority": 1,
+      "model_identity": "google/siglip-base-patch16-256",
+      "exact_revision": "b078df89e446d623010d890864d4207fe6399f61",
+      "status": "NOT_OBSERVED"
+    },
+    {
+      "priority": 2,
+      "model_identity": "google/siglip-base-patch16-384",
+      "exact_revision": "41aec1c83b32e0a6fca20ad88ba058aa5b5ea394",
+      "status": "NOT_OBSERVED"
+    },
+    {
+      "priority": 3,
+      "model_identity": "google/siglip-base-patch16-512",
+      "exact_revision": "753a949581523b60257d93e18391e8c27f72eb22",
+      "status": "NOT_OBSERVED"
+    },
+    {
+      "priority": 4,
+      "model_identity": "google/siglip-base-patch16-256-multilingual",
+      "exact_revision": "8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+      "status": "NOT_OBSERVED"
+    }
+  ],
+  "LOCAL_EXACT_REVISIONS": [],
+  "COMPLETE_RUNTIME_SETS": 0,
+  "WEIGHTS_LOADED": false,
+  "DOWNLOADS": false,
+  "PROBLEMS": [
+    "No exact candidate bytes exist locally for any of the 4 evaluated Option-B SigLIP candidates in the bounded search roots."
+  ],
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "Report B05_SECOND_LOCAL_ARTIFACT_NOT_OBSERVED to parent orchestrator. If an alternative candidate is needed for B05 model selection benchmarking, explicit acquisition authorization must be scheduled or baseline focus retained on the primary historical artifact (google/siglip-base-patch16-224@7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed)."
+}

@@ -1,0 +1,139 @@
+{
+  "schema_version": "h3-b05-local-candidates.v1",
+  "generated_at_utc": "2026-10-05T01:46:00Z",
+  "task": "H3-B05-OPTION-B-SECOND-CANDIDATE-LOCAL-ARTIFACT-DISCOVERY",
+  "candidates": [
+    {
+      "priority": 1,
+      "candidate_id": "google/siglip-base-patch16-256",
+      "model_identity": "google/siglip-base-patch16-256",
+      "exact_revision": "b078df89e446d623010d890864d4207fe6399f61",
+      "expected_runtime_file_set": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "expected_safetensors_bytes": 812672320,
+      "expected_safetensors_sha256": "0e7da3c02871b637bca0681a9edc113bcaeefef7e5083fc351f0ec843ae74cda",
+      "bounded_paths_checked": [
+        "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-256/snapshots/b078df89e446d623010d890864d4207fe6399f61",
+        "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-256",
+        "/Users/yusuf/.codex/model-acquisition/gate0/models--google--siglip-base-patch16-256/b078df89e446d623010d890864d4207fe6399f61",
+        "/Users/yusuf/.codex/model-acquisition/google/siglip-base-patch16-256/b078df89e446d623010d890864d4207fe6399f61",
+        "/Users/yusuf/.lmstudio/models/google/siglip-base-patch16-256",
+        "/Users/yusuf/Repos/video-intelligence-pipeline"
+      ],
+      "local_exact_revision_found": false,
+      "local_path": null,
+      "runtime_file_set_status": "NOT_OBSERVED",
+      "config_identity_status": "NOT_OBSERVED",
+      "processor_assets_status": "NOT_OBSERVED",
+      "weight_file_size_status": "NOT_OBSERVED",
+      "existing_manifest_digests": "NOT_OBSERVED",
+      "ownership_mode": "NOT_OBSERVED"
+    },
+    {
+      "priority": 2,
+      "candidate_id": "google/siglip-base-patch16-384",
+      "model_identity": "google/siglip-base-patch16-384",
+      "exact_revision": "41aec1c83b32e0a6fca20ad88ba058aa5b5ea394",
+      "expected_runtime_file_set": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "expected_safetensors_bytes": 813839680,
+      "expected_safetensors_sha256": "f273e98edc393ec5ffea71518b0c9ab4b0e8dd2be43affb22d49ff659fb28605",
+      "bounded_paths_checked": [
+        "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-384/snapshots/41aec1c83b32e0a6fca20ad88ba058aa5b5ea394",
+        "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-384",
+        "/Users/yusuf/.codex/model-acquisition/gate0/models--google--siglip-base-patch16-384/41aec1c83b32e0a6fca20ad88ba058aa5b5ea394",
+        "/Users/yusuf/.codex/model-acquisition/google/siglip-base-patch16-384/41aec1c83b32e0a6fca20ad88ba058aa5b5ea394",
+        "/Users/yusuf/.lmstudio/models/google/siglip-base-patch16-384",
+        "/Users/yusuf/Repos/video-intelligence-pipeline"
+      ],
+      "local_exact_revision_found": false,
+      "local_path": null,
+      "runtime_file_set_status": "NOT_OBSERVED",
+      "config_identity_status": "NOT_OBSERVED",
+      "processor_assets_status": "NOT_OBSERVED",
+      "weight_file_size_status": "NOT_OBSERVED",
+      "existing_manifest_digests": "NOT_OBSERVED",
+      "ownership_mode": "NOT_OBSERVED"
+    },
+    {
+      "priority": 3,
+      "candidate_id": "google/siglip-base-patch16-512",
+      "model_identity": "google/siglip-base-patch16-512",
+      "exact_revision": "753a949581523b60257d93e18391e8c27f72eb22",
+      "expected_runtime_file_set": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "expected_safetensors_bytes": 815215944,
+      "expected_safetensors_sha256": "4ef724068f6b603c8f15937d9b93b36bbda92677e747b599dd950b6b74721ca7",
+      "bounded_paths_checked": [
+        "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-512/snapshots/753a949581523b60257d93e18391e8c27f72eb22",
+        "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-512",
+        "/Users/yusuf/.codex/model-acquisition/gate0/models--google--siglip-base-patch16-512/753a949581523b60257d93e18391e8c27f72eb22",
+        "/Users/yusuf/.codex/model-acquisition/google/siglip-base-patch16-512/753a949581523b60257d93e18391e8c27f72eb22",
+        "/Users/yusuf/.lmstudio/models/google/siglip-base-patch16-512",
+        "/Users/yusuf/Repos/video-intelligence-pipeline"
+      ],
+      "local_exact_revision_found": false,
+      "local_path": null,
+      "runtime_file_set_status": "NOT_OBSERVED",
+      "config_identity_status": "NOT_OBSERVED",
+      "processor_assets_status": "NOT_OBSERVED",
+      "weight_file_size_status": "NOT_OBSERVED",
+      "existing_manifest_digests": "NOT_OBSERVED",
+      "ownership_mode": "NOT_OBSERVED"
+    },
+    {
+      "priority": 4,
+      "candidate_id": "google/siglip-base-patch16-256-multilingual",
+      "model_identity": "google/siglip-base-patch16-256-multilingual",
+      "exact_revision": "8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+      "expected_runtime_file_set": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "expected_safetensors_bytes": 1482553200,
+      "expected_safetensors_sha256": "00df88d823790b34a4d2d0047803ffabd47497ae724fd6659b1533dd793255be",
+      "bounded_paths_checked": [
+        "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-256-multilingual/snapshots/8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+        "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-256-multilingual",
+        "/Users/yusuf/.codex/model-acquisition/gate0/models--google--siglip-base-patch16-256-multilingual/8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+        "/Users/yusuf/.codex/model-acquisition/google/siglip-base-patch16-256-multilingual/8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+        "/Users/yusuf/.lmstudio/models/google/siglip-base-patch16-256-multilingual",
+        "/Users/yusuf/Repos/video-intelligence-pipeline"
+      ],
+      "local_exact_revision_found": false,
+      "local_path": null,
+      "runtime_file_set_status": "NOT_OBSERVED",
+      "config_identity_status": "NOT_OBSERVED",
+      "processor_assets_status": "NOT_OBSERVED",
+      "weight_file_size_status": "NOT_OBSERVED",
+      "existing_manifest_digests": "NOT_OBSERVED",
+      "ownership_mode": "NOT_OBSERVED"
+    }
+  ]
+}

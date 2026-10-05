@@ -1,0 +1,99 @@
+{
+  "schema_version": "h3-b05-completeness.v1",
+  "generated_at_utc": "2026-10-05T01:46:00Z",
+  "task": "H3-B05-OPTION-B-SECOND-CANDIDATE-LOCAL-ARTIFACT-DISCOVERY",
+  "status": "B05_SECOND_LOCAL_ARTIFACT_NOT_OBSERVED",
+  "summary": {
+    "total_candidates_evaluated": 4,
+    "exact_revisions_found": 0,
+    "complete_runtime_sets": 0,
+    "weights_loaded": false,
+    "downloads_performed": false
+  },
+  "candidate_completeness": [
+    {
+      "priority": 1,
+      "candidate_id": "google/siglip-base-patch16-256",
+      "exact_revision": "b078df89e446d623010d890864d4207fe6399f61",
+      "local_exact_revision_found": false,
+      "complete_runtime_set": false,
+      "local_byte_completeness_ratio": 0.0,
+      "missing_components": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "protocol_compatibility": "PASS_COMPATIBLE_IF_ACQUIRED",
+      "priority_recommendation_rank": 1,
+      "recommendation_rationale": "Highest architectural match with minimal footprint (256x256 image resolution, 812.7 MB safetensors weights, standard 32k vocabulary SentencePiece tokenizer), but zero local bytes currently exist."
+    },
+    {
+      "priority": 2,
+      "candidate_id": "google/siglip-base-patch16-384",
+      "exact_revision": "41aec1c83b32e0a6fca20ad88ba058aa5b5ea394",
+      "local_exact_revision_found": false,
+      "complete_runtime_set": false,
+      "local_byte_completeness_ratio": 0.0,
+      "missing_components": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "protocol_compatibility": "PASS_COMPATIBLE_IF_ACQUIRED",
+      "priority_recommendation_rank": 2,
+      "recommendation_rationale": "Compatible 768-dim SigLIP architecture with 384x384 image resolution (576 patches vs 196/256), 813.8 MB safetensors weights, but zero local bytes currently exist."
+    },
+    {
+      "priority": 3,
+      "candidate_id": "google/siglip-base-patch16-512",
+      "exact_revision": "753a949581523b60257d93e18391e8c27f72eb22",
+      "local_exact_revision_found": false,
+      "complete_runtime_set": false,
+      "local_byte_completeness_ratio": 0.0,
+      "missing_components": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "protocol_compatibility": "PASS_WITH_RESOURCE_WARNING_IF_ACQUIRED",
+      "priority_recommendation_rank": 4,
+      "recommendation_rationale": "Heaviest image resolution (512x512, 1024 visual tokens); higher CPU inference latency on host runner. Zero local bytes currently exist."
+    },
+    {
+      "priority": 4,
+      "candidate_id": "google/siglip-base-patch16-256-multilingual",
+      "exact_revision": "8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+      "local_exact_revision_found": false,
+      "complete_runtime_set": false,
+      "local_byte_completeness_ratio": 0.0,
+      "missing_components": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "protocol_compatibility": "PASS_COMPATIBLE_IF_ACQUIRED",
+      "priority_recommendation_rank": 3,
+      "recommendation_rationale": "Multilingual 250k vocabulary variant with larger weights (~1.48 GB vs 812 MB) and larger SentencePiece asset (~4.3 MB). Zero local bytes currently exist."
+    }
+  ],
+  "local_completeness_disposition": {
+    "finding": "No Option-B candidate has any exact revision bytes locally present in any bounded search root.",
+    "priority_recommendation": "If external acquisition is authorized under a future task, retain Candidate Priority 1 (google/siglip-base-patch16-256@b078df89e446d623010d890864d4207fe6399f61) as the primary second candidate due to minimal resource footprint and direct protocol compatibility."
+  }
+}

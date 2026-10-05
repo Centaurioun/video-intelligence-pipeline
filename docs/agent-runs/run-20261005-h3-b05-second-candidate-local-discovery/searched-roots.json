@@ -1,0 +1,64 @@
+{
+  "schema_version": "h3-b05-searched-roots.v1",
+  "generated_at_utc": "2026-10-05T01:46:00Z",
+  "task": "H3-B05-OPTION-B-SECOND-CANDIDATE-LOCAL-ARTIFACT-DISCOVERY",
+  "search_policy": {
+    "boundary": "BOUNDED_KNOWN_ROOTS_ONLY",
+    "full_home_recursive_scan": false,
+    "network_download": false,
+    "model_load": false
+  },
+  "searched_roots": [
+    {
+      "root_id": "hf_hub_default",
+      "path": "/Users/yusuf/.cache/huggingface/hub",
+      "basis": "Default Hugging Face Hub cache convention (~/.cache/huggingface/hub)",
+      "exists": true,
+      "is_directory": true,
+      "owner": "yusuf:staff",
+      "mode": "0755",
+      "observed_entries_count": 17,
+      "candidate_siglip_entries_found": []
+    },
+    {
+      "root_id": "codex_model_acquisition",
+      "path": "/Users/yusuf/.codex/model-acquisition",
+      "basis": "Historical Codex model acquisition root (~/.codex/model-acquisition)",
+      "exists": true,
+      "is_directory": true,
+      "owner": "yusuf:staff",
+      "mode": "0755",
+      "observed_subtrees": [
+        "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed"
+      ],
+      "candidate_siglip_entries_found": []
+    },
+    {
+      "root_id": "lmstudio_models",
+      "path": "/Users/yusuf/.lmstudio/models",
+      "basis": "LM Studio model cache root documented in B05 evidence (~/.lmstudio/models)",
+      "exists": true,
+      "is_directory": true,
+      "owner": "yusuf:staff",
+      "mode": "0755",
+      "observed_subtrees": [
+        "/Users/yusuf/.lmstudio/models/Qwen/Qwen3-Embedding-0.6B-GGUF",
+        "/Users/yusuf/.lmstudio/models/lmstudio-community/gemma-4-26B-A4B-it-QAT-MLX-4bit",
+        "/Users/yusuf/.lmstudio/models/lmstudio-community/gemma-4-E4B-it-MLX-8bit",
+        "/Users/yusuf/.lmstudio/models/lmstudio-community/Qwen3.6-27B-MLX-4bit",
+        "/Users/yusuf/.lmstudio/models/unsloth/Muse-Glimmer-30B-GGUF"
+      ],
+      "candidate_siglip_entries_found": []
+    },
+    {
+      "root_id": "exact_repository_acquisition_locations",
+      "path": "/Users/yusuf/Repos/video-intelligence-pipeline",
+      "basis": "Exact repository-recorded acquisition locations (docs/audits/2026-09-13-gate0-model-acquisition-reconciliation.md, docs/agent-runs/run-20260921-local-semantic-real-pilot/lanes/A2-model-identity.md)",
+      "exists": true,
+      "is_directory": true,
+      "owner": "yusuf:staff",
+      "mode": "0755",
+      "candidate_siglip_entries_found": []
+    }
+  ]
+}
