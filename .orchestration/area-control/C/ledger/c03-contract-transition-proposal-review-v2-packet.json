@@ -3,7 +3,7 @@
   "area": "C",
   "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW",
   "worker_generation": "areaC-v2-20261006-0001",
-  "status": "DISPATCHED_TO_PEER",
+  "status": "RECONCILED_ACTION_REQUIRED",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -51,5 +51,12 @@
     "host_id": "local",
     "requested_at": "2026-10-06T01:16:00+03:00",
     "thread_status": "NOT_OBSERVED; completion transport is Git receipt"
+  },
+  "parent_reconciliation": {
+    "review_branch_head": "59fb78d5043a98fdfeaff54f29798d72038ad9b8",
+    "receipt_commit": "59fb78d5043a98fdfeaff54f29798d72038ad9b8",
+    "receipt_tree": "59fe3049b5ad7019456b2dfdd0db095989f28d6c",
+    "disposition": "DONE_WITH_ACTIONABLE_CORRECTIONS",
+    "corrections": "Represent intermediate 4ff blob separately; require shared authority to assess verification sufficiency for logical contract transition; require re-verification and provenance if staging composition changes verified C02 paths/blob."
   }
 }

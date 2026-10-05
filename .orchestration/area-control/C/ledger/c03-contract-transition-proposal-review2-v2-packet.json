@@ -1,0 +1,47 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R2",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "portfolio_goal": "C-GOAL",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "proposal_path": ".orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-r2-20261006.json",
+  "proposal_id": "C03-INDEXER-TRANSITION-AFTER-C02-P008-20261006-R2",
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "candidate": {
+    "branch": "verification/c03-contract-transition-proposal-review2-areaC-v2-20261006-0001",
+    "worktree": "/Users/yusuf/.codex/worktrees/c03-contract-transition-proposal-review2-areaC-v2-20261006/video-intelligence-pipeline",
+    "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R2/areaC-v2-20261006-0001.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R2/areaC-v2-20261006-0001.json"
+  ],
+  "review_scope": [
+    "Review whether proposal r2 correctly handles prior approved fingerprint 8400..., intermediate candidate-parent blob 4ff..., final adopted C02 candidate blob 8751..., and current integration blob b61... without asserting direct byte-parentage.",
+    "Verify C02 exact verification coverage and whether it authorizes a persistent_index_indexer contract transition or only task behavior/scoped locator semantics.",
+    "Assess whether the proposed shared-authority decision sequence and conditional re-verification requirement are technically and procedurally sufficient for an exact dependency-complete C03 base.",
+    "Confirm the proposal preserves immutable v1.0.2, C03 successor-authority boundary, and all C04/C05 hard sequencing restrictions."
+  ],
+  "required_review": [
+    "Return DONE|NEEDS_CONTEXT|BLOCKED|FAILED and exact material findings.",
+    "Do not edit proposal, product code, Atlas, core, or controller state.",
+    "Write only the assigned receipt; commit once, non-force push, include exact receipt identity and confirmed remote branch tip when feasible, and never amend after terminal commit."
+  ],
+  "forbidden_scope": [
+    "No product/test/schema code, Atlas, frozen core, canonical controller, or area-state edits.",
+    "No merges/cherry-picks, contract substitution, C03 implementation, C04/C05 launch, or owner decision.",
+    "No provider/cloud/media/export/model/Gate work, force-push, reset, clean, or canonical-main integration."
+  ],
+  "created_at": "2026-10-06T01:25:00+03:00"
+}
