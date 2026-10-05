@@ -120,6 +120,44 @@
     ".orchestration/remaining-work/runs/H3-A07/task11/ and task12-verification/ histories were not rewritten"
   ],
   "problems": [],
-  "push_status": "PENDING_REVIEW_AND_REQUIRED_PREPUSH_CHECKS",
-  "next_action": "Fresh read-only review, required workspace verifier and secret audit, then non-force push if gates pass."
+  "push_status": "PENDING_FINAL_FETCH_AND_NON_FORCE_PUSH",
+  "next_action": "Fetch origin, confirm the old controller base and target branch CAS conditions, then push this integration branch non-force and verify remote equality.",
+  "code_review": {
+    "reviewer_lane": "H3-A07-CONTROLLER-ADOPTION-REVIEW",
+    "reviewed_base_sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
+    "reviewed_head_sha": "caab102163e6c1f2efa551682a5ed0a92f57deb1",
+    "model": "gpt-6-luna",
+    "reasoning": "medium",
+    "disposition": "ACCEPT",
+    "critical_findings": 0,
+    "important_findings": 0,
+    "minor_findings": 0,
+    "focus_areas": [
+      "candidate vs evidence identity",
+      "stale base",
+      "historical failure preservation",
+      "contract fingerprints",
+      "G01/G03 readiness",
+      "unrelated state",
+      "progress arithmetic",
+      "launch pack/registry/index",
+      "product merge boundary"
+    ]
+  },
+  "prepush_checks": {
+    "atlas_verifier": "PASS: scripts/verify-remaining-work-atlas.py --root . --require-prompt-metadata",
+    "json_validation": "PASS: atlas, progress, controller state, adoption receipt, and exact verification receipt parse",
+    "git_diff_check": "PASS",
+    "state_invariants": "PASS: A06 unchanged; only A07 H3 state changed; G01/G03 remain PLANNED; registry/index/batch-008 unchanged",
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh --require-pushed on clean canonical-main worktree at 9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "result": "FAILED_WITH_2_EXISTING_CHECKS",
+      "failures": [
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "secret_scan": "PASS: high-confidence secret scan has no tracked-file matches",
+      "disposition": "Recorded; no unrelated files changed."
+    }
+  }
 }
