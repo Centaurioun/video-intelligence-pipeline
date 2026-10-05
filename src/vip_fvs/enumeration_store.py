@@ -6,6 +6,8 @@ reserved for a separately reviewed release and is deliberately not bundled.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import os
@@ -438,6 +440,10 @@ class EnumerationStore:
         return identity
 
     def _record_authority_event(self, kind: str, identity: str) -> bytes:
+        with self._authority_lock(exclusive=True):
+            return self._record_authority_event_locked(kind, identity)
+
+    def _record_authority_event_locked(self, kind: str, identity: str) -> bytes:
         if kind not in {"decision", "revocation"} or not identity:
             raise ValueError("invalid authority event")
         event_id = f"{kind}:{identity}"
@@ -453,11 +459,11 @@ class EnumerationStore:
                         or set(body) != {"authority_generation", "kind", "id"}
                         or contracts.canonical_json_bytes(body) != existing):
                     raise ValueError("corrupt authority event")
-                self.authority_generation
+                self._authority_generation_unlocked()
             except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                 raise DurableRecordUnresolvedError() from exc
             return existing
-        generation = self.authority_generation + 1
+        generation = self._authority_generation_unlocked() + 1
         raw = contracts.canonical_json_bytes({"authority_generation": generation, "kind": kind, "id": identity})
         try:
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -484,6 +490,17 @@ class EnumerationStore:
     def _authority_event_path(self, kind: str, identity: str) -> Path:
         event_id = f"{kind}:{identity}"
         return self.root / "authority-events" / (hashlib.sha256(event_id.encode("utf-8")).hexdigest() + ".json")
+
+    @contextmanager
+    def _authority_lock(self, *, exclusive: bool):
+        path = self.root / ".authority.lock"
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+            yield
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
 
     def _has_authority_event(self, kind: str, identity: str) -> bool:
         path = self._authority_event_path(kind, identity)
@@ -517,6 +534,10 @@ class EnumerationStore:
 
     @property
     def authority_generation(self) -> int:
+        with self._authority_lock(exclusive=False):
+            return self._authority_generation_unlocked()
+
+    def _authority_generation_unlocked(self) -> int:
         directory = self.root / "authority-events"
         generations: list[int] = []
         for path in directory.glob("*.json") if directory.exists() else ():

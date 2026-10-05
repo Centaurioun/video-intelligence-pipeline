@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import inspect
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -209,6 +210,13 @@ def test_removed_authority_event_is_detected_instead_of_rolling_back_generation(
     event_path.unlink()
     with pytest.raises(ValueError, match="AUTHORITY_GENERATION_CHANGED"):
         _ = store.authority_generation
+
+
+def test_concurrent_authority_events_receive_unique_serial_generations(tmp_path):
+    store = EnumerationStore(tmp_path)
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        list(pool.map(lambda index: store._record_authority_event("decision", f"decision-{index}"), range(48)))
+    assert store.authority_generation == 49
 
 
 def test_colon_synthetic_marker_cannot_bypass_contract_identity_validation(tmp_path):
