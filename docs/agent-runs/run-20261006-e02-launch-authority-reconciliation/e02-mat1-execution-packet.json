@@ -1,0 +1,94 @@
+{
+  "schema_version": "e02-mat1-execution-packet-v1",
+  "task_id": "E02-MAT1",
+  "purpose": "Materialize only the exact current H3-E01 product/test dependency onto the exact current integration root.",
+  "authority_refs": {
+    "reconciliation_spec": "docs/superpowers/specs/2026-10-06-e02-launch-authority-reconciliation-design.md",
+    "authority_map": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/authority-map.json",
+    "blob_map": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/materialization-blob-map.json",
+    "task_dag": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/task-dag-amendment.json"
+  },
+  "exact_base": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a"
+  },
+  "exact_dependency_source": {
+    "task": "H3-E01",
+    "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+  },
+  "pre_dispatch_guards": [
+    {
+      "check": "integration ref still equals exact_base.sha",
+      "failure_status": "MATERIALIZATION_AUTHORITY_STALE"
+    },
+    {
+      "check": "current H3-E01 dependency authority still equals exact_dependency_source sha/tree",
+      "failure_status": "MATERIALIZATION_DEPENDENCY_STALE"
+    },
+    {
+      "check": "all seven root-side blobs equal pinned required_root_blob values",
+      "failure_status": "MATERIALIZATION_BASE_STALE"
+    }
+  ],
+  "operation": {
+    "mode": "EXACT_BLOB_REPLACEMENT_NO_MERGE",
+    "write_domain": [
+      "src/gate3/functional_prototype.py",
+      "src/gate3/refinement.py",
+      "src/gate3/refinement_request.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ],
+    "required_blob_map_ref": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/materialization-blob-map.json",
+    "changed_path_count_must_equal": 7,
+    "import_orchestration_history": false,
+    "merge_e01_branch": false,
+    "cherry_pick_e01_history": false
+  },
+  "worker": {
+    "mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "native_subagent_writer_fallback": false
+  },
+  "candidate_branch_template": "implementation/e02-mat1-<YYYYMMDD>-<WORKER_GENERATION>",
+  "terminal_receipt_template": ".orchestration/worker-receipts/E/E02-MAT1/<WORKER_GENERATION>.json",
+  "focused_verification": {
+    "pytest_command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "historical_reference_result": "122 passed on the exact E01 repair verification suite",
+    "additional_checks": [
+      "exact changed-path set equals write_domain",
+      "every candidate blob equals pinned required_e01_blob",
+      "no .orchestration/remaining-work path changed",
+      "git diff --check"
+    ],
+    "missing_required_environment_disposition": "BLOCKED_NOT_DONE"
+  },
+  "terminal_requirements": [
+    "commit candidate",
+    "non-force push candidate branch",
+    "record exact candidate SHA/tree",
+    "commit and non-force push unique terminal receipt"
+  ],
+  "acceptance_gates": [
+    "writer terminal status DONE",
+    "independent peer reviewer APPROVE",
+    "independent exact-candidate peer verifier VERIFIED_PASS"
+  ],
+  "on_accept": "Freeze exact candidate SHA/tree as E02-MAT1.",
+  "forbidden_actions": [
+    "write outside exact seven-path domain",
+    "merge H3-E01 branch",
+    "import Remaining-Work authority history",
+    "force push",
+    "canonical main merge",
+    "shared Atlas/controller mutation",
+    "protected/archive media execution",
+    "provider/cloud call",
+    "model download/change",
+    "Gate promotion"
+  ]
+}
