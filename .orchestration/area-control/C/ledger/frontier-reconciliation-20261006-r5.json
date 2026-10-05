@@ -1,0 +1,39 @@
+{
+  "schema_version": "area-frontier-reconciliation-v1",
+  "area": "C",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority_refs": {
+    "refs/heads/main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "refs/heads/integration/h3-a07-verified-adoption-20261005": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "refs/heads/controller/area/B-AUX": "b92e966ff223beab9667d48cc4b15f7dc4a1e09c"
+  },
+  "cross_area_responses": {
+    "ledger": ".orchestration/area-control/C/ledger/inbound-baux-responses-20261006.json",
+    "received": [
+      "RESP-20261006-C-BAUX-0001: NOT_OWNED; no C03 staging route or contract authority.",
+      "RESP-20261006-C-BAUX-0002: NOT_OWNED; no B05/C05 staging route; C05 remains planned behind C04.",
+      "RESP-20261006-C-BAUX-0003: NOT_OWNED; exact shared-authority holder and approved C03 staging base not observed."
+    ],
+    "request_closure": "All three C-to-B-AUX queries are closed by immutable responses; none authorizes a code, base, or contract change."
+  },
+  "C03": {
+    "lifecycle_v102": "NEEDS_CONTEXT; the exact contract/base discrepancy remains unresolved.",
+    "proposal_r3": "Explicitly requires checking all four frozen consumed-contract fingerprints on the exact composed base; non-authoritative and pending review R4.",
+    "review_r4": {
+      "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R4",
+      "branch": "verification/c03-contract-transition-proposal-review4-areaC-v2-20261006-0001",
+      "last_remote_observation": "Branch exists at exact base 2cd6095/tree 1db1e32; no candidate commit or receipt yet.",
+      "status": "DISPATCHED_TO_PEER; completion is Git-only."
+    },
+    "shared_authority": "B-AUX directs C to the separately authorized shared-authority owner/controller; exact holder is NOT_OBSERVED. Existing C owner request for successor-enumeration/snapshot authority remains separate and open."
+  },
+  "C04": "PLANNED; no launch before full exact C03 acceptance.",
+  "C05": "PLANNED; no launch before C04 acceptance; B05 staging response did not authorize source composition.",
+  "area_disposition": {
+    "area_status": "RUNNING",
+    "active_tasks": ["C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R4"],
+    "next_action": "Continue independent safe work; at the next bounded checkpoint, fetch the R4 branch and receipt from Git. Do not use chat polling."
+  },
+  "created_at": "2026-10-06T01:43:38+03:00"
+}

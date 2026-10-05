@@ -1,0 +1,46 @@
+{
+  "schema_version": "area-inbound-response-reconciliation.v1",
+  "area": "C",
+  "responding_area_ref": "refs/heads/controller/area/B-AUX",
+  "observed_head": "b92e966ff223beab9667d48cc4b15f7dc4a1e09c",
+  "responses": [
+    {
+      "message_id": "RESP-20261006-C-BAUX-0001",
+      "blob": "310a1f26663a356a28cd4174a170ec2bbde8e48a",
+      "in_reply_to": "REQ-20261006-C-BAUX-0001",
+      "disposition": "NOT_OWNED",
+      "finding": "B-AUX cannot authorize C03/H3-B02 base staging or contract transition. The exact live shared-authority holder is NOT_OBSERVED. Route a bounded decision request to the separately authorized canonical Remaining-Work shared-authority owner/controller."
+    },
+    {
+      "message_id": "RESP-20261006-C-BAUX-0002",
+      "blob": "a8b7b4c95cb168c0b191b8b57dcd6f28cc8c8553",
+      "in_reply_to": "REQ-20261006-C-BAUX-0002",
+      "disposition": "NOT_OWNED",
+      "finding": "B-AUX cannot authorize the B05/C05 staging route or future integration contents. C05 remains PLANNED due to C04. Defer shared-authority routing until the C05 transition requires it; no present C05 launch is allowed."
+    },
+    {
+      "message_id": "RESP-20261006-C-BAUX-0003",
+      "blob": "025fbf7d97bf4177b999f31d964e284d7e67c827",
+      "in_reply_to": "REQ-20261006-C-BAUX-0003",
+      "disposition": "NOT_OWNED",
+      "finding": "B-AUX cannot authorize a C02/C03/B02 base or indexer contract transition and identifies no approved staging base. Route the contract/core transition question to the separately authorized shared-authority owner/controller with C and B02 contract ownership."
+    }
+  ],
+  "request_closure": {
+    "closed_by_response_evidence": [
+      "REQ-20261006-C-BAUX-0001",
+      "REQ-20261006-C-BAUX-0002",
+      "REQ-20261006-C-BAUX-0003"
+    ],
+    "reopened_or_reissued_to_shared_authority": [],
+    "authority_changed": false,
+    "product_or_area_ref_changed_by_recipient": false
+  },
+  "effect_on_C": {
+    "C03": "Still blocked: no authorized composed base or contract transition. Proposal R3 is under fresh independent review R4.",
+    "C04": "Remains blocked on full exact C03 completion.",
+    "C05": "Remains PLANNED behind C04; B05 staging is a future transition dependency.",
+    "owner_boundary": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains separately open and unresolved."
+  },
+  "created_at": "2026-10-06T01:43:38+03:00"
+}
