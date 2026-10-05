@@ -4,8 +4,20 @@
   "status": "ADOPTION_VERIFIED",
   "controller": {
     "branch": "integration/h3-a07-verified-adoption-20261005",
-    "expected_old_sha": "fc4b3db701a02f47b1c51b1b36aa33c307fdde8c",
-    "expected_old_tree": "47e0843e7fb32051b0f400cc853cd01ceb5c2596"
+    "expected_old_sha": "4af4c90d47eac0531191c11c76516c2590d70e37",
+    "expected_old_tree": "33e1708637f73385292b9c8c49691985bc658646",
+    "initial_pre_advance_expected_old_sha": "fc4b3db701a02f47b1c51b1b36aa33c307fdde8c",
+    "remote_advance_disposition": {
+      "new_tip": "4af4c90d47eac0531191c11c76516c2590d70e37",
+      "changed_paths": [
+        "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design.md",
+        "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/gen3-coverage-map.json",
+        "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist.md",
+        "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.json"
+      ],
+      "shared_controller_paths_changed": false,
+      "disposition": "REBASED_ON_EXACT_NEW_DOCS_ONLY_TIP"
+    }
   },
   "adopted_candidate": {
     "sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
@@ -95,12 +107,12 @@
     "independent_review": "PASS: independent GPT-6 Luna Medium review approved; no Critical, Important, or Minor findings"
   },
   "push_status": "PENDING_EXPECTED_OLD_CAS",
-  "next_action": "Fetch origin and require integration branch still equals expected_old_sha, then non-force push; fetch again and verify equality.",
+  "next_action": "Fetch origin and require integration branch still equals expected_old_sha 4af4c90d47eac0531191c11c76516c2590d70e37, then non-force push; fetch again and verify equality.",
   "code_review": {
     "reviewer_model": "GPT-6 Luna",
     "reasoning": "medium",
-    "base_sha": "fc4b3db701a02f47b1c51b1b36aa33c307fdde8c",
-    "head_sha": "4a62cdd470d2292afa527c146077e5a2118c1004",
+    "base_sha": "4af4c90d47eac0531191c11c76516c2590d70e37",
+    "head_sha": "c42eb227010b37e8dd17f0c0f9170ea76573c31a",
     "disposition": "APPROVE",
     "critical_findings": 0,
     "important_findings": 0,
