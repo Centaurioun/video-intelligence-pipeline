@@ -1,0 +1,73 @@
+{
+  "schema": "h3-b05-admission-gaps.v1",
+  "task": "H3-B05-OPTION-B-SECOND-CANDIDATE-METADATA-DISCOVERY",
+  "protocol_head": "b5e2b680cb34d931cc20f79e2be80c12a46cfd73",
+  "status": "CANDIDATE_METADATA_OBSERVED_BUT_PRE_ADMISSION_GAPS_REMAIN",
+  "summary": "Exact metadata for four plausible alternative candidates has been documented. None of these candidates (nor the historical candidate) are yet admitted to the benchmark pool. The following prerequisites must be resolved before admission.",
+  "gaps": [
+    {
+      "gap_id": "SEPARATE_ARTIFACT_ACQUISITION_AUTHORITY",
+      "severity": "BLOCKER_TO_DOWNLOAD_AND_ADMISSION",
+      "applies_to": [
+        "google/siglip-base-patch16-256",
+        "google/siglip-base-patch16-384",
+        "google/siglip-base-patch16-512",
+        "google/siglip-base-patch16-256-multilingual",
+        "google/siglip-base-patch16-224"
+      ],
+      "description": "Owner authorization for this task was explicitly restricted to read-only metadata discovery (NO DOWNLOAD, NO MODEL EXECUTION). Downloading weights or snapshots requires a separate, explicit owner authorization decision.",
+      "required_resolution": "Owner decision to authorize acquisition/download of candidate files into local protected storage."
+    },
+    {
+      "gap_id": "LOCAL_PRESENT_BYTE_VERIFICATION",
+      "severity": "BLOCKER_TO_ADMISSION",
+      "applies_to": [
+        "google/siglip-base-patch16-256",
+        "google/siglip-base-patch16-384",
+        "google/siglip-base-patch16-512",
+        "google/siglip-base-patch16-256-multilingual"
+      ],
+      "description": "The B05 protocol requires verification of exact local byte digests (SHA-256) for the closed file set (model.safetensors, config.json, preprocessor_config.json, tokenizer.json, tokenizer_config.json, special_tokens_map.json, spiece.model). Upstream LFS pointers and blob IDs were recorded from metadata, but actual local bytes have not been acquired or hashed.",
+      "required_resolution": "Acquire candidate bytes under separate authority and compute local SHA-256 hashes to construct verified admission manifest."
+    },
+    {
+      "gap_id": "CANDIDATE_SPECIFIC_LICENSE_USE_EVIDENCE",
+      "severity": "REVIEW_PREREQUISITE",
+      "applies_to": [
+        "google/siglip-base-patch16-256",
+        "google/siglip-base-patch16-384",
+        "google/siglip-base-patch16-512",
+        "google/siglip-base-patch16-256-multilingual"
+      ],
+      "description": "Official metadata confirms upstream license tag 'apache-2.0'. In accordance with B05 selection rule §4, full license and acceptable-use evidence (including model card terms and dependency licenses) must be reviewed and formally resolved.",
+      "required_resolution": "Perform formal license and acceptable use audit on the candidate model card and training disclosures."
+    },
+    {
+      "gap_id": "OUTPUT_CONTRACT_SMOKE_EVIDENCE",
+      "severity": "EXECUTION_PREREQUISITE",
+      "applies_to": [
+        "google/siglip-base-patch16-256",
+        "google/siglip-base-patch16-384",
+        "google/siglip-base-patch16-512",
+        "google/siglip-base-patch16-256-multilingual"
+      ],
+      "description": "Protocol rule states that architecture and config metadata alone do not prove runtime output shape (768), dtype (float32), finiteness, or L2 normalization under the frozen runner. A single-item smoke check is required before benchmark registration.",
+      "required_resolution": "Execute isolated, offline smoke check on candidate once bytes are locally present."
+    },
+    {
+      "gap_id": "MINIMUM_POOL_REGISTRATION",
+      "severity": "BENCHMARK_PREREQUISITE",
+      "applies_to": [
+        "ALL_CANDIDATES"
+      ],
+      "description": "The benchmark selection rule requires at least two fully admitted candidates in candidate-admission.json before benchmark evaluation can commence. Currently 0 candidates are admitted.",
+      "required_resolution": "Select at least two candidates (e.g. historical google/siglip-base-patch16-224 and second candidate google/siglip-base-patch16-256) and resolve all admission gates."
+    }
+  ],
+  "prohibitions_respected": {
+    "no_auto_selection": true,
+    "no_download_performed": true,
+    "no_model_execution_performed": true,
+    "no_benchmark_run_created": true
+  }
+}

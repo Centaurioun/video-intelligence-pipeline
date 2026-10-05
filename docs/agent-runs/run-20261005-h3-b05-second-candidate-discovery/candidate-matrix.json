@@ -1,0 +1,223 @@
+{
+  "schema": "h3-b05-second-candidate-matrix.v1",
+  "task": "H3-B05-OPTION-B-SECOND-CANDIDATE-METADATA-DISCOVERY",
+  "protocol_head": "b5e2b680cb34d931cc20f79e2be80c12a46cfd73",
+  "generated_at": "2026-10-05T04:20:00Z",
+  "discovery_policy": {
+    "network_scope": "READ_ONLY_PUBLIC_OFFICIAL_METADATA",
+    "weight_download_performed": false,
+    "model_snapshot_download_performed": false,
+    "provider_api_inference_used": false,
+    "model_execution_performed": false
+  },
+  "benchmark_protocol_requirements": {
+    "text_preprocessing_contract": "padding=max_length",
+    "embedding_dim": 768,
+    "dtype": "float32",
+    "normalization": "l2",
+    "local_execution": true,
+    "required_processor_assets": [
+      "config.json",
+      "preprocessor_config.json",
+      "tokenizer.json",
+      "tokenizer_config.json",
+      "special_tokens_map.json",
+      "spiece.model"
+    ]
+  },
+  "historical_candidate_reference": {
+    "model_identity": "google/siglip-base-patch16-224",
+    "immutable_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "status": "HISTORICAL_ONLY_NOT_YET_ADMITTED"
+  },
+  "candidates": [
+    {
+      "candidate_id": "google/siglip-base-patch16-256",
+      "model_identity": "google/siglip-base-patch16-256",
+      "immutable_revision": "b078df89e446d623010d890864d4207fe6399f61",
+      "architecture": "SiglipModel",
+      "embedding_dimension": 768,
+      "processor_tokenizer_identity": "SiglipProcessor / SentencePiece tokenizer (spiece.model)",
+      "license_metadata": "apache-2.0",
+      "required_file_set": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "optional_or_metadata_files": [
+        ".gitattributes",
+        "README.md"
+      ],
+      "safetensors_weights_sha256": "f0cee7c815135c44a515eff72ab3040499744920442bc25567cd04efc93f8f65",
+      "safetensors_size_bytes": 812856640,
+      "parameters_count": 203202050,
+      "expected_resource_class": "MEDIUM_CPU_RAM (requires host RAM >= 16 GiB; model peak RSS ~2.5-4 GiB within 8 GiB ceiling; 4 worker threads)",
+      "official_source_refs": [
+        "https://huggingface.co/api/models/google/siglip-base-patch16-256?blobs=true",
+        "https://huggingface.co/google/siglip-base-patch16-256/raw/b078df89e446d623010d890864d4207fe6399f61/config.json",
+        "https://huggingface.co/google/siglip-base-patch16-256/raw/b078df89e446d623010d890864d4207fe6399f61/preprocessor_config.json"
+      ],
+      "compatibility_confidence": "HIGH_COMPATIBLE",
+      "semantic_space_contract_fit": {
+        "text_preprocessing_contract": "padding=max_length",
+        "embedding_dim": 768,
+        "dtype": "float32",
+        "normalization": "l2",
+        "image_size": 256,
+        "patch_size": 16,
+        "spiece_model_present": true
+      },
+      "known_incompatibilities_or_deltas": "Vision input resolution is 256x256 rather than 224x224; image preprocessing preprocessor_config.json size dict specifies height=256, width=256. Produces distinct semantic space ID from 224 variant."
+    },
+    {
+      "candidate_id": "google/siglip-base-patch16-384",
+      "model_identity": "google/siglip-base-patch16-384",
+      "immutable_revision": "41aec1c83b32e0a6fca20ad88ba058aa5b5ea394",
+      "architecture": "SiglipModel",
+      "embedding_dimension": 768,
+      "processor_tokenizer_identity": "SiglipProcessor / SentencePiece tokenizer (spiece.model)",
+      "license_metadata": "apache-2.0",
+      "required_file_set": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "optional_or_metadata_files": [
+        ".gitattributes",
+        "README.md"
+      ],
+      "safetensors_weights_sha256": "f273e98edc393ec5ffea71518b0c9ab4b0e8dd2be43affb22d49ff659fb28605",
+      "safetensors_size_bytes": 813839680,
+      "parameters_count": 203447810,
+      "expected_resource_class": "MEDIUM_CPU_RAM (requires host RAM >= 16 GiB; vision encoder computes 24x24=576 patches vs 14x14=196; higher CPU inference latency per image, within 30m/120m-cpu limit)",
+      "official_source_refs": [
+        "https://huggingface.co/api/models/google/siglip-base-patch16-384?blobs=true",
+        "https://huggingface.co/google/siglip-base-patch16-384/raw/41aec1c83b32e0a6fca20ad88ba058aa5b5ea394/config.json"
+      ],
+      "compatibility_confidence": "HIGH_COMPATIBLE",
+      "semantic_space_contract_fit": {
+        "text_preprocessing_contract": "padding=max_length",
+        "embedding_dim": 768,
+        "dtype": "float32",
+        "normalization": "l2",
+        "image_size": 384,
+        "patch_size": 16,
+        "spiece_model_present": true
+      },
+      "known_incompatibilities_or_deltas": "Vision input resolution is 384x384. Increased sequence length in vision transformer (576 image tokens) increases image feature extraction wall time and CPU cycles."
+    },
+    {
+      "candidate_id": "google/siglip-base-patch16-512",
+      "model_identity": "google/siglip-base-patch16-512",
+      "immutable_revision": "753a949581523b60257d93e18391e8c27f72eb22",
+      "architecture": "SiglipModel",
+      "embedding_dimension": 768,
+      "processor_tokenizer_identity": "SiglipProcessor / SentencePiece tokenizer (spiece.model)",
+      "license_metadata": "apache-2.0",
+      "required_file_set": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "optional_or_metadata_files": [
+        ".gitattributes",
+        "README.md"
+      ],
+      "safetensors_weights_sha256": "4ef724068f6b603c8f15937d9b93b36bbda92677e747b599dd950b6b74721ca7",
+      "safetensors_size_bytes": 815215944,
+      "parameters_count": 203791874,
+      "expected_resource_class": "HEAVY_CPU_RAM (requires host RAM >= 16 GiB; vision encoder computes 32x32=1024 patches; significantly higher CPU load and memory bandwidth, potential risk to 30m wall clock ceiling on 4 CPU threads)",
+      "official_source_refs": [
+        "https://huggingface.co/api/models/google/siglip-base-patch16-512?blobs=true",
+        "https://huggingface.co/google/siglip-base-patch16-512/raw/753a949581523b60257d93e18391e8c27f72eb22/config.json"
+      ],
+      "compatibility_confidence": "HIGH_COMPATIBLE_RESOURCE_STRESSED",
+      "semantic_space_contract_fit": {
+        "text_preprocessing_contract": "padding=max_length",
+        "embedding_dim": 768,
+        "dtype": "float32",
+        "normalization": "l2",
+        "image_size": 512,
+        "patch_size": 16,
+        "spiece_model_present": true
+      },
+      "known_incompatibilities_or_deltas": "Vision input resolution is 512x512 with 1024 visual tokens. Substantially heavier compute footprint on CPU-only runner."
+    },
+    {
+      "candidate_id": "google/siglip-base-patch16-256-multilingual",
+      "model_identity": "google/siglip-base-patch16-256-multilingual",
+      "immutable_revision": "8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6",
+      "architecture": "SiglipModel",
+      "embedding_dimension": 768,
+      "processor_tokenizer_identity": "SiglipProcessor / Multilingual SentencePiece tokenizer (spiece.model, vocab_size 250000)",
+      "license_metadata": "apache-2.0",
+      "required_file_set": [
+        "config.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "spiece.model",
+        "model.safetensors"
+      ],
+      "optional_or_metadata_files": [
+        ".gitattributes",
+        "README.md"
+      ],
+      "safetensors_weights_sha256": "00df88d823790b34a4d2d0047803ffabd47497ae724fd6659b1533dd793255be",
+      "safetensors_size_bytes": 1482553200,
+      "parameters_count": 370626050,
+      "expected_resource_class": "MEDIUM_CPU_RAM (model weights ~1.48 GB due to 250k vocabulary embedding table; requires host RAM >= 16 GiB; peak RSS ~3.5-5 GiB, well within 8 GiB ceiling)",
+      "official_source_refs": [
+        "https://huggingface.co/api/models/google/siglip-base-patch16-256-multilingual?blobs=true",
+        "https://huggingface.co/google/siglip-base-patch16-256-multilingual/raw/8952a4eafcde3cb7ab46b1dd629b33f8784ca9c6/config.json"
+      ],
+      "compatibility_confidence": "HIGH_COMPATIBLE",
+      "semantic_space_contract_fit": {
+        "text_preprocessing_contract": "padding=max_length",
+        "embedding_dim": 768,
+        "dtype": "float32",
+        "normalization": "l2",
+        "image_size": 256,
+        "patch_size": 16,
+        "vocab_size": 250000,
+        "spiece_model_present": true
+      },
+      "known_incompatibilities_or_deltas": "Expanded multilingual vocabulary (250,000 tokens vs standard 32,000); larger tokenizer.json (16.35 MB vs 2.4 MB) and spiece.model (4.31 MB vs 0.8 MB). Safetensors checkpoint is ~1.48 GB vs 812 MB."
+    }
+  ],
+  "incompatible_surveyed_candidates": [
+    {
+      "model_identity": "google/siglip-so400m-patch14-384",
+      "immutable_revision": "9fdffc58afc957d1a03a25b10dba0329ab15c2a3",
+      "incompatibility_reason": "Output embedding dimension is 1152, violating 768-dim requirement without adapter; ~878M parameters / 3.5GB weights exceeds standard lightweight CPU baseline."
+    },
+    {
+      "model_identity": "google/siglip-large-patch16-256",
+      "immutable_revision": "d0da9f876e7d66b4e250cd2450c3ba2ce735e447",
+      "incompatibility_reason": "Output embedding dimension is 1024, violating 768-dim requirement without adapter."
+    },
+    {
+      "model_identity": "google/siglip2-base-patch16-224",
+      "immutable_revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+      "incompatibility_reason": "SigLIP 2 architecture uses tokenizer.model instead of spiece.model, differing processor asset inventory, and new model features requiring updated codebase loaders."
+    },
+    {
+      "model_identity": "openai/clip-vit-base-patch16",
+      "immutable_revision": "57c216476eefef5ab752ec549e440a49ae4ae5f3",
+      "incompatibility_reason": "CLIP architecture (CLIPModel) uses BPE with merges.txt/vocab.json, embedding dimension 512, and different text prompt contract."
+    }
+  ]
+}
