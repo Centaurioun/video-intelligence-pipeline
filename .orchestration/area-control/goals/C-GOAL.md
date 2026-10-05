@@ -9,6 +9,21 @@
 
 ## Goal
 
+## Mandatory first-writer review gate
+
+Before the first product-code writer is dispatched, spawn one fresh Luna Medium `reviewer` against:
+- the current rollout runtime package;
+- `docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md`;
+- this Area Goal;
+- the current area state/bootstrap semantics.
+
+Record the review receipt on this area's coordination ref.
+
+Any Critical or Important finding about authority, writer ownership, model routing, or Goal scope blocks product-writer dispatch until resolved or surfaced as `OWNER_ACTION_REQUIRED`.
+
+This is a one-time controller-generation startup gate, not a review before every read-only worker.
+
+
 Advance the C execution spine `C03 -> C04 -> C05` to the **maximum currently authorized verified state** while preserving exact dependency order, contract attribution, and exclusive write ownership.
 
 ## Required startup reads
