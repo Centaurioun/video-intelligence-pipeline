@@ -1,10 +1,10 @@
 {
-  "schema": "h3-b05-source-trust-root-record.v1",
-  "schema_version": 1,
+  "schema": "h3-b05-source-trust-root-record.v2",
+  "schema_version": 2,
   "trust_model": "B_PLUS_D",
   "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
   "decision_id": "H3-B05-LOCAL-SYNTHETIC-MODEL-TRUST-LICENSE-2026-10-05",
-  "immutable_record_id": "h3-b05-source-trust-root-siglip-base-patch16-224-7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed-v1",
+  "immutable_record_id": "h3-b05-source-trust-root-siglip-base-patch16-224-7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed-v2",
   "owner_decision_ref": {
     "repository_commit": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
     "path": "docs/decisions/2026-10-05-h3-b05-local-synthetic-model-trust-license-owner-decision.md",
@@ -41,19 +41,22 @@
     "status": "NOT_OBSERVED",
     "algorithm": "SHA-256",
     "value": null,
-    "time_scope": "HISTORICAL_EVIDENCE_ONLY"
+    "time_scope": "HISTORICAL_EVIDENCE_ONLY",
+    "candidate_identity_sha256": null
   },
   "artifact_digest": {
     "status": "OBSERVED",
     "algorithm": "SHA-256",
     "value": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
-    "time_scope": "HISTORICAL_EVIDENCE_ONLY"
+    "time_scope": "HISTORICAL_EVIDENCE_ONLY",
+    "candidate_identity_sha256": null
   },
   "semantic_digest": {
     "status": "OBSERVED",
     "algorithm": "SHA-256",
     "value": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
-    "time_scope": "HISTORICAL_EVIDENCE_ONLY"
+    "time_scope": "HISTORICAL_EVIDENCE_ONLY",
+    "candidate_identity_sha256": null
   },
   "digest_interpretation": "BYTE_INTEGRITY_ONLY_NOT_PUBLISHER_AUTHENTICATION_OR_IDENTITY_AUTHORITY",
   "evidence_references": [
@@ -148,6 +151,6 @@
     "CORROBORATION_INVALIDATED",
     "RECEIPT_INCOMPLETE_OR_MISBOUND"
   ],
-  "supersedes": null,
+  "supersedes": "h3-b05-source-trust-root-siglip-base-patch16-224-7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed-v1",
   "superseded_by": null
 }
