@@ -3,7 +3,7 @@
   "area": "C",
   "task_packet_id": "C05-B05-CONSUMER-RECHECK",
   "worker_generation": "areaC-v2-20261006-0001",
-  "status": "DISPATCHED_TO_PEER",
+  "status": "RECONCILED_NEEDS_CONTEXT",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -27,8 +27,17 @@
   },
   "C05_current_state": "PLANNED",
   "C05_hard_dependencies": [
-    {"node": "H3-C04", "status_at_authority": "UNSATISFIED", "candidate_generation": null},
-    {"node": "H3-B05", "status_at_authority": "VERIFIED", "candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1", "candidate_tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4"}
+    {
+      "node": "H3-C04",
+      "status_at_authority": "UNSATISFIED",
+      "candidate_generation": null
+    },
+    {
+      "node": "H3-B05",
+      "status_at_authority": "VERIFIED",
+      "candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+      "candidate_tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4"
+    }
   ],
   "C05_consumed_contracts": {
     "vip_fvs_coordinator": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
@@ -67,5 +76,10 @@
     "Do not infer C04 completion from C03 partial evidence.",
     "No provider/cloud/model/media/export/Gate work, force push, reset, clean, or main integration."
   ],
-  "created_at": "2026-10-06T00:18:11+03:00"
+  "created_at": "2026-10-06T00:18:11+03:00",
+  "parent_reconciliation": {
+    "terminal_branch_head": "bda9c03e78b2f176edcf0a42800ef4b61f18a047",
+    "terminal_receipt_blob": "6079dc050d10e8601ca763662a04056998b8f74b",
+    "review_disposition": "Original receipt has a false adoption-record-absent claim; no-launch remains supported by C04 PLANNED."
+  }
 }

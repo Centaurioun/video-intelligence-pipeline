@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:23:09+03:00",
   "coordination_ref": "refs/heads/controller/area/C",
-  "area_status": "RUNNING",
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
   "goal_ref": ".orchestration/area-control/goals/C-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -17,39 +17,27 @@
       "sha": "2cd6095587a957575f02c2b996e881ee26c6285a"
     }
   ],
-  "active_tasks": [
-    "C05-B05-VERIFIER-RECEIPT-REVIEW2"
-  ],
+  "active_tasks": [],
   "dependency_waits": [
     {
-      "node": "C03 successor-enumeration/snapshot authority",
-      "status": "OWNER_DECISION_REQUIRED_FOR_FULL_C03_RECONCILIATION",
-      "evidence_ref": "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-C03/c02-dependency-reconciliation-20261005.json",
-      "note": "Bounded v1.0.2 lifecycle work may proceed under C03-LIFECYCLE-V102; its completion will not by itself unlock C04 while this separate authority question remains unresolved."
+      "node_id": "C03-LIFECYCLE-V102 accepted H3-B02 source/base route",
+      "kind": "EXTERNAL_AUTHORITY",
+      "required_state": "Authorized base or staging route for B02 candidate f7f415648e4e7521502efe8da7fd0f352d8fc7bc and produced indexer blob 8400a3fb52945a539995b041f72f1c1370f64d40; C03 remains paused until REQ-20261006-C-BAUX-0001 is answered."
     },
     {
-      "node": "H3-B02 accepted indexer code at C03 base",
-      "status": "CONTRACT_QUERY_OPEN",
-      "evidence_ref": ".orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0001.json",
-      "note": "C03 core consumes indexer blob 8400a3fb... but the authorized integration base contains b61db242...; accepted B02 candidate f7f4156 is not an ancestor of that base. Do not create another C03 writer until the authorized base/staging path is resolved."
+      "node_id": "C05 B05 coordinator source availability",
+      "kind": "EXTERNAL_AUTHORITY",
+      "required_state": "Authorized source/base staging guidance for adopted B05 coordinator blob 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c versus current integration source blob a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e; see REQ-20261006-C-BAUX-0002."
     },
     {
-      "node": "H3-C05 B05 coordinator consumer contract",
-      "status": "CONTRACT_QUERY_OPEN",
-      "evidence_ref": ".orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0002.json",
-      "note": "B05 adoption record is present and bound to candidate 31c195f/tree386c3cdd; candidate coordinator blob 7af1f967 differs from integration blob a4ed02c. Preserve C05 PLANNED state and await authorized base/staging guidance."
+      "node_id": "H3-C04",
+      "kind": "HARD_BUILD_DEPENDENCY",
+      "required_state": "Do not launch until H3-C03 is fully exactly reconciled, verified, and accepted under current authority."
     },
     {
-      "node": "C03-LIFECYCLE-V102 bounded implementation lane",
-      "status": "NEEDS_CONTEXT_WAITING_CONTRACT_QUERY",
-      "evidence_ref": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json",
-      "note": "Peer terminated without product/test changes. Resume only after authorized staging/base guidance for accepted B02 indexer 8400a3fb... versus integration blob b61db242...; successor authority remains separately unresolved."
-    },
-    {
-      "node": "C05 B05 consumer receipt review disposition",
-      "status": "REVIEW_RECEIPT_CONTESTED_EXACT_ATLAS_RECONCILIATION_PENDING",
-      "evidence_ref": ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json",
-      "note": "The first review says Atlas coordinator pin is a4ed..., but exact H3-C05 Atlas entry appears to pin 7af...; run a fresh independent Git-bound review before accepting either review disposition."
+      "node_id": "C03 successor-enumeration/snapshot authority",
+      "kind": "EXTERNAL_AUTHORITY",
+      "required_state": "Owner decision C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains open and unchanged; bounded C03 lane completion alone does not authorize C04."
     }
   ],
   "open_outbound_request_ids": [
@@ -65,9 +53,10 @@
     ".orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json",
     ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json",
     ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json",
-    ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json"
+    ".orchestration/worker-receipts/C/C05-B05-VERIFIER-RECEIPT-REVIEW2/areaC-v2-20261006-0001.json",
+    ".orchestration/area-control/C/ledger/frontier-reconciliation-20261006.json"
   ],
-  "updated_at": "2026-10-06T00:42:00+03:00",
+  "updated_at": "2026-10-06T01:00:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"

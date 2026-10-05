@@ -3,7 +3,7 @@
   "area": "C",
   "task_packet_id": "C05-B05-RECHECK-RECEIPT-REVIEW",
   "worker_generation": "areaC-v2-20261006-0001",
-  "status": "DISPATCHED_TO_PEER",
+  "status": "DISPOSITIONED_NOT_ACCEPTED_AS_GATING_REVIEW",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -62,5 +62,9 @@
     "host_id": "local",
     "requested_at": "2026-10-06T00:33:00+03:00",
     "thread_status": "NOT_OBSERVED; completion transport is Git receipt"
+  },
+  "parent_reconciliation": {
+    "terminal_branch_head": "5c02ba4cadc460bb6963ac2eb82b4c103a59cc93",
+    "reason": "Exact Atlas H3-C05 consumed coordinator pin is 7af1..., not a4ed...; superseded by independent review2."
   }
 }

@@ -1,0 +1,82 @@
+{
+  "schema_version": "area-frontier-reconciliation-v1",
+  "area": "C",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "reconciled_from_controller_head": "777ecab3cfdf55b59030291f208e11ea3f440d21",
+  "authority_refs": {
+    "refs/heads/main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "refs/heads/integration/h3-a07-verified-adoption-20261005": "2cd6095587a957575f02c2b996e881ee26c6285a"
+  },
+  "C03": {
+    "atlas_state": "DIRTY_BY_CONTRACT_DELTA",
+    "bounded_lifecycle_lane": {
+      "task_packet_id": "C03-LIFECYCLE-V102",
+      "terminal_status": "NEEDS_CONTEXT",
+      "branch": "implementation/c03-lifecycle-v102-areaC-v2-20261006-0001",
+      "candidate_sha": "b73618e53b3456d8ff979752bca2982d0a340cb2",
+      "candidate_tree": "563bd17d10f1115818ad98e526a7b74988c7a763",
+      "receipt_head": "a57abcf514a2b9f617ea76e4bd177571ae95850a",
+      "product_or_test_changes": false,
+      "blocker": "Frozen core requires persistent_index_indexer@8400a3fb52945a539995b041f72f1c1370f64d40; assigned integration base source blob is b61db24259cf53f76b687ea572c24bee0037295b. Await authorized base/staging route via REQ-20261006-C-BAUX-0001; do not launch another writer until resolved."
+    },
+    "successor_authority": "UNRESOLVED; separate request C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains open and unchanged."
+  },
+  "C04": {
+    "atlas_state": "PLANNED",
+    "launch": "FORBIDDEN_UNTIL_FULL_C03_EXACTLY_RECONCILED"
+  },
+  "C05": {
+    "atlas_state": "PLANNED",
+    "hard_dependencies": ["H3-C04", "H3-B05"],
+    "consumer_receipt": {
+      "branch": "verification/c05-b05-consumer-recheck-areaC-v2-20261006-0001",
+      "head": "bda9c03e78b2f176edcf0a42800ef4b61f18a047",
+      "receipt_path": ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json",
+      "receipt_blob": "6079dc050d10e8601ca763662a04056998b8f74b",
+      "worker_status": "NEEDS_CONTEXT"
+    },
+    "reconciled_facts": {
+      "adoption_record_at_authority": "ADOPTION_VERIFIED; candidate 31c195f1437815b351a5a555927c9edf7a2fc4f1/tree 386c3cdd5ad14fa79632ddcb123d64dace3604f4; verification d09721a373d350680b7419e7e0f7deed63274ea8 is VERIFIED_PASS with 27 focused tests.",
+      "adoption_record_in_candidate_tree": "ABSENT; the original receipt incorrectly generalized this to absence from both candidate and authority trees.",
+      "B05_coordinator": "produced/adopted candidate blob 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c; current integration source blob a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e.",
+      "C05_contract_pins": "C05 v1.0.3 core and authority Atlas both consume 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c; the prior review's claim that the C05 Atlas pin is a4ed02c... was wrong.",
+      "cli_contract": "C05 does not consume the B05 CLI contract.",
+      "readiness": "Do not launch or mark C05 ready; H3-C04 is PLANNED and remains an unsatisfied HARD_BUILD_DEPENDENCY."
+    },
+    "contract_query": "REQ-20261006-C-BAUX-0002 remains open for authorized source/base staging guidance."
+  },
+  "review_dispositions": {
+    "first_review": {
+      "branch": "verification/c05-b05-consumer-recheck-review-areaC-v2-20261006-0001",
+      "head": "5c02ba4cadc460bb6963ac2eb82b4c103a59cc93",
+      "disposition": "NOT_ACCEPTED_AS_GATING_REVIEW",
+      "reason": "It falsely asserted H3-C05 Atlas consumes a4ed02c...; exact Atlas H3-C05 pin is 7af1..."
+    },
+    "second_review": {
+      "branch": "verification/c05-b05-receipt-review2-areaC-v2-20261006-0001",
+      "initial_terminal_receipt_commit": "557fe650a223d3a701dfe6918151b1f127cc2e10",
+      "later_receipt_amendment_commits": [
+        "38233a1801a9628cf25f34682d59cc97da2b7831",
+        "b07ea2f739804158b3a67cc979bb995d64e8c268"
+      ],
+      "final_branch_head": "b07ea2f739804158b3a67cc979bb995d64e8c268",
+      "final_tree": "e3717d90db3c2e2f076a77a4bcee3dafb57b11fe",
+      "disposition": "FACTUAL_FINDINGS_INDEPENDENTLY_CONFIRMED_BY_CONTROLLER; RECEIPT_LIFECYCLE_NONCONFORMANT",
+      "reason": "Review findings match exact Git objects. The peer amended its terminal receipt path after terminal commit, contrary to Lifecycle v2 immutability. Controller directly confirmed the exact adoption record, Atlas/core pins, candidate source blob, integration source blob, CLI exclusion, and C04 dependency."
+    }
+  },
+  "dependency_frontier": [
+    "REQ-20261006-C-BAUX-0001: authorized C03 base/staging path for accepted B02 indexer output.",
+    "REQ-20261006-C-BAUX-0002: authorized availability/staging path for B05 coordinator output.",
+    "C-OWNER-C03-SUCCESSOR-AUTHORITY-01: separate owner decision on successor-enumeration/snapshot authority."
+  ],
+  "terminal_disposition": {
+    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "active_peer_tasks": [],
+    "independent_authorized_work_exhausted": true,
+    "owner_action_boundary_preserved": true,
+    "why_not_owner_action_required_yet": "The bounded C03 lifecycle lane is paused on an explicit cross-area base/staging query; it has not completed. Preserve the separate successor-authority request and resume C03 if the dependency is resolved before escalating that decision."
+  },
+  "created_at": "2026-10-06T01:00:00+03:00"
+}

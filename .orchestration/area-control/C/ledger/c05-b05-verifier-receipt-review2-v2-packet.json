@@ -3,7 +3,7 @@
   "area": "C",
   "task_packet_id": "C05-B05-VERIFIER-RECEIPT-REVIEW2",
   "worker_generation": "areaC-v2-20261006-0001",
-  "status": "DISPATCHED_TO_PEER",
+  "status": "RECONCILED_WITH_RECEIPT_LIFECYCLE_CAVEAT",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -68,5 +68,14 @@
     "host_id": "local",
     "requested_at": "2026-10-06T00:42:00+03:00",
     "thread_status": "NOT_OBSERVED; completion transport is Git receipt"
+  },
+  "parent_reconciliation": {
+    "terminal_branch_head": "b07ea2f739804158b3a67cc979bb995d64e8c268",
+    "terminal_tree": "e3717d90db3c2e2f076a77a4bcee3dafb57b11fe",
+    "facts_independently_confirmed": true,
+    "receipt_amendments_after_terminal_commit": [
+      "38233a1801a9628cf25f34682d59cc97da2b7831",
+      "b07ea2f739804158b3a67cc979bb995d64e8c268"
+    ]
   }
 }
