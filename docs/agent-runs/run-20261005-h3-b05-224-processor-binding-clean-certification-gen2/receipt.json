@@ -59,7 +59,12 @@
       "description": "Harness class check treated imported SiglipImageProcessor symbol name as the declared configured image processor class. Runtime environment exposed SiglipImageProcessorPil due absent torchvision; assertion failed before processor or model load. No retry permitted."
     }
   ],
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": {
+    "status": "PUSHED",
+    "branch": "codex/h3-b05-224-processor-binding-certification-gen2-20261005",
+    "initial_durable_commit": "c636d933baccacc15bdd367f03a6cbb276bd5df4",
+    "method": "non-force fast-forward branch creation"
+  },
   "NEXT_ACTION": "rerun candidate admission only after remaining schema/trust/license blockers are closed",
   "WORKSPACE_VERIFIER": {
     "status": "FAIL_WITH_3_CHECKS",
