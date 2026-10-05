@@ -1,0 +1,40 @@
+{
+  "schema_version": "h3-b05-historical-artifact-discovery-bounded-paths.v1",
+  "task": "H3-B05-T1-HISTORICAL-SIGLIP-ARTIFACT-TARGETED-DISCOVERY",
+  "model_identity": "google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "repository_search_root": "/Users/yusuf/Repos/video-intelligence-pipeline",
+  "repository_search_paths": [
+    "/Users/yusuf/Repos/video-intelligence-pipeline/docs",
+    "/Users/yusuf/Repos/video-intelligence-pipeline/.orchestration",
+    "/Users/yusuf/Repos/video-intelligence-pipeline/tests",
+    "/Users/yusuf/Repos/video-intelligence-pipeline/scripts",
+    "/Users/yusuf/Repos/video-intelligence-pipeline/reference-pack",
+    {"path": "/Users/yusuf/Repos/video-intelligence-pipeline/configs", "status": "NOT_FOUND"}
+  ],
+  "local_candidates": [
+    {
+      "basis": "Exact historical acquisition staging path recorded in the acquisition receipt, pilot identity lane, and source-tooling lane.",
+      "path": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "inspection": "Exact directory inspected one level only; immediate entries were stat'ed; small JSON metadata files parsed read-only.",
+      "status": "PRESENT"
+    },
+    {
+      "basis": "Default Hugging Face Hub cache convention when HF_HOME/HF_HUB_CACHE are unset.",
+      "path": "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-224/snapshots/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "inspection": "Exact revision snapshot path checked; no parent cache traversal.",
+      "status": "NOT_FOUND"
+    }
+  ],
+  "environment_references_checked": {
+    "HF_HOME": "UNSET",
+    "HF_HUB_CACHE": "UNSET",
+    "HUGGINGFACE_HUB_CACHE": "UNSET",
+    "TRANSFORMERS_CACHE": "UNSET"
+  },
+  "not_searched": [
+    "Other home-directory paths",
+    "Unlisted volumes or mounted filesystems",
+    "Any recursive home-directory tree"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "schema_version": "h3-b05-historical-artifact-discovery.v1",
+  "task": "H3-B05-T1-HISTORICAL-SIGLIP-ARTIFACT-TARGETED-DISCOVERY",
+  "status": "B05_HISTORICAL_ARTIFACT_DISCOVERY_COMPLETE",
+  "model_identity": "google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "artifact_status": "TARGETED_ARTIFACT_FOUND",
+  "artifact_path": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "root_metadata": {
+    "type": "directory",
+    "size_bytes": 352,
+    "mtime_local": "2026-09-13T10:54:10+03:00",
+    "owner": "yusuf",
+    "group": "staff",
+    "mode_octal": "0755"
+  },
+  "required_file_status": {
+    "runtime_file_set": "PRESENT_BY_NAME_AND_EXPECTED_SIZE",
+    "historical_acquisition_file_set": "PRESENT_BY_NAME; LICENSE_SIZE_MISMATCH_REQUIRES_RECONCILIATION",
+    "expected_runtime_files": [
+      {"file": "model.safetensors", "size_bytes": 812672320, "present": true, "mode_octal": "0644", "owner": "yusuf", "group": "staff", "mtime_local": "2026-09-13T10:53:53+03:00"},
+      {"file": "config.json", "size_bytes": 432, "present": true, "mode_octal": "0644", "owner": "yusuf", "group": "staff", "mtime_local": "2026-09-13T10:53:29+03:00"},
+      {"file": "preprocessor_config.json", "size_bytes": 368, "present": true, "mode_octal": "0644", "owner": "yusuf", "group": "staff", "mtime_local": "2026-09-13T10:53:30+03:00"},
+      {"file": "tokenizer_config.json", "size_bytes": 711, "present": true, "mode_octal": "0644", "owner": "yusuf", "group": "staff", "mtime_local": "2026-09-13T10:53:30+03:00"},
+      {"file": "special_tokens_map.json", "size_bytes": 409, "present": true, "mode_octal": "0644", "owner": "yusuf", "group": "staff", "mtime_local": "2026-09-13T10:53:30+03:00"},
+      {"file": "spiece.model", "size_bytes": 798330, "present": true, "mode_octal": "0644", "owner": "yusuf", "group": "staff", "mtime_local": "2026-09-13T10:53:31+03:00"},
+      {"file": "tokenizer.json", "size_bytes": 2399357, "present": true, "mode_octal": "0644", "owner": "yusuf", "group": "staff", "mtime_local": "2026-09-13T10:53:32+03:00"}
+    ],
+    "expected_retained_evidence_files": [
+      {"file": "README.md", "size_bytes": 4116, "manifest_size_bytes": 4116, "present": true, "mode_octal": "0644", "owner": "yusuf", "group": "staff", "mtime_local": "2026-09-13T10:53:29+03:00"},
+      {"file": "BIG_VISION_LICENSE.txt", "size_bytes": 11356, "manifest_size_bytes": 18673, "present": true, "mode_octal": "0644", "owner": "yusuf", "group": "staff", "mtime_local": "2026-09-13T10:54:10+03:00", "status": "SIZE_MISMATCH"}
+    ],
+    "manifest_exclusions": [
+      {"file": ".gitattributes", "status": "ABSENT_AS_EXPECTED"},
+      {"file": "pytorch_model.bin", "status": "ABSENT_AS_EXPECTED"}
+    ]
+  },
+  "model_revision_metadata": {
+    "revision_binding": "directory path and historical receipt/manifest; no embedded revision field was observed in parsed config metadata",
+    "config.json": {"model_type": "siglip", "architectures": ["SiglipModel"], "vision_patch_size": 16, "text_hidden_size": 768},
+    "preprocessor_config.json": {"image_processor_type": "SiglipImageProcessor", "processor_class": "SiglipProcessor"},
+    "tokenizer_config.json": {"tokenizer_class": "SiglipTokenizer", "processor_class": "SiglipProcessor", "model_max_length": 64}
+  },
+  "search_roots": [
+    "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-224/snapshots/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed"
+  ],
+  "not_observed_scope": "No claim about host-wide absence or presence outside the exact bounded candidate paths.",
+  "authority_boundary": "Inventory evidence only; no model approval, artifact admission, license/production-use approval, or protected-release authority.",
+  "weights_loaded": false,
+  "weights_mapped": false,
+  "weights_digest_computed": false,
+  "transformers_run": false,
+  "provider_called": false,
+  "artifact_network_used": false,
+  "downloads_performed": false
+}

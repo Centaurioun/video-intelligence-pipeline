@@ -1,0 +1,31 @@
+{
+  "schema_version": "h3-b05-lane-receipt.v1",
+  "TASK": "H3-B05-T1-HISTORICAL-SIGLIP-ARTIFACT-TARGETED-DISCOVERY",
+  "STATUS": "B05_HISTORICAL_ARTIFACT_DISCOVERY_COMPLETE",
+  "MODEL_IDENTITY": "google/siglip-base-patch16-224",
+  "REVISION": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "SEARCH_ROOTS": [
+    "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "/Users/yusuf/.cache/huggingface/hub/models--google--siglip-base-patch16-224/snapshots/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed"
+  ],
+  "ARTIFACT_STATUS": "TARGETED_ARTIFACT_FOUND",
+  "ARTIFACT_PATH": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "REQUIRED_FILE_STATUS": "Runtime file names and expected sizes are present. Historical acquisition manifest file names are present, but BIG_VISION_LICENSE.txt is 11356 bytes versus the recorded 18673; historical closed bundle needs reconciliation.",
+  "WEIGHTS_LOADED": false,
+  "NETWORK_USED": false,
+  "NETWORK_SCOPE": "No model/artifact/provider network access. Git fetch and requested Git push use the Git remote and are recorded in PUSH_STATUS.",
+  "DOWNLOADS_PERFORMED": false,
+  "PROBLEMS": [
+    "Historical manifest/license size discrepancy; no content digest was computed in this task.",
+    "Pre-push workspace verifier exited 1 only because the requested execution branch is not main; all other emitted workspace checks passed."
+  ],
+  "PRE_PUSH_VERIFICATION": {
+    "workspace_verifier": "FAIL_WITH_EXPECTED_NON_MAIN_BRANCH_CHECK; remaining checks passed",
+    "staged_secret_audit": "PASS_NO_HIGH_CONFIDENCE_MATCHES",
+    "tracked_credential_environment_file_audit": "PASS_NONE_FOUND",
+    "staged_diff_check": "PASS"
+  },
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "Feed evidence into Option-B candidate admission; do not infer admission or authority from local presence."
+}
