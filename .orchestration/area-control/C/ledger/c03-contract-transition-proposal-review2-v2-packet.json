@@ -3,7 +3,7 @@
   "area": "C",
   "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R2",
   "worker_generation": "areaC-v2-20261006-0001",
-  "status": "READY_TO_DISPATCH",
+  "status": "DISPATCHED_TO_PEER",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -43,5 +43,12 @@
     "No merges/cherry-picks, contract substitution, C03 implementation, C04/C05 launch, or owner decision.",
     "No provider/cloud/media/export/model/Gate work, force-push, reset, clean, or canonical-main integration."
   ],
-  "created_at": "2026-10-06T01:25:00+03:00"
+  "created_at": "2026-10-06T01:25:00+03:00",
+  "dispatch": {
+    "accepted": true,
+    "peer_thread_id": "01a10e1a-9000-74c0-9da3-aa67dbe0d593",
+    "host_id": "local",
+    "requested_at": "2026-10-06T01:35:00+03:00",
+    "thread_status": "NOT_OBSERVED; completion transport is Git receipt"
+  }
 }
