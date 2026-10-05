@@ -1,0 +1,23 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-TASK15-LANE-C-CANDIDATE-TESTS",
+  "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+  "candidate_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+  "probe": {
+    "method": "Ephemeral Python probe using schema_shaped_repository_history and validate_transition_ledger; no test files created",
+    "runtime": "Python 3.14.7; temporary venv pytest 9.1.1 and jsonschema 4.26.0",
+    "positive_integer_controls": {
+      "result": "ACCEPTED",
+      "current_sequence": 2,
+      "current_edge_ordinals": [1, 2],
+      "persisted_sequence": 1,
+      "persisted_old_edge_ordinals": [1]
+    },
+    "boolean_cases": [
+      {"field": "current sequence", "value": true, "result": "REJECTED", "runtime_errors": ["ledger_history_rewrite"]},
+      {"field": "current edge ordinal", "value": true, "result": "REJECTED", "runtime_errors": ["ledger_ordinal_invalid", "ledger_edge_missing"]},
+      {"field": "persisted sequence", "value": true, "result": "REJECTED", "runtime_errors": ["ledger_history_rewrite"]},
+      {"field": "persisted old-edge ordinal", "value": true, "result": "REJECTED", "runtime_errors": ["ledger_history_rewrite"]}
+    ],
+    "overall": "PASS"
+  }
+}

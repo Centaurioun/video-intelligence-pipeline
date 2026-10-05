@@ -1,0 +1,21 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-TASK15-LANE-C-CANDIDATE-TESTS",
+  "status": "TASK15_LANE_C_CANDIDATE_PASS",
+  "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+  "candidate_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+  "controller_anchor": "2f7599a6bf5aa8e4b2dc8f1b4fc32822b3959023",
+  "controller_anchor_current_at_start": true,
+  "boolean_parity": "PASS; current sequence, persisted sequence, current edge ordinal, persisted old-edge ordinal booleans rejected; positive integer controls accepted",
+  "focused_tests": "PASS; contracts/schema 82 passed",
+  "atlas_tests": "PASS; 65 passed",
+  "preflight_tests": "PASS; 58 passed",
+  "task14_adversarial": "PASS; trio 193 passed",
+  "compileall": "PASS; exit 0",
+  "workspace": "BASELINE_FAILURES_ONLY; candidate and exact parent have same two failures (branch not main; reference-pack INPUT_NOT_AVAILABLE)",
+  "secret_scan": "PASS; no tracked-file matches",
+  "diff_check": "PASS; exit 0 for worktree and candidate commit diff",
+  "candidate_hygiene": "PASS; candidate changes only scripts/remaining_work_contracts.py and tests/scripts/test_remaining_work_contracts.py; evidence branch is receipt-only after candidate",
+  "problems": [],
+  "push_status": "PENDING",
+  "next_action": "Task15 aggregation"
+}

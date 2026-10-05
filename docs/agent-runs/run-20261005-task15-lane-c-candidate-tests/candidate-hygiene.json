@@ -1,0 +1,29 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-TASK15-LANE-C-CANDIDATE-TESTS",
+  "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+  "candidate_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+  "candidate_parent": "b5353e9c3f5bd73f131c166cff489844bb2db76b",
+  "candidate_parent_tree": "a93b811e83848898dfe76687964916b24191e6d0",
+  "candidate_diff_check": {
+    "command": "git diff --check e841275ed236604273793321c042ac859cc3aed0^ e841275ed236604273793321c042ac859cc3aed0",
+    "exit_code": 0,
+    "result": "PASS"
+  },
+  "candidate_changed_paths": [
+    "scripts/remaining_work_contracts.py",
+    "tests/scripts/test_remaining_work_contracts.py"
+  ],
+  "changed_paths_match_allowlist": true,
+  "evidence_branch": "verification/task15-lane-c-candidate-tests-20261005",
+  "evidence_branch_start": "e841275ed236604273793321c042ac859cc3aed0",
+  "product_or_test_changes_after_candidate": false,
+  "planned_evidence_paths": [
+    "docs/agent-runs/run-20261005-task15-lane-c-candidate-tests/boolean-parity.json",
+    "docs/agent-runs/run-20261005-task15-lane-c-candidate-tests/test-results.json",
+    "docs/agent-runs/run-20261005-task15-lane-c-candidate-tests/workspace-results.json",
+    "docs/agent-runs/run-20261005-task15-lane-c-candidate-tests/candidate-hygiene.json",
+    "docs/agent-runs/run-20261005-task15-lane-c-candidate-tests/lane-receipt.json"
+  ],
+  "receipt_commit_is_docs_only": true,
+  "overall": "PASS"
+}

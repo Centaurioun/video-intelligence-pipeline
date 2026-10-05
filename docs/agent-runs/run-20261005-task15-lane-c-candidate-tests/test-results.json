@@ -1,0 +1,19 @@
+{
+  "task": "PERSISTENT-INDEXER-LEDGER-TASK15-LANE-C-CANDIDATE-TESTS",
+  "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+  "candidate_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+  "environment": {
+    "python": "3.14.7",
+    "pytest": "9.1.1",
+    "jsonschema": "4.26.0",
+    "provisioning": "Temporary task-local venv at /private/tmp/task15-lane-c-candidate-tests-20261005-venv; public package downloads used because host Python lacked pytest/jsonschema and the known shared venv lacked jsonschema"
+  },
+  "commands": [
+    {"command": "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py", "exit_code": 0, "result": "PASS", "summary": "82 passed in 195.41s"},
+    {"command": "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_verify_remaining_work_atlas.py", "exit_code": 0, "result": "PASS", "summary": "65 passed in 36.37s"},
+    {"command": "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_preflight_remaining_work_launch.py", "exit_code": 0, "result": "PASS", "summary": "58 passed in 73.34s"},
+    {"command": "PYTHONPATH=src:scripts:. pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_preflight_remaining_work_launch.py", "exit_code": 0, "result": "PASS", "summary": "193 passed in 212.59s; Task14 adversarial trio specified by implementation plan"},
+    {"command": "PYTHONPATH=src:scripts:. python3 -m compileall -q scripts tests/scripts", "exit_code": 0, "result": "PASS", "summary": "No output"}
+  ],
+  "overall": "PASS"
+}

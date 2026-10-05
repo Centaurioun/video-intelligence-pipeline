@@ -1,0 +1,38 @@
+{
+  "candidate_sha": "e841275ed236604273793321c042ac859cc3aed0",
+  "candidate_tree": "abbc6ce9b9c1e1ed6218baa1c55cefdcc08a6e6e",
+  "workspace_command": "scripts/verify-workspace.sh",
+  "candidate_result": {
+    "exit_code": 1,
+    "disposition": "BASELINE_FAILURES_ONLY",
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match"
+    ],
+    "high_confidence_tracked_file_secret_scan": "PASS; no tracked-file matches"
+  },
+  "candidate_parent_comparison": {
+    "commit": "b5353e9c3f5bd73f131c166cff489844bb2db76b",
+    "tree": "a93b811e83848898dfe76687964916b24191e6d0",
+    "command": "scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "same_findings": true,
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match"
+    ],
+    "high_confidence_tracked_file_secret_scan": "PASS; no tracked-file matches"
+  },
+  "additional_dirty_main_worktree_observation": {
+    "path": "/private/tmp/workspace-verifier-canonical-20261003",
+    "head": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "preexisting_staged_changes": true,
+    "command": "scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "result": "Not used as the candidate baseline because the main worktree was pre-existing and dirty; it reported reference-pack source/map integrity check failed and prototype .env.local absent or not ignored, with secret scan PASS"
+  },
+  "secret_scan_command": "git grep --cached -IlE -e 'AIza[0-9A-Za-z_-]{20,}' -e 'AKIA[0-9A-Z]{16}' -e 'ASIA[0-9A-Z]{16}' -e 'gh[pousr]_[A-Za-z0-9_]{20,}' -e 'github_pat_[A-Za-z0-9_]{20,}' -e 'sk-[A-Za-z0-9_-]{20,}' -e 'tlk_[A-Za-z0-9_-]{20,}' -e 'xox[baprs]-[A-Za-z0-9-]{20,}' -e '-----BEGIN( [A-Z]+)? PRIVATE KEY-----'",
+  "secret_scan_exit_code": 1,
+  "secret_scan_interpretation": "PASS; git grep exit 1 means no tracked-file matches",
+  "overall": "PASS_WITH_BASELINE_WORKSPACE_FINDINGS"
+}
