@@ -1,0 +1,62 @@
+{
+  "schema_version": "baux-t4r-task-dag-amendment-v1",
+  "preserves_original_dag": true,
+  "original_dag_ref": "planning/h3-b05-manifest-v2-implementation-plan-20261005@734d85b9bbb7e975af231240488907135fbd2856:docs/agent-runs/run-20261005-h3-b05-manifest-v2-plan/task-dag.json",
+  "superseded_semantics_scope": "T4_PUBLICATION_TRANSACTION_ONLY",
+  "nodes": [
+    {
+      "id": "T4R",
+      "title": "Reconciled synthetic publication and CLI transaction",
+      "hard_dependency": {
+        "candidate_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+        "candidate_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+        "dependency_name": "F3_EXACT_VERIFIED"
+      },
+      "write_domain": [
+        "experiments/persistent_local_index/protected_model_release.py",
+        "scripts/verify-protected-model-release.py",
+        "experiments/persistent_local_index/tests/test_protected_model_release.py",
+        "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
+      ],
+      "consumes": [
+        "approved_manifest_v2_design",
+        "approved_t4_publication_reconciliation_spec",
+        "publication_state_machine",
+        "test_matrix_amendment"
+      ],
+      "produces": [
+        "F4R_CANDIDATE",
+        "digest_bearing_cli_evidence",
+        "synthetic_publication_receipt"
+      ],
+      "required_gates": [
+        "TDD",
+        "INDEPENDENT_PEER_REVIEW",
+        "EXACT_CANDIDATE_PEER_VERIFICATION"
+      ],
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "Luna",
+      "requested_reasoning": "Medium"
+    },
+    {
+      "id": "F4R",
+      "title": "Exact reviewed and verified T4R candidate freeze",
+      "hard_dependency": "T4R",
+      "acceptance_requires": [
+        "INDEPENDENT_PEER_REVIEW_APPROVE",
+        "EXACT_CANDIDATE_VERIFIED_PASS"
+      ]
+    },
+    {
+      "id": "T5",
+      "historical_node_preserved": true,
+      "future_dependency_rebound_to": "F4R",
+      "status": "LOCKED_PENDING_F4R"
+    }
+  ],
+  "historical_t4": {
+    "preserved": true,
+    "deleted": false,
+    "failed_candidates_are_dependencies": false
+  }
+}
