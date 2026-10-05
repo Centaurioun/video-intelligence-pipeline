@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
@@ -130,6 +131,8 @@ def _ordered_records(records: object, fields: tuple[str, ...]) -> list[dict[str,
     if not isinstance(records, (list, tuple)):
         raise ValueError("DIGEST_RECORDS_NOT_SEQUENCE")
     projection: list[dict[str, object]] = []
+    seen_paths: set[str] = set()
+    seen_collision_keys: dict[str, str] = {}
     for record in records:
         if not isinstance(record, Mapping) or any(field not in record for field in fields):
             raise ValueError("DIGEST_RECORD_FIELD_MISSING")
@@ -137,15 +140,30 @@ def _ordered_records(records: object, fields: tuple[str, ...]) -> list[dict[str,
         path = item.get("relative_path")
         if not isinstance(path, str):
             raise ValueError("DIGEST_RECORD_PATH_NOT_STRING")
+        if (
+            not path
+            or path.startswith("/")
+            or "\\" in path
+            or "\x00" in path
+            or any(part in ("", ".", "..") for part in path.split("/"))
+        ):
+            raise ValueError("INVALID_DIGEST_PATH")
         try:
             path.encode("utf-8", errors="strict")
         except UnicodeEncodeError as exc:
-            raise ValueError("DIGEST_RECORD_PATH_INVALID_UTF8") from exc
+            raise ValueError("INVALID_DIGEST_PATH") from exc
+        if path in seen_paths:
+            raise ValueError("DUPLICATE_DIGEST_PATH")
+        collision_key = unicodedata.normalize(
+            "NFC", unicodedata.normalize("NFC", path).casefold()
+        )
+        prior_path = seen_collision_keys.get(collision_key)
+        if prior_path is not None:
+            raise ValueError("DIGEST_PATH_COLLISION")
+        seen_paths.add(path)
+        seen_collision_keys[collision_key] = path
         projection.append(item)
     projection.sort(key=lambda record: record["relative_path"].encode("utf-8"))
-    paths = [record["relative_path"] for record in projection]
-    if len(paths) != len(set(paths)):
-        raise ValueError("DUPLICATE_DIGEST_PATH")
     return projection
 
 
@@ -296,6 +314,8 @@ def _validate_v2(value: Mapping[str, object]) -> None:
     if error is not None:
         location = ".".join(str(part) for part in error.absolute_path) or "$"
         raise ValueError(f"SCHEMA_VALIDATION_FAILED:{location}:{error.validator}")
+    for field in ("source_file_set", "release_file_set"):
+        _ordered_records(value[field], ("relative_path", "role", "byte_size", "sha256"))
 
 
 def load_release_manifest(raw: bytes, *, enable_v2: bool) -> V1Manifest | V2Manifest:

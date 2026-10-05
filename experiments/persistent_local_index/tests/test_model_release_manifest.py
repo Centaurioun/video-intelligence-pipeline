@@ -426,6 +426,17 @@ def test_v2_unknown_property_is_refused():
         release_manifest.load_v2_manifest(_encoded(payload))
 
 
+@pytest.mark.parametrize("field", ["source_file_set", "release_file_set"])
+def test_v2_repeated_file_path_with_different_record_data_is_refused(field):
+    payload = _valid_v2_payload()
+    records = [dict(record) for record in payload[field]]
+    conflicting_record = dict(records[0], byte_size=records[0]["byte_size"] + 1)
+    records.append(conflicting_record)
+    payload[field] = records
+    with pytest.raises(ValueError, match="DUPLICATE_DIGEST_PATH"):
+        release_manifest.load_v2_manifest(_encoded(payload))
+
+
 def test_non_finite_numeric_values_are_refused():
     raw = _encoded(_valid_v2_payload()).replace(b'"embedding_dim":768', b'"embedding_dim":NaN')
     with pytest.raises(ValueError, match="NON_FINITE_NUMBER"):
@@ -530,6 +541,28 @@ def test_digest_helpers_sort_by_utf8_path_and_use_their_distinct_projections():
 def test_digest_helpers_reject_repeated_paths_with_conflicting_records(helper, records):
     with pytest.raises(ValueError, match="DUPLICATE_DIGEST_PATH"):
         getattr(release_manifest, helper)(records)
+
+
+@pytest.mark.parametrize("path", [
+    "../escape", "/absolute", "a//b", "a/./b", "a/../b", "bad\\path", "bad\x00path",
+])
+def test_digest_helpers_reject_invalid_posix_paths(path):
+    record = {"relative_path": path, "role": "runtime_weight", "byte_size": 1, "sha256": "a" * 64}
+    with pytest.raises(ValueError, match="INVALID_DIGEST_PATH"):
+        release_manifest.compute_source_file_set_digest([record])
+
+
+@pytest.mark.parametrize("paths", [
+    ("é.bin", "e\u0301.bin"),
+    ("Weights/model.bin", "weights/MODEL.bin"),
+])
+def test_digest_helpers_reject_unicode_and_casefold_path_collisions(paths):
+    records = [
+        {"relative_path": path, "role": "runtime_weight", "byte_size": index, "sha256": str(index) * 64}
+        for index, path in enumerate(paths, start=1)
+    ]
+    with pytest.raises(ValueError, match="DIGEST_PATH_COLLISION"):
+        release_manifest.compute_source_file_set_digest(records)
 
 
 def test_canonical_manifest_json_matches_model_space_contract():
