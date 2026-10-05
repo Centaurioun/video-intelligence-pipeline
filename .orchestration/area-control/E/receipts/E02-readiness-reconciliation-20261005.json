@@ -1,0 +1,86 @@
+{
+  "schema_version": "area-e-e02-readiness-reconciliation.v1",
+  "area": "E",
+  "controller_generation": "E-main-20261005T232713+0300",
+  "coordination_ref": "refs/heads/controller/area/E",
+  "coordination_base_sha": "ebf8dd19bc59b329a9273d10cede168ae257d2bd",
+  "runtime_package_sha": "c770348578b43ca0729bce0aa271e0c37800c19e",
+  "authority_refs": [
+    {
+      "ref": "refs/heads/main",
+      "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "role": "current canonical project authority"
+    },
+    {
+      "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "role": "fresh published Remaining-Work execution/controller state"
+    }
+  ],
+  "e01_dependency": {
+    "candidate_sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "candidate_tree": "63688e31fb063509ad23c64551dee519e2997b14",
+    "verification_ref": ".orchestration/remaining-work/runs/H3-E01/verification/numerator-binding-exact-candidate-verification-20261004.json",
+    "verification_status": "VERIFIED_PASS",
+    "overlay_dependency_binding": "MATCH"
+  },
+  "bootstrap_problem": {
+    "id": "H3-E02-BOOTSTRAP-001",
+    "historical_problem_record_status": "OPEN",
+    "historical_record_preserved_unchanged": true,
+    "closure_candidate_ref": ".orchestration/remaining-work/runs/H3-E02/problems/H3-E02-BOOTSTRAP-001-closure-evidence-20261005.json",
+    "closure_disposition": "CLOSED_IN_EXACT_PREFLIGHT_CANDIDATE",
+    "publication_condition": "Exact-head launch preflight passes",
+    "publication_condition_met": true
+  },
+  "launch_overlay": {
+    "ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-bootstrap-closure-002.json",
+    "prompt_core_sha256": "014187b9eb8b65acf05795b907b696b12ae1d4af2bee7ec4324fac4979d3f585",
+    "problem_ids": [],
+    "contract_deltas": [],
+    "consumed_contract_fingerprints_match": true
+  },
+  "fresh_exact_head_preflight": {
+    "candidate_authority_head": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/preflight-remaining-work-launch.py packet --task-id H3-E02 --overlay .orchestration/remaining-work/prompts/H3-E02/overlay-after-bootstrap-closure-002.json",
+    "status": "PASS",
+    "current_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "checks": {
+      "base_to_main_relevant_delta": "NONE",
+      "contract_fingerprints": "MATCH",
+      "core_hash": "MATCH",
+      "dependencies": "MATCH",
+      "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+      "resource_lease": 16
+    },
+    "workspace_action": "CREATE_ISOLATED_WORKTREE"
+  },
+  "reconciliation": {
+    "atlas_progress_snapshot": "READY",
+    "prior_final_rerun": "BLOCKED_PREFLIGHT on older overlay with bootstrap Problem still open",
+    "resolution": "Newer closure candidate and overlay supersede the older failed attempt for readiness only; exact-head preflight now passes. The historical Problem JSON remains unchanged.",
+    "e02_dispatchability": "READY_FOR_STARTUP_REVIEW_GATE",
+    "product_writer_dispatched": false,
+    "mandatory_fresh_luna_medium_review_required_before_product_writer": true,
+    "b_minimal_plus_e02_vnext": "SEPARATE_AUTHORITY_STREAM_NOT_CONSUMED"
+  },
+  "safety": {
+    "protected_media_used": false,
+    "provider_or_cloud_calls": false,
+    "production_render_or_export": false,
+    "canonical_atlas_or_controller_mutated": false
+  },
+  "writer_quiescence_check": {
+    "checked_coordination_head": "ebf8dd19bc59b329a9273d10cede168ae257d2bd",
+    "exact_remote_head_verified_before_claim": true,
+    "state_writer_ownership": "UNCLAIMED",
+    "prior_generation": "bootstrap-unclaimed-e-20261005",
+    "active_tasks": [],
+    "dependency_waits": [],
+    "open_outbound_request_ids": [],
+    "open_seam_ids": [],
+    "latest_receipt_refs": [],
+    "area_ledger_outbox_receipts_seams": "bootstrap placeholders only",
+    "existing_local_controller_area_e_branch_or_worktree": false
+  }
+}

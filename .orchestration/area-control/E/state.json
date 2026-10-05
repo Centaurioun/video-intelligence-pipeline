@@ -1,28 +1,32 @@
 {
   "schema_version": "area-state-v1",
   "area": "E",
-  "controller_generation": "bootstrap-unclaimed-e-20261005",
-  "writer_ownership": "UNCLAIMED",
-  "writer_claimed_at": null,
+  "controller_generation": "E-main-20261005T232713+0300",
+  "writer_ownership": "CLAIMED",
+  "writer_claimed_at": "2026-10-05T23:27:13+03:00",
   "coordination_ref": "refs/heads/controller/area/E",
   "area_status": "RUNNING",
   "goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
   "last_reconciled_authority_refs": [
     {
-      "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
-      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a"
-    },
-    {
       "ref": "refs/heads/main",
       "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+    },
+    {
+      "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a"
     }
   ],
-  "active_tasks": [],
+  "active_tasks": [
+    "H3-E02-STARTUP-REVIEW-GATE"
+  ],
   "dependency_waits": [],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
-  "latest_receipt_refs": [],
-  "updated_at": "2026-10-05T22:54:00+03:00",
+  "latest_receipt_refs": [
+    ".orchestration/area-control/E/receipts/E02-readiness-reconciliation-20261005.json"
+  ],
+  "updated_at": "2026-10-05T23:27:13+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "c770348578b43ca0729bce0aa271e0c37800c19e"
