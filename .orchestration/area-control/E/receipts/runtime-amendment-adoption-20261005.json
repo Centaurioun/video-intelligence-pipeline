@@ -1,0 +1,36 @@
+{
+  "schema_version": "area-controller-worker-mode-amendment-adoption.v1",
+  "area": "E",
+  "controller_generation": "E-main-20261005T232713+0300",
+  "coordination_ref": "refs/heads/controller/area/E",
+  "area_goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "previous_runtime_package_sha": "c770348578b43ca0729bce0aa271e0c37800c19e",
+  "adopted_runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+  "startup_review": {
+    "receipt_ref": ".orchestration/area-control/E/receipts/startup-review-20261005.json",
+    "actual_mode": "SUBAGENT",
+    "routing_disposition": "GRANDFATHERED_PRE_AMENDMENT_STARTUP_REVIEW",
+    "rationale": "The startup review was completed and committed before the routing amendment arrived; no rerun is required."
+  },
+  "routing_from_now": {
+    "substantial_writers": "PEER_THREAD Luna Medium required",
+    "exact_candidate_gating_verification": "PEER_THREAD Luna Medium required",
+    "gating_independent_review": "PEER_THREAD Luna Medium required",
+    "shared_seam_resolution": "PEER_THREAD Luna Medium required",
+    "lightweight_read_only_helpers": "SUBAGENT allowed",
+    "silent_fallback_to_subagent_for_substantial_work": false
+  },
+  "goal_and_project_authority_changed": false,
+  "project_authority_refs": [
+    {
+      "ref": "refs/heads/main",
+      "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+    },
+    {
+      "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a"
+    }
+  ],
+  "product_writer_dispatched": false
+}

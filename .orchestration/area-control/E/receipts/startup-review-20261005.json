@@ -29,5 +29,8 @@
   "review_findings": [],
   "review_summary": "No Critical or Important findings. E02 readiness reconciliation is supported by exact E01 verification, current overlay bindings, and passing exact-head launch preflight. The older blocked rerun remains historical. Area claim evidence satisfies bootstrap ownership checks.",
   "gate_effect": "Product writer may be dispatched after parent verifies this receipt commit; E03 remains blocked on accepted E02 outputs.",
-  "reviewer_final_message_is_non_authoritative": true
+  "reviewer_final_message_is_non_authoritative": true,
+  "worker_mode": "SUBAGENT",
+  "routing_disposition": "GRANDFATHERED_PRE_AMENDMENT_STARTUP_REVIEW",
+  "runtime_package_at_review": "c770348578b43ca0729bce0aa271e0c37800c19e"
 }

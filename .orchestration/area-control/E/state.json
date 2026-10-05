@@ -25,10 +25,11 @@
   "open_seam_ids": [],
   "latest_receipt_refs": [
     ".orchestration/area-control/E/receipts/E02-readiness-reconciliation-20261005.json",
-    ".orchestration/area-control/E/receipts/startup-review-20261005.json"
+    ".orchestration/area-control/E/receipts/startup-review-20261005.json",
+    ".orchestration/area-control/E/receipts/runtime-amendment-adoption-20261005.json"
   ],
-  "updated_at": "2026-10-05T23:27:13+03:00",
+  "updated_at": "2026-10-05T23:40:30+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
-  "runtime_package_sha": "c770348578b43ca0729bce0aa271e0c37800c19e"
+  "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
 }
