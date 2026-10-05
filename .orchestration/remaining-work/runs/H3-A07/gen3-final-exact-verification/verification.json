@@ -1,0 +1,113 @@
+{
+  "schema_version": "h3-a07-gen3-final-exact-verification.v1",
+  "task": "H3-A07-GEN3-FINAL-EXACT-CANDIDATE-VERIFICATION",
+  "type": "VERIFY_ONLY",
+  "status": "VERIFIED_PASS",
+  "base_sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+  "base_tree": "21b49f887eca0266a48a37f377fc6416405ea1e5",
+  "merge_base": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+  "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+  "candidate_tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+  "candidate_to_evidence_head": "784447f43cc0bf6e7e1e5a25156e52b84267b6ba",
+  "candidate_to_evidence_delta": {
+    "commits": [
+      "798b4ddaf8783ece35d6d78032a17652ebfbd200",
+      "784447f43cc0bf6e7e1e5a25156e52b84267b6ba"
+    ],
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/candidate-verification.json",
+      ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/derivation-output.txt",
+      ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/derive_real_identity.py",
+      ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/durable-handoff.json",
+      ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/feature-review.json",
+      ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/red-efficacy.json"
+    ],
+    "all_paths_within_authorized_fg02_gen3_directory": true
+  },
+  "product_delta": {
+    "changed_paths": [
+      "tests/gate0/unit/test_evidence_projection.py"
+    ],
+    "candidate_file_sha256": "8e3f90ca024a11ab097ed632e27df61bc895bcad6dbdd5f0b3b827998996abfa",
+    "manifest_sha256_match": true
+  },
+  "static_real_capture_identity": {
+    "source": "_INDEPENDENT_REAL_CAPTURE_CANONICAL_IDENTITY_JSON",
+    "distinct_from_serializer_only_literal": true,
+    "constructed_from_runtime_capture_or_projection_output": false,
+    "length": 2112,
+    "sha256": "f432a8e46abf4d4ac8aeb57712963b19c0d03f78504b99c36d6e598169fa3f34",
+    "full_canonical_byte_equality_is_expected": true
+  },
+  "red_a_verification": {
+    "mutation": "Disable wrong_blob_magic_* mutation wiring in the registered producer fixture.",
+    "failure": "Expected EvidenceDagError was not raised.",
+    "exit_code": 1,
+    "restored_byte_for_byte": true,
+    "assessment": "Demonstrates mutation wiring is required for malformed-capture refusal."
+  },
+  "red_b_verification": {
+    "mutation": "Change identity-bearing CMS fixture preimage while keeping the static expected literal unchanged.",
+    "failure": "Capture and projection complete; full canonical-byte equality fails at the changed CMS digest.",
+    "exit_code": 1,
+    "restored_byte_for_byte": true,
+    "assessment": "Demonstrates the static oracle detects an identity-bearing fixture change through capture and projection."
+  },
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_projection.py -k projection_fixture_does_not_supply_expected_values_to_verifier",
+      "result": "2 passed, 150 deselected"
+    },
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "result": "321 passed in 160.93s"
+    },
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_constants.py tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
+      "result": "38 passed in 3.43s"
+    }
+  ],
+  "broad_regression": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit",
+    "result": "1561 passed in 186.17s",
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "xfails": 0,
+    "xpasses": 0
+  },
+  "static_checks": {
+    "git_diff_check": "PASS",
+    "exact_one_path_product_audit": "PASS",
+    "candidate_to_evidence_path_scope": "PASS",
+    "ast_parse": "PASS: 91 Python files under src/gate0/feasibility and tests/gate0/unit",
+    "high_confidence_tracked_secret_scan": "PASS: no matches",
+    "neighboring_serializer_literal_false_green_and_seal_oracles": "PRESERVED"
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "feature_review": {
+    "critical_findings": 0,
+    "important_findings": 0,
+    "expectation_circularity": false,
+    "runtime_derived_expected_values": false,
+    "serializer_literal_real_capture_literal_conflation": false,
+    "malformed_mutation_bypasses_capture": false,
+    "valid_case_bypasses_projection": false,
+    "static_identity_drift": false,
+    "neighboring_false_green_or_seal_tests_weakened": false,
+    "result": "VERIFIED_PASS"
+  },
+  "problems": [],
+  "test_environment_note": "The isolated candidate worktree has no local .venv-gate0; all requested test commands ran with the existing repository .venv-gate0 executable by absolute path and candidate-root PYTHONPATH.",
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A07/gen3-final-exact-verification/verification.json",
+  "push_status": "PUSHED_NON_FORCE",
+  "unlocks": "Consideration of SERIAL H3-A07 shared-controller adoption; adoption not performed here.",
+  "next_action": "Owner may consider SERIAL H3-A07 shared-controller adoption.",
+  "verification_evidence_commit": "504fac664114e2dfe67a3774c8545cf90f20b877"
+}

@@ -1,0 +1,125 @@
+{
+  "schema_version": "h3-a07-controller-adoption-verified.v1",
+  "task": "H3-A07-VERIFIED-SHARED-CONTROLLER-ADOPTION",
+  "status": "ADOPTED_VERIFIED",
+  "controller": {
+    "expected_old_branch": "integration/h3-a06-verified-adoption-a07-ready-20261005",
+    "expected_old_sha": "7c598e82a3713290613456c9cbf411b0114ef96a",
+    "expected_old_tree": "b486ea879e082391db511edefe479626567b9b1f",
+    "new_branch": "integration/h3-a07-verified-adoption-20261005",
+    "product_merge_into_controller": false
+  },
+  "adopted_candidate": {
+    "sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+    "base_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "base_tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+    "prompt_core_version": "h3-a07-core-v1.0.0",
+    "prompt_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+    "overlay_version": "h3-a07-overlay-after-a06-verified-v1.0.0-20261005",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-after-a06-verified-20261005.json",
+    "contract_fingerprints": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+    }
+  },
+  "lineage": [
+    {
+      "stage": "accepted H3-A06 product base",
+      "sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+      "tree": "97bc06a01be08896499f748ff127d23e7c57e073"
+    },
+    {
+      "stage": "A07 Task 11 candidate; later exact review found FG02 Important failure",
+      "sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+      "tree": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+      "failed_verification_ref": ".orchestration/remaining-work/runs/H3-A07/exact-candidate-feature-verification/verification-receipt.md"
+    },
+    {
+      "stage": "Task 12 verification history preserved",
+      "evidence_head": "52c31176f59ee9b516d2ded0b16a6590b7b207f8",
+      "ref": "origin/execution/h3-a07-task12-verification-20261005"
+    },
+    {
+      "stage": "FG02 generation 1 repair history preserved",
+      "evidence_head": "5b614743751e8322ba0b1625eab0165339ff4973",
+      "ref": "origin/repair/h3-a07-fg02-fixture-independence-20261005"
+    },
+    {
+      "stage": "FG02 diagnosis history preserved",
+      "ref": "origin/diagnostic/h3-a07-fg02-fixture-literal-root-cause-20261005"
+    },
+    {
+      "stage": "FG02 generation 2 repaired candidate base",
+      "sha": "e6c77d4365e8df4a13112d4ea42553ef752618f5",
+      "tree": "21b49f887eca0266a48a37f377fc6416405ea1e5"
+    },
+    {
+      "stage": "FG02 generation 3 exact product candidate",
+      "sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+      "tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+      "product_delta": [
+        "tests/gate0/unit/test_evidence_projection.py"
+      ]
+    }
+  ],
+  "verification_binding": {
+    "branch": "verification/h3-a07-gen3-final-exact-20261005",
+    "remote_head": "8650322b64ad5cd9ef12a54d8969c7f4af2de036",
+    "evidence_ref": ".orchestration/remaining-work/runs/H3-A07/gen3-final-exact-verification/verification.json",
+    "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "candidate_tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+    "status": "VERIFIED_PASS",
+    "contract_fingerprints": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+    },
+    "critical_findings": 0,
+    "important_findings": 0,
+    "broad_regression": "1561 passed in 186.17s",
+    "resolved_problem_family": "IMPORTANT-FG02-FIXTURE-INDEPENDENCE",
+    "problem_ids": []
+  },
+  "atlas_transition": {
+    "a07_old_state": "READY",
+    "a07_new_state": "VERIFIED",
+    "a07_weight": 3,
+    "progress_before": {
+      "build_green_weight": 54.0,
+      "verified_weight": 46.0,
+      "ready_weight": 6.0,
+      "planned_or_blocked_weight": 30.0,
+      "build_progress_percent": 54.0,
+      "verification_progress_percent": 46.0
+    },
+    "progress_after": {
+      "build_green_weight": 54.0,
+      "verified_weight": 49.0,
+      "ready_weight": 3.0,
+      "planned_or_blocked_weight": 30.0,
+      "build_progress_percent": 54.0,
+      "verification_progress_percent": 49.0
+    },
+    "a06_unchanged": true,
+    "other_node_states_unchanged": true,
+    "g01_g03_readiness_unchanged": [
+      "H3-G01 remains PLANNED",
+      "H3-G03 remains PLANNED"
+    ]
+  },
+  "historical_failed_a07_evidence_preserved": [
+    ".orchestration/remaining-work/runs/H3-A07/exact-candidate-feature-verification/verification-receipt.md (VERIFIED_FAIL; candidate 90af719c; IMPORTANT-FG02-FIXTURE-INDEPENDENCE)",
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair/ (generation 1 diagnostic, review, repair, and verification receipts)",
+    ".orchestration/remaining-work/runs/H3-A07/fg02-repair-gen3/ (generation 3 repair evidence and RED efficacy)",
+    ".orchestration/remaining-work/runs/H3-A07/task11/ and task12-verification/ histories were not rewritten"
+  ],
+  "problems": [],
+  "push_status": "PENDING_REVIEW_AND_REQUIRED_PREPUSH_CHECKS",
+  "next_action": "Fresh read-only review, required workspace verifier and secret audit, then non-force push if gates pass."
+}

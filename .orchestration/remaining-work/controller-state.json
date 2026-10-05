@@ -32,9 +32,9 @@
   "phase9_status": "BATCH_008_GENERATED_NOT_DISPATCHED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
   "current_launch_pack_dispatched": false,
-  "last_reconciliation_ref": ".orchestration/remaining-work/runs/H3-E02/reconciliation/final-rerun-after-routing-repair-20261005.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/runs/H3-A07/controller-adoption-verified-20261005.json",
   "active_recovery_prompt_refs": [],
-  "reconciliation_verification_ref": ".orchestration/remaining-work/runs/H3-E02/reconciliation/final-rerun-after-routing-repair-20261005.json",
+  "reconciliation_verification_ref": ".orchestration/remaining-work/runs/H3-A07/controller-adoption-verified-20261005.json",
   "current_launch_pack_state": "GENERATED_NOT_DISPATCHED",
   "successor_launch_pack_state": "PENDING_OTHER_TASK_OUTCOME_RECONCILIATION"
 }

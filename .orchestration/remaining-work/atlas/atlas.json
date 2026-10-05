@@ -1000,8 +1000,21 @@
       "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+        "tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+        "prompt_core_version": "h3-a07-core-v1.0.0",
+        "overlay_version": "h3-a07-overlay-after-a06-verified-v1.0.0-20261005",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-after-a06-verified-20261005.json",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A06",
@@ -1042,7 +1055,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A07/core.md",
       "prompt_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-after-a06-verified-20261005.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A07/gen3-final-exact-verification/verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-G01",
