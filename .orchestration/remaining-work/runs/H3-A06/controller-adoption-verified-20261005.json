@@ -29,5 +29,21 @@
   "problems": [],
   "product_merge_into_controller": false,
   "historical_a05_state_preserved": true,
-  "next_action": "A07 exact packet preflight; BUILD remains out of scope"
+  "next_action": "A07 exact packet preflight; BUILD remains out of scope",
+  "code_review": {
+    "status": "VERIFIED_PASS",
+    "reviewer_lane": "fresh independent read-only review",
+    "review_base": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
+    "review_head": "e7d09d40301e1034772ae455c80d44d30a9f0640",
+    "findings": [],
+    "attacks_checked": [
+      "wrong A06 candidate/tree",
+      "verification evidence floating to evidence HEAD",
+      "stale A07 prebuild assumptions",
+      "A07 prematurely READY",
+      "fabricated A07 candidate",
+      "consumed contract drift",
+      "historical A06/A05 evidence overwritten"
+    ]
+  }
 }
