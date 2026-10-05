@@ -5,6 +5,7 @@ execution_authorized: false
 benchmark:
   benchmark_id: "<FROZEN_BENCHMARK_ID>"
   benchmark_protocol_version: "<FROZEN_PROTOCOL_VERSION>"
+  benchmark_protocol_digest: "<DIGEST>"
   corpus_version: "<FROZEN_CORPUS_VERSION>"
   corpus_manifest_digest: "<DIGEST>"
   sample_plan_digest: "<DIGEST>"
@@ -22,6 +23,7 @@ benchmark:
   pre_execution_freeze_receipt_reference: "<B16_COMPLETED_RECEIPT_REFERENCE>"
   pre_execution_freeze_receipt_digest: "<DIGEST>"
   result_schema_version: 2
+  result_schema_digest: "<DIGEST>"
 
 run:
   run_id: "<UNIQUE_RUN_ID>"
