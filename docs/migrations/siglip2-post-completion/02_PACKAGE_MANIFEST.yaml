@@ -87,37 +87,37 @@ artifacts:
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/15_SEMANTIC_SPACE_INDEX_STRATEGY.md
     role: semantic-space and index isolation policy
-    state: PLANNED
+    state: CREATED_BATCH_4
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/16_VERSION_PRESERVATION_AND_ROLLBACK.md
     role: candidate preservation and rollback strategy
-    state: PLANNED
+    state: CREATED_BATCH_4
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/17_RISK_REGISTER.md
     role: migration and benchmark risk register
-    state: PLANNED
+    state: CREATED_BATCH_4
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/18_STALENESS_AND_REVERIFY_REGISTER.md
     role: snapshot and revalidation registry
-    state: PLANNED
+    state: CREATED_BATCH_4
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md
     role: mandatory first procedure after V1 completion
-    state: PLANNED
+    state: CREATED_BATCH_4
     refresh_at_v1_completion: false
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md
     role: primary external evidence digest
-    state: PLANNED
+    state: CREATED_BATCH_4
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/21_source-receipts.yaml
     role: machine-readable primary-source receipts
-    state: PLANNED
+    state: CREATED_BATCH_4
     refresh_at_v1_completion: true
     authority_parent: ADR-0002
   - path: docs/migrations/siglip2-post-completion/22_REJECTED_ALTERNATIVES_AND_RECONSIDERATION_TRIGGERS.md
