@@ -37,7 +37,7 @@
     "git_diff_check": "PASS",
     "independent_review": "PASS; 13 attack cases; see independent-review.md",
     "tracked_secret_scan": "PASS; 0 matches",
-    "workspace_verifier": "BASELINE_QUALIFIED_FAILURE; three checks failed: implementation branch is not main, reference-pack source/map integrity, absent/unignored prototype .env.local"
+    "workspace_verifier": "THREE_UNRELATED_CHECK_FAILURES; local implementation branch is not main as expected; reference-pack source/map integrity and prototype .env.local checks are outside T1 changed paths"
   },
   "CODE_REVIEW": {
     "status": "PASS",
@@ -54,7 +54,7 @@
     "docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/receipt.json"
   ],
   "PROBLEMS": [
-    "Repository workspace verifier has three qualified environment/baseline failures recorded in validation.json; the tracked-secret subcheck passes."
+    "Repository workspace verifier has three failures outside the T1 changed paths recorded in validation.json; its tracked-secret subcheck passes."
   ],
   "PUSH_STATUS": "NON_FORCE_PUSH_SUCCEEDED; final receipt commit pushed non-force and post-push local/remote equality verified",
   "NEXT_ACTION": "After exact T1 verification, launch T2 trust-root and T3 license-disposition in parallel; neither task was started by T1."

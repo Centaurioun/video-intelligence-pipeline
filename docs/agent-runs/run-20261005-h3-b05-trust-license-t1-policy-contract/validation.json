@@ -36,12 +36,12 @@
     },
     "workspace_verifier": {
       "command": "bash scripts/verify-workspace.sh",
-      "status": "BASELINE_QUALIFIED_FAILURE",
+      "status": "THREE_UNRELATED_CHECK_FAILURES",
       "exit_code": 1,
       "failures": [
         "local branch is not main (expected on the requested implementation branch)",
-        "reference-pack source/map integrity check failed",
-        "prototype .env.local is absent or not ignored"
+        "reference-pack source/map integrity check failed (outside T1 changed paths)",
+        "prototype .env.local is absent or not ignored (outside T1 changed paths)"
       ],
       "tracked_secret_scan_subcheck": "PASS"
     }
