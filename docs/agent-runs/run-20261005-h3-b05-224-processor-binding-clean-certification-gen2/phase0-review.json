@@ -3,7 +3,7 @@
   "task": "H3-B05-224-PROCESSOR-BINDING-CLEAN-CERTIFICATION-GEN2",
   "status": "PHASE0_PASS",
   "review_timestamp_utc": "2026-10-05T05:28:00+00:00",
-  "model_process_started": false,
+  "model_process_started": true,
   "prior_attempt_history": {
     "preserved": true,
     "prior_status": "B05_224_PROCESSOR_BINDING_STILL_INCOMPLETE",
@@ -70,7 +70,14 @@
   },
   "authorization_gate": {
     "single_model_process_authorized": true,
-    "may_start_model_process": true,
-    "reason": "Static checks and fresh independent review passed. Exactly one model process may now run; any failure stops this generation without retry."
+    "may_start_model_process": false,
+    "reason": "The one authorized process has been consumed and failed before model load; this generation permits no retry."
+  },
+  "runtime_disposition": {
+    "status": "B05_224_PROCESSOR_BINDING_GEN2_FAILED",
+    "supervisor_observed_invocations": 1,
+    "model_load_events": 0,
+    "reason": "CONFIGURED_IMAGE_PROCESSOR_CLASS_MISMATCH:SiglipImageProcessorPil",
+    "retry_performed": false
   }
 }

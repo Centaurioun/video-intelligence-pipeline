@@ -1,0 +1,26 @@
+{
+  "downloads": false,
+  "error": {
+    "message": "CONFIGURED_IMAGE_PROCESSOR_CLASS_MISMATCH:SiglipImageProcessorPil",
+    "type": "RuntimeError"
+  },
+  "model_load_events": [],
+  "network_attempts": [],
+  "process": {
+    "command": [
+      "/Users/yusuf/.codex/runtime-roots/run-20260913-macos-stage-a-py314-continuation/venv/bin/python",
+      "/Users/yusuf/.codex/worktrees/h3-b05-224-gen2-20261005/video-intelligence-pipeline/docs/agent-runs/run-20261005-h3-b05-224-processor-binding-clean-certification-gen2/harness.py"
+    ],
+    "elapsed_seconds": 3.0512135840253904,
+    "end_timestamp_utc": "2026-10-05T04:55:30.282093+00:00",
+    "pid": 27387,
+    "start_timestamp_utc": "2026-10-05T04:55:27.216325+00:00"
+  },
+  "protected_media": false,
+  "raw_stderr_stream": "[transformers] `SiglipImageProcessor` requires torchvision (not installed); falling back to `SiglipImageProcessorPil` for backward compatibility. Install torchvision to use the default backend, or import `SiglipImageProcessorPil` directly to silence this warning.\n",
+  "repeat_evaluations": [],
+  "schema": "h3-b05-224-gen2-execution-record.v1",
+  "status": "B05_224_PROCESSOR_BINDING_GEN2_FAILED",
+  "task": "H3-B05-224-PROCESSOR-BINDING-CLEAN-CERTIFICATION-GEN2",
+  "warning_stream": []
+}

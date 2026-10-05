@@ -1,0 +1,16 @@
+{
+  "schema": "h3-b05-224-gen2-embedding-contract.v1",
+  "status": "B05_224_PROCESSOR_BINDING_GEN2_FAILED",
+  "failure": {
+    "message": "CONFIGURED_IMAGE_PROCESSOR_CLASS_MISMATCH:SiglipImageProcessorPil",
+    "type": "RuntimeError"
+  },
+  "text_embedding_shape": null,
+  "image_embedding_shape": null,
+  "raw_dtype": null,
+  "final_dtype": null,
+  "normalization": "NOT_RUN",
+  "repeatability": "NOT_RUN; zero evaluations completed",
+  "model_load_events": 0,
+  "model_process_invocations": 1
+}

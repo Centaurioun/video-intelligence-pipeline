@@ -1,0 +1,9 @@
+{
+  "contract_effect_disposition": "UNRESOLVED; harness stopped before processor load/model load due configured image processor class assumption mismatch; no BOS/EOS warning observation; one-run limit consumed, no retry.",
+  "schema": "h3-b05-224-gen2-warning-disposition.v1",
+  "transformers_warning_records": [],
+  "warned_ids": [],
+  "warning_stream": [],
+  "stderr_warning_records": "[transformers] `SiglipImageProcessor` requires torchvision (not installed); falling back to `SiglipImageProcessorPil` for backward compatibility. Install torchvision to use the default backend, or import `SiglipImageProcessorPil` directly to silence this warning.\n",
+  "bos_eos_warning_observed": false
+}

@@ -1,0 +1,8 @@
+[transformers] `SiglipImageProcessor` requires torchvision (not installed); falling back to `SiglipImageProcessorPil` for backward compatibility. Install torchvision to use the default backend, or import `SiglipImageProcessorPil` directly to silence this warning.
+Traceback (most recent call last):
+  File "/Users/yusuf/.codex/worktrees/h3-b05-224-gen2-20261005/video-intelligence-pipeline/docs/agent-runs/run-20261005-h3-b05-224-processor-binding-clean-certification-gen2/harness.py", line 529, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/Users/yusuf/.codex/worktrees/h3-b05-224-gen2-20261005/video-intelligence-pipeline/docs/agent-runs/run-20261005-h3-b05-224-processor-binding-clean-certification-gen2/harness.py", line 334, in main
+    raise RuntimeError(f"CONFIGURED_IMAGE_PROCESSOR_CLASS_MISMATCH:{configured_image_class}")
+RuntimeError: CONFIGURED_IMAGE_PROCESSOR_CLASS_MISMATCH:SiglipImageProcessorPil
