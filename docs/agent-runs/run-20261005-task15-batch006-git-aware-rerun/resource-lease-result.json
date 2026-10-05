@@ -1,0 +1,96 @@
+{
+  "schema_version": "resource-lease-result.v1",
+  "task": "TASK15-BATCH006-GIT-AWARE-HISTORICAL-RERUN",
+  "launch_snapshot_commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+  "launch_wide_atlas_resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "prompt_overlay_resource_leases": {
+    "01-H3-B04": {
+      "task_id": "H3-B04",
+      "resource_leases": {
+        "ENV_ADMIN": 1,
+        "FFMPEG_HEAVY": 2,
+        "HEAVY_CPU": 2,
+        "LIGHTWEIGHT_CPU_TEST": 16,
+        "MIXED_HEAVY": 1,
+        "MODEL_MPS": 2
+      }
+    },
+    "02-H3-A03": {
+      "task_id": "H3-A03",
+      "resource_leases": {
+        "LIGHTWEIGHT_CPU_TEST": 16
+      }
+    },
+    "03-H3-C02": {
+      "task_id": "H3-C02",
+      "resource_leases": {
+        "ENV_ADMIN": 1,
+        "FFMPEG_HEAVY": 2,
+        "HEAVY_CPU": 2,
+        "LIGHTWEIGHT_CPU_TEST": 16,
+        "MIXED_HEAVY": 1,
+        "MODEL_MPS": 2
+      }
+    },
+    "04-H3-B05": {
+      "task_id": "H3-B05",
+      "resource_leases": {
+        "ENV_ADMIN": 1,
+        "FFMPEG_HEAVY": 2,
+        "HEAVY_CPU": 2,
+        "LIGHTWEIGHT_CPU_TEST": 16,
+        "MIXED_HEAVY": 1,
+        "MODEL_MPS": 2
+      }
+    },
+    "05-H3-E02": {
+      "task_id": "H3-E02",
+      "resource_leases": {
+        "ENV_ADMIN": 1,
+        "FFMPEG_HEAVY": 2,
+        "HEAVY_CPU": 2,
+        "LIGHTWEIGHT_CPU_TEST": 16,
+        "MIXED_HEAVY": 1,
+        "MODEL_MPS": 2
+      }
+    }
+  },
+  "disagreement_observed": true,
+  "analysis": {
+    "expected_classes_count": 6,
+    "conforming_prompts": [
+      "01-H3-B04",
+      "03-H3-C02",
+      "04-H3-B05",
+      "05-H3-E02"
+    ],
+    "deviating_prompts": [
+      "02-H3-A03"
+    ],
+    "deviating_details": {
+      "02-H3-A03.md": {
+        "observed": {
+          "LIGHTWEIGHT_CPU_TEST": 16
+        },
+        "missing_classes": [
+          "HEAVY_CPU",
+          "FFMPEG_HEAVY",
+          "MODEL_MPS",
+          "MIXED_HEAVY",
+          "ENV_ADMIN"
+        ],
+        "origin_overlay_path": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+        "origin_commit": "d6309b247a4336c65484d00c3c5a530aa7c3fe64"
+      }
+    }
+  },
+  "classification": "GENUINE_RESOURCE_LEASE_MISMATCH",
+  "conclusion": "The historical verifier refuses Batch-006 solely because Prompt 02-H3-A03.md has {\"LIGHTWEIGHT_CPU_TEST\": 16} while the historical launch-wide lease map has six classes. The mismatch is genuine and intrinsic to the snapshot artifact."
+}

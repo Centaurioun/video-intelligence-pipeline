@@ -1,0 +1,13 @@
+{
+  "command": "python3 /Users/yusuf/Repos/video-intelligence-pipeline/scripts/verify-remaining-work-atlas.py --root /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/rerun-historical-10655af --launch-pack /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/rerun-historical-10655af/.orchestration/remaining-work/launch-packs/batch-006/manifest.json --historical-launch-pack --require-prompt-metadata",
+  "exit_code": 2,
+  "stdout": "",
+  "stderr": "ATLAS-VERIFY error=historical launch resource leases disagree",
+  "problems": [
+    "ATLAS-VERIFY error=historical launch resource leases disagree"
+  ],
+  "b04_contract_transition_errors_present": false,
+  "authority_governing_blob_errors_present": false,
+  "resource_lease_disagreement_error_present": true,
+  "status": "REFUSED"
+}

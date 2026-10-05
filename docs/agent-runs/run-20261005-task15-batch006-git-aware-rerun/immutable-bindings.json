@@ -1,0 +1,370 @@
+{
+  "schema_version": "immutable-bindings.v1",
+  "task": "TASK15-BATCH006-GIT-AWARE-HISTORICAL-RERUN",
+  "launch_snapshot_commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+  "verifier_candidate_commit": "13ca7bb80fac0b61a4c81c84d2ccd659ba13d0cf",
+  "total_authenticated_records": 36,
+  "authentication_status": "ALL_OBJECTS_AUTHENTICATED",
+  "records": [
+    {
+      "category": "manifest",
+      "label": "Batch-006 Manifest",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+      "sha256": "1c2bbbcd9bd90e247431495370eead25ac80234ebe165e9c2d7bf55c61d211df",
+      "byte_count": 3516,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "prompt",
+      "label": "Launch Prompt 01-H3-B04",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/01-H3-B04.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "2f6c1685a7756d5a023b31947bbab5411374daed",
+      "sha256": "1048eb559ae828a2ac01778f97b2650a4059c6e37e9b9b5e2e41bd123a751014",
+      "byte_count": 20440,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "prompt",
+      "label": "Launch Prompt 02-H3-A03",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/02-H3-A03.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "0fb681b0ae3c12b7f00a2b76c18f8c5cae8a5659",
+      "sha256": "53fccbc9b05147d487303053637036df257b04142c9b7e47d304419e8a55b061",
+      "byte_count": 18795,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "prompt",
+      "label": "Launch Prompt 03-H3-C02",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/03-H3-C02.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "707ae28ccbd24b4a1df4e6951fb8307d9136bd07",
+      "sha256": "7d3ec533b02d96c6e2be85564eaa0bcdc878cc16aada63880633b8b2c9406048",
+      "byte_count": 20719,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "prompt",
+      "label": "Launch Prompt 04-H3-B05",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/04-H3-B05.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "d8e3ce508d682db65b605f9110145d8df1435239",
+      "sha256": "6d6c906a18976bcb78fb8d001fcd500fd6af79d97eb681b12a88ea954305911a",
+      "byte_count": 19507,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "prompt",
+      "label": "Launch Prompt 05-H3-E02",
+      "path": ".orchestration/remaining-work/launch-packs/batch-006/prompts/05-H3-E02.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "ad9a5e93649daa9a8afc086bf7bf21e4504fb17a",
+      "sha256": "4d5d3687f05b39975e5d6bf0577a156cd462cfd35affdd7d4cad2ea2b98bd8a4",
+      "byte_count": 19504,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "core",
+      "label": "H3-B04 core.md",
+      "path": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "76561fc357365568b7fb168893191a356e32ce09",
+      "sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
+      "byte_count": 9455,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "core_metadata",
+      "label": "H3-B04 core.json",
+      "path": ".orchestration/remaining-work/prompts/H3-B04/core.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "8f47a4de6592180ab0af3dc5cb4324eca1a5f60e",
+      "sha256": "550c6d4384abff231efb3859c9cd6a20b939a679c4fe3c27a3a036bde48b9d80",
+      "byte_count": 7451,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "core",
+      "label": "H3-A03 core.md",
+      "path": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "e732ab4b697b6a17be8efd34028f5c162de09f91",
+      "sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
+      "byte_count": 8180,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "core_metadata",
+      "label": "H3-A03 core.json",
+      "path": ".orchestration/remaining-work/prompts/H3-A03/core.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "3906d6e004640c82aa9207d53990880b9eca54bd",
+      "sha256": "58e9a8884a800bfe9171dd8a0a7f50d8446fb079ef213423dc705e15f32e2e87",
+      "byte_count": 6009,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "core",
+      "label": "H3-C02 core.md",
+      "path": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "fd18764eb27ba8679a5eeb59adb063f35c3ac080",
+      "sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+      "byte_count": 10309,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "core_metadata",
+      "label": "H3-C02 core.json",
+      "path": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "e48a3c7a02a211dd73ec07d7217659b01e10fa24",
+      "sha256": "51a5a81bf343a30fc04401284382e255cc1020cb95d2a106799bac70ad0830fb",
+      "byte_count": 8160,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "core",
+      "label": "H3-B05 core.md",
+      "path": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "93c2f2a5059e8f11dc28923732a3556a36a040f6",
+      "sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+      "byte_count": 9255,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "core_metadata",
+      "label": "H3-B05 core.json",
+      "path": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "e92fea4b4f49520f9edbfd44e7d32d6e1ae9eeb2",
+      "sha256": "4552c9d5ae1b9bf7e2c8472f1987cce0fd662f1b040b1c91e604f7a77b1ef7d6",
+      "byte_count": 7156,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "core",
+      "label": "H3-E02 core.md",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "51c1f5b42b955842a5e0235c8f5bcf0987969c51",
+      "sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
+      "byte_count": 8835,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "core_metadata",
+      "label": "H3-E02 core.json",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/core.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "8eb1dba62ff13047a17d07f66d1d4bf6b10b4fac",
+      "sha256": "3b95bec5daad7888b996f1f1857a1c55a7deba5042d097fec1f78fd08eb455dc",
+      "byte_count": 7615,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "overlay",
+      "label": "H3-B04 overlay",
+      "path": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "8737734ddab65503f92100d247030629ac651b39",
+      "sha256": "94c94148c41ef75c18a3166402b640df1fd25104090a7aab94b6b6115116515a",
+      "byte_count": 1732,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "overlay",
+      "label": "H3-A03 overlay",
+      "path": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "814b295e4c28e79212986b07d93aebacbd6d3605",
+      "sha256": "59a81476a32b5b440dd8f44c376e68ff78af6735f4c43487343c73268c6c25ba",
+      "byte_count": 1389,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "overlay",
+      "label": "H3-C02 overlay",
+      "path": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "c1026ba8060c40c7ba7ffe8ae46da9055811d84d",
+      "sha256": "87647c85c32cc2bbb808c9a931e7eceec7020ea9f4cd90e6b44be032a91ee768",
+      "byte_count": 1153,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "overlay",
+      "label": "H3-B05 overlay",
+      "path": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "5f02da8be81f8cf50d22bd95420247d72e811af6",
+      "sha256": "ec86d4bb382fbcad2d9318f1a55d35fe5742a14c302a931d2e6d59368cef2dc2",
+      "byte_count": 979,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "overlay",
+      "label": "H3-E02 overlay",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "78883a9d782953bc2c0757532775a492431e33f8",
+      "sha256": "f6ea4a3befef2ac36c7ba2de9c4ec73ebdd79410bbd0c2e411f3b06ae8c6cabd",
+      "byte_count": 1424,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "launch_bootstrap",
+      "label": "launch-bootstrap-v2.0.3.md",
+      "path": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.0.3.md",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "d486ab0bbbf42472af21823f2a8e83986b62713d",
+      "sha256": "3111485898b77ec497f329df21391ea951ae0ecbeaecfdb058a152f17dfcf98f",
+      "byte_count": 8790,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "launch_bootstrap",
+      "label": "launch-bootstrap-v2.json",
+      "path": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "7478258153ffea98ff96afddceb03af1d8d58749",
+      "sha256": "1de3073a91e3f58cba5c97922fc67df9a6ab37ec5dde15d674a89586f7f252ea",
+      "byte_count": 682,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "launch_bootstrap",
+      "label": "preflight-remaining-work-launch.py",
+      "path": "scripts/preflight-remaining-work-launch.py",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "8d309da49f1daf68e2f43c3043bd710b2e36dac4",
+      "sha256": "37f8489b29e7ad74ce26be8c32cddc5e44c01300e7ba7e3ae829bad208cb9498",
+      "byte_count": 19735,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "candidate_blob",
+      "label": "H3-B04 candidate local_semantic",
+      "path": "src/vip_fvs/local_semantic.py",
+      "commit": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "git_blob_id": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+      "sha256": "afe9516a50706597f56a607a6e461c68952ead15440bb495d482a7e359dff603",
+      "byte_count": 8619,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "candidate_blob",
+      "label": "H3-B04 candidate retrieval_adapter",
+      "path": "src/vip_fvs/retrieval_adapter.py",
+      "commit": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "git_blob_id": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "sha256": "3721be734538159ed5d3f875467928d13414c960ad1ea86d60d72662093f4a2a",
+      "byte_count": 7330,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "candidate_blob",
+      "label": "H3-B04 candidate semantic_index",
+      "path": "src/vip_fvs/semantic_index.py",
+      "commit": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "git_blob_id": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "sha256": "f47fd8e1dde83cffee754eb4c4d23866e7c67c30a8ce99b6c253563dcf10a2ab",
+      "byte_count": 2079,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "candidate_blob",
+      "label": "H3-E01 candidate refinement",
+      "path": "src/gate3/refinement.py",
+      "commit": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+      "git_blob_id": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "sha256": "bad6b2c73b6b917cf9accbe9739d3d4a1daa80cdf87a577b9d129864c47bf0e9",
+      "byte_count": 38713,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "authority_record",
+      "label": "G0 Successor Owner Authorization Record",
+      "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+      "commit": "10655af6654fedd651c6f8de9170c4f998ee7880",
+      "git_blob_id": "838a15fd09a65e2cfd7b15a66d5f900e480841e3",
+      "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "byte_count": 6822,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "authority_record",
+      "label": "Task 4 Amendment Authority Input",
+      "path": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+      "commit": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+      "git_blob_id": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "sha256": "0f843ef598ca4b104a78cf676fac186f2b5469f667e2ab07536dbd966259596e",
+      "byte_count": 20772,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "authority_record",
+      "label": "Successor Spec Authority Input",
+      "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
+      "commit": "e717030ad11c214dce6620938a3950ae9e12eef3",
+      "git_blob_id": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "sha256": "f102715d9aec0ca1a175fed1d74859c46fc6fe85f81711013204cb2a52f85cf4",
+      "byte_count": 30138,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "authority_record",
+      "label": "Successor Implementation Plan Authority Input",
+      "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
+      "commit": "e717030ad11c214dce6620938a3950ae9e12eef3",
+      "git_blob_id": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "sha256": "858c2f8c9d257addc02c369611fab8c050494003b4aa7a66d1763f710868de92",
+      "byte_count": 36903,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "authority_record",
+      "label": "Task 3 Owner Acceptance Authority Input",
+      "path": "docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-owner-acceptance.json",
+      "commit": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+      "git_blob_id": "6d28c207ce16a8f01dbe798dbd642d9ba0e87c48",
+      "sha256": "14d2e4061327fc4a9141963ce7d39b716dd5066b065af9bcff6603244f21ae2b",
+      "byte_count": 3426,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "authority_record",
+      "label": "Historical Precedent Rev18 Authority Input",
+      "path": "docs/agent-runs/run-20260923-gate0-rev18-implementation-authorization-v1/owner-implementation-authorization.md",
+      "commit": "3fdbfcbaf39ba7c4bfa20b92d5eb5e4f76edcd55",
+      "git_blob_id": "470d39c734e71aa32b7c82804e8ed5d73847bdf7",
+      "sha256": "ef338ae895ba99a12abbac4c0d25581c14772c1e23e15b4f34bc55dac2badf9e",
+      "byte_count": 3323,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "authority_record",
+      "label": "Prior Task 4 Owner Rulings Authority Input",
+      "path": "docs/agent-runs/run-20261002-g0-task4-successor-spec/owner-ruling-remediation.json",
+      "commit": "886c5cda875f51c5ab21a981614c3d876d23831a",
+      "git_blob_id": "922b16bfdd9db3d4af63a7217fa7612c5e706665",
+      "sha256": "22ea82c32fc066e609582268f5d383fc531e11c21322ea7f2314c0bac6177e52",
+      "byte_count": 2183,
+      "status": "AUTHENTICATED"
+    },
+    {
+      "category": "authority_record",
+      "label": "Prior Task 4 Run State Authority Input",
+      "path": "docs/agent-runs/run-20261002-g0-task4-successor-spec/state.json",
+      "commit": "886c5cda875f51c5ab21a981614c3d876d23831a",
+      "git_blob_id": "7ce60974caaf9f559ca6a6ed0f39f2b5ac2abc04",
+      "sha256": "3652070de7678012ab4daa650bae1315a17dc2a2643b324470953040210025db",
+      "byte_count": 5220,
+      "status": "AUTHENTICATED"
+    }
+  ]
+}
