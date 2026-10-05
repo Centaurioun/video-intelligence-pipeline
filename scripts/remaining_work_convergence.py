@@ -336,6 +336,13 @@ def _verify_candidate_bindings(
     _check_equal(receipt.get("candidate_sha"), candidate["candidate_sha"], "CANDIDATE_EVIDENCE_MISMATCH", f"{task_id} candidate_sha")
     _check_equal(receipt.get("tree_sha"), candidate["tree_sha"], "CANDIDATE_EVIDENCE_MISMATCH", f"{task_id} tree_sha")
     handoff = _selected_handoff(repo_root, candidate, selection, evidence_cache)
+    matrix_refs = candidate.get("evidence_refs")
+    if not isinstance(matrix_refs, list):
+        _refuse("SELECTION_HANDOFF_MISMATCH", f"{task_id} candidate evidence_refs are malformed")
+    carried_refs = {json.dumps(ref, sort_keys=True, separators=(",", ":")) for ref in matrix_refs if isinstance(ref, Mapping)}
+    for handoff_ref in handoff_core._all_refs(handoff):
+        if json.dumps(handoff_ref, sort_keys=True, separators=(",", ":")) not in carried_refs:
+            _refuse("SELECTION_HANDOFF_MISMATCH", f"{task_id} matrix omits an immutable reference carried by the selected handoff")
     for source_field, matrix_field, code in (
         ("generation_id", "candidate_generation", "CANDIDATE_GENERATION_MISMATCH"),
         ("candidate_sha", "candidate_sha", "CANDIDATE_EVIDENCE_MISMATCH"),

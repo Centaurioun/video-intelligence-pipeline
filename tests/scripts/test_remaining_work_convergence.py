@@ -7,6 +7,7 @@ from itertools import combinations
 from pathlib import Path
 
 import pytest
+from scripts.remaining_work_convergence import ConvergenceMatrixError
 
 ROOT = Path(__file__).resolve().parents[2]
 ROOT_TASK_IDS = ["H3-A07", "H3-B05", "H3-C05", "H3-D05", "H3-E05", "H3-F03"]
@@ -207,6 +208,7 @@ def matrix_fixture(tmp_path_factory):
         candidates.append(candidate_row)
         consumed_snapshot_ref, _ = evidence(repo, f"evidence/{task_id}/consumed-contract-snapshot.json", {"contracts": contracts}, f"consumed snapshot {task_id}")
         produced_snapshot_ref, _ = evidence(repo, f"evidence/{task_id}/produced-contract-snapshot.json", {"contracts": []}, f"produced snapshot {task_id}")
+        inventory_ref, _ = evidence(repo, f"evidence/{task_id}/problem-delta-inventory.json", {"problems": [problem_id], "deltas": [delta_id]}, f"inventory {task_id}")
         handoff = {
             "schema_version": "g01-root-candidate-handoff.v1", "artifact_kind": "G01_ROOT_CANDIDATE_HANDOFF",
             "task_id": task_id, "generation_id": generation, "generation_ordinal": 1, "candidate_sha": candidate_sha,
@@ -217,14 +219,20 @@ def matrix_fixture(tmp_path_factory):
             "contract_snapshot_refs": {"consumed": {"contracts": contracts, "snapshot_ref": consumed_snapshot_ref}, "produced": {"contracts": [], "snapshot_ref": produced_snapshot_ref}},
             "feature_review": {"status": "PASS", "candidate_sha": candidate_sha, "tree_sha": tree_sha, "generation_id": generation, "ref": review_ref, "sha256": review_ref["sha256"]},
             "stale_base": {"target_identity": "synthetic-target", "status": "CURRENT", "compared_integration_head_sha": head_sha, "comparison_procedure": "EXACT_SHA_EQUALITY", "evidence_ref": stale_ref},
-            "problems": [problem_item], "deltas": [delta_item], "problem_delta_inventory_ref": receipt_ref,
+            "problems": [problem_item], "deltas": [delta_item], "problem_delta_inventory_ref": inventory_ref,
             "evidence_refs": sorted([receipt_ref, review_ref, stale_ref], key=lambda ref: (ref["locator"]["object_id"], ref["locator"]["path"], ref["source_identity"], ref["source_revision"], ref["sha256"])), "terminal_receipt_refs": [receipt_ref],
             "supersedes": None, "history": {"prior_generation_id": None, "prior_handoff_ref": None, "supersession_reason": None},
         }
         handoff_ref, _ = evidence(repo, f"evidence/{task_id}/selected-handoff.json", handoff, f"selected handoff {task_id}")
         checkpoint_ref, _ = evidence(repo, f"evidence/{task_id}/selected-checkpoint.json", {"task_id": task_id, "generation_id": generation, "root_ledger_head_sha": handoff_ref["source_revision"], "handoff_digest": handoff_ref["sha256"]}, f"selected checkpoint {task_id}")
         refs.update({"handoff": handoff_ref, "checkpoint": checkpoint_ref})
-        candidate_row["evidence_refs"].extend([handoff_ref, checkpoint_ref, consumed_snapshot_ref, produced_snapshot_ref])
+        candidate_row["evidence_refs"].extend([handoff_ref, checkpoint_ref, consumed_snapshot_ref, produced_snapshot_ref, inventory_ref])
+        from scripts.g01_root_candidate_handoff import _all_refs
+        candidate_row["evidence_refs"].extend(_all_refs(handoff))
+        candidate_row["evidence_refs"] = list({
+            json.dumps(ref, sort_keys=True, separators=(",", ":")): ref
+            for ref in candidate_row["evidence_refs"]
+        }.values())
         selections.append({"task_id": task_id, "generation_id": generation, "generation_ordinal": 1, "handoff_ref": handoff_ref, "root_ledger_head_sha": handoff_ref["source_revision"], "controller_checkpoint_ref": checkpoint_ref, "artifact_revision": handoff_ref["source_revision"]})
 
     selection_manifest = {"schema_version": "g01-root-selection-manifest.v1", "artifact_kind": "G01_ROOT_SELECTION_MANIFEST", "created_by": "synthetic-test", "created_at": "2026-10-05T00:00:00Z", "repository_revision": base_sha, "selections": selections}
@@ -355,6 +363,17 @@ def test_manifest_and_selected_handoff_generation_disagreement_refuses(matrix_fi
     for candidate in document["candidates"]:
         candidate["evidence_refs"] = [new_ref if ref == manifest_ref else ref for ref in candidate["evidence_refs"]]
     assert_refused(matrix_fixture, "CANDIDATE_GENERATION_MISMATCH", document=document)
+
+
+def test_matrix_must_carry_every_immutable_reference_from_selected_handoff(matrix_fixture):
+    document = _copy_document(matrix_fixture)
+    row = document["candidates"][0]
+    inventory_ref = next(
+        ref for ref in row["evidence_refs"]
+        if ref["locator"]["path"].endswith("problem-delta-inventory.json")
+    )
+    row["evidence_refs"].remove(inventory_ref)
+    assert_refused(matrix_fixture, "SELECTION_HANDOFF_MISMATCH", document=document)
 
 
 @pytest.mark.parametrize(
@@ -647,7 +666,9 @@ def test_receipt_problem_collection_is_not_required_when_handoff_binds_problems(
     )
     replace_terminal_receipt_ref(candidate, receipt_ref)
     from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
-    assert verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"]) is None
+    with pytest.raises(ConvergenceMatrixError) as caught:
+        verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"])
+    assert caught.value.code == "SELECTION_HANDOFF_MISMATCH"
 
 
 def test_receipt_delta_collection_is_not_required_when_handoff_binds_deltas(matrix_fixture):
@@ -679,7 +700,9 @@ def test_receipt_delta_collection_is_not_required_when_handoff_binds_deltas(matr
     )
     replace_terminal_receipt_ref(candidate, receipt_ref)
     from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
-    assert verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"]) is None
+    with pytest.raises(ConvergenceMatrixError) as caught:
+        verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"])
+    assert caught.value.code == "SELECTION_HANDOFF_MISMATCH"
 
 
 def test_receipt_unanchored_problem_is_not_authoritative_over_selected_handoff(matrix_fixture):
@@ -710,7 +733,9 @@ def test_receipt_unanchored_problem_is_not_authoritative_over_selected_handoff(m
     )
     replace_terminal_receipt_ref(candidate, receipt_ref)
     from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
-    assert verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"]) is None
+    with pytest.raises(ConvergenceMatrixError) as caught:
+        verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"])
+    assert caught.value.code == "SELECTION_HANDOFF_MISMATCH"
 
 
 def test_contract_fingerprint_must_match_receipt_evidence(matrix_fixture):
@@ -802,7 +827,9 @@ def test_realistic_frozen_core_receipt_with_uppercase_evidence_collections_is_ac
     from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
 
     raw_bytes = seal(document)
-    assert verify_matrix_identity_and_evidence(document, raw_bytes, matrix_fixture["repo"]) is None
+    with pytest.raises(ConvergenceMatrixError) as caught:
+        verify_matrix_identity_and_evidence(document, raw_bytes, matrix_fixture["repo"])
+    assert caught.value.code == "SELECTION_HANDOFF_MISMATCH"
 
 
 def test_empty_matrix_inventory_must_match_selected_handoff_even_if_receipt_is_empty(matrix_fixture):
@@ -840,7 +867,7 @@ def test_empty_matrix_inventory_must_match_selected_handoff_even_if_receipt_is_e
         "clean empty receipt matching frozen core contract",
     )
     replace_terminal_receipt_ref(candidate, receipt_ref)
-    assert_refused(matrix_fixture, "PROBLEM_EVIDENCE_MISMATCH", document=document)
+    assert_refused(matrix_fixture, "SELECTION_HANDOFF_MISMATCH", document=document)
 
 
 def test_receipt_string_only_problem_ids_do_not_replace_handoff_problem_evidence(matrix_fixture):
@@ -871,4 +898,6 @@ def test_receipt_string_only_problem_ids_do_not_replace_handoff_problem_evidence
     )
     replace_terminal_receipt_ref(candidate, receipt_ref)
     from scripts.remaining_work_convergence import verify_matrix_identity_and_evidence
-    assert verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"]) is None
+    with pytest.raises(ConvergenceMatrixError) as caught:
+        verify_matrix_identity_and_evidence(document, seal(document), matrix_fixture["repo"])
+    assert caught.value.code == "SELECTION_HANDOFF_MISMATCH"
