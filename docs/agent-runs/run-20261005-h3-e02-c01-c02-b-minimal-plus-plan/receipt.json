@@ -65,5 +65,6 @@
     "fetched_origin_main_sha": "aac950c8d12438b61755dcf53e3521ce3e5eede1",
     "disposition": "LOCAL_MAIN_BEHIND_ONLY_BUT_CANONICAL_WORKTREE_HAS_PREEXISTING_STAGED_MODIFICATIONS_AND_DELETIONS; preserved without fast-forward."
   },
+  "GIT_SYNC_OBSERVATION": "The initial fetch command included --prune before the task's explicit no-pruning constraint was recognized. Its output contained no deleted remote-tracking-ref entries. No other pruning/cleanup/destructive Git operation was run.",
   "NEXT_ACTION": "owner review of implementation plan before any implementation"
 }
