@@ -205,7 +205,7 @@ Corrections made by the audit:
 
 No production or test files were changed by the audit.
 
-## Final Preparation State
+## Original Final Preparation State Before Hardening
 
 Migration preparation artifacts `00`–`28`: **29/29 created**.
 
@@ -216,3 +216,62 @@ Total preparation artifacts: **45/45 created**.
 Package state: **COMPLETE / DORMANT / NOT_AUTHORIZED_FOR_EXECUTION**.
 
 The next action is not migration implementation. The package remains dormant until V1 reaches its verified completion boundary, after which `19_POST_COMPLETION_REFRESH_PROTOCOL.md` must run before migration planning/execution.
+
+
+## 2026-10-05 — Owner-Authorized Six-Cycle Hardening
+
+Review base:
+
+`main@aac950c8d12438b61755dcf53e3521ce3e5eede1`
+
+Method:
+
+1. lifecycle / authority / discoverability;
+2. model-contract / primary-source evidence;
+3. post-completion refresh / future-agent handoff;
+4. benchmark input integrity / preregistration;
+5. relevance / statistics / winner-decision rigor;
+6. schema / provenance / final consistency.
+
+Added supplemental artifacts:
+
+- `29_SIX_CYCLE_HARDENING_AUDIT.md`
+- `30_post-completion-refresh-receipt-template.yaml`
+- `B16_PRE_EXECUTION_FREEZE_CHECKLIST.md`
+- `B17_sample-plan-template.csv`
+
+Material improvements:
+
+- reconciled the design spec and implementation plan with their completed lifecycle state;
+- added the dormant package to `docs/INDEX.md`;
+- added a machine-readable post-V1 refresh receipt and made future migration handoffs depend on it;
+- expanded primary-source receipts for V2 Base geometry/preprocessing and MPS fallback environment behavior;
+- added an exact source-native PTS/timebase sample-plan schema;
+- added a single fail-closed benchmark pre-execution freeze/preregistration gate;
+- added `analysis_cluster_id` so matched Turkish/English queries remain paired during uncertainty resampling;
+- changed uncertainty to paired cluster-bootstrap over frozen semantic query clusters;
+- added reviewer-agreement diagnostics before adjudication;
+- clarified pooled nDCG interpretation;
+- replaced potentially sub-query-resolution fixed Success@K bands with denominator-aware bands frozen before comparative interpretation;
+- upgraded the analyzed benchmark result schema to version 2 with protocol/schema/run provenance;
+- defined a non-circular run-manifest -> result-artifact digest chain;
+- strengthened post-run audit checks for sample-plan integrity, rank/hit uniqueness, clustered resampling, protocol digests, and provisional-winner audit ordering;
+- made MPS fallback environment state explicit in runtime/performance provenance.
+
+No production Python files, test files, model assets, or real/protected media were changed or executed by this hardening work.
+
+Independent fresh reviewer/subagent remained unavailable in this harness; that limitation is explicitly recorded in `29_SIX_CYCLE_HARDENING_AUDIT.md`.
+
+## Current Hardened Preparation State
+
+Migration-preparation artifacts: **31**.
+
+Benchmark-preparation artifacts: **18**.
+
+Total manifest artifacts: **49**.
+
+Package state remains:
+
+`COMPLETE / DORMANT / NOT_AUTHORIZED_FOR_EXECUTION`
+
+The next valid trigger remains verified V1 completion followed by the mandatory post-completion refresh protocol, completed refresh receipt, readiness check, and then current Superpowers migration design/planning.
