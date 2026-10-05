@@ -1,0 +1,176 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from vip_fvs.enumeration_store import (
+    EnumerationStore,
+    DurableRecordUnresolvedError,
+    RegistryDriftError,
+    TrustRegistryReleasePin,
+    load_trust_registry_from_bytes,
+    load_production_registry,
+    verify_registry_pin,
+)
+from vip_fvs.enumeration_contracts import canonical_json_bytes, registry_body
+
+
+def synthetic_registry(generation: int = 1) -> bytes:
+    body = {
+        "schema_version": "vip_fvs.enumeration_trust_registry.v1",
+        "registry_generation": generation,
+        "producers": [
+            {
+                "producer_id": "synthetic-producer-1",
+                "implementation_id": "mock-producer-impl",
+                "implementation_digest": "1" * 64,
+                "allowed_configuration_digests": ["2" * 64],
+                "artifact_schema_version": "vip_fvs.completed_enumeration_artifact.v1",
+                "status": "ACCEPTED",
+            }
+        ],
+        "issuers": [
+            {
+                "issuer_id": "synthetic-issuer-1",
+                "roles": ["ENUMERATE_SOURCE_SCOPE_POLICY", "ENUMERATION_RECEIPT"],
+                "allowed_policy_config_digests": ["3" * 64],
+                "status": "ACCEPTED",
+            }
+        ],
+    }
+    return canonical_json_bytes(body)
+
+
+def load_synthetic(raw: bytes):
+    from vip_fvs.enumeration_store import TrustRegistry
+    generation, digest, producers, issuers = load_trust_registry_from_bytes(raw)
+    return TrustRegistry(generation, digest, producers, issuers, True)
+
+
+def test_registry_pin_validates_synthetic_bytes_and_refuses_generation_or_digest_drift():
+    raw = synthetic_registry()
+    loaded = load_synthetic(raw)
+    pin = TrustRegistryReleasePin(loaded.registry_generation, loaded.registry_digest)
+    assert verify_registry_pin(loaded, pin) == loaded
+    with pytest.raises(RegistryDriftError, match="REGISTRY_DRIFT"):
+        verify_registry_pin(loaded, TrustRegistryReleasePin(2, loaded.registry_digest))
+    with pytest.raises(RegistryDriftError, match="REGISTRY_DRIFT"):
+        verify_registry_pin(loaded, TrustRegistryReleasePin(1, "0" * 64))
+
+
+def test_empty_registry_authorizes_no_producers_or_issuers():
+    raw = canonical_json_bytes(registry_body(registry_generation=1, producers=(), issuers=()))
+    generation, digest, producers, issuers = load_trust_registry_from_bytes(raw)
+    loaded = load_synthetic(raw)
+    assert (generation, digest, producers, issuers) == (1, loaded.registry_digest, (), ())
+    assert loaded.producers == ()
+    assert loaded.issuers == ()
+    with pytest.raises(ValueError, match="UNKNOWN_PRODUCER"):
+        loaded.require_producer("synthetic-producer-1")
+    with pytest.raises(ValueError, match="UNKNOWN_ISSUER"):
+        loaded.require_issuer("synthetic-issuer-1", "ENUMERATION_RECEIPT")
+
+
+def test_registry_rejects_unknown_producer_issuer_and_wrong_role():
+    loaded = load_synthetic(synthetic_registry())
+    with pytest.raises(ValueError, match="UNKNOWN_PRODUCER"):
+        loaded.require_producer("unregistered-producer")
+    with pytest.raises(ValueError, match="UNKNOWN_ISSUER"):
+        loaded.require_issuer("unregistered-issuer", "ENUMERATION_RECEIPT")
+    with pytest.raises(ValueError, match="WRONG_ISSUER_ROLE"):
+        loaded.require_issuer("synthetic-issuer-1", "NOT_A_ROLE")
+
+
+def test_registry_rejects_invalid_order_or_digest_pin_and_synthetic_not_production():
+    raw = synthetic_registry()
+    loaded = load_synthetic(raw)
+    changed = load_synthetic(synthetic_registry(generation=2))
+    with pytest.raises(RegistryDriftError, match="REGISTRY_DRIFT"):
+        load_trust_registry_from_bytes(synthetic_registry(generation=2), expected_generation=1, expected_digest=loaded.registry_digest)
+    with pytest.raises(ValueError, match="synthetic"):
+        loaded.require_production_authority()
+    with pytest.raises(ValueError, match="release pin"):
+        verify_registry_pin(loaded, None)
+
+
+def test_create_once_store_is_durable_idempotent_and_conflict_safe(tmp_path):
+    first = EnumerationStore(tmp_path)
+    body = {"schema_version": "synthetic.record.v1", "record_id": "synthetic-record-1", "value": "one"}
+    raw = canonical_json_bytes(body)
+    assert first.create_once_bytes("synthetic-record-1", raw) == raw
+    assert EnumerationStore(tmp_path).resolve_bytes("synthetic-record-1") == raw
+    assert first.create_once_bytes("synthetic-record-1", raw) == raw
+    with pytest.raises(ValueError, match="IDENTITY_PAYLOAD_CONFLICT"):
+        first.create_once_bytes("synthetic-record-1", canonical_json_bytes(body | {"value": "two"}))
+    assert EnumerationStore(tmp_path).resolve_bytes("synthetic-record-1") == raw
+
+
+def test_store_fails_closed_for_partial_or_corrupt_records(tmp_path):
+    store = EnumerationStore(tmp_path)
+    path = store.record_path("synthetic-record-1")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b'{"schema_version":')
+    with pytest.raises(ValueError, match="DURABLE_RECORD_UNRESOLVED"):
+        store.resolve_bytes("synthetic-record-1")
+    with pytest.raises(ValueError, match="DURABLE_RECORD_UNRESOLVED"):
+        store.create_once_bytes("synthetic-record-1", canonical_json_bytes({"record_id": "synthetic-record-1"}))
+
+
+def test_registry_raw_bytes_digest_is_canonical_and_generation_is_validated():
+    raw = synthetic_registry()
+    loaded = load_synthetic(raw)
+    parsed = json.loads(raw)
+    reordered = json.dumps(parsed, indent=2).encode()
+    assert load_trust_registry_from_bytes(reordered)[1] == loaded.registry_digest
+    assert loaded.registry_generation == 1
+    with pytest.raises(ValueError, match="duplicate"):
+        load_trust_registry_from_bytes(b'{"schema_version":"vip_fvs.enumeration_trust_registry.v1","schema_version":"vip_fvs.enumeration_trust_registry.v1","registry_generation":1,"producers":[],"issuers":[]}')
+    with pytest.raises(ValueError, match="positive"):
+        load_trust_registry_from_bytes(canonical_json_bytes({
+            "schema_version": "vip_fvs.enumeration_trust_registry.v1", "registry_generation": True,
+            "producers": [], "issuers": [],
+        }))
+
+
+def test_production_registry_absence_and_missing_pin_fail_closed(tmp_path):
+    absent = tmp_path / "reserved-registry.json"
+    with pytest.raises(RegistryDriftError, match="REGISTRY_DRIFT"):
+        load_production_registry(absent, None)
+    with pytest.raises(DurableRecordUnresolvedError, match="DURABLE_RECORD_UNRESOLVED"):
+        load_production_registry(absent, TrustRegistryReleasePin(1, "0" * 64))
+
+
+def test_production_registry_rejects_synthetic_artifact_even_with_matching_pin(tmp_path):
+    path = tmp_path / "registry.json"
+    path.write_bytes(synthetic_registry())
+    loaded = load_synthetic(path.read_bytes())
+    pin = TrustRegistryReleasePin(loaded.registry_generation, loaded.registry_digest)
+    with pytest.raises(ValueError, match="synthetic"):
+        load_production_registry(path, pin)
+
+
+def test_changed_registry_bytes_are_registry_drift_under_existing_pin():
+    first = load_synthetic(synthetic_registry())
+    changed = load_synthetic(synthetic_registry(generation=2))
+    pin = TrustRegistryReleasePin(first.registry_generation, first.registry_digest)
+    with pytest.raises(RegistryDriftError, match="REGISTRY_DRIFT"):
+        verify_registry_pin(changed, pin)
+
+
+def test_producer_registry_lookup_checks_implementation_and_configuration():
+    loaded = load_synthetic(synthetic_registry())
+    assert loaded.validate_producer(
+        producer_id="synthetic-producer-1", implementation_id="mock-producer-impl",
+        implementation_digest="1" * 64, configuration_digest="2" * 64,
+    ).status == "ACCEPTED"
+    with pytest.raises(ValueError, match="PRODUCER_CONFIG_MISMATCH"):
+        loaded.validate_producer(
+            producer_id="synthetic-producer-1", implementation_id="caller-selected",
+            implementation_digest="1" * 64, configuration_digest="2" * 64,
+        )
+    with pytest.raises(ValueError, match="PRODUCER_CONFIG_MISMATCH"):
+        loaded.validate_producer(
+            producer_id="synthetic-producer-1", implementation_id="mock-producer-impl",
+            implementation_digest="1" * 64, configuration_digest="4" * 64,
+        )
