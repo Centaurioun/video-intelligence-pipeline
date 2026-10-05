@@ -1,0 +1,57 @@
+{
+  "schema_version": "e02-mat1-blob-map-v1",
+  "task_id": "E02-MAT1",
+  "materialization_root_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "materialization_source_sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+  "merge_base_observed": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+  "mode": "EXACT_BLOB_REPLACEMENT_NO_MERGE",
+  "paths": [
+    {
+      "path": "src/gate3/functional_prototype.py",
+      "required_root_blob": "ae2d27df265c0d90aeac4298334cf123e898b97f",
+      "required_e01_blob": "87c066aa9614616446bff05a4707ae66c191979f"
+    },
+    {
+      "path": "src/gate3/refinement.py",
+      "required_root_blob": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4",
+      "required_e01_blob": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044"
+    },
+    {
+      "path": "src/gate3/refinement_request.py",
+      "required_root_blob": "eb0854b0f4c3e8eeb2c7472869ea253d5e61163e",
+      "required_e01_blob": "b2512a0b04427815f0b96a3ecb5cc2ac5192dd43"
+    },
+    {
+      "path": "src/vip_fvs/refinement_adapter.py",
+      "required_root_blob": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+      "required_e01_blob": "e9b83ef1550ad4e57e1ce07479c58be675178fb6"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "required_root_blob": "dc31507393bc276dea695c9b3ef7de9765061d58",
+      "required_e01_blob": "6352733334ed671b992c1812968928800db8e8cf"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "required_root_blob": "ba6e35c0c6ff90ea86947d36867c5fd94bdcc7f1",
+      "required_e01_blob": "2410e3779af50f69c02d2471150fd4a4225c53c6"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_refinement_adapter.py",
+      "required_root_blob": "6d00afecd7e27e146cf68c734aed2988b54044f5",
+      "required_e01_blob": "543c46adab0c5d4fbf8bdfb36068cfcec39e0f38"
+    }
+  ],
+  "prewrite_guards": {
+    "integration_ref_must_equal": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "current_e01_authority_must_equal": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "root_blob_mismatch_status": "MATERIALIZATION_BASE_STALE",
+    "authority_ref_mismatch_status": "MATERIALIZATION_AUTHORITY_STALE",
+    "e01_dependency_mismatch_status": "MATERIALIZATION_DEPENDENCY_STALE"
+  },
+  "exclusions": [
+    ".orchestration/remaining-work/**",
+    "shared Atlas/controller/contract-registry history",
+    "all paths not listed in paths"
+  ]
+}
