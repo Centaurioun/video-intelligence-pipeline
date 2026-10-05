@@ -1,0 +1,65 @@
+{
+  "schema": "h3-b05-model-selection-benchmark-matrix.v1",
+  "protocol_id": "h3-b05-model-selection-benchmark.v1",
+  "run_status": "PROTOCOL_ONLY_NOT_EXECUTED",
+  "data_policy": {
+    "allowed": "deterministically generated public-safe images from documented procedural generators and permissively usable primitive assets",
+    "prohibited": ["protected or archive media", "private or user photographs", "scraped or undisclosed datasets", "model-generated imagery", "corpus asset network fetches"]
+  },
+  "corpus": {
+    "image_count_minimum": 480,
+    "independent_source_strata": 12,
+    "images_per_stratum": 40,
+    "development_strata": 4,
+    "held_out_strata": 8,
+    "split_unit": "source_family_and_seed_namespace",
+    "near_duplicate_pairs_minimum": 24,
+    "near_duplicate_split": "held-out only; no base/variant family crosses split",
+    "required_provenance": ["generator source/version and digest", "configuration and fixed seeds", "primitive asset source/license", "source-family identity", "per-image digest", "duplicate-family membership"]
+  },
+  "queries": {
+    "families": ["object_appearance", "attribute_count", "visible_action", "interaction_relation", "scene_composition_spatial_arrangement"],
+    "development_query_count": 40,
+    "held_out_query_count": 120,
+    "held_out_queries_per_source_stratum": 15,
+    "queries_per_family_held_out": 24,
+    "queries_per_family_development": 8,
+    "strong_positive_minimum_per_held_out_query": 1,
+    "hard_negative_minimum_per_held_out_query": 10,
+    "independent_judges": 2,
+    "post_result_labeling_allowed": false,
+    "gold_separate_from_ranker": true
+  },
+  "ranking": {
+    "baseline": "fixed BM25 over independent visible-content captions",
+    "model_scoring": "exact local cosine within each candidate semantic space",
+    "tie_break": "stable candidate ID ascending by UTF-8 byte order",
+    "query_rewrite": false,
+    "reranking_or_fusion": false,
+    "cross_candidate_embedding_comparison": false
+  },
+  "metrics": {
+    "primary": "query_macro_ndcg_at_10; grades 0/1/2; gain=2^grade-1",
+    "secondary": ["strong_positive_hit_at_1_5_10", "mrr_at_10", "grade2_precision_at_10", "hard_negative_intrusion_at_5_and_10", "near_duplicate_target_variant_win_rate; ties are non_wins", "per_query_family_metrics", "per_held_out_source_stratum_metrics", "paired_candidate_minus_baseline_and_candidate_differences"],
+    "bootstrap": {"resamples": 10000, "paired": true, "stratification": ["query_family", "held_out_source_stratum"], "interval": "percentile_95_percent", "record_seed_and_prng": true},
+    "failed_or_missing_query": "count as zero and preserve in denominator"
+  },
+  "resource_and_repeatability": {
+    "device": "CPU only; no accelerator",
+    "independent_cold_process_runs_per_candidate": 3,
+    "max_worker_threads": 4,
+    "max_host_rss_gib_per_candidate_repeat": 8,
+    "minimum_host_ram_gib": 16,
+    "max_wall_clock_minutes_per_candidate_repeat": 30,
+    "max_cpu_minutes_per_candidate_repeat": 120,
+    "score_absolute_tolerance": 0.000001,
+    "must_match_exactly": ["query and candidate coverage", "ordered top10 candidate IDs", "success/failure states", "recomputed metric outputs"],
+    "report": ["OS, CPU model/core count, installed RAM", "runtime and library versions", "load/image/query/ranking wall time", "process CPU time", "peak RSS and worker count", "throughput", "thermal/power mode when observable", "device verification and all failures"]
+  },
+  "failure_behavior": {
+    "explicit_outcome_required_for_every_query_and_image": true,
+    "no_fake_embedding_or_model_fallback": true,
+    "record": ["unsupported_or_refused_input", "empty_or_malformed_query", "truncation", "image_decode_failure", "zero_or_nonfinite_vector", "load_failure", "OOM", "timeout", "missing_or_digest_mismatched_artifact", "scorer_error"],
+    "terminal_classes": ["INVALID_PROTOCOL", "VALID_CANDIDATE_FAILURE", "VALID_NEGATIVE_QUALITY", "VALID_REPEATABILITY_FAILURE", "BLOCKED_PREREQUISITE"]
+  }
+}

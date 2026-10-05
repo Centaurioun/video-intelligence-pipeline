@@ -1,0 +1,51 @@
+{
+  "schema": "h3-b05-model-selection-rule.v1",
+  "status": "FROZEN_BEFORE_BENCHMARK_EXECUTION",
+  "minimum_registered_candidates": 2,
+  "minimum_completed_valid_repeatable_candidates": 2,
+  "license_gate": "candidate-specific license/use evidence for exact artifact and intended benchmark use must be resolved; unresolved/conflicting evidence blocks admission",
+  "artifact_gate": "exact model identity and immutable revision, separately authorized acquisition, trusted source/provenance, closed file set and verified digests, and semantic-space identity must pass before load",
+  "absolute_quality_gates": {
+    "ndcg_at_10_min": 0.7,
+    "strong_positive_hit_at_10_min": 0.8,
+    "strong_positive_min_hits_at_10_of_120": 96,
+    "mrr_at_10_min": 0.5,
+    "per_query_family_hit_at_10_min": 0.65,
+    "per_query_family_min_hits_of_24": 16,
+    "per_source_stratum_hit_at_10_min": 0.6,
+    "per_source_stratum_min_hits_of_15": 9,
+    "hard_negative_intrusion_at_5_max": 0.1,
+    "near_duplicate_target_variant_win_rate_min": 0.8
+  },
+  "baseline_lift_gate": {
+    "metric": "paired_query_macro_ndcg_at_10_difference_candidate_minus_BM25",
+    "minimum_mean_difference": 0.03,
+    "paired_stratified_bootstrap_95_percent_interval_lower_bound_gt": 0.0,
+    "bootstrap_resamples": 10000
+  },
+  "repeatability_gate": {
+    "cold_process_repeats": 3,
+    "score_absolute_tolerance": 0.000001,
+    "identical_coverage_order_and_failure_state": true,
+    "independent_metric_recomputation_identical": true
+  },
+  "resource_gate": {
+    "cpu_only": true,
+    "max_worker_threads": 4,
+    "host_min_ram_gib": 16,
+    "max_peak_rss_gib_per_repeat": 8,
+    "max_wall_clock_minutes_per_repeat": 30,
+    "max_cpu_minutes_per_repeat": 120,
+    "all_three_repeats_within_limits": true
+  },
+  "winner_rule": {
+    "primary_ordering_metric": "mean_query_macro_ndcg_at_10",
+    "unique_winner_required": true,
+    "minimum_margin_over_second_passing_candidate": 0.02,
+    "paired_winner_minus_runner_up_95_percent_interval_lower_bound_gt": 0.0,
+    "tie_or_insufficient_margin": "NO_SELECTION",
+    "secondary_or_subjective_tiebreak": "NONE"
+  },
+  "terminal_dispositions": ["BENCHMARK_RECOMMENDATION_ONLY", "NO_SELECTION", "BLOCKED_PREREQUISITE", "INVALID_PROTOCOL"],
+  "authorization_effect": "No terminal benchmark result authorizes artifact acquisition, protected release publication, deployment, provider activity, or protected/archive execution. A recommendation requires a separate explicit owner decision."
+}

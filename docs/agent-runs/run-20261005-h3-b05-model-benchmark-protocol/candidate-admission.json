@@ -1,0 +1,53 @@
+{
+  "schema": "h3-b05-model-selection-candidate-admission.v1",
+  "protocol": "docs/superpowers/specs/2026-10-05-h3-b05-model-selection-benchmark.md",
+  "task": "H3-B05-T1-MODEL-SELECTION-OPTION-B-BENCHMARK-PROTOCOL",
+  "status": "NO_CANDIDATES_CURRENTLY_ADMITTED",
+  "owner_decision": "OPTION_B_NEW_BOUNDED_MODEL_SELECTION_BENCHMARK",
+  "benchmark_execution_authorized": false,
+  "candidate_pool_minimum": 2,
+  "required_candidate_fields": [
+    "model_identity", "immutable_revision_40_hex", "siglip_compatible_architecture_evidence",
+    "processor_identity_and_revision", "processor_digest", "image_preprocessing_digest",
+    "weights_sha256_and_closed_weight_file_list", "required_processor_assets_exactly_once",
+    "text_preprocessing_contract", "embedding_dim", "dtype", "normalization", "space_id",
+    "output_contract_smoke_evidence", "expected_source_trust_channel", "artifact_source_provenance",
+    "candidate_specific_license_use_evidence", "separate_artifact_acquisition_authority",
+    "expected_artifact_manifest_digest"
+  ],
+  "semantic_space_requirements": {
+    "text_preprocessing_contract": "padding=max_length",
+    "embedding_dim": 768,
+    "dtype": "float32",
+    "normalization": "l2",
+    "required_processor_assets": [
+      "config.json", "preprocessor_config.json", "tokenizer.json",
+      "tokenizer_config.json", "special_tokens_map.json", "spiece.model"
+    ],
+    "identity_fields": [
+      "model_identity", "frozen_revision", "weights_sha256", "processor_digest",
+      "image_preprocessing_digest", "text_preprocessing_contract", "embedding_dim", "dtype", "normalization"
+    ]
+  },
+  "registered_candidates": [],
+  "historical_context_only": [{
+    "model_identity": "google/siglip-base-patch16-224",
+    "immutable_revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "classification": "HISTORICAL_PILOT_ONLY",
+    "historical_pilot": "7/7 strong on one source; not a current run",
+    "current_b05_selection": "NOT_AUTHORIZED",
+    "current_bytes_reverified": false,
+    "license_use_status": "CONDITIONAL_UNRESOLVED_FOR_B05",
+    "may_count_as_benchmark_candidate": false
+  }],
+  "admission_rules": [
+    "Unknown or mutable revision is ineligible.",
+    "Architecture/config metadata alone does not prove runtime output shape, dtype, finiteness, or normalization.",
+    "File set must be closed: exact relative paths, sizes, SHA-256 digests, no unlisted or aliased files.",
+    "No model code loads before independent authority, license/use, trust, digest, and identity checks pass.",
+    "No download or network lookup is authorized by this protocol.",
+    "Missing or conflicting license/use evidence is NOT_ADMITTED.",
+    "At least two exact candidates must pass all gates before any comparative model run starts."
+  ],
+  "blocked_reason": "No exact candidate is currently permitted and separately authorized for this benchmark. Historical pilot identity remains evidence only."
+}
