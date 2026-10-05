@@ -1,13 +1,13 @@
 {
   "TASK": "H3-B05-224-PROCESSOR-BINDING-CLEAN-CERTIFICATION-GEN3",
-  "STATUS": "PHASE0_REVIEW_REPAIR_PENDING",
+  "STATUS": "PHASE0_PASS_SINGLE_PROCESS_AUTHORIZED",
   "GEN2_PRESERVED": true,
   "GEN3_HARNESS": "docs/agent-runs/run-20261005-h3-b05-224-processor-binding-clean-certification-gen3/harness.py",
   "ROOT_CAUSE": "Gen2 collapsed declarative configured class SiglipImageProcessor and runtime backend SiglipImageProcessorPil",
   "CONFIGURED_IMAGE_PROCESSOR_CLASS": "SiglipImageProcessor",
   "RUNTIME_IMAGE_PROCESSOR_CLASS": "EXPECTED SiglipImageProcessorPil; not instantiated in Phase 0",
   "TORCHVISION_STATUS": "ABSENT by model-free find_spec inspection",
-  "PHASE0": "STATIC_PASS; review generation 1 FAIL preserved; repaired same-byte hash/parse binding; fresh review pending",
+  "PHASE0": "PASS; review-01 FAIL preserved and repaired; fresh review-02 PASS on candidate 903ccf7868e63b5e4610c3daf20f0c088e1c0f85",
   "MODEL_PROCESS_INVOCATIONS": 0,
   "MODEL_LOAD_EVENTS": 0,
   "REPEAT_EVALUATIONS": 0,
@@ -21,15 +21,15 @@
   "DOWNLOADS": false,
   "PROTECTED_MEDIA": false,
   "WARNING_DISPOSITION": "Fallback expectation frozen; warnings configured unsuppressed; runtime observation pending",
-  "CODE_REVIEW": "FAIL review-01; no model process launched",
+  "CODE_REVIEW": "PASS review-02; no model process launched during review",
   "PROBLEMS": [
     "P-H3-B05-224-GEN2-001 preserved as confirmed historical Gen2 root cause",
     {
       "id": "P-H3-B05-224-GEN3-PHASE0-REVIEW-001",
-      "status": "REPAIRED_PENDING_FRESH_REVIEW",
+      "status": "REPAIRED_AND_PHASE0_REVIEWED_PASS",
       "description": "Review-01 found that the configured class parser reopened the preprocessor config after hashing; Gen3 now hashes and parses the same byte buffer."
     }
   ],
   "PUSH_STATUS": "NOT_PUSHED",
-  "NEXT_ACTION": "Rerun model-free Phase 0 checks, freeze revised candidate, and obtain a fresh independent PASS before launch"
+  "NEXT_ACTION": "Invoke supervise_once.py exactly once; no retry under any outcome"
 }
