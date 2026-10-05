@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Provide the final audit gate between completed benchmark runs and a representation decision.
+Provide the final audit gate between completed benchmark runs plus a mechanically computed **provisional** B13 outcome and publication of the final representation decision.
 
 This checklist audits evidence integrity, not model desirability.
 
@@ -107,7 +107,7 @@ For every candidate:
 - [ ] I05 Turkish guardrail evaluated;
 - [ ] I06 stability veto evaluated;
 - [ ] I07 no weighted composite invented post hoc;
-- [ ] I08 final outcome follows B13 or is marked inconclusive.
+- [ ] I08 provisional outcome follows B13 exactly or is marked inconclusive; no final project decision has been published before this audit.
 
 ## J. Reproducibility
 
@@ -158,6 +158,6 @@ nonblocking_limitations:
 audit_outcome:
 ```
 
-A passing audit makes the benchmark eligible for a representation decision.
+A passing audit makes the provisional B13 outcome eligible to become the final benchmark representation decision.
 
 It does not authorize full-archive indexing or production promotion.
