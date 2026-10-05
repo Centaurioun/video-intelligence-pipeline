@@ -661,6 +661,30 @@ def test_existing_generation_refuses_without_mutating_occupant(tmp_path):
     assert marker.read_bytes() == b"keep"
 
 
+def test_nul_generation_refuses_before_staging_and_publication(tmp_path, monkeypatch):
+    import persistent_local_index.protected_model_release as verifier
+    source = tree(tmp_path, {"weights.bin": b"synthetic"})
+    destination = tmp_path / "releases"
+    destination.mkdir()
+    stage_calls = []
+    real_mkdir = verifier.os.mkdir
+    def record_stage(name, *args, **kwargs):
+        if str(name).startswith(".release-stage-"):
+            stage_calls.append(name)
+        return real_mkdir(name, *args, **kwargs)
+    monkeypatch.setattr(verifier.os, "mkdir", record_stage)
+    with pytest.raises(ReleaseVerificationError) as err:
+        verifier.stage_and_publish_synthetic_release(
+            source, [record("weights.bin", b"synthetic")], destination,
+            "chosen\x00suffix", unicode_data_version=unicodedata.unidata_version,
+            release_manifest=_synthetic_manifest([record("weights.bin", b"synthetic")]),
+        )
+    assert (err.value.stage, err.value.reason) == ("PUBLISH", "INVALID_GENERATION")
+    assert not stage_calls
+    assert not (destination / "chosen").exists()
+    assert list(destination.iterdir()) == []
+
+
 def test_two_writer_atomic_no_replace_race_has_exactly_one_winner(tmp_path):
     import persistent_local_index.protected_model_release as verifier
     if not hasattr(verifier, "_publish_directory_noreplace_at"):

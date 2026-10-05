@@ -171,7 +171,7 @@ def stage_and_publish_synthetic_release(
     *, unicode_data_version: str, release_manifest: Mapping[str, object],
 ) -> PublishedSyntheticRelease:
     """Privately stage, fully verify, close writes, then atomically publish a local synthetic release."""
-    if not isinstance(generation, str) or not generation or generation in {".", ".."} or "/" in generation or "\\" in generation:
+    if not isinstance(generation, str) or not generation or "\x00" in generation or generation in {".", ".."} or "/" in generation or "\\" in generation:
         _refuse("PUBLISH", "INVALID_GENERATION")
     if not isinstance(release_manifest, Mapping):
         _refuse("MANIFEST", "VERIFIED_RELEASE_MANIFEST_REQUIRED")
