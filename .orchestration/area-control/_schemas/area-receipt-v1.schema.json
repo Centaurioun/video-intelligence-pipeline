@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "area-receipt-v1",
+  "title": "VIP Area Worker/Task Receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "area",
+    "task_packet_id",
+    "worker_mode",
+    "requested_model",
+    "requested_reasoning",
+    "base_sha",
+    "write_domain",
+    "candidate",
+    "verification_disposition",
+    "review_disposition",
+    "consumed_contracts",
+    "produced_contracts",
+    "problems",
+    "unlocks",
+    "cross_area_event_refs",
+    "user_intervention_count",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {"const": "area-receipt-v1"},
+    "area": {"enum": ["B-AUX", "C", "D", "E", "F", "G", "SEAM"]},
+    "task_packet_id": {"type": "string", "minLength": 1},
+    "worker_mode": {"enum": ["PEER_THREAD", "SUBAGENT", "CONTROLLER_INLINE", "SEAM_WORKER"]},
+    "requested_model": {"const": "Luna"},
+    "requested_reasoning": {"const": "Medium"},
+    "observed_model": {"type": ["string", "null"]},
+    "observed_reasoning": {"type": ["string", "null"]},
+    "base_sha": {"$ref": "#/$defs/git_sha"},
+    "write_domain": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "candidate": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["sha", "tree"],
+      "properties": {
+        "sha": {"$ref": "#/$defs/git_sha"},
+        "tree": {"$ref": "#/$defs/git_sha"}
+      }
+    },
+    "verification_disposition": {"enum": ["VERIFIED_PASS", "VERIFIED_FAIL", "NOT_APPLICABLE", "NOT_OBSERVED"]},
+    "review_disposition": {"enum": ["APPROVE", "REQUEST_CHANGES", "NOT_APPLICABLE", "NOT_OBSERVED"]},
+    "consumed_contracts": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "produced_contracts": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "problems": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "unlocks": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "cross_area_event_refs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "user_intervention_count": {"type": "integer", "minimum": 0},
+    "created_at": {"type": "string", "format": "date-time"}
+  },
+  "$defs": {
+    "git_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+  }
+}
