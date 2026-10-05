@@ -25,6 +25,7 @@ Replace these placeholders from current repository evidence:
 - `<V2_BASE_FROZEN_REVISION_OR_BLOCKED>`
 - `<V2_BASE_WEIGHTS_SHA256_OR_BLOCKED>`
 - `<AUTHORIZED_MODEL_ROOT_OR_BLOCKED>`
+- `<POST_COMPLETION_REFRESH_RECEIPT_PATH>`
 
 Do not invent a missing value.
 
@@ -50,17 +51,17 @@ READ FIRST, IN ORDER:
 8. docs/migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md
 9. docs/migrations/siglip2-post-completion/01_AUTHORITY_SCOPE_AND_ACTIVATION.md
 10. docs/migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md
-11. docs/migrations/siglip2-post-completion/07_MIGRATION_SURFACE_SNAPSHOT.md
-12. docs/migrations/siglip2-post-completion/08_HARDCODE_AND_ASSUMPTION_REGISTER.md
-13. docs/migrations/siglip2-post-completion/09_PRESERVE_BOUNDARIES.md
-14. docs/migrations/siglip2-post-completion/10_TARGET_MODEL_PROFILE_DESIGN.md
-15. docs/migrations/siglip2-post-completion/11_V1_TO_V2_BASE_RUNBOOK.md
-16. docs/migrations/siglip2-post-completion/14_TEST_AND_ACCEPTANCE_MATRIX.md
-17. <APPROVED_MIGRATION_DESIGN_PATH>
-18. <CURRENT_IMPLEMENTATION_PLAN_PATH>
+11. <POST_COMPLETION_REFRESH_RECEIPT_PATH>
+12. docs/migrations/siglip2-post-completion/07_MIGRATION_SURFACE_SNAPSHOT.md
+13. docs/migrations/siglip2-post-completion/08_HARDCODE_AND_ASSUMPTION_REGISTER.md
+14. docs/migrations/siglip2-post-completion/09_PRESERVE_BOUNDARIES.md
+15. docs/migrations/siglip2-post-completion/10_TARGET_MODEL_PROFILE_DESIGN.md
+16. docs/migrations/siglip2-post-completion/11_V1_TO_V2_BASE_RUNBOOK.md
+17. docs/migrations/siglip2-post-completion/14_TEST_AND_ACCEPTANCE_MATRIX.md
+18. <APPROVED_MIGRATION_DESIGN_PATH>
+19. <CURRENT_IMPLEMENTATION_PLAN_PATH>
 
-Treat the repository at <V1_COMPLETION_SHA> and the refreshed current-main
-evidence as authority over pre-completion snapshot paths.
+Treat the repository at <V1_COMPLETION_SHA>, the refreshed current-main evidence, and the completed receipt at <POST_COMPLETION_REFRESH_RECEIPT_PATH> as authority over pre-completion snapshot paths. If that receipt is missing or BLOCKED, do not begin migration implementation.
 
 TASK:
 Implement ONLY the approved V1 Base -> V2 Base migration plan.
