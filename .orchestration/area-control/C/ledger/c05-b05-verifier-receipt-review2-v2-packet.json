@@ -1,0 +1,65 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C05-B05-VERIFIER-RECEIPT-REVIEW2",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "portfolio_goal": "C-GOAL",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "primary_review_target": {
+    "task_packet_id": "C05-B05-CONSUMER-RECHECK",
+    "branch": "verification/c05-b05-consumer-recheck-areaC-v2-20261006-0001",
+    "candidate_sha": "bda9c03e78b2f176edcf0a42800ef4b61f18a047",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json",
+    "terminal_receipt_blob": "a52eaefe2be8a817c811df79e48189fc55852766"
+  },
+  "prior_review_to_adjudicate": {
+    "branch": "verification/c05-b05-consumer-recheck-review-areaC-v2-20261006-0001",
+    "branch_head": "5c02ba4cadc460bb6963ac2eb82b4c103a59cc93",
+    "tree": "bf5465ca2b796fdf57454ec921f33bc1c8d5a4c8",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json"
+  },
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "review_claims": [
+    "Independently verify whether the exact B05 adoption record exists, status, candidate SHA/tree, and exact verification binding.",
+    "Independently compare C05 v1.0.3 core consumed_contracts.vip_fvs_coordinator, exact authority Atlas H3-C05 consumed_contracts.vip_fvs_coordinator, B05 adopted candidate coordinator.py blob, and current integration coordinator.py blob. Do not conflate B05 candidate_generation input fingerprints with B05 produced_contracts or H3-C05 consumed contracts.",
+    "Independently assess which assertions in the original verifier receipt are correct or incorrect and whether its no-launch/no-ready disposition remains supported by hard dependency state.",
+    "Adjudicate the first review receipt's finding that authority Atlas pins coordinator a4ed02c...; confirm or refute directly against exact Atlas entry and record exact line/object path evidence.",
+    "Assess materiality for C05 readiness and identify exact required next reconciliation without changing authority."
+  ],
+  "candidate": {
+    "branch": "verification/c05-b05-receipt-review2-areaC-v2-20261006-0001",
+    "worktree": "/Users/yusuf/.codex/worktrees/c05-b05-receipt-review2-areaC-v2-20261006/video-intelligence-pipeline",
+    "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C05-B05-VERIFIER-RECEIPT-REVIEW2/areaC-v2-20261006-0001.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C05-B05-VERIFIER-RECEIPT-REVIEW2/areaC-v2-20261006-0001.json"
+  ],
+  "allowed_scope": [
+    "Read-only review of the exact Git objects and receipts named above.",
+    "Write only the assigned terminal review receipt; commit and non-force push the assigned branch."
+  ],
+  "required_review": [
+    "Give exact evidence for each claim; distinguish source code candidate-vs-integration delta from C05 consumer contract pin equality.",
+    "Return DONE|NEEDS_CONTEXT|BLOCKED|FAILED.",
+    "Record branch, exact receipt commit/head, candidate SHA/tree, changed path, requested routing, and push confirmation in the receipt.",
+    "Commit durable receipt and non-force push before terminal return; parent discovers completion from Git."
+  ],
+  "forbidden_scope": [
+    "Do not edit product code, Atlas, controller state, area state, or either immutable target receipt.",
+    "Do not launch, implement, or mark C05 ready; do not infer C04 completion.",
+    "Do not merge another area's branch or change another area's coordination ref.",
+    "No provider/cloud/media/export/model/Gate work, force push, reset, clean, or canonical-main integration."
+  ],
+  "created_at": "2026-10-06T00:40:00+03:00"
+}

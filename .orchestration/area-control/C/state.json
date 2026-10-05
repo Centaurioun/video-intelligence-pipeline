@@ -18,7 +18,7 @@
     }
   ],
   "active_tasks": [
-    "C05-B05-RECHECK-RECEIPT-REVIEW"
+    "C05-B05-VERIFIER-RECEIPT-REVIEW2"
   ],
   "dependency_waits": [
     {
@@ -44,6 +44,12 @@
       "status": "NEEDS_CONTEXT_WAITING_CONTRACT_QUERY",
       "evidence_ref": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json",
       "note": "Peer terminated without product/test changes. Resume only after authorized staging/base guidance for accepted B02 indexer 8400a3fb... versus integration blob b61db242...; successor authority remains separately unresolved."
+    },
+    {
+      "node": "C05 B05 consumer receipt review disposition",
+      "status": "REVIEW_RECEIPT_CONTESTED_EXACT_ATLAS_RECONCILIATION_PENDING",
+      "evidence_ref": ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json",
+      "note": "The first review says Atlas coordinator pin is a4ed..., but exact H3-C05 Atlas entry appears to pin 7af...; run a fresh independent Git-bound review before accepting either review disposition."
     }
   ],
   "open_outbound_request_ids": [
@@ -58,9 +64,10 @@
     ".orchestration/area-control/C/receipts/c03-lifecycle-peer-attempt-20261005.json",
     ".orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json",
     ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json",
+    ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json",
     ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json"
   ],
-  "updated_at": "2026-10-06T00:35:00+03:00",
+  "updated_at": "2026-10-06T00:40:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
