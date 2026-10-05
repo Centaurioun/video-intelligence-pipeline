@@ -1,0 +1,150 @@
+{
+  "task": "H3-B05-MANIFEST-V2-T1-F1-EVIDENCE-COUNT-RECONCILIATION",
+  "type": "EVIDENCE_REPAIR_ONLY",
+  "status": "PENDING_INDEPENDENT_REVIEW",
+  "base_head": "db90871ae8ecf62ba16acc8c238bca5cfd1f136d",
+  "branch": "reconciliation/h3-b05-manifest-v2-t1-evidence-count-20261005",
+  "candidate": {
+    "sha": "59b5c7546ee05306547fa734447db3f6988cdae5",
+    "tree": "cf8dd703ac83f3086f43820a8d4ca91adef6f753",
+    "plan_base": "734d85b9bbb7e975af231240488907135fbd2856",
+    "product_paths": [
+      "schemas/protected-model-release-manifest.v2.json",
+      "experiments/persistent_local_index/tests/test_model_release_manifest.py"
+    ],
+    "candidate_modified": false
+  },
+  "historical_evidence": {
+    "introduced_together_commit": "acafbe4b2b1af47579268535115ee114361c2401",
+    "artifact_commit_scope": "schema-freeze.json and green.log were both added by the same commit; there is no earlier green.log revision in repository history",
+    "files": [
+      {
+        "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/green.log",
+        "blob": "802a94d371af97440914cc4e86c02598f0ff94e6",
+        "sha256": "0a7e6392c4b22877266f80b2942ad459dbc6bd68012f1441676f5c3771248c4d",
+        "observed_result": "14 passed in 0.01s",
+        "classification": "VALID_DIRECT_EVIDENCE"
+      },
+      {
+        "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/repair-red.log",
+        "blob": "405e70a2ed2dff1e7e10ae07312e6ae616738684",
+        "sha256": "f43d1118eed9ecedbdf41805076277775863b7b9ec0d6625ff46e4a5313757ed",
+        "observed_result": "2 failed, 12 passed",
+        "classification": "VALID_DIRECT_EVIDENCE"
+      },
+      {
+        "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/repair-green.log",
+        "blob": "337104859a7b830f60940ebd77a65f9bfd746a94",
+        "sha256": "f7a3bec363ef6cea193d4cc7fa9ad2b56c5a7474291c49994461aa80347dc518",
+        "observed_result": "14 passed in 0.02s",
+        "classification": "VALID_DIRECT_EVIDENCE"
+      },
+      {
+        "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/schema-freeze.json",
+        "blob": "503e091de1159fcd4b7607b6df6041cfafdf85e6",
+        "sha256": "50fc3e490d962d8c39f24dd41415d36452714e0e0775be07b36458e8e73e8b91",
+        "assertion": "#/green/evidence_path names docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/green.log; #/green/result says 12 passed",
+        "disposition": "INVALID_CONFLICTING_METADATA_ASSERTION; SUPERSEDED_BY_APPEND_ONLY_RECONCILIATION",
+        "classification": "PRESERVED_HISTORICAL_ARTIFACT"
+      },
+      {
+        "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/receipt.json",
+        "blob": "5a2e9d8ae7ab11a8231bae10a2b7ac30e54069ed",
+        "sha256": "03e2e367c01cc03877c71e09b6b4885dd44fb70e7e7e5adea89035ec9b51cf73",
+        "observed_result": "GREEN states green.log: 14 passed and repair-green.log independently records 14 passed",
+        "history": "added in acafbe4b2b1af47579268535115ee114361c2401 and modified in 2f5f89d5a5a22af5f33f422fe2f6c2434bff41b9",
+        "classification": "PRESERVED_HISTORICAL_ARTIFACT"
+      },
+      {
+        "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/independent-review.md",
+        "blob": "48a54ec996a9c90808316241dd28b5e21ab3ee88",
+        "sha256": "a151def3974c15c48c4a58abaa69805975c3b494bb7d4db2c49e46f3cb24f023",
+        "observed_result": "Initial candidate a0d0977... NEEDS WORK; repaired F1 candidate review recorded as PASS with 14 tests, while its check section says pytest was not run in that review worktree",
+        "classification": "PRESERVED_HISTORICAL_ARTIFACT"
+      },
+      {
+        "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-schema/independent-review-v2.md",
+        "blob": "204b557f6da655e78455c5d68d5f70178debb864",
+        "sha256": "a8f9d5f15ab14635041012cbb233e884b212370d4ff9cd1b2b0e4d53801afa4c",
+        "observed_result": "PASS on exact candidate 59b5c7546ee05306547fa734447db3f6988cdae5; review cites exact repaired-candidate test run passing 14 tests",
+        "classification": "PRESERVED_HISTORICAL_ARTIFACT"
+      },
+      {
+        "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-exact-verification/verification.json",
+        "blob": "f8117a5ffb8192c39333161e6eff6ea9786f8cf6",
+        "sha256": "ca28bf460097a745e921e3239a257fd7912d6a825ca94240eacaf2e780788c97",
+        "observed_result": "14 passed in fresh exact-F1 verification; verification disposition remained blocked solely by this count conflict",
+        "history": "verification report commit 97106098043038da539b9f2e9e7b459df8088e57; sync head db90871ae8ecf62ba16acc8c238bca5cfd1f136d",
+        "classification": "PRESERVED_HISTORICAL_ARTIFACT"
+      },
+      {
+        "path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-exact-verification/review.md",
+        "blob": "fcb0fcc8a70462720fa42074574414cecda14936",
+        "sha256": "725042a10d55465e01cde43863773cd024ece66eae2322fa9629556e969fbefc",
+        "observed_result": "Documents VERIFIED_FAIL_EVIDENCE_INCONSISTENCY and directs owner-authorized reconciliation before rerunning exact F1",
+        "classification": "PRESERVED_HISTORICAL_ARTIFACT"
+      }
+    ],
+    "historical_files_modified": false
+  },
+  "evidence_assessment": {
+    "measured_or_directly_observed": [
+      "The exact green.log blob named by schema-freeze.json contains the literal output '14 passed in 0.01s'.",
+      "The exact repair-red.log blob says '2 failed, 12 passed'.",
+      "The exact repair-green.log blob says '14 passed in 0.02s'.",
+      "The exact receipt says GREEN: green.log 14 passed and repair-green.log 14 passed.",
+      "The exact independent-review-v2 memo records the repaired candidate SHA and a 14-test exact-candidate run.",
+      "The exact failed-verification report records fresh exact-F1 pytest output of 14 passed.",
+      "Fresh execution recorded in fresh-verification.log again reports 14 passed on the exact F1 worktree."
+    ],
+    "repository_metadata": [
+      "schema-freeze.json#/green/result is a metadata summary assertion and says 12 passed while naming the immutable green.log blob whose bytes say 14 passed.",
+      "Git history shows schema-freeze.json and green.log first appeared together in commit acafbe4b2b1af47579268535115ee114361c2401; no earlier green.log version exists in reachable history.",
+      "The original receipt was later modified in commit 2f5f89d5a5a22af5f33f422fe2f6c2434bff41b9; that edit did not revise schema-freeze.json or green.log."
+    ],
+    "inference": [
+      "The metadata assertion is internally inconsistent with its named immutable source artifact. For acceptance-count purposes only, the direct log bytes take precedence over this single invalid metadata assertion.",
+      "The 14-test result is independently corroborated by repair-green.log, the receipt, independent-review-v2, the prior exact verification, and this fresh exact-F1 run."
+    ],
+    "not_observed": [
+      "CAUSE_NOT_OBSERVED: repository evidence does not establish why the historical schema-freeze result field contains 12 passed.",
+      "No causal chronology is asserted; in particular, the 12 value is not attributed to pre-repair bookkeeping as fact."
+    ]
+  },
+  "fresh_verification": {
+    "worktree_head": "59b5c7546ee05306547fa734447db3f6988cdae5",
+    "worktree_tree": "cf8dd703ac83f3086f43820a8d4ca91adef6f753",
+    "python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python (Python 3.14.7; pre-existing compatible project environment)",
+    "pytest_command": "PYTHONPATH=experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_release_manifest.py",
+    "pytest_result": "14 passed in 0.01s",
+    "json_command": "python3 -m json.tool schemas/protected-model-release-manifest.v2.json",
+    "json_result": "PASS",
+    "compileall_command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m compileall -q experiments/persistent_local_index/tests/test_model_release_manifest.py",
+    "compileall_result": "PASS",
+    "diff_check_command": "git diff --check 734d85b9bbb7e975af231240488907135fbd2856 59b5c7546ee05306547fa734447db3f6988cdae5",
+    "diff_check_result": "PASS",
+    "environment_mutated": false,
+    "model_execution": false,
+    "downloads": false,
+    "protected_media": false
+  },
+  "reconciliation": {
+    "direct_evidence_hierarchy": [
+      "1. Exact immutable execution output bytes (green.log and fresh-verification.log).",
+      "2. Independently preserved execution outputs (repair-green.log and prior exact verification output).",
+      "3. Corroborating receipt and independent-review-v2 statements tied to the exact F1 SHA.",
+      "4. schema-freeze.json metadata summary; its single #/green/result assertion is invalid because it conflicts with the exact green.log it identifies."
+    ],
+    "disposition": "INVALID_CONFLICTING_METADATA_ASSERTION; SUPERSEDED_BY_APPEND_ONLY_RECONCILIATION",
+    "historical_schema_freeze": "PRESERVED_HISTORICAL_ARTIFACT; unchanged at blob 503e091de1159fcd4b7607b6df6041cfafdf85e6",
+    "cause": "CAUSE_NOT_OBSERVED",
+    "fresh_independent_verifier_safety": "The contradiction is resolved for a fresh exact-F1 verifier if and only if this append-only record is reviewed and accepted: rely on the valid direct 14-test output evidence and disregard only schema-freeze.json#/green/result as an acceptance count. No historical artifact is rewritten and no evidence standard is weakened.",
+    "independent_review": "PENDING"
+  },
+  "problems": ["P-H3-B05-T1-VERIFY-EVIDENCE-COUNT-001"],
+  "unlocks": [],
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-evidence-reconciliation/reconciliation.json",
+    "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-evidence-reconciliation/fresh-verification.log"
+  ]
+}

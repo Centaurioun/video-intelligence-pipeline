@@ -1,0 +1,19 @@
+F1_CANDIDATE_SHA=59b5c7546ee05306547fa734447db3f6988cdae5
+F1_CANDIDATE_TREE=cf8dd703ac83f3086f43820a8d4ca91adef6f753
+PYTHON=/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python
+PYTHON_VERSION=Python 3.14.7
+
+$ PYTHONPATH=experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_release_manifest.py
+..............                                                           [100%]
+14 passed in 0.01s
+
+$ python3 -m json.tool schemas/protected-model-release-manifest.v2.json
+PASS (exit 0)
+
+$ /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m compileall -q experiments/persistent_local_index/tests/test_model_release_manifest.py
+PASS (exit 0)
+
+$ git diff --check 734d85b9bbb7e975af231240488907135fbd2856 59b5c7546ee05306547fa734447db3f6988cdae5
+PASS (exit 0)
+
+No environment mutation, model execution, download, or protected media access.
