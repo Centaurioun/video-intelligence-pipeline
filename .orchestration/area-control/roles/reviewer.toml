@@ -3,6 +3,7 @@ role = "reviewer"
 model_family = "Luna"
 reasoning_effort = "medium"
 write_policy = "review_only"
+required_execution_mode = "peer_thread_for_gating_review"
 product_writes = false
 nested_writer_agents = false
 required_superpowers = ["using-superpowers", "requesting-code-review"]
