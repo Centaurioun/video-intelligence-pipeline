@@ -3,7 +3,7 @@
   "area": "C",
   "task_packet_id": "C05-B05-VERIFIER-RECEIPT-REVIEW2",
   "worker_generation": "areaC-v2-20261006-0001",
-  "status": "READY_TO_DISPATCH",
+  "status": "DISPATCHED_TO_PEER",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -61,5 +61,12 @@
     "Do not merge another area's branch or change another area's coordination ref.",
     "No provider/cloud/media/export/model/Gate work, force push, reset, clean, or canonical-main integration."
   ],
-  "created_at": "2026-10-06T00:40:00+03:00"
+  "created_at": "2026-10-06T00:40:00+03:00",
+  "dispatch": {
+    "accepted": true,
+    "peer_thread_id": "01a10e00-b0ac-76e3-a31f-b9de4edb46f7",
+    "host_id": "local",
+    "requested_at": "2026-10-06T00:42:00+03:00",
+    "thread_status": "NOT_OBSERVED; completion transport is Git receipt"
+  }
 }
