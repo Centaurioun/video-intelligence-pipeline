@@ -1,0 +1,90 @@
+{
+  "task": "H3-B05-T1-S1-ACCOUNT-PROVISIONER-SELECTION-GATE",
+  "decision": "ACCOUNT_PROVISIONER_SELECTION_UNRESOLVED",
+  "plan_head": "7ab9d6065ae1c677e7d34b3febf3f1644668fa4d",
+  "observed_host": {
+    "product": "macOS 26.6.2",
+    "build": "25G83",
+    "architecture": "arm64",
+    "dep_enrolled": false,
+    "mdm_enrolled": false,
+    "bootstrap_token_state": "NOT_OBSERVED: profiles status requires root"
+  },
+  "requirements": [
+    "managed_unique_uid_gid",
+    "non_admin",
+    "non_interactive",
+    "no_usable_interactive_password",
+    "no_caller_owned_home",
+    "securetoken_not_enabled_merely_for_launchd",
+    "controlled_primary_and_supplementary_groups",
+    "documented_reversal_and_removal",
+    "auditable_operation"
+  ],
+  "mechanisms": [
+    {
+      "id": "apple_mdm_account_configuration",
+      "authority": "Apple Device Management Account Configuration command; Apple Platform Deployment local account setup",
+      "exact_host_state": "unavailable_on_observed_enrollment_state; DEP and MDM both report No",
+      "documented_purpose": "Create/configure a local administrator account; command requires supervised macOS device channel",
+      "requirements_met": [],
+      "blocking_gaps": [
+        "requires supervision and device management enrollment absent on host",
+        "creates administrator, violating non_admin",
+        "no evidence for requested managed UID/GID, no usable interactive password, no caller-owned home, controlled groups, or removal semantics"
+      ],
+      "disposition": "REJECTED_FOR_THIS_TASK"
+    },
+    {
+      "id": "apple_dscl_direct_directory_record_edits",
+      "authority": "Exact-host dscl(1) manual; Apple Secure Token deployment guide narrow AuthenticationAuthority example",
+      "exact_host_state": "binary and manual present; no account operation performed",
+      "documented_purpose": "General-purpose Directory Service CRUD; Apple guide illustrates adding SecureToken DisabledTags before setting a programmatically created user password",
+      "requirements_met": [],
+      "blocking_gaps": [
+        "no primary source establishes a managed unique UID/GID allocation/search-policy strategy",
+        "no end-to-end Apple-supported service account create/login/home/group/removal contract evidenced",
+        "direct writes alone do not establish auditable operation, ownership impact, or safe reversal"
+      ],
+      "disposition": "NOT_SELECTED_LOW_LEVEL_TOOL_IS_NOT_A_PROVISIONER_CONTRACT"
+    },
+    {
+      "id": "sysadminctl",
+      "authority": "Exact-host sysadminctl -h output; Apple Secure Token deployment guide",
+      "exact_host_state": "binary present; exact-host help lists add/delete and UID/GID/shell/home/password/admin/roleAccount flags; man page absent",
+      "documented_purpose": "Help describes command options; Apple guide discusses secure-token changes and scripted creation only in that token context",
+      "requirements_met": [],
+      "blocking_gaps": [
+        "no Apple or organization primary source establishes managed unique UID/GID assignment over effective search policy",
+        "help says roleAccount name must start '_' and UID 450-499, while proposal is vipb05svc",
+        "no documented no-password/no-login/no-home semantics or supplementary-group contract",
+        "no organization-approved audit and reversible-removal workflow or ownership-impact process"
+      ],
+      "disposition": "NOT_SELECTED_TOOL_OPTIONS_DO_NOT_PROVE_REQUIRED_SEMANTICS"
+    },
+    {
+      "id": "apple_accounts_configuration_profile",
+      "authority": "Apple Developer Accounts profile payload documentation",
+      "exact_host_state": "publicly documented payload",
+      "documented_purpose": "Enable/disable guest accounts",
+      "requirements_met": [],
+      "blocking_gaps": ["does not create the requested ordinary local service account or its group"],
+      "disposition": "NOT_APPLICABLE"
+    },
+    {
+      "id": "organization_managed_mdm_or_installer_workflow",
+      "authority": "None supplied or discoverable from a registered organization service in this task",
+      "exact_host_state": "NOT_OBSERVED; host reports no MDM/DEP enrollment",
+      "documented_purpose": "Unknown",
+      "requirements_met": [],
+      "blocking_gaps": [
+        "no exact-host organization workflow documentation",
+        "no operator, UID/GID policy, installer identity, audit receipt, or reversal semantics to evaluate"
+      ],
+      "disposition": "UNASSESSED_EXTERNAL_EVIDENCE_REQUIRED"
+    }
+  ],
+  "selected_mechanism": null,
+  "selection_rationale": "No mechanism has primary exact-host evidence for every required predicate. No guessed fallback is permitted.",
+  "host_mutations_performed": false
+}
