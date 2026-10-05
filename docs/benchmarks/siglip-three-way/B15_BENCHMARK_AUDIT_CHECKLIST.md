@@ -1,0 +1,146 @@
+# Post-Run Benchmark Audit Checklist
+
+**Information state:** `TEMPLATE` + `NOT_AUTHORIZED_FOR_EXECUTION`
+
+## Purpose
+
+Provide the final audit gate between completed benchmark runs and a representation decision.
+
+This checklist audits evidence integrity, not model desirability.
+
+## A. Authority and Protocol
+
+- [ ] A01 Benchmark execution was explicitly authorized for the selected media.
+- [ ] A02 ADR-0002 remained current.
+- [ ] A03 Benchmark protocol version recorded.
+- [ ] A04 Winner-rule version recorded.
+- [ ] A05 No full-archive indexing was performed as part of this benchmark unless separately authorized.
+
+## B. Candidate Identity
+
+For every candidate:
+
+- [ ] B01 exact code SHA recorded;
+- [ ] B02 exact model ID recorded;
+- [ ] B03 immutable model revision recorded;
+- [ ] B04 weights digest recorded;
+- [ ] B05 processor/preprocessing identity recorded;
+- [ ] B06 semantic-space ID recorded;
+- [ ] B07 runtime/dependency receipt recorded;
+- [ ] B08 candidate passed post-migration verification;
+- [ ] B09 candidate run status is valid or all deviations are documented.
+
+## C. Frozen Inputs
+
+- [ ] C01 corpus manifest digest matches all candidate runs;
+- [ ] C02 sample-plan digest matches all candidate runs;
+- [ ] C03 query-set digest matches all candidate runs;
+- [ ] C04 relevance protocol version matches;
+- [ ] C05 metrics protocol version matches;
+- [ ] C06 source revisions match across arms;
+- [ ] C07 sample IDs/PTS positions match across arms except recorded failures.
+
+## D. Result Integrity
+
+- [ ] D01 Top-20 raw results preserved for every query/candidate;
+- [ ] D02 deterministic tie-breaker recorded;
+- [ ] D03 short/failed result lists preserved;
+- [ ] D04 raw candidate-local similarity scores used only for within-space audit;
+- [ ] D05 no cross-space score comparison used for winner selection;
+- [ ] D06 result files validate against `B10_result-schema.json`;
+- [ ] D07 run manifests validate structurally against the frozen template requirements.
+
+## E. Annotation Integrity
+
+- [ ] E01 pooled hits deduplicated by stable sample identity;
+- [ ] E02 candidate origin removed before blinded relevance judging;
+- [ ] E03 randomization seed recorded;
+- [ ] E04 relevance judgments frozen before candidate comparison;
+- [ ] E05 adjudication records preserved;
+- [ ] E06 final relevance grades rejoined correctly to candidate rankings;
+- [ ] E07 no reviewer used candidate identity to resolve relevance ambiguity.
+
+## F. Metrics Integrity
+
+- [ ] F01 Success@1/5/10 computed per frozen definition;
+- [ ] F02 Recall@5/10 limited to eligible queries;
+- [ ] F03 nDCG formula matches B07;
+- [ ] F04 not-computable cases preserved;
+- [ ] F05 macro query aggregation used for headline quality;
+- [ ] F06 paired bootstrap uses query-level resampling;
+- [ ] F07 bootstrap seed and repetition count recorded;
+- [ ] F08 language/category/difficulty slices use frozen query metadata;
+- [ ] F09 no post-hoc metric substitution occurred.
+
+## G. Performance Integrity
+
+- [ ] G01 performance run order follows/fairly implements B08;
+- [ ] G02 index-build repetition count/fallback documented;
+- [ ] G03 model-load and warm-query timing separated;
+- [ ] G04 warm-up calls excluded from timed warm results;
+- [ ] G05 memory method documented;
+- [ ] G06 storage method documented;
+- [ ] G07 failed/OOM runs retained;
+- [ ] G08 hardware/runtime differences disclosed;
+- [ ] G09 no small-corpus timing presented as measured 400h timing.
+
+## H. Bias Audit
+
+- [ ] H01 `B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md` completed;
+- [ ] H02 no unresolved Critical bias finding exists;
+- [ ] H03 known limitations copied into final report;
+- [ ] H04 winner sensitivity analysis completed.
+
+## I. Winner-Rule Audit
+
+- [ ] I01 all candidates pass/fail eligibility gate explicitly;
+- [ ] I02 primary metric deltas calculated correctly;
+- [ ] I03 practical-equivalence bands applied before cost;
+- [ ] I04 So400m cost tier calculated from frozen operational measures;
+- [ ] I05 Turkish guardrail evaluated;
+- [ ] I06 stability veto evaluated;
+- [ ] I07 no weighted composite invented post hoc;
+- [ ] I08 final outcome follows B13 or is marked inconclusive.
+
+## J. Reproducibility
+
+- [ ] J01 every candidate has a run manifest;
+- [ ] J02 raw ranked outputs are retained;
+- [ ] J03 relevance judgments are retained;
+- [ ] J04 metric outputs are retained;
+- [ ] J05 performance outputs are retained;
+- [ ] J06 report references immutable/reproducible artifacts;
+- [ ] J07 invalid/failed runs are preserved and labeled.
+
+## Audit Outcome
+
+Choose exactly one:
+
+- [ ] `AUDIT_PASS_DECISION_ELIGIBLE`
+- [ ] `AUDIT_PASS_WITH_NONBLOCKING_LIMITATIONS`
+- [ ] `AUDIT_FAIL_RERUN_REQUIRED`
+- [ ] `AUDIT_BLOCKED`
+
+## Audit Receipt
+
+```text
+benchmark_id:
+protocol_version:
+audit_date:
+auditor:
+candidate_run_ids:
+corpus_digest:
+sample_plan_digest:
+query_set_digest:
+judgment_digest:
+metrics_output_digest:
+performance_output_digest:
+bias_status:
+critical_findings:
+nonblocking_limitations:
+audit_outcome:
+```
+
+A passing audit makes the benchmark eligible for a representation decision.
+
+It does not authorize full-archive indexing or production promotion.
