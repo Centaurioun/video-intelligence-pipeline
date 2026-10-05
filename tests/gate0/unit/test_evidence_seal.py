@@ -470,6 +470,73 @@ def test_failed_object_index_publication_leaves_real_object_database_unchanged(
     assert not Path(link_calls[-1][1]).exists()
 
 
+def test_competing_pack_visibility_after_link_error_is_reread_before_success(
+    n4b_case, monkeypatch,
+):
+    module = _seal_module()
+    root = n4b_case["root"]
+    objects_before = _repository_object_ids(root)
+    original_link = module.os.link
+    original_git_input = module._git_input
+    original_unlink = module.Path.unlink
+    competitor_finished = threading.Event()
+    competitor_errors = []
+    pack_visible = False
+    real_odb_reads = []
+    final_unlinks = []
+
+    def competing_pack_link(source, destination):
+        try:
+            original_link(source, destination)
+        except Exception as exc:
+            competitor_errors.append(exc)
+        finally:
+            competitor_finished.set()
+
+    def fail_after_competitor_makes_pack_visible(source, destination, *args, **kwargs):
+        nonlocal pack_visible
+        if Path(destination).suffix == ".pack":
+            competitor = threading.Thread(
+                target=competing_pack_link, args=(source, destination), daemon=True,
+            )
+            competitor.start()
+            assert competitor_finished.wait(5)
+            competitor.join(5)
+            assert not competitor_errors, competitor_errors
+            pack_visible = True
+            raise OSError("synthetic losing pack-link race")
+        return original_link(source, destination, *args, **kwargs)
+
+    def observe_real_odb_reads(
+        argv, cwd, input_bytes, *, index_file=None,
+        object_directory=None, alternate_object_directory=None,
+    ):
+        if pack_visible and object_directory is None and alternate_object_directory is None:
+            real_odb_reads.append(argv)
+        return original_git_input(
+            argv, cwd, input_bytes, index_file=index_file,
+            object_directory=object_directory,
+            alternate_object_directory=alternate_object_directory,
+        )
+
+    def record_final_unlink(path, *args, **kwargs):
+        if Path(path).suffix in {".pack", ".idx"}:
+            final_unlinks.append(Path(path))
+        return original_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(module.os, "link", fail_after_competitor_makes_pack_visible)
+    monkeypatch.setattr(module, "_git_input", observe_real_odb_reads)
+    monkeypatch.setattr(module.Path, "unlink", record_final_unlink)
+    result = module.seal_n4b(n4b_case["s7"], n4b_case["handoff"])
+
+    assert result.outcome is constants_mod.N4BPublicationOutcome.SUCCESS
+    assert pack_visible and competitor_finished.is_set()
+    assert real_odb_reads and ("cat-file", "-t", result.commit_sha) in real_odb_reads
+    assert _repository_object_ids(root) - objects_before
+    assert not final_unlinks
+    assert git_mod.commit_parent(result.commit_sha) == n4b_case["s7"].commit_sha
+
+
 def test_index_directory_sync_failure_refuses_before_pack_visibility(n4b_case, monkeypatch):
     module = _seal_module()
     objects_before = _repository_object_ids(n4b_case["root"])
