@@ -65,10 +65,16 @@
     "status": "PASS",
     "transient_application_subject_unchanged": true,
     "task11_p19_p20_behavior_unchanged": true,
-    "measurement_only_digest_keys": ["requirements_blob_sha256", "cms_signature_blob_sha256"],
+    "measurement_only_digest_keys": [
+      "requirements_blob_sha256",
+      "cms_signature_blob_sha256"
+    ],
     "s9_inventory_member_count": 8,
     "s9_inventory_expected_set_independent_literal": true,
-    "task15_successor_behavior_delta": {"behavior_delta": [], "authority_delta": []}
+    "task15_successor_behavior_delta": {
+      "behavior_delta": [],
+      "authority_delta": []
+    }
   },
   "FALSE_GREEN_ATTACKS": {
     "production_table_derived_paths": "defeated by test-owned literal expected path/field vector and separate seal-oracle tests",
@@ -95,6 +101,7 @@
   },
   "PROBLEMS": [],
   "CONTROLLER_PROMOTION_ADMISSIBLE": true,
-  "PUSH_STATUS": "PENDING",
-  "NEXT_ACTION": "A06 controller adoption and A07 readiness"
+  "PUSH_STATUS": "PUSHED_NON_FORCE",
+  "NEXT_ACTION": "A06 controller adoption and A07 readiness",
+  "PUSHED_BRANCH": "verification/h3-a06-tasks9-10-exact-20261005"
 }
