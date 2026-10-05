@@ -1,0 +1,44 @@
+{
+  "gate_id": "C03_PRODUCTION_TRUST_REGISTRY_PUBLICATION_GATE",
+  "reserved_path": "schemas/c03/enumeration_trust_registry.v1.json",
+  "status": "RESERVED_UNPUBLISHED",
+  "mandatory_preconditions": [
+    {
+      "name": "exact_producer_implementation_digest",
+      "description": "Exact SHA-256 digest of the frozen source scope enumerator implementation file.",
+      "evidence_class": "MEASURED"
+    },
+    {
+      "name": "exact_configuration_digests",
+      "description": "Sorted, unique canonical SHA-256 digests of all approved configuration envelopes.",
+      "evidence_class": "MEASURED"
+    },
+    {
+      "name": "exact_issuer_identities_and_roles",
+      "description": "Authenticated store writer identities assigned to ENUMERATE_SOURCE_SCOPE_POLICY and ENUMERATION_RECEIPT roles.",
+      "evidence_class": "MEASURED"
+    },
+    {
+      "name": "reviewed_registry_generation",
+      "description": "Positive signed-63-bit integer generation approved by architecture owner.",
+      "evidence_class": "MEASURED"
+    },
+    {
+      "name": "canonical_registry_bytes",
+      "description": "RFC 8785 canonical JSON bytes matching schema vip_fvs.enumeration_trust_registry.v1.",
+      "evidence_class": "MEASURED"
+    },
+    {
+      "name": "computed_registry_digest",
+      "description": "SHA-256 digest of canonical_registry_bytes.",
+      "evidence_class": "MEASURED"
+    },
+    {
+      "name": "release_composition_root_pin",
+      "description": "TrustRegistryReleasePin(expected_registry_generation, expected_registry_digest) configured in application composition root.",
+      "evidence_class": "MEASURED"
+    }
+  ],
+  "runtime_invariant": "Fail-closed if either registry file or release pin is absent or mismatched.",
+  "empty_registry_policy": "Empty registry contains 0 trusted producers and 0 trusted issuers; never authorizes any operation."
+}
