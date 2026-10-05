@@ -1,0 +1,37 @@
+{
+  "schema_version": "h3-b05-local-file-evidence.v1",
+  "file_path": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed/BIG_VISION_LICENSE.txt",
+  "file_name": "BIG_VISION_LICENSE.txt",
+  "observed_at": "2026-10-05T01:18:31.340119+00:00",
+  "size_bytes": 11356,
+  "stat": {
+    "mode_octal": "0o100644",
+    "mode_permissions": "-rw-r--r--",
+    "inode": 92998968,
+    "device": 16777230,
+    "num_hard_links": 1,
+    "uid": 501,
+    "gid": 20,
+    "mtime_epoch": 1789286050.3454478,
+    "mtime_iso": "2026-09-13T07:54:10.345448+00:00",
+    "ctime_epoch": 1789286050.3454478,
+    "ctime_iso": "2026-09-13T07:54:10.345448+00:00",
+    "atime_epoch": 1789286050.3758233,
+    "atime_iso": "2026-09-13T07:54:10.375823+00:00"
+  },
+  "digests": {
+    "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+    "sha1": "58853eb8199b5afe72a73a25fd8cf8c94285174b",
+    "md5": "2b42edef8fa55315f34f2370b4715ca9"
+  },
+  "content_analysis": {
+    "encoding_detected": "utf-8/ascii",
+    "line_count": 201,
+    "ends_with_newline": false,
+    "has_crlf": false,
+    "has_cr_only": false,
+    "null_bytes_present": false,
+    "title": "Apache License Version 2.0, January 2004",
+    "is_complete_apache_2_0_text": true
+  }
+}
