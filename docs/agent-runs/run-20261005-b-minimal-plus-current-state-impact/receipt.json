@@ -38,7 +38,10 @@
     "present_local": false,
     "present_remote": false,
     "other_remaining_work_authority_pointer": false,
-    "gate_scoped_refs_unrelated": ["refs/heads/controller/gate1/portfolio-v1", "refs/heads/controller/gate2/portfolio-v1"]
+    "gate_scoped_refs_unrelated": [
+      "refs/heads/controller/gate1/portfolio-v1",
+      "refs/heads/controller/gate2/portfolio-v1"
+    ]
   },
   "CAS_STATUS": "IMPLEMENTABLE_WITHOUT_FORCE_IF_MONOTONIC_FAST_FORWARD_AND_EXPECTED_OLD_OID_ARE_PROVEN_IN_BARE_REPO_RACE_FIXTURES_AND_HOSTING_BEHAVIOR; P0A_REQUIRED",
   "CURRENT_STATE_DELTAS": {
@@ -51,9 +54,15 @@
   "PLAN_AMENDMENTS_REQUIRED": [],
   "PROBLEMS": [],
   "DURABLE_HANDOFF": "docs/agent-runs/run-20261005-b-minimal-plus-current-state-impact/",
-  "PUSH_STATUS": "PENDING_FINAL_FETCH",
-  "NEXT_ACTION": "Owner decision; no implementation executed",
+  "PUSH_STATUS": "PUSHED_NON_FORCE",
+  "NEXT_ACTION": "Owner decision; future P0a must fetch and resolve the exact current controller head at its start; no implementation executed",
   "NO_CONTROLLER_WRITES": true,
   "NO_AUTHORITY_REF_CREATED": true,
-  "NO_P0A_EXECUTION": true
+  "NO_P0A_EXECUTION": true,
+  "AUDIT_PUBLICATION": {
+    "initial_published_commit": "cb442a4130dae57f8c921aeea319f1cb6325c317",
+    "initial_published_tree": "9664f415c2c0110af8e16680ff197699fcd89d5a",
+    "method": "normal non-force fast-forward push to the assigned integration branch",
+    "scope": "only this authorized docs/agent-runs audit directory"
+  }
 }

@@ -73,7 +73,7 @@ Approval consequences:
 **Plan amendments required:** None on this snapshot; P0a must refresh its parameters and P4 must preserve any later unrelated adoption.  
 **Problems:** None identified for B-Minimal+ plan soundness. B05 adoption and C03 broad reconciliation remain independent pending controller outcomes.  
 **Durable handoff:** This directory; see `receipt.json`.  
-**Push status:** Pending final fetch and non-force publication of this audit only.  
+**Push status:** `PUSHED_NON_FORCE`; audit artifacts published on the assigned integration branch.  
 **Next action:** Owner reviews this packet and decides whether to authorize P0a.
 
 ## Scope boundary
