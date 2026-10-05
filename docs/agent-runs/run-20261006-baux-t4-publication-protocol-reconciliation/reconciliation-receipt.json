@@ -1,0 +1,71 @@
+{
+  "schema_version": "baux-t4-publication-reconciliation-receipt-v1",
+  "task": "B-AUX-MANIFEST-V2-T4-PUBLICATION-PROTOCOL-RECONCILIATION",
+  "status": "READY_FOR_T4R_EXECUTION",
+  "review_mode": "SELF_REVIEW_NO_SUBAGENT_TOOL",
+  "review_disposition": "NO_REMAINING_CRITICAL_OR_IMPORTANT_FINDINGS",
+  "approved_authority": {
+    "spec": {
+      "path": "docs/superpowers/specs/2026-10-06-baux-manifest-v2-t4-publication-protocol-reconciliation-design.md",
+      "approved_commit": "2bec4e6a5615ca68a97a6c206769382e363eb908",
+      "blob_sha": "406bdff6ff6770fa29e44d788d6079cf8ffef8b2"
+    },
+    "plan": {
+      "path": "docs/superpowers/plans/2026-10-06-baux-manifest-v2-t4-publication-protocol-reconciliation-plan.md",
+      "approved_content_commit": "7bc6a4a25654a82ac35533f8c97e9fd48ddfeff2",
+      "blob_sha": "7b86ca0a16a5756ccd98dbe37bc7a3012279cd53"
+    }
+  },
+  "package_artifacts": {
+    "authority_map_blob": "d1da0a925db59298abef4f64c6e93e1f9c9bcebe",
+    "historical_candidate_disposition_blob": "b148cd9d50086c166fc6ed2671dc035e6b8cf6c0",
+    "test_matrix_amendment_blob": "7dcdb3aeb87631c408e218f6133644b66c4a4149",
+    "publication_state_machine_blob": "21f183a7d0c9c34ed24a082f505433693e4f3a37",
+    "task_dag_amendment_blob": "bea89d7e0cb869d39016c2f8fb627cc08508fd21",
+    "t4r_execution_packet_blob": "b4c8f377a56cf0055b97493b230d4b1a71f7cf3c",
+    "baux_resume_handoff_blob": "b1259983758c3e56f63e369154f291f03793c69b",
+    "final_self_review_blob": "58cc284c7e29c77edbfbc04e3fdbf9deaaf0ee79"
+  },
+  "runtime_policy": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "head": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
+  },
+  "future_execution": {
+    "task_id": "B-AUX-MANIFEST-V2-T4R",
+    "base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+    "base_tree": "c57351ad26ecf23f111ac0924f28b3ea27e75b29",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "produced_freeze": "F4R"
+  },
+  "historical_candidates": {
+    "disposition": "DIAGNOSTIC_ONLY_NOT_ACCEPTED_NOT_EXECUTION_BASE",
+    "shas": [
+      "44133305a852ddb4be4896f5d209409347feb37a",
+      "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
+      "11d392b7e152c792670abf1fcac4d0258bf70108",
+      "c3c35bdf197524032963f12d18f13e58b5b92173"
+    ]
+  },
+  "scope_audit": {
+    "product_files_changed": false,
+    "product_tests_changed": false,
+    "schemas_changed": false,
+    "atlas_or_controller_authority_changed": false,
+    "canonical_main_changed": false,
+    "gate_promoted": false,
+    "protected_or_archive_media_used": false,
+    "provider_or_cloud_called": false,
+    "model_acquired_or_executed": false
+  },
+  "downstream": {
+    "t5_status": "LOCKED_PENDING_F4R",
+    "unlock_requires": [
+      "INDEPENDENT_PEER_REVIEW_APPROVE",
+      "EXACT_CANDIDATE_VERIFIED_PASS"
+    ]
+  },
+  "review_limitation": "No fresh reviewer dispatch primitive is exposed in this ChatGPT harness. Final package review is author self-review and is recorded explicitly; no canonical-main merge is requested.",
+  "next_action": "Steer the already-claimed B-AUX Main Controller to adopt this package and dispatch exactly one T4R peer Luna Medium writer from exact F3 under Peer Worker Lifecycle v2."
+}
