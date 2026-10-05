@@ -1,0 +1,81 @@
+{
+  "schema_version": "h3-b05-primary-exact-verification.v1",
+  "task": "H3-B05-PRIMARY-NODE-EXACT-FEATURE-VERIFICATION",
+  "status": "NEEDS_REPAIR",
+  "base_sha": "4e03ae874fb78684c1410fb232a071ae697b4224",
+  "candidate_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "candidate_tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/lanes/cli.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/integration_tests.json",
+    ".orchestration/remaining-work/runs/H3-B05/review/feature-authority-review.json",
+    ".orchestration/remaining-work/runs/H3-B05/review/remediation-disposition.json",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "contract_fingerprints": {
+    "vip_fvs_coordinator": {"expected": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e", "observed_at_base": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e", "status": "MATCH"},
+    "vip_fvs_retrieval_adapter": {"expected": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6", "observed_at_base": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6", "status": "MATCH"},
+    "vip_fvs_semantic_index": {"expected": "e81fd15ee243b59b02bace14131c9d6b39b66701", "observed_at_base": "e81fd15ee243b59b02bace14131c9d6b39b66701", "status": "MATCH"},
+    "resource_policy_v5": {"expected": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9", "observed_at_base": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9", "status": "MATCH"},
+    "vip_fvs_cli": {"expected": "821bcd239baa60d5feae77bf55db2aa8489a07c3", "observed_at_base": "821bcd239baa60d5feae77bf55db2aa8489a07c3", "status": "MATCH"}
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py",
+    "result": "18 passed in 0.61s",
+    "execution": "synthetic/fake fixtures only; no actual media or model execution"
+  },
+  "static_checks": {
+    "compileall": "PASS: python3 -m compileall -q src/vip_fvs",
+    "diff_check": "PASS: git diff --check BASE CANDIDATE",
+    "tracked_secret_scan": "PASS: high-confidence scan found no tracked candidate matches",
+    "workspace_verifier": {
+      "result": "FAIL with 4 conditions",
+      "baseline_reproduced_at": "4e03ae874fb78684c1410fb232a071ae697b4224",
+      "conditions": [
+        "lane branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent",
+        "src/vip_fvs/semantic_index.py is classified outside the legacy source authorization allowlist"
+      ],
+      "candidate_and_base_outputs_match": true
+    }
+  },
+  "authorization_review": {
+    "index_local": "PASS: real mode requires authorization, validates exact source path and SHA-256 plus model/index scope before _real_runtime opens the model; post-open model identity and semantic-space checks run before indexing",
+    "query_local": "PARTIAL: real mode validates a record digest, query digest, index/model roots and identities, allowed embed/retrieve stages, expiry/local/revocation state, and semantic-space equality before returning results; query accepts no source path and validator reads no source path",
+    "finding": "H3-B05-PRIMARY-001",
+    "detail": "The query authorization does not bind top_k although top_k controls the number of returned hits. A caller can increase --top-k while reusing the same digest-bound authorization, widening the authorized result disclosure."
+  },
+  "provenance_review": "PASS: index summary retains deterministic per-source digest, disposition, and row bounds; invocation refs have stable operation defaults; query hits preserve B04 generation/space identity and source provenance.",
+  "feature_review": {
+    "b04_engine_seam": "PASS",
+    "independent_index_and_query": "PASS",
+    "query_source_free_and_read_only": "PASS: no source parameter; coordinator calls engine.query only",
+    "index_excludes_editorial_refinement_render_qc": "PASS",
+    "explicit_fake_mode_no_implicit_fallback": "PASS",
+    "real_mode_inputs_fail_closed": "PASS",
+    "semantic_space_equality": "PASS",
+    "old_cli_commands_preserved": "PASS",
+    "multi_source_creep": "NONE_OBSERVED",
+    "semantic_timestamp_promotion": "NONE_OBSERVED",
+    "new_daemon_or_network_behavior": "NONE_OBSERVED"
+  },
+  "problems": [
+    {
+      "id": "H3-B05-PRIMARY-001",
+      "severity": "BLOCKER",
+      "area": "query authorization scope",
+      "status": "OPEN",
+      "evidence": "src/vip_fvs/cli.py:_load_query_authorization validates query/index/model/stages but not args.top_k; query-local parser exposes --top-k and coordinator returns that many hits.",
+      "impact": "A valid query authorization can be replayed with a larger result limit than the authorized invocation scope.",
+      "required_action": "Repair or explicitly reconcile query authorization scope to bind and validate top_k, then rerun exact verification. Not performed in this VERIFY_ONLY task."
+    }
+  ],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-B05/primary-exact-verification/receipt.json",
+  "push_status": "PENDING",
+  "unlocks": [],
+  "next_action": "Repair H3-B05-PRIMARY-001 in an authorized repair task, then rerun this exact candidate verification."
+}
