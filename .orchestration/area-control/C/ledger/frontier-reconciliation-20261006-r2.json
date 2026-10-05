@@ -45,10 +45,18 @@
     ]
   },
   "terminal_disposition": {
-    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "area_status": "OWNER_ACTION_REQUIRED",
     "active_tasks": [],
     "independent_authorized_work_exhausted": true,
-    "why": "No dependency-safe implementation or gating review can proceed: C03 lacks the accepted source/base route, C04 depends on full C03, and C05 depends on C04 plus B05 staging. The separate successor-authority decision remains open and is not treated as resolved. Peer review R3 is retained but undispatched because create_thread rejected four managed-worktree variants; no native fallback was used."
+    "why": "The bounded C03 lifecycle task reached NEEDS_CONTEXT and was reconciled. No dependency-safe implementation or gating review can proceed: C03 lacks the accepted source/base route, C04 depends on full C03, and C05 depends on C04 plus B05 staging. All independently executable C work is exhausted. The separate successor-authority decision remains open and is not treated as resolved. Peer review R3 is retained but undispatched because create_thread rejected four managed-worktree variants; no native fallback was used.",
+    "minimum_owner_decision_packet": {
+      "request_id": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01",
+      "question": "Should successor-enumeration/snapshot authority work remain a required part of full H3-C03 completion?",
+      "options": [
+        "A: Explicitly disposition the separate work outside current C03 criteria and authorize reconciliation against frozen v1.0.2 lifecycle scope.",
+        "B: Define its bounded scope and authorize the required versioned core/Atlas/controller transition before C04."
+      ]
+    }
   },
-  "created_at": "2026-10-06T01:25:35+03:00"
+  "created_at": "2026-10-06T01:28:31+03:00"
 }
