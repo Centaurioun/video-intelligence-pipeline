@@ -19,6 +19,12 @@ ROOT_TASK_IDS = ["H3-A07", "H3-B05", "H3-C05", "H3-D05", "H3-E05", "H3-F03"]
 def matrix_fixture(tmp_path_factory):
     fixture = source_matrix_fixture.__wrapped__(tmp_path_factory)
     fixture["path"] = fixture["repo"].parent / "matrix.json"
+    subprocess.run(
+        ["git", "-C", str(fixture["repo"]), "branch", "synthetic-target", fixture["base_sha"]],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
     return fixture
 
 
@@ -30,9 +36,16 @@ def write_matrix(matrix_fixture, document=None, *, raw_bytes=None):
 
 
 def requested_binding(document):
+    selection_refs = {
+        json.dumps(ref, sort_keys=True, separators=(",", ":")): ref
+        for ref in document["candidates"][0]["evidence_refs"]
+        if ref["locator"]["path"].endswith("selection-manifest.json")
+    }
+    assert len(selection_refs) == 1
     return {
         "$binding": {
             "matrix_digest": document["matrix_digest"],
+            "selection_manifest_ref": copy.deepcopy(next(iter(selection_refs.values()))),
             "root_task_ids": list(document["root_task_ids"]),
             "integration_order_constraints": copy.deepcopy(document["integration_order"]["constraints"]),
             "requested_actions": [],
@@ -90,6 +103,7 @@ def test_valid_exact_six_root_binding_returns_only_verified_consumption_data(mat
 
     assert calls == []
     assert validated.matrix_digest == matrix_fixture["document"]["matrix_digest"]
+    assert dict(validated.selection_manifest_ref) == requested_binding(matrix_fixture["document"])["$binding"]["selection_manifest_ref"]
     assert validated.root_task_ids == tuple(ROOT_TASK_IDS)
     assert validated.candidates == tuple(
         CandidateIdentity(candidate["task_id"], candidate["candidate_sha"], candidate["tree_sha"], candidate["candidate_generation"])
@@ -157,6 +171,95 @@ def test_different_matrix_digest_fails_before_mutation(matrix_fixture, monkeypat
     assert_rejected_without_mutation(matrix_fixture, monkeypatch, requested=binding)
 
 
+def test_different_selection_manifest_ref_fails_before_mutation(matrix_fixture, monkeypatch):
+    from scripts.remaining_work_convergence import ConvergenceMatrixError
+    from scripts import remaining_work_convergence_consumer as consumer
+
+    write_matrix(matrix_fixture)
+    binding = requested_binding(matrix_fixture["document"])
+    binding["$binding"]["selection_manifest_ref"]["sha256"] = "f" * 64
+    calls = []
+    monkeypatch.setattr(consumer, "_apply_integration", lambda *args, **kwargs: calls.append(args), raising=False)
+    with pytest.raises(ConvergenceMatrixError) as caught:
+        consumer.validate_g02_candidate_binding(matrix_fixture["path"], binding, matrix_fixture["repo"])
+    assert caught.value.code == "SELECTION_MANIFEST_MISMATCH", str(caught.value)
+    assert calls == []
+
+
+def test_same_matrix_with_substituted_valid_selection_manifest_fails(matrix_fixture, monkeypatch):
+    from scripts import remaining_work_convergence_consumer as consumer
+    from scripts.remaining_work_convergence import ConvergenceMatrixError
+
+    write_matrix(matrix_fixture)
+    binding = requested_binding(matrix_fixture["document"])
+    from test_remaining_work_convergence import evidence
+
+    original_ref = binding["$binding"]["selection_manifest_ref"]
+    raw = subprocess.run(
+        ["git", "-C", str(matrix_fixture["repo"]), "cat-file", "blob", original_ref["locator"]["object_id"]],
+        check=True,
+        capture_output=True,
+    ).stdout
+    alternate = json.loads(raw.decode("utf-8"))
+    alternate["created_by"] = "different-valid-selection"
+    alternate_ref, _ = evidence(
+        matrix_fixture["repo"],
+        "evidence/alternate-selection-manifest.json",
+        alternate,
+        "alternate but valid selection identity",
+    )
+    binding["$binding"]["selection_manifest_ref"] = alternate_ref
+    with pytest.raises(ConvergenceMatrixError) as caught:
+        consumer.validate_g02_candidate_binding(matrix_fixture["path"], binding, matrix_fixture["repo"])
+    assert caught.value.code == "SELECTION_MANIFEST_MISMATCH"
+
+
+@pytest.mark.parametrize("mutation", ["missing", "unknown"])
+def test_request_selection_binding_is_closed(matrix_fixture, monkeypatch, mutation):
+    from scripts import remaining_work_convergence_consumer as consumer
+    from scripts.remaining_work_convergence import ConvergenceMatrixError
+
+    write_matrix(matrix_fixture)
+    binding = requested_binding(matrix_fixture["document"])
+    if mutation == "missing":
+        del binding["$binding"]["selection_manifest_ref"]
+    else:
+        binding["$binding"]["selection_manifest_sha256"] = "f" * 64
+    calls = []
+    monkeypatch.setattr(consumer, "_apply_integration", lambda *args, **kwargs: calls.append(args), raising=False)
+    with pytest.raises(ConvergenceMatrixError) as caught:
+        consumer.validate_g02_candidate_binding(matrix_fixture["path"], binding, matrix_fixture["repo"])
+    assert caught.value.code == "REQUEST_BINDING_INVALID"
+    assert calls == []
+
+
+def test_approved_target_movement_fails_before_mutation(matrix_fixture, monkeypatch):
+    from scripts.remaining_work_convergence import ConvergenceMatrixError
+    from scripts import remaining_work_convergence_consumer as consumer
+
+    write_matrix(matrix_fixture)
+    moved = subprocess.run(
+        ["git", "-C", str(matrix_fixture["repo"]), "commit-tree", matrix_fixture["document"]["candidates"][0]["tree_sha"], "-p", matrix_fixture["base_sha"]],
+        input="synthetic target movement\n",
+        text=True,
+        check=True,
+        capture_output=True,
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "-C", str(matrix_fixture["repo"]), "update-ref", "refs/heads/synthetic-target", moved],
+        check=True,
+        capture_output=True,
+    )
+    calls = []
+    monkeypatch.setattr(consumer, "_apply_integration", lambda *args, **kwargs: calls.append(args), raising=False)
+    with pytest.raises(ConvergenceMatrixError) as caught:
+        consumer.validate_g02_candidate_binding(
+            matrix_fixture["path"], requested_binding(matrix_fixture["document"]), matrix_fixture["repo"]
+        )
+    assert caught.value.code == "APPROVED_TARGET_MOVED", str(caught.value)
+    assert calls == []
+
+
 def test_different_root_commit_sha_fails_before_mutation(matrix_fixture, monkeypatch):
     write_matrix(matrix_fixture)
     binding = requested_binding(matrix_fixture["document"])
@@ -185,13 +288,11 @@ def test_newer_candidate_generation_with_same_task_id_fails(matrix_fixture, monk
     assert_rejected_without_mutation(matrix_fixture, monkeypatch, requested=binding)
 
 
-def test_valid_matrix_for_another_generation_is_rejected_against_requested_generation(matrix_fixture, monkeypatch):
+def test_matrix_generation_substitution_without_matching_selection_is_refused(matrix_fixture, monkeypatch):
     from scripts.remaining_work_convergence import ConvergenceMatrixError
-    from scripts.remaining_work_convergence_pairs import verify_complete_matrix
     from scripts import remaining_work_convergence_consumer as consumer
 
-    original = matrix_fixture["document"]
-    document = copy.deepcopy(original)
+    document = copy.deepcopy(matrix_fixture["document"])
     candidate = document["candidates"][0]
     generation = "generation-H3-A07-002"
 
@@ -252,14 +353,15 @@ def test_valid_matrix_for_another_generation_is_rejected_against_requested_gener
         receipt,
         "alternate candidate generation receipt",
     )
-    candidate["evidence_refs"] = [receipt_ref]
+    candidate["evidence_refs"] = [
+        ref for ref in candidate["evidence_refs"]
+        if ref["locator"]["path"].rsplit("/", 1)[-1] != "terminal-receipt.json"
+    ] + [receipt_ref]
 
     raw = seal(document)
-    verify_complete_matrix(document, raw, matrix_fixture["repo"])
     matrix_fixture["path"].write_bytes(raw)
 
     binding = requested_binding(document)
-    binding[ROOT_TASK_IDS[0]]["candidate_generation"] = original["candidates"][0]["candidate_generation"]
     calls = []
     monkeypatch.setattr(consumer, "_apply_integration", lambda *args, **kwargs: calls.append(args), raising=False)
     with pytest.raises(ConvergenceMatrixError) as caught:

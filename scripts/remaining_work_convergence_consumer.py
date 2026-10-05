@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +15,13 @@ from scripts.remaining_work_convergence_pairs import verify_complete_matrix
 
 _BINDING_KEY = "$binding"
 _BINDING_FIELDS = frozenset(
-    {"matrix_digest", "root_task_ids", "integration_order_constraints", "requested_actions"}
+    {
+        "matrix_digest",
+        "selection_manifest_ref",
+        "root_task_ids",
+        "integration_order_constraints",
+        "requested_actions",
+    }
 )
 _CANDIDATE_FIELDS = frozenset({"candidate_sha", "tree_sha", "candidate_generation"})
 _REQUESTED_ACTION_FIELDS = frozenset({"adjudication_id", "subject_task_ids", "action_id"})
@@ -68,6 +75,10 @@ class ValidatedMatrix:
     """Immutable, verified G01 data permitted for G02 consumption."""
 
     matrix_digest: str
+    selection_manifest_ref: Mapping[str, object]
+    approved_target_identity: str
+    closure_target_heads: tuple[str, ...]
+    stale_base_statuses: tuple[str, ...]
     root_task_ids: tuple[str, ...]
     candidates: tuple[CandidateIdentity, ...]
     allowed_mechanical_actions: tuple[Mapping[str, object], ...]
@@ -94,6 +105,88 @@ def _read_and_verify(matrix_path: Path, repo_root: Path) -> Mapping[str, object]
     # Always validate the exact bytes read from disk before comparing a caller binding.
     verify_complete_matrix(document, raw_bytes, Path(repo_root))
     return document
+
+
+def _selection_manifest_ref(document: Mapping[str, object], repo_root: Path) -> Mapping[str, object]:
+    """Return the exact common immutable selection ref proven by E1 verification."""
+    from scripts.remaining_work_convergence import _verified_bytes
+
+    candidates = document.get("candidates")
+    if not isinstance(candidates, list) or len(candidates) != len(ROOT_TASK_IDS):
+        _refuse("SELECTION_MANIFEST_MISSING", "verified matrix must contain six selection-bound candidates")
+    common_ref: Mapping[str, object] | None = None
+    for candidate in candidates:
+        if not isinstance(candidate, Mapping) or not isinstance(candidate.get("evidence_refs"), list):
+            _refuse("SELECTION_MANIFEST_MISSING", "candidate selection evidence refs are malformed")
+        matches: list[Mapping[str, object]] = []
+        for ref in candidate["evidence_refs"]:
+            if not isinstance(ref, Mapping):
+                continue
+            try:
+                raw = _verified_bytes(Path(repo_root), ref)
+                value = json.loads(raw.decode("utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                continue
+            if isinstance(value, Mapping) and value.get("artifact_kind") == "G01_ROOT_SELECTION_MANIFEST":
+                matches.append(ref)
+        if len(matches) != 1:
+            _refuse("SELECTION_MANIFEST_MISSING", "each candidate must carry exactly one verified selection manifest")
+        if common_ref is None:
+            common_ref = matches[0]
+        elif dict(common_ref) != dict(matches[0]):
+            _refuse("SELECTION_MANIFEST_MISMATCH", "matrix candidates do not carry the same exact selection manifest")
+    assert common_ref is not None
+    return _freeze(common_ref)  # type: ignore[return-value]
+
+
+def _target_identity(document: Mapping[str, object], repo_root: Path) -> str:
+    """Read target identity from the exact selected handoffs proven by E1."""
+    from scripts.g01_root_selection import parse_selection_manifest
+    from scripts.remaining_work_convergence import _verified_bytes
+
+    selection_ref = _selection_manifest_ref(document, repo_root)
+    try:
+        manifest_raw = _verified_bytes(Path(repo_root), selection_ref)
+        manifest = parse_selection_manifest(manifest_raw)
+    except (OSError, ValueError) as exc:
+        _refuse("SELECTION_MANIFEST_INVALID", f"exact selection manifest cannot be parsed: {exc}")
+    selections = manifest.get("selections")
+    if not isinstance(selections, list) or len(selections) != len(ROOT_TASK_IDS):
+        _refuse("SELECTION_MANIFEST_INVALID", "exact selection manifest must contain six roots")
+    identities: set[str] = set()
+    for selection in selections:
+        ref = selection.get("handoff_ref") if isinstance(selection, Mapping) else None
+        if not isinstance(ref, Mapping):
+            _refuse("SELECTION_HANDOFF_MISMATCH", "exact selection manifest lacks a selected handoff ref")
+        try:
+            handoff = json.loads(_verified_bytes(Path(repo_root), ref).decode("utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            _refuse("SELECTION_HANDOFF_MISMATCH", f"selected handoff is unavailable: {exc}")
+        stale = handoff.get("stale_base") if isinstance(handoff, Mapping) else None
+        identity = stale.get("target_identity") if isinstance(stale, Mapping) else None
+        if not isinstance(identity, str) or not identity:
+            _refuse("STALE_BASE_MISMATCH", "selected handoff approved target identity is missing")
+        identities.add(identity)
+    if len(identities) != 1:
+        _refuse("STALE_BASE_MISMATCH", "selected roots do not bind one common approved target identity")
+    return next(iter(identities))
+
+
+def _current_target_head(repo_root: Path, identity: str) -> str:
+    from scripts.g01_root_candidate_handoff import HandoffValidationError, validate_approved_target_ref
+
+    ref = f"refs/heads/{identity}"
+    try:
+        validate_approved_target_ref(repo_root, ref, expected_identity=identity)
+        result = subprocess.run(
+            ["git", "-C", str(repo_root), "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (HandoffValidationError, OSError, subprocess.CalledProcessError) as exc:
+        _refuse("APPROVED_TARGET_UNAVAILABLE", f"exact approved target identity cannot be resolved: {exc}")
+    return result.stdout.strip()
 
 
 def _validate_request_shape(
@@ -220,10 +313,31 @@ def validate_g02_candidate_binding(
     digest = binding.get("matrix_digest")
     if not isinstance(digest, str) or digest != document.get("matrix_digest"):
         _refuse("MATRIX_DIGEST_MISMATCH", "requested matrix digest does not match the verified artifact")
+    selection_ref = _selection_manifest_ref(document, Path(repo_root))
+    if binding.get("selection_manifest_ref") != selection_ref:
+        _refuse("SELECTION_MANIFEST_MISMATCH", "requested selection manifest ref does not match the exact matrix selection")
     if root_order != tuple(document.get("root_task_ids", ())):
         _refuse("ROOT_BINDING_MISMATCH", "requested root vector does not match the verified matrix order")
 
     identities = _candidate_bindings(requested_candidates, document)
+    target_identity = _target_identity(document, Path(repo_root))
+    current_target_head = _current_target_head(Path(repo_root), target_identity)
+    candidates = document["candidates"]
+    assert isinstance(candidates, list)
+    closure_heads: list[str] = []
+    stale_statuses: list[str] = []
+    for task_id, candidate in zip(ROOT_TASK_IDS, candidates, strict=True):
+        assert isinstance(candidate, Mapping)
+        stale = candidate.get("stale_base")
+        assert isinstance(stale, Mapping)
+        status = stale.get("status")
+        compared_head = stale.get("compared_integration_head_sha")
+        if status != "CURRENT":
+            _refuse("STALE_BASE_MISMATCH", f"{task_id} selected handoff is not CURRENT at closure")
+        if compared_head != current_target_head or candidate.get("base_sha") != current_target_head:
+            _refuse("APPROVED_TARGET_MOVED", f"{task_id} closure target differs from the current approved target head")
+        closure_heads.append(str(compared_head))
+        stale_statuses.append(str(status))
     integration_order = document.get("integration_order")
     constraints = integration_order.get("constraints") if isinstance(integration_order, Mapping) else None
     if not isinstance(constraints, list) or binding.get("integration_order_constraints") != constraints:
@@ -232,6 +346,10 @@ def validate_g02_candidate_binding(
 
     return ValidatedMatrix(
         matrix_digest=digest,
+        selection_manifest_ref=selection_ref,
+        approved_target_identity=target_identity,
+        closure_target_heads=tuple(closure_heads),
+        stale_base_statuses=tuple(stale_statuses),
         root_task_ids=root_order,
         candidates=identities,
         allowed_mechanical_actions=_mechanical_actions(document),

@@ -148,7 +148,7 @@ def _validate_g02_convergence_matrix(
         validated = validate_g02_candidate_binding(matrix, request, root)
     except Exception as exc:
         code = getattr(exc, "code", "")
-        state = "STALE_IN_FLIGHT" if "MISMATCH" in str(code) else "BLOCKED"
+        state = "STALE_IN_FLIGHT" if "MISMATCH" in str(code) or code == "APPROVED_TARGET_MOVED" else "BLOCKED"
         return None, _result(
             "H3-G02",
             "FAIL",

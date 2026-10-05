@@ -227,6 +227,7 @@ def make_g02_packet_repo(tmp_path, g01_fixture):
         str(g01_fixture["repo"]),
         "+refs/heads/*:refs/remotes/g01-matrix/*",
     )
+    git(repo, "branch", "synthetic-target", g01_fixture["base_sha"])
     matrix_ref = ".orchestration/remaining-work/convergence/H3-G01/convergence-matrix.json"
     matrix_path = repo / matrix_ref
     matrix_path.parent.mkdir(parents=True, exist_ok=True)
@@ -244,9 +245,16 @@ def g01_matrix_fixture(tmp_path_factory):
 
 
 def g02_matrix_binding(document):
+    selection_refs = {
+        json.dumps(ref, sort_keys=True, separators=(",", ":")): ref
+        for ref in document["candidates"][0]["evidence_refs"]
+        if ref["locator"]["path"].endswith("selection-manifest.json")
+    }
+    assert len(selection_refs) == 1
     return {
         "$binding": {
             "matrix_digest": document["matrix_digest"],
+            "selection_manifest_ref": json.loads(json.dumps(next(iter(selection_refs.values())))),
             "root_task_ids": list(document["root_task_ids"]),
             "integration_order_constraints": json.loads(json.dumps(document["integration_order"]["constraints"])),
             "requested_actions": [],
@@ -1513,6 +1521,54 @@ def test_g02_packet_preflight_refuses_changed_matrix_binding_before_writer(
     assert got["recommended_state"] in {"BLOCKED", "STALE_IN_FLIGHT"}
     assert any(problem_fragment in problem for problem in got["problems"])
     assert git(repo, "rev-parse", "HEAD").stdout.strip() == head_before
+    assert git(repo, "status", "--porcelain").stdout == status_before
+
+
+def test_g02_packet_preflight_refuses_substituted_selection_manifest_before_writer(
+    tmp_path, g01_matrix_fixture
+):
+    m = load_mod()
+    document = write_g01_matrix(g01_matrix_fixture)
+    repo, overlay, _, matrix_path = make_g02_packet_repo(tmp_path, g01_matrix_fixture)
+    binding = g02_matrix_binding(document)
+    binding["$binding"]["selection_manifest_ref"]["sha256"] = "f" * 64
+    head_before = git(repo, "rev-parse", "HEAD").stdout.strip()
+    status_before = git(repo, "status", "--porcelain").stdout
+
+    got = _call_g02_preflight(m, repo, overlay, matrix_path, binding)
+
+    assert got["status"] == "FAIL", got
+    assert got["recommended_state"] in {"BLOCKED", "STALE_IN_FLIGHT"}
+    assert any("SELECTION_MANIFEST" in problem for problem in got["problems"])
+    assert git(repo, "rev-parse", "HEAD").stdout.strip() == head_before
+    assert git(repo, "status", "--porcelain").stdout == status_before
+
+
+def test_g02_packet_preflight_refuses_moved_approved_target_before_writer(tmp_path, g01_matrix_fixture):
+    m = load_mod()
+    document = write_g01_matrix(g01_matrix_fixture)
+    repo, overlay, _, matrix_path = make_g02_packet_repo(tmp_path, g01_matrix_fixture)
+    moved = git(
+        repo,
+        "commit-tree",
+        document["candidates"][0]["tree_sha"],
+        "-p",
+        g01_matrix_fixture["base_sha"],
+        check=False,
+    )
+    assert moved.returncode == 0, moved.stderr
+    git(repo, "update-ref", "refs/heads/synthetic-target", moved.stdout.strip())
+    target_before = git(repo, "rev-parse", "refs/heads/synthetic-target").stdout.strip()
+    head_before = git(repo, "rev-parse", "HEAD").stdout.strip()
+    status_before = git(repo, "status", "--porcelain").stdout
+
+    got = _call_g02_preflight(m, repo, overlay, matrix_path, g02_matrix_binding(document))
+
+    assert got["status"] == "FAIL", got
+    assert got["recommended_state"] == "STALE_IN_FLIGHT"
+    assert any("APPROVED_TARGET_MOVED" in problem for problem in got["problems"])
+    assert git(repo, "rev-parse", "HEAD").stdout.strip() == head_before
+    assert git(repo, "rev-parse", "refs/heads/synthetic-target").stdout.strip() == target_before
     assert git(repo, "status", "--porcelain").stdout == status_before
 
 
