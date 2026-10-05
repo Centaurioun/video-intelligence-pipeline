@@ -1,0 +1,25 @@
+{
+  "schema_version": "area-message-v1",
+  "message_id": "REQ-20261006-C-BAUX-0002",
+  "from_area": "C",
+  "to_area": "B-AUX",
+  "type": "CONTRACT_QUERY",
+  "created_from_controller_ref": "refs/heads/controller/area/C",
+  "created_from_controller_sha": "9b2abfe266c9ec61dfb54fab88842aecb60d6033",
+  "created_at": "2026-10-06T00:30:00+03:00",
+  "blocking": true,
+  "subject": "H3-C05 coordinator consumer contract differs from B05 adopted candidate at current integration base",
+  "evidence_refs": [
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json#status=ADOPTION_VERIFIED,candidate=31c195f1437815b351a5a555927c9edf7a2fc4f1,tree=386c3cdd5ad14fa79632ddcb123d64dace3604f4",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:src/vip_fvs/coordinator.py@blob=a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+    "31c195f1437815b351a5a555927c9edf7a2fc4f1:src/vip_fvs/coordinator.py@blob=7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/prompts/H3-C05/v1.0.3/core.json#consumed_contracts.vip_fvs_coordinator=7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+    "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json#H3-C05 consumes coordinator=true, CLI=false, state=PLANNED due C04"
+  ],
+  "requested_outcome": "Please identify the authorized code base or staging path where C05 can consume the adopted B05 coordinator contract while retaining current project integration authority 2cd6095...; or reply NOT_OWNED and identify the responsible controller. Clarify whether/when the integration branch is expected to contain B05 candidate coordinator blob 7af1... No product or coordination-ref change is requested from B-AUX.",
+  "forbidden_scope": [
+    "Do not edit H3-B05/H3-C05 product code or the B-AUX coordination ref in response to this query.",
+    "Do not merge the B05 branch or change canonical Atlas/controller authority through this query.",
+    "Do not launch or implement C05, infer C04 completion, or alter C03 authority."
+  ]
+}

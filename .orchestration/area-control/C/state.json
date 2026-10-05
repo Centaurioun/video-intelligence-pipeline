@@ -19,7 +19,7 @@
   ],
   "active_tasks": [
     "C03-LIFECYCLE-V102",
-    "C05-B05-CONSUMER-RECHECK"
+    "C05-B05-RECHECK-RECEIPT-REVIEW"
   ],
   "dependency_waits": [
     {
@@ -33,20 +33,28 @@
       "status": "CONTRACT_QUERY_OPEN",
       "evidence_ref": ".orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0001.json",
       "note": "C03 core consumes indexer blob 8400a3fb... but the authorized integration base contains b61db242...; accepted B02 candidate f7f4156 is not an ancestor of that base. Do not create another C03 writer until the authorized base/staging path is resolved."
+    },
+    {
+      "node": "H3-C05 B05 coordinator consumer contract",
+      "status": "CONTRACT_QUERY_OPEN",
+      "evidence_ref": ".orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0002.json",
+      "note": "B05 adoption record is present and bound to candidate 31c195f/tree386c3cdd; candidate coordinator blob 7af1f967 differs from integration blob a4ed02c. Preserve C05 PLANNED state and await authorized base/staging guidance."
     }
   ],
   "open_outbound_request_ids": [
     "C-OWNER-C03-SUCCESSOR-AUTHORITY-01",
-    "REQ-20261006-C-BAUX-0001"
+    "REQ-20261006-C-BAUX-0001",
+    "REQ-20261006-C-BAUX-0002"
   ],
   "open_seam_ids": [],
   "latest_receipt_refs": [
     ".orchestration/area-control/C/receipts/c-startup-review-20261005.json",
     ".orchestration/area-control/C/receipts/c-peer-dispatch-diagnostic-20261005.json",
     ".orchestration/area-control/C/receipts/c03-lifecycle-peer-attempt-20261005.json",
-    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json"
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V102/areaC-v2-20261006-0001.json",
+    ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json"
   ],
-  "updated_at": "2026-10-06T00:22:00+03:00",
+  "updated_at": "2026-10-06T00:30:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"

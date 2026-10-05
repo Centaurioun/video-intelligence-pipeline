@@ -1,0 +1,59 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C05-B05-RECHECK-RECEIPT-REVIEW",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "portfolio_goal": "C-GOAL",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "review_target": {
+    "task_packet_id": "C05-B05-CONSUMER-RECHECK",
+    "candidate_branch": "verification/c05-b05-consumer-recheck-areaC-v2-20261006-0001",
+    "candidate_sha": "bda9c03e78b2f176edcf0a42800ef4b61f18a047",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C05-B05-CONSUMER-RECHECK/areaC-v2-20261006-0001.json",
+    "terminal_receipt_sha": "a52eaefe2be8a817c811df79e48189fc55852766"
+  },
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "review_claims": [
+    "Verify the B05 adoption record exists at the exact authority tree, has status ADOPTION_VERIFIED, and binds candidate SHA 31c195f1437815b351a5a555927c9edf7a2fc4f1 and tree 386c3cdd5ad14fa79632ddcb123d64dace3604f4.",
+    "Verify B05 exact verification receipt d09721a373d350680b7419e7e0f7deed63274ea8 binds the same candidate and reports VERIFIED_PASS with 27 focused tests.",
+    "Verify candidate coordinator blob 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c versus current integration coordinator blob a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e; determine whether the original receipt correctly characterized this contract mismatch.",
+    "Check whether the original receipt's claim that C05 consumes no B05 CLI contract and remains PLANNED with hard dependencies C04 and B05 is supported by the exact authority and C05 core.",
+    "Review the original receipt's terminal disposition and identify findings that materially affect downstream scheduling. Do not edit or replace the immutable original receipt."
+  ],
+  "candidate": {
+    "branch": "verification/c05-b05-consumer-recheck-review-areaC-v2-20261006-0001",
+    "worktree": "/Users/yusuf/.codex/worktrees/c05-b05-consumer-recheck-review-areaC-v2-20261006/video-intelligence-pipeline",
+    "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C05-B05-RECHECK-RECEIPT-REVIEW/areaC-v2-20261006-0001.json"
+  ],
+  "allowed_scope": [
+    "Read-only review of the exact target receipt and Git objects specified above.",
+    "Write only the assigned unique terminal review receipt; commit and non-force push the assigned evidence branch."
+  ],
+  "required_review": [
+    "Record exact evidence refs and correct/incorrect finding disposition for each review claim.",
+    "Return one terminal status DONE|NEEDS_CONTEXT|BLOCKED|FAILED.",
+    "Record exact candidate SHA/tree and branch head in the terminal receipt.",
+    "Commit durable evidence and non-force push the branch before terminal return."
+  ],
+  "forbidden_scope": [
+    "Do not edit product code, Atlas, controller authority, any area state, or the original terminal receipt.",
+    "Do not launch, implement, or mark C05 ready; do not infer C04 completion.",
+    "Do not merge another area's branch or modify another area's coordination ref.",
+    "No provider, cloud, media, export, model, Gate, force-push, reset, clean, or canonical-main integration."
+  ],
+  "created_at": "2026-10-06T00:30:00+03:00"
+}
