@@ -1,0 +1,28 @@
+{
+  "schema_version": "area-claim-check.v1",
+  "area": "C",
+  "generation": "c-main-20261005-2323z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "exact_head_before_claim": "54460b92aee6d1cc9727bc8dadfa25d1a6e32d1a",
+  "exact_remote_check": "git ls-remote --heads origin controller/area/C; matched 54460b92aee6d1cc9727bc8dadfa25d1a6e32d1a immediately before creating isolated coordination worktree",
+  "writer_quiescence_checks": [
+    "Remote state was UNCLAIMED with writer_claimed_at null.",
+    "Remote state had empty active_tasks, dependency_waits, open_outbound_request_ids, open_seam_ids, and latest_receipt_refs.",
+    "Area coordination subtree contained only state.json and empty .gitkeep placeholders; no prior ledger, receipt, request, or seam existed.",
+    "No other live child agent existed in this task tree before claim; the required reviewer completed read-only before claim.",
+    "Existing H3-C03 implementation/verification worktrees were inspected; candidate worktrees were clean and committed, with no current area-owned task lease recorded. The single dirty review worktree had only an untracked H3-C03 run artifact and no product-file edits."
+  ],
+  "project_authority_refs": [
+    {
+      "ref": "refs/heads/main",
+      "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+    },
+    {
+      "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a"
+    }
+  ],
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@c770348578b43ca0729bce0aa271e0c37800c19e",
+  "disposition": "CLAIMED_AFTER_EXACT_HEAD_AND_QUIESCENCE_CHECKS",
+  "created_at": "2026-10-05T23:23:09+03:00"
+}

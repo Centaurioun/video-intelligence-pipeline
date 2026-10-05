@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-receipt-v1",
+  "area": "C",
+  "task_packet_id": "C-STARTUP-REVIEW-01",
+  "worker_mode": "SUBAGENT",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_model": null,
+  "observed_reasoning": null,
+  "base_sha": "54460b92aee6d1cc9727bc8dadfa25d1a6e32d1a",
+  "write_domain": [
+    ".orchestration/area-control/C/receipts/c-startup-review-20261005.json"
+  ],
+  "candidate": null,
+  "verification_disposition": "NOT_APPLICABLE",
+  "review_disposition": "REQUEST_CHANGES",
+  "consumed_contracts": [
+    "runtime=implementation/area-controller-v1-rollout-20261005@c770348578b43ca0729bce0aa271e0c37800c19e",
+    "project_authority=refs/heads/main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "area_state=refs/heads/controller/area/C@54460b92aee6d1cc9727bc8dadfa25d1a6e32d1a",
+    "bootstrap=.orchestration/area-control/BOOTSTRAP.md",
+    "roles=.orchestration/area-control/roles/*.toml"
+  ],
+  "produced_contracts": [],
+  "problems": [
+    "C-STARTUP-REVIEW-01-I1"
+  ],
+  "unlocks": [],
+  "cross_area_event_refs": [],
+  "user_intervention_count": 0,
+  "created_at": "2026-10-05T23:23:09+03:00"
+}
