@@ -1,0 +1,114 @@
+{
+  "schema_version": "e02-review-bundle-v2-contract-v1",
+  "historical_v1": {
+    "path": "schemas/vip_fvs/review_bundle.json",
+    "schema_id": "https://video-intelligence-pipeline.invalid/schema/vip_fvs/review_bundle.v1.json",
+    "record_type": "vip_fvs.review_bundle",
+    "record_schema_version": "vip_fvs.review_bundle.v1",
+    "disposition": "IMMUTABLE_READ_ONLY",
+    "republish_as_v2": false,
+    "generic_v1_parser_inherits_v2_timebase_rule": false
+  },
+  "successor_v2": {
+    "path": "schemas/vip_fvs/review_bundle.v2.json",
+    "schema_id": "https://video-intelligence-pipeline.invalid/schema/vip_fvs/review_bundle.v2.json",
+    "record_type": "vip_fvs.review_bundle",
+    "record_schema_version": "vip_fvs.review_bundle.v2",
+    "top_level_envelope": {
+      "additional_properties": false,
+      "exact_fields": [
+        "record_id",
+        "record_type",
+        "record_schema_version",
+        "record_digest",
+        "payload"
+      ]
+    },
+    "payload": {
+      "closed": true,
+      "preserved_categories": [
+        "bundle_id",
+        "run_id",
+        "created_at",
+        "review_status",
+        "source",
+        "authorization",
+        "query",
+        "generation",
+        "candidate",
+        "refinement",
+        "presentation",
+        "dependency_digest",
+        "decision"
+      ],
+      "review_status": "AWAITING_EDITORIAL_DECISION",
+      "decision_must_be_null": true
+    },
+    "refinement_extension": {
+      "required_new_field": "request_identity",
+      "request_identity": {
+        "closed": true,
+        "exact_fields": [
+          "request_id",
+          "candidate_assertion_ref",
+          "producer_attempt_id",
+          "idempotency_key",
+          "request_digest",
+          "request"
+        ],
+        "request_digest": "LOWERCASE_SHA256",
+        "request": {
+          "closed": true,
+          "exact_fields": [
+            "request_id",
+            "candidate_assertion_ref",
+            "source_revision_id",
+            "source_locator",
+            "expected_source_sha256",
+            "selected_stream_index",
+            "requested_start_pts",
+            "requested_end_pts",
+            "producer_attempt_id",
+            "idempotency_key",
+            "expected_timebase"
+          ],
+          "invariants": [
+            "selected_stream_index is an exact non-negative integer and bool is rejected",
+            "requested_start_pts and requested_end_pts are exact integers and bool is rejected",
+            "requested_end_pts > requested_start_pts",
+            "expected_source_sha256 is lowercase SHA-256",
+            "expected_timebase is null or an exact positive two-integer pair"
+          ]
+        }
+      }
+    },
+    "dependency_projection": {
+      "must_include": [
+        "existing v1 load-bearing source/authorization/query/generation/candidate/refinement identities",
+        "refinement.request_identity.request_id",
+        "refinement.request_identity.candidate_assertion_ref",
+        "refinement.request_identity.producer_attempt_id",
+        "refinement.request_identity.idempotency_key",
+        "refinement.request_identity.request_digest",
+        "refinement.request_identity.request"
+      ],
+      "request_identity_change_must_change_dependency_digest": true
+    },
+    "current_e01_temporal_rules": {
+      "source_timebase_num": 1,
+      "refinement_timebase_num": 1,
+      "source_refinement_timebase_exact_equality": true,
+      "denominator_authority": "CURRENT_E01_BYTE_MEASURED_MEDIA_TIMESCALE",
+      "revalidation_source": "NAMED_BYTES_OR_RESOLVED_MEASUREMENT_ARTIFACT",
+      "equivalent_noncanonical_rational_policy": "REJECT_NOT_NORMALIZE",
+      "semantic_timestamp_binding_authority": false
+    }
+  },
+  "historical_v1_new_authority_rule": {
+    "historical_v1_may_remain_history_or_display_evidence": true,
+    "current_e01_revalidation_required_before_new_binding_or_editorial_authority": true,
+    "revalidation_mutates_historical_v1": false,
+    "revalidation_republishes_historical_v1": false
+  },
+  "plan_reconciliation_guard": "If the approved E02 core is shown to require a sixth top-level envelope field or a materially different v2 payload category, stop with PLAN_RECONCILIATION_REQUIRED."
+}
