@@ -2,7 +2,7 @@
   "schema_version": "b-aux-task-packet-v1",
   "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
   "area": "B-AUX",
-  "status": "NEEDS_WORK_VERIFIER_IN_FLIGHT",
+  "status": "PEER_REPAIR_ACTIVE",
   "authorization_basis": {
     "user_goal": "Advance B-AUX to the maximum currently authorized verified state; generate bounded task packets and use Luna Medium workers.",
     "area_goal_ref": "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
@@ -100,7 +100,9 @@
     },
     "worker_evidence_receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-peer-continuation-20261005.json",
     "candidate_sha": "44133305a852ddb4be4896f5d209409347feb37a",
-    "candidate_tree": "b4e02288758dff0305d5408a2027b588d03d29f4"
+    "candidate_tree": "b4e02288758dff0305d5408a2027b588d03d29f4",
+    "exact_candidate_verification": "NEEDS_WORK; focused 36 tests, compileall, diff check, and changed-path secret scan pass; deterministic destination-root symlink race reproduced; portability problem remains open.",
+    "independent_review": "NEEDS_WORK; destination-root race, post-publish visible-on-failure, and missing planned coverage."
   },
   "required_behavior": [
     "Execute only Manifest-v2 Task 4 per the approved plan and exact T4 preflight; preserve all T3 authority/refusal behavior.",
@@ -130,7 +132,9 @@
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "IN_PROGRESS"
+      "status": "COMPLETE_NEEDS_WORK",
+      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-exact-verification-20261005.md",
+      "disposition": "NEEDS_WORK"
     },
     "independent_review": {
       "worker_mode": "PEER_THREAD",
@@ -145,21 +149,27 @@
     }
   },
   "repair_gate": {
-    "findings": [
-      {
-        "severity": "P1",
-        "summary": "Destination path race: destination validated, then reopened by path for stage creation; concurrent rename/symlink replacement may redirect staging. Use validated directory identity through publication and add path-swap race test."
-      },
-      {
-        "severity": "P2",
-        "summary": "Failed verification after publication may leave generation visible under final name; add safe withdrawal/quarantine behavior and post-publication mutation test."
-      },
-      {
-        "severity": "P2",
-        "summary": "Changed tests do not cover valid CLI verification/publication and post-publication mutation cases called out by plan."
-      }
+    "worker_mode": "PEER_THREAD",
+    "thread_id": "01a10dd4-d3ce-74d1-a624-d618b9b85f3d",
+    "candidate_workspace": "/private/tmp/baux-t4-peer-repair-20261005",
+    "branch": "codex/baux-manifest-v2-t4-repair-20261005",
+    "base_sha": "44133305a852ddb4be4896f5d209409347feb37a",
+    "base_tree": "b4e02288758dff0305d5408a2027b588d03d29f4",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED",
+    "status": "DISPATCHED",
+    "write_domain": [
+      "experiments/persistent_local_index/protected_model_release.py",
+      "scripts/verify-protected-model-release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release.py",
+      "experiments/persistent_local_index/tests/test_protected_model_release_cli.py"
     ],
-    "candidate_mutation_allowed": false,
-    "next_action": "After exact verifier completes, create a fresh peer/top-level Luna Medium repair task from its durable checkpoint; resolve review findings within the same four-path write domain."
+    "findings": [
+      "P1: destination-root validation descriptor closes before tempfile.mkdtemp(dir=dest); verifier reproduced symlink-swap redirection of stage creation. Use pinned dirfd-relative safe creation/publication and add deterministic test.",
+      "P2: failed post-publication verification can leave generation visible under final name. Safely withdraw/quarantine exact published inode and add mutation test.",
+      "Add missing plan-listed valid CLI verify-only/synthetic publication coverage where feasible."
+    ]
   }
 }
