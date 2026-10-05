@@ -1,0 +1,46 @@
+{
+  "schema_version": "e02-launch-authority-map-v1",
+  "reconciliation": {
+    "spec_path": "docs/superpowers/specs/2026-10-06-e02-launch-authority-reconciliation-design.md",
+    "spec_blob": "3840015ecb0ab335ebe62787a617f17119931dcb",
+    "plan_path": "docs/superpowers/plans/2026-10-06-e02-launch-authority-reconciliation-plan.md",
+    "plan_blob": "813c03ade9719c74254f2dfd780c603971218f51",
+    "owner_approved_branch_head": "5ab04d38cad266cb4da4ce67eb7af875facc33c4"
+  },
+  "project_authority": {
+    "integration_ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "integration_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "canonical_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "current_e01_dependency": {
+    "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14",
+    "authority_evidence_ref": ".orchestration/area-control/E/receipts/E02-pre-v2-peer-rescue-20261006.json",
+    "policy": "EXACT_SOURCE_FOR_E02_MAT1"
+  },
+  "historical_e02_launch": {
+    "sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "tree": "6f90ab49e1ecea10b2f416e047891f594e17f447",
+    "disposition": "DIAGNOSTIC_ONLY_NOT_LAUNCH_AUTHORITY"
+  },
+  "area_e_terminal": {
+    "ref": "refs/heads/controller/area/E",
+    "head": "1afa7d4ba275d3833ab8d26ff92ab0ccf987c1e4",
+    "state": "AREA_BLOCKED_INTERNAL"
+  },
+  "runtime_policy": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "head": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "required_files": [
+      "docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md",
+      "docs/orchestration/PEER_WORKER_LIFECYCLE_V2.md"
+    ],
+    "semantics": "OPERATIONAL_RUNTIME_POLICY_NOT_PROJECT_AUTHORITY"
+  },
+  "future_sequence": [
+    "E02-MAT1",
+    "H3-E02-R",
+    "E03-CONSUMER-RECONCILIATION"
+  ],
+  "authority_semantics": "ADDITIVE_E02_LAUNCH_RECONCILIATION_ONLY"
+}
