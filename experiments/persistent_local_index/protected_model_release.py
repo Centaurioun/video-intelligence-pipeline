@@ -22,6 +22,7 @@ from .model_release_manifest import (
     compute_source_file_set_digest,
     compute_weight_set_manifest_digest,
 )
+from .model_space import SemanticSpace, semantic_space_id
 
 class ReleaseVerificationError(ValueError):
     """Refusal with machine-readable stage/reason evidence."""
@@ -382,7 +383,13 @@ def verify_release_set(root: Path, declared_records: Sequence[FileRecord], *, un
 
 
 def verify_transformation_authority(authority_bytes: bytes, expected_authority_sha256: str) -> VerifiedTransformationAuthority:
-    """Parse a pinned owner-authority document; the pin must come from a trusted caller."""
+    """Parse a pinned owner-authority document.
+
+    ``expected_authority_sha256`` is a trust anchor and MUST come from a
+    separately verified owner-authority channel (for example, a frozen,
+    verified release manifest). It must never be calculated from these bytes
+    or from the transformation document being checked.
+    """
     if not isinstance(authority_bytes, bytes):
         _refuse("AUTHORITY", "AUTHORITY_BYTES_REQUIRED")
     digest = hashlib.sha256(authority_bytes).hexdigest()
@@ -471,6 +478,25 @@ def verify_transformation_manifest(source, release, transform_bytes, expected_tr
         expected_value = expected_authority.get("expected_" + key)
         if manifest.get(key) != expected_value:
             _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
+    raw_weights = expected_authority.get("expected_raw_weights_content_sha256")
+    if raw_weights is None:
+        _refuse("TRANSFORM", "SEMANTIC_IDENTITY_UNAVAILABLE_FOR_WEIGHT_SET")
+    try:
+        recomputed_space_id = semantic_space_id(SemanticSpace(
+            model_identity=str(expected_authority["expected_model_identity"]),
+            frozen_revision=str(expected_authority["expected_frozen_revision"]),
+            weights_sha256=str(raw_weights),
+            processor_digest=str(expected_authority["expected_processor_digest"]),
+            image_preprocessing_digest=str(expected_authority["expected_image_preprocessing_digest"]),
+            text_preprocessing_contract="padding=max_length",
+            embedding_dim=768,
+            dtype="float32",
+            normalization="l2",
+        ))
+    except (KeyError, TypeError, ValueError):
+        _refuse("TRANSFORM", "SEMANTIC_IDENTITY_RECOMPUTE_FAILED")
+    if manifest.get("space_id") != recomputed_space_id:
+        _refuse("TRANSFORM", "SEMANTIC_IDENTITY_LAUNDERING")
     if expected_authority.get("expected_source_file_set_digest") != compute_source_file_set_digest(source_objects) or expected_authority.get("expected_release_file_set_digest") != compute_release_file_set_digest(release_objects):
         _refuse("AUTHORITY", "AUTHORITY_EXPECTATION_TAMPER")
     if expected_authority.get("expected_role_assignment_digest") != compute_role_assignment_digest(release_objects):

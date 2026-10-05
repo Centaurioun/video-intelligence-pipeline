@@ -17,6 +17,7 @@ from persistent_local_index.model_release_manifest import (
     compute_release_file_set_digest, compute_role_assignment_digest,
     compute_source_file_set_digest, compute_weight_set_manifest_digest,
 )
+from persistent_local_index.model_space import SemanticSpace, semantic_space_id
 
 _BY_DIGEST = {}
 
@@ -268,17 +269,21 @@ def transform_bytes(src, dst, dispositions, *, semantic_identity_preserved=True)
     processor_hash = hashlib.sha256()
     for path in sorted(processor_paths):
         processor_hash.update(path.encode("utf-8") + b"\0" + processor_by_path[path]["sha256"].encode("ascii") + b"\n")
+    processor_digest = processor_hash.hexdigest()
+    image_digest = processor_by_path["preprocessor_config.json"]["sha256"]
+    raw_digest = weight_records[0]["sha256"] if len(weight_records) == 1 else None
+    space_id = semantic_space_id(SemanticSpace("synthetic-model", "a" * 40, raw_digest or "0" * 64, processor_digest, image_digest, "padding=max_length", 768, "float32", "l2"))
     dispositions = dict(dispositions)
     for path in processor_paths:
         dispositions.setdefault(path, f"copy:{path}")
     identity = {
         "model_identity": "synthetic-model",
         "frozen_revision": "a" * 40,
-        "raw_weights_content_sha256": weight_records[0]["sha256"] if len(weight_records) == 1 else None,
+        "raw_weights_content_sha256": raw_digest,
         "weight_set_manifest_digest": compute_weight_set_manifest_digest(weight_records),
-        "processor_digest": processor_hash.hexdigest(),
-        "image_preprocessing_digest": processor_by_path["preprocessor_config.json"]["sha256"],
-        "space_id": "d" * 64,
+        "processor_digest": processor_digest,
+        "image_preprocessing_digest": image_digest,
+        "space_id": space_id,
         "role_assignment_digest": compute_role_assignment_digest(dst_objects),
     }
     return json.dumps({
@@ -295,7 +300,7 @@ def transform_bytes(src, dst, dispositions, *, semantic_identity_preserved=True)
     }, sort_keys=True, separators=(",", ":")).encode()
 
 
-def authority_for(payload, src, dst, *, ref="owner://approved/transform-1"):
+def authority_for(payload, src, dst, *, ref="owner://approved/transform-1", expected_space_id=None):
     import json
     from persistent_local_index.protected_model_release import _record_objects
     src_objects = _record_objects([(f.path, f.role, f.byte_size, f.sha256) for f in src.files])
@@ -305,6 +310,9 @@ def authority_for(payload, src, dst, *, ref="owner://approved/transform-1"):
     processor_hash = hashlib.sha256()
     for path in sorted(("config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "spiece.model")):
         processor_hash.update(path.encode("utf-8") + b"\0" + processor_by_path[path]["sha256"].encode("ascii") + b"\n")
+    processor_digest = processor_hash.hexdigest()
+    image_digest = processor_by_path["preprocessor_config.json"]["sha256"]
+    raw_digest = weight_records[0]["sha256"] if len(weight_records) == 1 else None
     value = {
         "schema_version": "protected-model-release-transformation-authority.v1",
         "authority_source_ref": ref,
@@ -315,11 +323,11 @@ def authority_for(payload, src, dst, *, ref="owner://approved/transform-1"):
         "expected_release_file_set_digest": compute_release_file_set_digest(dst_objects),
         "expected_model_identity": "synthetic-model",
         "expected_frozen_revision": "a" * 40,
-        "expected_raw_weights_content_sha256": weight_records[0]["sha256"] if len(weight_records) == 1 else None,
+        "expected_raw_weights_content_sha256": raw_digest,
         "expected_weight_set_manifest_digest": compute_weight_set_manifest_digest(weight_records),
-        "expected_processor_digest": processor_hash.hexdigest(),
-        "expected_image_preprocessing_digest": processor_by_path["preprocessor_config.json"]["sha256"],
-        "expected_space_id": "d" * 64,
+        "expected_processor_digest": processor_digest,
+        "expected_image_preprocessing_digest": image_digest,
+        "expected_space_id": expected_space_id or semantic_space_id(SemanticSpace("synthetic-model", "a" * 40, raw_digest or "0" * 64, processor_digest, image_digest, "padding=max_length", 768, "float32", "l2")),
         "expected_role_assignment_digest": compute_role_assignment_digest(dst_objects),
     }
     raw = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
@@ -412,6 +420,17 @@ def test_transformation_cannot_omit_weight_or_processor_identity(tmp_path):
     payload = transform_bytes(src, dst, {"a": "omit:owner_authorized_auxiliary_exclusion", "processor.bin": "copy:processor.bin"})
     with pytest.raises(ReleaseVerificationError, match="SEMANTIC_IDENTITY_LAUNDERING"):
         verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), authority_for(payload, src, dst))
+
+
+def test_semantic_space_id_is_recomputed_not_trusted_from_transform(tmp_path):
+    import json
+    src, dst = verified_set(tmp_path, [record("a")], "space-src"), verified_set(tmp_path, [record("b")], "space-dst")
+    value = json.loads(transform_bytes(src, dst, {"a": "copy:b"}))
+    value["space_id"] = "1" * 64
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    authority = authority_for(payload, src, dst, expected_space_id="1" * 64)
+    with pytest.raises(ReleaseVerificationError, match="SEMANTIC_IDENTITY_LAUNDERING"):
+        verify_transformation_manifest(src, dst, payload, hashlib.sha256(payload).hexdigest(), authority)
 
 
 def test_processor_preprocessor_swap_is_refused(tmp_path):
