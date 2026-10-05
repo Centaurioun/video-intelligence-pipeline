@@ -21,9 +21,10 @@ Bootstrap from current repository authority.
 5. Read this preparation package entrypoint and manifest.
 6. Confirm V1 is actually complete; do not assume it from a user/Codex success summary alone.
 7. Run `19_POST_COMPLETION_REFRESH_PROTOCOL.md`.
-8. Complete `26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md`.
-9. Reclassify all stale snapshot facts.
-10. Only then begin current migration brainstorming.
+8. Emit a completed receipt from `30_post-completion-refresh-receipt-template.yaml` at the governed future run/evidence location.
+9. Complete `26_COMPLETION_AND_MIGRATION_READINESS_CHECKLIST.md`.
+10. Reclassify all stale snapshot facts.
+11. Only then begin current migration brainstorming.
 
 ## Orchestration State Labels
 
@@ -163,7 +164,7 @@ After the winner decision:
 
 Use `24_FUTURE_CODEX_LAUNCH_PACKET.md` only after replacing every placeholder with current evidence or explicit `BLOCKED`.
 
-Never hand Codex a prompt that contains stale completion SHA/model identity as if current.
+Never hand Codex a prompt that contains stale completion SHA/model identity as if current. The launch packet must point to the completed post-completion refresh receipt.
 
 ## Failure Handling
 

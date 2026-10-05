@@ -34,6 +34,8 @@ sources:
       - "Default text preprocessing lowercases input text."
       - "Default text preprocessing uses padding=max_length, max_length=64, truncation=True."
       - "AutoProcessor can apply the trained preprocessing."
+      - "FixRes is documented as fixed-resolution and backwards compatible with SigLIP."
+      - "Current Siglip2Config documentation gives hidden_size default 768 for the Base configuration class."
     refresh_required: true
 
   - source_id: E03
@@ -115,6 +117,32 @@ sources:
     migration_implication:
       - "Benchmark runtime receipts should capture relevant MPS environment variables."
       - "No-silent-fallback verification must include process environment as well as code path."
+    refresh_required: true
+
+  - source_id: E09
+    title: "google/siglip2-base-patch16-224 preprocessor_config.json"
+    authority: "OFFICIAL_MODEL_PREPROCESSOR_CONFIG"
+    url: "https://huggingface.co/google/siglip2-base-patch16-224/blob/main/preprocessor_config.json"
+    retrieved_at: "2026-10-05"
+    supports:
+      - "Image preprocessing size is 224x224."
+      - "Normalization and rescaling are enabled."
+      - "Image mean and std are each [0.5, 0.5, 0.5]."
+      - "Current public processor metadata identifies SiglipImageProcessor / SiglipProcessor."
+    runtime_identity_warning: "Public main is mutable; freeze exact acquired processor bytes later."
+    refresh_required: true
+
+  - source_id: E10
+    title: "google/siglip2-base-patch16-224 official ONNX export config"
+    authority: "OFFICIAL_MODEL_EXPORT_CONFIG_AUXILIARY"
+    url: "https://huggingface.co/google/siglip2-base-patch16-224/blob/5ffaac51d5e2f3367f7dab0cad4be4cb07c0caa2/onnx/config.json"
+    retrieved_at: "2026-10-05"
+    supports:
+      - "Expanded Base geometry cross-check: hidden/projection width 768."
+      - "Expanded Base geometry cross-check: image_size=224."
+      - "Expanded Base geometry cross-check: patch_size=16."
+      - "Expanded Base geometry cross-check: 12 layers / 12 attention heads."
+    caution: "Auxiliary export config is not the future VIP runtime checkpoint identity."
     refresh_required: true
 
 rules:

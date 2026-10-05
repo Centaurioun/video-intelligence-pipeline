@@ -88,6 +88,16 @@ Official source:
 
 `https://docs.pytorch.org/docs/stable/notes/mps.html`
 
+### MPS fallback environment
+
+Current PyTorch MPS documentation states that `PYTORCH_ENABLE_MPS_FALLBACK=1` enables CPU fallback for unsupported MPS operations.
+
+Therefore a future “no silent fallback” verification must inspect the process environment as well as application control flow. Benchmark/run receipts should record this variable and other relevant MPS environment settings; an unexpected enabled fallback is a reproducibility finding, not an invisible implementation detail.
+
+Official source:
+
+`https://docs.pytorch.org/docs/stable/mps_environment_variables.html`
+
 ## Why We Should Not Pin Future Versions Now
 
 The V1 project is still evolving.
@@ -115,6 +125,7 @@ Before first V2 Base model execution, create an exact environment receipt contai
 - any SentencePiece dependency if actually required by the selected processor path;
 - FFmpeg/ffprobe identity where index generation uses them;
 - MPS build/availability result;
+- relevant MPS environment variables, including `PYTORCH_ENABLE_MPS_FALLBACK`;
 - model ID;
 - immutable model revision;
 - model weights digest;

@@ -160,10 +160,25 @@ Preferred for subjective/fine-grained queries:
 
 If only one reviewer is available, record that limitation.
 
+## Reviewer Agreement Diagnostics
+
+When two or more independent reviewers judge the same pooled items, report agreement **before adjudication** as a diagnostic of rubric clarity.
+
+At minimum report:
+
+- exact relevance-grade agreement proportion;
+- mean absolute relevance-grade difference;
+- exact binary-relevance agreement at the grade >=2 threshold.
+
+When exactly two reviewers cover a sufficiently large common set, weighted Cohen's kappa may be reported as an additional diagnostic, but it is not a winner metric and must not replace the preserved raw judgments.
+
+Low agreement is a rubric/annotation warning. Do not “repair” it by revealing candidate identity.
+
 ## Adjudication
 
 The adjudicator receives:
 
+- a stable `adjudicator_id`/role recorded in the judgment artifact;
 - query text;
 - visual target definition;
 - sampled item;

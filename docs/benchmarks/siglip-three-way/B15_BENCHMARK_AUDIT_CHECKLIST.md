@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Provide the final audit gate between completed benchmark runs and a representation decision.
+Provide the final audit gate between completed benchmark runs plus a mechanically computed **provisional** B13 outcome and publication of the final representation decision.
 
 This checklist audits evidence integrity, not model desirability.
 
@@ -12,9 +12,10 @@ This checklist audits evidence integrity, not model desirability.
 
 - [ ] A01 Benchmark execution was explicitly authorized for the selected media.
 - [ ] A02 ADR-0002 remained current.
-- [ ] A03 Benchmark protocol version recorded.
-- [ ] A04 Winner-rule version recorded.
+- [ ] A03 Benchmark protocol version and digest recorded.
+- [ ] A04 Winner-rule version and digest recorded.
 - [ ] A05 No full-archive indexing was performed as part of this benchmark unless separately authorized.
+- [ ] A06 `B16_PRE_EXECUTION_FREEZE_CHECKLIST.md` passed before Run 1 and its freeze receipt is preserved.
 
 ## B. Candidate Identity
 
@@ -39,6 +40,8 @@ For every candidate:
 - [ ] C05 metrics protocol version matches;
 - [ ] C06 source revisions match across arms;
 - [ ] C07 sample IDs/PTS positions match across arms except recorded failures.
+- [ ] C08 B17-compatible sample-plan artifact/digest validates and contains integer PTS/timebase for every frozen sample.
+- [ ] C09 relevance/metrics/performance/winner protocol digests match all candidate run manifests.
 
 ## D. Result Integrity
 
@@ -47,8 +50,11 @@ For every candidate:
 - [ ] D03 short/failed result lists preserved;
 - [ ] D04 raw candidate-local similarity scores used only for within-space audit;
 - [ ] D05 no cross-space score comparison used for winner selection;
-- [ ] D06 result files validate against `B10_result-schema.json`;
-- [ ] D07 run manifests validate structurally against the frozen template requirements.
+- [ ] D06 result files validate against the frozen `B10_result-schema.json` version/digest;
+- [ ] D07 run manifests validate structurally against the frozen template version/digest.
+- [ ] D08 every query result has the frozen `analysis_cluster_id`.
+- [ ] D09 hit ranks are unique, strictly ordered, and within 1..20 for each query result.
+- [ ] D10 stable `hit_id` values are not duplicated within one candidate/query ranking.
 
 ## E. Annotation Integrity
 
@@ -59,6 +65,7 @@ For every candidate:
 - [ ] E05 adjudication records preserved;
 - [ ] E06 final relevance grades rejoined correctly to candidate rankings;
 - [ ] E07 no reviewer used candidate identity to resolve relevance ambiguity.
+- [ ] E08 reviewer-agreement diagnostics were reported before adjudication when multiple reviewers were available.
 
 ## F. Metrics Integrity
 
@@ -67,7 +74,7 @@ For every candidate:
 - [ ] F03 nDCG formula matches B07;
 - [ ] F04 not-computable cases preserved;
 - [ ] F05 macro query aggregation used for headline quality;
-- [ ] F06 paired bootstrap uses query-level resampling;
+- [ ] F06 paired cluster-bootstrap uses frozen `analysis_cluster_id` resampling;
 - [ ] F07 bootstrap seed and repetition count recorded;
 - [ ] F08 language/category/difficulty slices use frozen query metadata;
 - [ ] F09 no post-hoc metric substitution occurred.
@@ -95,12 +102,12 @@ For every candidate:
 
 - [ ] I01 all candidates pass/fail eligibility gate explicitly;
 - [ ] I02 primary metric deltas calculated correctly;
-- [ ] I03 practical-equivalence bands applied before cost;
+- [ ] I03 denominator-derived practical-equivalence bands from frozen B13/B16 were applied before cost;
 - [ ] I04 So400m cost tier calculated from frozen operational measures;
 - [ ] I05 Turkish guardrail evaluated;
 - [ ] I06 stability veto evaluated;
 - [ ] I07 no weighted composite invented post hoc;
-- [ ] I08 final outcome follows B13 or is marked inconclusive.
+- [ ] I08 provisional outcome follows B13 exactly or is marked inconclusive; no final project decision has been published before this audit.
 
 ## J. Reproducibility
 
@@ -126,12 +133,22 @@ Choose exactly one:
 ```text
 benchmark_id:
 protocol_version:
+protocol_digest:
+result_schema_version:
+result_schema_digest:
+run_manifest_template_digest:
 audit_date:
 auditor:
 candidate_run_ids:
 corpus_digest:
 sample_plan_digest:
 query_set_digest:
+sample_plan_artifact_digest:
+relevance_protocol_digest:
+metrics_protocol_digest:
+performance_protocol_digest:
+winner_rules_digest:
+pre_execution_freeze_receipt:
 judgment_digest:
 metrics_output_digest:
 performance_output_digest:
@@ -141,6 +158,6 @@ nonblocking_limitations:
 audit_outcome:
 ```
 
-A passing audit makes the benchmark eligible for a representation decision.
+A passing audit makes the provisional B13 outcome eligible to become the final benchmark representation decision.
 
 It does not authorize full-archive indexing or production promotion.

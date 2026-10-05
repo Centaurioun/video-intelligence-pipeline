@@ -20,9 +20,10 @@ All candidate measurements should use, as far as technically possible:
 - the same storage volume;
 - the same Python/runtime stack unless a candidate strictly requires otherwise;
 - the same benchmark harness version;
-- no unrelated high-load jobs.
+- no unrelated high-load jobs;
+- the same relevant MPS environment policy, including explicit recording of `PYTORCH_ENABLE_MPS_FALLBACK`.
 
-Record every unavoidable difference.
+Record every unavoidable difference. If the project policy requires no silent fallback, an unexpectedly enabled `PYTORCH_ENABLE_MPS_FALLBACK=1` is a benchmark-environment mismatch and must be resolved or explicitly invalidate comparability; do not let it silently turn an MPS arm into mixed MPS/CPU execution.
 
 ## Candidate Order
 
@@ -216,6 +217,7 @@ os_build:
 power_mode:
 runtime_receipt:
 mps_environment:
+PYTORCH_ENABLE_MPS_FALLBACK:
 index_build_repetitions:
 latency_probe_query_ids:
 warmup_count:

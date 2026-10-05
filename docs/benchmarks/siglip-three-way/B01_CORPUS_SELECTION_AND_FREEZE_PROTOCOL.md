@@ -151,11 +151,12 @@ For each selected source:
 1. freeze exact source revision/digest;
 2. freeze selected stream;
 3. apply one benchmark sampling policy;
-4. record integer PTS/timebase for every sampled position;
-5. freeze the ordered sample-plan manifest;
-6. compute a digest for the sample plan.
+4. record integer PTS/timebase for every sampled position using a B17-compatible sample-plan artifact;
+5. freeze the ordered sample-plan artifact;
+6. validate that no sample position was derived from seconds × nominal FPS;
+7. compute a digest for the sample plan.
 
-All model arms must consume the same sample-plan identity wherever technically applicable.
+All model arms must consume the same sample-plan identity wherever technically applicable. `B17_sample-plan-template.csv` is the committable schema template for those source-native sample positions; protected source locators remain outside the committable artifact.
 
 ## Corpus Freeze Boundary
 
@@ -168,6 +169,7 @@ Before candidate comparison:
 - record sample count;
 - freeze corpus manifest digest;
 - freeze sample-plan digest;
+- validate the B17-compatible sample-plan structure;
 - mark the corpus `FROZEN_FOR_BENCHMARK`.
 
 After this point, source additions/removals create a new corpus/benchmark version.

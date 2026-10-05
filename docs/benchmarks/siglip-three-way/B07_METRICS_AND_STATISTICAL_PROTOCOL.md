@@ -127,7 +127,7 @@ For pooled judgments, label the metric explicitly:
 
 `pooled_nDCG@10`
 
-unless the relevance universe is exhaustive.
+and compute IDCG from the judged pooled relevance universe for that query. Do not present pooled nDCG as if the entire corpus relevance universe were exhaustively known.
 
 ## Irrelevant-Result Burden
 
@@ -198,29 +198,48 @@ For each metric report:
 
 Preferred descriptive uncertainty:
 
-**paired bootstrap over queries**
+**paired cluster bootstrap over frozen query clusters**
+
+Define the resampling cluster as:
+
+- `analysis_cluster_id = concept_pair_id` for matched Turkish/English concept pairs;
+- otherwise `analysis_cluster_id = query_id`.
+
+This prevents translated versions of the same semantic concept from being treated as statistically independent.
 
 Procedure:
 
-1. sample query IDs with replacement;
-2. preserve candidate pairing within each sampled query;
-3. compute the candidate delta;
-4. repeat a predeclared number of times;
-5. report a 95% percentile interval.
+1. sample `analysis_cluster_id` values with replacement;
+2. include all query rows belonging to each sampled cluster;
+3. preserve candidate pairing within every included query;
+4. compute the candidate delta using the frozen macro-query aggregation;
+5. repeat a predeclared number of times;
+6. report a 95% percentile interval.
 
 Default planning value:
 
-`10,000 paired bootstrap resamples`
+`10,000 paired cluster-bootstrap resamples`
 
-The final run manifest must record the random seed.
+The final run manifest must record the random seed, bootstrap unit, and number of unique analysis clusters.
 
-These intervals describe uncertainty within the frozen query set/resampling procedure. Because the corpus/query set is purposively selected rather than a random sample of all possible archive use cases, do not overinterpret them as population-wide confidence intervals.
+These intervals describe uncertainty within the frozen query-cluster set/resampling procedure. Because the corpus/query set is purposively selected rather than a random sample of all possible archive use cases, do not overinterpret them as population-wide confidence intervals.
+
+## Annotation Agreement Diagnostics
+
+Before adjudicated judgments are collapsed into final relevance labels, report reviewer-agreement diagnostics when multiple independent reviewers are available:
+
+- exact graded agreement;
+- mean absolute grade difference;
+- exact binary-relevance agreement at grade >=2;
+- optional weighted Cohen's kappa when exactly two reviewers have a sufficiently large common set.
+
+These diagnostics describe annotation reliability. They are not candidate quality metrics and must not be used as a post-hoc winner tie-breaker.
 
 ## Optional Inferential Tests
 
 Formal hypothesis tests are **not required** for winner selection.
 
-If added later, they must be declared before final result interpretation and appropriate to paired query-level data.
+If added later, they must be declared before final result interpretation and appropriate to the paired, clustered query design.
 
 Do not add a test after seeing a borderline result.
 
@@ -260,6 +279,7 @@ For every headline metric include:
 - K where relevant;
 - ground-truth mode restrictions;
 - number of queries;
+- number of unique analysis clusters;
 - number not computable;
 - candidate value;
 - pairwise deltas;

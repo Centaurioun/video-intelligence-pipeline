@@ -25,6 +25,7 @@ sampling_contract:
   policy_id: "<FROZEN_SAMPLING_POLICY_ID>"
   interval_or_policy: "<FROZEN_POLICY_DESCRIPTION>"
   selected_stream_policy: "<FROZEN_STREAM_POLICY>"
+  sample_plan_schema: "docs/benchmarks/siglip-three-way/B17_sample-plan-template.csv"
   source_native_pts_required: true
   nominal_fps_frame_inference_forbidden: true
 
@@ -63,7 +64,7 @@ sources:
     inclusion_rationale: "<WHY_THIS_SOURCE_ADDS_COVERAGE>"
     duplicate_group: "<NONE_OR_PSEUDONYMOUS_GROUP_ID>"
     frozen_sample_count: "<INTEGER>"
-    sample_plan_reference: "<PRIVATE_OR_COMMITTABLE_REFERENCE>"
+    sample_plan_reference: "<B17_COMPATIBLE_SAMPLE_PLAN_REFERENCE>"
     notes: "<OPTIONAL_NON_SENSITIVE_NOTES>"
 
 validation:

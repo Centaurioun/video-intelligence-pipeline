@@ -5,14 +5,25 @@ execution_authorized: false
 benchmark:
   benchmark_id: "<FROZEN_BENCHMARK_ID>"
   benchmark_protocol_version: "<FROZEN_PROTOCOL_VERSION>"
+  benchmark_protocol_digest: "<DIGEST>"
   corpus_version: "<FROZEN_CORPUS_VERSION>"
   corpus_manifest_digest: "<DIGEST>"
   sample_plan_digest: "<DIGEST>"
   query_set_version: "<FROZEN_QUERY_SET_VERSION>"
   query_set_digest: "<DIGEST>"
+  query_analysis_cluster_count: "<INTEGER>"
   judgment_protocol_version: "<FROZEN_VERSION>"
+  relevance_protocol_digest: "<DIGEST>"
   metrics_protocol_version: "<FROZEN_VERSION>"
+  metrics_protocol_digest: "<DIGEST>"
+  performance_protocol_version: "<FROZEN_VERSION>"
+  performance_protocol_digest: "<DIGEST>"
   winner_rules_version: "<FROZEN_VERSION>"
+  winner_rules_digest: "<DIGEST>"
+  pre_execution_freeze_receipt_reference: "<B16_COMPLETED_RECEIPT_REFERENCE>"
+  pre_execution_freeze_receipt_digest: "<DIGEST>"
+  result_schema_version: 2
+  result_schema_digest: "<DIGEST>"
 
 run:
   run_id: "<UNIQUE_RUN_ID>"
@@ -89,6 +100,8 @@ query_execution:
     - "<QUERY_ID>"
 
 statistics:
+  bootstrap_unit: "analysis_cluster_id"
+  bootstrap_cluster_count: "<INTEGER>"
   bootstrap_resamples: 10000
   bootstrap_seed: "<INTEGER>"
   annotation_randomization_seed: "<INTEGER>"
@@ -108,13 +121,16 @@ outputs:
   raw_ranked_results: "<REFERENCE>"
   performance_results: "<REFERENCE>"
   failure_log: "<REFERENCE>"
-  result_schema_version: 1
+  result_schema_version: 2
+  result_artifact_reference: "<FUTURE_RESULT_REFERENCE_OR_NOT_YET_AVAILABLE>"
 
 validation:
   candidate_identity_verified: "<TRUE_FALSE>"
   corpus_digest_verified: "<TRUE_FALSE>"
   sample_plan_digest_verified: "<TRUE_FALSE>"
   query_set_digest_verified: "<TRUE_FALSE>"
+  protocol_digests_verified: "<TRUE_FALSE>"
+  pre_execution_freeze_check_passed: "<TRUE_FALSE>"
   semantic_space_isolated: "<TRUE_FALSE>"
   protected_local_paths_committed: false
   notes: "<OPTIONAL>"

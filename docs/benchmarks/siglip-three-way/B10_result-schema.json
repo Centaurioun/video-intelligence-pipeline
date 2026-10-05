@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:vip:siglip-three-way:result-schema:v1",
+  "$id": "urn:vip:siglip-three-way:result-schema:v2",
   "title": "VIP SigLIP Three-Way Benchmark Result",
   "type": "object",
   "additionalProperties": false,
@@ -8,13 +8,21 @@
     "schema_version",
     "benchmark_id",
     "benchmark_protocol_version",
+    "benchmark_protocol_digest",
+    "relevance_protocol_digest",
+    "result_schema_digest",
     "candidate",
     "run_id",
+    "run_manifest_digest",
     "code_sha",
     "semantic_space_id",
     "corpus_manifest_digest",
     "sample_plan_digest",
     "query_set_digest",
+    "judgment_set_digest",
+    "metrics_protocol_digest",
+    "performance_protocol_digest",
+    "winner_rules_digest",
     "query_results",
     "quality_summary",
     "operational_summary",
@@ -22,7 +30,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 1
+      "const": 2
     },
     "benchmark_id": {
       "type": "string",
@@ -68,7 +76,8 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/queryResult"
-      }
+      },
+      "minItems": 1
     },
     "quality_summary": {
       "$ref": "#/$defs/qualitySummary"
@@ -94,6 +103,38 @@
     },
     "notes": {
       "type": "string"
+    },
+    "run_manifest_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "judgment_set_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "metrics_protocol_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "performance_protocol_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "winner_rules_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "benchmark_protocol_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "relevance_protocol_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "result_schema_digest": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "$defs": {
@@ -106,7 +147,8 @@
         "source_id",
         "pts",
         "time_base_num",
-        "time_base_den"
+        "time_base_den",
+        "candidate_local_similarity"
       ],
       "properties": {
         "rank": {
@@ -159,6 +201,7 @@
       "additionalProperties": false,
       "required": [
         "query_id",
+        "analysis_cluster_id",
         "language",
         "ground_truth_mode",
         "hits",
@@ -204,6 +247,10 @@
             "string",
             "null"
           ]
+        },
+        "analysis_cluster_id": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -286,6 +333,22 @@
           ],
           "minimum": 0,
           "maximum": 3
+        },
+        "ndcg_at_10_mode": {
+          "type": "string",
+          "enum": [
+            "EXHAUSTIVE_OR_COMPLETE_TARGET_SET",
+            "POOLED",
+            "NOT_COMPUTABLE"
+          ]
+        },
+        "recall_eligible_query_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "analysis_cluster_count": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "required": [
@@ -298,7 +361,10 @@
         "recall_at_10",
         "irrelevant_at_5",
         "irrelevant_at_10",
-        "top5_editorial_usefulness_mean"
+        "top5_editorial_usefulness_mean",
+        "ndcg_at_10_mode",
+        "recall_eligible_query_count",
+        "analysis_cluster_count"
       ]
     },
     "operationalSummary": {

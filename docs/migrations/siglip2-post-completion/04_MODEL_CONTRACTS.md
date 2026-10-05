@@ -13,7 +13,7 @@ It deliberately separates:
 - official external facts about future SigLIP2 targets;
 - values that cannot be frozen until future model acquisition is separately authorized.
 
-A machine-readable companion will be created as `05_model-contracts.yaml`.
+The machine-readable companion is `05_model-contracts.yaml`.
 
 ## Contract Summary
 
@@ -87,7 +87,7 @@ For SigLIP2 text inputs, the official Transformers documentation states that the
 - `max_length=64`;
 - `truncation=True`.
 
-The Base configuration uses Base-class defaults including 768 hidden width and patch size 16. Because the checkpoint's compact `config.json` omits fields that inherit defaults, the future local acquisition step must inspect the exact frozen checkpoint/config before the VIP migration hard-codes any dimension.
+The current public checkpoint uses a compact `config.json` that omits inherited Base geometry. Official Transformers SigLIP2 configuration documentation gives the Base hidden-size default as 768; the official model name/preprocessor establishes the 224 fixed input, and an official Hugging Face ONNX export config expands the Base geometry as hidden/projection width 768, image size 224, patch size 16. Those are useful external cross-checks, but the future local acquisition step must still inspect the exact frozen checkpoint/runtime before VIP freezes the V2 Base profile.
 
 ### Unresolved until future acquisition
 
@@ -185,6 +185,10 @@ Official SigLIP2 Base preprocessing config:
 
 `https://huggingface.co/google/siglip2-base-patch16-224/blob/main/preprocessor_config.json`
 
+Auxiliary official SigLIP2 Base expanded export config (cross-check only; not runtime authority):
+
+`https://huggingface.co/google/siglip2-base-patch16-224/blob/5ffaac51d5e2f3367f7dab0cad4be4cb07c0caa2/onnx/config.json`
+
 Official SigLIP2 So400m checkpoint config:
 
 `https://huggingface.co/google/siglip2-so400m-patch14-384/blob/main/config.json`
@@ -197,7 +201,7 @@ SigLIP2 paper:
 
 `https://arxiv.org/abs/2502.14786`
 
-The later `20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md` and `21_source-receipts.yaml` will record assertion-level source receipts and retrieval metadata.
+`20_EXTERNAL_EVIDENCE_AND_SOURCE_PACK.md` and `21_source-receipts.yaml` record assertion-level source receipts and retrieval metadata, including the distinction between mutable upstream `main` observations and future frozen VIP runtime identity.
 
 ## Paper-Level Motivation, Not Project Proof
 

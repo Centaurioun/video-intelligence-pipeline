@@ -36,11 +36,29 @@ The latest real-source FVS mainline reconciliation is
 the durable run index at
 `agent-runs/run-20260921-real-source-fvs-mainline-integration-v1/`.
 
+## Dormant post-V1 SigLIP2 migration preparation
+
+The post-completion SigLIP2 migration/benchmark package is **prepared but dormant**. It is not part of the current V1 Remaining Work execution frontier and does not authorize model acquisition, protected-media execution, migration implementation, Gate promotion, or full-archive indexing.
+
+After V1 reaches a separately verified completion boundary, use this order:
+
+1. [ADR-0002 — post-completion SigLIP2 migration and benchmark](decisions/ADR-0002-post-completion-siglip2-migration-and-benchmark.md)
+2. [Preparation-pack entrypoint](migrations/siglip2-post-completion/00_README_AND_ENTRYPOINT.md)
+3. [Machine-readable package manifest](migrations/siglip2-post-completion/02_PACKAGE_MANIFEST.yaml)
+4. [Post-completion refresh protocol](migrations/siglip2-post-completion/19_POST_COMPLETION_REFRESH_PROTOCOL.md)
+5. [Post-completion refresh receipt template](migrations/siglip2-post-completion/30_post-completion-refresh-receipt-template.yaml)
+6. [Six-cycle hardening audit](migrations/siglip2-post-completion/29_SIX_CYCLE_HARDENING_AUDIT.md)
+7. [Three-way benchmark charter](benchmarks/siglip-three-way/B00_BENCHMARK_CHARTER.md)
+8. [Benchmark pre-execution freeze checklist](benchmarks/siglip-three-way/B16_PRE_EXECUTION_FREEZE_CHECKLIST.md)
+
+Current repository evidence always supersedes pre-completion snapshots. The refresh protocol must run before migration implementation planning resumes.
+
 ## Current repository-process reading order — Execution Portfolio
 
 For ordinary Codex/DeepSeek repository execution, after the fresh-session project handoff read:
 
-0. [Remaining Work controller entrypoint](../.orchestration/remaining-work/CONTROLLER_START_HERE.md) — read first for Remaining Work Atlas execution once present.\n1. [Remaining Work Execution Atlas design](superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md)
+0. [Remaining Work controller entrypoint](../.orchestration/remaining-work/CONTROLLER_START_HERE.md) — read first for Remaining Work Atlas execution once present.
+1. [Remaining Work Execution Atlas design](superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md)
 2. [Remaining Work Execution Atlas implementation plan](superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md)
 3. [Throughput-first development protocol](architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md)
 4. [Subagent lane protocol](architecture/SUBAGENT_LANE_PROTOCOL.md)

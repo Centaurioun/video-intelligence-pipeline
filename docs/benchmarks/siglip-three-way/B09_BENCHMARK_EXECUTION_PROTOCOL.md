@@ -18,6 +18,7 @@ Before Run 1:
 - metrics/statistical protocol is frozen;
 - performance/resource protocol is frozen;
 - winner rules are frozen;
+- `B16_PRE_EXECUTION_FREEZE_CHECKLIST.md` is complete with `FROZEN_AND_READY_FOR_AUTHORIZED_EXECUTION`;
 - benchmark software/code SHA is frozen;
 - execution authorization for the benchmark media is current.
 
@@ -27,9 +28,16 @@ Assign:
 
 - `benchmark_id`;
 - `benchmark_protocol_version`;
+- `benchmark_protocol_digest`;
 - `corpus_version`;
 - `query_set_version`;
-- `judgment_protocol_version`.
+- `judgment_protocol_version`;
+- `relevance_protocol_digest`;
+- `metrics_protocol_digest`;
+- `performance_protocol_digest`;
+- `winner_rules_digest`;
+- `result_schema_version`;
+- `result_schema_digest`.
 
 Any substantive change to these creates a new benchmark version.
 
@@ -48,11 +56,17 @@ Do not expose these IDs to relevance annotators during blinded judging.
 Before any candidate run:
 
 1. verify corpus manifest digest;
-2. verify sample-plan digest;
+2. verify B17-compatible sample-plan digest;
 3. verify query-set digest;
-4. verify candidate code/model/runtime identities;
-5. verify index root isolation;
-6. verify no candidate index contains vectors from another semantic space.
+4. verify benchmark-protocol digest;
+5. verify relevance-protocol digest;
+6. verify metrics-protocol digest;
+7. verify performance-protocol digest;
+8. verify winner-rules digest;
+9. verify result-schema version and digest;
+10. verify candidate code/model/runtime identities;
+11. verify index root isolation;
+12. verify no candidate index contains vectors from another semantic space.
 
 Stop on mismatch.
 
@@ -92,6 +106,7 @@ For every frozen query:
 - preserve full rank order 1–20;
 - preserve candidate-local raw similarity score for audit only;
 - preserve stable hit/sample identity;
+- preserve query `analysis_cluster_id`;
 - preserve source ID and PTS/timebase;
 - record failures/short result lists.
 
@@ -140,7 +155,7 @@ Required headline outputs:
 - editorial usefulness summaries;
 - Turkish/English paired analysis;
 - category/difficulty diagnostics;
-- paired bootstrap intervals/deltas.
+- paired cluster-bootstrap intervals/deltas.
 
 ## Phase 8 — Performance and Resource Runs
 
@@ -160,18 +175,25 @@ At minimum:
 
 For repeated indexing, verify semantic-space and generation identities remain attributable even if run IDs differ.
 
-## Phase 10 — Winner Decision
+## Phase 10 — Provisional Rule Outcome, Audit, and Final Decision
 
 Only after:
 
 - relevance judgments are frozen;
 - metric computation is complete;
 - operational measurements are complete;
-- failure/bias audit is complete.
+- `B14_FAILURE_MODES_AND_BIAS_CHECKLIST.md` is complete.
 
-Apply `B13_WINNER_DECISION_RULES.md`.
+Then:
 
-Do not create a new metric to resolve an inconvenient result.
+1. apply `B13_WINNER_DECISION_RULES.md` mechanically to compute a **provisional** outcome;
+2. complete `B15_BENCHMARK_AUDIT_CHECKLIST.md`, including verification that the B13 rule was applied correctly;
+3. if B15 returns `AUDIT_PASS_DECISION_ELIGIBLE` or `AUDIT_PASS_WITH_NONBLOCKING_LIMITATIONS`, publish the provisional outcome as the final benchmark decision;
+4. if B15 returns `AUDIT_FAIL_RERUN_REQUIRED` or `AUDIT_BLOCKED`, do not publish a winner; follow the audit outcome.
+
+Do not create a new metric or tie-breaker to resolve an inconvenient result.
+
+This ordering avoids a circular gate: B15 may audit the mechanically computed rule outcome without requiring that outcome to have already become the final project decision.
 
 ## Deterministic Tie-Breaking
 
@@ -216,12 +238,26 @@ Do not:
 - compare candidate raw cosine magnitudes;
 - rerun only the losing candidate after protocol changes.
 
+## Run-Manifest / Result Digest Ordering
+
+Avoid circular provenance references.
+
+Required ordering:
+
+1. finalize the candidate run manifest after the run configuration/results references are known;
+2. compute the immutable run-manifest digest;
+3. build the analyzed result artifact under `B10_result-schema.json` v2 and include that run-manifest digest;
+4. the run manifest may contain a non-hashed result artifact reference, but must not embed the result artifact digest if the result itself embeds the run-manifest digest.
+
+This creates a directed provenance chain rather than an impossible digest cycle.
+
 ## Output Files
 
 Each benchmark execution should produce:
 
 - one run manifest per candidate/run;
 - raw ranked result records;
+- analyzed result artifacts validating against `B10_result-schema.json` v2;
 - blinded pooled annotation input;
 - frozen relevance judgments;
 - metric output;

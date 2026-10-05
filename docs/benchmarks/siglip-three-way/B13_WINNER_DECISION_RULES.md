@@ -43,47 +43,54 @@ Success@1, Success@10, irrelevant-result burden, editorial usefulness, language 
 
 ## Step 3 — Practical-Equivalence Bands
 
-For pairwise decisions, differences inside these absolute bands are treated as practically equivalent:
+Because Success@K is discrete, a fixed band smaller than one query can create false precision when the frozen query set is small.
 
-- Success@5: **±0.03**
-- nDCG@10: **±0.03**
+Before execution, B16 must calculate and freeze the actual bands from the common evaluable query counts.
 
-These are project decision thresholds, not universal scientific constants.
+For a pairwise candidate comparison:
 
-They exist to prevent tiny numerical differences from selecting a materially more expensive model.
+```text
+success5_band = max(0.03, 1 / N_common_success5_queries)
+ndcg10_band = 0.03
+success1_band = max(0.03, 1 / N_common_success1_queries)
+turkish_success5_guardrail_band = max(0.05, 1 / N_common_turkish_success5_queries)
+```
+
+If an eligible denominator is zero, the corresponding comparison is not computable and cannot be rescued by substituting another denominator after outputs are seen.
 
 Secondary metric guidance:
 
-- Success@1: ±0.03
-- top-5 editorial usefulness mean on 0–3 scale: ±0.15
-- Irrelevant@10: ±0.03
+- top-5 editorial usefulness mean on 0–3 scale: ±0.15;
+- Irrelevant@10: ±0.03.
 
-Secondary bands support tie analysis; they do not override a clear primary loss.
+These are project governance thresholds, not universal scientific constants.
+
+They prevent sub-query-resolution numerical differences from selecting a materially more expensive model.
 
 ## Step 4 — Pairwise Quality Classification
 
-For candidate A versus B:
+For candidate A versus B, compute the applicable frozen bands above.
 
 ### `QUALITY_SUPERIOR_A`
 
 Assign when:
 
-- A improves at least one primary metric by more than +0.03;
-- A is not worse than B by more than -0.03 on the other primary metric.
+- A improves at least one primary metric by more than that metric's practical-equivalence band;
+- A is not worse than B by more than the applicable band on the other primary metric.
 
 ### `QUALITY_EQUIVALENT`
 
-Assign when both primary deltas are within ±0.03.
+Assign when both primary deltas remain within their applicable frozen bands.
 
 ### `QUALITY_CONFLICTED`
 
-Assign when each candidate is better by more than 0.03 on a different primary metric, or one primary result is not computable in a way that prevents a fair comparison.
+Assign when each candidate is better beyond the applicable band on a different primary metric, or one primary result is not computable in a way that prevents a fair comparison.
 
 ### `QUALITY_SUPERIOR_B`
 
 Symmetric to A.
 
-Paired bootstrap intervals are reported as uncertainty evidence but do not replace the practical-equivalence rule.
+Paired **cluster-bootstrap** intervals are reported as uncertainty/stability evidence but do not replace the predeclared practical-equivalence rule.
 
 ## Step 5 — V2 Base Versus V1 Base
 
@@ -137,16 +144,16 @@ Normal quality-superiority rule is sufficient.
 
 So400m must also show at least one of:
 
-- Success@5 improvement >=0.05; or
+- Success@5 improvement >= `max(0.05, success5_band)`; or
 - nDCG@10 improvement >=0.05;
 
-with no primary metric worse beyond the -0.03 band.
+with no primary metric worse beyond its applicable practical-equivalence band.
 
 ### Cost tier C3 — >3×
 
 So400m must show at least one of:
 
-- Success@5 improvement >=0.10; or
+- Success@5 improvement >= `max(0.10, success5_band)`; or
 - nDCG@10 improvement >=0.10;
 
 and must not materially degrade:
@@ -210,7 +217,7 @@ A High but non-critical operational cost does not automatically veto a candidate
 
 ## Step 9 — Language Guardrail
 
-If the selected candidate would reduce Turkish Success@5 by more than **0.05 absolute** relative to the alternative while overall primary metrics otherwise favor it, classify the decision as `QUALITY_CONFLICTED` and require explicit review.
+If the selected candidate would reduce Turkish Success@5 by more than the frozen `turkish_success5_guardrail_band = max(0.05, 1/N_common_turkish_success5_queries)` relative to the alternative while overall primary metrics otherwise favor it, classify the decision as `QUALITY_CONFLICTED` and require explicit review.
 
 This reflects the project's bilingual retrieval requirement.
 
@@ -265,4 +272,4 @@ These thresholds are governance rules for this benchmark.
 
 They are not claims that 0.03, 0.05, or 0.10 are universal clinically/scientifically meaningful effects.
 
-If the project wishes to use different practical thresholds, amend this document **before** comparative outputs are inspected and version the benchmark accordingly.
+The actual denominator-derived Success@5/Success@1/Turkish bands must be calculated and frozen in B16 **before** comparative outputs are inspected. If the project wishes to change the base thresholds or formulas, amend this document before that freeze and version the benchmark accordingly.
