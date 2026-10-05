@@ -2,7 +2,7 @@
   "schema_version": "b-aux-task-packet-v1",
   "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
   "area": "B-AUX",
-  "status": "WORKER_MODE_MIGRATION",
+  "status": "ACTIVE_PEER_THREAD",
   "authorization_basis": {
     "user_goal": "Advance B-AUX to the maximum currently authorized verified state; generate bounded task packets and use Luna Medium workers.",
     "area_goal_ref": "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
@@ -23,7 +23,8 @@
     "reasoning": "medium",
     "effective_model": "NOT_OBSERVED",
     "routing": "explicit collaboration spawn parameters; repository role TOML is source only, not automatically loaded",
-    "worker_mode": "SUBAGENT_CHECKPOINTED_THEN_PEER_THREAD_REQUIRED"
+    "worker_mode": "PEER_THREAD",
+    "effective_reasoning": "NOT_OBSERVED"
   },
   "approved_plan": {
     "ref": "refs/heads/planning/h3-b05-manifest-v2-implementation-plan-20261005",
@@ -77,7 +78,26 @@
       "verification": "97 focused tests and portability probe reported by writer; final destination-root no-follow adjustment not rerun; independent exact-candidate verification still required",
       "writer_state": "TERMINAL_INACTIVE"
     },
-    "remaining_routing": "Create peer/top-level Luna Medium worker for remaining implementation continuation. Do not treat checkpoint as accepted. Exact-candidate verification and independent review gating acceptance must also use separate peer/top-level Luna Medium tasks."
+    "remaining_routing": "Create peer/top-level Luna Medium worker for remaining implementation continuation. Do not treat checkpoint as accepted. Exact-candidate verification and independent review gating acceptance must also use separate peer/top-level Luna Medium tasks.",
+    "continuation": {
+      "worker_mode": "PEER_THREAD",
+      "thread_id": "01a10dd0-0751-7542-a0cd-813f3b5171f0",
+      "host_id": "local",
+      "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_LOCAL_PROJECT_WORKTREE",
+      "candidate_workspace": "/private/tmp/baux-t4-peer-continuation-20261005",
+      "starting_commit": "44133305a852ddb4be4896f5d209409347feb37a",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "effective_model": "NOT_OBSERVED",
+      "effective_reasoning": "NOT_OBSERVED",
+      "status": "DISPATCHED_WAITING_FOR_WORKER_PROGRESS",
+      "push_authorized": false
+    },
+    "routing_diagnostics": {
+      "project_bound_create_thread_attempts": "REJECTED_INVALID_ARGUMENTS",
+      "recovery": "Projectless top-level thread successfully created with explicit isolated candidate workspace and exact task packet path; worker instructed to stop if workspace access is unavailable.",
+      "peer_thread_dispatch_blocked": "RECOVERED"
+    }
   },
   "required_behavior": [
     "Execute only Manifest-v2 Task 4 per the approved plan and exact T4 preflight; preserve all T3 authority/refusal behavior.",
