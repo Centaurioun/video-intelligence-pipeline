@@ -3,6 +3,8 @@ from __future__ import annotations
 import copy
 import hashlib
 import importlib
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -307,3 +309,315 @@ def test_post_selection_history_advancement_does_not_refresh_old_manifest(six_ro
     assert core.selection_manifest_bytes(original) == original_bytes
     assert core.selection_manifest_digest(original) == original_digest
     assert _build(six_roots) == original
+
+
+def _cli_script() -> Path:
+    script = Path(__file__).resolve().parents[2] / "scripts/create-g01-root-selection-manifest.py"
+    if not script.exists():
+        pytest.fail("behavioral RED: create-g01-root-selection-manifest.py does not exist")
+    return script
+
+
+def _write_json_file(path: Path, data: dict) -> Path:
+    handoff_core = importlib.import_module("scripts.g01_root_candidate_handoff")
+    path.write_bytes(handoff_core.canonical_json_bytes(data))
+    return path
+
+
+def _serialize_history(tmp_path: Path, task: str, history: dict) -> Path:
+    handoff_core = importlib.import_module("scripts.g01_root_candidate_handoff")
+    h_data = copy.deepcopy(history)
+    for rec in h_data["records"]:
+        if isinstance(rec["bytes"], bytes):
+            rec["bytes"] = rec["bytes"].decode("utf-8")
+    h_data["repositories"] = {k: str(Path(v).resolve()) for k, v in h_data["repositories"].items()}
+    h_data["candidate_repository"] = str(Path(h_data["candidate_repository"]).resolve())
+    out = tmp_path / f"history-{task}.json"
+    out.write_bytes(handoff_core.canonical_json_bytes(h_data))
+    return out
+
+
+def _run_cli(*cli_args: str) -> subprocess.CompletedProcess[str]:
+    script = _cli_script()
+    return subprocess.run(
+        [sys.executable, str(script), *cli_args],
+        capture_output=True,
+        text=True,
+    )
+
+
+@pytest.fixture
+def cli_input_fixtures(tmp_path, six_roots):
+    fixtures_dir = tmp_path / "cli_fixtures"
+    fixtures_dir.mkdir()
+    selections = {}
+    histories = {}
+    for item in six_roots:
+        task = item["selection"]["task_id"]
+        sel_path = _write_json_file(fixtures_dir / f"selection-{task}.json", item["selection"])
+        hist_path = _serialize_history(fixtures_dir, task, item["history"])
+        selections[task] = sel_path
+        histories[task] = hist_path
+    return {
+        "dir": fixtures_dir,
+        "selections": selections,
+        "histories": histories,
+        "approved_target": TARGET_IDENTITY,
+        "created_by": "synthetic-cli-selector",
+        "created_at": "2026-10-05T12:00:00Z",
+        "repository_revision": "d" * 40,
+    }
+
+
+def _standard_cli_args(cli_fixtures, output_path: Path) -> list[str]:
+    args = []
+    for task in ROOT_TASKS:
+        args.extend(["--selection", f"{task}={cli_fixtures['selections'][task]}"])
+    for task in ROOT_TASKS:
+        args.extend(["--history", f"{task}={cli_fixtures['histories'][task]}"])
+    args.extend([
+        "--approved-target-identity", cli_fixtures["approved_target"],
+        "--created-by", cli_fixtures["created_by"],
+        "--created-at", cli_fixtures["created_at"],
+        "--repository-revision", cli_fixtures["repository_revision"],
+        "--output", str(output_path),
+    ])
+    return args
+
+
+def test_cli_1_exact_six_root_synthetic_success(cli_input_fixtures, tmp_path, six_roots):
+    out = tmp_path / "manifest.json"
+    args = _standard_cli_args(cli_input_fixtures, out)
+    res = _run_cli(*args)
+    assert res.returncode == 0, f"CLI stderr: {res.stderr}"
+    assert out.is_file()
+    core = _core()
+    manifest = core.parse_selection_manifest(out.read_bytes())
+    assert [s["task_id"] for s in manifest["selections"]] == list(ROOT_TASKS)
+
+
+def test_cli_2_canonical_output_bytes_equal_direct_d1(cli_input_fixtures, tmp_path, six_roots):
+    out = tmp_path / "manifest.json"
+    args = _standard_cli_args(cli_input_fixtures, out)
+    res = _run_cli(*args)
+    assert res.returncode == 0
+    core = _core()
+    direct = core.build_selection_manifest(
+        [item["selection"] for item in six_roots],
+        histories=[item["history"] for item in six_roots],
+        approved_target_identity=cli_input_fixtures["approved_target"],
+        created_by=cli_input_fixtures["created_by"],
+        created_at=cli_input_fixtures["created_at"],
+        repository_revision=cli_input_fixtures["repository_revision"],
+    )
+    direct_bytes = core.selection_manifest_bytes(direct)
+    assert out.read_bytes() == direct_bytes
+
+
+def test_cli_3_missing_root_refuses_and_creates_no_output(cli_input_fixtures, tmp_path):
+    out = tmp_path / "manifest.json"
+    args = []
+    # Drop H3-A07
+    for task in ROOT_TASKS[1:]:
+        args.extend(["--selection", f"{task}={cli_input_fixtures['selections'][task]}"])
+    for task in ROOT_TASKS:
+        args.extend(["--history", f"{task}={cli_input_fixtures['histories'][task]}"])
+    args.extend([
+        "--approved-target-identity", cli_input_fixtures["approved_target"],
+        "--created-by", cli_input_fixtures["created_by"],
+        "--created-at", cli_input_fixtures["created_at"],
+        "--repository-revision", cli_input_fixtures["repository_revision"],
+        "--output", str(out),
+    ])
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert not out.exists()
+
+
+def test_cli_4_extra_root_refuses(cli_input_fixtures, tmp_path):
+    out = tmp_path / "manifest.json"
+    args = _standard_cli_args(cli_input_fixtures, out)
+    dummy_file = cli_input_fixtures["dir"] / "extra.json"
+    dummy_file.write_text("{}")
+    args.extend(["--selection", f"H3-Z99={dummy_file}"])
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert not out.exists()
+
+
+def test_cli_5_duplicate_root_refuses(cli_input_fixtures, tmp_path):
+    out = tmp_path / "manifest.json"
+    args = []
+    # Duplicate H3-A07
+    args.extend(["--selection", f"H3-A07={cli_input_fixtures['selections']['H3-A07']}"])
+    for task in ROOT_TASKS:
+        args.extend(["--selection", f"{task}={cli_input_fixtures['selections'][task]}"])
+    for task in ROOT_TASKS:
+        args.extend(["--history", f"{task}={cli_input_fixtures['histories'][task]}"])
+    args.extend([
+        "--approved-target-identity", cli_input_fixtures["approved_target"],
+        "--created-by", cli_input_fixtures["created_by"],
+        "--created-at", cli_input_fixtures["created_at"],
+        "--repository-revision", cli_input_fixtures["repository_revision"],
+        "--output", str(out),
+    ])
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert not out.exists()
+
+
+def test_cli_6_wrong_order_refuses(cli_input_fixtures, tmp_path):
+    out = tmp_path / "manifest.json"
+    args = []
+    # Swap H3-A07 and H3-B05
+    swapped = ("H3-B05", "H3-A07", "H3-C05", "H3-D05", "H3-E05", "H3-F03")
+    for task in swapped:
+        args.extend(["--selection", f"{task}={cli_input_fixtures['selections'][task]}"])
+    for task in ROOT_TASKS:
+        args.extend(["--history", f"{task}={cli_input_fixtures['histories'][task]}"])
+    args.extend([
+        "--approved-target-identity", cli_input_fixtures["approved_target"],
+        "--created-by", cli_input_fixtures["created_by"],
+        "--created-at", cli_input_fixtures["created_at"],
+        "--repository-revision", cli_input_fixtures["repository_revision"],
+        "--output", str(out),
+    ])
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert not out.exists()
+
+
+def test_cli_7_wrong_task_id_path_binding_refuses(cli_input_fixtures, tmp_path):
+    out = tmp_path / "manifest.json"
+    args = []
+    # Pass H3-B05 selection file under H3-A07 task key
+    for task in ROOT_TASKS:
+        sel_path = cli_input_fixtures["selections"]["H3-B05" if task == "H3-A07" else task]
+        args.extend(["--selection", f"{task}={sel_path}"])
+    for task in ROOT_TASKS:
+        args.extend(["--history", f"{task}={cli_input_fixtures['histories'][task]}"])
+    args.extend([
+        "--approved-target-identity", cli_input_fixtures["approved_target"],
+        "--created-by", cli_input_fixtures["created_by"],
+        "--created-at", cli_input_fixtures["created_at"],
+        "--repository-revision", cli_input_fixtures["repository_revision"],
+        "--output", str(out),
+    ])
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert not out.exists()
+
+
+def test_cli_8_history_mismatch_refuses(cli_input_fixtures, tmp_path):
+    out = tmp_path / "manifest.json"
+    args = []
+    for task in ROOT_TASKS:
+        args.extend(["--selection", f"{task}={cli_input_fixtures['selections'][task]}"])
+    # Pass H3-B05 history for H3-A07
+    for task in ROOT_TASKS:
+        hist_path = cli_input_fixtures["histories"]["H3-B05" if task == "H3-A07" else task]
+        args.extend(["--history", f"{task}={hist_path}"])
+    args.extend([
+        "--approved-target-identity", cli_input_fixtures["approved_target"],
+        "--created-by", cli_input_fixtures["created_by"],
+        "--created-at", cli_input_fixtures["created_at"],
+        "--repository-revision", cli_input_fixtures["repository_revision"],
+        "--output", str(out),
+    ])
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert not out.exists()
+
+
+def test_cli_9_approved_target_mismatch_refuses(cli_input_fixtures, tmp_path):
+    out = tmp_path / "manifest.json"
+    args = _standard_cli_args(cli_input_fixtures, out)
+    # Change approved target to mismatched identity
+    idx = args.index("--approved-target-identity")
+    args[idx + 1] = "mismatched-target-identity"
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("flag", ["--latest", "--branch", "--atlas", "--discover", "--glob"])
+def test_cli_10_branch_latest_discovery_option_refuses(cli_input_fixtures, tmp_path, flag):
+    out = tmp_path / "manifest.json"
+    args = _standard_cli_args(cli_input_fixtures, out)
+    args.extend([flag, "some-arg"])
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert not out.exists()
+
+
+def test_cli_11_malformed_json_refuses(cli_input_fixtures, tmp_path):
+    out = tmp_path / "manifest.json"
+    bad_file = cli_input_fixtures["dir"] / "bad.json"
+    bad_file.write_text("{not valid json")
+    args = []
+    for task in ROOT_TASKS:
+        path = bad_file if task == "H3-A07" else cli_input_fixtures["selections"][task]
+        args.extend(["--selection", f"{task}={path}"])
+    for task in ROOT_TASKS:
+        args.extend(["--history", f"{task}={cli_input_fixtures['histories'][task]}"])
+    args.extend([
+        "--approved-target-identity", cli_input_fixtures["approved_target"],
+        "--created-by", cli_input_fixtures["created_by"],
+        "--created-at", cli_input_fixtures["created_at"],
+        "--repository-revision", cli_input_fixtures["repository_revision"],
+        "--output", str(out),
+    ])
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert not out.exists()
+
+
+def test_cli_12_validation_failure_leaves_no_output_temp_residue(cli_input_fixtures, tmp_path):
+    out = tmp_path / "manifest.json"
+    parent = out.parent
+    before_files = set(parent.iterdir())
+    args = _standard_cli_args(cli_input_fixtures, out)
+    idx = args.index("--approved-target-identity")
+    args[idx + 1] = "bad-target"
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert not out.exists()
+    after_files = set(parent.iterdir())
+    assert after_files == before_files
+
+
+def test_cli_13_exact_existing_output_is_not_rewritten(cli_input_fixtures, tmp_path, six_roots):
+    out = tmp_path / "manifest.json"
+    args = _standard_cli_args(cli_input_fixtures, out)
+    res = _run_cli(*args)
+    assert res.returncode == 0
+    stat1 = out.stat()
+    content1 = out.read_bytes()
+    # Run again with exact same inputs
+    res2 = _run_cli(*args)
+    assert res2.returncode == 0
+    stat2 = out.stat()
+    assert out.read_bytes() == content1
+    assert stat2.st_mtime_ns == stat1.st_mtime_ns
+
+
+def test_cli_14_conflicting_existing_output_refuses(cli_input_fixtures, tmp_path):
+    out = tmp_path / "manifest.json"
+    out.write_bytes(b'{"existing": "different content"}')
+    args = _standard_cli_args(cli_input_fixtures, out)
+    res = _run_cli(*args)
+    assert res.returncode != 0
+    assert out.read_bytes() == b'{"existing": "different content"}'
+
+
+def test_cli_15_repeated_exact_invocation_is_deterministic(cli_input_fixtures, tmp_path):
+    out1 = tmp_path / "manifest1.json"
+    out2 = tmp_path / "manifest2.json"
+    args1 = _standard_cli_args(cli_input_fixtures, out1)
+    args2 = _standard_cli_args(cli_input_fixtures, out2)
+    res1 = _run_cli(*args1)
+    res2 = _run_cli(*args2)
+    assert res1.returncode == 0
+    assert res2.returncode == 0
+    assert out1.read_bytes() == out2.read_bytes()
+
