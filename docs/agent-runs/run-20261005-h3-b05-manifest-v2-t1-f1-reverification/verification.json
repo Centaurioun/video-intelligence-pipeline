@@ -97,6 +97,16 @@
     "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-f1-reverification/verification.json",
     "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-f1-reverification/fresh-verification.log"
   ],
+  "durable_handoff": {
+    "branch": "verification/h3-b05-manifest-v2-t1-f1-reverification-20261005",
+    "commit": "1e30f083b73082eadcb377d22edd4a0017de446b",
+    "state_path": "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-f1-reverification/verification.json",
+    "changed_paths": [
+      "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-f1-reverification/fresh-verification.log",
+      "docs/agent-runs/run-20261005-h3-b05-manifest-v2-t1-f1-reverification/verification.json"
+    ]
+  },
+  "push_status": "NON_FORCE_PUSHED; local branch HEAD equals origin/verification/h3-b05-manifest-v2-t1-f1-reverification-20261005 after fetch",
   "unlocks": [
     "H3-B05-MANIFEST-V2-T2-PARSER-AND-DIGEST-DISPATCH"
   ],
