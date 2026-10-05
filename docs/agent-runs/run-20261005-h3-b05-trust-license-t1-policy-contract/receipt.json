@@ -56,6 +56,6 @@
   "PROBLEMS": [
     "Repository workspace verifier has three qualified environment/baseline failures recorded in validation.json; the tracked-secret subcheck passes."
   ],
-  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH",
+  "PUSH_STATUS": "NON_FORCE_PUSH_SUCCEEDED; initial evidence checkpoint pushed at 754726c794c63640af92c996ad42d00ccfd9b132; receipt update will be pushed as a fast-forward",
   "NEXT_ACTION": "After exact T1 verification, launch T2 trust-root and T3 license-disposition in parallel; neither task was started by T1."
 }
