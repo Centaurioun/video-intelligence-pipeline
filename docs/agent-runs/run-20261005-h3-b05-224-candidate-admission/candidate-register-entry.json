@@ -35,5 +35,131 @@
   "historical_pilot_treatment": "CONTEXT_ONLY_NOT_BENCHMARK_RESULT",
   "benchmark_scoring_run": "NOT_RUN",
   "model_selection": "NOT_MADE",
-  "protected_release_or_deployment_authority": false
+  "protected_release_or_deployment_authority": false,
+  "frozen_admission_fields": {
+    "siglip_compatible_architecture_evidence": {
+      "model_type": "siglip",
+      "architectures": [
+        "SiglipModel"
+      ],
+      "config_sha256": "cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688",
+      "smoke_model_class": "SiglipModel"
+    },
+    "processor_identity_and_revision": {
+      "processor_class": "SiglipProcessor",
+      "image_processor_class": "SiglipImageProcessor",
+      "tokenizer_class": "SiglipTokenizer",
+      "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980"
+    },
+    "processor_asset_digests": {
+      "config.json": {
+        "byte_size": 432,
+        "sha256": "cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688"
+      },
+      "preprocessor_config.json": {
+        "byte_size": 368,
+        "sha256": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a"
+      },
+      "tokenizer.json": {
+        "byte_size": 2399357,
+        "sha256": "c6e405cb7c670d56636a9402c81023a55bc6c3c53d89cf02b92f5c5005bfe920"
+      },
+      "tokenizer_config.json": {
+        "byte_size": 711,
+        "sha256": "d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb"
+      },
+      "special_tokens_map.json": {
+        "byte_size": 409,
+        "sha256": "2b6a1ff67a27e0df9ac0c7d93250fc0d87431c7b366b3d5669217104f9088a26"
+      },
+      "spiece.model": {
+        "byte_size": 798330,
+        "sha256": "1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec"
+      }
+    },
+    "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+    "token_limit": 64,
+    "image_dimensions": [
+      224,
+      224
+    ],
+    "resize_rescale_normalization": {
+      "input_color_mode": "RGB",
+      "do_resize": true,
+      "resample": 3,
+      "size": {
+        "height": 224,
+        "width": 224
+      },
+      "do_rescale": true,
+      "rescale_factor": 0.00392156862745098,
+      "do_normalize": true,
+      "image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "image_std": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "exact_processor_call_arguments": {
+      "status": "INCOMPLETE",
+      "evidence_ref": "processor-binding.json"
+    },
+    "preprocessing_code_identity": {
+      "status": "NOT_OBSERVED",
+      "evidence_ref": "processor-binding.json"
+    },
+    "runtime_and_library_versions": {
+      "python": "3.14.7",
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "Pillow": "12.3.0",
+      "huggingface-hub": "1.31.0",
+      "numpy": "2.5.3",
+      "safetensors": "0.8.0",
+      "sentencepiece": "0.2.2",
+      "tokenizers": "0.23.2",
+      "torch": "2.14.0",
+      "transformers": "5.17.0"
+    },
+    "text_preprocessing_contract": "padding=max_length",
+    "embedding_dim": 768,
+    "dtype": "float32",
+    "normalization": "l2",
+    "space_id": "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a",
+    "output_contract_smoke_evidence": {
+      "status": "B05_224_OUTPUT_CONTRACT_SMOKE_PASS",
+      "embedding_contract": "docs/agent-runs/run-20261005-h3-b05-224-offline-smoke/embedding-contract.json",
+      "processor_contract": "docs/agent-runs/run-20261005-h3-b05-224-offline-smoke/processor-contract.json",
+      "runtime_environment": "docs/agent-runs/run-20261005-h3-b05-224-offline-smoke/runtime-environment.json"
+    },
+    "expected_source_trust_channel": {
+      "status": "SOURCE_TRUST_UNRESOLVED",
+      "evidence_ref": "source-trust-evidence.json"
+    },
+    "artifact_source_provenance": {
+      "source_kind": "already_present_local_bytes",
+      "local_path": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "historical_acquisition_commit": "fd72fe2a",
+      "evidence_ref": "source-trust-evidence.json"
+    },
+    "candidate_specific_license_use_evidence": {
+      "status": "LICENSE_USE_UNRESOLVED",
+      "evidence_ref": "license-use-evidence.json"
+    },
+    "separate_artifact_acquisition_authority": {
+      "status": "EXISTING_BYTE_USE_ONLY",
+      "evidence_ref": "existing-byte-use-authority.json",
+      "absent_byte_acquisition_authority": false
+    },
+    "expected_artifact_manifest_digest": {
+      "status": "NOT_GENERATED_SCHEMA_VERSION_REQUIRED",
+      "reason": "protected-model-release-manifest.v1 cannot faithfully encode exact source set and its weight digest rule differs from the historical single-file semantic-space weight SHA",
+      "evidence_ref": "artifact-binding.json"
+    }
+  }
 }

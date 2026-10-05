@@ -9,26 +9,87 @@
   "hardlink_aliases": 0,
   "path_escape_observed": false,
   "runtime_files": [
-    {"relative_path":"model.safetensors","byte_size":812672320,"sha256":"2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8","role":"weights"},
-    {"relative_path":"config.json","byte_size":432,"sha256":"cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688","role":"processor_tokenizer_asset"},
-    {"relative_path":"preprocessor_config.json","byte_size":368,"sha256":"d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a","role":"processor_tokenizer_asset"},
-    {"relative_path":"tokenizer.json","byte_size":2399357,"sha256":"c6e405cb7c670d56636a9402c81023a55bc6c3c53d89cf02b92f5c5005bfe920","role":"processor_tokenizer_asset"},
-    {"relative_path":"tokenizer_config.json","byte_size":711,"sha256":"d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb","role":"processor_tokenizer_asset"},
-    {"relative_path":"special_tokens_map.json","byte_size":409,"sha256":"2b6a1ff67a27e0df9ac0c7d93250fc0d87431c7b366b3d5669217104f9088a26","role":"processor_tokenizer_asset"},
-    {"relative_path":"spiece.model","byte_size":798330,"sha256":"1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec","role":"processor_tokenizer_asset"}
+    {
+      "relative_path": "model.safetensors",
+      "byte_size": 812672320,
+      "sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+      "role": "weights"
+    },
+    {
+      "relative_path": "config.json",
+      "byte_size": 432,
+      "sha256": "cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688",
+      "role": "processor_tokenizer_asset"
+    },
+    {
+      "relative_path": "preprocessor_config.json",
+      "byte_size": 368,
+      "sha256": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+      "role": "processor_tokenizer_asset"
+    },
+    {
+      "relative_path": "tokenizer.json",
+      "byte_size": 2399357,
+      "sha256": "c6e405cb7c670d56636a9402c81023a55bc6c3c53d89cf02b92f5c5005bfe920",
+      "role": "processor_tokenizer_asset"
+    },
+    {
+      "relative_path": "tokenizer_config.json",
+      "byte_size": 711,
+      "sha256": "d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb",
+      "role": "processor_tokenizer_asset"
+    },
+    {
+      "relative_path": "special_tokens_map.json",
+      "byte_size": 409,
+      "sha256": "2b6a1ff67a27e0df9ac0c7d93250fc0d87431c7b366b3d5669217104f9088a26",
+      "role": "processor_tokenizer_asset"
+    },
+    {
+      "relative_path": "spiece.model",
+      "byte_size": 798330,
+      "sha256": "1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec",
+      "role": "processor_tokenizer_asset"
+    }
   ],
   "auxiliary_evidence_files": [
-    {"relative_path":"README.md","byte_size":4116,"sha256":"86c231c4a7bf0ee2435295413ad5c7cf567c9426f00b79711ce8eda884b7a8d3","runtime_semantic_input":false,"evidence_role":"model_card_and_provenance_context"},
-    {"relative_path":"BIG_VISION_LICENSE.txt","byte_size":11356,"sha256":"43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1","runtime_semantic_input":false,"evidence_role":"license_text_evidence"}
+    {
+      "relative_path": "README.md",
+      "byte_size": 4116,
+      "sha256": "86c231c4a7bf0ee2435295413ad5c7cf567c9426f00b79711ce8eda884b7a8d3",
+      "runtime_semantic_input": false,
+      "evidence_role": "model_card_and_provenance_context"
+    },
+    {
+      "relative_path": "BIG_VISION_LICENSE.txt",
+      "byte_size": 11356,
+      "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+      "runtime_semantic_input": false,
+      "evidence_role": "license_text_evidence"
+    }
   ],
-  "closed_runtime_set": ["model.safetensors","config.json","preprocessor_config.json","tokenizer.json","tokenizer_config.json","special_tokens_map.json","spiece.model"],
+  "closed_runtime_set": [
+    "model.safetensors",
+    "config.json",
+    "preprocessor_config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "spiece.model"
+  ],
   "runtime_set_status": "SEVEN_REQUIRED_RUNTIME_FILES_MATCH_CURRENT_BYTES; TWO_AUXILIARY_FILES_EXPLICITLY_NONRUNTIME",
   "protected_manifest_schema": {
     "ref": "docs/agent-runs/run-20261004-h3-b05-model-artifact-admission/model-admission-manifest-schema.json",
     "version": "protected-model-release-manifest.v1",
     "problem": "Requires exact equality between source/published regular-file set and entries assigned to weight_shards or processor_tokenizer_assets; it has no auxiliary_evidence_files role.",
     "decision": "SCHEMA_VERSION_REQUIRED",
-    "reason": "The exact nine-file source cannot be faithfully represented while retaining README.md and BIG_VISION_LICENSE.txt as evidence and excluding them from semantic runtime inputs. Do not change the frozen schema in this task."
+    "reason": "The exact nine-file source cannot be faithfully represented while retaining README.md and BIG_VISION_LICENSE.txt as evidence and excluding them from semantic runtime inputs. Do not change the frozen schema in this task.",
+    "weights_sha256_rule_result": {
+      "schema_v1_aggregate_sha256": "f8b7696f7b6a8e19d99cc5d56724bc02c168c62b515a4b1148b728d6f2e88a97",
+      "semantic_space_single_file_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+      "same_value": false,
+      "disposition": "SCHEMA_VERSION_REQUIRED; do not substitute the schema aggregate into the frozen semantic-space identity or change the frozen expected digest"
+    }
   },
   "byte_evidence": {
     "pre_admission_commit": "c7a8395134ea0a346dddbc1adcb43f94a6478c15",

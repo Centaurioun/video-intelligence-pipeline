@@ -1,30 +1,46 @@
 {
-  "schema":"h3-b05-224-candidate-admission-decision.v1",
-  "task":"H3-B05-224-BENCHMARK-CANDIDATE-ADMISSION-RECONCILIATION",
-  "protocol_id":"h3-b05-model-selection-benchmark.v1",
-  "status":"B05_224_BENCHMARK_CANDIDATE_NOT_ADMITTED",
-  "decision":"NOT_ADMITTED",
-  "blockers":[
-    {"code":"SCHEMA_VERSION_REQUIRED","gate":4,"detail":"protected-model-release-manifest.v1 cannot encode the exact nine-file source set while preserving README.md and BIG_VISION_LICENSE.txt as auxiliary evidence rather than runtime semantic inputs; exact path-set equality would fail. Schema changes are outside this task."},
-    {"code":"SOURCE_TRUST_UNRESOLVED","gate":5,"detail":"Historical Hugging Face immutable-revision acquisition and exact current hashes establish source-path provenance and byte integrity, but available evidence does not independently authenticate Google/publisher origin for this exact revision/artifact set."},
-    {"code":"LICENSE_USE_UNRESOLVED","gate":6,"detail":"Model-card Apache-2.0 declaration and exact Big Vision Apache-2.0 text are retained and reconciled, but reviewed evidence does not independently bind the releasing publisher's license grant to every exact model/tokenizer artifact; WebLI terms are also not established."},
-    {"code":"PROCESSOR_BINDING_INCOMPLETE","gate":3,"detail":"Smoke receipts do not bind the exact preprocessing-code digest or complete processor call keyword set, including truncation and image override arguments; missing evidence is enumerated in processor-binding.json."}
+  "schema": "h3-b05-224-candidate-admission-decision.v1",
+  "task": "H3-B05-224-BENCHMARK-CANDIDATE-ADMISSION-RECONCILIATION",
+  "protocol_id": "h3-b05-model-selection-benchmark.v1",
+  "status": "B05_224_BENCHMARK_CANDIDATE_NOT_ADMITTED",
+  "decision": "NOT_ADMITTED",
+  "blockers": [
+    {
+      "code": "SCHEMA_VERSION_REQUIRED",
+      "gate": 4,
+      "detail": "protected-model-release-manifest.v1 cannot encode the exact nine-file source set while preserving README.md and BIG_VISION_LICENSE.txt as auxiliary evidence rather than runtime semantic inputs; exact path-set equality would fail. Schema changes are outside this task. Additionally, the v1 manifest weight digest is defined as a canonical aggregate over path/size/file-SHA records, while the frozen semantic-space identity binds the raw single-file SHA; they are distinct values and must not be silently interchanged."
+    },
+    {
+      "code": "SOURCE_TRUST_UNRESOLVED",
+      "gate": 5,
+      "detail": "Historical Hugging Face immutable-revision acquisition and exact current hashes establish source-path provenance and byte integrity, but available evidence does not independently authenticate Google/publisher origin for this exact revision/artifact set."
+    },
+    {
+      "code": "LICENSE_USE_UNRESOLVED",
+      "gate": 6,
+      "detail": "Model-card Apache-2.0 declaration and exact Big Vision Apache-2.0 text are retained and reconciled, but reviewed evidence does not independently bind the releasing publisher's license grant to every exact model/tokenizer artifact; WebLI terms are also not established."
+    },
+    {
+      "code": "PROCESSOR_BINDING_INCOMPLETE",
+      "gate": 3,
+      "detail": "Smoke receipts do not bind the exact preprocessing-code digest or complete processor call keyword set, including truncation and image override arguments; missing evidence is enumerated in processor-binding.json."
+    }
   ],
   "passed_or_supported_gates": {
-    "identity":"EXACT_IDENTITY_AND_SPACE_FIELDS_MATCH",
-    "output_contract":"B05_224_OUTPUT_CONTRACT_SMOKE_PASS; historical pilot not used as benchmark result",
-    "runtime_byte_integrity":"SEVEN_REQUIRED_RUNTIME_FILES_REHASHED_AND_MATCH; no symlink/path escape/hardlink alias observed",
-    "existing_byte_use_authority":"NARROW_RECORD_CREATED; existing bytes only; no download or network permission",
-    "bos_eos_warning":"EXPECTED_NONBLOCKING_LIBRARY_WARNING; retained and unsuppressed"
+    "identity": "EXACT_IDENTITY_AND_SPACE_FIELDS_MATCH",
+    "output_contract": "B05_224_OUTPUT_CONTRACT_SMOKE_PASS; historical pilot not used as benchmark result",
+    "runtime_byte_integrity": "SEVEN_REQUIRED_RUNTIME_FILES_REHASHED_AND_MATCH; no symlink/path escape/hardlink alias observed",
+    "existing_byte_use_authority": "NARROW_RECORD_CREATED; existing bytes only; no download or network permission",
+    "bos_eos_warning": "EXPECTED_NONBLOCKING_LIBRARY_WARNING; retained and unsuppressed"
   },
   "pool_state": {
-    "admitted_pool_size":0,
-    "second_candidate_bytes":"NOT_OBSERVED",
-    "SECOND_ADMITTED_CANDIDATE_COUNT":0,
-    "BENCHMARK_EXECUTION_READY":false
+    "admitted_pool_size": 0,
+    "second_candidate_bytes": "NOT_OBSERVED",
+    "SECOND_ADMITTED_CANDIDATE_COUNT": 0,
+    "BENCHMARK_EXECUTION_READY": false
   },
-  "historical_pilot":"CONTEXT_ONLY_NOT_BENCHMARK_RESULT",
-  "benchmark_run":"NOT_RUN",
-  "model_selection":"NOT_MADE",
-  "protected_release_or_deployment":"NOT_AUTHORIZED"
+  "historical_pilot": "CONTEXT_ONLY_NOT_BENCHMARK_RESULT",
+  "benchmark_run": "NOT_RUN",
+  "model_selection": "NOT_MADE",
+  "protected_release_or_deployment": "NOT_AUTHORIZED"
 }
