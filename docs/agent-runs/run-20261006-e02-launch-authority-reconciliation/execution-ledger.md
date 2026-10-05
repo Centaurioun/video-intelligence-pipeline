@@ -24,3 +24,16 @@ Validation:
 - materialization path count/uniqueness: PASS 7/7;
 - remote root/E01 blob identity recheck: PASS 7/7;
 - historical launch objects remain diagnostic/non-authoritative: PASS.
+
+## Task 2
+
+Status: complete.
+
+Validation:
+- historical v1 schema is immutable/read-only and cannot be republished as v2: PASS;
+- v2 schema path/identity and exact five-field top-level envelope: PASS;
+- v2 request_identity and nested request are closed: PASS;
+- request identity participates in dependency projection: PASS;
+- current-E01 numerator-1/exact-timebase/reject-not-normalize rules: PASS;
+- reconciled E02-R product/test write domain contains exactly seven paths including v2 schema: PASS;
+- v1 schema and all E03 write surfaces remain unauthorized: PASS.
