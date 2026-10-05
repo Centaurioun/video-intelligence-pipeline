@@ -1,0 +1,143 @@
+{
+  "task": "H3-B05-TRUST-LICENSE-T2-T3-INTEGRATION-PREFLIGHT",
+  "status": "PREFLIGHT_INTERFACE_CONFLICT",
+  "mode": "READ_ONLY_PREPARATORY",
+  "integration_candidate_created": false,
+  "integration_commit_created": false,
+  "repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
+  "preflight_branch": "preflight/h3-b05-trust-license-t2-t3-integration-20261005",
+  "t1_base": {
+    "sha": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+    "tree": "3ad7d88fe81e4fe7ade21c972f38c5c21224dd4b",
+    "canonical_main_observation": "local main == origin/main == 9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "relation_to_origin_main": "diverged; T1 is not a descendant of current origin/main",
+    "merge_base_t2": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+    "merge_base_t3": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564"
+  },
+  "candidates": {
+    "t2": {
+      "sha": "ba5578bfdec75939efa328a8790aaa2a03d7c6a2",
+      "verification": "PENDING_EXACT_INDEPENDENT_VERIFICATION",
+      "parent": "dec2e16201a4fc26f617b87c8519a431d126b765",
+      "paths_changed_from_t1": [
+        "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json",
+        "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json"
+      ]
+    },
+    "t3": {
+      "sha": "37c424da5a87426bec463bbc99b6922f70323849",
+      "verification": "PENDING_EXACT_INDEPENDENT_VERIFICATION",
+      "parent": "1637b382ba7a05fa29fccd6566b46231a0aaef8d",
+      "paths_changed_from_t1": [
+        "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json",
+        "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition.schema.json"
+      ]
+    }
+  },
+  "write_domain_analysis": {
+    "path_domains_disjoint_from_t1": true,
+    "path_level_conflicts_if_overlaid_on_t1": false,
+    "path_set_union_size": 4,
+    "caveat": "T3 is an independent lane candidate: its final tree does not contain T2 trust-root files. Compare each lane's delta from the exact T1 base, not T3's whole tree against T2. T3 commit ancestry passes through a T2-era interface commit, but this does not change the T1-relative path ownership result.",
+    "exact_candidate_blob_equality_preservable": true,
+    "method": "Construct a new tree based on T1 by taking the two trust-root blobs from exact T2 and the two license-disposition blobs from exact T3; assert all four resulting blob object IDs equal the source IDs below before freezing."
+  },
+  "blob_map": [
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json",
+      "source": "T2 ba5578bfdec75939efa328a8790aaa2a03d7c6a2",
+      "blob": "e7d71f050f7e29e2df832839516ff51ab822a810"
+    },
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json",
+      "source": "T2 ba5578bfdec75939efa328a8790aaa2a03d7c6a2",
+      "blob": "b28bad5890e4a69834e62ec75998b03ec9bd5994"
+    },
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json",
+      "source": "T3 37c424da5a87426bec463bbc99b6922f70323849",
+      "blob": "e914c20824fac96e19b1c79437ab17feafd38147"
+    },
+    {
+      "path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition.schema.json",
+      "source": "T3 37c424da5a87426bec463bbc99b6922f70323849",
+      "blob": "135c851cd3f910c219f38c7b3b2dbcaab0fb3fc1"
+    }
+  ],
+  "interface_compatibility": {
+    "model_identity": "COMPATIBLE: both schemas bind google/siglip-base-patch16-224",
+    "immutable_revision": "COMPATIBLE: both schemas bind 7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+    "purpose": "COMPATIBLE: both bind LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+    "candidate_identity_sha256": "REPRESENTATION_DIFFERS_BUT_CAN_BE_NORMALIZED: T2 carries candidate_identity.identity_sha256 and evidence-object candidate_identity_sha256 fields; T3 carries candidate.candidate_identity_sha256. T4 must require the exact same frozen 64-hex identity digest across the trust root, license record, other gate results, and frozen candidate; NOT_OBSERVED/null values cannot yield PASS.",
+    "owner_authority_semantics": "INCOMPATIBLE: T2 source-trust schema constrains authority.local_synthetic_benchmark_candidate_admission to const false, while T1 requires SOURCE_TRUST PASS for LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION. T2's pending fixture also correctly keeps owner unobserved and approval false, but the schema-level permanent false prevents any future evidence-complete authorized-for-purpose instance. T3 separately permits a candidate-bound APPROVED_FOR_EXACT_LOCAL_PURPOSE owner disposition with owner authority evidence. Preserve every broader false authority (download, protected media, deployment, production, redistribution); resolve only the exact local-purpose SOURCE_TRUST interface with a T1-conformant T2 repair and independent re-verification.",
+    "valid_if_standalone_verifications_pass": false
+  },
+  "conditional_integration_recipe": {
+    "gate": "Execute only after exact independent verification receipts for both exact candidate SHAs report PASS and bind those same SHAs and T1 base. The present interface conflict must also be repaired on a successor candidate and independently verified; a PASS receipt for the current T2 blob cannot waive the contradiction.",
+    "integration_base": "3e50d77f3bfebd4d212a5ab7015fa3e2744d9564",
+    "source_candidate_shas": {
+      "t2": "ba5578bfdec75939efa328a8790aaa2a03d7c6a2",
+      "t3": "37c424da5a87426bec463bbc99b6922f70323849"
+    },
+    "target_paths": [
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json",
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json",
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json",
+      "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition.schema.json"
+    ],
+    "expected_exact_blob_sources": "Use blob_map above: first two from T2; last two from T3. Before freeze compare git rev-parse <integration>:<path> against each expected blob ID; all four must match exactly.",
+    "candidate_freeze_procedure": [
+      "Create an integration worktree/branch rooted at exact T1 only after verification gates pass; do not merge either candidate's whole tree.",
+      "Populate the four target paths from their named source candidate blobs; preserve T1 for all other paths.",
+      "Assert the resulting changed-path set is exactly these four paths and assert all four blob IDs match blob_map, with no untracked product files.",
+      "Validate schemas and records, then run the exact T4 probes below against the integrated tree.",
+      "After any repair, repeat schema validation, all probes, changed-path and blob checks, then freeze exact integration commit, four record/schema digests, candidate_identity_sha256, processor result digest, manifest result digest, and verifier version in candidate-freeze.json."
+    ],
+    "tests_and_probes": [
+      "python3 -m json.tool docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json",
+      "python3 -m json.tool docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json",
+      "Validate both schema/record pairs with the repository-pinned Draft 2020-12 JSON Schema validator (use existing dependency only).",
+      "pytest -q tests/scripts/test_verify_h3_b05_candidate_admission.py",
+      "python3 scripts/verify_h3_b05_candidate_admission.py --help",
+      "Run a fixture-only CLI invocation; assert the 224 record remains NOT_ADMITTED while processor, manifest-v2, candidate bytes/identity, or owner disposition remain unresolved.",
+      "Assert source trust and license-use outcomes are independent from processor and manifest-v2 outcomes; test cross-record model, revision, purpose, and candidate_identity_sha256 mismatch refusals.",
+      "Assert broader authorities remain false; current T2's local-purpose authority contradiction is a blocking interface test until repaired.",
+      "Assert required notice UNFULFILLED and known prohibition block license-use; unknown training-data terms alone remain visible but do not block under the approved exact scope; Apache-2.0 label alone does not clear the gate.",
+      "git diff --check; verify integration changed-path set and exact source blob IDs."
+    ],
+    "after_freeze": "Evidence-only path: add/update only authorized evidence/receipt files; any code/schema/record change invalidates the freeze and requires rerunning affected probes and issuing a new freeze. No admission, model execution, download, external lookup, or broader authority is implied."
+  },
+  "t4_cross_record_equality_obligations": [
+    "One frozen candidate_identity_sha256 (64 lowercase hex) must be identical in the candidate freeze and all four gate results; the trust-root's nested digest/evidence bindings and license record's candidate digest must resolve to that same value.",
+    "Exact model identity and immutable revision must agree across candidate, trust root, license record, processor result, and manifest-v2 result.",
+    "Purpose must be exactly LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION in both records and candidate owner disposition; no gate may widen purpose.",
+    "Trust-root evidence, acquisition receipt, closed file list, artifact/semantic digests and license evidence must be bound to the same candidate and revision; historical evidence must not be promoted to current-byte verification.",
+    "T2 owner identity/authority evidence and T3 owner disposition/authority evidence must each resolve to immutable applicable owner authority; approval must bind the same candidate digest and exact purpose. The current T2 false local-purpose authority blocks SOURCE_TRUST PASS.",
+    "Keep absent-byte download, protected-media, deployment, production, and redistribution authority false in all records and gate outputs; local candidate admission is a distinct narrow authority.",
+    "Each gate result remains independent and only PASS counts; missing, malformed, mismatched, pending, or unresolved inputs cannot be coerced to PASS; aggregate admission requires all four PASS plus exact-scope owner disposition."
+  ],
+  "problems": [
+    {
+      "id": "B05-T2-T3-PREFLIGHT-INTERFACE-001",
+      "severity": "BLOCKING_INTERFACE_CONFLICT",
+      "path": "docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json",
+      "finding": "T2 makes local_synthetic_benchmark_candidate_admission permanently false, conflicting with T1's required SOURCE_TRUST PASS for that exact purpose.",
+      "required_resolution": "T2 successor repair conforming to T1 and independent exact verification before integration; maintain all broader authority as false."
+    }
+  ],
+  "durable_handoff": "docs/agent-runs/run-20261005-h3-b05-trust-license-t2-t3-integration-preflight/preflight.json",
+  "push_status": "READY_FOR_EVIDENCE_ONLY_NON_FORCE_PUSH",
+  "next_action": "Repair and independently verify the T2 authority-interface contradiction. Re-run preflight against exact accepted successor SHAs; do not create integration candidate until both exact verifications pass and interface compatibility is established.",
+  "workspace_verification": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_status": 1,
+    "result": "FAIL: 3 failures",
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "secret_audit": "PASS: high-confidence secret scan has no tracked-file matches",
+    "disposition": "Recorded as verifier/baseline failures; no unrelated workspace repair performed."
+  }
+}
