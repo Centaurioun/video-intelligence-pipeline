@@ -14,6 +14,11 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
+from persistent_local_index import model_release_manifest as release_manifest
+from persistent_local_index.model_space import SemanticSpace, semantic_space_id
+
 
 SCHEMA_PATH = (
     Path(__file__).resolve().parents[3]
@@ -224,6 +229,298 @@ def test_authority_digest_fields_use_lowercase_full_sha256_pattern():
         "expected_release_file_set_digest",
     ):
         assert dereference(schema, authority[field])["pattern"] == SHA256_PATTERN
+
+
+def _v1_payload():
+    return {
+        "schema_version": "protected-model-release-manifest.v1",
+        "model_identity": "example/siglip",
+        "frozen_revision": "1" * 40,
+        "model_family": "SigLIP",
+        "weight_shards": [
+            {"relative_path": "model.safetensors", "byte_size": 3, "sha256": "a" * 64}
+        ],
+        "weights_sha256": "b" * 64,
+        "processor_tokenizer_assets": [
+            {"relative_path": name, "byte_size": 1, "sha256": "c" * 64}
+            for name in sorted(PROCESSOR_PATHS)
+        ],
+        "processor_digest": "d" * 64,
+        "image_preprocessing_digest": "e" * 64,
+        "text_preprocessing_contract": "padding=max_length",
+        "embedding_dim": 768,
+        "dtype": "float32",
+        "normalization": "l2",
+        "space_id": "f" * 64,
+        "selection_authority": {
+            "authority_source_ref": "authority.json",
+            "authority_source_sha256": "a" * 64,
+            "expected_model_identity": "example/siglip",
+            "expected_frozen_revision": "1" * 40,
+            "expected_weights_sha256": "b" * 64,
+            "expected_processor_digest": "d" * 64,
+            "expected_image_preprocessing_digest": "e" * 64,
+            "expected_space_id": "f" * 64,
+        },
+        "artifact_source_provenance": {
+            "source_kind": "already_present_local_bytes",
+            "provenance_ref": "inventory.json",
+            "provenance_sha256": "a" * 64,
+            "source_revision": "local-r1",
+        },
+        "source_path_identity": {
+            "canonical_absolute_path": "/models/example",
+            "device_id": 1,
+            "inode": 2,
+            "owner_uid": 3,
+            "owner_gid": 4,
+            "mode_octal": "0700",
+            "symlink_free": True,
+        },
+        "protected_release_path": "/protected/releases/example/1",
+        "publication_generation": 1,
+        "network_policy": {
+            "offline_required": True,
+            "downloads_allowed": False,
+            "network_fallback_allowed": False,
+            "caller_cache_or_path_override_allowed": False,
+        },
+    }
+
+
+def _valid_v2_payload():
+    records = [
+        {"relative_path": "model.safetensors", "role": "runtime_weight", "byte_size": 3, "sha256": "a" * 64}
+    ] + [
+        {"relative_path": name, "role": "runtime_processor_tokenizer_asset", "byte_size": 1, "sha256": "b" * 64}
+        for name in sorted(PROCESSOR_PATHS)
+    ]
+    digest = "c" * 64
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "model_identity": "example/siglip",
+        "frozen_revision": "1" * 40,
+        "model_family": "SigLIP",
+        "source_file_set": records,
+        "source_file_set_digest": digest,
+        "release_file_set": records,
+        "release_file_set_digest": digest,
+        "raw_weights_content_sha256": "a" * 64,
+        "weight_set_manifest_digest": "d" * 64,
+        "source_release_transformation": None,
+        "processor_digest": "e" * 64,
+        "image_preprocessing_digest": "f" * 64,
+        "text_preprocessing_contract": "padding=max_length",
+        "embedding_dim": 768,
+        "dtype": "float32",
+        "normalization": "l2",
+        "space_id": "0" * 64,
+        "runtime_processor_tokenizer_implementation": {
+            "name": "transformers", "version": "4.0", "revision": None,
+            "implementation_digest": None,
+        },
+        "selection_authority": {
+            "authority_source_ref": "authority.json", "authority_source_sha256": digest,
+            "expected_model_identity": "example/siglip", "expected_frozen_revision": "1" * 40,
+            "expected_raw_weights_content_sha256": "a" * 64,
+            "expected_weight_set_manifest_digest": "d" * 64,
+            "expected_processor_digest": "e" * 64,
+            "expected_image_preprocessing_digest": "f" * 64,
+            "expected_space_id": "0" * 64,
+            "expected_schema_version": SCHEMA_VERSION,
+            "expected_role_assignment_digest": digest,
+            "expected_source_file_set_digest": digest,
+            "expected_release_file_set_digest": digest,
+            "expected_transformation_manifest_sha256": None,
+        },
+        "artifact_source_provenance": {
+            "source_kind": "already_present_local_bytes", "provenance_ref": "inventory.json",
+            "provenance_sha256": digest, "source_revision": "local-r1",
+        },
+        "source_root_identity": {
+            "canonical_absolute_path": "/models/example", "device_id": 1, "inode": 2,
+            "owner_uid": 3, "owner_gid": 4, "mode_octal": "0700", "symlink_free": True,
+        },
+        "protected_release_path": "/protected/releases/example/1",
+        "publication_generation": 1,
+        "network_policy": {
+            "offline_required": True, "downloads_allowed": False,
+            "network_fallback_allowed": False, "caller_cache_or_path_override_allowed": False,
+        },
+        "role_assignment_digest": digest,
+        "full_release_manifest_digest": digest,
+    }
+
+
+def _encoded(payload):
+    return json.dumps(payload, separators=(",", ":"), allow_nan=False).encode()
+
+
+@pytest.mark.parametrize("payload", [
+    b'{"schema_version":"protected-model-release-manifest.v1","schema_version":"protected-model-release-manifest.v1"}',
+])
+def test_duplicate_json_keys_are_rejected(payload):
+    with pytest.raises(ValueError, match="DUPLICATE_JSON_KEY"):
+        release_manifest.load_release_manifest(payload, enable_v2=True)
+
+
+def test_missing_schema_version_is_rejected():
+    payload = _v1_payload()
+    del payload["schema_version"]
+    with pytest.raises(ValueError, match="MISSING_SCHEMA_VERSION"):
+        release_manifest.load_release_manifest(_encoded(payload), enable_v2=True)
+
+
+@pytest.mark.parametrize("version", [None, 2, "protected-model-release-manifest.v2 ", "v2"])
+def test_malformed_schema_version_is_rejected(version):
+    payload = _v1_payload()
+    payload["schema_version"] = version
+    with pytest.raises(ValueError, match="MALFORMED_SCHEMA_VERSION"):
+        release_manifest.load_release_manifest(_encoded(payload), enable_v2=True)
+
+
+@pytest.mark.parametrize("raw,enable_v2,expected", [
+    (b"{}", True, "MISSING_SCHEMA_VERSION"),
+    (b'{"schema_version":null}', True, "MALFORMED_SCHEMA_VERSION"),
+    (b'{"schema_version":"protected-model-release-manifest.v3"}', True, "UNKNOWN_SCHEMA_VERSION"),
+    (b'{"schema_version":"protected-model-release-manifest.v2"}', False, "V2_DISABLED"),
+    (b'{"schema_version":"protected-model-release-manifest.v1","schema_version":"protected-model-release-manifest.v1"}', True, "DUPLICATE_JSON_KEY"),
+])
+def test_dispatch_refusals_precede_schema_or_artifact_path_reads(monkeypatch, raw, enable_v2, expected):
+    def unexpected_read(*args, **kwargs):
+        raise AssertionError("path read before version refusal")
+    monkeypatch.setattr(Path, "read_text", unexpected_read)
+    monkeypatch.setattr(Path, "read_bytes", unexpected_read)
+    with pytest.raises(ValueError, match=expected):
+        release_manifest.load_release_manifest(raw, enable_v2=enable_v2)
+
+
+def test_v2_dispatch_requires_explicit_enablement():
+    with pytest.raises(ValueError, match="V2_DISABLED"):
+        release_manifest.load_release_manifest(_encoded(_valid_v2_payload()), enable_v2=False)
+
+
+def test_exact_v1_is_accepted_and_original_raw_bytes_are_retained():
+    raw = (json.dumps(_v1_payload(), indent=2) + "\n").encode()
+    parsed = release_manifest.load_release_manifest(raw, enable_v2=False)
+    assert parsed.schema_version == "protected-model-release-manifest.v1"
+    assert parsed.raw_bytes == raw
+    assert parsed.raw_bytes_sha256 == release_manifest.compute_raw_weights_content_sha256(raw)
+
+
+def test_v1_aggregate_weights_digest_is_not_relabelled_as_a_v2_digest():
+    parsed = release_manifest.load_v1_manifest(_encoded(_v1_payload()))
+    assert parsed.value["weights_sha256"] == "b" * 64
+    assert parsed.weights_sha256 == "b" * 64
+    assert parsed.raw_bytes_sha256 == release_manifest.compute_raw_weights_content_sha256(
+        _encoded(_v1_payload())
+    )
+    assert not hasattr(parsed, "raw_weights_content_sha256")
+    assert not hasattr(parsed, "weight_set_manifest_digest")
+
+
+def test_v2_unknown_property_is_refused():
+    payload = _valid_v2_payload()
+    payload["unapproved"] = True
+    with pytest.raises(ValueError, match="SCHEMA_VALIDATION_FAILED"):
+        release_manifest.load_v2_manifest(_encoded(payload))
+
+
+def test_non_finite_numeric_values_are_refused():
+    raw = _encoded(_valid_v2_payload()).replace(b'"embedding_dim":768', b'"embedding_dim":NaN')
+    with pytest.raises(ValueError, match="NON_FINITE_NUMBER"):
+        release_manifest.load_release_manifest(raw, enable_v2=True)
+
+
+def test_non_lowercase_digest_is_refused():
+    payload = _valid_v2_payload()
+    payload["weight_set_manifest_digest"] = "A" * 64
+    with pytest.raises(ValueError, match="SCHEMA_VALIDATION_FAILED"):
+        release_manifest.load_v2_manifest(_encoded(payload))
+
+
+@pytest.mark.parametrize("helper,args", [
+    ("compute_raw_weights_content_sha256", (b"synthetic model bytes",)),
+    ("compute_weight_set_manifest_digest", ([{"relative_path": "model.safetensors", "byte_size": 1, "sha256": "a" * 64}],)),
+    ("compute_role_assignment_digest", ([{"relative_path": "model.safetensors", "role": "runtime_weight"}],)),
+    ("compute_source_file_set_digest", ([{"relative_path": "model.safetensors", "role": "runtime_weight", "byte_size": 1, "sha256": "a" * 64}],)),
+    ("compute_release_file_set_digest", ([{"relative_path": "model.safetensors", "role": "runtime_weight", "byte_size": 1, "sha256": "a" * 64}],)),
+])
+def test_digest_helpers_match_independent_golden_vectors(helper, args):
+    expected = {
+        "compute_raw_weights_content_sha256": "daa8eac9dcb9959a436b35d5dedd9a516690af96a3db00ca8125c52ef9652358",
+        "compute_weight_set_manifest_digest": "4fc4c9e6c77a783dba9006509b85cadf7adcb0af3aa230965c9359f3120d2aad",
+        "compute_role_assignment_digest": "d17a7837daaae787a0e95fecfcb51a88278f5c912bfa47f3162d976b0c6ac2d5",
+        "compute_source_file_set_digest": "7ca72229a796243c3c3ed96fff9b3c8221f8b0e1305bf4f95702b75c27b8ee9a",
+        "compute_release_file_set_digest": "7ca72229a796243c3c3ed96fff9b3c8221f8b0e1305bf4f95702b75c27b8ee9a",
+    }[helper]
+    assert getattr(release_manifest, helper)(*args) == expected
+
+
+def test_full_manifest_digest_omits_only_its_own_field():
+    payload = _valid_v2_payload()
+    expected = "a0877ecc31349547422333da9c9a027124fbf9ef673ae51b555f6a850be02bdd"
+    assert release_manifest.compute_full_release_manifest_digest(payload) == expected
+    changed_self_digest = dict(payload, full_release_manifest_digest="1" * 64)
+    assert release_manifest.compute_full_release_manifest_digest(changed_self_digest) == expected
+    changed = dict(payload, publication_generation=2)
+    assert release_manifest.compute_full_release_manifest_digest(changed) == (
+        "5cbb9d5063e59d0d3341f3d29f4d0a08e76bb7f1bef11b323a9b3316402313b7"
+    )
+
+
+def test_one_file_raw_weight_digest_is_not_the_weight_set_digest():
+    raw = "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8"
+    weight_set = release_manifest.compute_weight_set_manifest_digest([
+        {"relative_path": "model.safetensors", "byte_size": 123, "sha256": raw}
+    ])
+    assert weight_set != raw
+
+
+def test_one_file_raw_digest_projection_preserves_existing_semantic_space_id():
+    space = SemanticSpace(
+        model_identity="example/siglip",
+        frozen_revision="1" * 40,
+        weights_sha256="2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+        processor_digest="e" * 64,
+        image_preprocessing_digest="f" * 64,
+        text_preprocessing_contract="padding=max_length",
+        embedding_dim=768,
+        dtype="float32",
+        normalization="l2",
+    )
+    assert semantic_space_id(space) == "2252832543452e1f8d4dd996bce7696be77b4a88f58a693fa68975eacc0966ce"
+
+
+def test_digest_helpers_sort_by_utf8_path_and_use_their_distinct_projections():
+    records = [
+        {"relative_path": "z.bin", "role": "auxiliary_evidence", "byte_size": 2, "sha256": "b" * 64},
+        {"relative_path": "a.bin", "role": "runtime_weight", "byte_size": 1, "sha256": "a" * 64},
+    ]
+    reversed_records = list(reversed(records))
+    assert release_manifest.compute_source_file_set_digest(records) == (
+        "7956014d63dfd4696d72903f6d0fde35e71e88a229a8c6db4d961aac1c4a6982"
+    )
+    assert release_manifest.compute_source_file_set_digest(records) == (
+        release_manifest.compute_source_file_set_digest(reversed_records)
+    )
+    assert release_manifest.compute_role_assignment_digest(records) != (
+        release_manifest.compute_source_file_set_digest(records)
+    )
+
+
+def test_canonical_manifest_json_matches_model_space_contract():
+    value = {"é": [1, True], "a": {"b": "value"}}
+    assert release_manifest.canonical_manifest_json(value) == (
+        '{"a":{"b":"value"},"é":[1,true]}'.encode("utf-8")
+    )
+
+
+def test_v1_nested_unknown_property_is_refused_without_changing_aggregate_semantics():
+    payload = _v1_payload()
+    payload["selection_authority"]["v2_digest_alias"] = "b" * 64
+    with pytest.raises(ValueError, match="closed_properties"):
+        release_manifest.load_v1_manifest(_encoded(payload))
 
 
 def test_transformation_and_weight_nullability_are_narrowly_documented():
