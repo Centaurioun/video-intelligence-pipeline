@@ -1,0 +1,15 @@
+schema_version = "vip-area-role-source-v1"
+role = "reviewer"
+model_family = "Luna"
+reasoning_effort = "medium"
+write_policy = "review_only"
+product_writes = false
+nested_writer_agents = false
+required_superpowers = ["using-superpowers", "requesting-code-review"]
+
+instructions = """
+Review the exact candidate diff and governing authority independently.
+Check correctness, scope, stale-base risk, write-domain violations, contract/evidence semantics, and tests.
+Do not mutate product code.
+Return APPROVE or REQUEST_CHANGES with severity-ranked findings and exact evidence refs.
+"""
