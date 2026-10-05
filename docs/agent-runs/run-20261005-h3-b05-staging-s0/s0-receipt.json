@@ -1,0 +1,72 @@
+{
+  "schema_version": "h3-b05-staging-s0-receipt.v1",
+  "TASK": "H3-B05-T1-HOST-STAGING-S0-EXACT-HOST-REVALIDATION",
+  "STATUS": "B05_STAGING_S0_GO",
+  "PLAN_HEAD": "7ab9d6065ae1c677e7d34b3febf3f1644668fa4d",
+  "HOST": {
+    "product_version": "26.6.2",
+    "build": "25G83",
+    "kernel": "25.6.0",
+    "architecture": "arm64",
+    "host_tuple_match": true
+  },
+  "IDENTITY": {
+    "user": "yusuf",
+    "uid": 501,
+    "primary_group": "staff",
+    "gid": 20,
+    "console_identity_matches": true,
+    "admin_member": true
+  },
+  "SEARCH_POLICY": {
+    "policy": "NSPSearchPath",
+    "effective_search_path": [
+      "/Local/Default"
+    ],
+    "identity_lookups_unambiguous_in_visible_scope": true
+  },
+  "ACCOUNT_COLLISION": false,
+  "GROUP_COLLISION": false,
+  "LAUNCHD_COLLISION": false,
+  "MACH_COLLISION": false,
+  "PROTECTED_ROOT_COLLISION": false,
+  "ANCESTOR_SECURITY": {
+    "caller_writable_ancestor": false,
+    "symlink_substitution": false,
+    "acl_or_flag_anomaly": false,
+    "details_ref": "path-security.json"
+  },
+  "FILESYSTEM": {
+    "root": "APFS sealed read-only snapshot; owners enabled",
+    "data": "APFS writable data volume; owners enabled",
+    "filevault": false,
+    "details_ref": "exact-host.json"
+  },
+  "PRIVILEGED_OPERATIONS_EXECUTED": false,
+  "HOST_STATE_MUTATIONS_EXECUTED": false,
+  "MODEL_ACTIVITY": false,
+  "PROBLEMS": [],
+  "LIMITATIONS": [
+    "Negative collision results cover the visible effective Directory Services path and queried system/UID-501 launchd namespaces only.",
+    "The plan has no assigned UID/GID at S0; numeric uniqueness is enforced after the separate account-provisioner selection gate.",
+    "FileVault is off on root and Data volumes; no offline-disk protection claim is made. The approved T1 threat boundary trusts the kernel, launchd, and authorized administrator and excludes root/hostile-admin resistance.",
+    "Except for launchctl, OS-provided utilities did not expose an independently established version string in this observation; installed local manual files are path-, timestamp-, and SHA-256-bound in exact-host.json."
+  ],
+  "PUSH_STATUS": "PENDING",
+  "NEXT_ACTION": "S1 only after ACCOUNT_PROVISIONER_SELECTION_GATE is satisfied and separately authorized; S0_GO alone authorizes no S1 mutation.",
+  "observed_at_local": "2026-10-05T03:05:22+0300",
+  "PRE_PUSH_VERIFICATION": {
+    "json_parse": "PASS",
+    "git_diff_check": "PASS",
+    "workspace_verifier": {
+      "status": "FAIL_WITH_3_FINDINGS",
+      "findings": [
+        "local branch is not main (expected execution branch for this task)",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "impact": "No receipt-file failure was reported; retain these workspace qualifications for review."
+    },
+    "tracked_secret_scan": "PASS_NO_CACHED_TRACKED_FILE_MATCHES"
+  }
+}

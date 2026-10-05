@@ -1,0 +1,83 @@
+{
+  "schema_version": "h3-b05-staging-s0-path-security.v1",
+  "task": "H3-B05-T1-HOST-STAGING-S0-EXACT-HOST-REVALIDATION",
+  "plan_head": "7ab9d6065ae1c677e7d34b3febf3f1644668fa4d",
+  "observed_at_local": "2026-10-05T03:05:22+0300",
+  "path_chain": [
+    {
+      "path": "/",
+      "state": "present",
+      "type": "Directory",
+      "owner": "root",
+      "group": "wheel",
+      "uid": 0,
+      "gid": 0,
+      "mode_octal": "0755",
+      "flags": "sunlnk",
+      "acl_present": false,
+      "symlink": false,
+      "caller_uid_501_writable": false
+    },
+    {
+      "path": "/Library",
+      "state": "present",
+      "type": "Directory",
+      "owner": "root",
+      "group": "wheel",
+      "uid": 0,
+      "gid": 0,
+      "mode_octal": "0755",
+      "flags": "sunlnk",
+      "acl_present": false,
+      "symlink": false,
+      "caller_uid_501_writable": false
+    },
+    {
+      "path": "/Library/Application Support",
+      "state": "present",
+      "type": "Directory",
+      "owner": "root",
+      "group": "admin",
+      "uid": 0,
+      "gid": 80,
+      "mode_octal": "0755",
+      "flags": "-",
+      "acl_present": false,
+      "symlink": false,
+      "caller_uid_501_writable": false,
+      "mount_resolution": "df reports /dev/disk3s5, APFS Macintosh HD - Data mounted at /System/Volumes/Data; this path uses the system Data-volume mapping"
+    },
+    {
+      "path": "/Library/Application Support/Video Intelligence Pipeline",
+      "state": "absent",
+      "symlink": false
+    },
+    {
+      "path": "/Library/Application Support/Video Intelligence Pipeline/B05",
+      "state": "absent",
+      "symlink": false,
+      "protected_root_collision": false
+    }
+  ],
+  "inspection_methods": [
+    "stat -f '%N|%HT|%Su:%Sg|%u:%g|%Lp|%Sf'",
+    "ls -ldeO",
+    "test -L",
+    "readlink only if a component was a symlink",
+    "test -w as interactive UID 501 for each existing ancestor"
+  ],
+  "filesystem_facts": {
+    "root": "APFS, Macintosh HD, sealed read-only snapshot, owners enabled",
+    "data": "APFS, Macintosh HD - Data, writable, owners enabled",
+    "data_mount_flags": "local,journaled,nobrowse,protect,root data",
+    "filevault": "off on both observed volumes",
+    "volume_ids": {"root": "disk3s1s1", "data": "disk3s5"}
+  },
+  "stop_condition_assessment": {
+    "unexpected_caller_writable_ancestor": false,
+    "symlink_substitution": false,
+    "unexpected_acl_or_flags": false,
+    "unexpected_existing_protected_root": false,
+    "threat_boundary": "No change found within the approved T1 ordinary-caller boundary; root/authorized administrator and kernel/launchd remain trusted as specified. FileVault-off is recorded as a storage fact; offline-disk protection is not claimed by this S0 receipt."
+  }
+}

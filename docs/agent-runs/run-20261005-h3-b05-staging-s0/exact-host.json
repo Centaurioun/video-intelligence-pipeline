@@ -1,0 +1,335 @@
+{
+  "schema_version": "h3-b05-staging-s0-exact-host.v1",
+  "task": "H3-B05-T1-HOST-STAGING-S0-EXACT-HOST-REVALIDATION",
+  "observed_at_local": "2026-10-05T03:05:22+0300",
+  "host": {
+    "computer_name": "Yusuf-MacBook-Pro.local",
+    "product_version": "26.6.2",
+    "build": "25G83",
+    "kernel_release": "25.6.0",
+    "kernel_version": "Darwin Kernel Version 25.6.0: Fri Jul 31 19:19:08 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6050",
+    "architecture": "arm64",
+    "expected_tuple_match": true,
+    "commands": {
+      "/usr/bin/sw_vers -productVersion": "26.6.2",
+      "/usr/bin/sw_vers -buildVersion": "25G83",
+      "/usr/bin/uname -a": "Darwin Yusuf-MacBook-Pro.local 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:19:08 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6050 arm64",
+      "/usr/bin/uname -m": "arm64",
+      "/usr/sbin/sysctl kern.osversion kern.osrelease hw.machine hw.optional.arm64": [
+        "kern.osversion: 25G83",
+        "kern.osrelease: 25.6.0",
+        "hw.machine: arm64",
+        "hw.optional.arm64: 1"
+      ]
+    }
+  },
+  "interactive_identity": {
+    "id": "uid=501(yusuf) gid=20(staff)",
+    "uid": 501,
+    "primary_gid": 20,
+    "primary_group": "staff",
+    "groups": [
+      "staff",
+      "everyone",
+      "localaccounts",
+      "_appserverusr",
+      "admin",
+      "_appserveradm",
+      "com.apple.sharepoint.group.1",
+      "_appstore",
+      "_lpadmin",
+      "_lpoperator",
+      "_developer",
+      "_analyticsusers",
+      "com.apple.access_ftp",
+      "com.apple.access_screensharing",
+      "com.apple.access_ssh",
+      "com.apple.access_remote_ae"
+    ],
+    "console_identity": "yusuf:staff uid=501 gid=20",
+    "admin_membership_observation": {
+      "result": true,
+      "commands": [
+        "/usr/sbin/dseditgroup -o checkmember -m yusuf admin",
+        "/usr/bin/dsmemberutil checkmembership -U yusuf -G admin"
+      ],
+      "write_or_privileged_operation": false
+    }
+  },
+  "search_policy": {
+    "search_policy": "dsAttrTypeStandard:NSPSearchPath",
+    "configured_csps_search_path": [
+      "/Local/Default"
+    ],
+    "odutil_visible_nodes": [
+      {
+        "name": "/Active Directory",
+        "state": "",
+        "hidden": true,
+        "locked": true
+      },
+      {
+        "name": "/Configure",
+        "state": "Online",
+        "hidden": true,
+        "locked": true
+      },
+      {
+        "name": "/Contacts",
+        "state": "Online",
+        "hidden": false,
+        "locked": false
+      },
+      {
+        "name": "/LDAPv3",
+        "state": "Online",
+        "hidden": true,
+        "locked": true
+      },
+      {
+        "name": "/Local",
+        "state": "",
+        "hidden": true,
+        "locked": true
+      },
+      {
+        "name": "/Local/Default",
+        "state": "Online",
+        "hidden": false,
+        "locked": false
+      },
+      {
+        "name": "/Platform SSO",
+        "state": "Online",
+        "hidden": true,
+        "locked": true
+      },
+      {
+        "name": "/Search",
+        "state": "Online",
+        "hidden": false,
+        "locked": false
+      }
+    ],
+    "effective_lookup_scope": "/Search resolves through the reported configured search path /Local/Default",
+    "scope_limit": "No claim is made about non-search nodes or all Directory Services possibilities beyond the reported effective policy."
+  },
+  "filesystem": {
+    "root_volume": {
+      "device": "disk3s1s1",
+      "name": "Macintosh HD",
+      "mount_point": "/",
+      "filesystem": "APFS",
+      "owners_enabled": true,
+      "read_only": true,
+      "sealed": true,
+      "snapshot": true,
+      "filevault": false,
+      "volume_uuid": "14A9E398-5075-4308-9F87-F8432E6BD0E3"
+    },
+    "data_volume": {
+      "device": "disk3s5",
+      "name": "Macintosh HD - Data",
+      "mount_point": "/System/Volumes/Data",
+      "filesystem": "APFS",
+      "owners_enabled": true,
+      "read_only": false,
+      "sealed": false,
+      "filevault": false,
+      "volume_uuid": "F132FD1C-EC93-4F2F-891D-40D108195393"
+    },
+    "protected_root_nearest_existing_ancestor": "/Library/Application Support",
+    "protected_root_resolves_to_data_volume": true,
+    "data_mount_observation": "/dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled, nobrowse, protect, root data)",
+    "storage_boundary_note": "FileVault is reported off for both volumes. The referenced prior host observation did not establish an encryption baseline. This receipt makes no claim of offline-disk protection; the approved T1 design defines the ordinary-caller boundary and trusts the kernel, launchd, and authorized administrator."
+  },
+  "signing_identities": {
+    "query": "/usr/bin/security find-identity -v -p codesigning",
+    "valid_identity_count": 1,
+    "identities": [
+      {
+        "class": "Apple Development",
+        "team_id": "67CW4SFWPM",
+        "sha1_fingerprint": "B1B36C5E3C14AFBA93088BEDCA6600AB8C0C99C7",
+        "deployment_approval": false,
+        "personal_certificate_label_omitted": true
+      }
+    ],
+    "interpretation": "Development identity evidence only; no staging/deployment signing approval is inferred."
+  },
+  "local_tool_versions": [
+    {
+      "tool": "/bin/launchctl",
+      "version": "Darwin Bootstrapper Version 7.0.0; build libxpc_executables-3102.160.5~130; RELEASE_ARM64E; built 2026-07-31 21:16:41 PDT"
+    },
+    {
+      "tools": [
+        "/usr/bin/sw_vers",
+        "/usr/bin/uname",
+        "/usr/sbin/sysctl",
+        "/usr/bin/id",
+        "/usr/bin/dscl",
+        "/usr/sbin/dseditgroup",
+        "/usr/bin/dsmemberutil",
+        "/usr/bin/dscacheutil",
+        "/usr/bin/odutil",
+        "/usr/bin/stat",
+        "/bin/ls",
+        "/usr/sbin/diskutil",
+        "/usr/bin/security"
+      ],
+      "version": "OS-provided tools; independent version string not exposed/established in S0; host build binding is macOS 26.6.2 (25G83)."
+    },
+    {
+      "tool": "/usr/bin/codesign",
+      "version": "--version is unsupported by the installed command; this option was queried read-only and returned usage."
+    },
+    {
+      "tools": [
+        "/usr/bin/plutil",
+        "/usr/sbin/diskutil",
+        "/usr/bin/security"
+      ],
+      "version": "No supported version subcommand was exposed by the queried forms; manuals and host build are hash-bound below."
+    },
+    {
+      "tool": "/usr/sbin/sysadminctl",
+      "present": true,
+      "version": "No independent version string established in S0.",
+      "manual": "No manual entry for sysadminctl on this host; presence alone is not account-provisioner evidence."
+    }
+  ],
+  "local_manuals": [
+    {
+      "name": "launchctl(1)",
+      "path": "/usr/share/man/man1/launchctl.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 25952,
+      "flags": "compressed",
+      "sha256": "cf8752dd8eb8c3370c7d03b333430aa68a665c907c475ea407cb1b6542083ae2"
+    },
+    {
+      "name": "launchd.plist(5)",
+      "path": "/usr/share/man/man5/launchd.plist.5",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 33172,
+      "flags": "compressed",
+      "sha256": "1c5f5041c1d3492988bfa6f9dc6d969dfd072d20af2703c28d9a8f6ed6aaadcb"
+    },
+    {
+      "name": "dscl(1)",
+      "path": "/usr/share/man/man1/dscl.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 15352,
+      "flags": "compressed",
+      "sha256": "374fc46e98b4384d29ef1e056159265fec7ea07de4ee2d6d5a7efae44cb70e74"
+    },
+    {
+      "name": "dseditgroup(8)",
+      "path": "/usr/share/man/man8/dseditgroup.8",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 9118,
+      "flags": "compressed",
+      "sha256": "f18a30c0ce28b13e8caaea3520988a13304d299bfb08d3cb66bfa9060eaa1fb8"
+    },
+    {
+      "name": "stat(1)",
+      "path": "/usr/share/man/man1/stat.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 13703,
+      "flags": "compressed",
+      "sha256": "96f1e91c9a56b877886c2d07d655255a795547e6d20cfd144df4e7739963ee27"
+    },
+    {
+      "name": "ls(1)",
+      "path": "/usr/share/man/man1/ls.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 23359,
+      "flags": "compressed",
+      "sha256": "831758775fe2fdaa3d5acf913dfd5024a608fd3538281e0d1cab857ce66faa95"
+    },
+    {
+      "name": "diskutil(8)",
+      "path": "/usr/share/man/man8/diskutil.8",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 102667,
+      "flags": "compressed",
+      "sha256": "49cb89da31420099bfb871e889cc72bde69606ca3a8abac1b4a4f2a87f84889e"
+    },
+    {
+      "name": "codesign(1)",
+      "path": "/usr/share/man/man1/codesign.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 37745,
+      "flags": "compressed",
+      "sha256": "c7295369c65a83bd44603a10e27a1c5176c8268af1aeea9828b067b9271a28c2"
+    },
+    {
+      "name": "security(1)",
+      "path": "/usr/share/man/man1/security.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 48822,
+      "flags": "compressed",
+      "sha256": "f3a52d6c0803fcf5d1a65e58db7eef2fe6328c3b6e51e59ed9fc4cd177b3e53a"
+    },
+    {
+      "name": "sw_vers(1)",
+      "path": "/usr/share/man/man1/sw_vers.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 2681,
+      "flags": "compressed",
+      "sha256": "54ff76cfaf39b8822a8f711e07503605dcbdaf56785fd46ff45cfbb94dd3f3b5"
+    },
+    {
+      "name": "uname(1)",
+      "path": "/usr/share/man/man1/uname.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 4972,
+      "flags": "compressed",
+      "sha256": "bcf7d1651bde749a390b686b7f0fa9cc1515b0bb59020fa369a012af3fda0000"
+    },
+    {
+      "name": "id(1)",
+      "path": "/usr/share/man/man1/id.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 5206,
+      "flags": "compressed",
+      "sha256": "e62dbbbf73b88eddf6273fa42bdc63a08befc95d03b4038f394066934d155b1f"
+    },
+    {
+      "name": "dscacheutil(1)",
+      "path": "/usr/share/man/man1/dscacheutil.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 3091,
+      "flags": "compressed",
+      "sha256": "be882432c15da5a734c764e70abcbb87c2566dd4bc09c77293266cf6ea7b8a35"
+    },
+    {
+      "name": "dsmemberutil(1)",
+      "path": "/usr/share/man/man1/dsmemberutil.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 2481,
+      "flags": "compressed",
+      "sha256": "443f58dc37f654fac4dcd972a0be39ed39786dc17dd95b4c54f0300f3f302c1e"
+    },
+    {
+      "name": "odutil(1)",
+      "path": "/usr/share/man/man1/odutil.1",
+      "mtime": "2026-08-13T05:51:55+0300",
+      "size": 3404,
+      "flags": "compressed",
+      "sha256": "3be8fc3f9daf6d13b7ee921e02aa6a951fa8cf240a24a44c020ae0c42fe23287"
+    },
+    {
+      "name": "sysadminctl(8)",
+      "path": null,
+      "status": "NOT_OBSERVED_NO_MANUAL_ENTRY"
+    }
+  ],
+  "manual_scope": "Man page files are the installed local documentation snapshot; matching modification time and hashes bind the exact page content, not an independently printed product version.",
+  "read_only_constraint": {
+    "privileged_operations_executed": false,
+    "host_state_mutations_executed": false,
+    "model_activity": false
+  }
+}

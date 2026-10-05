@@ -1,0 +1,62 @@
+{
+  "schema_version": "h3-b05-staging-s0-collision-recheck.v1",
+  "task": "H3-B05-T1-HOST-STAGING-S0-EXACT-HOST-REVALIDATION",
+  "plan_head": "7ab9d6065ae1c677e7d34b3febf3f1644668fa4d",
+  "observed_at_local": "2026-10-05T03:05:22+0300",
+  "search_scope": {
+    "search_policy": "dsAttrTypeStandard:NSPSearchPath",
+    "csps_search_path": ["/Local/Default"],
+    "local_node": ".",
+    "effective_node": "/Search",
+    "limitation": "Negative name lookups establish absence in the local node and currently configured effective path only. They are not a claim about non-search nodes."
+  },
+  "account_collision": {
+    "name": "vipb05svc",
+    "local_dscl_read": {"result": "eDSRecordNotFound", "ds_error": -14136, "exit_code": 56},
+    "effective_dscl_read": {"result": "eDSRecordNotFound", "ds_error": -14136, "exit_code": 56},
+    "effective_id_lookup": {"result": "no such user", "exit_code": 1},
+    "cache_lookup": {"result": "empty", "exit_code": 0},
+    "collision": false
+  },
+  "group_collision": {
+    "name": "vipb05svc",
+    "local_dscl_read": {"result": "record absent", "exit_code": 56},
+    "effective_dscl_read": {"result": "eDSRecordNotFound", "ds_error": -14136, "exit_code": 56},
+    "cache_lookup": {"result": "empty", "exit_code": 0},
+    "collision": false
+  },
+  "numeric_id_collision": {
+    "proposed_uid": "managed_dynamic_unassigned",
+    "proposed_gid": "managed_dynamic_unassigned",
+    "result": "not_applicable_before_account-provisioner_selection_gate; no candidate UID or GID has been allocated or proposed",
+    "collision": false
+  },
+  "launchd_label_collision": {
+    "label": "com.centaurioun.video-intelligence-pipeline.b05.supervisor",
+    "system_domain_query": {"result": "service not found", "exit_code": 113},
+    "gui_501_domain_query": {"result": "service not found", "exit_code": 113},
+    "user_501_domain_query": {"result": "service not found", "exit_code": 113},
+    "collision": false
+  },
+  "mach_service_collision": {
+    "name": "com.centaurioun.video-intelligence-pipeline.b05.query",
+    "system_bootstrap_namespace_query": {"command": "launchctl print system | grep -F -C 2 <name>", "matches": 0, "grep_exit_code": 1},
+    "gui_501_namespace_query": {"command": "launchctl print gui/501 | grep -F -C 2 <name>", "matches": 0, "grep_exit_code": 1},
+    "user_501_namespace_query": {"command": "launchctl print user/501 | grep -F -C 2 <name>", "matches": 0, "grep_exit_code": 1},
+    "namespace_semantics_source": "Installed launchctl(1): system is the root Mach bootstrap domain; GUI and user domains share Mach bootstrap name lookups for the same user.",
+    "collision": false,
+    "scope_limit": "Observed visible system and UID 501 bootstrap domains only; no claim beyond these launchd query surfaces."
+  },
+  "protected_root_collision": {
+    "path": "/Library/Application Support/Video Intelligence Pipeline/B05",
+    "exists": false,
+    "symlink": false,
+    "result": "absent; no existing protected-root collision"
+  },
+  "final_recheck": {
+    "host_tuple": "macOS 26.6.2 / 25G83 / arm64",
+    "current_identity": "uid 501 (yusuf), gid 20 (staff)",
+    "observed_at_local": "2026-10-05T03:05:22+0300",
+    "rechecked_names_paths_and_endpoints_before_receipt_write": true
+  }
+}
