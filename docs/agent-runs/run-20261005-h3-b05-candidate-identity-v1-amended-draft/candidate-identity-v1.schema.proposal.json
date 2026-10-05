@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/h3-b05-candidate-identity.v1.proposal.json",
+  "title": "H3-B05 Candidate Identity v1 (non-authoritative proposal)",
+  "description": "Structural proposal only. Not approved for T4 or candidate admission. Semantic digest verification and the external processor-binding contract are required beyond this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "manifest_schema_version",
+    "model_identity",
+    "frozen_revision",
+    "raw_weights_content_sha256",
+    "weight_set_manifest_digest",
+    "processor_digest",
+    "image_preprocessing_digest",
+    "text_preprocessing_contract",
+    "embedding_dim",
+    "dtype",
+    "normalization",
+    "source_file_set_digest",
+    "release_file_set_digest",
+    "role_assignment_digest",
+    "processor_binding_digest"
+  ],
+  "properties": {
+    "schema_version": {"const": "h3-b05-candidate-identity.v1"},
+    "manifest_schema_version": {"const": "protected-model-release-manifest.v2"},
+    "model_identity": {"type": "string", "minLength": 1},
+    "frozen_revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "raw_weights_content_sha256": {"$ref": "#/$defs/sha256"},
+    "weight_set_manifest_digest": {"$ref": "#/$defs/sha256"},
+    "processor_digest": {"$ref": "#/$defs/sha256"},
+    "image_preprocessing_digest": {"$ref": "#/$defs/sha256"},
+    "text_preprocessing_contract": {"type": "string", "minLength": 1},
+    "embedding_dim": {"type": "integer", "minimum": 1},
+    "dtype": {"type": "string", "minLength": 1},
+    "normalization": {"type": "string", "minLength": 1},
+    "source_file_set_digest": {"$ref": "#/$defs/sha256"},
+    "release_file_set_digest": {"$ref": "#/$defs/sha256"},
+    "role_assignment_digest": {"$ref": "#/$defs/sha256"},
+    "processor_binding_digest": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Required lowercase hexadecimal SHA-256 digest; null is not permitted in candidate identity v1."
+    }
+  },
+  "x-authority-status": "PROPOSAL_ONLY_NOT_APPROVED",
+  "x-external-required-dependency": "PROCESSOR_BINDING_DIGEST_CONTRACT",
+  "x-non-schema-validation-requirements": [
+    "Reject duplicate JSON object keys before mapping construction.",
+    "Verify every digest independently against Manifest-v2 evidence and exact bytes.",
+    "Recompute space_id from the nine semantic fields and compare with the separately observed value.",
+    "Reject raw_weights_content_sha256=null with MULTI_WEIGHT_SEMANTIC_IDENTITY_UNSUPPORTED.",
+    "Do not hash purpose or any excluded gate, trust, license, owner, provenance, or publication fields.",
+    "Do not compute identity until the separately approved processor-binding projection is complete."
+  ]
+}
