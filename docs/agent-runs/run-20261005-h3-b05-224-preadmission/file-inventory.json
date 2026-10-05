@@ -1,0 +1,132 @@
+{
+  "schema_version": "h3-b05-224-preadmission-file-inventory.v1",
+  "task": "H3-B05-HISTORICAL-224-PREADMISSION-INTEGRITY",
+  "model": "google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "local_path": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "realpath": "/Users/yusuf/.codex/model-acquisition/gate0/google--siglip-base-patch16-224/7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "symlink_escape_observed": false,
+  "directory_metadata": {
+    "entry_count": 9,
+    "mode_octal": "0755",
+    "owner": "yusuf",
+    "group": "staff"
+  },
+  "runtime_assets": [
+    {
+      "file_name": "config.json",
+      "category": "model configuration",
+      "required_for_runtime": true,
+      "size_bytes": 432,
+      "mode_octal": "0644",
+      "owner": "yusuf",
+      "group": "staff",
+      "is_symlink": false,
+      "is_regular_file": true
+    },
+    {
+      "file_name": "model.safetensors",
+      "category": "model weights",
+      "required_for_runtime": true,
+      "size_bytes": 812672320,
+      "mode_octal": "0644",
+      "owner": "yusuf",
+      "group": "staff",
+      "is_symlink": false,
+      "is_regular_file": true
+    },
+    {
+      "file_name": "preprocessor_config.json",
+      "category": "image preprocessor configuration",
+      "required_for_runtime": true,
+      "size_bytes": 368,
+      "mode_octal": "0644",
+      "owner": "yusuf",
+      "group": "staff",
+      "is_symlink": false,
+      "is_regular_file": true
+    },
+    {
+      "file_name": "special_tokens_map.json",
+      "category": "tokenizer special tokens mapping",
+      "required_for_runtime": true,
+      "size_bytes": 409,
+      "mode_octal": "0644",
+      "owner": "yusuf",
+      "group": "staff",
+      "is_symlink": false,
+      "is_regular_file": true
+    },
+    {
+      "file_name": "spiece.model",
+      "category": "SentencePiece vocabulary / tokenizer asset",
+      "required_for_runtime": true,
+      "size_bytes": 798330,
+      "mode_octal": "0644",
+      "owner": "yusuf",
+      "group": "staff",
+      "is_symlink": false,
+      "is_regular_file": true
+    },
+    {
+      "file_name": "tokenizer.json",
+      "category": "fast tokenizer configuration and vocabulary",
+      "required_for_runtime": true,
+      "size_bytes": 2399357,
+      "mode_octal": "0644",
+      "owner": "yusuf",
+      "group": "staff",
+      "is_symlink": false,
+      "is_regular_file": true
+    },
+    {
+      "file_name": "tokenizer_config.json",
+      "category": "tokenizer runtime configuration",
+      "required_for_runtime": true,
+      "size_bytes": 711,
+      "mode_octal": "0644",
+      "owner": "yusuf",
+      "group": "staff",
+      "is_symlink": false,
+      "is_regular_file": true
+    }
+  ],
+  "auxiliary_assets": [
+    {
+      "file_name": "BIG_VISION_LICENSE.txt",
+      "category": "publisher license evidence",
+      "required_for_runtime": false,
+      "size_bytes": 11356,
+      "mode_octal": "0644",
+      "owner": "yusuf",
+      "group": "staff",
+      "is_symlink": false,
+      "is_regular_file": true
+    },
+    {
+      "file_name": "README.md",
+      "category": "model card / upstream documentation",
+      "required_for_runtime": false,
+      "size_bytes": 4116,
+      "mode_octal": "0644",
+      "owner": "yusuf",
+      "group": "staff",
+      "is_symlink": false,
+      "is_regular_file": true
+    }
+  ],
+  "expected_exclusions": [
+    {
+      "file_name": ".gitattributes",
+      "status": "EXCLUDED_AS_EXPECTED",
+      "reason": "Repository metadata only; not acquired in Gate-0 bundle"
+    },
+    {
+      "file_name": "pytorch_model.bin",
+      "status": "EXCLUDED_AS_EXPECTED",
+      "reason": "Duplicate legacy PyTorch weights; model.safetensors preferred"
+    }
+  ],
+  "total_directory_bytes": 815887399,
+  "total_runtime_bytes": 815871927
+}

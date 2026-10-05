@@ -1,0 +1,87 @@
+{
+  "schema_version": "h3-b05-224-preadmission-digest-verification.v1",
+  "task": "H3-B05-HISTORICAL-224-PREADMISSION-INTEGRITY",
+  "model": "google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "verification_timestamp": "2026-10-05 Europe/Istanbul",
+  "runtime_files_verified_count": 7,
+  "auxiliary_files_verified_count": 2,
+  "all_digests_match": true,
+  "files": [
+    {
+      "file_name": "model.safetensors",
+      "size_bytes": 812672320,
+      "observed_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+      "expected_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+      "expected_source": "Historical acquisition manifest (2026-09-13 fd72fe2ad4401d64f50457dcb9c6b3ff6a106299) & LFS pointer OID",
+      "status": "MATCH"
+    },
+    {
+      "file_name": "config.json",
+      "size_bytes": 432,
+      "observed_sha256": "cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688",
+      "expected_sha256": "cd85b3d28829722820bcb89a2cfbb4160e55fd359249a3044da724166a8d9688",
+      "expected_source": "Historical acquisition manifest local_sha256",
+      "status": "MATCH"
+    },
+    {
+      "file_name": "preprocessor_config.json",
+      "size_bytes": 368,
+      "observed_sha256": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+      "expected_sha256": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
+      "expected_source": "Historical acquisition manifest local_sha256",
+      "status": "MATCH"
+    },
+    {
+      "file_name": "special_tokens_map.json",
+      "size_bytes": 409,
+      "observed_sha256": "2b6a1ff67a27e0df9ac0c7d93250fc0d87431c7b366b3d5669217104f9088a26",
+      "expected_sha256": "2b6a1ff67a27e0df9ac0c7d93250fc0d87431c7b366b3d5669217104f9088a26",
+      "expected_source": "Historical acquisition manifest local_sha256",
+      "status": "MATCH"
+    },
+    {
+      "file_name": "spiece.model",
+      "size_bytes": 798330,
+      "observed_sha256": "1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec",
+      "expected_sha256": "1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec",
+      "expected_source": "Historical acquisition manifest local_sha256 & upstream LFS pointer OID",
+      "status": "MATCH"
+    },
+    {
+      "file_name": "tokenizer.json",
+      "size_bytes": 2399357,
+      "observed_sha256": "c6e405cb7c670d56636a9402c81023a55bc6c3c53d89cf02b92f5c5005bfe920",
+      "expected_sha256": "c6e405cb7c670d56636a9402c81023a55bc6c3c53d89cf02b92f5c5005bfe920",
+      "expected_source": "Historical acquisition manifest local_sha256",
+      "status": "MATCH"
+    },
+    {
+      "file_name": "tokenizer_config.json",
+      "size_bytes": 711,
+      "observed_sha256": "d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb",
+      "expected_sha256": "d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb",
+      "expected_source": "Historical acquisition manifest local_sha256",
+      "status": "MATCH"
+    },
+    {
+      "file_name": "BIG_VISION_LICENSE.txt",
+      "size_bytes": 11356,
+      "observed_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+      "expected_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+      "expected_source": "Historical acquisition manifest external_evidence_files.local_sha256 & upstream big_vision Apache 2.0 license",
+      "status": "MATCH"
+    },
+    {
+      "file_name": "README.md",
+      "size_bytes": 4116,
+      "observed_sha256": "86c231c4a7bf0ee2435295413ad5c7cf567c9426f00b79711ce8eda884b7a8d3",
+      "expected_sha256": "86c231c4a7bf0ee2435295413ad5c7cf567c9426f00b79711ce8eda884b7a8d3",
+      "expected_source": "Historical acquisition manifest local_sha256",
+      "status": "MATCH"
+    }
+  ],
+  "weights_sha256_match": true,
+  "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+  "disposition": "ALL_DIGESTS_VERIFIED_EXACT"
+}

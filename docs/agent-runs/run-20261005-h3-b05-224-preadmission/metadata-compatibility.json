@@ -1,0 +1,104 @@
+{
+  "schema_version": "h3-b05-224-preadmission-metadata-compatibility.v1",
+  "task": "H3-B05-HISTORICAL-224-PREADMISSION-INTEGRITY",
+  "model": "google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "config_compatibility": {
+    "model_type": "siglip",
+    "architectures": [
+      "SiglipModel"
+    ],
+    "transformers_version": "4.37.0.dev0",
+    "torch_dtype": "float32",
+    "is_siglip_compatible": true,
+    "text_config": {
+      "model_type": "siglip_text_model",
+      "hidden_size": 768,
+      "intermediate_size": 3072,
+      "num_attention_heads": 12,
+      "vocab_size": 32000
+    },
+    "vision_config": {
+      "model_type": "siglip_vision_model",
+      "patch_size": 16
+    },
+    "dimensions_verified": {
+      "text_hidden_size": 768,
+      "text_head_dimension": 768,
+      "vision_head_dimension": 768,
+      "vision_probe_dimension": 768,
+      "authoritative_metadata_support": "EXPLICIT_IN_CONFIG_AND_SAFETENSORS_HEADER"
+    }
+  },
+  "safetensors_header_observations": {
+    "tensor_count": 408,
+    "format": "pt",
+    "safetensors_deserialization_mode": "BINARY_HEADER_ONLY_NO_WEIGHTS_MAPPED_OR_DESERIALIZED",
+    "sample_shape_confirmations": [
+      {
+        "tensor": "text_model.head.weight",
+        "shape": [768, 768],
+        "dtype": "F32"
+      },
+      {
+        "tensor": "vision_model.head.mlp.fc2.weight",
+        "shape": [768, 3072],
+        "dtype": "F32"
+      },
+      {
+        "tensor": "vision_model.head.probe",
+        "shape": [1, 1, 768],
+        "dtype": "F32"
+      },
+      {
+        "tensor": "vision_model.post_layernorm.weight",
+        "shape": [768],
+        "dtype": "F32"
+      }
+    ]
+  },
+  "processor_assets_completeness": {
+    "is_complete": true,
+    "preprocessor_config": {
+      "image_processor_type": "SiglipImageProcessor",
+      "processor_class": "SiglipProcessor",
+      "size": {
+        "height": 224,
+        "width": 224
+      },
+      "do_resize": true,
+      "do_rescale": true,
+      "do_normalize": true
+    },
+    "tokenizer_config": {
+      "tokenizer_class": "SiglipTokenizer",
+      "processor_class": "SiglipProcessor",
+      "model_max_length": 64,
+      "do_lower_case": true,
+      "pad_token": "</s>",
+      "eos_token": "</s>",
+      "unk_token": "<unk>"
+    },
+    "vocabulary_files_present": [
+      "spiece.model",
+      "tokenizer.json",
+      "special_tokens_map.json"
+    ],
+    "padding_compatibility": {
+      "declared_model_max_length": 64,
+      "padding_max_length_compatible": true,
+      "readme_usage_protocol": "inputs = processor(text=texts, images=image, padding=\"max_length\", return_tensors=\"pt\")",
+      "status": "COMPATIBLE"
+    }
+  },
+  "security_and_sandbox_observations": {
+    "symlinks_found": 0,
+    "path_escape": false,
+    "remote_code_required": false,
+    "auto_map_present": false,
+    "weights_loaded": false,
+    "model_execution": false,
+    "downloads": false
+  },
+  "compatibility_disposition": "COMPATIBLE_WITH_SIGLIP_SPECIFICATION"
+}

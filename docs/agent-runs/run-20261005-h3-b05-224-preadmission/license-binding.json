@@ -1,0 +1,25 @@
+{
+  "schema_version": "h3-b05-224-preadmission-license-binding.v1",
+  "task": "H3-B05-HISTORICAL-224-PREADMISSION-INTEGRITY",
+  "model": "google/siglip-base-patch16-224",
+  "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+  "license_file": "BIG_VISION_LICENSE.txt",
+  "observed_license_size_bytes": 11356,
+  "observed_license_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+  "upstream_license_source": "https://raw.githubusercontent.com/google-research/big_vision/main/LICENSE",
+  "upstream_license_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+  "declared_spdx": "Apache-2.0",
+  "manifest_disposition": "ARTIFACT_MANIFEST_STALE",
+  "reconciliation_evidence": {
+    "historical_manifest_recorded_size": 18673,
+    "historical_manifest_recorded_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+    "historical_manifest_total_bytes": 815887399,
+    "sum_of_other_files_bytes": 815876043,
+    "mathematical_reconciliation": "815887399 - 815876043 = 11356 (exact match to observed file size)",
+    "conclusion": "The historical size field 18673 was an erroneous metadata entry; the actual acquired file, its sha256 digest, and the acquired_total_bytes tally strictly bind the 11356-byte Apache-2.0 license file. Manifest is preserved unmutated per historical audit rules."
+  },
+  "license_audit_status": "LICENSE_RECONCILED_AS_STALE_MANIFEST_SIZE_FIELD_ONLY",
+  "binding_scope": "LOCAL_ARTIFACT_PREADMISSION_ONLY",
+  "production_approved": false,
+  "model_admitted": false
+}
