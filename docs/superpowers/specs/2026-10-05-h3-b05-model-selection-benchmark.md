@@ -113,13 +113,15 @@ Repeatability passes only when all three runs have identical candidate/query cov
 
 Every expected query and image has exactly one explicit outcome. Record unsupported/refused input, empty/malformed query, truncation, image decode failure, zero/non-finite vector, model load failure, OOM, timeout, missing file/digest mismatch, and scorer error in a candidate/query-linked ledger. Include phase, code, counts and redacted diagnostic. No row may be silently dropped, replaced by a fake embedding, rerun with a substitute, or hidden from denominators.
 
+A baseline repeatability mismatch (three BM25 rankings are not identical in coverage/order) is a run-level `INVALID_PROTOCOL` because baseline lift is mandatory; retain all baseline attempts and do not refit or repair within that run.
+
 Candidate-level outcome classifications (records, not run-level terminal dispositions):
 
 - `VALID_CANDIDATE_FAILURE`: candidate load/inference/refusal/resource failure under a valid frozen run; candidate is ineligible and failure stays recorded.
 - `VALID_NEGATIVE_QUALITY`: complete valid run misses quality gates.
 - `VALID_REPEATABILITY_FAILURE`: repeated runs disagree.
 
-Run-level terminal disposition is one of `BENCHMARK_RECOMMENDATION_ONLY`, `NO_SELECTION`, `BLOCKED_PREREQUISITE`, or `INVALID_PROTOCOL`. Before any run begins, a pool smaller than two admitted candidates is `BLOCKED_PREREQUISITE`. After a properly registered run begins, candidate failures and repeatability failures are recorded per candidate; if fewer than two valid candidates remain, the run terminates `NO_SELECTION`. A protocol-integrity violation terminates `INVALID_PROTOCOL` at any stage.
+Run-level terminal disposition is one of `BENCHMARK_RECOMMENDATION_ONLY`, `NO_SELECTION`, `BLOCKED_PREREQUISITE`, or `INVALID_PROTOCOL`. Before any run begins, a pool smaller than two admitted candidates is `BLOCKED_PREREQUISITE`. After a properly registered run begins, candidate failures and repeatability failures are recorded per candidate; if fewer than two valid candidates remain, the run terminates `NO_SELECTION`. A protocol-integrity violation, including baseline repeatability failure, terminates `INVALID_PROTOCOL` at any stage.
 
 Do not repair an invalid/blocked run in place after scores are observed. Any changed candidate set, corpus, query/gold labels, processor/model config, runtime, threshold, scoring rule, or resource ceiling requires a new protocol version and fresh held-out corpus or queries. Preserve attempts and failure records.
 

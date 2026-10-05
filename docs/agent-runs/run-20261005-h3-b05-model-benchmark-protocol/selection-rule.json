@@ -37,6 +37,7 @@
     "cold_process_repeats": 3,
     "baseline_cold_process_repeats": 3,
     "baseline_ordered_rankings_identical": true,
+    "baseline_repeatability_failure": "INVALID_PROTOCOL; preserve all repeats; do not repair in place",
     "score_absolute_tolerance": 0.000001,
     "identical_coverage_order_and_failure_state": true,
     "independent_metric_recomputation_identical": true
