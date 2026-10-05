@@ -216,6 +216,18 @@ Run:
 
 Do not jump directly from this preparation package into production edits.
 
+## Step 13 — Emit the Refresh Receipt
+
+Complete a concrete copy of:
+
+`30_post-completion-refresh-receipt-template.yaml`
+
+The receipt must bind the refresh to the exact V1 completion SHA, current canonical main, refreshed artifact set, test baseline, authorization state, and remaining blockers.
+
+The template file itself remains unchanged; save the completed receipt at a governed future run/evidence location chosen by the then-current execution plan.
+
+A missing receipt means the refresh is not complete.
+
 ## Refresh Output
 
 A successful refresh produces:
@@ -227,6 +239,7 @@ A successful refresh produces:
 - current target model contracts;
 - current test/acceptance mapping;
 - current runbooks/handoffs;
-- explicit unresolved/blocked items.
+- explicit unresolved/blocked items;
+- a completed machine-readable post-completion refresh receipt.
 
-It does not itself produce a SigLIP2 implementation.
+It does not itself produce a SigLIP2 implementation or authorize execution.
