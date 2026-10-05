@@ -2,70 +2,266 @@
   "schema": "h3-b05-224-gen2-defaults-vs-explicit.v1",
   "frozen_before_model_process": true,
   "processor_load": {
-    "pretrained_path": {"disposition": "EXPLICIT_ARGUMENT", "value": "exact model root in exact-call-contract.json"},
-    "local_files_only": {"disposition": "EXPLICIT_ARGUMENT", "value": true},
-    "trust_remote_code": {"disposition": "EXPLICIT_ARGUMENT", "value": false}
+    "pretrained_path": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": "exact model root in exact-call-contract.json"
+    },
+    "local_files_only": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": true
+    },
+    "trust_remote_code": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": false
+    }
   },
   "text": {
-    "padding": {"disposition": "EXPLICIT_ARGUMENT", "value": "max_length"},
-    "truncation": {"disposition": "EXPLICIT_ARGUMENT", "value": true},
-    "max_length": {"disposition": "EXPLICIT_ARGUMENT", "value": 64},
-    "return_tensors": {"disposition": "EXPLICIT_ARGUMENT", "value": "pt"},
-    "add_special_tokens": {"disposition": "EXPLICIT_ARGUMENT", "value": true},
-    "stride": {"disposition": "EXPLICIT_ARGUMENT", "value": 0},
-    "is_split_into_words": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
-    "pad_to_multiple_of": {"disposition": "EXPLICIT_ARGUMENT", "value": null},
-    "padding_side": {"disposition": "EXPLICIT_ARGUMENT", "value": "right"},
-    "return_token_type_ids": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
-    "return_attention_mask": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
-    "return_overflowing_tokens": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
-    "return_special_tokens_mask": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
-    "return_offsets_mapping": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
-    "return_length": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
-    "verbose": {"disposition": "EXPLICIT_ARGUMENT", "value": true},
-    "text_pair": {"disposition": "LIBRARY_DEFAULT", "value": null},
-    "tokenizer_kwargs": {"disposition": "OMITTED_UNSUPPORTED_KWARG", "reason": "not accepted by this SiglipProcessor text-call contract"},
-    "text_max_position_embeddings": {"disposition": "TRANSFORMERS_LIBRARY_DEFAULT", "value": 64, "verification": "runtime model config is recorded in execution-record.json"},
-    "text_projection_size": {"disposition": "TRANSFORMERS_LIBRARY_DEFAULT", "value": 768, "verification": "runtime model config is recorded in execution-record.json"},
-    "vocab_size": {"disposition": "CONFIG_DERIVED", "value": 32000},
-    "model_max_length": {"disposition": "CONFIG_DERIVED_AND_EXPLICITLY_MATCHED", "value": 64},
-    "vision_image_size": {"disposition": "TRANSFORMERS_LIBRARY_DEFAULT", "value": 224, "verification": "runtime model config is recorded in execution-record.json"},
-    "vision_hidden_size": {"disposition": "TRANSFORMERS_LIBRARY_DEFAULT", "value": 768, "verification": "runtime model config is recorded in execution-record.json"},
-    "vision_patch_size": {"disposition": "CONFIG_DERIVED", "value": 16},
-    "tokenizer_bos_token_id": {"disposition": "CONFIG_DERIVED_FROM_LOCAL_TOKENIZER_ASSETS", "value": null, "verification": "runtime assertion and recorded output"},
-    "tokenizer_eos_token_id": {"disposition": "CONFIG_DERIVED_FROM_LOCAL_TOKENIZER_ASSETS", "value": 1, "verification": "runtime assertion and recorded output"},
-    "model_config_bos_token_id": {"disposition": "CONFIG_DERIVED_FROM_LOCAL_MODEL_CONFIG", "value": 49406, "verification": "exact unsuppressed warning and runtime config output"},
-    "model_config_eos_token_id": {"disposition": "CONFIG_DERIVED_FROM_LOCAL_MODEL_CONFIG", "value": 49407, "verification": "exact unsuppressed warning and runtime config output"}
+    "padding": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": "max_length"
+    },
+    "truncation": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": true
+    },
+    "max_length": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": 64
+    },
+    "return_tensors": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": "pt"
+    },
+    "add_special_tokens": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": true
+    },
+    "stride": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": 0
+    },
+    "is_split_into_words": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": false
+    },
+    "pad_to_multiple_of": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": null
+    },
+    "padding_side": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": "right"
+    },
+    "return_token_type_ids": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": false
+    },
+    "return_attention_mask": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": false
+    },
+    "return_overflowing_tokens": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": false
+    },
+    "return_special_tokens_mask": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": false
+    },
+    "return_offsets_mapping": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": false
+    },
+    "return_length": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": false
+    },
+    "verbose": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": true
+    },
+    "text_pair": {
+      "disposition": "LIBRARY_DEFAULT",
+      "value": null
+    },
+    "tokenizer_kwargs": {
+      "disposition": "OMITTED_UNSUPPORTED_KWARG",
+      "reason": "not accepted by this SiglipProcessor text-call contract"
+    },
+    "text_max_position_embeddings": {
+      "disposition": "TRANSFORMERS_LIBRARY_DEFAULT",
+      "value": 64,
+      "verification": "runtime model config is recorded in execution-record.json"
+    },
+    "text_projection_size": {
+      "disposition": "TRANSFORMERS_LIBRARY_DEFAULT",
+      "value": 768,
+      "verification": "runtime model config is recorded in execution-record.json"
+    },
+    "vocab_size": {
+      "disposition": "CONFIG_DERIVED",
+      "value": 32000
+    },
+    "model_max_length": {
+      "disposition": "CONFIG_DERIVED_AND_EXPLICITLY_MATCHED",
+      "value": 64
+    },
+    "vision_image_size": {
+      "disposition": "TRANSFORMERS_LIBRARY_DEFAULT",
+      "value": 224,
+      "verification": "runtime model config is recorded in execution-record.json"
+    },
+    "vision_hidden_size": {
+      "disposition": "TRANSFORMERS_LIBRARY_DEFAULT",
+      "value": 768,
+      "verification": "runtime model config is recorded in execution-record.json"
+    },
+    "vision_patch_size": {
+      "disposition": "CONFIG_DERIVED",
+      "value": 16
+    },
+    "tokenizer_bos_token_id": {
+      "disposition": "CONFIG_DERIVED_FROM_LOCAL_TOKENIZER_ASSETS",
+      "value": null,
+      "verification": "runtime assertion and recorded output"
+    },
+    "tokenizer_eos_token_id": {
+      "disposition": "CONFIG_DERIVED_FROM_LOCAL_TOKENIZER_ASSETS",
+      "value": 1,
+      "verification": "runtime assertion and recorded output"
+    },
+    "model_config_bos_token_id": {
+      "disposition": "CONFIG_DERIVED_FROM_LOCAL_MODEL_CONFIG",
+      "value": 49406,
+      "verification": "exact unsuppressed warning and runtime config output"
+    },
+    "model_config_eos_token_id": {
+      "disposition": "CONFIG_DERIVED_FROM_LOCAL_MODEL_CONFIG",
+      "value": 49407,
+      "verification": "exact unsuppressed warning and runtime config output"
+    }
   },
   "image": {
-    "return_tensors": {"disposition": "EXPLICIT_ARGUMENT", "value": "pt"},
-    "do_convert_rgb": {"disposition": "EXPLICIT_ARGUMENT", "value": true},
-    "do_resize": {"disposition": "EXPLICIT_ARGUMENT", "value": true},
-    "size": {"disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH", "value": {"height": 224, "width": 224}},
-    "resample": {"disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH", "value": 3},
-    "default_to_square": {"disposition": "EXPLICIT_ARGUMENT", "value": true},
-    "crop_size": {"disposition": "EXPLICIT_ARGUMENT", "value": null},
-    "do_center_crop": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
-    "do_rescale": {"disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH", "value": true},
-    "rescale_factor": {"disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH", "value": 0.00392156862745098},
-    "do_normalize": {"disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH", "value": true},
-    "image_mean": {"disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH", "value": [0.5, 0.5, 0.5]},
-    "image_std": {"disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH", "value": [0.5, 0.5, 0.5]},
-    "do_pad": {"disposition": "EXPLICIT_ARGUMENT", "value": false},
-    "pad_size": {"disposition": "EXPLICIT_ARGUMENT", "value": null},
-    "data_format": {"disposition": "EXPLICIT_ARGUMENT", "value": "channels_first"},
-    "input_data_format": {"disposition": "EXPLICIT_ARGUMENT", "value": "channels_last"},
-    "disable_grouping": {"disposition": "EXPLICIT_ARGUMENT", "value": true},
-    "resize_algorithm": {"disposition": "CONFIG_DERIVED", "value": "resample=3 (PIL bicubic)"},
-    "crop": {"disposition": "EXPLICITLY_DISABLED", "value": "crop_size=null; do_center_crop=false"},
-    "rescale_algorithm": {"disposition": "CONFIG_DERIVED_AND_EXPLICITLY_MATCHED", "value": "multiply by 1/255"},
-    "normalization_algorithm": {"disposition": "CONFIG_DERIVED_AND_EXPLICITLY_MATCHED", "value": "(pixel - 0.5) / 0.5 per channel"}
+    "return_tensors": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": "pt"
+    },
+    "do_convert_rgb": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": true
+    },
+    "do_resize": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": true
+    },
+    "size": {
+      "disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH",
+      "value": {
+        "height": 224,
+        "width": 224
+      }
+    },
+    "resample": {
+      "disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH",
+      "value": 3
+    },
+    "default_to_square": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": true
+    },
+    "crop_size": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": null
+    },
+    "do_center_crop": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": false
+    },
+    "do_rescale": {
+      "disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH",
+      "value": true
+    },
+    "rescale_factor": {
+      "disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH",
+      "value": 0.00392156862745098
+    },
+    "do_normalize": {
+      "disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH",
+      "value": true
+    },
+    "image_mean": {
+      "disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH",
+      "value": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "image_std": {
+      "disposition": "EXPLICIT_ARGUMENT_AND_CONFIG_MATCH",
+      "value": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "do_pad": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": false
+    },
+    "pad_size": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": null
+    },
+    "data_format": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": "channels_first"
+    },
+    "input_data_format": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": "channels_last"
+    },
+    "disable_grouping": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": true
+    },
+    "resize_algorithm": {
+      "disposition": "CONFIG_DERIVED",
+      "value": "resample=3 (PIL bicubic)"
+    },
+    "crop": {
+      "disposition": "EXPLICITLY_DISABLED",
+      "value": "crop_size=null; do_center_crop=false"
+    },
+    "rescale_algorithm": {
+      "disposition": "CONFIG_DERIVED_AND_EXPLICITLY_MATCHED",
+      "value": "multiply by 1/255"
+    },
+    "normalization_algorithm": {
+      "disposition": "CONFIG_DERIVED_AND_EXPLICITLY_MATCHED",
+      "value": "(pixel - 0.5) / 0.5 per channel"
+    }
   },
   "runtime": {
-    "device": {"disposition": "EXPLICIT_ARGUMENT", "value": "cpu"},
-    "torch_num_threads": {"disposition": "EXPLICIT_ARGUMENT", "value": 1},
-    "deterministic_algorithms": {"disposition": "EXPLICIT_ARGUMENT", "value": true},
-    "offline_environment": {"disposition": "EXPLICIT_ENVIRONMENT", "value": "frozen-config.json#/execution/offline_environment"},
-    "normalization": {"disposition": "REPOSITORY_IMPLEMENTATION", "value": "persistent_local_index.embedding.l2_normalize; code identity recorded after commit"}
+    "device": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": "cpu"
+    },
+    "torch_num_threads": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": 1
+    },
+    "deterministic_algorithms": {
+      "disposition": "EXPLICIT_ARGUMENT",
+      "value": true
+    },
+    "offline_environment": {
+      "disposition": "EXPLICIT_ENVIRONMENT",
+      "value": "frozen-config.json#/execution/offline_environment"
+    },
+    "normalization": {
+      "disposition": "REPOSITORY_IMPLEMENTATION",
+      "value": "persistent_local_index.embedding.l2_normalize; code identity recorded after commit"
+    }
   }
 }

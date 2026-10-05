@@ -72,13 +72,60 @@
     "api": "SiglipProcessor.__call__(images=..., **kwargs)",
     "input": {
       "mode": "RGB",
-      "canvas_size_wh": [320, 240],
+      "canvas_size_wh": [
+        320,
+        240
+      ],
       "recipe": {
-        "background_rgb": [236, 238, 240],
+        "background_rgb": [
+          236,
+          238,
+          240
+        ],
         "operations": [
-          {"shape": "rectangle", "bounds_xyxy": [36, 28, 171, 185], "fill_rgb": [40, 120, 220]},
-          {"shape": "ellipse", "bounds_xyxy": [184, 54, 278, 148], "fill_rgb": [230, 142, 30]},
-          {"shape": "line", "points_xy": [20, 210, 300, 210], "fill_rgb": [30, 70, 45], "width": 7}
+          {
+            "shape": "rectangle",
+            "bounds_xyxy": [
+              36,
+              28,
+              171,
+              185
+            ],
+            "fill_rgb": [
+              40,
+              120,
+              220
+            ]
+          },
+          {
+            "shape": "ellipse",
+            "bounds_xyxy": [
+              184,
+              54,
+              278,
+              148
+            ],
+            "fill_rgb": [
+              230,
+              142,
+              30
+            ]
+          },
+          {
+            "shape": "line",
+            "points_xy": [
+              20,
+              210,
+              300,
+              210
+            ],
+            "fill_rgb": [
+              30,
+              70,
+              45
+            ],
+            "width": 7
+          }
         ]
       },
       "recipe_implementation": "harness.py::_synthetic_image"
@@ -87,7 +134,10 @@
       "return_tensors": "pt",
       "do_convert_rgb": true,
       "do_resize": true,
-      "size": {"height": 224, "width": 224},
+      "size": {
+        "height": 224,
+        "width": 224
+      },
       "resample": 3,
       "default_to_square": true,
       "crop_size": null,
@@ -95,8 +145,16 @@
       "do_rescale": true,
       "rescale_factor": 0.00392156862745098,
       "do_normalize": true,
-      "image_mean": [0.5, 0.5, 0.5],
-      "image_std": [0.5, 0.5, 0.5],
+      "image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "image_std": [
+        0.5,
+        0.5,
+        0.5
+      ],
       "do_pad": false,
       "pad_size": null,
       "data_format": "channels_first",
@@ -105,11 +163,22 @@
     },
     "config_derived": {
       "configured_class": "SiglipImageProcessor",
-      "configured_size": {"height": 224, "width": 224},
+      "configured_size": {
+        "height": 224,
+        "width": 224
+      },
       "configured_resample": 3,
       "configured_rescale_factor": 0.00392156862745098,
-      "configured_image_mean": [0.5, 0.5, 0.5],
-      "configured_image_std": [0.5, 0.5, 0.5],
+      "configured_image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "configured_image_std": [
+        0.5,
+        0.5,
+        0.5
+      ],
       "tokenizer_config": {
         "tokenizer_class": "SiglipTokenizer",
         "processor_class": "SiglipProcessor",
@@ -134,7 +203,10 @@
   "embedding": {
     "text_method": "SiglipModel.get_text_features(input_ids=...)",
     "image_method": "SiglipModel.get_image_features(pixel_values=...)",
-    "expected_shape": [1, 768],
+    "expected_shape": [
+      1,
+      768
+    ],
     "raw_dtype": "float32",
     "final_dtype": "float32",
     "normalization": {
@@ -175,8 +247,8 @@
   "execution": {
     "device": "cpu",
     "repeat_evaluations_total": 2,
-    "max_abs_repeat_difference_tolerance": 1e-6,
-    "normalization_l2_error_tolerance": 1e-5,
+    "max_abs_repeat_difference_tolerance": 1e-06,
+    "normalization_l2_error_tolerance": 1e-05,
     "deterministic_algorithms": true,
     "torch_num_threads": 1,
     "offline_environment": {
@@ -189,12 +261,71 @@
     "downloads_allowed": false,
     "protected_media_allowed": false,
     "provider_allowed": false,
-    "network_fallback_allowed": false
+    "network_fallback_allowed": false,
+    "warning_capture": {
+      "mechanism": "attach non-suppressing WARNING-level logging handler to transformers logger immediately after import and before model load; retain complete LogRecord logger/message; existing handlers continue normal emission",
+      "expected_records": [
+        {
+          "logger": "transformers.configuration_utils",
+          "message_pattern": "Model config: bos_token_id ... got 49406."
+        },
+        {
+          "logger": "transformers.configuration_utils",
+          "message_pattern": "Model config: eos_token_id ... got 49407."
+        }
+      ],
+      "warned_ids_are_parsed_from_complete_got_integer_field": true,
+      "warning_source_file": "transformers/configuration_utils.py",
+      "warning_source_sha256": "02826ac9e987487b645135d8f1d747f60a7e567d1b8f72327de8514d02b6f15d"
+    },
+    "process_count_evidence": {
+      "writer": "one-shot outer supervisor after harness exits",
+      "invocation_count_source": "actual single shell launch and wait result",
+      "harness_does_not_write_process_count": true,
+      "post_run_evidence_parser": "model-free standard-library-only command"
+    }
   },
   "output_schema": {
-    "execution-record.json": ["status", "runtime", "inputs", "processor", "warnings", "network_attempts", "downloads", "protected_media", "model_load_events", "repeat_evaluations"],
-    "embedding-contract.json": ["raw_embeddings", "final_embeddings", "shapes", "dtypes", "finite", "nonzero", "normalization", "repeatability"],
-    "process-count.json": ["MODEL_PROCESS_INVOCATIONS", "pid", "start_timestamp_utc", "end_timestamp_utc", "command", "harness_sha256", "model_load_events", "repeat_evaluations"],
-    "warning-disposition.json": ["warning_stream", "warned_ids", "input_token_ids", "configured_bos_eos", "contract_effect_disposition"]
+    "execution-record.json": [
+      "status",
+      "runtime",
+      "inputs",
+      "processor",
+      "warnings",
+      "network_attempts",
+      "downloads",
+      "protected_media",
+      "model_load_events",
+      "repeat_evaluations"
+    ],
+    "embedding-contract.json": [
+      "raw_embeddings",
+      "final_embeddings",
+      "shapes",
+      "dtypes",
+      "finite",
+      "nonzero",
+      "normalization",
+      "repeatability"
+    ],
+    "process-count.json": [
+      "MODEL_PROCESS_INVOCATIONS",
+      "supervisor_observed_launches",
+      "pid",
+      "start_timestamp_utc",
+      "end_timestamp_utc",
+      "command",
+      "harness_sha256",
+      "model_load_events",
+      "repeat_evaluations",
+      "process_exit"
+    ],
+    "warning-disposition.json": [
+      "warning_stream",
+      "warned_ids",
+      "input_token_ids",
+      "configured_bos_eos",
+      "contract_effect_disposition"
+    ]
   }
 }

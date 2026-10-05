@@ -7,6 +7,7 @@ import hashlib
 import importlib.metadata
 import json
 import os
+import re
 import socket
 import sys
 import time
@@ -98,6 +99,7 @@ PROCESS_START_MONOTONIC = time.monotonic()
 NETWORK_ATTEMPTS: list[dict[str, str]] = []
 WARNING_STREAM: list[dict[str, Any]] = []
 STDERR_STREAM: list[str] = []
+HF_WARNING_RECORDS: list[dict[str, str]] = []
 MODEL_LOAD_EVENTS: list[dict[str, Any]] = []
 REPEAT_EVALUATIONS: list[dict[str, Any]] = []
 DOWNLOADS_PERFORMED = False
@@ -164,6 +166,18 @@ def _tee_python_warning(message: Any, category: Any, filename: str, lineno: int,
 
 warnings.simplefilter("always")
 warnings.showwarning = _tee_python_warning
+
+
+def _capture_transformers_warning_records() -> None:
+    """Capture HF warning records while retaining ordinary logger output."""
+    import logging
+
+    class TeeWarningHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            if record.levelno >= logging.WARNING:
+                HF_WARNING_RECORDS.append({"logger": record.name, "message": record.getMessage()})
+
+    logging.getLogger("transformers").addHandler(TeeWarningHandler())
 
 
 def _sha256(path: Path) -> str:
@@ -252,27 +266,12 @@ def _failure_artifacts(error: BaseException, started: str, elapsed: float) -> No
     }
     _write_json("execution-record.json", common)
     _write_json(
-        "process-count.json",
-        {
-            "schema": "h3-b05-224-gen2-process-count.v1",
-            "MODEL_PROCESS_INVOCATIONS": 1,
-            "pid": os.getpid(),
-            "start_timestamp_utc": started,
-            "end_timestamp_utc": common["process"]["end_timestamp_utc"],
-            "command": [sys.executable, *sys.argv],
-            "harness_sha256": _sha256(Path(__file__)),
-            "model_load_events": len(MODEL_LOAD_EVENTS),
-            "repeat_evaluations": len(REPEAT_EVALUATIONS),
-            "process_exit": "failure",
-            "error": common["error"],
-        },
-    )
-    _write_json(
         "warning-disposition.json",
         {
             "schema": "h3-b05-224-gen2-warning-disposition.v1",
             "warning_stream": WARNING_STREAM,
-            "warned_ids": sorted({int(token) for item in WARNING_STREAM for token in (49406, 49407) if str(token) in item.get("message", "")}),
+            "transformers_warning_records": HF_WARNING_RECORDS,
+            "warned_ids": sorted({int(match.group(1)) for item in HF_WARNING_RECORDS if (match := re.search(r"got\s+(49406|49407)\b", item["message"]))}),
             "contract_effect_disposition": "UNRESOLVED_BECAUSE_MODEL_PROCESS_FAILED",
         },
     )
@@ -317,6 +316,8 @@ def main() -> int:
         import torch  # noqa: E402
         from PIL import Image, ImageDraw  # noqa: E402
         from transformers import SiglipImageProcessor, SiglipModel, SiglipProcessor, SiglipTokenizer  # noqa: E402
+
+        _capture_transformers_warning_records()
 
         observed_package_versions = {name: importlib.metadata.version(name) for name in EXPECTED_PACKAGE_VERSIONS}
         if observed_package_versions != EXPECTED_PACKAGE_VERSIONS:
@@ -395,7 +396,21 @@ def main() -> int:
         token_ids = [int(value) for value in first["text_inputs"]["input_ids"][0].tolist()]
         expected_warned_ids = [49406, 49407]
         raw_warning_stderr = "".join(STDERR_STREAM)
-        warned_ids = [token_id for token_id in expected_warned_ids if str(token_id) in raw_warning_stderr]
+        warning_messages = [item["message"] for item in HF_WARNING_RECORDS]
+        matching_records = [
+            message
+            for message in warning_messages
+            if "Model config:" in message
+            and "must be `None` or an integer within the vocabulary" in message
+            and re.search(r"\b(bos|eos)_token_id\b", message)
+        ]
+        warned_ids = sorted(
+            {
+                int(match.group(1))
+                for message in matching_records
+                if (match := re.search(r"got\s+(49406|49407)\b", message))
+            }
+        )
         configured_bos = model.config.text_config.bos_token_id
         configured_eos = model.config.text_config.eos_token_id
         tokenizer_bos = processor.tokenizer.bos_token_id
@@ -464,6 +479,7 @@ def main() -> int:
             "processor": {"processor_class": type(processor).__name__, "tokenizer_class": type(processor.tokenizer).__name__, "configured_image_processor_class": configured_image_class, "runtime_image_processor_class": runtime_image_class, "declared_image_processor_config": processor.image_processor.to_dict(), "tokenizer_config": processor.tokenizer.init_kwargs, "text_tensors": _tensor_metadata(first["text_inputs"]), "image_tensors": _tensor_metadata(first["image_inputs"]), "text_kwargs": TEXT_KWARGS, "image_kwargs": IMAGE_KWARGS, "load_kwargs": PROCESSOR_LOAD_KWARGS},
             "model_config_derived_values": runtime_model_config,
             "warnings": WARNING_STREAM,
+            "transformers_warning_records": HF_WARNING_RECORDS,
             "raw_warning_stderr_stream": raw_warning_stderr,
             "network_attempts": NETWORK_ATTEMPTS,
             "downloads": DOWNLOADS_PERFORMED,
@@ -487,6 +503,7 @@ def main() -> int:
         warning_disposition = {
             "schema": "h3-b05-224-gen2-warning-disposition.v1",
             "warning_stream": WARNING_STREAM,
+            "transformers_warning_records": HF_WARNING_RECORDS,
             "raw_stderr_stream": raw_warning_stderr,
             "warned_ids": warned_ids,
             "exact_input_token_ids": token_ids,
@@ -502,21 +519,6 @@ def main() -> int:
         _write_json("execution-record.json", execution)
         _write_json("embedding-contract.json", embedding_contract)
         _write_json("warning-disposition.json", warning_disposition)
-        _write_json(
-            "process-count.json",
-            {
-                "schema": "h3-b05-224-gen2-process-count.v1",
-                "MODEL_PROCESS_INVOCATIONS": 1,
-                "pid": os.getpid(),
-                "start_timestamp_utc": started,
-                "end_timestamp_utc": process_end_utc,
-                "command": [sys.executable, *sys.argv],
-                "harness_sha256": _sha256(Path(__file__)),
-                "model_load_events": len(MODEL_LOAD_EVENTS),
-                "repeat_evaluations": len(REPEAT_EVALUATIONS),
-                "process_exit": "success",
-            },
-        )
         print(json.dumps({"status": "PASS", "pid": os.getpid(), "repeatability_max_abs": max_repeat, "network_attempts": len(NETWORK_ATTEMPTS)}))
         return 0
     except BaseException as error:

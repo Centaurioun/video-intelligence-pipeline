@@ -1,7 +1,7 @@
 {
   "schema": "h3-b05-224-gen2-phase0-review.v1",
   "task": "H3-B05-224-PROCESSOR-BINDING-CLEAN-CERTIFICATION-GEN2",
-  "status": "STATIC_PASS_INDEPENDENT_REVIEW_PENDING",
+  "status": "STATIC_PASS_REPAIR_REVIEW_PENDING",
   "review_timestamp_utc": "2026-10-05T04:44:06+00:00",
   "model_process_started": false,
   "prior_attempt_history": {
@@ -39,9 +39,9 @@
     "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a",
     "configuration_defaults_crosscheck": "PASS",
     "harness_identity": {
-      "git_blob_oid": "74ddfa7bb4325a4a471742e4c57f2ea0d8f4793a",
-      "sha256": "fed8ce601a05b599647f2633902ece9d650f6a52b07881b6c28bf56072da3ab4",
-      "git_commit": "recorded after this frozen snapshot is committed"
+      "git_blob_oid": "pending repair snapshot commit",
+      "sha256": "pending repair snapshot commit",
+      "git_commit": "pending repair snapshot commit"
     },
     "normalization_code_identity": {
       "path": "experiments/persistent_local_index/embedding.py",
@@ -56,16 +56,19 @@
     "offline_environment_controls_before_transformers_import": "PASS",
     "socket_and_urlopen_guards_before_transformers_import": "PASS",
     "expected_repeat_evaluations_in_one_process": 2,
-    "runtime_versions_checked_without_model_import": "PASS"
+    "runtime_versions_checked_without_model_import": "PASS",
+    "warning_detector": "STRUCTURED_TRANSFORMERS_WARNING_RECORDS_EXACT_GOT_FIELD; reviewed against installed configuration_utils.py source",
+    "process_count": "EXTERNAL_SUPERVISOR_ONLY; harness no longer authors invocation count"
   },
   "independent_review": {
-    "status": "PENDING",
-    "reviewer_lane": "agent/h3-b05-224-gen2/phase0-review",
+    "generation_1": "BLOCK; preserved at independent-review-gen1-block.md",
+    "status": "PENDING_FRESH_REVIEW",
+    "reviewer_lane": "agent/h3-b05-224-gen2/phase0-review-02",
     "review_ref": "independent-review.md"
   },
   "authorization_gate": {
     "single_model_process_authorized": true,
     "may_start_model_process": false,
-    "reason": "The independent Phase 0 review has not yet passed."
+    "reason": "Generation-1 independent review blocked the warning detector; repaired harness awaits a fresh independent Phase 0 review."
   }
 }

@@ -57,14 +57,20 @@
     "api": "SiglipProcessor.__call__",
     "synthetic_image": {
       "mode": "RGB",
-      "canvas_size_wh": [320, 240],
+      "canvas_size_wh": [
+        320,
+        240
+      ],
       "recipe": "light gray canvas (236,238,240); blue rectangle (36,28,171,185) fill (40,120,220); orange ellipse (184,54,278,148) fill (230,142,30); dark green line (20,210,300,210), width 7"
     },
     "explicit_kwargs": {
       "return_tensors": "pt",
       "do_convert_rgb": true,
       "do_resize": true,
-      "size": {"height": 224, "width": 224},
+      "size": {
+        "height": 224,
+        "width": 224
+      },
       "resample": 3,
       "default_to_square": true,
       "crop_size": null,
@@ -72,8 +78,16 @@
       "do_rescale": true,
       "rescale_factor": 0.00392156862745098,
       "do_normalize": true,
-      "image_mean": [0.5, 0.5, 0.5],
-      "image_std": [0.5, 0.5, 0.5],
+      "image_mean": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "image_std": [
+        0.5,
+        0.5,
+        0.5
+      ],
       "do_pad": false,
       "pad_size": null,
       "data_format": "channels_first",
@@ -98,5 +112,14 @@
     "downloads": false,
     "protected_media": false,
     "provider": false
+  },
+  "warning_capture": {
+    "structured_logger_records": true,
+    "logger": "transformers",
+    "expected_warned_ids": [
+      49406,
+      49407
+    ],
+    "matching_rule": "Model config validation messages; exact got integer field only; expected token names bos_token_id/eos_token_id"
   }
 }
