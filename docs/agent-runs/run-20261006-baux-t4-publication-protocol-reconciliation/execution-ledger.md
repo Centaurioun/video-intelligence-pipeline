@@ -47,3 +47,25 @@ Validation:
 - failed T4 candidates are diagnostic-only and forbidden as execution bases;
 - T5 dependency rebound to F4R and remains LOCKED_PENDING_F4R;
 - protected/provider/Gate/Atlas/main actions remain forbidden.
+
+## Task 4
+
+Status: complete.
+
+Whole-package consistency:
+- all reconciliation JSON artifacts parse;
+- all required package paths exist;
+- original approved Manifest-v2 plan branch remains at `734d85b9bbb7e975af231240488907135fbd2856`;
+- Area Controller runtime package remains at `1c0070525142fb18cb14c95e10a0823e3c95a4af`;
+- reconciliation branch diff contains docs/agent-run artifacts only;
+- no product/shared-authority mutation observed.
+
+Final review: self-review (no subagent tool).
+
+Final: fixed runtime-policy binding ambiguity — exact Area Controller runtime package ref/head is now recorded in authority map and resume handoff. Cost if wrong before fix: T4R controller could read stale/absent peer-lifecycle policy.
+
+Final: fixed conditional CLI output / receipt-scope ambiguity — T4R packet now binds publication-success `published_path`, refusal/diagnostic `stage/reason`, and separates the unique operational worker receipt from the exact four-path product write domain. Cost if wrong before fix: implementation could satisfy an under-specified CLI contract or appear to widen product ownership.
+
+No remaining Critical or Important findings in the author self-review.
+
+Review limitation: this ChatGPT harness exposes no fresh reviewer dispatch primitive; no independent reviewer claim is made.
