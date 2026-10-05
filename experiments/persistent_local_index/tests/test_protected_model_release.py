@@ -216,6 +216,33 @@ def test_nested_directory_replacement_after_open_is_detected(tmp_path, monkeypat
         inspect_closed_file_set(root, [record("nested/a")], unicode_data_version=unicodedata.unidata_version)
 
 
+def test_transient_nested_directory_swap_during_leaf_open_is_detected(tmp_path, monkeypatch):
+    import persistent_local_index.protected_model_release as verifier
+    root = tree(tmp_path, {"nested/a": b"x"})
+    original_open = verifier.os.open
+    nested_open_count = 0
+
+    def racing_open(path, *args, **kwargs):
+        nonlocal nested_open_count
+        if path == "nested" and kwargs.get("dir_fd") is not None:
+            nested_open_count += 1
+            if nested_open_count == 2:
+                original_dir = root / "original-nested"
+                replacement_dir = root / "nested"
+                replacement_dir.rename(original_dir)
+                replacement_dir.mkdir()
+                (replacement_dir / "a").write_bytes(b"x")
+                fd = original_open(path, *args, **kwargs)
+                replacement_dir.rename(root / "temporary-replacement")
+                original_dir.rename(root / "nested")
+                return fd
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(verifier.os, "open", racing_open)
+    with pytest.raises(ReleaseVerificationError, match="PARENT_DIRECTORY_IDENTITY_CHANGED"):
+        inspect_closed_file_set(root, [record("nested/a")], unicode_data_version=unicodedata.unidata_version)
+
+
 def verified_set(tmp_path, records, name):
     root = tmp_path / name
     root.mkdir()

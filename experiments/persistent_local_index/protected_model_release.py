@@ -160,10 +160,15 @@ def _open_root(root: Path) -> tuple[int, os.stat_result, str]:
         raise
 
 
-def _read_leaf(root_fd: int, relative: str) -> tuple[bytes, os.stat_result, os.stat_result]:
+def _read_leaf(root_fd: int, relative: str, expected_directories, expected_files) -> tuple[bytes, os.stat_result, os.stat_result]:
     parts = relative.split("/")
     current = os.dup(root_fd)
     try:
+        root_opened = os.fstat(current)
+        expected_root = expected_directories[""]
+        if (root_opened.st_dev, root_opened.st_ino) != expected_root[:2]:
+            _refuse("IDENTITY", "ROOT_DESCRIPTOR_IDENTITY_CHANGED")
+        prefix = ""
         for component in parts[:-1]:
             try:
                 nxt = os.open(component, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0), dir_fd=current)
@@ -171,6 +176,11 @@ def _read_leaf(root_fd: int, relative: str) -> tuple[bytes, os.stat_result, os.s
                 _refuse("PATH", "SYMLINK_OR_MISSING_PARENT")
             os.close(current)
             current = nxt
+            prefix = f"{prefix}/{component}" if prefix else component
+            opened_parent = os.fstat(current)
+            expected_parent = expected_directories.get(prefix)
+            if expected_parent is None or (opened_parent.st_dev, opened_parent.st_ino) != expected_parent[:2]:
+                _refuse("IDENTITY", "PARENT_DIRECTORY_IDENTITY_CHANGED")
         try:
             before = os.stat(parts[-1], dir_fd=current, follow_symlinks=False)
         except OSError:
@@ -189,6 +199,9 @@ def _read_leaf(root_fd: int, relative: str) -> tuple[bytes, os.stat_result, os.s
             opened = os.fstat(fd)
             if not stat.S_ISREG(opened.st_mode) or _stat_id(opened) != _stat_id(before):
                 _refuse("IDENTITY", "LEAF_CHANGED_BEFORE_READ")
+            expected_file = expected_files.get(relative)
+            if expected_file is None or (opened.st_dev, opened.st_ino, opened.st_nlink, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != expected_file:
+                _refuse("IDENTITY", "FILE_IDENTITY_DIFFERS_FROM_SCAN")
             chunks = []
             while True:
                 b = os.read(fd, 1024 * 1024)
@@ -204,6 +217,28 @@ def _read_leaf(root_fd: int, relative: str) -> tuple[bytes, os.stat_result, os.s
                 _refuse("IDENTITY", "FILE_PATH_CHANGED_DURING_HASH")
             if _stat_id(after) != _stat_id(path_after):
                 _refuse("IDENTITY", "FILE_PATH_CHANGED_DURING_HASH")
+            # Reopen the parent chain from the root descriptor so a detached
+            # directory descriptor cannot attest bytes from a replaced tree.
+            check_parent = os.dup(root_fd)
+            try:
+                check_prefix = ""
+                for component in parts[:-1]:
+                    try:
+                        next_parent = os.open(component, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0), dir_fd=check_parent)
+                    except OSError:
+                        _refuse("IDENTITY", "PARENT_DIRECTORY_PATH_CHANGED")
+                    os.close(check_parent)
+                    check_parent = next_parent
+                    check_prefix = f"{check_prefix}/{component}" if check_prefix else component
+                    check_stat = os.fstat(check_parent)
+                    expected_parent = expected_directories.get(check_prefix)
+                    if expected_parent is None or (check_stat.st_dev, check_stat.st_ino) != expected_parent[:2]:
+                        _refuse("IDENTITY", "PARENT_DIRECTORY_PATH_CHANGED")
+                current_leaf = os.stat(parts[-1], dir_fd=check_parent, follow_symlinks=False)
+                if (current_leaf.st_dev, current_leaf.st_ino, current_leaf.st_nlink, current_leaf.st_size, current_leaf.st_mtime_ns, current_leaf.st_ctime_ns) != expected_file:
+                    _refuse("IDENTITY", "FILE_PATH_CHANGED_DURING_HASH")
+            finally:
+                os.close(check_parent)
             return b"".join(chunks), opened, after
         finally:
             os.close(fd)
@@ -298,7 +333,7 @@ def inspect_closed_file_set(root: Path, declared_records: Sequence[FileRecord], 
         files: list[VerifiedFile] = []
         for path in sorted(declared_paths, key=lambda x: x.encode("utf-8")):
             rec = declared[path]
-            content, before, _after = _read_leaf(root_fd, path)
+            content, before, _after = _read_leaf(root_fd, path, directory_snapshot, file_snapshot)
             if type(_field(rec, "byte_size")) is not int or len(content) != _field(rec, "byte_size"):
                 _refuse("CONTENT", "BYTE_SIZE_MISMATCH")
             digest = hashlib.sha256(content).hexdigest()
