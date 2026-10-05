@@ -1,0 +1,45 @@
+{
+  "TASK": "H3-C03-TASK3-REVOCATION-IDENTITY-EXACT-CANDIDATE-VERIFICATION",
+  "STATUS": "VERIFIED_FAIL",
+  "CANDIDATE_SHA": "34aba698c4a6514df4fb42bc7056df0fc6eae854",
+  "CANDIDATE_TREE": "406c8d69384873d3dcca5f8ecac3f07cb40d6b22",
+  "CANDIDATE_PARENT": "786b5a14b8d40452e74edb0e1fc903cc821d533b",
+  "EVIDENCE_HEAD": "a1e2a2ed2d4732a0ac92b220a5dd1c38570a141f",
+  "CANDIDATE_TO_EVIDENCE_DELTA": "PASS; receipt-only at docs/agent-runs/run-20261005-h3-c03-task3-revocation-identity-repair/receipt.json",
+  "EXPECTED_PRODUCT_DELTA": "PASS; exactly src/vip_fvs/enumeration_store.py and tests/vip_fvs/unit/test_enumeration_store.py; no Task4 source files and no registry production artifact",
+  "CANDIDATE_HYGIENE": "PASS for supplied SHA/tree/parent, exact path scope, git diff --check, compileall, and high-confidence tracked secret scan (no matches). scripts/verify-workspace.sh exited 1 on pre-existing/global findings: non-main detached checkout, reference-pack integrity, missing prototype .env.local, and source authorization flags for four vip_fvs paths; secret scan within verifier passed.",
+  "IDENTITY_MAPPING": "PASS; closed mapping attempt->attempt_id, decision->decision_id, receipt->receipt_id, revocation->revocation_id used by both _put_typed and _get_typed",
+  "PUT_REVOCATION": "PASS sequentially; canonical bytes stored under revocation:<revocation_id>",
+  "GET_REVOCATION": "PASS exact revocation_id retrieval; decision_id lookup does not alias; fresh store resolves the exact revocation",
+  "AUTHORITY_EVENT": "PASS sequentially; event is keyed to revocation_id and not decision_id",
+  "REVOCATION_STATUS": "PASS sequentially; target decision REVOKED and distinct decision UNREVOKED",
+  "IDEMPOTENCY": "PASS sequential same-record replay; same revocation_id with changed payload refuses; sequential second revocation_id for same decision refuses",
+  "KIND_CONFUSION": "PASS wrong supplied identity refuses; unknown typed kind refuses on read and write; contract rejects legal cross-kind ID substitution",
+  "ATTEMPT_REGRESSION": "PASS existing store regression suite; public attempt API/identity mapping unchanged in candidate diff",
+  "DECISION_REGRESSION": "PASS existing store regression suite; public decision API/identity mapping unchanged in candidate diff",
+  "RECEIPT_REGRESSION": "PASS existing store regression suite; public receipt API/identity mapping unchanged in candidate diff",
+  "FOCUSED_TESTS": "tests/vip_fvs/unit/test_enumeration_store.py: 22 passed",
+  "REGRESSIONS": {
+    "tests/vip_fvs/unit/test_enumeration_contracts.py": "35 passed",
+    "tests/vip_fvs/unit/test_source_adapter.py": "16 passed",
+    "Task4 compatibility-only test_source_view_and_policy.py at commit 3abaef6f7dd844e480a02e1b3e986ddc41a3efb": "19 passed on Task4 candidate based on 786b5a14; not a combined Task3-repair/Task4 run",
+    "compileall": "PASS",
+    "git_diff_check": "PASS",
+    "high_confidence_tracked_secret_scan": "PASS; no matches"
+  },
+  "CODE_REVIEW": "FAIL; independent read-only review found the one-revocation-per-decision check is not atomic. put_revocation scans records before writing without a lock across scan, create-once record, and authority-event creation.",
+  "PROBLEMS": [
+    {
+      "ID": "P-H3-C03-TASK3-REVOCATION-ATOMICITY-001",
+      "SEVERITY": "HIGH",
+      "OWNER": "Centaurioun, Task3 repair candidate author/owner; repair lane repair/h3-c03-task3-revocation-identity-20261005",
+      "PATH": "src/vip_fvs/enumeration_store.py",
+      "LOCATION": "put_revocation one-revocation scan and subsequent record/event writes",
+      "EVIDENCE": "Barrier-controlled concurrent experiment on the exact candidate produced PASS and PASS for two distinct revocations of one decision; get_revocation_status then raised DurableRecordUnresolvedError (DURABLE_RECORD_UNRESOLVED).",
+      "REQUIRED_ACTION": "Make the one-revocation-per-decision invariant atomic across concurrent writers, then create a new exact candidate and rerun this verification."
+    }
+  ],
+  "INTEGRATION_ADMISSIBLE": false,
+  "PUSH_STATUS": "Receipt branch push pending",
+  "NEXT_ACTION": "Repair and verify the atomicity problem; then integrate with repaired/verified Task4 after Task4 succeeds."
+}
