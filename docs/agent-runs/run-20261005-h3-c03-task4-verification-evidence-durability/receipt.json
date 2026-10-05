@@ -1,0 +1,56 @@
+{
+  "task": "H3-C03-TASK4-VERIFICATION-EVIDENCE-DURABILITY",
+  "evidence_source": "REPRODUCED_VERIFICATION_EVIDENCE",
+  "original_report": {
+    "status": "VERIFIED_PASS",
+    "candidate_sha": "ec034db2f750d856c75b602da685bf6ce548b607",
+    "provenance": "user-reported historical context; original receipt/log bytes were not found in the original clean verification worktree or the inspected task evidence locations"
+  },
+  "candidate": {
+    "sha": "ec034db2f750d856c75b602da685bf6ce548b607",
+    "tree": "87f0305ca69183d062190d0d12e161237e1e1f46",
+    "candidate_hygiene": "PASS: candidate commit and tree resolve exactly; original verification worktree was clean; reproduced checkout began clean at candidate"
+  },
+  "verification": {
+    "status": "PASS_WITH_GAP",
+    "immutable_snapshot": "PASS",
+    "stability_lease_supported": false,
+    "stability_lease_disposition": "FAIL_CLOSED_PENDING_REVIEWED_LIFETIME_CONTRACT",
+    "fabricated_lease_refusals": "PASS: adversarial stability-lease cases refuse before any member enumeration",
+    "policy_unreachable_from_forged_lease": "PASS: lease refusal has no source view that could bind or resolve an enumeration policy",
+    "scope_binding": "PASS: exact source scope, scope-definition digest, source-view token/digest, policy purpose, and issuer role are exercised by focused tests",
+    "view_digest": "PASS: canonical source-view digest is checked against the captured value",
+    "zero_member_enumeration": "PASS: test adapters count enumeration calls and focused assertions require zero calls",
+    "not_observed_semantics": "PASS: unavailable, mutating, and unsupported stable-view cases retain NOT_OBSERVED availability/completeness",
+    "task3_independence": "PASS_BY_TASK4_DELTA: Task 4 refinement diff from implementation candidate 3abaef6f7dd844e480a02e1b3e986ddc41a3efb3 touches only source_scope_view.py and test_source_view_and_policy.py; Task 3 store/registry paths are outside the delta",
+    "focused_tests": {
+      "command": "PYTHONPATH=src:experiments /tmp/h3-c03-task4-verify-20261005/bin/python -m pytest tests/vip_fvs/unit/test_enumeration_contracts.py tests/vip_fvs/unit/test_enumeration_store.py tests/vip_fvs/unit/test_source_view_and_policy.py tests/vip_fvs/unit/test_source_adapter.py -q",
+      "result": "97 passed"
+    },
+    "independent_code_review": {
+      "historical_report": "user-reported as part of the original VERIFIED_PASS",
+      "original_review_artifact": "NOT_FOUND in inspected original verification worktree and searched task evidence locations",
+      "reproduced_review": "NOT_OBSERVED; this packet does not claim a new independent code review"
+    }
+  },
+  "environment": {
+    "python": "3.12",
+    "pytest": "8.3.3",
+    "numpy": "2.5.3",
+    "pillow": "12.3.0",
+    "environment_path": "/tmp/h3-c03-task4-verify-20261005",
+    "prerequisite_recovery": "Goal-local temporary virtual environment; pytest 8.3.3 retrieved from package cache, numpy 2.5.3 and Pillow 12.3.0 retrieved from public package registry; no repository environment or files changed"
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-h3-c03-task4-verification-evidence-durability/receipt.json",
+    "docs/agent-runs/run-20261005-h3-c03-task4-verification-evidence-durability/reproduced-verification.log",
+    "docs/agent-runs/run-20261005-h3-c03-task4-verification-evidence-durability/workspace-verifier.log",
+    "docs/agent-runs/run-20261005-h3-c03-task4-verification-evidence-durability/SHA256SUMS"
+  ],
+  "post_completion_docs_included": false,
+  "product_test_delta_after_candidate": "EMPTY",
+  "repository_checks": {
+    "workspace_verifier": "FAIL: 4 repository-wide baseline checks failed; see workspace-verifier.log",
+    "high_confidence_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES"
+  }
+}
