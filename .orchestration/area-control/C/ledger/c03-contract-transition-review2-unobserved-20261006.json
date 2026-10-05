@@ -1,0 +1,18 @@
+{
+  "schema_version": "peer-terminal-observation.v1",
+  "area": "C",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R2",
+  "worker_mode": "PEER_THREAD",
+  "candidate_branch": "verification/c03-contract-transition-proposal-review2-areaC-v2-20261006-0001",
+  "expected_terminal_receipt": ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R2/areaC-v2-20261006-0001.json",
+  "observed_at": "2026-10-06T01:20:05+03:00",
+  "remote_candidate_branch": "ABSENT",
+  "remote_terminal_receipt": "ABSENT",
+  "local_worktree": "/Users/yusuf/.codex/worktrees/c03-contract-transition-proposal-review2-areaC-v2-20261006/video-intelligence-pipeline",
+  "local_worktree_head": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "local_worktree_status": "UNCHANGED; one untracked terminal receipt at the expected path",
+  "local_receipt_status": "UNTRACKED_NON_DURABLE; not edited or committed by parent",
+  "quiescence_evidence": "At bounded inspection, no .git/index.lock and no process command containing the worktree path were observed. No thread polling or clientThreadId resolution was attempted.",
+  "disposition": "PEER_EXECUTION_UNOBSERVED; preserve R2 worktree/artifact. R3 uses a distinct task ID, branch, and receipt path for fresh independent Git-backed review.",
+  "authority_note": "This observation is operational only; R2 local receipt remains unverified and is not accepted evidence."
+}

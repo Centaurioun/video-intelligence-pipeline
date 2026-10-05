@@ -1,0 +1,51 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "PREPARED",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "portfolio_goal": "C-GOAL",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "proposal_path": ".orchestration/area-control/C/ledger/c03-indexer-contract-transition-proposal-r2-20261006.json",
+  "proposal_id": "C03-INDEXER-TRANSITION-AFTER-C02-P008-20261006-R2",
+  "authority": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "candidate": {
+    "branch": "verification/c03-contract-transition-proposal-review3-areaC-v2-20261006-0001",
+    "worktree": "Codex-managed PEER_THREAD worktree starting at the exact authority branch above",
+    "exact_base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact_base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3/areaC-v2-20261006-0001.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-CONTRACT-TRANSITION-PROPOSAL-REVIEW-R3/areaC-v2-20261006-0001.json"
+  ],
+  "review_scope": [
+    "Independently review proposal r2 against the exact named Git objects and current project authority.",
+    "Check whether it distinguishes approved prior fingerprint 8400..., intermediate C02 candidate-parent blob 4ff..., final adopted C02 blob 8751..., and current integration blob b61... without claiming direct byte-parentage.",
+    "Check whether C02 verification covers/adopts a persistent_index_indexer transition or only its scoped task/locator semantics.",
+    "Check whether the proposed shared-authority decision sequence and conditional re-verification are sufficient to establish an exact dependency-complete C03 base.",
+    "Confirm it preserves immutable C03 v1.0.2, separate owner boundary C-OWNER-C03-SUCCESSOR-AUTHORITY-01, and C04/C05 sequencing restrictions."
+  ],
+  "required_tests": [],
+  "required_review": [
+    "Return exactly one terminal status: DONE, NEEDS_CONTEXT, BLOCKED, or FAILED, and list material findings with object/path evidence.",
+    "Write only the assigned immutable terminal receipt. Record actual worker_mode=PEER_THREAD, requested MODEL=Luna and REASONING=Medium, exact base SHA/tree, branch, candidate SHA/tree, review disposition, and evidence refs.",
+    "Commit the receipt once, non-force push the candidate branch, and do not amend or otherwise mutate the terminal receipt after commit.",
+    "Completion is transported by Git; do not depend on parent chat resolution or follow-up."
+  ],
+  "forbidden_scope": [
+    "No product/test/schema code, proposal, Atlas, frozen core, canonical controller, or area-state edits.",
+    "No merges/cherry-picks, contract substitution, C03 implementation, C04/C05 launch, or owner decision.",
+    "No provider/cloud/media/export/model/Gate work, force-push, reset, clean, or canonical-main integration."
+  ],
+  "prior_attempt_context": "A prior R2 review peer left a DONE receipt only as an untracked local file in its own worktree; no remote candidate/receipt exists. Parent preserved that worktree and file unchanged. This R3 task has a distinct task ID, branch, and receipt path and must perform a fresh independent review.",
+  "created_at": "2026-10-06T01:20:05+03:00"
+}
