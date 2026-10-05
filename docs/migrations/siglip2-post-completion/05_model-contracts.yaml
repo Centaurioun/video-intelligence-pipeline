@@ -49,6 +49,12 @@ contracts:
     model_id: "google/siglip2-base-patch16-224"
     family: "SigLIP2 FixRes"
     evidence_state: "OFFICIAL_EXTERNAL"
+    evidence_receipts:
+      - E02
+      - E03
+      - E04
+      - E09
+      - E10
     local_project_identity:
       frozen_revision: "NOT_OBSERVED"
       weights_sha256: "NOT_OBSERVED"
@@ -59,7 +65,9 @@ contracts:
       image_size: 224
       patch_size: 16
       embedding_dimension: 768
-      embedding_dimension_status: "OFFICIAL_CONFIG_DEFAULT_EXPECTATION_REVERIFY_AFTER_ACQUISITION"
+      embedding_dimension_status: "OFFICIAL_DOC_DEFAULT_PLUS_OFFICIAL_EXPORT_CONFIG_CROSSCHECK_REVERIFY_FROZEN_CHECKPOINT"
+      image_size_status: "OFFICIAL_PREPROCESSOR_CONFIG_224_REVERIFY_FROZEN_CHECKPOINT"
+      patch_size_status: "MODEL_ID_PLUS_OFFICIAL_EXPORT_CONFIG_16_REVERIFY_FROZEN_CHECKPOINT"
       dtype: "NOT_YET_FROZEN_FOR_VIP"
       normalization: "INTENDED_L2_REQUIRES_MIGRATION_DESIGN_CONFIRMATION"
     text_preprocessing:
@@ -91,6 +99,10 @@ contracts:
     model_id: "google/siglip2-so400m-patch14-384"
     family: "SigLIP2 FixRes"
     evidence_state: "OFFICIAL_EXTERNAL"
+    evidence_receipts:
+      - E02
+      - E05
+      - E06
     local_project_identity:
       frozen_revision: "NOT_OBSERVED"
       weights_sha256: "NOT_OBSERVED"
