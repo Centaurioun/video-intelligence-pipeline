@@ -106,8 +106,8 @@
     "secret_scan": "PASS: high-confidence patterns found no matches in staged Goal files",
     "independent_review": "PASS: independent GPT-6 Luna Medium review approved; no Critical, Important, or Minor findings"
   },
-  "push_status": "PENDING_EXPECTED_OLD_CAS",
-  "next_action": "Fetch origin and require integration branch still equals expected_old_sha 4af4c90d47eac0531191c11c76516c2590d70e37, then non-force push; fetch again and verify equality.",
+  "push_status": "PUSHED_NON_FORCE_FAST_FORWARD; post-push fetch confirmed remote execution head equals pushed head",
+  "next_action": "No further action for this adoption; continue with controller scheduling from the synchronized integration branch.",
   "code_review": {
     "reviewer_model": "GPT-6 Luna",
     "reasoning": "medium",
@@ -119,5 +119,11 @@
     "minor_findings": 1,
     "note": "Verifier receipt records four unrelated pre-existing workspace-verifier conditions.",
     "minor_note": "Reviewer noted harmless Unicode escape normalization in three unchanged Atlas titles; restored the original escapes in the final candidate."
+  },
+  "push_cas": {
+    "expected_old_sha": "4af4c90d47eac0531191c11c76516c2590d70e37",
+    "pre_receipt_update_pushed_sha": "955bfd285307757f1b3da608529041953bae9433",
+    "force": false,
+    "post_push_remote_equal": true
   }
 }
