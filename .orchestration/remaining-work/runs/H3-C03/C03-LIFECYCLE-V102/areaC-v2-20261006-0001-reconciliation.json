@@ -1,0 +1,60 @@
+{
+  "schema_version": "c03-lifecycle-v102-reconciliation.v1",
+  "task_packet_id": "C03-LIFECYCLE-V102",
+  "worker_generation": "areaC-v2-20261006-0001",
+  "status": "NEEDS_CONTEXT",
+  "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+  "packet_commit": "8dc57da30e3d7ed989197fb652dea9ee29a6e2dd",
+  "packet_ref": ".orchestration/area-control/C/ledger/c03-lifecycle-v102-peer-v2-packet.json",
+  "observations": [
+    {
+      "check": "assigned worktree identity",
+      "expected": "implementation/c03-lifecycle-v102-areaC-v2-20261006-0001 at 2cd6095587a957575f02c2b996e881ee26c6285a / 1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+      "observed": "exact branch, HEAD, and tree match; initial worktree clean",
+      "result": "PASS"
+    },
+    {
+      "check": "frozen core identity",
+      "expected_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+      "observed_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+      "result": "PASS"
+    },
+    {
+      "check": "H3-C02 hard dependency",
+      "expected_candidate_sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "expected_tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+      "result": "commit object resolves; packet status SATISFIED"
+    },
+    {
+      "check": "H3-B02 hard dependency and consumed indexer contract",
+      "expected_candidate_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "expected_candidate_tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+      "expected_indexer_blob": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "assigned_base_indexer_blob": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "atlas_registry_current_contract": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "result": "MISMATCH: assigned base tree does not contain the registered B02 candidate indexer blob"
+    },
+    {
+      "check": "remaining consumed contracts",
+      "expected_and_observed": {
+        "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+        "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+        "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+      },
+      "result": "PASS"
+    },
+    {
+      "check": "required integration test path",
+      "path": "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      "result": "MISSING at assigned base"
+    }
+  ],
+  "implementation": "NOT_STARTED: stopped before source writes due to consumed-contract mismatch; no lifecycle semantics changed.",
+  "successor_enumeration_snapshot_authority": "SEPARATE_AND_UNRESOLVED; not inspected or changed.",
+  "tests": "NOT_RUN: required focused tests depend on the missing integration test path and reconciled B02 contract.",
+  "required_resolution": "Provide an assigned base/worktree whose persistent_local_index/indexer.py is the exact B02 candidate blob 8400a3fb52945a539995b041f72f1c1370f64d40 and whose frozen lifecycle test inputs are present, or issue an explicit reconciled packet.",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-C03/C03-LIFECYCLE-V102/areaC-v2-20261006-0001-reconciliation.json"
+  ]
+}
