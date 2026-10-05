@@ -1,7 +1,7 @@
 # B-AUX Manifest-v2 T4 Publication Protocol Reconciliation Design
 
 **Date:** 2026-10-06  
-**Status:** WRITTEN SPEC FOR OWNER REVIEW  
+**Status:** APPROVED; IMPLEMENTATION-PLANNING AUTHORIZED  
 **Task:** `B-AUX-MANIFEST-V2-T4-PUBLICATION-PROTOCOL-RECONCILIATION`
 
 ## 1. Purpose
