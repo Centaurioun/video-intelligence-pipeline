@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-receipt-v1",
+  "area": "B-AUX",
+  "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
+  "worker_mode": "PEER_THREAD",
+  "thread_id": "01a10dd4-d3ce-74d1-a624-d618b9b85f3d",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "base_sha": "44133305a852ddb4be4896f5d209409347feb37a",
+  "base_tree": "b4e02288758dff0305d5408a2027b588d03d29f4",
+  "candidate_sha": "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
+  "candidate_tree": "9d469b768db0ee533c358cc559e3d73563f211ab",
+  "task_base_sha": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+  "changed_paths": [
+    "experiments/persistent_local_index/protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release.py",
+    "experiments/persistent_local_index/tests/test_protected_model_release_cli.py",
+    "scripts/verify-protected-model-release.py"
+  ],
+  "repair_summary": [
+    "Uses the validated destination directory descriptor for stage creation; resolves pinned directory path on macOS before staging/publication.",
+    "On post-publication verification failure, checks exact published inode and atomically quarantines same-directory name."
+  ],
+  "test_red_green": {
+    "initial_red": "Two newly added regressions against prior behavior; post-publication withdrawal case failed because final generation remained visible; path-swap regression was refined to assert staging parent identity.",
+    "green_command": "PYTHONPATH=experiments uv run --with pytest --python 3.14 pytest -q experiments/persistent_local_index/tests/test_protected_model_release.py -k \"destination_path_swap or post_publication_verification_failure\"",
+    "green_result": "2 passed, 34 deselected",
+    "full_focused_command": "PYTHONPATH=experiments uv run --with pytest --python 3.14 pytest -q experiments/persistent_local_index/tests/test_protected_model_release.py experiments/persistent_local_index/tests/test_protected_model_release_cli.py",
+    "full_focused_result": "38 passed in 0.16s",
+    "compileall": "PYTHONPATH=experiments python3 -m compileall -q experiments/persistent_local_index/protected_model_release.py scripts/verify-protected-model-release.py: PASS",
+    "diff_check": "git diff --check: PASS",
+    "secret_scan": "tracked secret-pattern scan on the four authorized paths: no matches"
+  },
+  "limitations": [
+    "No separate successful CLI verify-only case was added.",
+    "Fresh independent exact verification and independent review are pending."
+  ],
+  "candidate_pushed": false,
+  "verification_disposition": "PENDING",
+  "review_disposition": "PENDING",
+  "created_at": "2026-10-05T20:41:07Z"
+}

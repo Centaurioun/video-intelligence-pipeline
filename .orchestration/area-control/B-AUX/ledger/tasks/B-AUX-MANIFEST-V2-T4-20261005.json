@@ -2,7 +2,7 @@
   "schema_version": "b-aux-task-packet-v1",
   "task_packet_id": "B-AUX-MANIFEST-V2-T4-20261005",
   "area": "B-AUX",
-  "status": "PEER_REPAIR_ACTIVE",
+  "status": "REPAIRED_CANDIDATE_GATING",
   "authorization_basis": {
     "user_goal": "Advance B-AUX to the maximum currently authorized verified state; generate bounded task packets and use Luna Medium workers.",
     "area_goal_ref": "c770348578b43ca0729bce0aa271e0c37800c19:.orchestration/area-control/goals/B-AUX-GOAL.md",
@@ -127,25 +127,21 @@
   "gating_tasks": {
     "exact_verification": {
       "worker_mode": "PEER_THREAD",
-      "thread_id": "01a10dd1-89f1-7450-8b46-f605de282df2",
+      "thread_id": "01a10dd8-18ae-7522-bdc1-0373e4ba0277",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "COMPLETE_NEEDS_WORK",
-      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-exact-verification-20261005.md",
-      "disposition": "NEEDS_WORK"
+      "status": "DISPATCHED"
     },
     "independent_review": {
       "worker_mode": "PEER_THREAD",
-      "thread_id": "01a10dd1-863e-7821-9f1c-7e36b256e8c7",
+      "thread_id": "01a10dd8-1c98-7891-8a27-0f4589a0bd81",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "effective_model": "NOT_OBSERVED",
       "effective_reasoning": "NOT_OBSERVED",
-      "status": "COMPLETE_NEEDS_WORK",
-      "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-independent-review-20261005.json",
-      "disposition": "NEEDS_WORK"
+      "status": "DISPATCHED"
     }
   },
   "repair_gate": {
@@ -159,7 +155,7 @@
     "requested_reasoning": "medium",
     "effective_model": "NOT_OBSERVED",
     "effective_reasoning": "NOT_OBSERVED",
-    "status": "DISPATCHED",
+    "status": "COMPLETE_CANDIDATE_READY_FOR_FRESH_GATES",
     "write_domain": [
       "experiments/persistent_local_index/protected_model_release.py",
       "scripts/verify-protected-model-release.py",
@@ -170,6 +166,9 @@
       "P1: destination-root validation descriptor closes before tempfile.mkdtemp(dir=dest); verifier reproduced symlink-swap redirection of stage creation. Use pinned dirfd-relative safe creation/publication and add deterministic test.",
       "P2: failed post-publication verification can leave generation visible under final name. Safely withdraw/quarantine exact published inode and add mutation test.",
       "Add missing plan-listed valid CLI verify-only/synthetic publication coverage where feasible."
-    ]
+    ],
+    "candidate_sha": "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
+    "candidate_tree": "9d469b768db0ee533c358cc559e3d73563f211ab",
+    "receipt": ".orchestration/area-control/B-AUX/receipts/manifest-t4-peer-repair-20261005.json"
   }
 }
