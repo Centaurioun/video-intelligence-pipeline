@@ -1,0 +1,55 @@
+{
+  "schema_version": "baux-t4-historical-candidate-disposition-v1",
+  "future_execution_base": "547bffd0bb819bf31ad23b592ac7dac985ef0525",
+  "candidates": [
+    {
+      "sha": "44133305a852ddb4be4896f5d209409347feb37a",
+      "tree": "b4e02288758dff0305d5408a2027b588d03d29f4",
+      "evidence_ref": ".orchestration/area-control/B-AUX/receipts/manifest-t4-peer-continuation-20261005.json",
+      "generation": "INITIAL_T4_CANDIDATE",
+      "disposition": [
+        "DIAGNOSTIC_ONLY",
+        "NOT_ACCEPTED",
+        "NOT_EXECUTION_BASE"
+      ]
+    },
+    {
+      "sha": "5e39e91baf3fa07073b74f9fcab21c32ba929e68",
+      "tree": "9d469b768db0ee533c358cc559e3d73563f211ab",
+      "evidence_ref": ".orchestration/area-control/B-AUX/receipts/manifest-t4-peer-repair-20261005.json",
+      "generation": "REPAIR_GENERATION_1",
+      "disposition": [
+        "DIAGNOSTIC_ONLY",
+        "NOT_ACCEPTED",
+        "NOT_EXECUTION_BASE"
+      ]
+    },
+    {
+      "sha": "11d392b7e152c792670abf1fcac4d0258bf70108",
+      "tree": "0e2c6458a63ab75e0bfbdc8bdcd1891c5714650c",
+      "evidence_ref": ".orchestration/area-control/B-AUX/receipts/manifest-t4-peer-repair3-20261006.json",
+      "generation": "INTERMEDIATE_REPAIR_CHECKPOINT_OBSERVED_AS_REPAIR3_BASE",
+      "provenance_note": "Exact checkpoint/base identity is recorded by the repair3 receipt; no stronger creation-provenance claim is made here.",
+      "disposition": [
+        "DIAGNOSTIC_ONLY",
+        "NOT_ACCEPTED",
+        "NOT_EXECUTION_BASE"
+      ]
+    },
+    {
+      "sha": "c3c35bdf197524032963f12d18f13e58b5b92173",
+      "tree": "25095db41c454a917769ee27c88d6b0be6a76bce",
+      "evidence_ref": ".orchestration/area-control/B-AUX/receipts/manifest-t4-peer-repair3-20261006.json",
+      "generation": "REPAIR_GENERATION_3_FINAL",
+      "gate_evidence_refs": [
+        ".orchestration/area-control/B-AUX/receipts/manifest-t4-final-exact-verification-20261006.json",
+        ".orchestration/area-control/B-AUX/receipts/manifest-t4-final-peer-review-20261006.json"
+      ],
+      "disposition": [
+        "DIAGNOSTIC_ONLY",
+        "NOT_ACCEPTED",
+        "NOT_EXECUTION_BASE"
+      ]
+    }
+  ]
+}
