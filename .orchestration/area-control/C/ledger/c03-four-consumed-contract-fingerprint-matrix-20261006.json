@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-contract-fingerprint-matrix.v1",
+  "area": "C",
+  "authority": {
+    "integration_ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "integration_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "integration_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "frozen_c03_v1_0_2_contracts": [
+    {
+      "id": "persistent_index_terminal",
+      "expected": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "path": "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md"
+    },
+    {
+      "id": "persistent_index_indexer",
+      "expected": "8400a3fb52945a539995b041f72c1f1370f64d40",
+      "path": "experiments/persistent_local_index/indexer.py"
+    },
+    {
+      "id": "persistent_index_storage",
+      "expected": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "path": "experiments/persistent_local_index/storage.py"
+    },
+    {
+      "id": "locator_source_observation_semantics_v1",
+      "expected": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "path": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md"
+    }
+  ],
+  "observed_objects": {
+    "current_integration_2cd6095": {
+      "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "persistent_index_indexer": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+    },
+    "accepted_h3_b02_candidate_f7f4156": {
+      "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "persistent_index_indexer": "8400a3fb52945a539995b041f72c1f1370f64d40",
+      "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "locator_source_observation_semantics_v1": "PATH_ABSENT"
+    },
+    "accepted_h3_c02_candidate_44a7d4d": {
+      "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "persistent_index_indexer": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "locator_source_observation_semantics_v1": "PATH_ABSENT"
+    }
+  },
+  "method": "Direct git rev-parse <exact-commit>:<registry-source-path> for existing paths; git cat-file path absence for locator semantics in f7 and 44a. The frozen expected values were cross-checked against H3-C03 v1.0.2 core.json and contract-registry.json at the exact integration authority SHA.",
+  "disposition": "No exact authorized composed staging base has been provided. C03 remains blocked; do not compose, merge, substitute, update canonical contracts/core, or launch C03 based on this matrix alone. Proposal R3 exact-base gate covers all four contracts and is under R5 peer review.",
+  "created_at": "2026-10-06T01:52:09+03:00"
+}
