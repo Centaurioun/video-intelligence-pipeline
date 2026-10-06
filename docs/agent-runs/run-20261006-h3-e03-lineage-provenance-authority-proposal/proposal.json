@@ -1,0 +1,126 @@
+{
+  "schema_version": "h3-e03-lineage-provenance-authority-proposal-v1",
+  "proposal_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-20261006-G01",
+  "disposition": "PROPOSED_FOR_OWNER_DECISION",
+  "proposal_only": true,
+  "authority": {
+    "accepted_e03_candidate": {
+      "branch": "execution/h3-e03-integrated-20261006-g01",
+      "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+      "core_blob": "1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+      "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+    },
+    "e04_frozen_authority": {
+      "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+      "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c"
+    },
+    "e04_g11_terminal": {
+      "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+      "candidate_tree": "ebdaf28b65b452b443fc04bcfe88d0a893154fb3",
+      "terminal_branch_head": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+      "status": "NEEDS_CONTEXT",
+      "problem_id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+      "receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json"
+    }
+  },
+  "evidence_finding": {
+    "statement": "Accepted RealPlanArtifacts v2 seal the plan, placements, mappings, projected EditorialDecision records, and their digests. They do not retain the exact ReviewBundle.record_digest, ReviewBundle.dependency_digest, or HumanDecisionArtifact.record_digest that were validated during construction. Therefore matching projected plan fields do not establish that a later caller-supplied RealPlanSelection contains the same sealed source records.",
+    "e03_code_evidence": [
+      {
+        "path": "src/vip_fvs/real_plan.py",
+        "symbols": ["_validate_pins", "RealPlanArtifacts", "build_real_edit_plan_from_selections", "save_real_plan", "_load_multi_record"],
+        "observed": "_validate_pins validates the full input pair during construction; builder returns plan-only placements/mappings/projected decisions; v2 envelope serializes those projections and digests but no sealed input-record digests. Readback validates envelope/plan/placement/mapping digests and projected links only."
+      },
+      {
+        "path": ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json",
+        "observed": "Accepted E03 receipt reports deterministic multi-selection assembly and sealed v2 readback while preserving the single-selection builder and v1 readback."
+      }
+    ],
+    "e04_terminal_evidence": [
+      {
+        "path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json",
+        "observed": "E04 g11 records NEEDS_CONTEXT and H3-E04-MULTIPLACEMENT-PROVENANCE-001: a supplied selection can match the plan projection while carrying different exact sealed bundle/decision records; implementation stopped after the required behavioral RED."
+      }
+    ],
+    "evidence_limit": "This proposal relies only on the exact accepted candidate/terminal evidence above and source/contracts available at the stated base. It does not assert runtime verification beyond the receipts."
+  },
+  "recommended_successor": {
+    "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
+    "smallest_coherent_scope": [
+      "Extend REAL plan construction to preserve, in placement order, the exact accepted sealed input provenance already validated by _validate_pins.",
+      "Extend canonical sealed RealPlanArtifacts serialization and readback so provenance is included in the artifact record digest and linked one-to-one to each placement, refinement, and projected decision.",
+      "Add a narrow E03 validation/rebind API that compares caller-supplied ordered selections against the sealed provenance in the loaded accepted plan and refuses any missing, substituted, reordered, duplicated, or extra lineage item.",
+      "Keep the existing plan digest semantics unless owner-approved contract analysis proves a change necessary; the provenance must at minimum be cryptographically bound by the canonical RealPlan artifact record_digest consumed by E04."
+    ],
+    "proposed_per_placement_lineage_fields": [
+      {"name": "placement_id", "source": "canonical plan placement", "purpose": "bind provenance to exactly one placement"},
+      {"name": "order_index", "source": "canonical plan placement", "purpose": "bind the ordered selection position"},
+      {"name": "refinement_id", "source": "placement.source_interval_ref and pinned refinement", "purpose": "cross-check source evidence identity"},
+      {"name": "decision_id", "source": "placement.editorial_decision_ref and projected decision", "purpose": "cross-check decision identity"},
+      {"name": "review_bundle_record_digest", "source": "ReviewBundle.record_digest", "purpose": "identify the exact sealed bundle record"},
+      {"name": "review_bundle_dependency_digest", "source": "ReviewBundle.dependency_digest", "purpose": "identify the bundle's exact dependency set"},
+      {"name": "human_decision_record_digest", "source": "HumanDecisionArtifact.record_digest", "purpose": "identify the exact sealed decision record"}
+    ],
+    "integrity_rules": [
+      "Serialize the lineage collection in canonical placement order inside the sealed RealPlanArtifacts envelope before computing record_digest; a detached sidecar is insufficient unless separately authenticated and immutably bound by that digest.",
+      "On build, derive every digest and identity from the actual typed ReviewBundle/HumanDecisionArtifact pair after _validate_pins succeeds; never accept caller-provided digest values as authority.",
+      "On readback, require exact cardinality and order equality with placements; require unique placement/refinement/decision associations; recompute canonical record_digest; validate each lineage identity against its placement and plan projection.",
+      "On E03 rebind, recompute the supplied bundle/decision record and dependency digests and compare all identity and digest fields with the matching sealed per-placement lineage entry; reject mismatches, permutation, omission, duplication, extras, and unknown lineage versions fail-closed.",
+      "Do not claim that the Gate-3 EditPlanRevision digest itself covers these envelope fields unless that contract is explicitly revised and separately versioned."
+    ],
+    "compatibility": {
+      "legacy_real_plan_v1": "Continue to read and validate existing single-placement v1 records under their existing schema and digest rules. They have no sealed input lineage; mark lineage unavailable and refuse the new lineage-rebind API for them.",
+      "accepted_real_plan_v2": "Continue to read existing multi-placement v2 records under their existing schema and digest rules. They have no sealed input lineage; mark lineage unavailable and refuse lineage-dependent E04 use. Do not synthesize missing digests from projected fields.",
+      "new_format": "Add a separately named/versioned RealPlanArtifacts format for provenance-bearing plans. New builders may emit it under the successor's explicit contract; do not silently reinterpret or rewrite accepted v1/v2 artifacts.",
+      "sealed_inputs": "Keep existing sealed ReviewBundle and HumanDecisionArtifact v1/v2 formats readable as currently specified; provenance records bind their exact record/dependency digests without changing or migrating those source records."
+    },
+    "candidate_write_paths_for_future_task": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py",
+      ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/"
+    ],
+    "contract_review_candidates": [
+      "schemas/vip_fvs/real_plan*.json (only if a canonical schema currently governs the envelope or the successor establishes one)",
+      "docs/architecture/CANONICAL_CONTRACTS.md and the relevant contract registry entries, only under explicit owner-authorized contract-promotion scope"
+    ],
+    "scope_boundary": "The original frozen H3-E03 core's write domain names src/vip_fvs/real_plan.py, tests/vip_fvs/unit/test_real_plan.py, and its run subtree, but it does not authorize this new consumed-contract extension or new successor scope by itself. Any writer requires an explicit owner decision and a versioned successor task/overlay that binds the new provenance contract, consumed contract fingerprints, exact exclusive paths, compatibility behavior, and verification gates. Do not edit the accepted E03 core/overlay or dispatch a writer under this proposal."
+  },
+  "verification_and_rebind_requirements": {
+    "e03_required_regressions": [
+      "Build one- and multi-placement plans and assert per-placement provenance fields equal the exact accepted bundle/decision record and dependency digests.",
+      "Round-trip save/load and verify provenance survives and is covered by canonical record_digest.",
+      "Mutate each provenance digest, identity, order, cardinality, or record_digest and require fail-closed readback/rebind refusal.",
+      "Supply an alternate sealed bundle or decision with matching projected fields but different exact record/dependency digest and require refusal.",
+      "Verify legacy v1 and accepted v2 fixtures still read unchanged and report lineage unavailable; verify the new rebind API refuses them without modifying them.",
+      "Run focused real_plan unit tests, relevant ReviewBundle/HumanDecision compatibility tests, and git diff --check; report exact commands/results in the successor receipt."
+    ],
+    "e04_consumer_rebind_steps": [
+      "Consume the exact accepted E03 candidate and its provenance-bearing RealPlanArtifacts format/version after parent acceptance; do not rely on proposal or unaccepted branch state.",
+      "Load and verify the sealed plan artifact and its canonical record_digest before selecting lineage.",
+      "Call the E03 rebind API with the exact ordered RealPlanSelection list; require returned validated selections or pins to be derived from the artifact-bound lineage, never caller assertions.",
+      "Keep E04's own checks for plan/placement order, mapping/timebase/timeline compatibility, render authorization and tool/source binding, output safety, and generated-fixture behavior. The upstream lineage feature does not implement, test-complete, or authorize preview rendering.",
+      "Reconcile H3-E04-MULTIPLACEMENT-PROVENANCE-001 and issue a newly scoped E04 task/overlay with exact consumed-contract rebind before resuming its implementation."
+    ]
+  },
+  "owner_decision_required": {
+    "decision": "Whether to authorize a versioned H3-E03 successor task for sealed per-placement source-record lineage and consumer rebind support.",
+    "must_bind_before_writer": [
+      "exact successor task id, frozen-core/overlay version and hashes, and accepted E03 dependency head",
+      "the provenance schema and digest boundary, including whether the artifact record_digest is the authoritative binding",
+      "exclusive write paths and any schema/canonical-contract registry changes",
+      "v1/v2 read compatibility and lineage-unavailable fail-closed treatment",
+      "focused test and receipt requirements",
+      "explicit authorization to dispatch the E03 successor writer"
+    ],
+    "not_requested_or_authorized": [
+      "adoption of this proposal as a contract",
+      "any E03 writer or product/test/schema/overlay edits",
+      "E04 implementation or preview/render execution",
+      "changes to Gate-3 core plan digest semantics absent separate explicit authorization",
+      "canonical-main integration, protected/archive media, providers/cloud, model downloads, production export, or Gate promotion"
+    ]
+  },
+  "remaining_e04_obligation": "Even if the proposed E03 format and rebind API are implemented and accepted, E04 must independently consume the exact accepted output, rebind its ordered selections, demonstrate the g11 behavioral target, and satisfy its existing preview/render authority and verification contract. E03 provenance only closes the upstream identity gap; it does not make E04 DONE or authorize rendering."
+}
