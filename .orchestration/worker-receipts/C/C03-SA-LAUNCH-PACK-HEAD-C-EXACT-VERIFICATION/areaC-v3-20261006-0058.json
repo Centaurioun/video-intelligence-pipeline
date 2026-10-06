@@ -1,0 +1,94 @@
+{
+  "schema_version": "exact-candidate-verification-receipt.v1",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0058",
+  "gate_kind": "EXACT_VERIFICATION",
+  "status": "VERIFIED_FAIL",
+  "requested_execution": {
+    "model_family": "LUNA",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium",
+    "effective_model": "NOT_OBSERVED",
+    "observed_routing": "PEER_THREAD"
+  },
+  "packet": {
+    "source_commit": "b95290e34edd18ea10280a4bfc83d4d105d4af70",
+    "packet_path": ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-verification-v1-packet.json",
+    "packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION"
+  },
+  "candidate": {
+    "branch": "launch/c03-shared-authority-head-c-areaC-v3-0056",
+    "content_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "content_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "parent_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "terminal_branch_head": "89050bd5e7d474a88ae15b8555bd500d6ad1417a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0056.json",
+    "terminal_receipt_blob": "cfbb498eb952c376495ef88a9283217cef7868d9",
+    "candidate_changed_paths": [
+      ".orchestration/remaining-work/controller-state.json",
+      ".orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+      ".orchestration/remaining-work/launch-packs/batch-009/prompts/01-H3-C03.md",
+      ".orchestration/remaining-work/runs/H3-C03/shared-authority-launch-preflight-20261006.json"
+    ],
+    "resource_policy_v5_blob": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "manifest_sha256": "34029f8cd88e821f5c466ca4f5c129e9df7810fa35864215186932becfabcb24"
+  },
+  "support_overlays": [
+    {
+      "commit": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "verified_paths": {
+        "tests/scripts/test_remaining_work_contracts.py": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6",
+        "tests/scripts/test_contract_transition_ledger_schema.py": "2c812a3a8722efb5627ab391541b7b8117bc4013"
+      },
+      "result": "PASS_EXACT_BLOB_MATCH"
+    },
+    {
+      "commit": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "verified_paths": {
+        "tests/scripts/test_verify_remaining_work_atlas.py": "2e5cf992d5a074475b2bd5f9ddc5a368235f31ea"
+      },
+      "result": "PASS_EXACT_BLOB_MATCH"
+    }
+  ],
+  "checks": {
+    "candidate_commit_identity": "PASS; exact SHA, tree, parent, and changed paths matched packet",
+    "terminal_head_and_receipt_blob": "PASS; terminal head matched and prior receipt blob was cfbb498eb952c376495ef88a9283217cef7868d9",
+    "five_file_suite": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "working_directory": "/tmp/c03-task6-verify-0058",
+      "result": "FAIL; 222 passed, 1 failed in 140.80s",
+      "failure": "tests/scripts/test_verify_remaining_work_atlas.py::test_controller_bootstrap_state_is_self_locating; controller-state launch_base_sha b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe differs from batch-009 manifest generated_at_head 9296c5fd13ad3e09d020bc2d94d435959b70cdf2"
+    },
+    "canonical_atlas_verifier": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+      "result": "FAIL; ATLAS-VERIFY error=launch overlay base/generation mismatch for H3-C03"
+    },
+    "packet_preflight": "PASS",
+    "workspace_preflight": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/preflight-remaining-work-launch.py workspace --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json --worktree /tmp/c03-task6-verify-0058-clean",
+      "result": "FAIL; branch_mismatch::implementation/c03-lifecycle-v103-areaC-v3-0025"
+    },
+    "candidate_range_diff_check": "PASS; git diff --check 9296c5fd13ad3e09d020bc2d94d435959b70cdf2 fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "candidate_range_gitleaks": "PASS; one commit scanned, no leaks found",
+    "workspace_verifier": {
+      "candidate_result": "FAIL with four findings",
+      "parent_comparison": "All four findings also present at candidate parent 9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+      "inherited_findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match",
+        "unexpected source file outside authorized paths: src/vip_fvs/multi_source_index.py",
+        "unexpected source file outside authorized paths: src/vip_fvs/semantic_index.py"
+      ],
+      "high_confidence_tracked_file_secret_scan": "PASS"
+    }
+  },
+  "problems": [
+    "Candidate-specific five-file test failure: controller launch_base_sha does not match batch-009 manifest generated_at_head.",
+    "Candidate-specific canonical Atlas verifier failure: H3-C03 launch overlay base/generation mismatch.",
+    "Workspace preflight reports branch_mismatch for implementation/c03-lifecycle-v103-areaC-v3-0025."
+  ],
+  "product_or_support_files_modified": false,
+  "controller_adopted": false,
+  "unlock_authorized": false,
+  "next_action": "Return this exact VERIFIED_FAIL receipt for controller reconciliation; do not repair candidate or unlock downstream tasks."
+}
