@@ -1,0 +1,35 @@
+{
+  "schema_version": "area-e-peer-terminal-reconciliation.v1",
+  "receipt_id": "H3-E05-receipt-writer-g05-terminal-reconciliation",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "candidate_branch": "execution/h3-e05-receipt-20261007-g05",
+  "base_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "base_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
+  "candidate_tree": "884c7c2dce54f3303d3a99ee2eac832017dbdf92",
+  "terminal_branch_head": "735b9bdfd2e19a5e0926582c0fecb7576b88e837",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G05/g05.json",
+  "terminal_receipt_blob": "b86431357674873e7ecd319834942d1c48d0f1d9",
+  "terminal_status": "BLOCKED",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E05/lanes/receipt-g05.json",
+    ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G05/g05.json",
+    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+  ],
+  "changed_product_paths": [],
+  "findings": [
+    "H3-E05-G05-P1: frozen verifier/QC base does not expose ordered multi-source lineage or shared attempt id needed by generalized receipt; receipt lane allowlist excludes verifier/QC changes.",
+    "H3-E05-G05-P2: test environment missing in peer worktree; current local preflight found known root .venv-gate0 contains pytest, and adding repository experiments/ to PYTHONPATH resolves persistent_local_index without install. Apply this environment recovery on receipt retry."
+  ],
+  "tests": {
+    "behavioral_red": "NOT_OBSERVED",
+    "git_diff_check": "PASS",
+    "workspace_verifier": "expected existing worktree/reference-pack findings; secret scan pass"
+  },
+  "status": "BLOCKED_GIT_RECONCILED_TERMINAL_INACTIVE",
+  "controller_disposition": "Do not relaunch receipt writer against E04 base. Preserve G05 checkpoint and wait for independent verifier/QC lane to finish. Then create a fresh peer receipt task based on the exact integrated and accepted verifier/QC candidate, with TDD tests run using current project venv and PYTHONPATH=src:experiments:."
+}

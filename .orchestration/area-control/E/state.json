@@ -1237,7 +1237,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "PRODUCT_LANES_DISPATCHED_GIT_RECONCILIATION_PENDING",
+    "status": "VERIFIER_QC_LANE_ACTIVE_RECEIPT_LANE_BLOCKED_ON_REQUIRED_INTERFACE",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1262,7 +1262,8 @@
       "g04_review": "NEEDS_WORK",
       "g04_exact_verification": "VERIFIED_FAIL",
       "g05_review": "APPROVE_RECONCILED",
-      "g05_exact_verification": "VERIFIED_PASS_RECONCILED"
+      "g05_exact_verification": "VERIFIED_PASS_RECONCILED",
+      "receipt_writer_g05": "BLOCKED_RECONCILED_TERMINAL_INACTIVE"
     },
     "product_writer_dispatched": false,
     "canonical_main_modified": false,
@@ -1385,7 +1386,8 @@
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-exact-verify-reconciliation-20261007-g04.json",
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g04.json",
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g05.json",
-      ".orchestration/area-control/E/receipts/H3-E05-prewriter-history-reconciliation-20261007-g02-g03.json"
+      ".orchestration/area-control/E/receipts/H3-E05-prewriter-history-reconciliation-20261007-g02-g03.json",
+      ".orchestration/area-control/E/receipts/H3-E05-receipt-writer-g05-terminal-reconciliation.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-prewriter-gates-acceptance-20261007-g05.json",
     "product_writers_dispatched": true,
@@ -1413,6 +1415,13 @@
         "status": "DISPATCHED"
       }
     ],
-    "frontier": "E05 verifier/QC and canonical receipt lanes active on disjoint paths"
+    "frontier": "E05 verifier/QC and canonical receipt lanes active on disjoint paths",
+    "blocked_receipt_lane": {
+      "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
+      "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
+      "terminal_head": "735b9bdfd2e19a5e0926582c0fecb7576b88e837",
+      "problem_id": "H3-E05-G05-P1",
+      "next_action": "Rescope successor receipt writer on exact accepted verifier/QC interface candidate; use recovered test environment."
+    }
   }
 }
