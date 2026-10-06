@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:23:09+03:00",
   "coordination_ref": "refs/heads/controller/area/C",
-  "area_status": "OWNER_ACTION_REQUIRED",
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
   "goal_ref": ".orchestration/area-control/goals/C-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -31,27 +31,20 @@
     {
       "node_id": "H3-C04",
       "kind": "HARD_BUILD_DEPENDENCY",
-      "required_state": "Do not launch until H3-C03 is fully exactly reconciled, verified, and accepted under current authority; owner successor-enumeration/snapshot decision and the separate shared-authority contract/composition route remain unresolved."
-    },
-    {
-      "node_id": "C03 successor-enumeration/snapshot authority",
-      "kind": "EXTERNAL_AUTHORITY",
-      "required_state": "Owner decision C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains open and unchanged; bounded C03 lane completion alone does not authorize C04."
+      "required_state": "Do not launch until H3-C03 is fully exactly reconciled, verified, and accepted under current frozen v1.0.2 scope; successor-enumeration/snapshot work is explicitly outside current C03 completion criteria by owner decision A. The separate shared-authority contract/composition route remains unresolved."
     },
     {
       "node_id": "C03 contract/source graph reconciliation",
       "kind": "HARD_VERIFY_DEPENDENCY",
-      "required_state": "Reconciliation complete: current integration has indexer=b61db242..., accepted B02 has 8400a3fb..., and accepted C02 has 875122c7.... No authorized composed base or contract transition is available; C03 lifecycle checkpoint remains NEEDS_CONTEXT. R3 received accepted exact-base R5 review, which is proposal-only."
+      "required_state": "Owner decision A removed successor-enumeration/snapshot from current C03 completion criteria. C03 remains blocked on shared-authority contract/source graph reconciliation: current integration indexer=b61db242..., accepted B02 contract=8400a3fb..., accepted C02 candidate indexer=875122c7.... No authorized composed base or contract transition exists yet."
     },
     {
       "node_id": "C03 accepted predecessor code and frozen indexer contract reconciliation",
       "kind": "EXTERNAL_AUTHORITY",
-      "required_state": "B-AUX responses RESP-20261006-C-BAUX-0001 and -0003 are NOT_OWNED; no authorized staging base or contract route is identified. Exact matrix c03-four-consumed-contract-fingerprint-matrix-20261006.json shows terminal/storage match, current integration indexer=b61, B02 candidate indexer=8400, C02 candidate indexer=8751, and locator-semantics path absent from both candidate trees. R5 review is accepted as a gate for proposal R3 only; shared authority must still provide an authorized composition/contract route."
+      "required_state": "Owner decision A resolved only the successor-enumeration/snapshot boundary. Shared authority must still decide/adopt the exact C02 indexer contract result as appropriate, version/reconcile C03 consumed-contract authority if required, and provide an authorized exact composed base before C03 can launch."
     }
   ],
-  "open_outbound_request_ids": [
-    "C-OWNER-C03-SUCCESSOR-AUTHORITY-01"
-  ],
+  "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
     ".orchestration/area-control/C/receipts/c-startup-review-20261005.json",
@@ -90,9 +83,10 @@
     ".orchestration/area-control/C/ledger/c03-four-consumed-contract-fingerprint-matrix-20261006.json",
     ".orchestration/area-control/C/ledger/c03-contract-transition-review5-disposition-20261006.json",
     ".orchestration/area-control/C/ledger/owner-action-refresh-20261006-r1.json",
-    ".orchestration/area-control/C/ledger/frontier-reconciliation-20261006-r7.json"
+    ".orchestration/area-control/C/ledger/frontier-reconciliation-20261006-r7.json",
+    ".orchestration/area-control/C/ledger/c03-successor-authority-owner-decision-20261006.json"
   ],
-  "updated_at": "2026-10-06T01:59:09+03:00",
+  "updated_at": "2026-10-06T03:20:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
