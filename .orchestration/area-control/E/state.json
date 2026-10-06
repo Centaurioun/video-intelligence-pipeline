@@ -22,8 +22,8 @@
     }
   ],
   "active_tasks": [
-    "PEER_REVIEW_IN_FLIGHT:H3-E02-R-CANDIDATE-REVIEW-20261006-G01",
-    "PEER_VERIFY_IN_FLIGHT:H3-E02-R-EXACT-VERIFY-20261006-G01"
+    "PEER_VERIFY_IN_FLIGHT:H3-E02-R-EXACT-VERIFY-20261006-G01",
+    "PEER_REVIEW_DONE:APPROVE:H3-E02-R-CANDIDATE-REVIEW-20261006-G01"
   ],
   "dependency_waits": [],
   "open_outbound_request_ids": [],
@@ -70,7 +70,8 @@
     ".orchestration/area-control/E/receipts/H3-E02-R-dispatch-20261006-g05.json",
     ".orchestration/area-control/E/receipts/H3-E02-R-provisional-candidate-freeze-20261006-g05.json",
     ".orchestration/area-control/E/receipts/H3-E02-R-review-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E02-R-verify-dispatch-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E02-R-verify-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E02-R-review-reconciliation-20261006-g01.json"
   ],
   "updated_at": "2026-10-06T05:00:03+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",

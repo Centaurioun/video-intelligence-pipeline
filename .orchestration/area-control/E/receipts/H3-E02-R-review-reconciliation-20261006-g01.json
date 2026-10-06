@@ -1,0 +1,83 @@
+{
+  "schema_version": "peer-review-reconciliation-v1",
+  "receipt_id": "H3-E02-R-review-reconciliation-20261006-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_mode_observed": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium"
+  },
+  "observed_routing": "Luna / Medium",
+  "candidate": {
+    "branch": "implementation/h3-e02-r-20261006-g05",
+    "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "base_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "base_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+  },
+  "review_branch": "review/h3-e02-r-g05-20261006-g01",
+  "review_terminal_commit": "aeaeff7b6d469387df23b0150f77999681e39462",
+  "review_terminal_receipt": ".orchestration/worker-receipts/E/H3-E02-R-CANDIDATE-REVIEW/g01.json",
+  "disposition": "APPROVE",
+  "checks": {
+    "exact_changed_paths": {
+      "result": "PASS",
+      "paths": [
+        "schemas/vip_fvs/review_bundle.v2.json",
+        "src/gate3/editorial.py",
+        "src/vip_fvs/human_decision.py",
+        "src/vip_fvs/review_bundle.py",
+        "tests/vip_fvs/integration/test_editorial_resume.py",
+        "tests/vip_fvs/unit/test_human_decision.py",
+        "tests/vip_fvs/unit/test_review_bundle.py"
+      ]
+    },
+    "tree_fingerprint": {
+      "result": "PASS",
+      "command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240^{tree}",
+      "observed": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"
+    },
+    "worker_successor_fingerprint": {
+      "result": "PASS",
+      "command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/review_bundle.py",
+      "worker_claim": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+      "observed": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67"
+    },
+    "v1_schema_blob": {
+      "result": "PASS",
+      "command": "git rev-parse 08f90528a04aa0188ac6df6c66f2989abd8ea0ed:schemas/vip_fvs/review_bundle.json",
+      "expected_and_observed": "040d19f2770795e19cc2d2452a4101e07245ac12"
+    },
+    "diff_check": {
+      "result": "PASS",
+      "command": "git diff --check 08f90528a04aa0188ac6df6c66f2989abd8ea0ed e18984fb747b1afba81bbd9eedf6c934aa47d240"
+    },
+    "focused_tests": {
+      "result": "PASS",
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py",
+      "observed": "56 passed in 0.34s"
+    },
+    "writer_receipt": {
+      "result": "INSPECTED",
+      "path": "/private/tmp/h3-e02-r-20261006-g05/.orchestration/worker-receipts/E/H3-E02-R/g05.json",
+      "candidate_sha_matches": true,
+      "reported_focused_test_claim_matches": true,
+      "reported_changed_paths_match": true
+    },
+    "v2_contract_review": {
+      "result": "PASS",
+      "observations": [
+        "Five-field record envelope and nested payload/request identity are closed in Python and the v2 schema.",
+        "Request identity is derived from the named persisted E01 refinement artifact; its digest, binding eligibility, source/refinement identity, request, stream, PTS interval, and timebase are checked.",
+        "Current E01 binding eligibility remeasures named bytes or resolves a measurement artifact; byte-measured timescale is enforced by E01 authority code.",
+        "V2 dependency projection includes the complete request_identity; v1 projection remains unchanged and v1 republishing is refused.",
+        "Human decision classes and plan actions are constrained; publication uses exclusive no-clobber linking; resume checks lineage forks, cycles, dangling references, cross-lineage references, and terminal REJECT/MODIFY behavior."
+      ]
+    }
+  },
+  "findings": [],
+  "independent_review_complete": true,
+  "acceptance_effect": "NONE_PENDING_EXACT_VERIFICATION_AND_HISTORICAL_V1_COMPATIBILITY"
+}
