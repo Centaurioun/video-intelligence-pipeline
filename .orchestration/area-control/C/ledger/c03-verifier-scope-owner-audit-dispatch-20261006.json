@@ -1,0 +1,29 @@
+{
+  "schema_version": "area-peer-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-VERIFIER-SCOPE-AUTHORITY-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0001",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {
+    "family": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "observed_model": {
+    "model_id": "NOT_EXPOSED_TO_CONTROLLER",
+    "reasoning": "NOT_EXPOSED_TO_CONTROLLER"
+  },
+  "thread_id": "01a11018-cf74-7d51-b484-2d5c664e9c4c",
+  "base": {
+    "coordination_ref": "refs/heads/controller/area/C",
+    "sha": "48d98f7c48c4cc8ccdd3f8035c0efbf0bab9cc4e"
+  },
+  "candidate_branch": "review/c03-verifier-scope-owner-audit-areaC-v3-0001",
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-VERIFIER-SCOPE-AUTHORITY-REVIEW/areaC-v3-20261006-0001.json"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-VERIFIER-SCOPE-AUTHORITY-REVIEW/areaC-v3-20261006-0001.json",
+  "status": "DISPATCHED_RECEIPT_PENDING",
+  "scope": "Read-only independent audit of the approved Task 3 write scope and Task 5 canonical Atlas verifier requirement; receipt-only write. No source, tests, plan, project authority, or controller state changes on peer branch.",
+  "created_at": "2026-10-06T10:27:06+03:00"
+}

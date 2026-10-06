@@ -21,7 +21,9 @@
       "sha": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc"
     }
   ],
-  "active_tasks": [],
+  "active_tasks": [
+    "C03-VERIFIER-SCOPE-AUTHORITY-REVIEW/areaC-v3-20261006-0001"
+  ],
   "dependency_waits": [
     {
       "node_id": "C05 B05 coordinator source availability",
@@ -52,6 +54,7 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-verifier-scope-owner-audit-dispatch-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task6-owner-decision-packet-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-v2-dispatch-correction.json",
     ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-v2-dispatch.json",
