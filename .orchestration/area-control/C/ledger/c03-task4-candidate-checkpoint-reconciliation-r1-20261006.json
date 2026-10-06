@@ -1,0 +1,47 @@
+{
+  "schema_version": "area-candidate-checkpoint-reconciliation.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-EXECUTION-BASE-A",
+  "worker_generation": "areaC-v3-20261006-0013",
+  "observed_at": "2026-10-06T04:28:17Z",
+  "authority_refs": {
+    "coordination_ref": "refs/heads/controller/area/C",
+    "coordination_head": "c5623ca1db11857c0c014d0b848f2cc36bb0e6db",
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "runtime_package": "68315403d288f124892f03b6552fef7f1dd3f54e"
+  },
+  "candidate": {
+    "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "remote_head": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "base": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "changed_paths": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md"
+    ],
+    "path_domain_check": "PASS: exact five product paths allowed by the immutable task packet"
+  },
+  "terminal_receipt": {
+    "path": ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A/areaC-v3-20261006-0013.json",
+    "remote_presence": "ABSENT at reconciliation",
+    "disposition": "NOT_TERMINAL; no review or exact verification dispatched"
+  },
+  "worker_liveness": {
+    "handle": "01a10f6e-da12-7fb0-ae71-add801233a4a",
+    "observed_status": "active/inProgress",
+    "evidence_kind": "observability metadata only; Git receipt remains completion transport"
+  },
+  "known_candidate_results": {
+    "source": "latest peer commentary; preliminary and not independently accepted",
+    "atlas_verifier": "reported PASS",
+    "effective_secret_scan": "reported no findings",
+    "workspace_verifier": "reported inherited findings: non-main branch, reference-pack integrity unavailable, and source allowlist paths",
+    "combined_regression": "reported 220 passed / 3 failed; exact failing identifiers and assertions await terminal receipt",
+    "expected_terminal_status": "NEEDS_CONTEXT if the three failures require changes outside the assigned write domain"
+  },
+  "next_action": "Reconcile the exact immutable terminal receipt from Git. If NEEDS_CONTEXT, inspect its exact test evidence and the approved execution package before authorizing any follow-up scope. Do not create a duplicate writer while this peer remains active."
+}
