@@ -1,0 +1,17 @@
+{
+  "schema_version": "area-task-clarification.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK4-TEST-AUTHORITY-01",
+  "worker_generation": "areaC-v3-20261006-0015",
+  "based_on_clarification": ".orchestration/area-control/C/ledger/c03-task4-test-support-v1-clarification-r2.json",
+  "authority": "User requires the exact Task 4 suite and all tests passing; user-authorized bounded environment recovery does not permit source-scope expansion.",
+  "clarification": "The relative `.venv-gate0/bin/python` is absent from the peer worktree, and the exact approved invocation using the shared absolute Gate 0 interpreter failed collection because PYTHONPATH omitted scripts. Before terminalizing, run the same five exact Task 4 suite files with `PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python`. Record all failed exact invocations plus this corrected Gate 0 full-suite output. The earlier `.venv` pass is supplementary only and cannot replace the corrected Gate 0 result. No scripts/config or out-of-domain source edits.",
+  "followup": {
+    "thread_id": "01a10f8a-a950-7da3-93e7-7eb0c1872470",
+    "routing_model": "gpt-6-luna",
+    "routing_reasoning": "medium",
+    "accepted": true,
+    "sent_at": "2026-10-06T05:01:57Z"
+  },
+  "created_at": "2026-10-06T05:01:57Z"
+}
