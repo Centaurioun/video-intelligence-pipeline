@@ -188,9 +188,11 @@
     ".orchestration/area-control/C/ledger/c03-task4-test-support-v1-verification-r2-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-task4-test-support-v2-review-packet.json",
     ".orchestration/area-control/C/ledger/c03-task4-test-support-v2-verification-packet.json",
-    ".orchestration/area-control/C/ledger/c03-task4-test-support-gate-dispatch-recovery.json"
+    ".orchestration/area-control/C/ledger/c03-task4-test-support-gate-dispatch-recovery.json",
+    ".orchestration/area-control/C/ledger/c03-task4-test-support-v2-review-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-task4-test-support-v2-verification-dispatch.json"
   ],
-  "updated_at": "2026-10-06T05:18:21Z",
+  "updated_at": "2026-10-06T05:20:00Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
