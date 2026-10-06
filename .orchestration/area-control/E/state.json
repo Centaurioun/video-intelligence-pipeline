@@ -427,9 +427,11 @@
     ".orchestration/area-control/E/receipts/H3-E05-g06-g09-terminal-reconciliation-20261007-g03.json",
     ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
     ".orchestration/area-control/E/tasks/H3-E05-G09-PREWRITER-REVIEW-20261007-G10.json",
-    ".orchestration/area-control/E/tasks/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10.json"
+    ".orchestration/area-control/E/tasks/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10.json",
+    ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-review-20261007-g10-dispatch.json",
+    ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-exact-verify-20261007-g10-dispatch.json"
   ],
-  "updated_at": "2026-10-06T15:34:21.550611+00:00",
+  "updated_at": "2026-10-06T15:35:30.376680+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -1468,7 +1470,9 @@
       ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json",
       ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-reconciliation.json",
       ".orchestration/area-control/E/receipts/H3-E05-g06-g09-terminal-reconciliation-20261007-g03.json",
-      ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json"
+      ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+      ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-review-20261007-g10-dispatch.json",
+      ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-exact-verify-20261007-g10-dispatch.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
     "product_writers_dispatched": true,
@@ -1510,7 +1514,7 @@
         "disposition_correction": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json"
       }
     ],
-    "frontier": "G06 terminal/quiescence reconciled; G09 remains exact G05 base. Fresh independent Luna Medium G09 review and exact verification must both pass before dispatch of exactly one product writer.",
+    "frontier": "Fresh G09 review and exact verification are dispatched as independent Luna Medium peer tasks. No product writer is dispatched; await durable receipts at the next bounded Git reconciliation checkpoint.",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
@@ -1717,7 +1721,7 @@
       "latest_disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT"
     },
     "fresh_g09_gates": {
-      "status": "PACKETS_FROZEN_PENDING_PEER_DISPATCH",
+      "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
       "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
       "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
       "review_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G09-PREWRITER-REVIEW-20261007-G10.json",
@@ -1725,7 +1729,20 @@
       "review_receipt": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-REVIEW-20261007-G10/g10.json",
       "exact_verify_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10.json",
       "exact_verify_branch": "verification/h3-e05-g09-prewriter-20261007-g10",
-      "exact_verify_receipt": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json"
+      "exact_verify_receipt": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "controller_base_sha": "e103a05394f44097183a503644b1d23386a0bdb4",
+      "controller_base_tree": "55681cd81e0e7693f9d7e8adeb1de7d0632f9b42",
+      "review_dispatch_receipt": ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-review-20261007-g10-dispatch.json",
+      "review_thread_id": "01a111da-bb25-7e83-86f6-93278e3d0e1e",
+      "review_worktree": "/private/tmp/h3-e05-g09-prewriter-review-g10",
+      "review_status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+      "exact_verification_dispatch_receipt": ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-exact-verify-20261007-g10-dispatch.json",
+      "exact_verification_thread_id": "01a111da-c2e7-7430-b6d6-7b2f0f8ac3d8",
+      "exact_verification_worktree": "/private/tmp/h3-e05-g09-prewriter-exact-verify-g10",
+      "exact_verification_status": "DISPATCHED_GIT_RECONCILIATION_PENDING"
     }
   }
 }
