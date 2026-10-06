@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-worker-dispatch-recovery.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C",
+  "recovered_generation": "areaC-v3-20261006-0034",
+  "prior_generation": "areaC-v3-20261006-0033",
+  "classification": "PEER_TASK_NEEDS_CONTEXT_NO_GIT_RECEIPT",
+  "evidence": {
+    "prior_thread_id": "01a11005-0a54-7f43-be2b-352d64fa6b70",
+    "thread_observation": "Thread completed/idle and reported packet absent from its worktree; this is diagnostic only, not terminal Git evidence.",
+    "worktree": "/private/tmp/c03-launch-pack-head-c-20261006-g33",
+    "branch": "launch/c03-shared-authority-head-c-areaC-v3-0033",
+    "head": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "status": "CLEAN",
+    "remote_branch": "ABSENT",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0033.json",
+    "terminal_receipt": "ABSENT"
+  },
+  "remediation": "New peer generation 0034 uses a packet locator at exact controller/area/C SHA c82165209bb5daac4f4793c701427074bc5af16f. Unique candidate branch and receipt path; exact product base remains B. No product changes from generation 0033 are discarded.",
+  "created_at": "2026-10-06T07:02:00Z"
+}

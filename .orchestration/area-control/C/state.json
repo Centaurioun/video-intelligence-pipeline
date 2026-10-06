@@ -22,7 +22,7 @@
     }
   ],
   "active_tasks": [
-    "C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0033"
+    "C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0034"
   ],
   "dependency_waits": [
     {
@@ -49,6 +49,8 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-dispatch-recovery-0033.json",
+    ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-v2-packet.json",
     ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-transition-precheck-20261006.json",
@@ -240,7 +242,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06 07:02:27 UTC",
+  "updated_at": "2026-10-06T07:02:00Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
