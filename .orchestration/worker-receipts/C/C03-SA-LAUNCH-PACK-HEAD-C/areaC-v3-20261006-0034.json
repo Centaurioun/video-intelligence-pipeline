@@ -1,0 +1,43 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C",
+  "worker_generation": "areaC-v3-20261006-0034",
+  "terminal_status": "BLOCKED",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {"name": "Luna", "id": "gpt-6-luna", "reasoning": "Medium"},
+  "observed_model": {"id": "NOT_EXPOSED_TO_WORKER", "reasoning": "NOT_EXPOSED_TO_WORKER"},
+  "candidate_branch": "launch/c03-shared-authority-head-c-areaC-v3-0034",
+  "base": {"sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4", "tree": "0ec7840356641d458640c55ae1841736059be07f"},
+  "launch_pack_head_C": {"sha": "3f52d4bafb8e6413203fee62a286a41a099f4f61", "tree": "f2b72f95dfced4ddfd917a7f9d91a2567eaf756c"},
+  "reconciliation_commit": {"sha": "ae1f706c695435402c86dfc298ac350302b2356c", "tree": "d2a7a58de45de36991c84c180b858a04f141eab0"},
+  "launch_pack": {
+    "manifest": ".orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    "sha256": "8201d8728879eb2bb7b9ce63fd133eef663d1ee8387883b7f707cee2427e4d48",
+    "state": "GENERATED_NOT_DISPATCHED",
+    "entries": ["H3-C03"],
+    "excluded": ["H3-E02"],
+    "dispatch_flags": false
+  },
+  "evidence": {
+    "preflight_report": ".orchestration/remaining-work/runs/H3-C03/shared-authority-launch-preflight-20261006.json",
+    "final_reconciliation_receipt": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/final-reconciliation-receipt.json",
+    "handoff": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/c-main-resume-handoff.md",
+    "packet_preflight": "FAIL: materialized_base_reconciliation_evidence_mismatch",
+    "workspace_preflight": "FAIL: materialized_base_reconciliation_evidence_mismatch",
+    "negative_control": "PASS: invalid frozen reconciliation binding rejected by packet and workspace preflight",
+    "regression_suite": "COLLECTION_ERROR: jsonschema missing from available .venv-gate0",
+    "atlas_verifier": "FAIL: launch overlay base/generation mismatch for H3-C03",
+    "workspace_verifier": "FAIL with pre-existing findings documented; no verifier/allowlist/reference-pack edits",
+    "diff_check": "PASS",
+    "gitleaks": "PASS: no leaks found"
+  },
+  "blocking_reasons": [
+    "Frozen reconciliation evidence lacks the manifest_sha256 binding required by the C03 materialized-base validator; packet and workspace authentication fail.",
+    "Canonical launch-pack verifier reports an overlay base/generation mismatch.",
+    "Specified regression tests cannot collect because jsonschema is absent from the available gate environment.",
+    "Workspace verifier reports a non-main branch, unavailable reference-pack integrity inputs, and two exact-B source paths classified unauthorized."
+  ],
+  "scope_confirmation": "No C03 product implementation, tests/scripts, canonical authority, other-area refs, C03 dispatch, or C04/C05 unlock performed.",
+  "pushed": false,
+  "remote_fresh_confirmation": "PENDING"
+}
