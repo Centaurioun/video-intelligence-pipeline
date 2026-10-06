@@ -1,0 +1,47 @@
+{
+  "TASK": "H3-E04-G14-PREWRITER-REVIEW-20261006-G01",
+  "STATUS": "NEEDS_WORK",
+  "REVIEWED_PACKET_ID": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g14",
+  "REVIEWED_PACKET_BLOB": "61c1ef6e7f543342adfd696a38a1071ba3eed5ee",
+  "CANDIDATE_BRANCH": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "CANDIDATE_HEAD": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "CANDIDATE_TREE": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "FINDINGS": [
+    {
+      "ID": "G14-WRITE-DOMAIN-001",
+      "SEVERITY": "BLOCKING",
+      "SUMMARY": "The g14 write domain permits mutation of the prior g12 terminal receipt but omits the g14 terminal receipt required by the packet.",
+      "EVIDENCE": [
+        "The frozen g14 packet write_domain.allowed_paths contains .orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12/g12.json.",
+        "The exact candidate base contains that g12 terminal receipt, which records STATUS NEEDS_CONTEXT, and the g14 provenance identifies g12 as terminal historical state.",
+        "The g14 candidate.terminal_receipt_path is .orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g14/g14.json, but this path is absent from write_domain.allowed_paths.",
+        "The packet requires a committed candidate and immutable terminal receipt, leaving the writer unauthorized to create its required receipt while allowing alteration of prior terminal evidence."
+      ],
+      "REQUIRED_RESOLUTION": "Reissue the immutable g14 packet with its exact g14 terminal receipt path explicitly allowed and remove the g12 terminal receipt path from allowed_paths. Preserve the g12 NEEDS_CONTEXT receipt unchanged."
+    },
+    {
+      "ID": "G14-TDD-BASE-001",
+      "SEVERITY": "BLOCKING",
+      "SUMMARY": "The required pre-implementation RED instruction names an exact g13 base, but the packet's g14 base contract pins a separately identified integration branch/head/tree.",
+      "EVIDENCE": [
+        "base.sha/tree pin 3eb604b7ac609a176bba5663f72a76bf9e6997bc / 6ba350f3cad51d1c25984f035a476b5f1ed531ed.",
+        "tdd.preimplementation_red requires the target on 'this exact g13 base'.",
+        "The packet does not bind 'g13 base' to the explicit g14 base SHA/tree, so the required RED evidence cannot be unambiguously attributed to the assigned exact base."
+      ],
+      "REQUIRED_RESOLUTION": "Reissue or amend the task authority so the pre-implementation RED instruction names the exact pinned SHA/tree 3eb604b7ac609a176bba5663f72a76bf9e6997bc / 6ba350f3cad51d1c25984f035a476b5f1ed531ed, if that is the intended base."
+    }
+  ],
+  "CHECKS": {
+    "EXACT_BASE_SHA_TREE": "PASS: commit 3eb604b7ac609a176bba5663f72a76bf9e6997bc resolves to tree 6ba350f3cad51d1c25984f035a476b5f1ed531ed.",
+    "ACCEPTED_E03_V3": "PASS: accepted E03 SHA/tree and real_plan.py source blob match the packet pins; integration base contains source blob d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df.",
+    "OVERLAY_AND_CORE_BLOBS": "PASS: overlay proposal/adopted overlay resolve to d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd and frozen core object resolves to 257cbdf41407c1df461afc92cdd2c3d2dd3cae34.",
+    "G12_NEEDS_CONTEXT_PRESERVED": "PASS: exact candidate base contains the terminal g12 receipt recording NEEDS_CONTEXT and no product paths changed.",
+    "G13_SUPERSESSION_PRESERVED": "PASS: g14 provenance identifies g13 as superseded because its lane_record_path reused g12; no writer was dispatched from g13.",
+    "BEHAVIOR_TEST_COVERAGE": "PASS: packet specifies the two-placement generated-plan target, unit/synthetic regressions, and full generated real-tool integration suite.",
+    "SCOPE_PROHIBITIONS": "PASS: packet prohibits protected/archive media, provider/cloud calls, model changes/downloads, production render/export, Gate promotion, canonical-main integration, shared Atlas mutation, upstream E03/schema changes, and Gate-3 plan_digest/EditPlanRevision semantic changes.",
+    "WRITE_DOMAIN": "FAIL: see G14-WRITE-DOMAIN-001.",
+    "FRESH_EXACT_BASE_TDD_RED": "FAIL: base identity is ambiguous in the TDD instruction; see G14-TDD-BASE-001."
+  },
+  "PRODUCT_FILES_EDITED": false,
+  "DURABLE_HANDOFF": "This receipt is the complete review disposition; no g14 product writer should launch from the current packet."
+}
