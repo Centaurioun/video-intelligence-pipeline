@@ -1,0 +1,67 @@
+{
+  "schema_version": "b-aux-peer-worker-terminal-receipt-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REPAIR-20261006-G03",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "terminal_status": "DONE",
+  "design_disposition": "G03 proposal explicitly splits the proposed versioned T3 license evidence/disposition record from the later owner attestation, preserving exact record-byte digest inclusion while removing final-ID recursion. All new choices remain proposed and require owner authority.",
+  "owner_boundary": "The current integrated T3 v1 embeds owner_disposition with candidate_identity_sha256 and exact purpose inside the digest-bearing record. No consumed authority adopts a split, composite identity formula, processor_binding_digest formula, or dependent schema/plan changes. Owner decision and compatible authority remain required; T5 remains locked.",
+  "base": {
+    "sha": "2ac23ec04bf56bbd921d8e490eb246a4d4739874",
+    "tree": "3bb0ee7ad16bf1461e485e7a8b2a05cfa82e51d1"
+  },
+  "candidate": {
+    "branch": "planning/baux-identity-layered-design-20261006-g03",
+    "sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa",
+    "tree": "a11baa773a79ab225d2483e4eac3c3825f0fca11",
+    "meaning": "proposal memo commit; terminal branch tip additionally includes this receipt"
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g03.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REPAIR-20261006-G03/g03.json"
+  ],
+  "memo_path": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g03.md",
+  "consumed_authority_refs": [
+    "controller/area/B-AUX@88021f8f44e18703fae71ec3763a3a44b7e8b9a9: exact G03 task packet",
+    "candidate base 2ac23ec04bf56bbd921d8e490eb246a4d4739874 (tree 3bb0ee7ad16bf1461e485e7a8b2a05cfa82e51d1)",
+    "G02 proposal df2012358030223c564b47e3f23b357d6d316398 and terminal branch tip 2ac23ec04bf56bbd921d8e490eb246a4d4739874",
+    "independent G02 review branch tip 67dd6f163be240b4f7c84077a2a722adb7f4be3e",
+    "integrated T3 license record and schema 2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+    "T1/benchmark authority refs cab6a51e9018330012c77d495ddcc9b0955a9e8f and 1a110f8f6a628c7ab3a54f31eea02472be5ca53f",
+    "trust/license owner decision e94e1125630836ada8ef219305da47f9e6ba8b27",
+    "processor Gen3 evidence e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+    "Manifest-v2/T4/T5 preflight refs b7e08d26d88218788c4cefa38ec97f35efad5a15, 05a565be5165db5b24495c5155bbc96800f29f99, 197dd9d3bafb22da1d8e72dcf89293136fb62c36",
+    "B-AUX reconciliation a5807bd020ee138594fa8af1ae9ddc1fe0a7d13f and accepted F4R evidence 5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb (tree 20dbdccd98ea3828044c570f9691e83ef57af05f)",
+    "G01 proposal/review evidence cc50dff100b7beae9dda50b4525252e2b4321150 and 6ebc3f2744a6d2f6592b37d43626a6a13fdb6cb7"
+  ],
+  "g02_review_finding_disposition": {
+    "P1_t3_embedded_owner_disposition_cycle": "ACCEPTED_AND_RESOLVED_IN_PROPOSAL: explicit proposed versioned T3 split; exact license evidence/disposition bytes feed final identity, separate later owner attestation binds final identity and references exact license digest. Existing v1 schema remains unchanged and adoption requires owner authority.",
+    "P2_explicit_g01_to_g02_delta": "ACCEPTED_AND_RESOLVED: G01 separate evidence aggregate, G02 subject/final split with embedded-owner cycle, G03 proposed two-record T3 split are stated directly.",
+    "P2_trailing_whitespace": "RESOLVED: metadata lines in G03 memo contain no trailing whitespace; diff --check passed."
+  },
+  "owner_boundary_finding": "PRESERVED: current approved authority does not settle the composite identity, processor_binding_digest, or T3 split. Owner decision and coordinated versioned contract/plan authority are required; no implementation authority inferred.",
+  "candidate_224_identity_computed": false,
+  "candidate_admission_made": false,
+  "forbidden_activity": {
+    "product_test_schema_edits": false,
+    "implementation_planning_or_task_plan_mutation": false,
+    "owner_authority_mutation": false,
+    "candidate_224_identity_computation_or_admission": false,
+    "t4_or_t5_dispatch": false,
+    "model_execution_or_download": false,
+    "provider_cloud_call": false,
+    "external_evidence_retrieval": false,
+    "protected_media": false,
+    "canonical_main_atlas_contract_registry_or_area_coordination_mutation": false,
+    "helper_spawned": false
+  },
+  "verification": {
+    "memo_diff_check": "PASS",
+    "workspace_verifier": "FAIL with two reported workspace-level conditions: assigned branch is not main; reference-pack source/map returned INPUT_NOT_AVAILABLE. Other checks included tracked-file high-confidence secret scan PASS, report integrity PASS, and bootstrap dry-run PASS.",
+    "tests": "NOT_RUN; documentation-only task"
+  },
+  "push_status": "PENDING_NON_FORCE_PUSH"
+}
