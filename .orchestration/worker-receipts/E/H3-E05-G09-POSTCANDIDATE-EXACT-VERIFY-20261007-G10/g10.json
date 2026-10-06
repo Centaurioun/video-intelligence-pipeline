@@ -1,0 +1,94 @@
+{
+  "schema_version": "area-controller-peer-worker-receipt-v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-G09-POSTCANDIDATE-EXACT-VERIFY-20261007-G10",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "result": "VERIFIED_FAIL",
+  "packet": {
+    "path": ".orchestration/area-control/E/tasks/H3-E05-G09-POSTCANDIDATE-EXACT-VERIFY-20261007-G10.json",
+    "sha256": "aa1b878864821c675c6d91b175ffde0edde5ba7497ddd828be18fa1cdbd29862"
+  },
+  "authority": {
+    "writer_task_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "g06_quiescence_receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "g06_disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "accepted_dependencies": {
+      "H3-E03": {"sha": "50065fd071c17b3d014c5e0990055511716dd374", "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b", "acceptance_status": "ACCEPTED_BY_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION"},
+      "H3-E04": {"sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286", "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd", "acceptance_status": "ACCEPTED_BY_INDEPENDENT_REVIEW_EXACT_VERIFICATION_AND_CONSUMER_RECONCILIATION"}
+    }
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "product_sha": "af26da6bab07620c567d5e592c2eba3caad9cec1",
+    "product_tree": "d9d02af64c6a7fe07f6c07b6df0b52bad629d463",
+    "terminal_head": "b7397c1933a05a1637fcf79dfcd0a633c6457ac2",
+    "terminal_tree": "9b25ba14d4ba7377277cc9843c8701967bf6e0ce",
+    "base_is_ancestor_of_product": true,
+    "product_is_ancestor_of_terminal": true,
+    "changed_paths": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ],
+    "required_allowed_paths": [
+      "src/vip_fvs/real_preview_verifier.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "tests/vip_fvs/unit/test_real_preview_qc.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g09.json",
+      ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G09/g09.json"
+    ],
+    "findings": [
+      {
+        "id": "G10-F1",
+        "severity": "FAIL",
+        "finding": "Product commit modifies src/vip_fvs/cli.py outside the frozen writer allowlist.",
+        "evidence": "git diff --name-status 76e3649eb2f403da3fcdf81769e4581a5e7e3011 af26da6bab07620c567d5e592c2eba3caad9cec1 reports M src/vip_fvs/cli.py. The exact diff changes TechnicalQC.evaluate(verification) to TechnicalQC.evaluate(verification, attempt_id=args.attempt_id). Writer packet forbids all paths outside explicit allowlist; this path is absent from allowed_paths."
+      },
+      {
+        "id": "G10-F2",
+        "severity": "FAIL",
+        "finding": "Required behavioral RED before production edits is not independently established by commit history.",
+        "evidence": "git log --oneline 76e3649eb2f403da3fcdf81769e4581a5e7e3011..af26da6bab07620c567d5e592c2eba3caad9cec1 contains only af26da6bab07620c567d5e592c2eba3caad9cec1, which includes both production and test changes. Writer terminal receipt asserts exact-base RED observations, but no separate red-evidence commit or other replayable chronological artifact is bound in the supplied lane/terminal records."
+      }
+    ]
+  },
+  "writer_records": {
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G09/g09.json",
+    "lane_record_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g09.json",
+    "writer_status": "DONE",
+    "both_records_bind_product_sha_tree_paths_and_test_claims": true,
+    "writer_claims_focused_tests": "57 passed",
+    "writer_claims_diff_check": "PASS",
+    "writer_claims_tdd_red": "asserted, not independently time-ordered/replayed"
+  },
+  "verification": {
+    "test_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "test_execution": "independently run in detached worktree at af26da6bab07620c567d5e592c2eba3caad9cec1",
+    "test_result": "57 passed in 0.44s",
+    "diff_check": "PASS: git diff --check base product exited 0",
+    "protected_boundary_review": "No protected/archive media, provider/cloud calls, model downloads, production render/export, publication, or Gate promotion were used in this verification. The candidate diff was limited to the five listed paths; the CLI path is still an authorization failure."
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E05-G09-POSTCANDIDATE-EXACT-VERIFY-20261007-G10/g10.json"
+  ],
+  "push_status": "PENDING"
+}
