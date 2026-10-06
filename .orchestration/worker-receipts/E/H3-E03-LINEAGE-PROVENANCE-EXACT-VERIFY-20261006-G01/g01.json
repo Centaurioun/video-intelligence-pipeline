@@ -107,7 +107,13 @@
   "CONTRACT_DELTAS": [],
   "PROBLEMS": [],
   "UNLOCKS": [],
-  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH_AFTER_RECEIPT_COMMIT",
+  "PUSH_STATUS": {
+    "state": "NON_FORCE_PUSH_SUCCEEDED",
+    "branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g01",
+    "first_receipt_commit": "d2969d0a89f2fe88e4c37277009b3018bfdcdd65",
+    "first_receipt_commit_remote_verified": true,
+    "current_receipt_update": "This status update is committed and included in the subsequent fast-forward push."
+  },
   "PRE_PUSH_CHECKS": {
     "receipt_json_parse": "PASS",
     "git_diff_check": "PASS",
