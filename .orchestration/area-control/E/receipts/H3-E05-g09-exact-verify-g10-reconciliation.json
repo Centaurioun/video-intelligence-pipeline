@@ -1,0 +1,37 @@
+{
+  "schema_version": "area-e-exact-gate-reconciliation.v1",
+  "receipt_id": "H3-E05-G09-EXACT-VERIFY-G10-RECONCILIATION",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "reconciled_at_utc": "2026-10-06T15:36:59.905323+00:00",
+  "task_packet_id": "H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10",
+  "worker_mode_evidence": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "GPT-6 Luna",
+  "observed_reasoning": "Medium",
+  "evidence_branch": "verification/h3-e05-g09-prewriter-20261007-g10",
+  "evidence_head": "da1dd767c1ec6ffc98cce67609df152ed3b23a70",
+  "evidence_tree": "96cae00242c1daef0a2ee7d72f84da8f516863d3",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json",
+  "terminal_receipt_blob": "966da24993a662aedf14ddbbcc7b45deabf3c793",
+  "terminal_status": "DONE",
+  "result": "VERIFIED_PASS",
+  "verified_candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "changed_paths": []
+  },
+  "verified_inputs": {
+    "writer_task_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "g06_reconciliation_path": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "g06_reconciliation_sha256": "ddd1884c910b76f430ac2a993d88b5cc3f2eb4f5b42792aa763e802312a78af9",
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e04_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+  },
+  "product_edits_or_tests_executed": false,
+  "controller_disposition": "EXACT_VERIFICATION_GATE_PASS; independent review remains pending; no product writer dispatched"
+}
