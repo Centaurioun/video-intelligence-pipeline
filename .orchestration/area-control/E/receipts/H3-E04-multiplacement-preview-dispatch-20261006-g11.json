@@ -1,0 +1,28 @@
+{
+  "schema_version": "area-controller-peer-dispatch-receipt.v1",
+  "receipt_id": "H3-E04-multiplacement-preview-dispatch-20261006-g11",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "peer_worker_mode": "PEER_THREAD",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11.json",
+  "controller_context_commit": "27c51813fd65b0aa0f7bac594b7b8c411885a678",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
+  "candidate_worktree": "/private/tmp/h3-e04-multiplacement-preview-20261006-g11",
+  "exact_base_sha": "3895e60f388c05db093b8dbd9ac4ef6ce58fe63b",
+  "exact_base_tree": "7b3fa1b6be62467be85fa2773403437f33ec4257",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "thread_identity": "to be recorded after create-thread; optional metadata only",
+  "candidate_branch_precreated_and_pushed": true,
+  "worktree_preprovisioned_clean": true,
+  "completion_transport": "remote candidate branch and unique terminal Git receipt; no waiting for chat",
+  "dispatched_at_utc": "2026-10-06T07:22:27.523165+00:00"
+}
