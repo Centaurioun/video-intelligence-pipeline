@@ -1,0 +1,113 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R3",
+  "worker_generation": "areaC-v3-20261006-0050",
+  "status": "VERIFIED_PASS",
+  "actual_mode": "PEER_THREAD",
+  "model_identity": {
+    "requested": {
+      "family": "LUNA",
+      "model_id": "gpt-6-luna",
+      "reasoning": "medium"
+    },
+    "observed": {
+      "model_id": "NOT_EXPOSED",
+      "reasoning": "NOT_EXPOSED",
+      "source": "Runtime model metadata was not exposed to this peer thread."
+    }
+  },
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "candidate_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "candidate_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "candidate_parent": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "changed_paths": [
+      ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+    ],
+    "candidate_unchanged": true,
+    "remote_branch_tip_at_verification": "84aadd813231ad27cea9d25f4766707efa49407f",
+    "remote_branch_tip_relation": "Direct child of the pinned candidate; terminal close-out commit only."
+  },
+  "checks": {
+    "fresh_fetch_and_identity": {
+      "status": "PASS",
+      "command": "git -c url.https://github.com/.insteadOf=git@github.com: fetch --prune origin; git ls-remote origin <candidate and terminal refs>",
+      "result": "Fresh HTTPS-authenticated fetch succeeded. Pinned candidate commit/tree/parent matched. Named activation branch remote tip was 84aadd813231ad27cea9d25f4766707efa49407f, whose parent is the pinned candidate; terminal branch ref did not yet exist. Immutable identities matched: accepted A b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe tree 50ce2f1557e9d8cfff344ce8edb077945fd7537e; C02 44a7d4d931d5219efc781f8da54fab850ba8bcc1 tree 5206b1f5c326596a02ec2295202db374f8d42ce5; B02 f7f415648e4e7521502efe8da7fd0f352d8fc7bc tree bf65b439798ab9484b77135406fdbf36256f98aa; DCM1 da993f1f009486d9b092fa6325db965882cc2e09 tree cbcb32e238e4befe2747b4d2660d73b5fdf78b4e; indexer contract blob 875122c70f9b35bd6fae2a68d734f602bb7aeb84."
+    },
+    "accepted_support_overlay": {
+      "status": "PASS",
+      "workspace": "/tmp/c03-brepair-disposable",
+      "base_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+      "support_commits_excluded_from_product_candidate": true,
+      "files": {
+        "tests/scripts/test_remaining_work_contracts.py": {
+          "support_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+          "expected_blob": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6",
+          "actual_blob": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6"
+        },
+        "tests/scripts/test_contract_transition_ledger_schema.py": {
+          "support_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+          "expected_blob": "2c812a3a8722efb5627ab391541b7b8117bc4013",
+          "actual_blob": "2c812a3a8722efb5627ab391541b7b8117bc4013"
+        },
+        "tests/scripts/test_verify_remaining_work_atlas.py": {
+          "support_sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+          "expected_blob": "2e5cf992d5a074475b2bd5f9ddc5a368235f31ea",
+          "actual_blob": "2e5cf992d5a074475b2bd5f9ddc5a368235f31ea"
+        }
+      }
+    },
+    "required_regression_suite": {
+      "status": "PASS",
+      "command": "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "223 passed in 74.78s",
+      "environment": "Existing project .venv Python 3.14.7; pytest 8.3.3. Temporary fixture signing disabled process-locally with GIT_CONFIG_NOSYSTEM=1 and GIT_CONFIG_GLOBAL=/dev/null."
+    },
+    "atlas_verifier": {
+      "status": "PASS",
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "ATLAS-VERIFY status=PASS against the exact candidate worktree."
+    },
+    "manifest_and_binding_chain": {
+      "status": "PASS",
+      "result": "scripts/remaining_work_materialized_base.py validate_materialized_base returned None (PASS) for H3-C03 at candidate 9296c5fd13ad3e09d020bc2d94d435959b70cdf2. This validated manifest blob 97be49142221ecef65b67a4e69a54a9b0a222beb and manifest_sha256 f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a; preserved execution_base_sha b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe; dependency heads H3-C02 44a7d4d931d5219efc781f8da54fab850ba8bcc1 and H3-B02 f7f415648e4e7521502efe8da7fd0f352d8fc7bc; DCM1 identity/tree; A manifest 18 target blob bindings (14 REPLACE, 4 ADD); record/overlay digest chain; and candidate ancestry/blob identity."
+    },
+    "C04_C05_lock_and_C03_launch_state": {
+      "status": "PASS",
+      "result": "Atlas states: H3-C03 READY, H3-C04 PLANNED, H3-C05 PLANNED. No launch or dispatch fields. Candidate changes only its two authorized reconciliation/overlay paths."
+    },
+    "diff_check": {
+      "status": "PASS",
+      "command": "git diff --check 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4 9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+      "result": "No whitespace errors."
+    },
+    "gitleaks": {
+      "status": "PASS",
+      "command": "gitleaks detect --source /private/tmp/c03-brepair-verification-20261006-g50 --log-opts=0b0ef0bf4787c5fb0281962e606f4ebac26e59a4..9296c5fd13ad3e09d020bc2d94d435959b70cdf2 --redact",
+      "result": "1 commit scanned; no leaks found."
+    },
+    "workspace_verifier": {
+      "status": "FAIL_INHERITED_FINDINGS_PRESERVED",
+      "command": "scripts/verify-workspace.sh",
+      "exit_code": 1,
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match",
+        "src/vip_fvs/multi_source_index.py classified UNAUTHORIZED by existing source authorization verifier",
+        "src/vip_fvs/semantic_index.py classified UNAUTHORIZED by existing source authorization verifier"
+      ],
+      "adjudication": "These four inherited findings are identical in kind to the already accepted Task5 predecessor receipt; no candidate path caused them. Per packet criteria they do not alone fail this exact candidate."
+    }
+  },
+  "environment_attempts": [
+    "Initial SSH fetch failed because the host SSH agent could not sign; fresh HTTPS-authenticated fetch using a process-local Git URL rewrite succeeded.",
+    "Host python3 lacked pytest; used existing project .venv without installing packages.",
+    "First ad hoc overlay comparison shell loop was invalid because zsh split its arguments incorrectly; it was discarded. Each support file was subsequently verified independently against its support-commit blob hash, and all three matched.",
+    "Process-local Git system/global config isolation was used for fixture signing only; no repository configuration was changed."
+  ],
+  "terminal_branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0050",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R3/areaC-v3-20261006-0050.json",
+  "push_status": "PENDING"
+}
