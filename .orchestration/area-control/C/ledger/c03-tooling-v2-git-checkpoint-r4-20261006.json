@@ -1,0 +1,45 @@
+{
+  "schema_version": "area-worker-git-reconciliation.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0010",
+  "worker_mode": "PEER_THREAD",
+  "dispatch_path": ".orchestration/area-control/C/ledger/c03-tooling-v2-dispatch.json",
+  "candidate_branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+  "candidate_worktree": "/private/tmp/c03-tooling-20261006-g02",
+  "candidate_base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "candidate_base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+  "observed_at": "2026-10-06T03:29:00Z",
+  "fresh_authority": {
+    "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_controller_area_C_before_checkpoint": "db664e9d56153413807e0bc823712d8efda71a2a"
+  },
+  "candidate_observation": {
+    "local_branch_head": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "local_head_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "base_ancestry": "EXACT_BASE_HEAD",
+    "worktree_status": "DIRTY_UNCOMMITTED_WRITER_PROGRESS",
+    "changed_paths": [
+      "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+      "scripts/remaining_work_contracts.py",
+      "scripts/remaining_work_materialized_base.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "newly_observed_since_prior_checkpoint": [
+      "scripts/remaining_work_materialized_base.py"
+    ],
+    "all_observed_paths_in_assigned_write_domain": true,
+    "remote_candidate_branch": "ABSENT_AT_CHECKPOINT",
+    "remote_terminal_receipt": "ABSENT_AT_CHECKPOINT"
+  },
+  "controller_disposition": "WRITER_ACTIVE_DIRTY_CHECKPOINT",
+  "actions": {
+    "worker_worktree_modified": false,
+    "duplicate_writer_dispatched": false,
+    "task_active": true,
+    "next_action": "Preserve the assigned dirty worktree. Continue dependency-safe scheduling and perform a later bounded Git reconciliation. Do not infer terminal status from the chat."
+  }
+}

@@ -143,9 +143,10 @@
     ".orchestration/area-control/C/ledger/c03-tooling-v2-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-tooling-v2-git-checkpoint-20261006.json",
     ".orchestration/area-control/C/ledger/c03-tooling-v2-git-checkpoint-r2-20261006.json",
-    ".orchestration/area-control/C/ledger/c03-tooling-v2-git-checkpoint-r3-20261006.json"
+    ".orchestration/area-control/C/ledger/c03-tooling-v2-git-checkpoint-r3-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-tooling-v2-git-checkpoint-r4-20261006.json"
   ],
-  "updated_at": "2026-10-06T03:27:45Z",
+  "updated_at": "2026-10-06T03:29:00Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
