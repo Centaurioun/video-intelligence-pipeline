@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-e-prewriter-gate-acceptance.v1",
+  "receipt_id": "H3-E05-G09-PREWRITER-GATES-ACCEPTANCE-20261007-G01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "reconciled_at_utc": "2026-10-06T15:44:22.526870+00:00",
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "base": "exact authorized G05 base",
+    "changed_paths": []
+  },
+  "current_g06": {
+    "disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "sha256": "ddd1884c910b76f430ac2a993d88b5cc3f2eb4f5b42792aa763e802312a78af9",
+    "remote_execution_ref": "ABSENT_ON_FRESH_FETCH",
+    "writer_worktree": "ABSENT"
+  },
+  "exact_verification": {
+    "task_packet_id": "H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "GPT-6 Luna",
+    "observed_reasoning": "Medium",
+    "branch": "verification/h3-e05-g09-prewriter-20261007-g10",
+    "head": "da1dd767c1ec6ffc98cce67609df152ed3b23a70",
+    "tree": "96cae00242c1daef0a2ee7d72f84da8f516863d3",
+    "receipt": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json",
+    "result": "VERIFIED_PASS",
+    "reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g09-exact-verify-g10-reconciliation.json"
+  },
+  "review": {
+    "task_packet_id": "H3-E05-G09-PREWRITER-REVIEW-20261007-G12",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+    "branch": "review/h3-e05-g09-prewriter-20261007-g12",
+    "head": "927d005b05a6f0cc1c9e78f9592cee8556f7c1af",
+    "tree": "a21db42bc1a1cd5785975982be6a32d84062e2c5",
+    "receipt": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-REVIEW-20261007-G12/g12.json",
+    "result": "APPROVE",
+    "dispatch_readiness": "PASS"
+  },
+  "dependencies": {
+    "accepted_e03": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+  },
+  "writer_disposition": "Exactly one product writer dispatch is authorized using the unchanged G09 task/overlay and exclusive write domain. The G04 receipt supersedes the stale G01 quiescence pointer. The G09 product writer has not yet been dispatched."
+}
