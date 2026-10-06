@@ -1,0 +1,39 @@
+{
+  "schema_version": "b-aux-peer-terminal-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G04",
+  "worker_mode": "PEER_THREAD",
+  "terminal_status": "DONE",
+  "review_disposition": "APPROVE",
+  "review_branch": "review/baux-identity-layered-design-20261006-g04",
+  "review_base_sha": "b1597a9091139c548bc187e786efea10156f2ae4",
+  "review_base_tree": "4b56ae94ef5f4107537bd66375787f599a6d253b",
+  "subject_candidate_sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3",
+  "subject_candidate_tree": "f54461666e86df35f467521a2efffab307c955a7",
+  "review_artifact_sha": "9bbfd7baef4c17b4d0191b08bff4b18645a097fd",
+  "review_artifact_tree": "1bcbeeb229a5fbbf0ece9ca35cd69be742336844",
+  "terminal_branch_tip": "e4e781bbff8b15942d2729d2aeb12c38c3a0c800",
+  "terminal_branch_tree": "97831bf7ff608eac1ea268c17d2cf409bf3fb2cc",
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-review-g04.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G04/g04.json"
+  ],
+  "checks": {
+    "base_is_ancestor": true,
+    "receipt_json_parse": "PASS",
+    "changed_paths_within_packet_write_domain": true,
+    "git_diff_check": "FAIL: trailing whitespace in review memo lines 3-5; semantic review receipt still validates exact subject and disposition",
+    "secret_scan": "PASS"
+  },
+  "finding_closure": {
+    "PURPOSE_AND_SPACE_ID_CONFLICT_NOT_EXPLICIT_IN_OWNER_PACKET": "RESOLVED; G04 owner matrix shows alternatives and effects, earlier peer recommendation is non-authoritative"
+  },
+  "owner_authority_status": "No contract adoption or identity-semantic choice; review approves the amended owner decision packet only.",
+  "candidate_identity_computed": false,
+  "candidate_admission_made": false,
+  "t4_t5_authorized": false,
+  "disposition": "G03/G04 owner decision packet is review-approved as non-authoritative; no adoption. Retain explicit formatting warning in review evidence.",
+  "receipt_ref": "refs/heads/review/baux-identity-layered-design-20261006-g04:.orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G04/g04.json",
+  "reconciled_at": "2026-10-06T21:12:00+03:00"
+}
