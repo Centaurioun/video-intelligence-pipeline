@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-e04-worker-checkpoint-reconciliation.v1",
+  "receipt_id": "H3-E04-g10-checkpoint-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g10",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g10",
+    "launch_base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "launch_base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+    "checkpoint_sha": "79b2035bfb629c2bf740be97158c7460335544d1",
+    "checkpoint_tree": "db9c73ee2c031b0322aac9ef92caee9e6fc899ec",
+    "remote_durable": true,
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g10.json"
+    ],
+    "product_changes": false
+  },
+  "worker_terminal_receipt": {
+    "path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g10/g10.json",
+    "observed": "ABSENT",
+    "status": "PENDING_GIT_RECONCILIATION"
+  },
+  "worker_checkpoint_lane_status": "NEEDS_CONTEXT",
+  "problem": {
+    "id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+    "classification": "INPUT_CONTRACT_PROVENANCE_GAP",
+    "finding": "RealPlanArtifacts and its serialized form do not retain exact per-placement ReviewBundle and HumanDecisionArtifact records or refs needed to recompute the required v2 authorization lineage pins.",
+    "evidence_refs": [
+      "execution/h3-e04-multiplacement-preview-20261006-g10@79b2035bfb629c2bf740be97158c7460335544d1:.orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g10.json",
+      "execution/h3-e03-integrated-20261006-g01@9258dfcbb033e63d5658da49532879a28f3bec91:src/vip_fvs/real_plan.py:112-123,312-319,347-404,407-425,455-493",
+      "execution/h3-e03-integrated-20261006-g01@9258dfcbb033e63d5658da49532879a28f3bec91:src/vip_fvs/human_decision.py:140-156,263-280",
+      "execution/h3-e03-integrated-20261006-g01@9258dfcbb033e63d5658da49532879a28f3bec91:src/vip_fvs/review_bundle.py:456-472",
+      "controller/area/E@refs/heads/controller/area/E"
+    ]
+  },
+  "read_only_helper_finding": {
+    "worker_mode": "SUBAGENT",
+    "disposition": "NON_GATING_HELPER",
+    "result": "No exact persisted artifact-ref mechanism exists in current RealPlanArtifacts/serialized plan; existing loaders validate artifacts only when their exact paths are supplied."
+  },
+  "controller_disposition": "DO_NOT_WIDEN_G10_WRITE_DOMAIN; preserve NEEDS_CONTEXT pending terminal receipt and exact authority resolution. No duplicate product writer dispatched.",
+  "observed_at_utc": "2026-10-06T07:16:22.129369+00:00"
+}
