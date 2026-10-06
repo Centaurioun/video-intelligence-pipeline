@@ -1,0 +1,93 @@
+{
+  "schema_version": "h3-e02-r-exact-verification-receipt-v1",
+  "task_packet_id": "H3-E02-R-EXACT-VERIFY-20261006-G01",
+  "task_id": "H3-E02-R-EXACT-VERIFY",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "gpt-6-luna",
+    "observed_reasoning": "Medium"
+  },
+  "candidate": {
+    "branch": "implementation/h3-e02-r-20261006-g05",
+    "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "base_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "base_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "fresh_fetched_branch_head": "962bd5521f13e10b4717954c9851cfe7f1bfeb07",
+    "fresh_fetch_confirmed_candidate_ancestor": true,
+    "changed_paths": [
+      "schemas/vip_fvs/review_bundle.v2.json",
+      "src/gate3/editorial.py",
+      "src/vip_fvs/human_decision.py",
+      "src/vip_fvs/review_bundle.py",
+      "tests/vip_fvs/integration/test_editorial_resume.py",
+      "tests/vip_fvs/unit/test_human_decision.py",
+      "tests/vip_fvs/unit/test_review_bundle.py"
+    ],
+    "changed_path_check": "PASS: exact seven base-to-candidate paths match the expected product/test set and worker receipt"
+  },
+  "verification": {
+    "result": "VERIFIED_PASS",
+    "focused_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py",
+    "focused_result": "PASS: 56 passed in 0.31s",
+    "diff_check": "PASS: git diff --check 08f90528a04aa0188ac6df6c66f2989abd8ea0ed e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "historical_v1_schema": {
+      "result": "PASS: schemas/vip_fvs/review_bundle.json is byte-identical to required Git blob",
+      "blob": "040d19f2770795e19cc2d2452a4101e07245ac12",
+      "comparison": "git hash-object and cmp of candidate file against git cat-file blob both matched"
+    },
+    "historical_v1_compatibility": {
+      "result": "VERIFIED",
+      "evidence": [
+        "tests/vip_fvs/unit/test_review_bundle.py::test_historical_v1_envelope_digest_and_dependency_digest_remain_unchanged verifies fixed v1 envelope digest and exact record round-trip",
+        "tests/vip_fvs/integration/test_editorial_resume.py::test_historical_v1_can_resume_only_after_current_e01_revalidation verifies historical v1 read, current E01 revalidation, human decision use, and refusal to republish",
+        "src/vip_fvs/review_bundle.py accepts v1 in envelope validation/from_record and refuses save_review_bundle for a v1 version"
+      ]
+    },
+    "v2_schema": "PASS: Draft 2020-12 schema meta-validation; closed five-field envelope, payload, refinement, request_identity, and nested request, with all required request fields",
+    "implementation_checks": {
+      "persisted_artifact_revalidation": "PASS: loads the exact evidence_artifact_ref bytes, requires canonical JSON, validates evidence digest and current E01 binding authority, and cross-checks refinement identity/interval/timebase",
+      "request_binding": "PASS: request digest is recomputed and request identity is cross-bound to source/refinement identity and requested PTS",
+      "canonical_timebase": "PASS: v2 requires equal 1/timescale source/refinement pairs and checks any requested timebase against the measured rational",
+      "dependency_digest": "PASS: request_identity is included in the load-bearing dependency projection; focused test covers request identity changes",
+      "human_only_decisions": "PASS: only human principal and ACCEPT/REJECT/MODIFY; REJECT and MODIFY remain planless",
+      "lineage_fail_closed": "PASS: resume resolution rejects dangling/cross-lineage/fork/cycle/multiple-head states and prevents REJECT/MODIFY resume without new review"
+    },
+    "actual_successor_fingerprint": {
+      "contract_id": "vip_fvs_review_bundle",
+      "path": "src/vip_fvs/review_bundle.py",
+      "kind": "GIT_BLOB",
+      "sha": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+      "independent_command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/review_bundle.py",
+      "matches_worker_receipt": true
+    },
+    "supplemental_workspace_verifier": {
+      "result": "FAIL_WITH_TWO_REPORTED_CHECKS",
+      "command": "bash scripts/verify-workspace.sh",
+      "reported_checks": [
+        "local branch is not main (verification branch context)",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ],
+      "secret_scan": "PASS: no tracked-file high-confidence secret matches and no tracked credential environment file"
+    }
+  },
+  "durability": {
+    "verification_branch": "verification/h3-e02-r-g05-20261006-g01",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E02-R-EXACT-VERIFY/g01.json",
+    "receipt_commit": null,
+    "push": null
+  },
+  "prohibited_surfaces": {
+    "product_files_modified": false,
+    "protected_or_archive_media_accessed": false,
+    "provider_or_cloud_used": false,
+    "model_download_or_change": false,
+    "production_render_or_export": false,
+    "gate_promotion_or_shared_authority_mutation": false,
+    "force_push_or_canonical_main_integration": false
+  },
+  "terminal_status": "DONE"
+}
