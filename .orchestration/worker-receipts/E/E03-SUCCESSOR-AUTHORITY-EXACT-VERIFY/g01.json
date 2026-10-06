@@ -91,6 +91,9 @@
     "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
   },
   "push_status": {
-    "status": "PENDING_COMMIT_AND_NON_FORCE_PUSH"
+    "status": "PUSHED_AND_FRESH_FETCH_CONFIRMED",
+    "first_receipt_commit": "2f8788635d9867ffee6cb60ca4e1c5a31e7fa600",
+    "first_push_observed_remote_tip": "2f8788635d9867ffee6cb60ca4e1c5a31e7fa600",
+    "note": "This receipt revision records the successful non-force push and fresh-fetch confirmation of its preceding receipt commit; parent should fresh-fetch this terminal revision."
   }
 }
