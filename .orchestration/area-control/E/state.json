@@ -403,7 +403,8 @@
     ".orchestration/area-control/E/receipts/H3-E04-g17-writer-terminal-reconciliation-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g17-candidate-review-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g17-candidate-exact-verify-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E04-g17-postwriter-gates-reconciliation-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E04-g17-postwriter-gates-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-g17-consumer-fingerprint-dispatch-20261006-g01.json"
   ],
   "updated_at": "2026-10-06T10:29:32+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
@@ -1215,6 +1216,8 @@
     "consumer_fingerprint_task": ".orchestration/area-control/E/tasks/H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01.json",
     "consumer_fingerprint_branch": "reconciliation/h3-e04-g17-consumer-fingerprint-20261006-g01",
     "consumer_fingerprint_receipt": ".orchestration/worker-receipts/E/H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01/g01.json",
-    "consumer_fingerprint_status": "PREPARED_NOT_DISPATCHED"
+    "consumer_fingerprint_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "consumer_fingerprint_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g17-consumer-fingerprint-dispatch-20261006-g01.json",
+    "consumer_fingerprint_client_thread_id": "client-new-thread:3d534252-ab8f-46d5-995d-9b5656580cc2"
   }
 }
