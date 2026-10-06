@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-e-peer-review-terminal-v1",
+  "receipt_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G08",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G08",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "reviewed_subject": {
+    "writer_task": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G07.json",
+    "writer_task_sha256": "6b3f393de8149b50e8d3dc43a368979dbdd21c6c6085070fe7a3171e584b20a6",
+    "overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g07.json",
+    "overlay_sha256": "1ec68fdfbdc4ba44013f4546391e92ac789d70547726ca11c4979130fb006f98",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g07",
+    "candidate_base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "review": {
+    "verdict": "NEEDS_WORK",
+    "findings": [
+      {
+        "id": "H3-E05-G08-P1",
+        "severity": "BLOCKER",
+        "summary": "G07 product writer dispatch is not gated on G06 quiescence.",
+        "evidence": "The G06 unobserved-execution correction states that G06 remains PEER_EXECUTION_UNOBSERVED and prohibits dispatching a G07 product writer on the same write domain until G06 has a durable terminal receipt or the worker handle is authoritatively missing and writer quiescence is established. The G07 writer task asks for integrated implementation and its dispatch correction does not repeat or enforce that prerequisite. At review time the G07 execution branch has no remote ref; absence of that ref is not evidence of G06 quiescence.",
+        "required_change": "Before any G07 product-writer dispatch, attach fresh authoritative evidence of a durable G06 terminal receipt or of a missing G06 worker handle with no remaining worktree/writer ownership. Amend the G07 task/dispatch gate to require this evidence and stop without product edits if it is unavailable. Keep read-only prewriter review available while the gate is unresolved."
+      }
+    ],
+    "checks": {
+      "review_task_base_sha": "cf9997303302d1dfcbeceb1b1916b631a8ba6532",
+      "review_task_base_tree": "917b81307ec1b8362360a6789debaa2abc540aab",
+      "review_worktree_verified": true,
+      "writer_task_hash": "PASS",
+      "overlay_hash": "PASS",
+      "candidate_launch_base_matches_packet": "PASS; exact SHA/tree are the specified G07 base",
+      "accepted_h3_e04_dependency_matches_overlay": "PASS",
+      "accepted_h3_e03_dependency_matches_overlay": "PASS",
+      "g06_execution_status": "PEER_EXECUTION_UNOBSERVED; quiescence not established by inspected receipts",
+      "g07_remote_candidate_ref": "ABSENT_AT_REVIEW; absence does not establish G06 quiescence",
+      "write_and_receipt_namespaces": "PASS; G07 allowlist and unique G07 receipts are scoped",
+      "tdd_tests_and_environment": "PASS as specified; generated/synthetic only, existing interpreter and PYTHONPATH recorded, no environment mutation required",
+      "protected_boundaries": "PASS; no provider/cloud/model, protected/archive media, production render/export, Gate promotion, Atlas/shared authority, canonical-main, or Gate-3 plan semantics changes authorized",
+      "product_code_or_tests_run": false,
+      "workspace_verifier": "FAIL with two pre-existing/context checks: non-main branch and reference-pack source/map integrity INPUT_NOT_AVAILABLE; tracked-file secret scan passed.",
+      "secret_audit": "PASS; high-confidence tracked-file secret scan reported no matches.",
+      "diff_check": "PASS."
+    },
+    "scope_note": "Review only. No product code, tests, controller/task/overlay, shared authority, provider, protected media, production, or canonical-main actions were performed."
+  },
+  "terminal_status": "DONE"
+}
