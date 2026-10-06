@@ -436,5 +436,113 @@
     "reason": "The combined candidate fails both independent adoption gates for E05 lineage/materialization. Atlas READY is mechanically reproducible but semantically unsupported until E05 exact deliverable/path and consumed-contract treatment are reconciled.",
     "required_resolution": "Reconcile the exact accepted E05 product surface and predecessor acceptance/state against canonical main, including the preview-receipt fingerprint mismatch and missing focused-suite paths. Preserve prior failed/superseded evidence; do not infer authority from the G14 terminal branch head.",
     "scope_boundary": "No E05 implementation was rerun; no canonical-main mutation occurred."
+  },
+  "lineage_scope_reconciliation": {
+    "status": "OWNER_AUTHORITY_REQUIRED_FOR_TRANSITIVE_E03_E04_CONTRACT_STATE",
+    "canonical_base": {
+      "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb"
+    },
+    "accepted_dependency_candidates": {
+      "H3-E03-successor": {
+        "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+        "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+        "acceptance": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+        "review": "APPROVE",
+        "verification": "VERIFIED_PASS",
+        "product_paths": {
+          "src/vip_fvs/real_plan.py": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+          "tests/vip_fvs/unit/test_real_plan.py": "a05cf6c780cbadfbe121d80a212bd578a15c9b9a"
+        }
+      },
+      "H3-E04-G17": {
+        "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+        "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+        "acceptance": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+        "review": "VERIFIED_PASS",
+        "verification": "VERIFIED_PASS",
+        "product_paths": {
+          "src/vip_fvs/local_preview.py": "5164abaa2bd11e2d5640eb8702ffbbc841c30c10",
+          "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py": "4d442b14b59306ad871399288b8037fb23da5df9"
+        }
+      },
+      "H3-E05-G14": {
+        "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+        "acceptance": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
+        "review": "APPROVE",
+        "verification": "VERIFIED_PASS",
+        "declared_G14_product_paths": [
+          "tests/vip_fvs/unit/test_real_preview_receipt.py"
+        ]
+      }
+    },
+    "frozen_H3_E05_core_required_paths": {
+      "src/vip_fvs/real_preview_verifier.py": "693d65be313d7c5e7552a13e17ce136c3344fc90",
+      "src/vip_fvs/real_preview_qc.py": "ac71d7aafe4c60af50ab163514a5eec22eace2be",
+      "src/vip_fvs/real_preview_receipt.py": "95c4de3c2d86e6b696e1edb780fe2962d6174385",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py": "b8af094de31961306c49455be88229c3f81fe8bb",
+      "tests/vip_fvs/unit/test_real_preview_qc.py": "1cb9e403049ec079516fdedbe9640f1312ddfa71",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py": "f4413e7dd152970233e3b0dc0d75b947f016bdf6"
+    },
+    "materialization_evidence": {
+      "C04_focused_suite": "PASS; 63 passed",
+      "E03_focused_suite": "PASS; 105 passed across real plan, review bundle, human decision, and revision-binding tests",
+      "E05_focused_suite_without_E03_E04_dependency_blobs": "FAIL; first failure AttributeError PreviewArtifact.schema_version",
+      "E05_focused_suite_with_exact_E03_E04_and_E05_blobs": "PASS; 59 passed",
+      "E04_generated_integration_suite_on_fresh_main_base": "COLLECTION_FAIL; accepted test imports _identity_for_measured_request absent from the current canonical test_real_source_temporal_authority.py",
+      "E04_prior_exact_acceptance_suite": "PASS; original E04 receipt records 13 generated integration tests plus 15 unit/synthetic and 1 targeted generated test"
+    },
+    "contract_delta": [
+      {
+        "id": "vip_fvs_real_plan",
+        "old": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+        "new": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+        "producer": "H3-E03"
+      },
+      {
+        "id": "vip_fvs_local_preview",
+        "old": "65b99260c220ff9f0b8de132b1a104589572a43c",
+        "new": "5164abaa2bd11e2d5640eb8702ffbbc841c30c10",
+        "producer": "H3-E04"
+      },
+      {
+        "id": "vip_fvs_preview_verifier",
+        "old": "da5145cc94ccc7186978151113680b210d1a0e67",
+        "new": "693d65be313d7c5e7552a13e17ce136c3344fc90",
+        "producer": "H3-E05"
+      },
+      {
+        "id": "vip_fvs_preview_qc",
+        "old": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+        "new": "ac71d7aafe4c60af50ab163514a5eec22eace2be",
+        "producer": "H3-E05"
+      },
+      {
+        "id": "vip_fvs_preview_receipt",
+        "old": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+        "new": "95c4de3c2d86e6b696e1edb780fe2962d6174385",
+        "producer": "H3-E05"
+      }
+    ],
+    "authority_conflict": {
+      "finding": "The canonical E03/E04 frozen cores still pin the old consumed-contract fingerprints; scripts/verify-remaining-work-atlas.py requires Atlas consumed_contracts to equal those frozen-core inputs. The accepted E03 successor overlay reconciles E02 fingerprints and the accepted E04 overlay reconciles E03 v3, but making those new producer/consumer snapshots canonical requires versioned E03/E04 Atlas/core authority updates. The current task directs exact C04/E05 adoption, preserves upstream evidence, and prohibits unrelated changes; it does not explicitly authorize changing E03/E04 frozen-core versions.",
+      "required_state_work_if_authorized": "Version the affected E03/E04 authority snapshots; bind their exact accepted candidates, outputs, overlays, and verification refs; record the five Git-blob producer transitions; refresh affected consumers/readiness; then rerun exact suites and both independent combined-candidate gates.",
+      "implementation_rerun": "NONE; all trial files were copied from immutable accepted candidate blobs."
+    },
+    "trial_worktree": {
+      "branch": "codex/c04-e05-canonical-adoption-v2",
+      "base": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "candidate_frozen": false,
+      "canonical_main_mutated": false
+    }
+  },
+  "next_owner_decision": {
+    "question": "May this Goal include a versioned E03/E04 frozen-core and Atlas contract-state reconciliation for their exact accepted dependency candidates, plus the three E05 output contract transitions, so the combined E05 dependency closure can be materialized and independently gated? This will keep canonical main untouched and will not rerun product implementation.",
+    "recommended": "AUTHORIZE_DEPENDENCY_CLOSURE_RECONCILIATION",
+    "alternatives": [
+      "KEEP_CURRENT_NARROW_SCOPE_AND_LEAVE_F02_NOT_READY",
+      "AUTHORIZE_DEPENDENCY_CLOSURE_RECONCILIATION"
+    ]
   }
 }
