@@ -1,0 +1,86 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G13",
+  "task_id": "H3-E05",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "base": {
+    "sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "branch": "execution/h3-e05-integrated-repair-20261007-g12"
+  },
+  "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g13",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G13/g13.json",
+  "lane_record_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g13.json",
+  "write_domain": [
+    "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  ],
+  "durable_evidence_paths": [
+    ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g13.json",
+    ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G13/g13.json"
+  ],
+  "authority": {
+    "authorization_receipt": ".orchestration/area-control/E/receipts/H3-E05-G13-owner-authorization-adoption-20261006.json",
+    "g12_product_sha": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+    "g12_product_tree": "066c21c669e3df4b69e04ae49ba6a9ab931061e4",
+    "g12_terminal_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "g12_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G12-terminal-reconciliation-20261007-G01.json",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "frozen_overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "frozen_overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "accepted_dependencies": {
+      "E03": "50065fd071c17b3d014c5e0990055511716dd374",
+      "E04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+    }
+  },
+  "objective": "Perform exactly one test-only G13 remediation: update only the two existing SUCCEEDED/PASS fixture verifier and technical-QC JSON artifact bytes so each contains status=PASS and attempt_id=attempt:a matching the receipt. Recompute their referenced artifact digests from the new bytes. Do not change the receipt projection alone. Preserve production fail-closed behavior unchanged.",
+  "red_evidence": {
+    "source": ".orchestration/area-control/E/receipts/H3-E05-G12-terminal-reconciliation-20261007-G01.json",
+    "exact_base_focused_result": "57 passed, 2 failed",
+    "failing_tests": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py::test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py::test_succeeded_receipt_revalidates_output_and_root"
+    ],
+    "root_cause": "Both tests write referenced PASS verifier and QC artifact bytes without attempt_id; production correctly rejects those artifacts despite an attempt_id in the receipt projection."
+  },
+  "required_tdd_and_verification": {
+    "fixture_change": "Change only the two successful verifier/QC fixture artifact JSON byte strings to include attempt_id=attempt:a, matching valid_record().attempt_id; calculate record artifact digests only after those bytes are written.",
+    "focused_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "acceptance": [
+      "All 59 tests pass in the unchanged focused suite, including the 57 prior passes and both stale-fixture regressions.",
+      "Existing adversarial missing-attempt_id and mismatched-attempt_id cases remain and pass by proving fail-closed rejection.",
+      "git diff --check passes.",
+      "The only changed product/test path is tests/vip_fvs/unit/test_real_preview_receipt.py.",
+      "src/vip_fvs/real_preview_receipt.py is byte-identical to the exact base."
+    ]
+  },
+  "candidate_contract": {
+    "product_candidate_must_be_committed": true,
+    "candidate_must_be_non_force_pushed": true,
+    "terminal_receipt_must_be_committed_and_non_force_pushed": true,
+    "immutable_candidate_sha_tree": true,
+    "no_wait_for_chat_dependency": true,
+    "return_values": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"]
+  },
+  "protected_prohibitions": [
+    "No protected/archive media",
+    "No provider/cloud calls",
+    "No model changes/downloads",
+    "No production render/export",
+    "No Gate promotion",
+    "No canonical-main integration",
+    "No shared Atlas mutation",
+    "No force push",
+    "No production code or any path outside the single authorized test file"
+  ],
+  "created_at_utc": "2026-10-06T16:41:15Z"
+}

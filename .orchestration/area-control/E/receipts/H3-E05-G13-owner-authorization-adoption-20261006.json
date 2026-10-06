@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-e-owner-authorization-adoption-v1",
+  "receipt_id": "H3-E05-G13-OWNER-AUTHORIZATION-ADOPTION-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "coordination_ref": "refs/heads/controller/area/E",
+  "project_authority_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "authorization": {
+    "authorized_by": "user",
+    "generation": "G13",
+    "exact_base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "exact_base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "exclusive_product_test_write_domain": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "purpose": "Update only the two existing successful PASS fixtures' referenced verifier and technical-QC JSON artifact bytes with the receipt-matching attempt_id; preserve production fail-closed behavior.",
+    "max_generations": 1
+  },
+  "preserved_g12": {
+    "product_sha": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+    "product_tree": "066c21c669e3df4b69e04ae49ba6a9ab931061e4",
+    "terminal_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G12/g12.json",
+    "historical_receipts_rewritten": false
+  },
+  "acceptance_gates": {
+    "independent_review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "both_bind_same_immutable_candidate_sha_tree": true
+  },
+  "protected_prohibitions": [
+    "No protected/archive media",
+    "No provider/cloud calls",
+    "No model changes/downloads",
+    "No production render/export",
+    "No Gate promotion",
+    "No canonical-main integration",
+    "No shared Atlas mutation",
+    "No force push"
+  ],
+  "adopted_at_utc": "2026-10-06T16:41:15Z"
+}
