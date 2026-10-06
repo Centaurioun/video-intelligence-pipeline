@@ -50,8 +50,7 @@
     }
   ],
   "active_tasks": [
-    "B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-003",
-    "B-AUX-B05-V2-IMPLEMENTATION-PLAN-VERIFY-002"
+    "B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-003"
   ],
   "dependency_waits": [
     {

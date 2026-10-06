@@ -10,6 +10,6 @@
   "candidate": {"sha": "fca324988f201e04ea3c768ac16c4a7864084f17", "tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9"},
   "dispatches": [
     {"task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-003.json", "thread_id": "NOT_OBSERVED", "client_thread_id": "client-new-thread:9583c028-e82d-4d73-a3a7-637e13784761", "purpose": "Independent gating review of repaired plan candidate"},
-    {"task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-PLAN-VERIFY-002.json", "thread_id": "NOT_OBSERVED", "client_thread_id": "client-new-thread:6d792978-4726-4036-8c7d-02ad2fadceee", "purpose": "Exact candidate gating verification"}
+    {"task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-PLAN-VERIFY-002.json", "thread_id": "NOT_OBSERVED", "client_thread_id": "client-new-thread:6d792978-4726-4036-8c7d-02ad2fadceee", "worktree": "/Users/yusuf/.codex/worktrees/fc41/video-intelligence-pipeline", "commit": "4d8a600b559787fe32da2ea2194f73150c74020a", "disposition": "VERIFIED_PASS", "purpose": "Exact candidate gating verification"}
   ]
 }
