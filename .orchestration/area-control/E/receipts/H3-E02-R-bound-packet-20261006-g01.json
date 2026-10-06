@@ -1,0 +1,36 @@
+{
+  "schema_version": "h3-e02-r-binding-receipt-v1",
+  "receipt_id": "H3-E02-R-bound-packet-20261006-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "status": "BOUND_PENDING_MAT1_WRITER_DONE",
+  "goal_id": "E02_RECONCILED_LAUNCH_AND_AREA_CONTINUATION",
+  "source_template": "35957c79959c8b17dbd67b23d94200e3f5ad42d9:docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/e02-r-execution-packet.json",
+  "write_domain_amendment": "35957c79959c8b17dbd67b23d94200e3f5ad42d9:docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/e02-write-domain-amendment.json",
+  "e02_mat1_candidate_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+  "e02_mat1_candidate_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+  "mat1_review": "APPROVE",
+  "mat1_exact_verification": "VERIFIED_PASS",
+  "mat1_writer_terminal": "NEEDS_CONTEXT; continuation E02-MAT1-CONTINUATION-20261006-G02 pending",
+  "v1_schema_guard": {
+    "path": "schemas/vip_fvs/review_bundle.json",
+    "base_blob": "040d19f2770795e19cc2d2452a4101e07245ac12",
+    "candidate_blob": "040d19f2770795e19cc2d2452a4101e07245ac12",
+    "checked_against_mat1_candidate": true
+  },
+  "v2_schema_path_authorized": "schemas/vip_fvs/review_bundle.v2.json",
+  "write_domain_unchanged": true,
+  "exact_product_write_domain": [
+    "src/gate3/editorial.py",
+    "src/vip_fvs/review_bundle.py",
+    "src/vip_fvs/human_decision.py",
+    "schemas/vip_fvs/review_bundle.v2.json",
+    "tests/vip_fvs/unit/test_review_bundle.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/integration/test_editorial_resume.py"
+  ],
+  "old_pre_v2_worktree": "DIAGNOSTIC_ONLY; not read/touched/used as base",
+  "launchable": false,
+  "required_before_dispatch": "MAT1 continuation terminal status DONE for exact candidate SHA/tree"
+}
