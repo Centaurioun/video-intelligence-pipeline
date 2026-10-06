@@ -1,12 +1,12 @@
 # H3-C03 Shared-Authority Dependency-Closure Reconciliation Implementation Plan
 
-**Status:** STALE_DRAFT_DO_NOT_EXECUTE — superseded by the workspace-preflight spec amendment; owner re-approval required before this plan is revised.
+**Status:** DRAFT_FOR_OWNER_REVIEW — revised after the approved workspace-preflight amendment.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Produce an exact, independently reviewed/verified H3-C03 launch base that contains the accepted dependency product/test closure, advances only the required `persistent_index_indexer` contract authority through ledger v2, authenticates the composed base, and launches scope-identical C03 v1.0.3 without implementing C03 product behavior.
 
-**Architecture:** Execute three serial candidate layers: (1) exact 18-path `C03-DCM1` blob projection from the current integration root, (2) shared tooling/contract-protocol support for ledger v2 and a C03 materialized-base profile, and (3) shared-authority activation with the indexer transition, C03 v1.0.3/overlay, batch-009 launch pack, and exact preflight. Each layer is independently reviewed and exact-verified before the next may start.
+**Architecture:** Execute serial immutable layers: exact 18-path `C03-DCM1` projection → reviewed tooling support → execution-base A (indexer authority + ledger v2 + scope-identical v1.0.3 core) → activation-head B (reconciliation record + overlay + READY bindings) → launch-pack head C (batch-009 + controller state + packet/workspace preflight evidence). C03 implementation uses A as its product base while B/C carry control-plane activation, avoiding self-reference.
 
 **Tech Stack:** Git/GitHub, Python 3, pytest, JSON/JSON Schema, existing Remaining-Work Atlas/contract/preflight tooling, `.venv-gate0`, Area Controller Peer Worker Lifecycle v2.
 
@@ -216,6 +216,7 @@ Only then freeze that SHA/tree as `C03-DCM1`.
 - Create: `schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json`
 - Modify: `scripts/remaining_work_contracts.py`
 - Modify: `scripts/remaining_work_materialized_base.py`
+- Modify: `scripts/preflight-remaining-work-launch.py`
 - Test: `tests/scripts/test_remaining_work_contracts.py`
 - Test: `tests/scripts/test_contract_transition_ledger_schema.py`
 - Test: `tests/scripts/test_materialized_base_validation.py`
@@ -304,15 +305,40 @@ In `scripts/remaining_work_materialized_base.py`:
 - C03 profile validates exact blob projection/reconciliation evidence rather than merge-parent semantics;
 - no generic fallback profile.
 
-- [ ] **Step 6: Run materialized-base/preflight tests GREEN**
+- [ ] **Step 6: Write RED workspace-preflight projection tests**
+
+In `tests/scripts/test_preflight_remaining_work_launch.py`, add cases proving:
+
+- packet preflight must authenticate the exact C03 materialized-base profile before any workspace projection exception exists;
+- a clean C03 workspace whose HEAD descends from exact overlay `base_sha` passes even though C02/B02 dependency commits are not Git ancestors, **only** when packet checks report the profile authenticated;
+- successful workspace output records `dependency_materialization_mode = AUTHENTICATED_PROJECTION`;
+- the same non-ancestral workspace fails when the overlay/reconciliation record is altered so packet authentication fails;
+- ordinary/non-materialized BUILD tasks still require raw dependency ancestry;
+- historical H3-E02 materialized-base/preflight tests remain unchanged and passing.
+
+Expected initial result: FAIL because `workspace_preflight()` currently enforces raw dependency ancestry unconditionally.
+
+- [ ] **Step 7: Implement the narrow workspace-preflight exception**
+
+In `scripts/preflight-remaining-work-launch.py`:
+
+- do not weaken `packet_preflight()`;
+- keep the requirement that workspace HEAD descends from exact `overlay.base_sha`;
+- obtain the already-authenticated materialized-base result from packet preflight;
+- for authenticated materialized projection only, replace per-dependency raw ancestor checks with the exact profile-authenticated dependency evidence and return `dependency_materialization_mode = AUTHENTICATED_PROJECTION`;
+- for every ordinary/non-materialized task, preserve the current raw dependency-ancestor loop and failure code.
+
+Do not add a generic “ignore dependency ancestry” switch.
+
+- [ ] **Step 8: Run materialized-base/workspace-preflight tests GREEN**
 
 Run:
 
 `PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py`
 
-Expected: PASS, including all historical E02 tests.
+Expected: PASS, including all historical E02 and ordinary dependency-ancestry tests.
 
-- [ ] **Step 7: Run combined tooling regression**
+- [ ] **Step 9: Run combined tooling regression**
 
 Run:
 
@@ -323,7 +349,7 @@ Run:
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit/push tooling candidate and gate independently**
+- [ ] **Step 10: Commit/push tooling candidate and gate independently**
 
 Commit message:
 `feat: support authenticated C03 dependency-closure authority`
@@ -332,75 +358,81 @@ Then dispatch independent peer review + exact verification. Require APPROVE + VE
 
 ---
 
-### Task 4: Build the shared-authority activation candidate
+### Task 4: Build and verify execution-base A, then activation-head B
 
-**Files:**
+**Files for execution-base A:**
 - Modify: `.orchestration/remaining-work/atlas/contract-registry.json`
 - Modify: `.orchestration/remaining-work/atlas/contract-transition-ledger.json`
-- Modify: `.orchestration/remaining-work/atlas/atlas.json`
-- Modify: `.orchestration/remaining-work/prompts/index.json`
+- Modify: `.orchestration/remaining-work/atlas/atlas.json` only for H3-C02 produced-contract authority and non-launching H3-C03 v1.0.3 contract/core staging
 - Create: `.orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md`
 - Create: `.orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json`
+
+**Files for activation-head B:**
+- Modify: `.orchestration/remaining-work/atlas/atlas.json`
+- Modify: `.orchestration/remaining-work/prompts/index.json`
 - Create: `.orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json`
 - Create: `.orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json`
-- Create operational review/verification receipts under the normal H3-C03 run/evidence surfaces.
 
 **Interfaces:**
 - Consumes: exact reviewed/verified DCM1 from Task 2 and exact reviewed/verified tooling candidate from Task 3.
-- Produces: exact shared-authority candidate SHA/tree consumed by Task 5.
+- Produces:
+  - exact reviewed/verified **execution-base A** used as the C03 worker `base_sha`;
+  - exact reviewed/verified **activation-head B** that binds overlay/Atlas authority to execution-base A.
 
 - [ ] **Step 1: Start from the exact verified tooling candidate**
 
-The tooling candidate must itself descend from exact C03-DCM1.
+The tooling candidate must descend from exact C03-DCM1.
 
-Verify ancestry before authority mutation.
+Verify ancestry and exact Task-1 blob manifest before any shared-authority mutation.
 
 - [ ] **Step 2: Advance only `persistent_index_indexer` registry authority**
 
 Update:
 - Atlas `contract_registry.persistent_index_indexer = 875122c70f9b35bd6fae2a68d734f602bb7aeb84`;
 - provenance registry entry:
-  - fingerprint `875122c7...`;
+  - fingerprint `875122c70f9b35bd6fae2a68d734f602bb7aeb84`;
   - kind `GIT_BLOB`;
   - source `experiments/persistent_local_index/indexer.py@44a7d4d931d5219efc781f8da54fab850ba8bcc1`.
 
-Do **not** change:
+Assert unchanged:
 - `vip_fvs_source_adapter` registry fingerprint/source;
 - `persistent_index_search` registry fingerprint/source.
 
 - [ ] **Step 3: Record H3-C02 as the exact indexer producer**
 
-Preserve H3-C02 historical consumed contracts and candidate-generation contract fingerprints.
+Preserve H3-C02 historical consumed contracts and candidate-generation `contract_fingerprints`.
 
-Add/update only its `produced_contracts` so `persistent_index_indexer = 875122c7...` is attributed to the already verified C02 candidate.
+Add/update only H3-C02 `produced_contracts` so:
+
+`persistent_index_indexer = 875122c70f9b35bd6fae2a68d734f602bb7aeb84`.
 
 Do not rewrite its historical verification receipt.
 
 - [ ] **Step 4: Append ledger-v2 edge 3**
 
-Current v1 snapshot is immutable evidence:
+Preserve the existing v1 snapshot as immutable historical evidence:
 - sequence 1;
 - digest `2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f`;
-- exact two-edge B01/B02 prefix.
+- exact B01/B02 edge prefix.
 
-New current snapshot:
-- schema v2;
+Write the current ledger snapshot as:
+- schema `remaining-work-contract-transition-ledger.v2`;
 - sequence 2;
-- previous snapshot commit `2cd6095587a957575f02c2b996e881ee26c6285a`;
-- previous snapshot digest above;
-- exact historical prefix;
-- exact C02 third edge from Task 3;
+- `previous_snapshot.commit_sha = 2cd6095587a957575f02c2b996e881ee26c6285a`;
+- `previous_snapshot.digest = 2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f`;
+- exact unchanged historical prefix;
+- exact H3-C02 third edge from Task 3;
 - recomputed canonical digest.
 
 - [ ] **Step 5: Create scope-identical H3-C03 v1.0.3**
 
 Copy v1.0.2 semantics and change only:
 - `version = h3-c03-core-v1.0.3`;
-- core `sha256` to the new core.md digest;
+- core `sha256` to the new `core.md` digest;
 - consumed `persistent_index_indexer` fingerprint:
-  `8400a3... → 875122c7...`.
+  `8400a3fb52945a539995b041f72f1c1370f64d40 → 875122c70f9b35bd6fae2a68d734f602bb7aeb84`.
 
-Require equality with v1.0.2 for:
+Assert semantic equality to v1.0.2 for:
 - goal;
 - dependencies;
 - expected_deliverables;
@@ -409,56 +441,28 @@ Require equality with v1.0.2 for:
 - all other consumed contracts;
 - prohibited_scope;
 - focused_tests;
-- verification_hooks;
+- verification hooks;
 - H4 guidance;
 - parallelism contract;
 - failure policy;
 - receipt contract;
 - executor mode/resource class.
 
-Add a test/assertion that no successor-enumeration/snapshot deliverable was introduced.
+Assert no successor-enumeration/snapshot deliverable was introduced.
 
-- [ ] **Step 6: Update Atlas/prompt index for the successor core without launching yet**
+- [ ] **Step 6: Stage H3-C03 authority without making it launchable**
 
-For H3-C03:
-- point to v1.0.3 core;
-- update core digest;
-- update consumed indexer contract to `875122c7...`;
-- keep C03 non-launchable until overlay/materialized-base evidence is complete;
-- preserve exact C02/B02 dependencies;
-- C04/C05 stay locked.
+On the execution-base-A candidate:
+- Atlas may carry the new v1.0.3 core reference/digest and reconciled consumed indexer fingerprint;
+- H3-C03 must remain non-launchable;
+- do not install the final overlay;
+- do not set READY;
+- do not generate a launch pack;
+- C04/C05 remain locked.
 
-Update prompt index to the new core digest.
+This commit is **execution-base A**. Its SHA/tree are unknown until committed.
 
-- [ ] **Step 7: Create the materialization reconciliation record and overlay template**
-
-Reconciliation record binds:
-- original integration root;
-- exact Task-1 manifest digest;
-- exact C03-DCM1 SHA/tree;
-- exact verified tooling candidate SHA/tree;
-- all 18 target blobs;
-- no imported dependency control-plane state;
-- indexer ledger/registry transition;
-- source-adapter/search historical registry disposition.
-
-Overlay:
-- task `H3-C03`;
-- version `h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0`;
-- execution/base SHA = exact shared-authority activation candidate after it is committed;
-- candidate SHA/tree = exact C03-DCM1;
-- dependency heads = exact C02 and B02;
-- exact reconciliation path + SHA-256;
-- no open successor-enumeration owner problem;
-- `contract_deltas = []` only after exact registry/core reconciliation.
-
-Because the activation candidate SHA is unknown before commit, use a two-commit activation protocol:
-1. candidate A contains all deterministic authority changes and a placeholder-free reconciliation record that does not self-reference candidate A;
-2. after candidate A SHA/tree are known and reviewed/verified, candidate B adds the overlay binding to exact candidate A and no product/tooling changes.
-
-Candidate B becomes the shared-authority launch base only after its own exact verification.
-
-- [ ] **Step 8: Run shared-authority validation**
+- [ ] **Step 7: Verify and gate execution-base A**
 
 Run:
 
@@ -466,86 +470,157 @@ Run:
 
 Run the canonical Atlas verifier and `git diff --check`.
 
-Expected before final overlay binding: no unauthorized contract/ledger/core errors; H3-C03 remains deliberately non-launchable.
-
-- [ ] **Step 9: Gate activation candidates independently**
-
-Candidate A:
+Then:
+- commit/non-force push A;
 - independent peer review = APPROVE;
 - exact verification = VERIFIED_PASS.
 
-Candidate B:
-- changed paths limited to overlay/binding evidence allowed by this task;
-- independent exact verification = VERIFIED_PASS.
+Only then freeze exact A SHA/tree as the C03 **execution base**.
 
-Freeze Candidate B SHA/tree as the authenticated shared-authority C03 launch base.
+- [ ] **Step 8: Write the reconciliation record on top of exact A**
+
+Create the reconciliation record with no self-reference to its containing commit.
+
+It must bind:
+- original integration root `2cd6095587a957575f02c2b996e881ee26c6285a`;
+- exact Task-1 manifest digest;
+- exact C03-DCM1 SHA/tree;
+- exact tooling candidate SHA/tree;
+- exact execution-base A SHA/tree;
+- all 18 target blobs;
+- exact accepted dependency heads;
+- no imported dependency control-plane state;
+- indexer ledger/registry transition;
+- source-adapter/search historical-registry disposition.
+
+Compute and record the reconciliation-file SHA-256 used by the overlay.
+
+- [ ] **Step 9: Create the final overlay and activate H3-C03 on activation-head B**
+
+Create:
+
+`.orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json`
+
+with:
+- task `H3-C03`;
+- version `h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0`;
+- `base_sha = <EXACT_EXECUTION_BASE_A_SHA>`;
+- branch = the future isolated C03 implementation branch name/pattern required by the launch packet;
+- dependency heads:
+  - H3-C02 = `44a7d4d931d5219efc781f8da54fab850ba8bcc1`;
+  - H3-B02 = `f7f415648e4e7521502efe8da7fd0f352d8fc7bc`;
+- exact reconciliation path + SHA-256;
+- no open successor-enumeration owner problem;
+- `contract_deltas = []`;
+- exact resource leases.
+
+Update H3-C03 Atlas/index authority:
+- state = READY;
+- exact v1.0.3 core ref/digest;
+- exact overlay ref;
+- exact consumed indexer fingerprint;
+- exact C02/B02 dependencies;
+- no C04/C05 unlock.
+
+Commit this as **activation-head B**.
+
+B may reference A because A is already immutable; B must not self-reference its own SHA.
+
+- [ ] **Step 10: Verify and gate activation-head B**
+
+Run the combined tooling/Atlas tests again plus direct semantic comparison v1.0.2 ↔ v1.0.3.
+
+Require:
+- changed paths from A to B limited to the approved reconciliation/overlay/Atlas/index activation surface;
+- independent peer review = APPROVE;
+- exact verification = VERIFIED_PASS.
+
+Freeze exact B SHA/tree as the **activation authority head**.
 
 ---
 
-### Task 5: Generate batch-009 launch authority and prove exact C03 preflight
+### Task 5: Generate launch-pack head C and prove packet + workspace preflight
 
 **Files:**
 - Create with existing renderer:
   - `.orchestration/remaining-work/launch-packs/batch-009/manifest.json`
-  - `.orchestration/remaining-work/launch-packs/batch-009/prompts/01-H3-C03.md` (ordinal may differ only if another independently READY task is deliberately included; default this plan excludes all other tasks)
+  - generated H3-C03 prompt under `.orchestration/remaining-work/launch-packs/batch-009/prompts/`
 - Modify: `.orchestration/remaining-work/controller-state.json`
 - Create: `.orchestration/remaining-work/runs/H3-C03/shared-authority-launch-preflight-20261006.json`
 - Create: `docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/final-reconciliation-receipt.json`
 - Create: `docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/c-main-resume-handoff.md`
 
 **Interfaces:**
-- Consumes: exact authenticated shared-authority Candidate B from Task 4.
-- Produces: `READY_FOR_C03_EXECUTION` handoff for the existing C Main Controller; does not run C03 product implementation.
+- Consumes:
+  - exact execution-base A;
+  - exact activation-head B.
+- Produces:
+  - exact **launch-pack head C**;
+  - `READY_FOR_C03_EXECUTION` handoff for the existing C Main Controller.
+- Does not execute C03 product implementation.
 
-- [ ] **Step 1: Put H3-C03 in exact launchable state**
+- [ ] **Step 1: Render batch-009 from exact activation-head B**
 
-Only after Task 4 Candidate B is exact-verified:
-- set H3-C03 state to READY;
-- bind exact v1.0.3 core and overlay;
-- clear only the resolved shared-authority C03 delta/problem;
-- preserve unrelated project problems;
-- do not unlock C04/C05.
+Check out/work from exact activation-head B and run the existing renderer:
 
-Commit this as the launch-authority generation head.
+`PYTHONPATH=src:. .venv-gate0/bin/python scripts/render-remaining-work-launch-pack.py --batch-id batch-009 --generated-at-head <EXACT_ACTIVATION_HEAD_B_SHA> --output-dir .orchestration/remaining-work/launch-packs/batch-009 <EXCLUDE_FLAGS_FOR_ALL_NON_C03_READY_TASKS>`
 
-- [ ] **Step 2: Render batch-009 with the existing generator**
+Requirements:
+- manifest contains H3-C03 exactly once;
+- H3-C03 overlay ref is the reconciled overlay;
+- generated-at-head is exact B;
+- do not manually author the generated prompt body;
+- default this plan excludes every other READY task from batch-009 unless a separately approved portfolio decision explicitly includes it.
 
-Run:
-
-`PYTHONPATH=src:. .venv-gate0/bin/python scripts/render-remaining-work-launch-pack.py --batch-id batch-009 --generated-at-head <EXACT_LAUNCH_AUTHORITY_HEAD> --output-dir .orchestration/remaining-work/launch-packs/batch-009 <EXCLUDE_FLAGS_FOR_ALL_NON_C03_READY_TASKS>`
-
-The resulting manifest must contain H3-C03 exactly once and its overlay must be the reconciled overlay.
-
-Do not manually author the generated prompt body.
-
-- [ ] **Step 3: Update controller state**
+- [ ] **Step 2: Update controller state without dispatching**
 
 Set:
 - `current_launch_pack_ref = .orchestration/remaining-work/launch-packs/batch-009/manifest.json`;
 - current pack state = GENERATED_NOT_DISPATCHED;
 - generated/not-dispatched stage fields consistently;
-- `launch_base_sha` to the exact authenticated shared-authority execution base;
-- `last_reconciliation_ref` to the C03 shared-authority reconciliation evidence.
+- `launch_base_sha = <EXACT_EXECUTION_BASE_A_SHA>`;
+- `last_reconciliation_ref` to the exact C03 dependency-closure reconciliation evidence.
 
-Do not mark prompts dispatched.
+Do not mark any prompt dispatched.
 
-- [ ] **Step 4: Run exact packet preflight**
+Commit launch pack + controller state as **launch-pack head C**.
+
+- [ ] **Step 3: Run exact packet preflight on head C**
 
 Run:
 
-`PYTHONPATH=src:. .venv-gate0/bin/python scripts/preflight-remaining-work-launch.py --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json`
-
-If the CLI uses positional/current syntax, call the same `packet_preflight(...)` API through its repository-supported entrypoint rather than inventing flags.
+`PYTHONPATH=src:. .venv-gate0/bin/python scripts/preflight-remaining-work-launch.py packet --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json`
 
 Required result:
 - status = PASS;
 - lane = BUILD;
 - dependencies = MATCH;
 - contracts = MATCH including indexer `875122c7...`;
-- materialized-base profile = MATCH;
-- no owner successor-enumeration problem;
+- transition ledger = VALID;
+- materialized base = AUTHENTICATED;
 - exact v1.0.3 core hash = MATCH;
-- batch-009 generated-at-head binding = MATCH.
+- no open problem/contract delta;
+- launch manifest `generated_at_head = B` satisfies the C03 materialized profile;
+- returned base_sha = exact execution-base A.
+
+- [ ] **Step 4: Prove workspace preflight on a clean isolated worktree from A**
+
+Create a clean disposable verification worktree/branch with HEAD exactly A or a no-product-change descendant of A compatible with the overlay branch contract.
+
+Run from the controller checkout at head C:
+
+`PYTHONPATH=src:. .venv-gate0/bin/python scripts/preflight-remaining-work-launch.py workspace --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json --worktree <CLEAN_C03_WORKTREE>`
+
+Required result:
+- status = PASS;
+- lane = BUILD;
+- workspace HEAD descends from exact A;
+- `dependency_materialization_mode = AUTHENTICATED_PROJECTION`;
+- no requirement that C02/B02 commits be raw Git ancestors of the workspace HEAD.
+
+Negative control:
+- alter/use a fixture with invalid reconciliation/profile evidence;
+- packet authentication must fail, and workspace preflight must not apply the projection exception.
 
 - [ ] **Step 5: Run final verification-before-completion**
 
@@ -553,27 +628,45 @@ Fresh-verify:
 - all reconciliation JSON parses;
 - ledger v1 historical schema/tests remain valid;
 - ledger v2 current snapshot validates;
-- H3-E02 historical materialized-base tests pass unchanged;
+- H3-E02 historical materialized-base/preflight tests pass unchanged;
 - exact DCM1 ancestry/blob manifest is reachable;
 - source-adapter/search registry authority did not change;
-- C03 v1.0.3 scope comparison passes;
-- H3-C03 preflight PASS;
+- C03 v1.0.3 semantic scope comparison passes;
+- packet preflight PASS on head C;
+- workspace preflight PASS via authenticated projection;
 - C04/C05 remain locked;
-- no product C03 implementation path changed after DCM1;
-- no canonical-main merge/promotion.
+- no C03 product implementation path changed after DCM1;
+- main remains unmerged/unpromoted.
 
 - [ ] **Step 6: Write final receipt and C Main resume handoff**
 
 Receipt status:
+
 `READY_FOR_C03_EXECUTION`
 
-The handoff instructs the existing terminal/claimed C Main Controller to start a new Goal, adopt the exact launch authority, and dispatch C03 implementation from the authenticated base using its unchanged v1.0.3 product scope.
+Record exact:
+- DCM1 SHA/tree;
+- tooling candidate SHA/tree;
+- execution-base A SHA/tree;
+- activation-head B SHA/tree;
+- launch-pack head C SHA/tree;
+- batch-009 manifest digest/path;
+- packet + workspace preflight results.
 
-It must not auto-launch C04.
+The handoff instructs the existing terminal/claimed C Main Controller to start a **new Goal**, adopt launch authority head C, and dispatch C03 implementation from exact execution-base A using unchanged v1.0.3 product scope.
 
-- [ ] **Step 7: Commit and non-force push final launch package**
+Do not auto-launch C04.
+
+- [ ] **Step 7: Independent final launch-package verification**
+
+A new peer Luna Medium exact verifier checks head C, receipt, pack, controller state, packet preflight evidence and workspace-preflight evidence.
+
+Require `VERIFIED_PASS`.
+
+- [ ] **Step 8: Non-force push final launch package**
 
 Commit message:
+
 `orchestration: finalize reconciled H3-C03 launch authority`
 
 ## Six-Cycle Plan Refinement
@@ -591,7 +684,7 @@ Source-adapter/search implementation blobs remain historical registry authority;
 v1 remains valid; v2 appends one exact C02 successor with immutable previous-snapshot binding.
 
 ### Cycle 5 — Authentication
-C03 materialized-base validation is a separate exact profile; historical E02 behavior remains unchanged.
+C03 materialized-base validation is a separate exact profile; authenticated projection is propagated narrowly into workspace preflight while historical E02 and ordinary ancestry behavior remain unchanged.
 
 ### Cycle 6 — Launch isolation
-Only an exact preflight-passing C03 v1.0.3 launch pack is handed to C Main; C04/C05 remain locked.
+Execution-base A, activation-head B and launch-pack head C are distinct immutable identities; only exact packet+workspace-preflight-passing C03 v1.0.3 authority is handed to C Main, while C04/C05 remain locked.
