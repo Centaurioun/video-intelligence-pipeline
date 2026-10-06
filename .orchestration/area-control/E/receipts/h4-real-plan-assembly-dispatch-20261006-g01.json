@@ -1,0 +1,29 @@
+{
+  "schema_version": "area-controller-peer-dispatch-receipt-v1",
+  "receipt_id": "h4-real-plan-assembly-dispatch-20261006-g01",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "status": "DISPATCHED",
+  "dispatch_primitive": "mcp__codex_app__create_thread",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "observed_routing": "NOT_OBSERVED_BY_CREATE_THREAD_RESULT",
+  "thread_metadata": {
+    "clientThreadId": "client-new-thread:8dbbd22f-00b2-46c5-98ab-1ccf777956bb",
+    "hostId": "local",
+    "required_for_correctness": false,
+    "waiting_for_chat": false
+  },
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E03-REAL-PLAN-ASSEMBLY-20261006-g01.json",
+  "candidate_branch": "execution/h3-e03-real-plan-assembly-20261006-g01",
+  "remote_branch_head": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "candidate_base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json",
+  "completion_transport": "REMOTE_GIT_BRANCH_AND_TERMINAL_RECEIPT",
+  "status_note": "Creation accepted. Use Git checkpointing for completion; no Waiting for chat or repeated list_threads polling."
+}
