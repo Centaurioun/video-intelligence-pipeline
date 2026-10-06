@@ -1,0 +1,40 @@
+{
+  "TASK": "H3-E04-G15-PREWRITER-REVIEW-20261006-G01",
+  "STATUS": "DONE",
+  "DISPOSITION": "NEEDS_WORK",
+  "REVIEWED_PACKET_ID": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g15",
+  "REVIEWED_PACKET_BLOB": "0efa7b4f389e8368b2e3f29539aae11dca4ed5b6",
+  "REVIEW_BRANCH": "review/h3-e04-g15-prewriter-20261006-g01",
+  "CANDIDATE_BRANCH": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "CANDIDATE_HEAD": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "CANDIDATE_TREE": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "FINDINGS": [
+    {
+      "ID": "G15-WRITE-DOMAIN-LANE-001",
+      "SEVERITY": "BLOCKING",
+      "SUMMARY": "The g15 task grants write access to the entire H3-E04 lane-record directory rather than only its unique g15 lane record, leaving historical g12/g13/g14 lane records mutable.",
+      "EVIDENCE": [
+        "candidate.lane_record_path is .orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g15.json.",
+        "write_domain.allowed_paths contains the directory .orchestration/remaining-work/runs/H3-E04/.",
+        "That directory contains historical lane records including multiplacement-preview-g12.json; g15 provenance requires preserving prior g12/g13/g14 dispositions."
+      ],
+      "REQUIRED_RESOLUTION": "Narrow write_domain.allowed_paths from .orchestration/remaining-work/runs/H3-E04/ to the exact candidate lane_record_path .orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g15.json. Preserve all prior lane records and terminal receipts unchanged."
+    }
+  ],
+  "CHECKS": {
+    "EXACT_BASE_SHA_TREE": "PASS: pinned commit 3eb604b7ac609a176bba5663f72a76bf9e6997bc resolves to tree 6ba350f3cad51d1c25984f035a476b5f1ed531ed.",
+    "ACCEPTED_E03_V3_DEPENDENCY": "PASS: accepted E03 SHA/tree and source blob pins match; integration base src/vip_fvs/real_plan.py resolves to d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df.",
+    "OVERLAY_CORE_AND_ADOPTION": "PASS: frozen core JSON blob is 257cbdf41407c1df461afc92cdd2c3d2dd3cae34; frozen core Markdown blob is 1eb8c71cf85498bfa9d92f719213ef330e0b8f9a; overlay proposal blob is d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd; adoption receipt exists at the pinned path.",
+    "G14_RECEIPT_WRITE_DOMAIN_FINDING_CORRECTED": "PASS: the g15 terminal-receipt path is explicitly authorized and the g12 terminal receipt is excluded; candidate.terminal_receipt_path exactly matches the authorized g15 receipt path.",
+    "UNIQUE_LANE_WRITE_DOMAIN": "FAIL: write_domain.allowed_paths grants the whole .orchestration/remaining-work/runs/H3-E04/ directory rather than only candidate.lane_record_path, allowing mutation of historical lane records; see G15-WRITE-DOMAIN-LANE-001.",
+    "G14_EXACT_BASE_RED_FINDING_CORRECTED": "PASS: tdd.preimplementation_red names exact pinned g15 commit 3eb604b7ac609a176bba5663f72a76bf9e6997bc and tree 6ba350f3cad51d1c25984f035a476b5f1ed531ed; historical g11/g12 RED is explicitly insufficient.",
+    "G12_TERMINAL_IMMUTABLE": "PASS: the g12 NEEDS_CONTEXT receipt at the exact g15 base has blob 4e5720b6fc1781ece3a09f65e19052c2cdf3f2b1; the same path on origin/execution/h3-e04-multiplacement-preview-20261006-g12 has the identical blob. g15 does not authorize its mutation.",
+    "G13_G14_HISTORICAL_DISPOSITIONS": "PASS: g15 supersession provenance preserves g14 NEEDS_WORK and VERIFIED_PASS dispositions and records that no g14 writer was dispatched. The g14 packet preserves g13 as superseded due to lane-record reuse and records no g13 writer dispatch. g12 remains NEEDS_CONTEXT; no prior packet or receipt is modified.",
+    "UNIQUE_G15_LANE_AND_RECEIPT": "FAIL: named candidate lane-record and terminal-receipt paths are generation-specific, but the write-domain directory scope is not unique to g15; see G15-WRITE-DOMAIN-LANE-001.",
+    "TESTS_AND_TDD": "PASS: packet retains the required generated two-placement target, unit/synthetic regression tests, full generated real-tool integration suite, git diff --check, and pre-edit exact-base RED requirement.",
+    "AUTHORITY_AND_PROHIBITIONS": "PASS: scope is E04 multi-placement local NON_PRODUCTION_PREVIEW consuming accepted E03 v3; write domain excludes upstream E03/schema/core/overlay/Atlas/shared contracts and canonical main. Prohibitions cover protected/archive media, providers/cloud, model changes/downloads, production render/export, Gate promotion, shared Atlas mutation, and Gate-3 plan_digest/EditPlanRevision semantics.",
+    "NO_PRODUCT_EDITS": "PASS: reviewer changed only this unique review receipt."
+  },
+  "PRODUCT_FILES_EDITED": false,
+  "DURABLE_HANDOFF": "g15 writer should not launch from this packet until the lane-record write domain is narrowed as specified in G15-WRITE-DOMAIN-LANE-001. The two prior g14 blocking findings are corrected. This receipt is immutable after terminal commit."
+}
