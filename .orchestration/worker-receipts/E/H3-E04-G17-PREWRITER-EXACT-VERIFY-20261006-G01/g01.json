@@ -1,0 +1,84 @@
+{
+  "schema_version": "peer-exact-verification-receipt-v1",
+  "task": "H3-E04-G17-PREWRITER-EXACT-VERIFY-20261006-G01",
+  "status": "VERIFIED_PASS",
+  "verifier_branch": "verification/h3-e04-g17-prewriter-20261006-g01",
+  "base_sha": "bc4286f77879d2d3afbad48e4812dff5645faf00",
+  "verified_candidate_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E04-G17-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json"
+  ],
+  "verification": {
+    "fresh_fetch": "PASS; origin fetched with prune before inspection",
+    "target_packet": {
+      "path": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17.json",
+      "packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17",
+      "blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+      "controller_packet_base": "bc4286f77879d2d3afbad48e4812dff5645faf00",
+      "controller_base_path_blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+      "result": "PASS"
+    },
+    "integration_candidate": {
+      "branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+      "remote_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+      "head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+      "tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+      "result": "PASS"
+    },
+    "accepted_e03": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "real_plan_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "is_ancestor_of_integration_head": true,
+      "acceptance_receipt_blob": "3a0e143d5aee093a067b59aadb4529865f2f80db",
+      "result": "PASS"
+    },
+    "overlay_and_core": {
+      "overlay_proposal_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-002.json",
+      "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+      "adoption_receipt_path": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-adoption-20261006-g01.json",
+      "adoption_receipt_blob": "40d0f9fded18cab532acfe2ecbb555fd6173c1bc",
+      "frozen_core_path": ".orchestration/remaining-work/prompts/H3-E04/core.json",
+      "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+      "result": "PASS; overlay adopted and pinned frozen core matches"
+    },
+    "consumer_reconciliation": {
+      "g02_path": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
+      "g02_blob": "35507233627f4936239dd2bebda7ebbb604a7420",
+      "accepted_e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "accepted_e03_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "consumer_fingerprint_transition": {
+        "from": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+        "to": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+      },
+      "historical_g01_typo_preserved": "50065fd071c17b3d5658da49532879a28f3bec91",
+      "prior_correction_path": ".orchestration/area-control/E/receipts/H3-E04-v3-accepted-dependency-pin-correction-20261006-g01.json",
+      "prior_correction_blob": "a763140ddb586ebb7fac375c5751c534f6ebb3d8",
+      "result": "PASS; append-only g02 points to accepted E03; historical g01 typo is retained"
+    },
+    "generation_paths": {
+      "lane_record": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g17.json",
+      "writer_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
+      "g17_exclusive_product_write_paths": [
+        "src/gate3/render_adapter.py",
+        "src/vip_fvs/local_preview.py",
+        "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+        "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+      ],
+      "verifier_receipt_path": ".orchestration/worker-receipts/E/H3-E04-G17-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
+      "result": "PASS; exact g17 generation paths and unique verifier receipt path are pinned"
+    },
+    "tdd_and_safety": {
+      "exact_base_preimplementation_red_required": "PASS; packet requires frozen g11 generated-plan target on exact base 3eb604b7ac609a176bba5663f72a76bf9e6997bc / tree 6ba350f3cad51d1c25984f035a476b5f1ed531ed before edits; historical g11/g12 RED is explicitly insufficient",
+      "scope": "PASS; generated/synthetic fixtures and NON_PRODUCTION_PREVIEW only",
+      "timing": "PASS; source-native measured integer PTS and compatible timeline timebase; no semantic timestamps or seconds x nominal FPS",
+      "integrity": "PASS; immutable/hash-checked sources, pinned ffmpeg/ffprobe, bounded/private staging, atomic no-overwrite publication and independently probed output required",
+      "prohibitions": "PASS; no protected/archive media, provider/cloud calls, model changes/downloads, production/export, Gate promotion, canonical-main integration, shared Atlas/schema/E03 changes, or changes to plan_digest/EditPlanRevision semantics",
+      "result": "PASS; packet boundaries are explicit and consistent with cited frozen core/overlay"
+    }
+  },
+  "product_tests_or_edits": "NONE; exact-verification-only task",
+  "findings": [],
+  "push_status": "PENDING"
+}
