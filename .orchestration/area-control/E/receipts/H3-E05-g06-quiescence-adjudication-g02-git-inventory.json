@@ -1,0 +1,262 @@
+{
+  "schema_version": "area-e-git-inventory-checkpoint.v1",
+  "receipt_id": "H3-E05-G06-QUIESCENCE-ADJUDICATION-G02-INVENTORY",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "captured_at": "2026-10-06T13:59:25Z",
+  "controller_head": "b2bbb35d3e82d1043c96f5f8a89cda0603869f81",
+  "controller_tree": "a8e121eafdfe2b1bccdc59f50d1dc83aea0dae14",
+  "g06": {
+    "required_base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "required_base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "local_execution_branch_head": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "local_execution_branch_tree": "45205440b31209afbf3498b793e6a6c7075c7a4e",
+    "local_execution_branch_is_exact_base": false,
+    "remote_execution_branch_present": false,
+    "linked_execution_worktree_present": false,
+    "related_linked_worktrees": [
+      {
+        "path": "/private/tmp/h3-e05-g06-quiescence-g01",
+        "head": "ee4ec29a1b6bad6a4270cb702114d08b537a8bc9",
+        "branch": "refs/heads/reconciliation/e05-g06-quiescence-20261007-g01",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/private/tmp/h3-e05-g08-exact-verify",
+        "head": "29bebc37ec0931818b568c03d80cf2359c1020b9",
+        "branch": "refs/heads/verification/h3-e05-integrated-repair-20261007-g08",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/private/tmp/h3-e05-g08-review",
+        "head": "ff0d6e7e68a1f1924e3b0c8511720204d7c6a768",
+        "branch": "refs/heads/review/h3-e05-integrated-repair-20261007-g08",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/private/tmp/h3-e05-g09-exact-verify",
+        "head": "39608a080fb5044dd4a703e33dfb43fe866d91cf",
+        "branch": "refs/heads/verification/h3-e05-integrated-repair-20261007-g09",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/private/tmp/h3-e05-g09-review",
+        "head": "7649513ec593caa8d65f97355a24ad59d947a8b9",
+        "branch": "refs/heads/review/h3-e05-integrated-repair-20261007-g09",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/private/tmp/h3-e05-prewriter-review-20261007-g03",
+        "head": "9295368153dcc9d9d96db4b1aeffb254eab7cb36",
+        "branch": "refs/heads/review/h3-e05-prewriter-review-20261007-g03",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/private/tmp/h3-e05-qc-receipt-prebuild-audit-20261004",
+        "head": "19fe69cc010f22188da0e1e003aa8d1fcc61de44",
+        "branch": "refs/heads/codex/h3-e05-qc-receipt-prebuild-audit-20261004",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/0cf0/video-intelligence-pipeline",
+        "head": "b9fb5ac042e1ee563e5f59f69cbc87bbe7848df4",
+        "branch": "refs/heads/verification/h3-e05-prewriter-package-20261007-g05",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/124f/video-intelligence-pipeline",
+        "head": "735b9bdfd2e19a5e0926582c0fecb7576b88e837",
+        "branch": "refs/heads/execution/h3-e05-receipt-20261007-g05",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/1bcb/video-intelligence-pipeline",
+        "head": "254a91a5d2b5fe2c81caeb4ffbf77ea4ed2038b0",
+        "branch": "refs/heads/execution/h3-e05-verifier-qc-20261007-g05",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/2a5c/video-intelligence-pipeline",
+        "head": "e9bd95e39d8b206c2f4e243bd47e25285cef851f",
+        "branch": "refs/heads/verification/h3-e05-candidate-20261007-g05",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/2fb8/video-intelligence-pipeline",
+        "head": "7c136cbf154be6ab8083eab77b6034897e44d748",
+        "branch": "refs/heads/verification/h3-e05-integrated-repair-20261007-g06",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/89c5/video-intelligence-pipeline",
+        "head": "0e4cb1e5ecabf9bad55c414f79c7d60e5357f930",
+        "branch": "refs/heads/review/h3-e05-prewriter-package-20261007-g04",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/a281/video-intelligence-pipeline",
+        "head": "33a9cae270d8cc6279d8b8e4eec742474d7512da",
+        "branch": "refs/heads/review/h3-e05-prewriter-package-20261007-g01",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/a498/video-intelligence-pipeline",
+        "head": "0a45f85505ac456e8c8be4bfdedb0a83c71df9ef",
+        "branch": "refs/heads/verification/h3-e05-prewriter-package-20261007-g03",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/b5d1/video-intelligence-pipeline",
+        "head": "1b643d9a79ea9d8a3b9aa131d512959fdf2a1951",
+        "branch": "refs/heads/verification/h3-e05-prewriter-package-20261007-g04",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/c6ec/video-intelligence-pipeline",
+        "head": "309dda117ad72636084956306e7cd7f2a4c06b43",
+        "branch": "refs/heads/verification/h3-e05-prewriter-package-20261007-g01",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/d4dc/video-intelligence-pipeline",
+        "head": "b27781007dbf1dde03208c6c558ac0577bb3e589",
+        "branch": "refs/heads/review/h3-e05-prewriter-package-20261007-g02",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/e0e1/video-intelligence-pipeline",
+        "head": "1807089ead39f5924b20ed1c855e4547ddf8dd0b",
+        "branch": "refs/heads/review/h3-e05-prewriter-package-20261007-g05",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/e20c/video-intelligence-pipeline",
+        "head": "5af6d0b2c15ee6b2575432d0a9746e887b365b37",
+        "branch": "refs/heads/review/h3-e05-integrated-repair-20261007-g06",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/e6c1/video-intelligence-pipeline",
+        "head": "a7775e3816a3eb371b54d242ac71be433eeae63a",
+        "branch": "refs/heads/review/h3-e05-candidate-20261007-g05",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/h3-e05-scoped-locator-v101/video-intelligence-pipeline",
+        "head": "bc6538329154af0cd106d78017c3a23b1cb7806d",
+        "branch": "refs/heads/codex/h3-e05-scoped-locator-successor-core-v101-20261004",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/h3-e05-v101-owner-authority/video-intelligence-pipeline",
+        "head": "389a2d2ca869e467abce0524310145becb6f76ef",
+        "branch": "refs/heads/codex/h3-e05-v101-owner-authority-20261004",
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/h3-e05-v101-owner-review/video-intelligence-pipeline",
+        "head": "389a2d2ca869e467abce0524310145becb6f76ef",
+        "detached": true,
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/h3-e05-v101-review/video-intelligence-pipeline",
+        "head": "bc6538329154af0cd106d78017c3a23b1cb7806d",
+        "detached": true,
+        "status": "CLEAN"
+      },
+      {
+        "path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/h3-e05-core-v1.0.1-proposal",
+        "head": "0fce6f78333736721108e343d812791b76820962",
+        "branch": "refs/heads/codex/h3-e05-core-v1.0.1-proposed-frozen-core",
+        "status": "CLEAN"
+      }
+    ],
+    "relevant_git_refs": [
+      "refs/heads/agent/root-m/HM-honest-path 09a4d2379e0d3ef5c4c9cc2bb6d5485b2d15e054",
+      "refs/heads/agent/root-m/W6b-preview-qc-repair e88cbe818ce64a71ac4f65e0b68958e056839711",
+      "refs/heads/authority-lane/T14-T18 594de80af386803c180e0534faa3d4ab49cfbc0b",
+      "refs/heads/codex/h3-e05-core-v1.0.1-proposed-frozen-core 0fce6f78333736721108e343d812791b76820962",
+      "refs/heads/codex/h3-e05-qc-receipt-prebuild-audit-20261004 19fe69cc010f22188da0e1e003aa8d1fcc61de44",
+      "refs/heads/codex/h3-e05-scoped-locator-successor-core-v101-20261004 bc6538329154af0cd106d78017c3a23b1cb7806d",
+      "refs/heads/codex/h3-e05-v101-owner-authority-20261004 389a2d2ca869e467abce0524310145becb6f76ef",
+      "refs/heads/execution/h3-b02-batch-002-20261003 a0936efd6a53cbca230ba45f68f720f8e05457e3",
+      "refs/heads/execution/h3-b05-batch-006-20261003 bf94bc6cc1f5cd9220529f68fe05f4ceed43cb5a",
+      "refs/heads/execution/h3-e05-integrated-repair-20261007-g06 9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "refs/heads/execution/h3-e05-integrated-repair-20261007-g07 76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "refs/heads/execution/h3-e05-integrated-repair-20261007-g09 76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "refs/heads/execution/h3-e05-receipt-20261007-g05 735b9bdfd2e19a5e0926582c0fecb7576b88e837",
+      "refs/heads/execution/h3-e05-verifier-qc-20261007-g05 254a91a5d2b5fe2c81caeb4ffbf77ea4ed2038b0",
+      "refs/heads/integration/persistent-indexer-ledger-v1-caller-base-v2-20261004 23d7fc6d0879d09f39e05a92290723b39043483d",
+      "refs/heads/reconciliation/e05-g06-quiescence-20261007-g01 ee4ec29a1b6bad6a4270cb702114d08b537a8bc9",
+      "refs/heads/red/R02-fr02-presentation-ordinal 2614bc7e9250573264fbdb0803c8e05c4d398fe0",
+      "refs/heads/repair/h3-c02-p008-staging-failure-20261005 5157bd38fb0e8b861421ea6c9bdc4e05a05a6522",
+      "refs/heads/review/c03-task4-product-A-areaC-v3-0021 38d2068cc861d17415bb5cac80d0926ed72be05e",
+      "refs/heads/review/e02-mat1-authority-20261006-g01 a408e0527718f4003c2256c2b739c9022649cb40",
+      "refs/heads/review/g01-convergence-matrix-task03-exact-diff-20261004 44d0e99db781d76dbc4e9e6d09e535936be0511d",
+      "refs/heads/review/h3-c03-prebuild-lifecycle-audit 32e09d97053d1154e0531852392e9d3ec759123b",
+      "refs/heads/review/h3-e02-c2-producer-e01-20261005 45c2b3d0e31afdce689249e92838ae0536663884",
+      "refs/heads/review/h3-e03-lineage-provenance-plan-20261006-g02 611b6bd0b9a7ec3b60c1818e055c595d6e89117c",
+      "refs/heads/review/h3-e05-candidate-20261007-g05 a7775e3816a3eb371b54d242ac71be433eeae63a",
+      "refs/heads/review/h3-e05-integrated-repair-20261007-g06 5af6d0b2c15ee6b2575432d0a9746e887b365b37",
+      "refs/heads/review/h3-e05-integrated-repair-20261007-g07 0b55c846d6a6b8af5cc36525c932f78e40c268c4",
+      "refs/heads/review/h3-e05-integrated-repair-20261007-g08 ff0d6e7e68a1f1924e3b0c8511720204d7c6a768",
+      "refs/heads/review/h3-e05-integrated-repair-20261007-g09 7649513ec593caa8d65f97355a24ad59d947a8b9",
+      "refs/heads/review/h3-e05-prewriter-package-20261007-g01 33a9cae270d8cc6279d8b8e4eec742474d7512da",
+      "refs/heads/review/h3-e05-prewriter-package-20261007-g02 b27781007dbf1dde03208c6c558ac0577bb3e589",
+      "refs/heads/review/h3-e05-prewriter-package-20261007-g04 0e4cb1e5ecabf9bad55c414f79c7d60e5357f930",
+      "refs/heads/review/h3-e05-prewriter-package-20261007-g05 1807089ead39f5924b20ed1c855e4547ddf8dd0b",
+      "refs/heads/review/h3-e05-prewriter-review-20261007-g03 9295368153dcc9d9d96db4b1aeffb254eab7cb36",
+      "refs/heads/verification/h3-e05-candidate-20261007-g05 e9bd95e39d8b206c2f4e243bd47e25285cef851f",
+      "refs/heads/verification/h3-e05-integrated-repair-20261007-g06 7c136cbf154be6ab8083eab77b6034897e44d748",
+      "refs/heads/verification/h3-e05-integrated-repair-20261007-g07 0b55c846d6a6b8af5cc36525c932f78e40c268c4",
+      "refs/heads/verification/h3-e05-integrated-repair-20261007-g08 29bebc37ec0931818b568c03d80cf2359c1020b9",
+      "refs/heads/verification/h3-e05-integrated-repair-20261007-g09 39608a080fb5044dd4a703e33dfb43fe866d91cf",
+      "refs/heads/verification/h3-e05-prewriter-package-20261007-g01 309dda117ad72636084956306e7cd7f2a4c06b43",
+      "refs/heads/verification/h3-e05-prewriter-package-20261007-g03 0a45f85505ac456e8c8be4bfdedb0a83c71df9ef",
+      "refs/heads/verification/h3-e05-prewriter-package-20261007-g04 1b643d9a79ea9d8a3b9aa131d512959fdf2a1951",
+      "refs/heads/verification/h3-e05-prewriter-package-20261007-g05 b9fb5ac042e1ee563e5f59f69cbc87bbe7848df4",
+      "refs/remotes/origin/codex/h3-e05-core-v1.0.1-proposed-frozen-core 0fce6f78333736721108e343d812791b76820962",
+      "refs/remotes/origin/codex/h3-e05-qc-receipt-prebuild-audit-20261004 19fe69cc010f22188da0e1e003aa8d1fcc61de44",
+      "refs/remotes/origin/codex/h3-e05-scoped-locator-successor-core-v101-20261004 bc6538329154af0cd106d78017c3a23b1cb7806d",
+      "refs/remotes/origin/codex/h3-e05-v101-owner-authority-20261004 389a2d2ca869e467abce0524310145becb6f76ef",
+      "refs/remotes/origin/execution/h3-b02-batch-002-20261003 a0936efd6a53cbca230ba45f68f720f8e05457e3",
+      "refs/remotes/origin/execution/h3-b05-batch-006-20261003 bf94bc6cc1f5cd9220529f68fe05f4ceed43cb5a",
+      "refs/remotes/origin/execution/h3-e05-integrated-repair-20261007-g09 76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "refs/remotes/origin/execution/h3-e05-receipt-20261007-g05 735b9bdfd2e19a5e0926582c0fecb7576b88e837",
+      "refs/remotes/origin/execution/h3-e05-verifier-qc-20261007-g05 254a91a5d2b5fe2c81caeb4ffbf77ea4ed2038b0",
+      "refs/remotes/origin/integration/persistent-indexer-ledger-v1-caller-base-v2-20261004 23d7fc6d0879d09f39e05a92290723b39043483d",
+      "refs/remotes/origin/reconciliation/e05-g06-quiescence-20261007-g01 ee4ec29a1b6bad6a4270cb702114d08b537a8bc9",
+      "refs/remotes/origin/repair/h3-c02-p008-staging-failure-20261005 5157bd38fb0e8b861421ea6c9bdc4e05a05a6522",
+      "refs/remotes/origin/review/c03-task4-product-A-areaC-v3-0021 38d2068cc861d17415bb5cac80d0926ed72be05e",
+      "refs/remotes/origin/review/e02-mat1-authority-20261006-g01 a408e0527718f4003c2256c2b739c9022649cb40",
+      "refs/remotes/origin/review/h3-e03-lineage-provenance-plan-20261006-g02 611b6bd0b9a7ec3b60c1818e055c595d6e89117c",
+      "refs/remotes/origin/review/h3-e05-candidate-20261007-g05 a7775e3816a3eb371b54d242ac71be433eeae63a",
+      "refs/remotes/origin/review/h3-e05-integrated-repair-20261007-g06 5af6d0b2c15ee6b2575432d0a9746e887b365b37",
+      "refs/remotes/origin/review/h3-e05-integrated-repair-20261007-g08 ff0d6e7e68a1f1924e3b0c8511720204d7c6a768",
+      "refs/remotes/origin/review/h3-e05-integrated-repair-20261007-g09 7649513ec593caa8d65f97355a24ad59d947a8b9",
+      "refs/remotes/origin/review/h3-e05-prewriter-package-20261007-g01 33a9cae270d8cc6279d8b8e4eec742474d7512da",
+      "refs/remotes/origin/review/h3-e05-prewriter-package-20261007-g02 b27781007dbf1dde03208c6c558ac0577bb3e589",
+      "refs/remotes/origin/review/h3-e05-prewriter-package-20261007-g04 0e4cb1e5ecabf9bad55c414f79c7d60e5357f930",
+      "refs/remotes/origin/review/h3-e05-prewriter-package-20261007-g05 1807089ead39f5924b20ed1c855e4547ddf8dd0b",
+      "refs/remotes/origin/review/h3-e05-prewriter-review-20261007-g03 9295368153dcc9d9d96db4b1aeffb254eab7cb36",
+      "refs/remotes/origin/verification/h3-e05-candidate-20261007-g05 e9bd95e39d8b206c2f4e243bd47e25285cef851f",
+      "refs/remotes/origin/verification/h3-e05-integrated-repair-20261007-g06 7c136cbf154be6ab8083eab77b6034897e44d748",
+      "refs/remotes/origin/verification/h3-e05-integrated-repair-20261007-g08 29bebc37ec0931818b568c03d80cf2359c1020b9",
+      "refs/remotes/origin/verification/h3-e05-integrated-repair-20261007-g09 39608a080fb5044dd4a703e33dfb43fe866d91cf",
+      "refs/remotes/origin/verification/h3-e05-prewriter-package-20261007-g01 309dda117ad72636084956306e7cd7f2a4c06b43",
+      "refs/remotes/origin/verification/h3-e05-prewriter-package-20261007-g03 0a45f85505ac456e8c8be4bfdedb0a83c71df9ef",
+      "refs/remotes/origin/verification/h3-e05-prewriter-package-20261007-g04 1b643d9a79ea9d8a3b9aa131d512959fdf2a1951",
+      "refs/remotes/origin/verification/h3-e05-prewriter-package-20261007-g05 b9fb5ac042e1ee563e5f59f69cbc87bbe7848df4"
+    ]
+  },
+  "prior_thread_inventory_evidence": {
+    "receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json",
+    "statement": "No matching H3-E05/G06 thread was present in one diagnostic inventory; clientThreadId remained unresolved and optional metadata.",
+    "fresh_inventory_call_made": false
+  },
+  "remote_receipt_refs": [
+    "origin/reconciliation/e05-g06-quiescence-20261007-g01@ee4ec29a1b6bad6a4270cb702114d08b537a8bc9",
+    "origin/execution/h3-e05-integrated-repair-20261007-g09@76e3649eb2f403da3fcdf81769e4581a5e7e3011"
+  ]
+}

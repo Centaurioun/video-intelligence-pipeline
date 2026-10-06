@@ -1,0 +1,81 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02",
+  "task_type": "INDEPENDENT_GIT_BACKED_QUIESCENCE_ADJUDICATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "base": {
+    "sha": "b2bbb35d3e82d1043c96f5f8a89cda0603869f81",
+    "tree": "a8e121eafdfe2b1bccdc59f50d1dc83aea0dae14",
+    "branch": "controller/area/E"
+  },
+  "read_only_scope": [
+    ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json",
+    ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-writer-dispatch.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-reconciliation-20261007-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-reconciliation.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-git-inventory.json",
+    ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json"
+  ],
+  "candidate": {
+    "branch": "reconciliation/e05-g06-quiescence-adjudication-20261007-g02",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02/g02.json"
+  },
+  "objective": "Independently adjudicate whether the combined durable evidence proves G06 writer quiescence or whether it remains PEER_EXECUTION_UNOBSERVED. Specifically evaluate the one diagnostic thread inventory recorded in the original G06 dispatch-failure reconciliation (no matching H3-E05/G06 thread; unresolved clientThreadId), the later correction requiring conservative unobserved treatment, the fresh Git worktree/ref inventory checkpoint, exact local G06 branch head/tree/reflog, remote G06 ref absence, and absence of a G06 terminal receipt. Do not call list_threads, wait for chat, require a resolved thread ID, alter any branch/worktree, or dispatch a product writer. Apply lifecycle v2 conservatively: return QUIESCENT_PROVEN only if the evidence establishes the worker handle is missing AND no G06 writer worktree/branch ownership remains; otherwise return QUIESCENCE_NOT_ESTABLISHED with the precise missing evidence. Record both the routing mode PEER_THREAD and requested Luna Medium. Commit and non-force push only your unique immutable terminal receipt.",
+  "execution_environment": {
+    "mode": "PROJECTLESS_TOP_LEVEL_LOCAL",
+    "repository_path": "/private/tmp/area-controller-e-20261005",
+    "peer_worktree_path": "/private/tmp/h3-e05-g06-quiescence-g02",
+    "worktree_command": "git -C /private/tmp/area-controller-e-20261005 worktree add /private/tmp/h3-e05-g06-quiescence-g02 reconciliation/e05-g06-quiescence-adjudication-20261007-g02",
+    "required_start_sha": "b2bbb35d3e82d1043c96f5f8a89cda0603869f81",
+    "required_start_tree": "a8e121eafdfe2b1bccdc59f50d1dc83aea0dae14",
+    "do_not_create_branch_from_default": true
+  },
+  "required_checks": [
+    "verify exact task and inventory checkpoint hashes from origin/controller/area/E, including expected SHA256 values in evidence_expected",
+    "verify G06 local branch SHA/tree/reflog and all related linked worktree ownership",
+    "verify remote G06 execution ref and G06 terminal receipt absence/presence after fresh fetch",
+    "adjudicate original one-time thread_inventory statement against later unobserved correction without a new app/chat query",
+    "do not infer quiescence from remote-ref absence alone",
+    "no product edits, no branch/worktree mutation, no duplicate writer"
+  ],
+  "forbidden": [
+    "No product source/test edits",
+    "No G06/G09 branch or worktree mutation",
+    "No controller/task/overlay/shared Atlas mutation",
+    "No product writer dispatch",
+    "No list_threads/read_thread/chat wait",
+    "No providers/models/protected/archive/production operations",
+    "No canonical-main integration"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "quiescence_disposition": [
+      "QUIESCENT_PROVEN",
+      "QUIESCENCE_NOT_ESTABLISHED"
+    ],
+    "receipt_commit_non_force_push_required": true
+  },
+  "evidence_expected": {
+    "inventory_checkpoint_path": ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-git-inventory.json",
+    "inventory_checkpoint_sha256": "f076370857009c8d9390d7ae019500c3e5fe93ab41415464c08e964387a14a8e",
+    "launch_task_sha256": "52f47e14ff443b9b50b3486f53f0c2d2a18ef5887a31424f6e3239bafbf886d8",
+    "launch_overlay_sha256": "4d7a5395d9fdbb9cfa1e1cca6fff3099b04b0e4b5b2dd99c98d4afff88954cc2",
+    "g06_dispatch_receipt_sha256": "134172e342b1b586c2bc2027e49fac176d00be27b3ad5c51a2f54354544ad561"
+  }
+}
