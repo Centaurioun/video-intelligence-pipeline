@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:27:13+03:00",
   "coordination_ref": "refs/heads/controller/area/E",
-  "area_status": "RUNNING",
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
   "goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -355,7 +355,7 @@
     {
       "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G13",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCHED_NO_GIT_DELTA_OBSERVED",
+      "status": "TERMINAL_NEEDS_CONTEXT_NO_PRODUCT_PROGRESS_WRITER_QUIESCENT",
       "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g13",
       "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
       "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
@@ -382,7 +382,7 @@
     {
       "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
       "worker_mode": "PEER_THREAD",
-      "status": "AUTHORIZED_PRE_DISPATCH_WORKTREE_GATE",
+      "status": "ACCEPTED_VERIFIED_WRITER_QUIESCENT",
       "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
       "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
       "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
@@ -395,9 +395,35 @@
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "observed_routing": "NOT_OBSERVED"
+    },
+    {
+      "task_packet_id": "H3-E05-G14-INDEPENDENT-REVIEW-20261006",
+      "worker_mode": "PEER_THREAD",
+      "status": "TERMINAL_APPROVE",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "terminal_head": "47c5233d8876f02f398bd8cd17cccf3c3968f9b5",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E05-G14-INDEPENDENT-REVIEW-20261006/g14.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium"
+    },
+    {
+      "task_packet_id": "H3-E05-G14-EXACT-VERIFICATION-20261006",
+      "worker_mode": "PEER_THREAD",
+      "status": "TERMINAL_VERIFIED_PASS",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "terminal_head": "b348e074b234a0506352e7e62e5dd050c96c2fd7",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium"
     }
   ],
-  "dependency_waits": [],
+  "dependency_waits": [
+    {
+      "node_id": "H3-E05-SHARED-ATLAS-ADOPTION",
+      "kind": "EXTERNAL_AUTHORITY",
+      "required_state": "Separately authorized shared-controller writer adopts the exact verified E05 proposal and recalculates downstream READY state."
+    }
+  ],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
@@ -685,9 +711,12 @@
     ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-g02-terminal-reconciliation-20261006-g02.json",
     ".orchestration/area-control/E/receipts/H3-E05-G12-terminal-reconciliation-20261007-G01.json",
     ".orchestration/area-control/E/receipts/OWNER-ACTION-E05-G12-RECEIPT-TEST-FIXTURES-20261007-G01.json",
-    ".orchestration/area-control/E/receipts/H3-E05-stale-prepared-g09-gate-entry-reconciliation-20261007-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E05-stale-prepared-g09-gate-entry-reconciliation-20261007-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
+    ".orchestration/area-control/E/proposals/H3-E05-G14-atlas-adoption-proposal-20261006.json",
+    ".orchestration/area-control/E/receipts/AREA-E-terminal-reconciliation-20261006-G01.json"
   ],
-  "updated_at": "2026-10-06T18:34:12Z",
+  "updated_at": "2026-10-06T18:46:19Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -896,12 +925,9 @@
     "area_disposition": "ACCEPTED; E04 MUST BE RECONCILED AGAINST EXACT V3 DEPENDENCY BEFORE NEW WRITER"
   },
   "authority_frontier": {
-    "task_id": "H3-E04",
-    "status": "E04 G06 NEEDS_CONTEXT; NO PRODUCT DIFF; BOUNDED REMEDIATION IN PROGRESS",
-    "accepted_predecessor_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
-    "old_consumed_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
-    "proposed_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
-    "proposal_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c"
+    "task_id": "H3-E05",
+    "status": "ACCEPTED_VERIFIED; downstream recalculation awaits serialized shared Atlas adoption",
+    "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905"
   },
   "latest_e04_reconciliation": {
     "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g02",
@@ -1529,7 +1555,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "G14_AUTHORIZED_PRE_DISPATCH_WORKTREE_GATE",
+    "status": "ACCEPTED_VERIFIED_WAITING_SERIALIZED_ATLAS_ADOPTION",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -2134,7 +2160,10 @@
     "g12_worktree_checkpoint": ".orchestration/area-control/E/receipts/H3-E05-G12-dispatch-worktree-checkpoint-20261007-g01.json",
     "g12_initial_worktree_head": "1cb9ecb2ca39728e2f04b63d9e380dcdd7566ec7",
     "g12_exact_base_switch_required": true,
-    "g12_candidate_remote_head": "14eacfb15747928542a58060471eeac541f5860c"
+    "g12_candidate_remote_head": "14eacfb15747928542a58060471eeac541f5860c",
+    "accepted_candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
+    "atlas_adoption_proposal": ".orchestration/area-control/E/proposals/H3-E05-G14-atlas-adoption-proposal-20261006.json"
   },
   "latest_g06_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
   "latest_g09_postcandidate_gate_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g09-postcandidate-gates-reconciliation-20261007-g01.json",

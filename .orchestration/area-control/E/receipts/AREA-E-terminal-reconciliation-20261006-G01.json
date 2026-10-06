@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-controller-terminal-reconciliation-v1",
+  "receipt_id": "AREA-E-TERMINAL-RECONCILIATION-20261006-G01",
+  "area": "E",
+  "terminal_state": "WAITING_EXTERNAL_DEPENDENCY",
+  "goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
+  "completed_local_tasks": {
+    "E02": {"status": "ACCEPTED_VERIFIED_CONSUMER_RECONCILED", "candidate_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240", "terminal_head": "962bd5521f13e10b4717954c9851cfe7f1bfeb07"},
+    "E03": {"status": "ACCEPTED_BY_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION", "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374"},
+    "E04": {"status": "ACCEPTED_AFTER_REVIEW_VERIFICATION_AND_CONSUMER_RECONCILIATION", "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"},
+    "E05": {"status": "ACCEPTED_VERIFIED", "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f", "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json"}
+  },
+  "writer_quiescence": {
+    "G13": "TERMINAL_NEEDS_CONTEXT_NO_PRODUCT_PROGRESS_WRITER_QUIESCENT",
+    "G14": "DONE_WRITER_QUIESCENT"
+  },
+  "no_independent_e_work_remaining": true,
+  "external_dependency": {
+    "kind": "EXTERNAL_AUTHORITY",
+    "node_id": "H3-E05-SHARED-ATLAS-ADOPTION",
+    "required_state": "Separately authorized shared-controller writer adopts the exact verified E05 candidate proposal and recalculates downstream READY state.",
+    "authority_base_ref": "refs/heads/main",
+    "authority_base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "observed_h3_e05_state": "PLANNED",
+    "adoption_proposal": ".orchestration/area-control/E/proposals/H3-E05-G14-atlas-adoption-proposal-20261006.json"
+  },
+  "shared_atlas_mutated": false,
+  "open_outbound_request_ids": [],
+  "open_seam_ids": [],
+  "protected_boundaries_observed": "No protected/archive media, provider/cloud calls, model changes/downloads, production render/export, Gate promotion, canonical-main integration, force push, destructive Git, or unauthorized product paths were used.",
+  "reconciled_at_utc": "2026-10-06T18:46:19Z"
+}
