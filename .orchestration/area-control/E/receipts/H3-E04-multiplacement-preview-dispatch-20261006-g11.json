@@ -24,5 +24,10 @@
   "candidate_branch_precreated_and_pushed": true,
   "worktree_preprovisioned_clean": true,
   "completion_transport": "remote candidate branch and unique terminal Git receipt; no waiting for chat",
-  "dispatched_at_utc": "2026-10-06T07:22:27.523165+00:00"
+  "dispatched_at_utc": "2026-10-06T07:22:27.523165+00:00",
+  "dispatch_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+  "thread_id": "01a11017-fc8d-7ca0-83d6-cb03254a285d",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-06/h3-e04-multiplacement-preview-g11/outputs",
+  "accepted_at_utc": "2026-10-06T07:23:04.882219+00:00"
 }
