@@ -1,0 +1,84 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "TASK": "H3-C03",
+  "STATUS": "VERIFIED_PASS",
+  "CANDIDATE_SHA": "59c23f3dfd5922994c19919c809a2aab9485334b",
+  "CANDIDATE_TREE": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+  "ACCEPTED_BASE_A_SHA": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "CANDIDATE_ANCESTRY_FROM_A": "PASS",
+  "CANDIDATE_TERMINAL_HEAD": "2c54144fabab0ac048af17fc112770c870cadc22",
+  "CANDIDATE_TERMINAL_RECEIPT": {
+    "path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-REMOVAL-DISPOSITION-REPAIR/areaC-v3-20261006-0074.json",
+    "blob": "68a5f3b36bf44de514774114dcd86a6744588597",
+    "status": "BUILD_GREEN",
+    "head_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "head_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810"
+  },
+  "VERIFICATION_PACKET": {
+    "ref": "controller/area/C",
+    "commit": "92e625ebcfb3ad1f35c2e8050694b86affc0ef08",
+    "path": ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-packet.json",
+    "packet_id": "C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH",
+    "generation": "areaC-v3-20261006-0082"
+  },
+  "REQUESTED_ROUTING": {
+    "MODEL": "gpt-6-luna",
+    "REASONING": "medium"
+  },
+  "OBSERVED_ROUTING": "NOT_AVAILABLE_TO_WORKER",
+  "CHECKS": {
+    "candidate_identity_tree_ancestry_terminal_receipt_and_write_domain": {
+      "status": "PASS",
+      "observed": "Exact candidate SHA/tree matched; accepted A is an ancestor; terminal repair receipt blob and identity matched; candidate A-to-HEAD changed paths were limited to the two H3-C03 product/test files and the prior repair progress/receipt files. Verification branch was clean before writing this receipt."
+    },
+    "focused_suite": {
+      "status": "PASS",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      "observed": "38 passed in 2.92s"
+    },
+    "git_diff_check_A_to_candidate": {
+      "status": "PASS",
+      "command": "git diff --check b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe 59c23f3dfd5922994c19919c809a2aab9485334b",
+      "observed": "exit 0; no whitespace errors"
+    },
+    "accepted_launch_packet_preflight": {
+      "status": "PASS",
+      "context": {
+        "worktree": "/private/tmp/c03-task6-accepted-launch-head-c-areaC",
+        "head": "fbd3ae9691441c1de832a8c923084d8127b5d52e"
+      },
+      "command": "PYTHONPATH=experiments:src:. python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      "observed": "status PASS; current main 9f95b25f93cf6e5011b966209d882bc0fb2e60e6; base A b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe; contract fingerprints MATCH; dependencies MATCH; materialized base AUTHENTICATED"
+    },
+    "authorized_BUILD_workspace_preflight": {
+      "status": "PASS",
+      "context": {
+        "launch_worktree": "/private/tmp/c03-task6-accepted-launch-head-c-areaC",
+        "launch_head": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+        "workspace_worktree": "/private/tmp/c03-shared-authority-workspace-A-g56",
+        "workspace_branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
+        "workspace_head": "ab519b9ebab8fe43e6256430d5455bada6434ca6"
+      },
+      "command": "PYTHONPATH=experiments:src:. python3 scripts/preflight-remaining-work-launch.py workspace --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json --worktree /private/tmp/c03-shared-authority-workspace-A-g56",
+      "observed": "status PASS; dependency materialization AUTHENTICATED_PROJECTION; H3-B02 f7f415648e4e7521502efe8da7fd0f352d8fc7bc; H3-C02 44a7d4d931d5219efc781f8da54fab850ba8bcc1"
+    },
+    "canonical_atlas_verifier": {
+      "status": "PASS",
+      "context": "/private/tmp/c03-task6-accepted-launch-head-c-areaC at fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "command": "PYTHONPATH=experiments:src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "observed": "ATLAS-VERIFY status=PASS"
+    },
+    "chronological_RED_preservation": {
+      "status": "PASS",
+      "observed": "Original feature chronological RED remains NOT_OBSERVED as recorded in the terminal repair receipt; repair regression RED is not represented as replacing it."
+    }
+  },
+  "ENVIRONMENT_NOTES": [
+    "The literal packet preflight command using `python` could not start because this shell has no `python` command. Re-ran with `python3` and PYTHONPATH=experiments:src:.; packet preflight passed.",
+    "The worker cannot introspect runtime model identity; observed routing is recorded as NOT_AVAILABLE_TO_WORKER, separately from the requested Luna Medium routing."
+  ],
+  "EXCLUSIVE_WRITE_PATH": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082.json",
+  "WORKTREE": "/private/tmp/c03-lifecycle-v103-verify-post-auth-areaC-v3-0082",
+  "BRANCH": "verify/c03-lifecycle-v103-post-auth-areaC-v3-0082",
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH"
+}
