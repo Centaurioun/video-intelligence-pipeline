@@ -1,0 +1,52 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REPAIR-20261006-G03",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "SUBSTANTIAL_DESIGN_REPAIR_AFTER_GATING_REVIEW",
+  "base_sha": "2ac23ec04bf56bbd921d8e490eb246a4d4739874",
+  "base_tree": "3bb0ee7ad16bf1461e485e7a8b2a05cfa82e51d1",
+  "candidate_branch": "planning/baux-identity-layered-design-20261006-g03",
+  "candidate_worktree": "/private/tmp/baux-identity-layered-design-20261006-g03",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g03.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REPAIR-20261006-G03/g03.json"
+  ],
+  "read_scope": [
+    "G02 proposal at df2012358030223c564b47e3f23b357d6d316398 and G02 terminal branch tip 2ac23ec04bf56bbd921d8e490eb246a4d4739874",
+    "Independent G02 review memo/receipt at review branch tip 67dd6f163be240b4f7c84077a2a722adb7f4be3e",
+    "Current approved T1 candidate-admission, T2/T3 trust/license interfaces, owner trust/license decision, Manifest-v2 T1-T5, processor Gen3 evidence, and current B-AUX evidence reconciliation",
+    "Full B05 objective requiring trust-root digest, exact license disposition digest, exact purpose, four independent gates, exact-purpose owner disposition, and fail-closed T5"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Produce a corrected, non-authoritative, independently reviewable design proposal that resolves the G02 P1 cycle against the actual approved T3 schema. The final versioned candidate identity must bind exact trust-root record content digest, exact license disposition record content digest, and exact purpose, while the exact-purpose owner disposition must bind the same final identity required by the four gates. Preserve evidence that no current approved contract settles the composite identity or processor_binding_digest.",
+  "required_analysis": [
+    "Read the exact integrated T3 license-disposition schema and record fields; do not describe an embedded owner disposition as detached unless the proposal explicitly versions and changes that interface.",
+    "Design a closed, non-circular record graph. Evaluate a subject identity; immutable trust-root and license-use/disposition records bound to the subject and purpose; a final candidate-admission identity hashing those exact record digests and purpose; and a separate immutable exact-purpose owner attestation created afterward that binds the final identity and references the same T3 license record. Explain why this does or does not preserve the required meaning of exact license disposition digest. Do not assume this structure is approved.",
+    "Make every object and digest explicit: which exact bytes are hashed into final identity, which object carries final candidate_identity_sha256, which carries subject identity, which object carries the owner's exact-purpose disposition, and how T1's four gate results plus owner disposition all bind the same final identity and purpose without recursion.",
+    "Compare viable alternatives and identify all new versioned T1/T2/T3/T4/T5 schema, record, verifier, cross-record, and plan changes. Preserve current schemas and records as historical; do not mutate them.",
+    "State G01-to-G02-to-G03 differences explicitly. G01 recommended a separate evidence aggregate; G02 attempted a subject/final identity split but left the embedded T3 owner field circular; G03 must say exactly what changes and what still requires owner authority.",
+    "Retain the four independent gates, F4R exact accepted status, Gen3 T1 processor evidence separately from the unapproved processor_binding_digest formula, and fail-closed single-weight v1 boundary unless existing authority proves otherwise.",
+    "Provide an exact owner decision packet within the memo: proposed contract, prior-draft differences, reviewed alternatives, T5 consequences, and whether new authority is required. Keep T5 locked and do not compute identity/admission."
+  ],
+  "forbidden": [
+    "No product/test/schema edits, implementation planning, task-plan mutation, or owner-authority mutation.",
+    "No candidate-224 identity computation, admission decision, T4/T5 dispatch, model execution/download, provider/cloud call, external evidence retrieval, or protected media.",
+    "No canonical main, Atlas, contract-registry, or other area coordination-ref mutation."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REPAIR-20261006-G03/g03.json",
+  "terminal_status_enum": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+  "required_receipt_fields": [
+    "worker_mode=PEER_THREAD",
+    "requested_model and requested_reasoning; observed separately or NOT_OBSERVED",
+    "exact base SHA/tree and candidate SHA/tree",
+    "changed paths and memo path",
+    "exact consumed authority refs/SHAs",
+    "G02 review findings disposition and owner-boundary finding",
+    "no identity computation/admission and no forbidden activity",
+    "terminal status and non-force push status"
+  ],
+  "created_at": "2026-10-06T20:34:46+03:00"
+}
