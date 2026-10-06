@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E04-MULTIPLACEMENT-ARCHITECTURE-REVIEW-20261006-g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "terminal_status": "DONE",
+  "TASK": "H3-E04 multi-placement architecture reconsideration",
+  "STATUS": "DONE",
+  "DISPOSITION": "IMPLEMENTATION_DETAIL_WITHIN_FROZEN_CORE",
+  "BASE_SHA": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+  "BASE_TREE": "4c5e9650456b385e209ce52114cb7ac37832781e",
+  "CANDIDATE_BRANCH": "analysis/h3-e04-multiplacement-architecture-20261006-g01",
+  "ANALYSIS_COMMIT_SHA": "72303b1ee998c8dabbdef47a25c429e47d2bab93",
+  "ANALYSIS_COMMIT_TREE": "0d9063c4f6c8b5271fad7bcb4aa882f5e8d90601",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-E04/architecture-reconsideration/g01.json",
+    ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-ARCHITECTURE-REVIEW/g01.json"
+  ],
+  "FOCUSED_TESTS": "NOT_RUN_BY_TASK_CONTRACT",
+  "CANDIDATE_GENERATION": "g01 architecture analysis; no product implementation candidate",
+  "CONTRACT_DELTAS": [
+    "Aggregate authorization/artifact representation is permitted by the frozen core; proposed versioned ordered digest preimages and data model are in the durable analysis.",
+    "E05 should reconcile its task-local producer artifact consumer fingerprint after E04 implementation acceptance."
+  ],
+  "PROBLEMS": [],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-E04/architecture-reconsideration/g01.json",
+  "UNLOCKS": "E04 implementation can proceed within frozen core using the specified aggregate binding, contiguous source-native video composition, and singleton compatibility design.",
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH",
+  "RECEIPT_IMMUTABILITY": "This terminal receipt is committed once and must not be amended after terminal commit."
+}
