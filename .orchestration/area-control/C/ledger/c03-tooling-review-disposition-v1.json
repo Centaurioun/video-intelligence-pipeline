@@ -1,0 +1,46 @@
+{
+  "schema_version": "area-gating-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0011",
+  "disposition_mode": "CONTROLLER_INLINE",
+  "disposition": "APPROVE",
+  "acceptance": "GATING_REVIEW_ACCEPTED",
+  "consumed_product_candidate": {
+    "branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+    "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+    "terminal_branch_head": "d24c3618ec9923965e086a60f0a3e44d2810765d"
+  },
+  "review_receipt": {
+    "branch": "review/c03-tooling-20261006-areaC-v3-0011",
+    "commit": "481f77412605042574847bab0b07372ad86718e6",
+    "tree": "af8ed2fbc144e912f3088b1a8db90705e3345054",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-INDEPENDENT-REVIEW/areaC-v3-20261006-0011.json",
+    "receipt_blob": "dd0db170ef1cec0f9f043cff5595793d864e8161",
+    "status": "DONE",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED",
+    "disposition": "APPROVE",
+    "findings": []
+  },
+  "remote_reconciliation": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "controller_area_C_at_review_dispatch": "53de9606070687555b2928fb2da876831f0a4633",
+    "review_branch_remote_head": "481f77412605042574847bab0b07372ad86718e6",
+    "review_branch_changed_paths": [
+      ".orchestration/worker-receipts/C/C03-TOOLING-INDEPENDENT-REVIEW/areaC-v3-20261006-0011.json"
+    ],
+    "review_branch_git_diff_check": "PASS",
+    "non_force_push": "CONFIRMED_BY_SUCCESSFUL_GIT_PUSH_AND_FRESH_REMOTE_FETCH",
+    "receipt_immutable_at_observation": true
+  },
+  "findings": [],
+  "next_gate": "Await exact verification receipt for the same immutable product candidate. Task A remains closed until that receipt is independently reconciled and Task 3 is accepted.",
+  "observed_at": "2026-10-06T04:07:41Z"
+}
