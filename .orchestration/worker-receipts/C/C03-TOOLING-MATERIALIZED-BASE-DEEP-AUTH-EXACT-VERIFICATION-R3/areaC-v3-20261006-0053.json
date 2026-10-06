@@ -1,0 +1,53 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3",
+  "worker_generation": "areaC-v3-20261006-0053",
+  "status": "NEEDS_CONTEXT",
+  "actual_mode": "PEER_THREAD",
+  "model_identity": {
+    "requested": {"family": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
+    "observed": {"model_id": "NOT_EXPOSED", "reasoning": "NOT_EXPOSED", "source": "Runtime model metadata was not exposed to this peer thread."}
+  },
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+    "base_sha": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "candidate_sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "candidate_tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+    "candidate_parent": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "changed_paths": ["scripts/remaining_work_materialized_base.py", "tests/scripts/test_materialized_base_validation.py"],
+    "candidate_unchanged": true,
+    "writer_terminal_commit": "c08d4913a312c5f52dbd122d6ec4054e80c3550e",
+    "writer_terminal_receipt_blob": "e572c3a7ecb633c81098bdc93a138e05a0fdb2ff"
+  },
+  "verification_context": {
+    "status": "NEEDS_CONTEXT",
+    "base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "base_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "workspace": "/private/tmp/c03-verify-context-0053-oVFtYT",
+    "candidate_and_accepted_task4_product_mutation": false,
+    "test_support_commits": ["1c3725039b0b844249d7273a4aed4ffaf3f1650e", "09259fc83bf7ead39d2b666912d1bf25824f5c72"],
+    "files": {
+      "scripts/remaining_work_materialized_base.py": {"source": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4", "expected_blob": "236d00f4f2158325a327f5b9dded911903445173", "actual_blob": "236d00f4f2158325a327f5b9dded911903445173"},
+      "tests/scripts/test_materialized_base_validation.py": {"source": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4", "expected_blob": "f8e339706fe7158ea58da153d6809b48fbbb2571", "actual_blob": "f8e339706fe7158ea58da153d6809b48fbbb2571"},
+      "tests/scripts/test_remaining_work_contracts.py": {"source": "1c3725039b0b844249d7273a4aed4ffaf3f1650e", "expected_blob": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6", "actual_blob": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6"},
+      "tests/scripts/test_contract_transition_ledger_schema.py": {"source": "1c3725039b0b844249d7273a4aed4ffaf3f1650e", "expected_blob": "2c812a3a8722efb5627ab391541b7b8117bc4013", "actual_blob": "2c812a3a8722efb5627ab391541b7b8117bc4013"},
+      "tests/scripts/test_verify_remaining_work_atlas.py": {"source": "09259fc83bf7ead39d2b666912d1bf25824f5c72", "expected_blob": "2e5cf992d5a074475b2bd5f9ddc5a368235f31ea", "actual_blob": "2e5cf992d5a074475b2bd5f9ddc5a368235f31ea"}
+    },
+    "blocking_mismatch": "Accepted Task4 A b2476d4 leaves H3-C03 prompt_core_ref at .orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md, while accepted support test test_c03_v102_snapshot_is_preserved_and_v103_is_current_activation requires v1.0.3/core.md to be active. The Task4 A authorized by this packet does not supply that Task5 B state. Controller explicitly instructed this generation not to widen context to Task5 B; fresh verifier/context reconciliation required."
+  },
+  "checks": {
+    "fresh_fetch_and_identity": {"status": "PASS", "result": "Fetched origin. Candidate SHA/tree/parent and exact two changed paths matched packet. Accepted Task4 A, both support SHAs/trees, and writer receipt blob matched pinned identities. Assigned terminal branch remote ref was absent before receipt creation."},
+    "focused_candidate_test": {"status": "PASS", "command": "python -m pytest -q tests/scripts/test_materialized_base_validation.py (using existing /private/tmp/c03-task4-task5-gate0-venv Python)", "result": "34 passed in 3.52s against unmodified exact candidate checkout."},
+    "required_regression_suite": {"status": "NEEDS_CONTEXT", "command": "PYTHONPATH=src:scripts:. /private/tmp/c03-task4-task5-gate0-venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py", "result": "231 passed, 1 failed in 137.96s. Sole failure: test_c03_v102_snapshot_is_preserved_and_v103_is_current_activation; pinned Task4 A has v1.0.2 active but support assertion expects v1.0.3 active."},
+    "focused_auth_and_ledger_regressions": {"status": "PASS", "command": "PYTHONPATH=src:scripts:. Python -m pytest -q tests/scripts/test_materialized_base_validation.py tests/scripts/test_remaining_work_contracts.py -k 'omitted or exact_c03_v2_edge_three or malformed_or_near_miss'", "result": "8 passed, 86 deselected in 3.04s; covers omitted-ref exact authentication, tampered omitted-ref fail-closed, malformed profiles, and exact C02 edge 3."},
+    "atlas_verifier": {"status": "PASS", "command": "PYTHONPATH=src:scripts:. Python scripts/verify-remaining-work-atlas.py --require-prompt-metadata", "result": "ATLAS-VERIFY status=PASS."},
+    "diff_check": {"status": "PASS", "command": "git diff --check 2836bb45^ 2836bb45", "result": "No whitespace errors."},
+    "gitleaks": {"status": "PASS", "command": "gitleaks git --no-banner --redact --log-opts='2836bb45^..2836bb45' .", "result": "1 commit scanned; no leaks found."},
+    "workspace_verifier": {"status": "FAIL_INHERITED_FINDINGS_PRESERVED", "command": "scripts/verify-workspace.sh", "exit_code": 1, "findings": ["local branch is not main", "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match", "src/vip_fvs/multi_source_index.py classified UNAUTHORIZED", "src/vip_fvs/semantic_index.py classified UNAUTHORIZED"], "adjudication": "No verifier, allowlist, reference-pack, candidate, or accepted Task4 product changes made."}
+  },
+  "environment_attempts": ["Initial python command was unavailable; python3 did not have pytest. Reused existing /private/tmp/c03-task4-task5-gate0-venv; no package installation.", "First combined-suite attempt omitted PYTHONPATH and failed collection; reran with repository-supported PYTHONPATH=src:scripts:..", "Controller directed exact Task4 A context only; do not switch this generation to Task5 B."],
+  "terminal_branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0053",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3/areaC-v3-20261006-0053.json",
+  "push_status": "PENDING",
+  "terminal_push": {"push_mode": "non-force", "status_at_receipt_creation": "PENDING"}
+}
