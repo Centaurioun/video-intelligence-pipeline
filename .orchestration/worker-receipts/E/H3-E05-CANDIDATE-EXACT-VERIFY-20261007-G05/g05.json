@@ -1,0 +1,70 @@
+{
+  "schema_version": "area-controller-peer-verification-receipt-v1",
+  "task": "H3-E05-CANDIDATE-EXACT-VERIFY-20261007-G05",
+  "status": "DONE",
+  "disposition": "VERIFIED_FAIL",
+  "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+  "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+  "head_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E05-CANDIDATE-EXACT-VERIFY-20261007-G05/g05.json"
+  ],
+  "candidate_generation": {
+    "branch": "execution/h3-e05-verifier-qc-20261007-g05",
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "worker_report": "55 passed",
+    "independent_execution": "NOT_RUN: .venv-gate0/bin/python is absent; python3 3.14.7 has no pytest. No environment was created or modified.",
+    "diff_check": "PASS: git diff --check 85dff1c 76e3649"
+  },
+  "findings": [
+    {
+      "id": "V1",
+      "severity": "BLOCKING",
+      "claim": "Frozen H3-E05 requires generalized independent verification cross-binding every placement, refinement, source, decision, and digest for multi-placement/multi-source previews.",
+      "evidence": "At candidate 76e3649, src/vip_fvs/real_preview_verifier.py is unchanged from accepted E04 and exposes verify_preview(artifact: PreviewArtifact, source_path: ...), a singular artifact/source API. It remeasures one source/output and binds one plan, placement, mapping, authorization, and tool pair. It does not independently re-read review/decision lineage or accept/cross-bind placement/source/decision sets. The only candidate code changes are real_preview_qc.py, its unit tests, and the lane JSON. tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py is unchanged; its test inventory exercises singular artifacts and single authority fixture, not generalized multi-placement/source/decision cross-binding. Frozen core requires this in expected deliverable 1 and focused falsifier hooks.",
+      "result": "FAIL"
+    },
+    {
+      "id": "V2",
+      "severity": "BLOCKING",
+      "claim": "Successful receipt supports generalized multi-placement/multi-source lineage and digest binding.",
+      "evidence": "src/vip_fvs/real_preview_receipt.py remains v1 with singleton source/lifecycle fields and scalar review_bundle_digest, decision_digest, plan_digest, placement_digest, and mapping_digest. build_real_preview_receipt reloads one bundle, one decision, and one plan. This does not satisfy the frozen receipt deliverable's digest sets or exact lineage binding for generalized multi-placement/multi-source previews.",
+      "result": "FAIL; receipt-lane dependency OPEN"
+    },
+    {
+      "id": "V3",
+      "severity": "BLOCKING",
+      "claim": "Worker terminal receipt and paths are present in exact candidate tree.",
+      "evidence": "Packet names worker receipt blob f09f2d2ab6ef56e7188d45cfea83aba28dea765f, and that Git blob reports 55 passed, TDD claims, requested Luna/Medium, observed routing NOT_OBSERVED, and remote push. However, git ls-tree and git show at exact candidate 76e3649 confirm .orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G05/g05.json is not tracked/present in that candidate tree, although lane JSON lists it as an owned path.",
+      "result": "FAIL"
+    },
+    {
+      "id": "V4",
+      "severity": "LIMITATION",
+      "claim": "Focused test execution evidence independently reproduced.",
+      "evidence": "Required command failed before test collection because .venv-gate0/bin/python does not exist. Fallback python3 -m pytest failed because pytest is not installed. No test environment mutation was performed.",
+      "result": "NOT_RUN"
+    }
+  ],
+  "checks": {
+    "candidate_sha_tree_match": "PASS",
+    "technical_qc_evidence_class_measured": "PASS: candidate explicitly labels QC/report checks MEASURED and preserves visual/audio NOT_OBSERVED",
+    "human_editorial_decision_separate": "NOT_PROVEN_BY_THIS_CANDIDATE: no generalized verifier decision-lineage binding",
+    "independent_multi_placement_source_verifier": "FAIL",
+    "generalized_receipt_lineage": "FAIL",
+    "worker_receipt_in_candidate_tree": "FAIL",
+    "tdd": "WORKER_REPORTED_ONLY; not independently rerun",
+    "scope": "PASS: candidate changes only lane state, real_preview_qc.py, and its focused test; no Gate-3/shared file changes",
+    "requested_routing": "Luna / Medium (packet)",
+    "observed_routing": "NOT_OBSERVED (worker receipt blob); verifier runtime model not independently observable"
+  },
+  "contract_deltas": [],
+  "problems": ["H3-E05-G05-VERIFIER-NOT-GENERALIZED", "H3-E05-G05-RECEIPT-NOT-GENERALIZED", "H3-E05-G05-WORKER-RECEIPT-ABSENT-FROM-CANDIDATE-TREE", "H3-E05-G05-TESTS-NOT-RERUN"] ,
+  "durable_handoff": ".orchestration/worker-receipts/E/H3-E05-CANDIDATE-EXACT-VERIFY-20261007-G05/g05.json",
+  "unlocks": [],
+  "push_status": "NON_FORCE_PUSH_REQUIRED"
+}
