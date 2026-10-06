@@ -1,0 +1,35 @@
+{
+  "reconciliation_id": "H3-E04-G17-PREWRITER-GATES-RECONCILIATION-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17.json",
+  "task_packet_blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+  "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "candidate_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "candidate_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "accepted_e03_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+  "consumer_reconciliation_g02": {
+    "path": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
+    "blob": "35507233627f4936239dd2bebda7ebbb604a7420"
+  },
+  "review": {
+    "branch": "review/h3-e04-g17-prewriter-20261006-g01",
+    "head": "b7e9eb92a2c0264f4874a7e46056739b20056f0c",
+    "tree": "be91332239a30b9f964466b7d58b8f1d92aa04fd",
+    "receipt": ".orchestration/worker-receipts/E/H3-E04-G17-PREWRITER-REVIEW-20261006-G01/g01.json",
+    "verdict": "APPROVE",
+    "packet_blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7"
+  },
+  "exact_verification": {
+    "branch": "verification/h3-e04-g17-prewriter-20261006-g01",
+    "head": "0a1ddf40af366717a260eef5f3b0b5e5398f6dfd",
+    "tree": "1d51413650ec8865372a9a0d13db6cf3d979e151",
+    "receipt": ".orchestration/worker-receipts/E/H3-E04-G17-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
+    "verdict": "VERIFIED_PASS",
+    "packet_blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+    "consumer_reconciliation_blob": "35507233627f4936239dd2bebda7ebbb604a7420"
+  },
+  "disposition": "PREWRITER_GATES_ACCEPTED; g17 product execution is authorized within the task packet write domain and prohibitions",
+  "writer_dispatch": "pending peer creation"
+}
