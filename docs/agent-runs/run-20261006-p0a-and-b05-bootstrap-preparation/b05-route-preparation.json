@@ -11,38 +11,61 @@
     "owner_decision_adoption_ref": ".orchestration/area-control/B-AUX/receipts/b05-owner-decision-adoption-20261006.json",
     "owner_decision_status": "ADOPTED_OPERATIONAL_AUTHORITY; VERSIONED_PACKAGE_IN_PROGRESS",
     "baux_state": ".orchestration/area-control/B-AUX/state.json",
-    "baux_active_task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006 / B-AUX-B05-V2-DESIGN-REPAIR-003",
-    "required_handoff_state": "Resolve B05-V2-DR-005; independently review APPROVE and exact verification VERIFIED_PASS on the same immutable package; publish durable READY_FOR_REMAINING_WORK_H3_B05_HANDOFF.",
+    "baux_active_task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006 / B-AUX-B05-V2-DESIGN-REPAIR-004",
+    "required_handoff_state": "Review and exact-verify the repaired versioned package; after both gates pass on the same immutable candidate, publish durable READY_FOR_REMAINING_WORK_H3_B05_HANDOFF.",
     "canonical_h3_b05": "main@edde2579e8eb3ccd8954685b267e379afd6a159f has H3-B05=READY with no candidate/verification reference.",
     "canonical_h3_b05_core": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
     "exclusive_write_path": "src/vip_fvs/cli.py",
     "canonical_h3_c05": "H3-C05=PLANNED; hard dependency on H3-C04 and H3-B05.",
     "area_c_state": "controller/area/C@6f99273782bc800f29940a4dad445a44db1b9947 remains WAITING_EXTERNAL_DEPENDENCY and has not reconciled response 0004.",
-    "baux_current_ref_sha": "081afbf1821dad944cc13586c61f9a67272ee048",
+    "baux_current_ref_sha": "08173971326cba7fc3e410126cedd48d911751f8",
     "baux_current_state_observation": {
       "area_status": "RUNNING",
-      "active_task": "B-AUX-B05-V2-DESIGN-REPAIR-003",
-      "task_packet_status": "DISPATCHED",
-      "repair_base_sha": "d6983bc14c36f937fb591f75b22a5da9b29cd86d",
-      "repair_base_tree": "d7edb5ee33a97595cf4e612c41931af69d4d2159",
-      "latest_review_disposition": "NEEDS_REVISION",
-      "latest_review_commit": "872842acba12ee53a7dc69c9c947dc81339792ed",
-      "latest_review_finding": "B05-V2-DR-005",
-      "repair_worker_thread_id": "01a112c9-a9b9-7482-95e5-3b24e827c69a",
-      "repair_worker_thread_status": "completed",
-      "repair_worker_terminal_report": "Could not access the specified isolated checkout from the projectless worker directory; requested checkout attachment; made no changes.",
-      "state_thread_mismatch": "Coordination state still lists repair 003 as DISPATCHED although its worker thread is terminal; B-AUX controller reconciliation is needed.",
-      "handoff_status": "NOT_READY"
+      "active_task": "B-AUX-B05-V2-DESIGN-REPAIR-004",
+      "task_packet_status": "DISPATCHED in latest observed B-AUX state; worker terminal says DONE_DESIGN_REPAIR",
+      "latest_baux_ref_sha": "08173971326cba7fc3e410126cedd48d911751f8",
+      "latest_completed_review": {
+        "task": "B-AUX-B05-V2-DESIGN-REVIEW-004",
+        "candidate_sha": "47d48fda41d87315eba58a294945c87c87de4645",
+        "candidate_tree": "e88e0feee82c70c001cd77b598b5bd0ae84c0c35",
+        "review_commit": "99faf9158dd2f45c77df47139d9dbf79c96825e1",
+        "disposition": "NEEDS_REVISION",
+        "findings": [
+          "B05-V2-DR-006",
+          "B05-V2-DR-007",
+          "B05-V2-DR-008",
+          "B05-V2-DR-009"
+        ]
+      },
+      "latest_repair_candidate": {
+        "task": "B-AUX-B05-V2-DESIGN-REPAIR-004",
+        "base_sha": "47d48fda41d87315eba58a294945c87c87de4645",
+        "candidate_sha": "7000575193d34b3733d0db3dcbc5a3a1a0e95549",
+        "candidate_tree": "7be25a6981c893f392b60c4e30c054027449425c",
+        "worktree": "/private/tmp/baux-b05-v2-design-repair-004",
+        "changed_paths": [
+          "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+          "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-repair-receipt-004.json"
+        ],
+        "worker_status": "completed",
+        "candidate_durability": "worker isolated worktree observed locally; not yet in B-AUX coordination ref or accepted handoff",
+        "checks_reported": "static assertions for DR-006 through DR-009, fixed inventory, Python fail-closed state, JSON, allowed paths, and git diff --check passed; tests not run (design only)"
+      },
+      "handoff_status": "NOT_READY",
+      "product_execution": "NOT_PERFORMED"
     },
     "latest_design_review": {
-      "candidate_sha": "d6983bc14c36f937fb591f75b22a5da9b29cd86d",
-      "candidate_tree": "d7edb5ee33a97595cf4e612c41931af69d4d2159",
-      "review_commit": "872842acba12ee53a7dc69c9c947dc81339792ed",
-      "finding": "B05-V2-DR-005",
+      "candidate_sha": "47d48fda41d87315eba58a294945c87c87de4645",
+      "candidate_tree": "e88e0feee82c70c001cd77b598b5bd0ae84c0c35",
+      "review_commit": "99faf9158dd2f45c77df47139d9dbf79c96825e1",
       "disposition": "NEEDS_REVISION",
-      "candidate_disposition": "NOT_ACCEPTED_REPAIR_REQUIRED",
-      "identity_or_admission": "NOT_COMPUTED",
-      "t4_t5_execution": "NOT_PERFORMED"
+      "findings": [
+        "B05-V2-DR-006",
+        "B05-V2-DR-007",
+        "B05-V2-DR-008",
+        "B05-V2-DR-009"
+      ],
+      "review_limits": "The latest repair candidate 7000575… was not the reviewed candidate; fresh independent review and exact verification remain outstanding."
     }
   },
   "launch_gate": [
@@ -53,7 +76,7 @@
     "Retain exclusive ownership of src/vip_fvs/cli.py; reconcile Area C so C05 stays serialized behind accepted H3-B05 and is requalified afterward.",
     "Only then execute the owner-authorized bounded local-synthetic T4/T5 packet."
   ],
-  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION. P0A current-main successor root cannot pass A06/A07 compatibility gates. B-AUX ref 081afbf1821dad944cc13586c61f9a67272ee048 records design review 003 as NEEDS_REVISION (B05-V2-DR-005) and repair 003 as DISPATCHED, but the corresponding worker thread is terminal after reporting that its isolated checkout was inaccessible and no changes were made. Handoff remains NOT_READY; reconcile the B-AUX task state and complete repair/review/verification before any H3-B05 launch.",
+  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION. P0A current-main successor root remains gated by fresh A06/A07 incompatibility. B-AUX review 004 returned NEEDS_REVISION on candidate 47d48fda41d87315eba58a294945c87c87de4645; design repair 004 produced candidate 7000575193d34b3733d0db3dcbc5a3a1a0e95549/tree 7be25a6981c893f392b60c4e30c054027449425c in its local isolated worktree. That repair has not yet been independently reviewed, exact-verified, or made remotely durable as a handoff. Handoff remains NOT_READY.",
   "prohibited": [
     "No model download/acquisition.",
     "No provider/cloud calls or network retrieval of missing evidence.",
