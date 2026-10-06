@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-controller-peer-task-terminal-receipt-v1",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e"
+  },
+  "subject": {
+    "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "candidate_sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+    "candidate_tree": "988bb06840c3817545df786a2bb2165d26b83503",
+    "terminal_head_sha": "0e39619182eb66c0340694414a241c29787a3446",
+    "terminal_head_tree": "ce64c704cf7f90340d6c2d9f262d954c4e0c2f79",
+    "candidate_paths": [
+      "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json"
+    ],
+    "terminal_paths_from_base": [
+      ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01/g01.json",
+      "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json"
+    ],
+    "proposal_sha256": "260a8256c1050fe06374a5ae63000d5063155891c82a2edf5a3caf849528f86d"
+  },
+  "checks": {
+    "packet_exact_base_and_candidate_tree": "PASS_LOCAL_OBJECTS",
+    "candidate_parent_is_exact_base": "PASS",
+    "terminal_head_is_candidate_child_and_exact_tree": "PASS_LOCAL_OBJECTS",
+    "fresh_fetch_remote_branch_identity": "BLOCKED: SSH fetch stalled; HTTPS fetch with gh auth git-credential timed out after 12 seconds. Cached origin/proposal ref points to declared terminal SHA but was not freshly confirmed.",
+    "candidate_path_set": "PASS: proposal commit adds only the proposal JSON",
+    "terminal_path_set_from_base": "PASS: exactly the two packet-declared subject paths",
+    "proposal_and_worker_receipt_json_parse": "PASS",
+    "proposal_disposition_and_boundary": "PASS: PROPOSED_FOR_OWNER_DECISION, proposal_only=true; no writer/adoption authorization claimed",
+    "proposal_reference_and_evidence_claims": "PASS_LOCAL_OBJECTS: accepted E03 source/receipt exist at cited candidate SHA 9258dfcbb033e63d5658da49532879a28f3bec91; E04 g11 receipt exists at cited terminal SHA 22d1bdebb0565e0afc20ce102fc0b088ae87f3dc; proposal preserves PROPOSED_FOR_OWNER_DECISION and NEEDS_CONTEXT labels and evidence-limit wording",
+    "git_diff_check": "PASS",
+    "product_code_test_schema_core_overlay_shared_authority_changes": "PASS: none in candidate diff",
+    "remote_push_and_post_push_equality": "BLOCKED: HTTPS transport timed out; no receipt push or fresh remote equality observed"
+  },
+  "synchronization": {
+    "fetch_attempts": [
+      "git fetch --prune origin via SSH did not complete within 30 seconds",
+      "HTTPS git fetch with gh auth git-credential timed out after 12 seconds (exit 124)"
+    ],
+    "cached_remote_observation": "refs/remotes/origin/proposal/h3-e03-plan-lineage-provenance-20261006-g01 = 0e39619182eb66c0340694414a241c29787a3446; not a fresh fetch result",
+    "push": "BLOCKED: remote HTTPS transport unavailable within bounded attempt; no push made"
+  },
+  "terminal_status": "BLOCKED",
+  "blocker": "Fresh remote identity confirmation and required non-force receipt push/post-push equality check could not be completed because GitHub SSH and HTTPS transports stalled or timed out. Local object-level checks passed, but remote durability remains unverified."
+}
