@@ -289,6 +289,8 @@ Tests must prove:
 - all 18 projected blobs must equal the frozen target map;
 - dependency `.orchestration/**` import causes refusal;
 - changed authority base, DCM1 SHA/tree, manifest digest, registry tip, ledger snapshot binding, core version or overlay binding fails;
+- the profile must not hard-code a future unknown activation-head SHA: it validates `generated_at_head` structurally by proving that commit descends from the exact execution base and contains the exact reconciliation-record/overlay blobs referenced by the active C03 authority;
+- `current_controller_sha` is compared to the reconciliation record's exact canonical-main-at-activation field so a later canonical-main move fails closed;
 - unrelated C03 overlay does not become a materialized-base candidate;
 - a required DELETE is rejected.
 
@@ -303,6 +305,9 @@ In `scripts/remaining_work_materialized_base.py`:
   - `validate_materialized_base(root: Path, task_id: str, node: dict, overlay: dict, *, current_controller_sha: str, generated_at_head: str | None = None, overlay_ref: str | None = None) -> str | None`;
 - dispatch internally to an unchanged E02 profile or the new C03 profile;
 - C03 profile validates exact blob projection/reconciliation evidence rather than merge-parent semantics;
+- future execution-base/activation SHAs are taken only from the exact authenticated reconciliation/overlay/manifest chain; do not hard-code a SHA that is unknown when the tooling candidate is built;
+- `generated_at_head` must be an actual commit descending from the authenticated execution base and must contain the exact active reconciliation/overlay blobs;
+- `current_controller_sha` must equal the reconciliation record's pinned canonical-main-at-activation SHA;
 - no generic fallback profile.
 
 - [ ] **Step 6: Write RED workspace-preflight projection tests**
@@ -363,7 +368,7 @@ Then dispatch independent peer review + exact verification. Require APPROVE + VE
 **Files for execution-base A:**
 - Modify: `.orchestration/remaining-work/atlas/contract-registry.json`
 - Modify: `.orchestration/remaining-work/atlas/contract-transition-ledger.json`
-- Modify: `.orchestration/remaining-work/atlas/atlas.json` only for H3-C02 produced-contract authority and non-launching H3-C03 v1.0.3 contract/core staging
+- Modify: `.orchestration/remaining-work/atlas/atlas.json` only for the shared registry mirror and H3-C02 produced-contract authority; H3-C03's active Atlas/core/overlay binding remains untouched on A
 - Create: `.orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md`
 - Create: `.orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json`
 
@@ -450,15 +455,17 @@ Assert semantic equality to v1.0.2 for:
 
 Assert no successor-enumeration/snapshot deliverable was introduced.
 
-- [ ] **Step 6: Stage H3-C03 authority without making it launchable**
+- [ ] **Step 6: Keep H3-C03 inactive on execution-base A**
 
-On the execution-base-A candidate:
-- Atlas may carry the new v1.0.3 core reference/digest and reconciled consumed indexer fingerprint;
-- H3-C03 must remain non-launchable;
+On execution-base A:
+- create the new v1.0.3 core files, but do **not** bind H3-C03 Atlas or prompt-index authority to them yet;
+- leave H3-C03 in its prior non-launchable dirty state with its prior active core/overlay binding;
 - do not install the final overlay;
 - do not set READY;
 - do not generate a launch pack;
 - C04/C05 remain locked.
+
+A therefore contains the exact execution bytes, tooling, ledger/registry authority and the unbound successor core, while the active C03 control-plane binding remains internally consistent until B.
 
 This commit is **execution-base A**. Its SHA/tree are unknown until committed.
 
@@ -483,6 +490,7 @@ Create the reconciliation record with no self-reference to its containing commit
 
 It must bind:
 - original integration root `2cd6095587a957575f02c2b996e881ee26c6285a`;
+- exact canonical main SHA observed when activation authority is prepared;
 - exact Task-1 manifest digest;
 - exact C03-DCM1 SHA/tree;
 - exact tooling candidate SHA/tree;
@@ -514,7 +522,7 @@ with:
 - `contract_deltas = []`;
 - exact resource leases.
 
-Update H3-C03 Atlas/index authority:
+Update H3-C03 Atlas and prompt-index authority atomically on B:
 - state = READY;
 - exact v1.0.3 core ref/digest;
 - exact overlay ref;
@@ -636,6 +644,8 @@ Fresh-verify:
 - workspace preflight PASS via authenticated projection;
 - C04/C05 remain locked;
 - no C03 product implementation path changed after DCM1;
+- integration authority ref still equals the frozen `2cd6095587a957575f02c2b996e881ee26c6285a` at package verification time;
+- canonical main still equals the activation record's pinned canonical-main SHA;
 - main remains unmerged/unpromoted.
 
 - [ ] **Step 6: Write final receipt and C Main resume handoff**
