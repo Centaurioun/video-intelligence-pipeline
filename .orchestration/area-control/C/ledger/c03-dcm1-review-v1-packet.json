@@ -1,0 +1,60 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-DCM1-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0006",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "packet_source": {
+    "ref": "refs/remotes/origin/controller/area/C",
+    "path": ".orchestration/area-control/C/ledger/c03-dcm1-review-v1-packet.json",
+    "instruction": "Fetch origin and read this immutable packet from origin/controller/area/C. Work only on the assigned evidence branch and never depend on chat follow-up."
+  },
+  "consumed_candidate": {
+    "branch": "integration/c03-dcm1-20261006-areaC-v3-0001",
+    "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "terminal_branch_head": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-DCM1/areaC-v3-20261006-0005.json",
+    "manifest_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a"
+  },
+  "candidate": {
+    "base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "branch": "review/c03-dcm1-20261006-areaC-v3-0006",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-DCM1-INDEPENDENT-REVIEW/areaC-v3-20261006-0006.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-DCM1-INDEPENDENT-REVIEW/areaC-v3-20261006-0006.json"
+  ],
+  "task": "Independently review the immutable DCM1 product candidate and its exact manifest materialization. Inspect the exact code/test diff and cited evidence; return APPROVE or REJECT with actionable findings. You may not modify product paths or any authority state. Commit one complete immutable terminal receipt and non-force push the assigned review branch.",
+  "required_checks": [
+    "Fresh-fetch origin and confirm main=9f95b25f93cf6e5011b966209d882bc0fb2e60e6, integration/h3-a07-verified-adoption-20261005=2cd6095587a957575f02c2b996e881ee26c6285a, candidate branch terminal head=5b0394ceccce9aa9f802d212bd5a00412055e4d6, and product candidate SHA/tree exactly match this packet.",
+    "Validate the worker receipt is DONE, worker_mode PEER_THREAD, cites product candidate SHA/tree, exact manifest digest, non-force candidate push, and reports all 18 target blobs plus required test results.",
+    "Independently compare the product candidate diff against the exact 18-path frozen manifest: 14 REPLACE, 4 ADD, 0 DELETE; each candidate blob matches target_blob; no additional tracked product paths; no authority files altered.",
+    "Review the 18 paths and the declared tests for consistency with the frozen dependency closure and owner candidate blobs. Do not reinterpret this exact byte materialization as approval of canonical Atlas/controller authority or C03 launch.",
+    "Assess the recorded scripts/verify-workspace.sh findings: integration branch is expected for this candidate; ref-pack integrity is INPUT_NOT_AVAILABLE; two new ADD paths are outside the verifier source allowlist. Report whether each is within the explicitly recorded task boundary and whether any creates a material acceptance concern; do not fix the verifier or expand scope.",
+    "Check the controller supplementary effective gitleaks evidence at .orchestration/area-control/C/ledger/c03-dcm1-gitleaks-supplement-20261006.json. Treat the worker's 0-commit/0-byte scan as ineffective, not as a clean scan.",
+    "Run git diff --check 2cd6095587a957575f02c2b996e881ee26c6285a da993f1f009486d9b092fa6325db965882cc2e09.",
+    "Write APPROVE only if all review checks pass and the known verifier results are accurately bounded; otherwise REJECT or BLOCKED with precise evidence."
+  ],
+  "forbidden_scope": [
+    "Do not modify candidate product/test/schema files, canonical Atlas/controller authority, main, integration, or the DCM1 candidate branch.",
+    "Write only the unique terminal receipt in the assigned write domain.",
+    "No merge, cherry-pick, rebase, force push, reset, clean, or post-terminal receipt modification.",
+    "Do not treat chat as completion transport."
+  ],
+  "terminal_contract": {
+    "statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "immutable_receipt": "Write the complete receipt once in a single final commit, then non-force push. The receipt must contain worker_mode PEER_THREAD, requested Luna/Medium, observed routing or NOT_EXPOSED, exact candidate SHA/tree, disposition, findings, and push proof.",
+    "completion_transport": "Remote evidence branch and immutable Git receipt only."
+  },
+  "created_at": "2026-10-06T07:15:00+03:00"
+}

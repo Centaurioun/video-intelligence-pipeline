@@ -1,0 +1,60 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-DCM1-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0007",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "packet_source": {
+    "ref": "refs/remotes/origin/controller/area/C",
+    "path": ".orchestration/area-control/C/ledger/c03-dcm1-verification-v1-packet.json",
+    "instruction": "Fetch origin and read this immutable packet from origin/controller/area/C. Work only on the assigned evidence branch and never depend on chat follow-up."
+  },
+  "consumed_candidate": {
+    "branch": "integration/c03-dcm1-20261006-areaC-v3-0001",
+    "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "terminal_branch_head": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-DCM1/areaC-v3-20261006-0005.json",
+    "manifest_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a"
+  },
+  "candidate": {
+    "base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "branch": "verify/c03-dcm1-20261006-areaC-v3-0007",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-DCM1-EXACT-VERIFICATION/areaC-v3-20261006-0007.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-DCM1-EXACT-VERIFICATION/areaC-v3-20261006-0007.json"
+  ],
+  "task": "Perform exact-candidate verification of the immutable DCM1 product commit from the frozen base. Reproduce the exact path/blob assertions and required suites, validate the terminal receipt, and verify effective secret scanning. Do not edit product files or any authority. Commit one immutable terminal receipt and non-force push the assigned verification branch.",
+  "required_tests": [
+    "Fresh-fetch origin and verify base main/integration SHAs, candidate branch terminal head, exact product candidate SHA/tree, and receipt blob from Git.",
+    "Verify exactly the 18 manifest paths with 14 REPLACE, 4 ADD, 0 DELETE; verify every candidate blob equals its target_blob and no additional tracked product paths are present; run git diff --check.",
+    "Run PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_space.py experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_search.py experiments/persistent_local_index/tests/test_search_materialization.py.",
+    "Run PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/integration/test_multi_source_indexing.py.",
+    "Run PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/vip_fvs experiments/persistent_local_index.",
+    "Run scripts/verify-workspace.sh and record its complete exit status and findings. Do not change verifier/source authorization; report the known branch, reference-pack, and source allowlist findings exactly.",
+    "Run gitleaks git --log-opts='2cd6095587a957575f02c2b996e881ee26c6285a..da993f1f009486d9b092fa6325db965882cc2e09' --redact=100 against the exact candidate worktree or equivalent exact Git range; report commits/bytes scanned and findings. A zero-byte scan is not a pass.",
+    "Record VERIFIED_PASS only if exact path/blob checks, required suites, compileall, diff-check, and effective gitleaks pass. The workspace verifier nonzero findings must be reported and evaluated against the packet boundary; do not silently omit them."
+  ],
+  "forbidden_scope": [
+    "Do not modify candidate product/test/schema files, canonical Atlas/controller authority, main, integration, or the DCM1 candidate branch.",
+    "Write only the unique terminal receipt in the assigned write domain.",
+    "No merge, cherry-pick, rebase, force push, reset, clean, or post-terminal receipt modification.",
+    "Do not treat chat as completion transport."
+  ],
+  "terminal_contract": {
+    "statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "immutable_receipt": "Write the complete receipt once in one final commit, then non-force push. The receipt must contain worker_mode PEER_THREAD, requested Luna/Medium, observed routing or NOT_EXPOSED, exact candidate SHA/tree, verification_status, exact test results, and push proof.",
+    "completion_transport": "Remote evidence branch and immutable Git receipt only."
+  },
+  "created_at": "2026-10-06T07:15:00+03:00"
+}

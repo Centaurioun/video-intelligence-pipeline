@@ -1,0 +1,20 @@
+{
+  "schema_version": "controller-supplementary-audit.v1",
+  "area": "C",
+  "task_packet_id": "C03-DCM1",
+  "worker_generation": "c-main-20261005-2323z",
+  "worker_mode": "CONTROLLER_INLINE",
+  "audit": "GITLEAKS_EXACT_PRODUCT_CANDIDATE",
+  "candidate_branch": "integration/c03-dcm1-20261006-areaC-v3-0001",
+  "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+  "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "command": "gitleaks git --log-opts='2cd6095587a957575f02c2b996e881ee26c6285a..da993f1f009486d9b092fa6325db965882cc2e09' --redact=100 /private/tmp/c03-dcm1-20261006-g01",
+  "exit_status": 0,
+  "commits_scanned": 1,
+  "bytes_scanned_approx": 100372,
+  "findings": [],
+  "result": "no leaks found",
+  "receipt_reconciliation": "The worker terminal receipt records a separate gitleaks invocation against an isolated temporary index that scanned 0 commits and approximately 0 bytes. That worker invocation is not counted as effective evidence. This controller-inline supplementary run scanned the exact base-to-product-candidate commit range and is the effective result.",
+  "created_at": "2026-10-06T07:15:00+03:00"
+}
