@@ -1,0 +1,41 @@
+{
+  "schema_version": "area-controller-peer-terminal-reconciliation-v1",
+  "receipt_id": "H3-E04-g02-needs-context-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g02",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g02",
+  "launch_base_sha": "ad328794082f9c4c4eeaa88fddd613d7ee86c357",
+  "candidate_head": "a7b62d433fc0bf1c710bbfa3639667c96fb89ccd",
+  "candidate_tree": "d40e83c81c12715a14c5779f313bc0f1830704f2",
+  "worker_checkpoint_sha": "5fb6860287f4dc562e5c8e54a8fa03cf72d76ed2",
+  "worker_checkpoint_tree": "841b9a3cb237f17d4a80bf827e7e3b95d904132e",
+  "worker_receipt_path": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g02.json",
+  "worker_terminal_status": "NEEDS_CONTEXT",
+  "remote_candidate_contains_checkpoint_and_terminal_receipt": true,
+  "worktree": "/private/tmp/h3-e04-real-preview-20261006-g02",
+  "worktree_head": "a7b62d433fc0bf1c710bbfa3639667c96fb89ccd",
+  "worktree_clean": true,
+  "remote_branch_head": "a7b62d433fc0bf1c710bbfa3639667c96fb89ccd",
+  "writer_quiescence": "NO_ACTIVE_WRITER_EVIDENCE; TERMINAL_GIT_RECEIPT_PRESENT; CLEAN_WORKTREE",
+  "changed_paths": [
+    "src/vip_fvs/local_preview.py",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g02.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g02.json"
+  ],
+  "write_domain_check": "PASS; all changed paths are in the g02 exclusive write domain",
+  "retained_checkpoint": true,
+  "independent_review_or_exact_verification": "NOT_DISPATCHED; worker returned NEEDS_CONTEXT, not a completion candidate",
+  "problem_id": "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001",
+  "original_blocker": "Current authorization, artifact, and renderer bind one source, placement, mapping, and interval; multi-placement path was refused closed.",
+  "authority_reconciliation": {
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "requirement": "PreviewAuthorization remains digest-bound to placement/mapping digests or deterministic multi-placement aggregate digests; contiguous video-only multi-placement previews are in scope.",
+    "classification": "BOUNDED_REMEDIATION_WITHIN_EXISTING_FROZEN_CORE",
+    "remaining_work": "Implement deterministic aggregate authorization/source/tool pins and supported contiguous video-only composition. Preserve fail-closed gaps, overlaps, incompatible timebases, unsupported streams, and ambiguous audio policy."
+  },
+  "area_disposition": "E04_G02_RECONCILED_TERMINAL; PRESERVE_CHECKPOINT; CONTINUE_WITH_NEW_PEER_GENERATION",
+  "created_at": "2026-10-06T08:20:00+03:00"
+}
