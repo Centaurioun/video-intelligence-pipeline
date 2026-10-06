@@ -1,0 +1,133 @@
+{
+  "schema_version": "p0a-authority-bootstrap-receipt.v1",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "bootstrapped_at_utc": "2026-10-06T22:54:58Z",
+  "root_candidate": {
+    "sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "tree": "82929257317d7327b5f60420b0c29364a8627dd7",
+    "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "base_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "branch": "execution/remaining-work-authority-bootstrap-20261007-p0a-successor",
+    "reconciliation_artifact": "docs/agent-runs/run-20261007-p0a-current-main-successor/root-reconciliation.json",
+    "reconciliation_blob": "542b03499c6d11c268a8fa8f0884e4bf1d1882d4"
+  },
+  "independent_gates": {
+    "root_inventory_completeness": {
+      "status": "PASS",
+      "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "lane": "P0A-CURRENT-MAIN-ROOT-INVENTORY-REFRESH-20261007",
+      "decision": "current canonical main is the unique valid current-authority base; historical A07 root is stale for C03",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "effective_model": "NOT_OBSERVED",
+      "effective_reasoning": "NOT_OBSERVED"
+    },
+    "a06_a07_compatibility": {
+      "status": "PASS",
+      "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "lane": "P0A-A06-A07-COMPATIBILITY-REFRESH-20261007",
+      "findings": "Both historical accepted candidates match all five current consumed-contract fingerprints; PR #54 did not alter the relevant contracts or touched paths.",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "effective_model": "NOT_OBSERVED",
+      "effective_reasoning": "NOT_OBSERVED"
+    },
+    "remote_expected_old": {
+      "status": "PASS",
+      "candidate_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+      "lane": "P0A-ROOT-EXACT-VERIFY-20261007",
+      "evidence": "Deterministic local receive-pack races replayed on the candidate: absent-ref competing plain pushes both transmitted all-zero expected-old OID and exactly one won; existing-ref stale writer was rejected; winner remained unchanged.",
+      "live_github_race": "NOT_PERFORMED",
+      "transport_claim": "GitHub SSH behavior is inferred from standard Git receive-pack semantics and documented non-force fast-forward rules; local deterministic fixtures directly verify the invariant."
+    },
+    "root_architecture_review": {
+      "status": "APPROVE",
+      "candidate_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+      "candidate_tree": "82929257317d7327b5f60420b0c29364a8627dd7",
+      "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "lane": "P0A-ROOT-CANDIDATE-REVIEW-20261007",
+      "findings": [],
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "effective_model": "NOT_OBSERVED",
+      "effective_reasoning": "NOT_OBSERVED"
+    },
+    "exact_root_verification": {
+      "status": "VERIFIED_PASS",
+      "candidate_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+      "candidate_tree": "82929257317d7327b5f60420b0c29364a8627dd7",
+      "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "lane": "P0A-ROOT-EXACT-VERIFY-20261007",
+      "atlas_verifier": "PASS",
+      "root_invariants": "PASS",
+      "historical_evidence_copy_OIDs": "PASS",
+      "JSON_parse": "PASS 9/9",
+      "diff_check": "PASS",
+      "secret_scan": "PASS no high-confidence matches",
+      "workspace_verifier": "4 baseline/environment findings; no candidate-specific finding",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "effective_model": "NOT_OBSERVED",
+      "effective_reasoning": "NOT_OBSERVED"
+    }
+  },
+  "authority_ref_creation": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "precreation_absence_check": "PASS; git ls-remote --heads origin refs/heads/controller/remaining-work/authoritative returned no ref immediately before push",
+    "creation_command": "git push origin 2c236fe18b07dba26e3f61e568e53bf5cd12b4df:refs/heads/controller/remaining-work/authoritative",
+    "force": false,
+    "delete_or_recreate": false,
+    "lease_bypass": false,
+    "receive_pack_creation_expected_old": "all-zero by standard Git create-ref semantics; deterministic fixture observed and asserted zero OID",
+    "push_result": "PASS; new branch created",
+    "fetch_back_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "fetch_back_tree": "82929257317d7327b5f60420b0c29364a8627dd7",
+    "fetch_back_matches_candidate": true
+  },
+  "workspace_verifier_findings": [
+    {
+      "class": "worktree_context",
+      "finding": "local branch is not main"
+    },
+    {
+      "class": "reference_pack_environment",
+      "finding": "reference-pack source/map integrity check failed"
+    },
+    {
+      "class": "prototype_environment",
+      "finding": "prototype .env.local is absent or not ignored"
+    },
+    {
+      "class": "preexisting_source_authorization",
+      "finding": "4 unauthorized historical source files: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py"
+    }
+  ],
+  "canonical_main": {
+    "remote_main_sha_at_bootstrap": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "local_main_ref": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "local_main_sync": "BLOCKED_BY_DIRTY_CHECKED_OUT_MAIN_WORKTREES; preserved without stash/reset/merge",
+    "canonical_main_mutated": false
+  },
+  "execution_branch": {
+    "branch": "execution/remaining-work-authority-bootstrap-20261007-p0a-successor",
+    "candidate_push": "PASS non-force",
+    "candidate_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "remote_sync_at_candidate_push": "PASS"
+  },
+  "b05_handoff_status": {
+    "status": "PENDING_REPAIR_AND_ACCEPTANCE",
+    "candidate_examined": "c915c2d5c598250a0e9e240972f2d4af12725ad2",
+    "review_finding": "processor_digest is not checked against the subject processor_binding_digest; receipt hashes for final schemas/matrix are stale",
+    "disposition": "DO_NOT_ACCEPT_OR_EXECUTE; await repaired immutable candidate, fresh APPROVE and VERIFIED_PASS, controller acceptance, remote durability, then reconcile against this authority root."
+  },
+  "scope": {
+    "canonical_main_merge": false,
+    "h3_b05_execution": false,
+    "c05_product_execution": false,
+    "f02_product_execution": false,
+    "provider_or_cloud_calls": false,
+    "model_downloads": false,
+    "protected_media": false,
+    "gate_promotion": false
+  }
+}
