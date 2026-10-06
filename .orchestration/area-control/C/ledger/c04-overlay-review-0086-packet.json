@@ -1,0 +1,71 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
+  "task_id": "H3-C04-LAUNCH-OVERLAY",
+  "candidate": {
+    "sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+    "branch": "implementation/h3-c04-areaC-v3-0085",
+    "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "base_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb"
+  },
+  "overlay_path": ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+  "review_context": {
+    "canonical_main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "accepted_C03": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "execution_base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "activation_head_B": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "A_and_B_distinct": true,
+    "frozen_core_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+    "direct_contract_fingerprints": {
+      "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    },
+    "contract_deltas": []
+  },
+  "required_tests": [],
+  "forbidden_scope": "No product code/tests, Atlas/main/core/plan/controller authority edits, no C03/C05 dispatch, no receipt rewrite, no product writer dispatch, no force-push. Only the unique assigned terminal receipt may be added in the isolated gate branch.",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "receipt_must_include": [
+      "exact candidate SHA/tree",
+      "changed paths or read-only finding scope",
+      "exact evidence/commands",
+      "review/verification disposition",
+      "observed model identity or NOT_EXPOSED",
+      "non-force terminal receipt push proof"
+    ]
+  },
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "task_packet_id": "C04-LAUNCH-OVERLAY-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0086",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "INDEPENDENT_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "worktree": "/Users/yusuf/.codex/worktrees/c04-overlay-review-0086/video-intelligence-pipeline",
+  "candidate_branch": "review/c04-launch-overlay-areaC-v3-0086",
+  "receipt_path": ".orchestration/worker-receipts/C/C04-LAUNCH-OVERLAY-INDEPENDENT-REVIEW/areaC-v3-20261006-0086.json",
+  "task": "Independently review the exact immutable overlay candidate against canonical authority, accepted C03 identities, A/B provenance, frozen C04 core/direct contracts, exact dependency bindings, overlay schema and authorization fields. Confirm the prior generation remains preserved and writer dispatch remains false until both overlay gates pass. Return APPROVE only if all exact checks are satisfied; else REQUEST_CHANGES or NEEDS_CONTEXT. Read-only review.",
+  "required_review_checks": [
+    "candidate SHA/tree and diff scope exact",
+    "overlay JSON/schema and exact refs",
+    "C03 candidate, A/B distinct identities and canonical adoption provenance",
+    "C04 direct consumed contracts equal frozen core and contract_deltas empty",
+    "C03-only locator contract correctly excluded from C04 direct delta",
+    "authorization gate state keeps product writer dispatch false",
+    "generation 0084 immutability"
+  ]
+}

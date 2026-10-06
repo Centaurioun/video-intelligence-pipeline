@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-reconciliation.v1",
+  "area": "C",
+  "task": "C04 overlay author terminal push reconciliation",
+  "worker_generation": "areaC-v3-20261006-0085",
+  "worker_mode": "CONTROLLER_INLINE",
+  "candidate_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+  "candidate_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+  "candidate_branch": "implementation/h3-c04-areaC-v3-0085",
+  "terminal_receipt_commit": "3da826d54a37e41426a8b82ccbb50a6484e99809",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C04-POST-ADOPTION-LAUNCH-OVERLAY-REPAIR/areaC-v3-20261006-0085.json",
+  "remote_observation": {
+    "remote_ref": "refs/heads/implementation/h3-c04-areaC-v3-0085",
+    "remote_sha": "3da826d54a37e41426a8b82ccbb50a6484e99809",
+    "verified_by": "git fetch origin implementation/h3-c04-areaC-v3-0085; FETCH_HEAD equals terminal receipt commit",
+    "status": "REMOTE_TERMINAL_RECEIPT_CONFIRMED"
+  },
+  "receipt_deviation": "Immutable worker receipt states terminal receipt commit PENDING. Parent Git observation confirms terminal commit is remotely durable; receipt is preserved unchanged."
+}
