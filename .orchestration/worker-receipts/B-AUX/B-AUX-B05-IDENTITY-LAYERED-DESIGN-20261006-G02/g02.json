@@ -1,0 +1,51 @@
+{
+  "schema_version": "b-aux-peer-worker-terminal-receipt-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "terminal_status": "DONE",
+  "design_disposition": "Non-authoritative layered identity proposal completed; owner decision and dependent authority/plan reconciliation remain required.",
+  "owner_boundary": "No approved source fixes the composite identity, exact processor_binding_digest formula, or placement/back-reference rules for exact trust-root/license record digests and purpose. G02 requires those digests and purpose in the final identity; direct full-record inclusion is circular. Proposal keeps all changes PROPOSED.",
+  "base": {
+    "sha": "89270770d1f73dd4ffc918be340dddea1bd066cc",
+    "tree": "f6fc93b1d75abf163e9fb8bbf59340ddfbbfd05f"
+  },
+  "candidate": {
+    "branch": "planning/baux-identity-layered-design-20261006-g02",
+    "sha": "df2012358030223c564b47e3f23b357d6d316398",
+    "tree": "62e2be2cccaa82bd82da95b61c30f57438ad7233"
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g02.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-20261006-G02/g02.json"
+  ],
+  "memo_path": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g02.md",
+  "consumed_authority_refs": [
+    "controller/area/B-AUX@a5807bd020ee138594fa8af1ae9ddc1fe0a7d13f: G02 task packet, B-AUX disposition, frontier reconciliation",
+    "main@edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin/planning/baux-b05-identity-reconciliation-20261006-g01@cc50dff100b7beae9dda50b4525252e2b4321150",
+    "origin/review/baux-b05-identity-reconciliation-20261006-g01@6ebc3f2744a6d2f6592b37d43626a6a13fdb6cb7",
+    "T1/benchmark authority source commits cab6a51e9018330012c77d495ddcc9b0955a9e8f and 1a110f8f6a628c7ab3a54f31eea02472be5ca53f as cited in accepted G01 reconciliation",
+    "trust/license owner decision e94e1125630836ada8ef219305da47f9e6ba8b27",
+    "processor-binding Gen3 evidence e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+    "manifest-v2/T4/T5 preflight refs b7e08d26d88218788c4cefa38ec97f35efad5a15, 05a565be5165db5b24495c5155bbc96800f29f99, 197dd9d3bafb22da1d8e72dcf89293136fb62c36"
+  ],
+  "candidate_224_identity_computed": false,
+  "candidate_admission_made": false,
+  "forbidden_activity": {
+    "product_test_schema_edits": false,
+    "implementation_planning": false,
+    "model_execution_or_download": false,
+    "provider_cloud_call": false,
+    "network_evidence_retrieval": false,
+    "protected_media": false,
+    "t5_dispatch": false,
+    "atlas_main_or_coordination_mutation": false,
+    "helper_spawned": false
+  },
+  "push_status": "PENDING_NON_FORCE_PUSH"
+}
