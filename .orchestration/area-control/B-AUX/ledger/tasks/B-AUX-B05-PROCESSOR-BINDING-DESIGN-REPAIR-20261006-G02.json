@@ -1,0 +1,61 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G02",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "BOUNDED_DESIGN_REPAIR_AFTER_GATING_REVIEW",
+  "base_sha": "51eadb4f5dfb25f66394e09cba39832faa357b15",
+  "base_tree": "b7f52563458c4723f1edf22ac3f47176e1528d99",
+  "candidate_branch": "planning/baux-processor-binding-design-repair-20261006-g02",
+  "candidate_worktree": "/private/tmp/baux-processor-binding-design-repair-20261006-g02",
+  "write_domain": [
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design-repair-baux-20261006-g02.md",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.v3-baux-20261006-g02.json",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g02.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G02/g02.json"
+  ],
+  "read_scope": [
+    "Exact processor v2 repair memo/schema/checklist candidate at 1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2 and terminal branch base 51eadb4f5dfb25f66394e09cba39832faa357b15",
+    "Independent review memo/receipt at terminal review branch tip 6d0868e11a2a614c07e7980374ea74b963a763cf; findings PB-01a/PB-01b/PB-01c/PB-02/PB-03",
+    "Original processor binding v1 proposal/schema/Gen3 coverage map at 4af4c90d47eac0531191c11c76516c2590d70e37",
+    "Current G03/G04 identity proposal/review, B05 T1/Manifest-v2/SemanticSpace authority, and processor repair reconciliation referenced by the review"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Produce a non-authoritative v3 successor proposal/schema/checklist addressing the exact processor review G02 findings while preserving historical v1 and v2 artifacts. Make any unclosed mapping visibly fail closed and owner-decision-bound; do not overstate implementation or Gen3 evidence.",
+  "required_analysis": [
+    "PB-01a: Schema must require finite numeric effective rescale_factor when do_rescale=true and explicit NOT_APPLICABLE when false; prose must state strict finite-number parser invariant where JSON Schema cannot express it.",
+    "PB-01b: Structurally represent incomplete closure status, exact package version and distribution/build identity, authenticated same-execution evidence reference and explicit incompleteness reason. A fallback is not admissible without exact authenticated execution linkage; do not equate one-run compatibility or major/minor. Distinguish closure-complete from exact-version fallback and fail closed.",
+    "PB-01c: Define a deterministic selected component ID and exact mapping to Manifest runtime_processor_tokenizer_implementation fields, no aggregation/concatenation of components; explicitly fail closed if required Manifest revision or implementation_digest is null/unobserved, until separate authority changes that rule.",
+    "PB-02: Remove tautological/duplicate padding conditions; define pad_to_multiple_of enabled/disabled semantics; close resample to justified finite enum/numeric domain from consumed authority or mark the vocabulary unresolved and block admissibility until owner/versioned authority specifies it. Do not invent unsupported API values.",
+    "Reconcile prose and JSON Schema at all conditional branches; preserve strict parse duplicate-key/non-finite rejection before canonical serialization. JSON Schema remains proposal only.",
+    "PB-03: keep subject-level processor binding placement and distinct projection equality checks provisional against G03/G04; no adoption or identity semantics selected.",
+    "Preserve T1 PROCESSOR_BINDING=STILL_VERIFIED separately from future candidate identity binding INCOMPLETE; Gen3 does not establish implementation closure; no digest/admission/T4/T5/model/provider/external/protected-media activity.",
+    "Provide explicit finding dispositions, remaining owner decision list, no implementation plan/tests, and note jsonschema tool unavailability if still absent."
+  ],
+  "forbidden": [
+    "No edits to historical v1/v2 proposal files or approved schemas/product/test code; only assigned successor proposal artifacts and receipt.",
+    "No candidate-224 identity or processor digest computation/admission, T4/T5 dispatch, model execution/download, provider/cloud/external-evidence/protected-media activity.",
+    "No canonical main, Atlas, contract registry, or area coordination-ref mutation."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G02/g02.json",
+  "terminal_status_enum": [
+    "DONE",
+    "NEEDS_CONTEXT",
+    "BLOCKED",
+    "FAILED"
+  ],
+  "required_receipt_fields": [
+    "worker_mode=PEER_THREAD",
+    "requested/observed routing separately",
+    "exact base and candidate SHA/tree",
+    "changed paths and memo/schema/checklist",
+    "consumed authority refs",
+    "PB-01a/b/c/PB-02/PB-03 disposition",
+    "T1 and future identity separate",
+    "no digest/admission and forbidden-action attestations",
+    "terminal status, verification, non-force push status"
+  ],
+  "created_at": "2026-10-06T21:16:00+03:00"
+}

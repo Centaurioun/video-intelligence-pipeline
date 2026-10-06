@@ -1,0 +1,61 @@
+{
+  "schema_version": "b-aux-peer-terminal-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "terminal_status": "DONE",
+  "review_disposition": "NEEDS_CHANGES",
+  "review_branch": "review/baux-processor-binding-design-20261006-g02",
+  "review_base_sha": "51eadb4f5dfb25f66394e09cba39832faa357b15",
+  "review_base_tree": "b7f52563458c4723f1edf22ac3f47176e1528d99",
+  "subject_candidate_sha": "1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2",
+  "subject_candidate_tree": "d46ae7c407d688072aba9ffdbfeadb33ba2dd4fc",
+  "review_artifact_sha": "b669e7a457dd6713c28c6f4b20f3eb737919ce69",
+  "review_artifact_tree": "bfa0c4266ec90cdc0e276b14185fe2002531b356",
+  "terminal_branch_tip": "6d0868e11a2a614c07e7980374ea74b963a763cf",
+  "terminal_branch_tree": "23eec9412a7ef905d6b5d2a21624feccc5ceb206",
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006-g02.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G02/g02.json"
+  ],
+  "checks": {
+    "base_is_ancestor": true,
+    "changed_paths_within_review_write_domain": true,
+    "git_diff_check": "PASS",
+    "receipt_json_parse": "PASS",
+    "schema_meta_validation": "NOT_RUN; jsonschema module unavailable"
+  },
+  "findings": [
+    {
+      "id": "PB-01a",
+      "severity": "P1",
+      "summary": "Enabled rescaling accepts NOT_APPLICABLE; finite numeric factor is not required."
+    },
+    {
+      "id": "PB-01b",
+      "severity": "P1",
+      "summary": "Incomplete-closure fallback and execution evidence linkage are not structurally auditable/exact version/build constrained."
+    },
+    {
+      "id": "PB-01c",
+      "severity": "P1",
+      "summary": "Manifest runtime projection lacks deterministic component selection; null revision/digest disposition unspecified."
+    },
+    {
+      "id": "PB-02",
+      "severity": "P2",
+      "summary": "Redundant padding conditionals and open resample strings leave accepted payload semantics unclear."
+    },
+    {
+      "id": "PB-03",
+      "severity": "RESOLVED_WITH_BOUNDARY",
+      "summary": "Subject-level placement/projection checks proposed; G03/G04 remain provisional and confer no authority."
+    }
+  ],
+  "T1_processor_gate": "STILL_VERIFIED",
+  "future_identity_binding": "INCOMPLETE",
+  "digest_or_admission_computed": false,
+  "disposition": "BOUNDED_DESIGN_REPAIR_REQUIRED_BEFORE_OWNER_DECISION; NO CONTRACT OR OWNER AUTHORITY ADOPTED",
+  "reconciled_at": "2026-10-06T21:16:00+03:00"
+}
