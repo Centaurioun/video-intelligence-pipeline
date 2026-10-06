@@ -1,0 +1,42 @@
+{
+  "schema_version": "e02-reconciled-goal-resume-receipt.v1",
+  "receipt_id": "E02-reconciled-goal-resume-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "goal_id": "E02_RECONCILED_LAUNCH_AND_AREA_CONTINUATION",
+  "status": "RUNNING",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "prior_area_terminal_evidence": {
+    "status": "AREA_BLOCKED_INTERNAL",
+    "receipt_ref": ".orchestration/area-control/E/receipts/E02-pre-v2-peer-rescue-20261006.json",
+    "rewritten": false
+  },
+  "prior_operational_terminal_evidence": {
+    "status": "OWNER_ACTION_REQUIRED",
+    "receipt_ref": ".orchestration/area-control/E/receipts/E-MAT1-accepted-owner-boundary-20261006.json",
+    "rewritten": false
+  },
+  "coordination_ownership": {
+    "ref": "refs/heads/controller/area/E",
+    "package_historical_head": "1afa7d4ba275d3833ab8d26ff92ab0ccf987c1e4",
+    "observed_current_head": "b3624ab0e1c1c5b913651f96a8ae66011258b558",
+    "historical_head_is_ancestor": true,
+    "same_controller_generation": "E-main-20261005T232713+0300",
+    "writer_ownership": "CLAIMED"
+  },
+  "authority": {
+    "planning_ref": "refs/heads/planning/e02-launch-authority-reconciliation-20261006",
+    "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "tree": "90eaa3f2761402c3c406bda58574bac9fc959945",
+    "receipt_status": "READY_FOR_E02_MAT1_EXECUTION"
+  },
+  "mat1": {
+    "candidate_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "independent_review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "writer_status": "NEEDS_CONTEXT; completion continuation queued to produce required DONE after running exact suite"
+  },
+  "old_pre_v2_worktree": "DIAGNOSTIC_ONLY; untouched; not used as base; no quiescence inferred from missing chat",
+  "next": "complete MAT1 writer terminal gate; then bind exact MAT1 SHA/tree to H3-E02-R packet and dispatch its single peer writer if all guards pass"
+}

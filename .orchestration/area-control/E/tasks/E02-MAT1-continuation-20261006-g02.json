@@ -1,0 +1,69 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "E02-MAT1-CONTINUATION-20261006-G02",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "role": "candidate_completion_continuation",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "packet_source": {
+    "ref": "refs/heads/controller/area/E",
+    "path": ".orchestration/area-control/E/tasks/E02-MAT1-continuation-20261006-g02.json"
+  },
+  "worktree_base": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+  },
+  "prior_writer_checkpoint": {
+    "task_packet_id": "E02-MAT1-IMPLEMENTATION-20261006-G01",
+    "terminal_status": "NEEDS_CONTEXT",
+    "candidate_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "candidate_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "receipt_ref": "refs/heads/implementation/e02-mat1-20261006-g01:.orchestration/worker-receipts/E/E02-MAT1/g01.json",
+    "missing_context": "worker worktree lacked relative .venv/bin/python; exact tests were not run by writer"
+  },
+  "review_gate": {
+    "disposition": "APPROVE",
+    "candidate_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "receipt_ref": "refs/heads/review/e02-mat1-candidate-20261006-g01:.orchestration/worker-receipts/E/E02-MAT1-CANDIDATE-REVIEW/g01.json"
+  },
+  "exact_verification_gate": {
+    "result": "VERIFIED_PASS",
+    "candidate_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "test_result": "159 passed",
+    "receipt_ref": "refs/heads/verification/e02-mat1-candidate-20261006-g02:.orchestration/worker-receipts/E/E02-MAT1-VERIFY/g02.json"
+  },
+  "candidate_branch": "verification/e02-mat1-completion-20261006-g02",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E02-MAT1/g02.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/E02-MAT1/g02.json"
+  ],
+  "required_test_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+  "existing_environment": {
+    "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "python": "3.14.7",
+    "pytest": "8.3.3",
+    "numpy": "2.5.3",
+    "project_imports_with_PYTHONPATH": "PASS",
+    "install_or_download": "NOT_AUTHORIZED"
+  },
+  "scope": [
+    "run the exact focused tests on immutable candidate 08f90528...",
+    "confirm candidate SHA/tree and exact seven-path blob mapping from the pinned MAT1 packet",
+    "record exact test result/environment and terminal status",
+    "no product source/test/schema edits; this is completion of g01, not a second MAT1 writer"
+  ],
+  "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+  "forbidden_actions": [
+    "change product candidate",
+    "touch historical pre-v2 E02 worktree or branch",
+    "shared Atlas/controller/project mutation",
+    "provider/cloud",
+    "model changes/downloads",
+    "protected/archive media",
+    "production render/export",
+    "Gate promotion",
+    "force push",
+    "wait for chat or same-thread recovery"
+  ]
+}
