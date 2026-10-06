@@ -1,0 +1,20 @@
+{
+  "schema_version": "peer-needs-context-reconciliation-v1",
+  "receipt_id": "E03-consumer-reconciliation-needs-context-20261006-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_mode_observed": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium"
+  },
+  "worker_branch": "reconciliation/e03-consumer-fingerprints-20261006-g01",
+  "terminal_commit": "9921a4a8a554a500e15565bd3386b35fb7264298",
+  "terminal_receipt": ".orchestration/worker-receipts/E/E03-CONSUMER-FINGERPRINT-RECONCILIATION/g01.json",
+  "status": "NEEDS_CONTEXT",
+  "blocker": "Worker checkout at main launch base could not read E task packet because it was stored only on refs/heads/controller/area/E; no matching copy existed in the assigned main-based worktree.",
+  "product_or_shared_authority_changes": false,
+  "worktree_clean_after_terminal": true,
+  "disposition": "BOUNDED_PACKET_TRANSPORT_REPAIR; redispatch same reconciliation as g02 with immutable packet fetch source pinned to E coordination ref."
+}
