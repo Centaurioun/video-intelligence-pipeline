@@ -7,7 +7,7 @@
   "requested_reasoning": "medium",
   "observed_model": "NOT_OBSERVED",
   "observed_reasoning": "NOT_OBSERVED",
-  "candidate": {"sha": "25e0cb4f67da6130a465b39966e177311a3646b2", "tree": "4839ec8e3160b7d75730b7ca4fd59eee4f430903"},
-  "dispatch": {"task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-PLAN-REPAIR-002.json", "thread_id": "NOT_OBSERVED", "client_thread_id": "client-new-thread:4462868c-9084-4624-9b13-99c896143fdb", "purpose": "Bounded plan repair for exact review and verification findings"},
+  "candidate": {"sha": "25e0cb4f67da6130a465b39966e177311a3646b2", "tree": "4839ec8e3160b7d75730b7ca4fd59eee4f430903", "repaired_candidate": "fca324988f201e04ea3c768ac16c4a7864084f17", "repaired_tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9"},
+  "dispatch": {"task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-PLAN-REPAIR-002.json", "thread_id": "01a11316-67f5-7413-96d4-9ebedaae5f71", "client_thread_id": "client-new-thread:4462868c-9084-4624-9b13-99c896143fdb", "worktree": "/Users/yusuf/.codex/worktrees/08bf/video-intelligence-pipeline", "result_commit": "fca324988f201e04ea3c768ac16c4a7864084f17", "result_tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9", "purpose": "Bounded plan repair for exact review and verification findings"},
   "findings": ["B05-PLAN-REV-004", "B05-PLAN-VERIFY-001"]
 }
