@@ -1,0 +1,65 @@
+{
+  "schema_version": "area-worker-prewriter-review-v1",
+  "task_packet_id": "H3-E05-G09-PREWRITER-REVIEW-20261007-G11",
+  "task_id": "H3-E05",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_routing": {
+    "execution_mode": "peer thread",
+    "model": "GPT-6 Luna",
+    "reasoning": "Medium"
+  },
+  "terminal_status": "DONE",
+  "disposition": "NEEDS_WORK",
+  "subject": {
+    "writer_task_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    "writer_task_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "candidate_base_relation": "exact G05 base; empty candidate delta",
+    "fresh_fetch": true,
+    "changed_product_paths": []
+  },
+  "dependency_pins": {
+    "accepted_e03": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+  },
+  "gate_evidence": {
+    "g06_reconciliation_path": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "g06_reconciliation_sha256": "ddd1884c910b76f430ac2a993d88b5cc3f2eb4f5b42792aa763e802312a78af9",
+    "g06_disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "g10_verification_branch": "verification/h3-e05-g09-prewriter-20261007-g10",
+    "g10_verification_head": "da1dd767c1ec6ffc98cce67609df152ed3b23a70",
+    "g10_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json",
+    "g10_terminal_status": "DONE",
+    "g10_result": "VERIFIED_PASS",
+    "g10_receipt_durable": true,
+    "g10_dispatch_readiness": "PASS",
+    "required_g10_reconciliation_path": ".orchestration/area-control/E/receipts/H3-E05-g09-g10-gates-reconciliation.json",
+    "g10_reconciliation_present_at_pinned_head": false
+  },
+  "findings": [
+    {
+      "id": "G11-NEEDS-WORK-01",
+      "severity": "blocking",
+      "evidence": "G10 exact-verification receipt is durably present at pinned HEAD da1dd767c1ec6ffc98cce67609df152ed3b23a70 and reports DONE / VERIFIED_PASS. However, the required exact-verification reconciliation at .orchestration/area-control/E/receipts/H3-E05-g09-g10-gates-reconciliation.json is absent from that pinned tree (git show at that path fails). The closest G09 prewriter gates reconciliation remains stale and records G06 quiescence as NOT_ESTABLISHED. Thus the packet's separate G10 reconciliation evidence is not available to independently establish the currently complete reconciled gate set."
+    }
+  ],
+  "verification": {
+    "task_and_overlay_hashes_match": true,
+    "candidate_sha_tree_match_fresh_remote": true,
+    "candidate_exact_g05_base_empty_delta": true,
+    "g06_terminal_quiescence_receipt_hash_matches": true,
+    "g10_receipt_exact_pin_present": true,
+    "accepted_e03_e04_dependencies_match": true,
+    "authority_and_write_domain_reviewed": true,
+    "protected_boundaries_preserved": true,
+    "dispatch_readiness": "NEEDS_WORK",
+    "product_code_or_tests_executed": false,
+    "product_edits_made": false
+  }
+}
