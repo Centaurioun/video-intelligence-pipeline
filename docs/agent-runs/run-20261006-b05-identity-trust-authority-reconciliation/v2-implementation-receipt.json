@@ -112,7 +112,7 @@
   "rulings": [
     {
       "what": "Use inventory entries with exactly relative_path, byte_size, and sha256 for the authenticated component inventory digest.",
-      "why": "The controlling design \u00a74.2 defines these three fields and the formula SHA256(UTF8(domain) || LF || canonical_json(inventory)); the plan's shared ArtifactInventoryEntry role field conflicts with that exact payload.",
+      "why": "The controlling design §4.2 defines these three fields and the formula SHA256(UTF8(domain) || LF || canonical_json(inventory)); the plan's shared ArtifactInventoryEntry role field conflicts with that exact payload.",
       "cost_if_wrong": "A downstream consumer expecting role in this component inventory must reconcile its contract before integration."
     },
     {
@@ -211,10 +211,16 @@
       "schemas/b05-identity-processor-v2/source-trust-root.v2.json": "e2dc4967085e725d0532afaf014b60f9e4cabcc3c3b077bade97ffe8dc9d506b",
       "schemas/b05-identity-processor-v2/subject-identity.v2.json": "32becb675e36a9db4e5c94e784b7abd5066de82bb8729aaa944bd4141f3ef3f0"
     },
-    "receipt_self_hash": "EXCLUDED; a receipt cannot contain a stable hash of itself.",
-    "receipt_commit_identity": "Reported separately after the receipt-only commit; this file does not attempt to embed its own containing commit identifier."
+    "receipt_self_hash": "EXCLUDED: receipt self-hash is intentionally omitted.",
+    "receipt_commit_identity": "Reported separately after the receipt-only commit; this file does not attempt to embed its own containing commit identifier.",
+    "verified_code_checkpoint": {
+      "commit": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+      "tree": "867094588987fea390856dbd5234db01a800be39"
+    },
+    "checkpoint_hash_coverage": "PASS: 32 of 32 non-receipt changed artifacts listed; hashes computed from pinned code checkpoint blobs.",
+    "hash_coverage_paths_match_changed_paths": true
   },
-  "review_disposition": "NEEDS_WORK from supplied independent review; repair candidate and exact verification recorded, awaiting independent re-review.",
+  "review_disposition": "NEEDS_WORK: latest recorded review is receipt 01a1136c-d20d-72e0-9f94-b3ce5db1d8f3. The review thread is complete; this receipt records its disposition. Any subsequent review is outside this artifact.",
   "open_problems": [
     {
       "id": "NOT_ASSIGNED",
@@ -290,5 +296,51 @@
       "commit": "fca324988f201e04ea3c768ac16c4a7864084f17",
       "tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9"
     }
-  }
+  },
+  "artifact_sha256_current_at_candidate": {
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-contract-map.json": "9daeb8cddfc8cf9ac98f2d4a87783f33fe52c5e0118c18203593db9f01f4c095",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-golden-vectors.json": "c56f6ec636df0a3809e31a08cd939b085cc4ec4579882d7d82562843a1f21693",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-test-matrix.json": "17f464ac34b4e30352cac7441a2967c9cd0b04def34f79a91202205204d851e2",
+    "schemas/b05-identity-processor-v2/admission-aggregation.v2.json": "304644a9a749cbb6d94e51a87a92fa9861074d87b7c9374c02104c3f65df2b8a",
+    "schemas/b05-identity-processor-v2/admission-candidate-identity.v2.json": "aa29acd162e65e0e81a7c76050f38711bf889421f91c4f661c615734a904fc6c",
+    "schemas/b05-identity-processor-v2/admission-gate-result.v2.json": "985746e266172196f92dd28a8aa29cf50273811e0cdd848a4a95814f778ac346",
+    "schemas/b05-identity-processor-v2/admission-preflight.v2.json": "4be637887122cefe6c4619e1d469f057472d6908ab96bcacdaf0560ec52be1ce",
+    "schemas/b05-identity-processor-v2/admission-request.v2.json": "c31495d27454608d0f11cdce2ca8d6950ad7842ca97ca73f172b295db32564cf",
+    "schemas/b05-identity-processor-v2/admission-result.v2.json": "5d36418f1f9fd8f5ce3d1ed743fad8b2d88109b7ee2c392b18a32afb35a08213",
+    "schemas/b05-identity-processor-v2/identity-processor-preflight.v2.json": "f4f13666a71b5c4a1fd25162842ca63961985d75e9021b5cf7e31df0fc8f8a66",
+    "schemas/b05-identity-processor-v2/identity-processor-verifier-input.v2.json": "289b2c0c8a2d51ffbdffc69f7307e5a28007f103652b3dd31383d94928ab11e1",
+    "schemas/b05-identity-processor-v2/identity-processor-verifier-result.v2.json": "2e46c87cfa5acf6d3dd5a839e6b5b7d22e38c7927e480b97fc83211aaa3a89d7",
+    "schemas/b05-identity-processor-v2/license-disposition.v2.json": "4b6ffccc071801ec8a0f006510f3e99213f0b64c3f6b6210a76838a9987c2332",
+    "schemas/b05-identity-processor-v2/owner-attestation.v2.json": "4a4435a29b7246875922e5c26f95a937f76eb917e1ae1df42b78c35a31cb7fb5",
+    "schemas/b05-identity-processor-v2/pre-identity-refusal.v2.json": "91c0c80ca392f3673c33bbdfc8dc111589b2008e15ba17476bfeea875a257c41",
+    "schemas/b05-identity-processor-v2/processor-binding.v1.json": "979a13c77c0fe692fb384a34064d4213fec595d7def1317a509df4fccedc61e7",
+    "schemas/b05-identity-processor-v2/source-trust-root.v2.json": "e2dc4967085e725d0532afaf014b60f9e4cabcc3c3b077bade97ffe8dc9d506b",
+    "schemas/b05-identity-processor-v2/subject-identity.v2.json": "32becb675e36a9db4e5c94e784b7abd5066de82bb8729aaa944bd4141f3ef3f0",
+    "src/b05_identity_v2/__init__.py": "784ca4ba3020c4510169a4af08a14c9b71104584d5f2eab70fa173fb444a62ea",
+    "src/b05_identity_v2/canonical.py": "c38e4d06e61cfcdf1e71b40878bad8cb4dd6efca920c20a81d84c39f6fa7cd0f",
+    "src/b05_identity_v2/preflight.py": "1803ed9ec344467541ee9e8c22c47024a0538684f938bc7c1a02b336f1547d62",
+    "src/b05_identity_v2/processor_binding.py": "c227a62d14f683b307fe2faa0822e5971d15f65cee50876718f31ebc5d09674f",
+    "src/b05_identity_v2/records.py": "148d05759dd638332ef5b17b018aca3fddbe3ae43961efc9502100d77b16e932",
+    "src/b05_identity_v2/schema_validation.py": "4e0b6d48ad216738ad964f5eb6cb6dbcfcdd10106483b425f79c5212b95951a2",
+    "src/b05_identity_v2/strict_json.py": "66adbd2401046234e34d94dee632a44c2f5d65f01dafcda652ce4261b6e090f1",
+    "src/b05_identity_v2/types.py": "cf131c76d93012d47eee8fa1f59c778443251084fd773ca0f4c77c2a91965157",
+    "tests/b05_identity_v2/test_canonical.py": "9855de5acb8e32c07f27f7a7072de0edfca96bbcec209c9cdc180838d41f1534",
+    "tests/b05_identity_v2/test_preflight.py": "e6d650b9c43fa81bb2afe02f02af1fc499aae539d26cee1709767b89a7a31da8",
+    "tests/b05_identity_v2/test_processor_binding.py": "5c6d46c61f748cbe0e182ef31b807d6509e746af54860ac20320e46b34f04684",
+    "tests/b05_identity_v2/test_records.py": "385ee3998991ea6070d8504dc076a17d12834a8abe505f49b7a772102b33e861",
+    "tests/b05_identity_v2/test_schema_validation.py": "5bbf59552edb5ee63405e790c8fe8e753942eead03069083790e8c1b2041d974",
+    "tests/b05_identity_v2/test_strict_json.py": "9bbe45e5db8d5deda6b9d3657be89aba3e6e95da3bab4c922f8aaf2e257e757d"
+  },
+  "review_history": [
+    {
+      "review_receipt_id": "01a1136c",
+      "disposition": "NEEDS_WORK",
+      "summary": "Earlier independent review; findings R1-R3 and provenance/checkpoint binding were repaired and recorded."
+    },
+    {
+      "review_receipt_id": "01a1136c-d20d-72e0-9f94-b3ce5db1d8f3",
+      "disposition": "NEEDS_WORK",
+      "summary": "Final independent review found incomplete changed-artifact hash coverage and stale disposition wording; see supplied review receipt."
+    }
+  ]
 }
