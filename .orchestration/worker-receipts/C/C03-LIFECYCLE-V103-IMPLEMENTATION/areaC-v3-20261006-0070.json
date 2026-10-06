@@ -1,0 +1,49 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "TASK": "H3-C03",
+  "STATUS": "BLOCKED",
+  "BASE_SHA": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "BASE_TREE": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+  "HEAD_SHA": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "HEAD_TREE": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+  "CHANGED_PATHS": [],
+  "FOCUSED_TESTS": {
+    "packet_preflight": "NOT_RUN_TO_PASS: canonical overlay absent; Atlas node overlay_ref=null and state=PLANNED",
+    "workspace_preflight": "NOT_RUN: packet preflight did not pass; authenticated projection evidence unavailable",
+    "implementation_tests": "NOT_RUN: required preflight gate failed",
+    "git_diff_check": "PASS: no product changes; receipt-only disposition"
+  },
+  "CANDIDATE_GENERATION": "areaC-v3-20261006-0070",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    {
+      "id": "H3-C03-PREFLIGHT-INPUTS-UNAVAILABLE",
+      "class": "PREFLIGHT_BLOCKER",
+      "details": [
+        "Authoritative packet names overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json, absent from exact-A worktree and controller projection.",
+        "Packet names launch-pack batch-009 manifest and prompt, both absent from exact-A worktree.",
+        "Fresh repository packet preflight cannot bind a task overlay because exact-A Atlas has H3-C03 state PLANNED and overlay_ref null.",
+        "Packet's authenticated dependency projection cannot be verified, so workspace preflight and implementation are not authorized to proceed."
+      ]
+    }
+  ],
+  "DURABLE_HANDOFF": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0070.json",
+  "UNLOCKS": [],
+  "PUSH_STATUS": "PENDING",
+  "WORKER_MODE": "PEER_THREAD",
+  "REQUESTED_ROUTING": {
+    "MODEL": "Luna",
+    "REASONING": "Medium"
+  },
+  "OBSERVED_ROUTING": "NOT_AVAILABLE_TO_WORKER",
+  "PREFLIGHT_EVIDENCE": {
+    "worktree": "/private/tmp/c03-shared-authority-workspace-A-g56",
+    "branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
+    "clean_exact_base": true,
+    "packet_path": "/private/tmp/area-controller-c-main-20261005-2321/.orchestration/area-control/C/ledger/c03-lifecycle-v103-implementation-0070-packet.json",
+    "packet_sha256": "UNCOMPUTED",
+    "packet_preflight": "BLOCKED: canonical overlay / batch-009 launch pack absent and Atlas overlay_ref null",
+    "workspace_preflight": "BLOCKED: packet preflight prerequisite unavailable",
+    "fetch_prune_origin": "PASS"
+  }
+}
