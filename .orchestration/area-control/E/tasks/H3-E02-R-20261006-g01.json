@@ -1,0 +1,92 @@
+{
+  "schema_version": "h3-e02-r-peer-task-packet-v1",
+  "task_packet_id": "H3-E02-R-20261006-G01",
+  "task_id": "H3-E02-R",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "base": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "mat1_candidate": "E02-MAT1",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "writer_terminal": "DONE"
+  },
+  "candidate": {
+    "branch": "implementation/h3-e02-r-20261006-g01",
+    "worktree": "/private/tmp/h3-e02-r-20261006-g01",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E02-R/g01.json"
+  },
+  "authority": {
+    "reconciliation_package_sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "source_template": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/e02-r-execution-packet.json",
+    "v2_contract": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/review-bundle-v2-contract.json",
+    "write_domain_amendment": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/e02-write-domain-amendment.json",
+    "current_frozen_core_overlay": "Current H3-E02 frozen core and reconciliation package at the exact task base; read-only. The E02-R packet and write-domain amendment govern the allowed edits."
+  },
+  "write_domain": [
+    "src/gate3/editorial.py",
+    "src/vip_fvs/review_bundle.py",
+    "src/vip_fvs/human_decision.py",
+    "schemas/vip_fvs/review_bundle.v2.json",
+    "tests/vip_fvs/unit/test_review_bundle.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/integration/test_editorial_resume.py",
+    ".orchestration/worker-receipts/E/H3-E02-R/g01.json"
+  ],
+  "read_only_dependencies": {
+    "historical_v1_schema": {
+      "path": "schemas/vip_fvs/review_bundle.json",
+      "blob": "040d19f2770795e19cc2d2452a4101e07245ac12"
+    },
+    "mat1_paths": [
+      "src/gate3/functional_prototype.py",
+      "src/gate3/refinement.py",
+      "src/gate3/refinement_request.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ],
+    "old_pre_v2_worktree": "DIAGNOSTIC_ONLY; do not inspect, modify, or use as a base"
+  },
+  "required_behaviors": [
+    "Implement review-bundle-v2-contract.json and all human-decision requirements from e02-r-execution-packet.json.",
+    "Preserve historical v1 parsing, round-trip, digest, and sealed compatibility semantics; never rewrite/resave historical v1 as v2.",
+    "Use the exact closed five-field v2 envelope, closed request_identity and nested request, and include request identity in dependency_digest.",
+    "Fail closed when request identity is omitted/malformed; require source/refinement timebase num=1 and exact equality; revalidate denominator against current-E01 byte-measured media timescale; reject noncanonical equivalent rationals.",
+    "Require exact current-E01 revalidation before historical v1 gains binding/editorial authority, without mutating or republishing old bundles.",
+    "Keep ACCEPT, REJECT, MODIFY exact and human-only; MODIFY/REJECT planless; fail closed for fork, cycle, dangling or cross-lineage supersession; keep publication append-only/no-clobber.",
+    "Measure the actual vip_fvs_review_bundle successor fingerprint from the exact candidate; do not predict it."
+  ],
+  "tdd": {
+    "required": true,
+    "skill": ".agents/skills/test-driven-development/SKILL.md",
+    "sequence": "Add/adjust tests first, run them to observe expected behavioral RED, implement the minimum change, run the exact focused suite to GREEN, then git diff --check and domain/schema guards.",
+    "exact_test_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py",
+    "environment_preflight": "The existing project interpreter imports persistent_local_index and vip_fvs.review_bundle when PYTHONPATH includes src:experiments:. No install/download is required or permitted for this task."
+  },
+  "completion": {
+    "commit_candidate": true,
+    "non_force_push_candidate": true,
+    "record_exact_candidate_sha_tree": true,
+    "record_actual_successor_fingerprint": true,
+    "commit_and_non_force_push_terminal_receipt": true,
+    "terminal_status_enum": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"]
+  },
+  "prohibitions": [
+    "Do not edit schemas/vip_fvs/review_bundle.json or any MAT1 path.",
+    "Do not widen the exact product/test write domain.",
+    "Do not use the old E02 base/worktree or infer quiescence from missing chat.",
+    "No protected/archive media; no provider/cloud calls or new egress; no model/checkpoint download or model change; no production render/export; no Gate promotion.",
+    "No force push, canonical-main merge, or shared Atlas/controller mutation.",
+    "Keep B-Minimal+ E02-vNext in its separate authority stream; do not include its registry/service transition."
+  ],
+  "downstream": {
+    "e03_writer_authorized": false,
+    "required_next_gate": "Separate E03 consumer reconciliation after E02-R review, exact verification, historical v1 compatibility verification, and measured successor fingerprint."
+  }
+}
