@@ -21,7 +21,20 @@
       "sha": "8e800d4f6c7b93c5652134b74799ec0bd87685ca"
     }
   ],
-  "active_tasks": [],
+  "active_tasks": [
+    {
+      "task_packet_id": "B-AUX-B05-IDENTITY-RECONCILIATION-DESIGN-20261006-G01",
+      "worker_mode": "PEER_THREAD",
+      "status": "PACKETED_NOT_DISPATCHED",
+      "candidate_branch": "planning/baux-b05-identity-reconciliation-20261006-g01",
+      "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+      "task_packet_path": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-IDENTITY-RECONCILIATION-DESIGN-20261006-G01.json",
+      "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-RECONCILIATION-DESIGN-20261006-G01/g01.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium"
+    }
+  ],
   "dependency_waits": [
     {
       "node_id": "B05-CANDIDATE-IDENTITY-AND-TRUST-T4",
