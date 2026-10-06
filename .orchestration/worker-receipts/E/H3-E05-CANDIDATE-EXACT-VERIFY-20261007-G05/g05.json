@@ -66,5 +66,5 @@
   "problems": ["H3-E05-G05-VERIFIER-NOT-GENERALIZED", "H3-E05-G05-RECEIPT-NOT-GENERALIZED", "H3-E05-G05-WORKER-RECEIPT-ABSENT-FROM-CANDIDATE-TREE", "H3-E05-G05-TESTS-NOT-RERUN"] ,
   "durable_handoff": ".orchestration/worker-receipts/E/H3-E05-CANDIDATE-EXACT-VERIFY-20261007-G05/g05.json",
   "unlocks": [],
-  "push_status": "NON_FORCE_PUSH_REQUIRED"
+  "push_status": "NON_FORCE_PUSHED"
 }
