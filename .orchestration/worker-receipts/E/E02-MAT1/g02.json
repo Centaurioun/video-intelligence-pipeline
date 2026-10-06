@@ -1,0 +1,73 @@
+{
+  "task_packet_id": "E02-MAT1-CONTINUATION-20261006-G02",
+  "continuation_of": "E02-MAT1-IMPLEMENTATION-20261006-G01",
+  "terminal_status": "DONE",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_routing": "NOT_EXPOSED",
+  "candidate": {
+    "branch": "implementation/e02-mat1-20261006-g01",
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+  },
+  "base": {
+    "ref": "refs/remotes/origin/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "dependency": {
+    "task": "H3-E01",
+    "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+  },
+  "review_gate": {
+    "disposition": "APPROVE",
+    "candidate_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "receipt_ref": "refs/heads/review/e02-mat1-candidate-20261006-g01:.orchestration/worker-receipts/E/E02-MAT1-CANDIDATE-REVIEW/g01.json"
+  },
+  "exact_verification_gate": {
+    "result": "VERIFIED_PASS",
+    "candidate_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "prior_recorded_test_result": "159 passed",
+    "receipt_ref": "refs/heads/verification/e02-mat1-candidate-20261006-g02:.orchestration/worker-receipts/E/E02-MAT1-VERIFY/g02.json"
+  },
+  "checks": {
+    "candidate_identity": "PASS exact SHA and tree",
+    "pinned_base_and_dependency_identity": "PASS exact integration ref SHA/tree and E01 SHA/tree",
+    "materialization_map": "PASS reviewed subject 35957c79959c8b17dbd67b23d94200e3f5ad42d9 map has exactly seven paths and exact required root/E01 blob IDs",
+    "changed_path_set": "PASS exact seven paths, equal to pinned map path set",
+    "candidate_blob_identity": "PASS all seven candidate blobs equal the pinned required E01 blobs",
+    "diff_check": "PASS git diff --check 2cd6095587a957575f02c2b996e881ee26c6285a 08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "required_pytest": {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "exit_code": 0,
+      "result": "159 passed in 0.29s"
+    }
+  },
+  "environment": {
+    "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "python": "3.14.7",
+    "pytest": "8.3.3",
+    "numpy": "2.5.3",
+    "install_or_download": "NOT PERFORMED"
+  },
+  "changed_paths": [
+    "src/gate3/functional_prototype.py",
+    "src/gate3/refinement.py",
+    "src/gate3/refinement_request.py",
+    "src/vip_fvs/refinement_adapter.py",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "contract_deltas": [],
+  "problems": [],
+  "completion_transport": {
+    "candidate_preserved_immutable": true,
+    "evidence_branch": "verification/e02-mat1-completion-20261006-g02",
+    "receipt_path": ".orchestration/worker-receipts/E/E02-MAT1/g02.json",
+    "push_policy": "NON_FORCE"
+  }
+}
