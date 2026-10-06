@@ -4,7 +4,7 @@
   "task_packet_id": "C03-DCM1",
   "worker_generation": "areaC-v3-20261006-0005",
   "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
-  "status": "PREPARED_BLOCKED_ON_TASK1_GATES",
+  "status": "READY_TO_DISPATCH",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -224,7 +224,9 @@
     "Every product candidate blob equals manifest target_blob; no extra tracked or untracked product paths; git diff --check passes",
     "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_space.py experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_search.py experiments/persistent_local_index/tests/test_search_materialization.py",
     "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/integration/test_multi_source_indexing.py",
-    "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m compileall -q src/vip_fvs experiments/persistent_local_index"
+    "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m compileall -q src/vip_fvs experiments/persistent_local_index",
+    "Before candidate push run `scripts/verify-workspace.sh`; record complete result including any known unrelated branch/reference-pack failures.",
+    "Before candidate push run `gitleaks git --pre-commit --redact=100` on the exact staged candidate diff; record exit status and findings without exposing any match values."
   ],
   "forbidden_scope": [
     "No semantic edits, formatting, normalization, merges, cherry-picks, rebases, or conflict resolution.",
@@ -241,7 +243,52 @@
       "FAILED"
     ],
     "done_requires": "All exact blob/path assertions and required tests pass; receipt includes candidate SHA/tree, exact manifest digest, test results, and non-force push proof.",
-    "push": "Non-force push candidate branch and terminal receipt; never force push."
+    "push": "Non-force push candidate branch and terminal receipt; never force push.",
+    "receipt_immutability": "After the product-only candidate commit is non-force pushed, write the complete terminal receipt once in a later commit and non-force push it; never modify the terminal receipt after that commit. Parent verifies candidate and receipt commits from remote Git."
   },
-  "dispatch_prerequisite": "Do not create the product writer peer until both Task1 independent gates have durable passing receipts and controller disposition."
+  "dispatch_prerequisite": "SATISFIED: Task1 exact candidate, conforming worker receipt, independent APPROVE review, and VERIFIED_PASS exact verification are recorded in .orchestration/area-control/C/ledger/c03-sa-t1-acceptance-20261006.json.",
+  "task1_acceptance": {
+    "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "review_receipt": {
+      "branch": "planning/c03-sa-t1-review-20261006-areaC-v3-0003",
+      "head": "417f2f738141f9ef0e984e25a33cfaf52654ca67",
+      "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0008.json",
+      "worker_mode": "PEER_THREAD",
+      "disposition": "APPROVE"
+    },
+    "verification_receipt": {
+      "branch": "planning/c03-sa-t1-verify-20261006-areaC-v3-0002",
+      "head": "6fc8cf1d0a100244a2aa40755a3aea5d0df88555",
+      "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-EXACT-VERIFICATION/areaC-v3-20261006-0006.json",
+      "worker_mode": "PEER_THREAD",
+      "verification_status": "VERIFIED_PASS"
+    },
+    "conforming_terminal_receipt": {
+      "branch": "planning/c03-sa-t1-receipt-conformance-20261006-areaC-v3-0001",
+      "head": "81361008f1f7672708a10908aeb616bfa4d62dab",
+      "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0009.json",
+      "worker_mode": "PEER_THREAD",
+      "status": "DONE",
+      "note": "The reported f2588f81 raw JSON file SHA is distinct from the declared self-excluded canonical manifest SHA f7051945; controller recomputed the canonical algorithm and it matches the declared digest."
+    }
+  },
+  "terminal_receipt_must_include": {
+    "status": "DONE",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "observed harness value or NOT_EXPOSED",
+    "observed_reasoning": "observed harness value or NOT_EXPOSED",
+    "candidate_sha": "exact product-only candidate commit",
+    "candidate_tree": "exact product-only candidate tree",
+    "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "candidate_push_mode": "NON_FORCE",
+    "terminal_receipt_push_mode": "NON_FORCE",
+    "test_results": "every required test/verifier command and exit status",
+    "path_blob_map": "exactly the 18 manifest paths and target blobs"
+  },
+  "created_at": "2026-10-06T06:43:00+03:00"
 }

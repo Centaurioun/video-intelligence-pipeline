@@ -1,0 +1,49 @@
+{
+  "schema_version": "area-task-acceptance.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-AUTHORITY-FREEZE",
+  "worker_generation": "areaC-v3-20261006-0002",
+  "disposition": "ACCEPTED_FOR_TASK2_DCM1",
+  "worker_mode": "PEER_THREAD",
+  "candidate_branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+  "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+  "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+  "manifest_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+  "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+  "manifest_counts": {
+    "unique_paths": 18,
+    "REPLACE": 14,
+    "ADD": 4,
+    "DELETE": 0
+  },
+  "terminal_receipt_reissue": {
+    "branch": "planning/c03-sa-t1-receipt-conformance-20261006-areaC-v3-0001",
+    "head": "81361008f1f7672708a10908aeb616bfa4d62dab",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0009.json",
+    "worker_mode": "PEER_THREAD",
+    "status": "DONE",
+    "note": "The reported f2588f81 raw JSON file SHA is distinct from the declared self-excluded canonical manifest SHA f7051945; controller recomputed the canonical algorithm and it matches the declared digest."
+  },
+  "review": {
+    "branch": "planning/c03-sa-t1-review-20261006-areaC-v3-0003",
+    "head": "417f2f738141f9ef0e984e25a33cfaf52654ca67",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0008.json",
+    "worker_mode": "PEER_THREAD",
+    "disposition": "APPROVE"
+  },
+  "verification": {
+    "branch": "planning/c03-sa-t1-verify-20261006-areaC-v3-0002",
+    "head": "6fc8cf1d0a100244a2aa40755a3aea5d0df88555",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-EXACT-VERIFICATION/areaC-v3-20261006-0006.json",
+    "worker_mode": "PEER_THREAD",
+    "verification_status": "VERIFIED_PASS"
+  },
+  "fresh_authority": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin_controller_area_C": "4ad69026968ec5bbd7cace5ec9ef2fe47883fd7b",
+    "owner_decision": "A"
+  },
+  "accepted_for": "Task 2 exact 18-path DCM1 materialization only. This does not accept canonical Atlas/controller authority, mark H3-C03 READY, or authorize C04/C05.",
+  "created_at": "2026-10-06T06:43:00+03:00"
+}
