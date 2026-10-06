@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-controller-exact-verification-reconciliation-v1",
+  "receipt_id": "H3-E03-plan-lineage-proposal-exact-verify-g03-terminal-reconciliation-20261006",
+  "area": "E",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "candidate_branch": "verification/h3-e03-plan-lineage-proposal-20261006-g03",
+  "candidate_sha": "02a2be8190e225baf3185355c8e08d2a188c58b9",
+  "candidate_tree": "30e7ec2f716c57cb9854ec16660289c34d296ee4",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03/g03.json",
+  "terminal_status": "DONE",
+  "verification_result": "VERIFIED_FAIL",
+  "verified_facts": [
+    "Fresh HTTPS fetch observed proposal subject 0e39619182eb66c0340694414a241c29787a3446 and tree ce64c704cf7f90340d6c2d9f262d954c4e0c2f79.",
+    "Proposal/base ancestry and exact two-path proposal-plus-G01-receipt delta are valid; no product/schema/core/overlay/shared authority files were changed by the proposal candidate.",
+    "Accepted H3-E03 candidate 9258dfcbb033e63d5658da49532879a28f3bec91 has tree 346564f5bdf145d5d40fa3ef1c51e2bed2140761, core blob 1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d, and E03 overlay-successor-001 blob 7a737e235ce2836d58636bec19ebfbf200bb8f5a.",
+    "E04 core at the stated main base is blob 257cbdf41407c1df461afc92cdd2c3d2dd3cae34. The E04 overlay blob cited by the proposal, 878cb1f94db3e405ec6ae085799f269884ef7d7c, exists only in E coordination operational state and is absent from main at 9f95b25f93cf6e5011b966209d882bc0fb2e60e6."
+  ],
+  "finding": {
+    "id": "SOURCE_OVERLAY_PIN_MISMATCH",
+    "disposition": "PROPOSAL_SOURCE_PINS_NOT_VERIFIED; DO NOT ADOPT OR CITE THE MISMATCHED OVERLAYS AS PROJECT AUTHORITY",
+    "authority_classification": "BOUNDED_EVIDENCE_RECONCILIATION; NOT A CHANGE TO THE OWNER-AUTHORIZED SUCCESSOR SCOPE",
+    "corrective_basis": "The authorized design peer must pin the accepted E03 candidate and overlay from its exact candidate SHA. It must identify current H3-E04 frozen core from main and treat any E04 overlay on controller/area/E only as operational state, never project authority."
+  },
+  "successor_design_work": "May continue independently under the explicit owner authorization, using fresh exact refs and corrected source pins. No product writer until finalized design/core/overlay and implementation plan receive required independent gates.",
+  "push_reconciliation": "Verifier branch freshly fetched from origin; terminal receipt present at exact candidate HEAD.",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED"
+}

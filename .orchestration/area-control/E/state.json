@@ -39,7 +39,7 @@
     {
       "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03",
       "worker_mode": "PEER_THREAD",
-      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+      "status": "TERMINAL_VERIFIED_FAIL_RECONCILED",
       "candidate_branch": "verification/h3-e03-plan-lineage-proposal-20261006-g03",
       "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
       "subject_sha": "0e39619182eb66c0340694414a241c29787a3446",
@@ -47,7 +47,11 @@
       "thread_id": "01a11071-ac56-7203-b257-ba14cbe48678",
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
       "candidate_worktree": "/private/tmp/h3-e03-lineage-proposal-exact-verify-20261006-g03",
-      "dispatch_receipt_path": ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g03-dispatch-20261006.json"
+      "dispatch_receipt_path": ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g03-dispatch-20261006.json",
+      "candidate_sha": "02a2be8190e225baf3185355c8e08d2a188c58b9",
+      "candidate_tree": "30e7ec2f716c57cb9854ec16660289c34d296ee4",
+      "verification_result": "VERIFIED_FAIL",
+      "reconciliation_receipt_path": ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g03-terminal-reconciliation-20261006.json"
     },
     {
       "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01",
@@ -237,9 +241,10 @@
     ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g02-reconciliation-20261006.json",
     ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g03-dispatch-20261006.json",
     ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01.json",
-    ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-design-dispatch-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-design-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g03-terminal-reconciliation-20261006.json"
   ],
-  "updated_at": "2026-10-06T12:08:00+03:00",
+  "updated_at": "2026-10-06T12:12:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -546,6 +551,6 @@
     "g02": "NO_DURABLE_GIT_CANDIDATE_OR_RECEIPT; bounded inventory found no g02 worktree; g02 closed as unobserved",
     "g03_task_packet": ".orchestration/area-control/E/tasks/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03.json",
     "g03_reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g02-reconciliation-20261006.json",
-    "g03": "PEER_THREAD_ACCEPTED; completion transport is Git; no chat wait"
+    "g03": "VERIFIED_FAIL: SOURCE_OVERLAY_PIN_MISMATCH; reconciliation .orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g03-terminal-reconciliation-20261006.json"
   }
 }
