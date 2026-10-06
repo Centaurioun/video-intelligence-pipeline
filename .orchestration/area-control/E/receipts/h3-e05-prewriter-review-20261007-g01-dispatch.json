@@ -1,0 +1,24 @@
+{
+  "schema_version": "area-peer-dispatch-receipt.v1",
+  "area": "E",
+  "task_packet_id": "H3-E05-PREWRITER-REVIEW-20261007-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "dispatch_worker_mode": "PEER_THREAD",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "base_sha": "ec3077d5a3ebaddcf6286dda38e51a7dc819a50b",
+  "candidate_branch": "review/h3-e05-prewriter-package-20261007-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G01/g01.json",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED_BY_CREATE_THREAD",
+  "observed_reasoning": "NOT_EXPOSED_BY_CREATE_THREAD",
+  "client_thread_id": "client-new-thread:2538ebc8-488c-465a-89c6-22f4ebb8fa1f",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+  "completion_transport": "REMOTE_BRANCH_AND_UNIQUE_TERMINAL_RECEIPT",
+  "prompt_constraints": [
+    "No waiting for chat",
+    "No repeated list_threads polling",
+    "No source/test or shared-authority edits"
+  ]
+}

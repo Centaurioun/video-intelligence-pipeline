@@ -1237,7 +1237,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "PREPARED_PENDING_INDEPENDENT_PREWRITER_REVIEW_AND_EXACT_VERIFICATION",
+    "status": "PREWRITER_GATES_DISPATCHED_GIT_RECONCILIATION_PENDING",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1253,10 +1253,32 @@
       ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G01.json"
     ],
     "gates": {
-      "review": "PENDING",
-      "exact_verification": "PENDING"
+      "review": "DISPATCHED",
+      "exact_verification": "DISPATCHED"
     },
     "product_writer_dispatched": false,
-    "canonical_main_modified": false
+    "canonical_main_modified": false,
+    "dispatched_peer_tasks": [
+      {
+        "task_packet_id": "H3-E05-PREWRITER-REVIEW-20261007-G01",
+        "worker_mode": "PEER_THREAD",
+        "branch": "review/h3-e05-prewriter-package-20261007-g01",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G01/g01.json",
+        "client_thread_id": "client-new-thread:2538ebc8-488c-465a-89c6-22f4ebb8fa1f",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium"
+      },
+      {
+        "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G01",
+        "worker_mode": "PEER_THREAD",
+        "branch": "verification/h3-e05-prewriter-package-20261007-g01",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G01/g01.json",
+        "client_thread_id": "client-new-thread:26ccdd88-54e0-4072-9e0a-ffccb167f41a",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium"
+      }
+    ]
   }
 }
