@@ -1,0 +1,58 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "stage",
+    "refusal_code",
+    "details"
+  ],
+  "properties": {
+    "schema": {
+      "const": "b05-pre-identity-refusal.v2"
+    },
+    "status": {
+      "const": "REFUSED"
+    },
+    "stage": {
+      "enum": [
+        "PROCESSOR_BINDING",
+        "MANIFEST_V2",
+        "SOURCE_TRUST",
+        "LICENSE_USE",
+        "IDENTITY",
+        "PREFLIGHT"
+      ]
+    },
+    "refusal_code": {
+      "enum": [
+        "PROCESSOR_BINDING_CHECK_FAILED",
+        "MANIFEST_V2_CHECK_FAILED",
+        "SOURCE_TRUST_CHECK_FAILED",
+        "LICENSE_USE_CHECK_FAILED",
+        "REQUIRED_EVIDENCE_NOT_OBSERVED",
+        "INPUT_UNRESOLVED",
+        "STRICT_JSON_INVALID",
+        "SCHEMA_INVALID",
+        "CROSS_RECORD_MISMATCH"
+      ]
+    },
+    "details": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/b05-identity-processor-v2/pre-identity-refusal.v2.json",
+  "title": "b05-pre-identity-refusal.v2"
+}

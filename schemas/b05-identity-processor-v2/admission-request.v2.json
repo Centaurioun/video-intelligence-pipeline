@@ -1,0 +1,58 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "candidate_identity_sha256",
+    "purpose",
+    "owner_attestation_sha256",
+    "gate_result_digests"
+  ],
+  "properties": {
+    "schema": {
+      "const": "b05-admission-request.v2"
+    },
+    "candidate_identity_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "purpose": {
+      "const": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"
+    },
+    "owner_attestation_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "gate_result_digests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "PROCESSOR_BINDING",
+        "MANIFEST_V2",
+        "SOURCE_TRUST",
+        "LICENSE_USE"
+      ],
+      "properties": {
+        "PROCESSOR_BINDING": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "MANIFEST_V2": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "SOURCE_TRUST": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "LICENSE_USE": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/b05-identity-processor-v2/admission-request.v2.json",
+  "title": "b05-admission-request.v2"
+}

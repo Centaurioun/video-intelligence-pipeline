@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "candidate_identity_sha256",
+    "purpose"
+  ],
+  "properties": {
+    "schema": {
+      "const": "b05-admission-preflight.v2"
+    },
+    "status": {
+      "enum": [
+        "READY",
+        "NOT_ADMITTED"
+      ]
+    },
+    "candidate_identity_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "purpose": {
+      "const": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/b05-identity-processor-v2/admission-preflight.v2.json",
+  "title": "b05-admission-preflight.v2"
+}

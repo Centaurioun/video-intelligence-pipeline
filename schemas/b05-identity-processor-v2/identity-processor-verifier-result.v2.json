@@ -1,0 +1,2060 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "processor_binding",
+    "reasons"
+  ],
+  "properties": {
+    "schema": {
+      "const": "b05-identity-processor-verifier-result.v2"
+    },
+    "status": {
+      "enum": [
+        "VALID",
+        "REFUSED"
+      ]
+    },
+    "processor_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "schema",
+        "model_binding",
+        "asset_digest_refs",
+        "processor_load_policy",
+        "classes",
+        "tokenizer_contract",
+        "image_contract",
+        "feature_interface",
+        "runtime_compatibility",
+        "implementation_closure"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "type": "integer"
+        },
+        "schema": {
+          "const": "h3-b05-processor-binding.v1"
+        },
+        "model_binding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "model_identity",
+            "immutable_revision"
+          ],
+          "properties": {
+            "model_identity": {
+              "type": "string",
+              "minLength": 1
+            },
+            "immutable_revision": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "asset_digest_refs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "processor_digest",
+            "image_preprocessing_digest"
+          ],
+          "properties": {
+            "processor_digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "image_preprocessing_digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "processor_load_policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "local_files_only",
+            "trust_remote_code"
+          ],
+          "properties": {
+            "local_files_only": {
+              "type": "boolean"
+            },
+            "trust_remote_code": {
+              "type": "boolean"
+            }
+          }
+        },
+        "classes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "configured_processor",
+            "runtime_processor",
+            "configured_image_processor",
+            "runtime_image_processor",
+            "configured_tokenizer",
+            "runtime_tokenizer"
+          ],
+          "properties": {
+            "configured_processor": {
+              "type": "string",
+              "minLength": 1
+            },
+            "runtime_processor": {
+              "type": "string",
+              "minLength": 1
+            },
+            "configured_image_processor": {
+              "type": "string",
+              "minLength": 1
+            },
+            "runtime_image_processor": {
+              "type": "string",
+              "minLength": 1
+            },
+            "configured_tokenizer": {
+              "type": "string",
+              "minLength": 1
+            },
+            "runtime_tokenizer": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "tokenizer_contract": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend",
+            "model_max_length",
+            "padding",
+            "padding_side",
+            "truncation",
+            "max_length",
+            "add_special_tokens",
+            "stride",
+            "is_split_into_words",
+            "pad_to_multiple_of",
+            "return_tensors",
+            "return_token_type_ids",
+            "return_attention_mask",
+            "return_overflowing_tokens",
+            "return_special_tokens_mask",
+            "return_offsets_mapping",
+            "return_length",
+            "effective_defaults"
+          ],
+          "properties": {
+            "backend": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "model_max_length": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "padding": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "padding_side": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "truncation": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "max_length": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "add_special_tokens": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "stride": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "is_split_into_words": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "pad_to_multiple_of": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "return_tensors": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "return_token_type_ids": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "return_attention_mask": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "return_overflowing_tokens": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "return_special_tokens_mask": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "return_offsets_mapping": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "return_length": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            },
+            "effective_defaults": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null",
+                "object"
+              ]
+            }
+          }
+        },
+        "image_contract": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "do_convert_rgb",
+            "do_resize",
+            "size",
+            "resample",
+            "default_to_square",
+            "do_center_crop",
+            "crop_size",
+            "do_rescale",
+            "rescale_factor",
+            "do_normalize",
+            "image_mean",
+            "image_std",
+            "do_pad",
+            "pad_size",
+            "input_data_format",
+            "data_format",
+            "disable_grouping",
+            "return_tensors",
+            "effective_defaults",
+            "resample_vocabulary_status"
+          ],
+          "properties": {
+            "do_convert_rgb": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "do_resize": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "size": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "resample": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "default_to_square": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "do_center_crop": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "crop_size": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "do_rescale": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "rescale_factor": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "do_normalize": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "image_mean": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "image_std": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "do_pad": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "pad_size": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "input_data_format": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "data_format": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "disable_grouping": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "return_tensors": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "effective_defaults": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            },
+            "resample_vocabulary_status": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null",
+                "array",
+                "object"
+              ]
+            }
+          }
+        },
+        "feature_interface": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text_method",
+            "text_input_keys",
+            "image_method",
+            "image_input_keys",
+            "tensor_framework"
+          ],
+          "properties": {
+            "text_method": {
+              "type": "string",
+              "minLength": 1
+            },
+            "text_input_keys": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "image_method": {
+              "type": "string",
+              "minLength": 1
+            },
+            "image_input_keys": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "tensor_framework": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "runtime_compatibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "python",
+            "transformers",
+            "torch",
+            "pillow",
+            "tokenizers",
+            "sentencepiece",
+            "torchvision"
+          ],
+          "properties": {
+            "python": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "transformers": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "torch": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pillow": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tokenizers": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sentencepiece": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "torchvision": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "implementation_closure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "components",
+            "manifest_runtime_projection"
+          ],
+          "properties": {
+            "components": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "repository_adapter",
+                "preprocessing",
+                "normalization",
+                "transformers_processor",
+                "transformers_image_processor",
+                "transformers_tokenizer",
+                "tokenizers",
+                "sentencepiece",
+                "pillow",
+                "numpy",
+                "torch",
+                "torchvision"
+              ],
+              "properties": {
+                "repository_adapter": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "preprocessing": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "normalization": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "transformers_processor": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "transformers_image_processor": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "transformers_tokenizer": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "tokenizers": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "sentencepiece": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "pillow": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "numpy": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "torch": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "torchvision": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "presence",
+                    "package_identity",
+                    "exact_version",
+                    "distribution_build_identity",
+                    "manifest_runtime_revision",
+                    "implementation_digest",
+                    "closure_status",
+                    "artifact_inventory",
+                    "execution_evidence",
+                    "use_state",
+                    "incomplete_reason"
+                  ],
+                  "properties": {
+                    "presence": {
+                      "enum": [
+                        "PRESENT",
+                        "ABSENT"
+                      ]
+                    },
+                    "package_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "exact_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "distribution_build_identity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "manifest_runtime_revision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "implementation_digest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closure_status": {
+                      "enum": [
+                        "CLOSURE_COMPLETE",
+                        "EXACT_VERSION_FALLBACK_INCOMPLETE",
+                        "NOT_APPLICABLE",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "artifact_inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "relative_path",
+                          "byte_size",
+                          "sha256"
+                        ],
+                        "properties": {
+                          "relative_path": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "byte_size": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    },
+                    "execution_evidence": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "use_state": {
+                      "enum": [
+                        "USED",
+                        "NOT_USED",
+                        "NOT_OBSERVED",
+                        "UNRESOLVED"
+                      ]
+                    },
+                    "incomplete_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "manifest_runtime_projection": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "selected_component_id",
+                "name",
+                "version",
+                "revision",
+                "implementation_digest"
+              ],
+              "properties": {
+                "selected_component_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revision": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "implementation_digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://schemas.local/b05-identity-processor-v2/processor-binding.v1.json",
+      "title": "h3-b05-processor-binding.v1"
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/b05-identity-processor-v2/identity-processor-verifier-result.v2.json",
+  "title": "b05-identity-processor-verifier-result.v2"
+}

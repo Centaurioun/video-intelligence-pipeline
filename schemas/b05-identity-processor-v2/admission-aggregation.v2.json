@@ -1,0 +1,70 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "candidate_identity_sha256",
+    "purpose",
+    "gate_result_digests",
+    "owner_attestation_sha256",
+    "status",
+    "evaluated_at_utc"
+  ],
+  "properties": {
+    "schema": {
+      "const": "b05-admission-aggregation.v2"
+    },
+    "candidate_identity_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "purpose": {
+      "const": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"
+    },
+    "gate_result_digests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "PROCESSOR_BINDING",
+        "MANIFEST_V2",
+        "SOURCE_TRUST",
+        "LICENSE_USE"
+      ],
+      "properties": {
+        "PROCESSOR_BINDING": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "MANIFEST_V2": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "SOURCE_TRUST": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "LICENSE_USE": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "owner_attestation_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "ADMITTED",
+        "NOT_ADMITTED"
+      ]
+    },
+    "evaluated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/b05-identity-processor-v2/admission-aggregation.v2.json",
+  "title": "b05-admission-aggregation.v2"
+}

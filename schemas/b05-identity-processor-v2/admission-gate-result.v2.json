@@ -1,0 +1,205 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "gate_id",
+    "status",
+    "candidate_identity_sha256",
+    "purpose",
+    "evidence_record_sha256",
+    "checks",
+    "evaluated_at_utc"
+  ],
+  "properties": {
+    "schema": {
+      "const": "b05-admission-gate-result.v2"
+    },
+    "gate_id": {
+      "enum": [
+        "PROCESSOR_BINDING",
+        "MANIFEST_V2",
+        "SOURCE_TRUST",
+        "LICENSE_USE"
+      ]
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "NOT_OBSERVED",
+        "UNRESOLVED"
+      ]
+    },
+    "candidate_identity_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "purpose": {
+      "const": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"
+    },
+    "evidence_record_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "checks": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "subject_processor_binding_digest_matches",
+            "manifest_runtime_projection_single_exact_match",
+            "all_present_components_closure_complete",
+            "all_present_components_authenticated_same_execution",
+            "runtime_compatibility_sources_exact",
+            "effective_defaults_complete_and_unambiguous",
+            "single_raw_semantic_weight",
+            "resize_semantics_admissible",
+            "semantic_space_recomputed_and_matches"
+          ],
+          "properties": {
+            "subject_processor_binding_digest_matches": {
+              "type": "boolean"
+            },
+            "manifest_runtime_projection_single_exact_match": {
+              "type": "boolean"
+            },
+            "all_present_components_closure_complete": {
+              "type": "boolean"
+            },
+            "all_present_components_authenticated_same_execution": {
+              "type": "boolean"
+            },
+            "runtime_compatibility_sources_exact": {
+              "type": "boolean"
+            },
+            "effective_defaults_complete_and_unambiguous": {
+              "type": "boolean"
+            },
+            "single_raw_semantic_weight": {
+              "type": "boolean"
+            },
+            "resize_semantics_admissible": {
+              "type": "boolean"
+            },
+            "semantic_space_recomputed_and_matches": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "manifest_schema_supported",
+            "release_inventory_closed",
+            "role_assignment_exact",
+            "file_set_digest_valid",
+            "publication_integrity_valid",
+            "runtime_component_mapping_available"
+          ],
+          "properties": {
+            "manifest_schema_supported": {
+              "type": "boolean"
+            },
+            "release_inventory_closed": {
+              "type": "boolean"
+            },
+            "role_assignment_exact": {
+              "type": "boolean"
+            },
+            "file_set_digest_valid": {
+              "type": "boolean"
+            },
+            "publication_integrity_valid": {
+              "type": "boolean"
+            },
+            "runtime_component_mapping_available": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "trust_record_schema_supported",
+            "subject_and_purpose_match",
+            "trust_evidence_complete_for_policy",
+            "authority_and_review_state_valid",
+            "revocation_state_clear",
+            "trust_record_digest_valid"
+          ],
+          "properties": {
+            "trust_record_schema_supported": {
+              "type": "boolean"
+            },
+            "subject_and_purpose_match": {
+              "type": "boolean"
+            },
+            "trust_evidence_complete_for_policy": {
+              "type": "boolean"
+            },
+            "authority_and_review_state_valid": {
+              "type": "boolean"
+            },
+            "revocation_state_clear": {
+              "type": "boolean"
+            },
+            "trust_record_digest_valid": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "license_record_schema_supported",
+            "subject_and_purpose_match",
+            "known_restrictions_permit_exact_use",
+            "required_notices_fulfilled",
+            "training_data_rule_satisfied",
+            "authority_boundary_valid",
+            "license_record_digest_valid",
+            "owner_attestation_valid_and_approved"
+          ],
+          "properties": {
+            "license_record_schema_supported": {
+              "type": "boolean"
+            },
+            "subject_and_purpose_match": {
+              "type": "boolean"
+            },
+            "known_restrictions_permit_exact_use": {
+              "type": "boolean"
+            },
+            "required_notices_fulfilled": {
+              "type": "boolean"
+            },
+            "training_data_rule_satisfied": {
+              "type": "boolean"
+            },
+            "authority_boundary_valid": {
+              "type": "boolean"
+            },
+            "license_record_digest_valid": {
+              "type": "boolean"
+            },
+            "owner_attestation_valid_and_approved": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "evaluated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/b05-identity-processor-v2/admission-gate-result.v2.json",
+  "title": "b05-admission-gate-result.v2"
+}

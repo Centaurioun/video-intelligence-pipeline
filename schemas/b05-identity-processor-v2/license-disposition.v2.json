@@ -1,0 +1,501 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/b05-identity-processor-v2/license-disposition.v2.json",
+  "title": "h3-b05-license-disposition-record.v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "record_id",
+    "candidate",
+    "purpose",
+    "record_metadata",
+    "supersession",
+    "components",
+    "known_restrictions",
+    "required_notices",
+    "training_data_rule",
+    "authority_boundary",
+    "subject_identity_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "h3-b05-license-disposition-record.v2"
+    },
+    "record_id": {
+      "type": "string",
+      "pattern": "^license-disposition:[a-z0-9._-]+/[a-z0-9._-]+@[a-f0-9]{40}:[a-z0-9._-]+$"
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_identity",
+        "immutable_revision"
+      ],
+      "properties": {
+        "model_identity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "immutable_revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "purpose": {
+      "const": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION"
+    },
+    "record_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "created_by",
+        "created_at",
+        "owner",
+        "owner_decided_at"
+      ],
+      "properties": {
+        "created_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date"
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner_decided_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "supersession": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supersedes_record_id",
+        "superseded_by_record_id",
+        "immutable_successor_rule"
+      ],
+      "properties": {
+        "supersedes_record_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^license-disposition:"
+        },
+        "superseded_by_record_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^license-disposition:"
+        },
+        "immutable_successor_rule": {
+          "const": "Corrections create a new immutable record that links to the record it supersedes; prior records are not edited."
+        }
+      }
+    },
+    "components": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_artifact",
+        "repository_model_card_metadata",
+        "tokenizer_runtime_assets",
+        "implementation_code",
+        "runtime_dependencies",
+        "training_data"
+      ],
+      "properties": {
+        "model_artifact": {
+          "$ref": "#/$defs/component"
+        },
+        "repository_model_card_metadata": {
+          "$ref": "#/$defs/component"
+        },
+        "tokenizer_runtime_assets": {
+          "$ref": "#/$defs/component"
+        },
+        "implementation_code": {
+          "$ref": "#/$defs/conditionalComponent"
+        },
+        "runtime_dependencies": {
+          "$ref": "#/$defs/component"
+        },
+        "training_data": {
+          "$ref": "#/$defs/component"
+        }
+      }
+    },
+    "known_restrictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "items",
+        "blocking_rule"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/restriction"
+          }
+        },
+        "blocking_rule": {
+          "const": "A known applicable prohibition blocks this exact purpose. Do not infer nonblocking status from an absent restriction record."
+        }
+      }
+    },
+    "required_notices": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "items",
+        "blocking_rule"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/notice"
+          }
+        },
+        "blocking_rule": {
+          "const": "An applicable required notice or condition that is not fulfilled blocks this exact purpose."
+        }
+      }
+    },
+    "training_data_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "provenance_and_terms",
+        "unknown_alone_blocks",
+        "blocking_conditions"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "provenance_and_terms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidenceReference"
+          }
+        },
+        "unknown_alone_blocks": {
+          "const": false
+        },
+        "blocking_conditions": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "KNOWN_APPLICABLE_PROHIBITION",
+              "GOVERNING_POLICY_EXPLICITLY_REQUIRES_MISSING_EVIDENCE"
+            ]
+          }
+        }
+      }
+    },
+    "authority_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "download",
+        "production",
+        "deployment",
+        "redistribution",
+        "protected_media",
+        "global_license_clearance"
+      ],
+      "properties": {
+        "download": {
+          "const": false
+        },
+        "production": {
+          "const": false
+        },
+        "deployment": {
+          "const": false
+        },
+        "redistribution": {
+          "const": false
+        },
+        "protected_media": {
+          "const": false
+        },
+        "global_license_clearance": {
+          "const": false
+        }
+      }
+    },
+    "subject_identity_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "$defs": {
+    "evidenceStatus": {
+      "enum": [
+        "OBSERVED",
+        "NOT_OBSERVED",
+        "NOT_APPLICABLE",
+        "UNRESOLVED"
+      ],
+      "additionalProperties": false
+    },
+    "evidenceReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reference",
+        "status",
+        "proves"
+      ],
+      "properties": {
+        "reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "proves": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "applicability",
+        "coverage_status",
+        "path_coverage",
+        "evidence",
+        "license_identifiers"
+      ],
+      "properties": {
+        "applicability": {
+          "enum": [
+            "APPLICABLE",
+            "NOT_APPLICABLE",
+            "UNRESOLVED"
+          ]
+        },
+        "coverage_status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "path_coverage": {
+          "$ref": "#/$defs/pathCoverage"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidenceReference"
+          }
+        },
+        "license_identifiers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "condition": {
+          "type": "string"
+        }
+      }
+    },
+    "conditionalComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "applicability",
+        "coverage_status",
+        "path_coverage",
+        "evidence",
+        "license_identifiers",
+        "condition"
+      ],
+      "properties": {
+        "applicability": {
+          "enum": [
+            "APPLICABLE",
+            "NOT_APPLICABLE",
+            "UNRESOLVED"
+          ]
+        },
+        "coverage_status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "path_coverage": {
+          "$ref": "#/$defs/pathCoverage"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidenceReference"
+          }
+        },
+        "license_identifiers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "condition": {
+          "const": "Review implementation/code actually copied, installed, or executed; if none applies, record NOT_APPLICABLE with evidence."
+        }
+      }
+    },
+    "pathCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "entries"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pathCoverageEntry"
+          }
+        }
+      }
+    },
+    "pathCoverageEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "coverage_status",
+        "terms_evidence_references"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "coverage_status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "terms_evidence_references": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "restriction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "status",
+        "applicability",
+        "prohibits_purpose",
+        "evidence"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "applicability": {
+          "enum": [
+            "APPLICABLE",
+            "NOT_APPLICABLE",
+            "UNRESOLVED"
+          ]
+        },
+        "prohibits_purpose": {
+          "enum": [
+            "YES",
+            "NO",
+            "UNRESOLVED"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidenceReference"
+          }
+        }
+      }
+    },
+    "notice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "applicability",
+        "requirement_status",
+        "fulfillment_status",
+        "evidence"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "applicability": {
+          "enum": [
+            "APPLICABLE",
+            "NOT_APPLICABLE",
+            "UNRESOLVED"
+          ]
+        },
+        "requirement_status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "fulfillment_status": {
+          "$ref": "#/$defs/evidenceStatus"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidenceReference"
+          }
+        }
+      }
+    }
+  }
+}

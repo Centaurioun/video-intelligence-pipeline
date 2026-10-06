@@ -1,0 +1,147 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "model_identity",
+    "immutable_revision",
+    "manifest_v2_digest",
+    "raw_weights_content_sha256",
+    "semantic_weight_identity_sha256",
+    "processor_binding_digest",
+    "image_preprocessing_digest",
+    "semantic_space",
+    "space_id",
+    "role_assignment",
+    "full_release_manifest_digest"
+  ],
+  "properties": {
+    "schema": {
+      "const": "b05-candidate-subject.v2"
+    },
+    "model_identity": {
+      "type": "string",
+      "minLength": 1
+    },
+    "immutable_revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "manifest_v2_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "raw_weights_content_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "semantic_weight_identity_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "processor_binding_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "image_preprocessing_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "semantic_space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_identity",
+        "frozen_revision",
+        "weights_sha256",
+        "processor_digest",
+        "image_preprocessing_digest",
+        "text_preprocessing_contract",
+        "embedding_dim",
+        "dtype",
+        "normalization"
+      ],
+      "properties": {
+        "model_identity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frozen_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "weights_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "processor_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "image_preprocessing_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "text_preprocessing_contract": {
+          "type": "string",
+          "minLength": 1
+        },
+        "embedding_dim": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "dtype": {
+          "type": "string",
+          "minLength": 1
+        },
+        "normalization": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "space_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "role_assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runtime_weight",
+        "runtime_processor_tokenizer_asset",
+        "auxiliary_evidence"
+      ],
+      "properties": {
+        "runtime_weight": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "runtime_processor_tokenizer_asset": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "auxiliary_evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "full_release_manifest_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/b05-identity-processor-v2/subject-identity.v2.json",
+  "title": "b05-candidate-subject.v2"
+}

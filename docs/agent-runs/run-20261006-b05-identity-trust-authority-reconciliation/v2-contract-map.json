@@ -1,0 +1,14 @@
+{
+  "schema": "b05-v2-contract-map.v1",
+  "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+  "schemas": {
+    "T1": ["b05-admission-candidate-identity.v2", "b05-admission-gate-result.v2", "b05-admission-aggregation.v2", "b05-owner-attestation.v2", "b05-pre-identity-refusal.v2"],
+    "T2": ["h3-b05-source-trust-root-record.v2"],
+    "T3": ["h3-b05-license-disposition-record.v2", "b05-owner-attestation.v2"],
+    "T4": ["b05-identity-processor-preflight.v2", "b05-identity-processor-verifier-input.v2", "b05-identity-processor-verifier-result.v2", "b05-pre-identity-refusal.v2"],
+    "T5": ["b05-admission-preflight.v2", "b05-admission-request.v2", "b05-admission-result.v2", "b05-pre-identity-refusal.v2"]
+  },
+  "schema_directory": "schemas/b05-identity-processor-v2/",
+  "manifest_verifier_api": "NOT_OBSERVED",
+  "dispatch_authority": "NOT_OWNED"
+}

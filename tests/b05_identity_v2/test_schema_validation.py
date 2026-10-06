@@ -1,0 +1,107 @@
+import json
+from pathlib import Path
+
+from b05_identity_v2.schema_validation import validate_instance
+from b05_identity_v2.types import SchemaValidatorUnavailable
+
+ROOT = Path(__file__).resolve().parents[2] / "schemas" / "b05-identity-processor-v2"
+SCHEMAS = sorted(ROOT.glob("*.json"))
+
+
+def _sample(schema, root=None):
+    root = root or schema
+    if "$ref" in schema:
+        target = schema["$ref"]
+        if target.startswith("#/$defs/"):
+            schema = root["$defs"][target.rsplit("/", 1)[1]]
+        else:
+            raise AssertionError(f"external reference is forbidden: {target}")
+    if "oneOf" in schema:
+        base = {key: _sample(value, root) for key, value in schema.get("properties", {}).items() if key in schema.get("required", [])}
+        branch = _sample(schema["oneOf"][0], root)
+        if isinstance(base, dict) and isinstance(branch, dict):
+            base.update(branch)
+            return base
+        return branch
+    if "anyOf" in schema:
+        return _sample(schema["anyOf"][0], root)
+    if "const" in schema:
+        return schema["const"]
+    if "enum" in schema:
+        return schema["enum"][0]
+    if "allOf" in schema and schema.get("type") != "array":
+        combined = {key: _sample(value, root) for key, value in schema.get("properties", {}).items() if key in schema.get("required", [])}
+        for branch in schema["allOf"]:
+            extra = _sample(branch, root)
+            if isinstance(extra, dict):
+                combined.update(extra)
+        return combined
+    if "properties" in schema:
+        return {key: _sample(value, root) for key, value in schema.get("properties", {}).items() if key in schema.get("required", [])}
+    typ = schema.get("type")
+    if isinstance(typ, list):
+        typ = next((v for v in typ if v != "null"), "null")
+    if typ == "object":
+        return {key: _sample(value, root) for key, value in schema.get("properties", {}).items() if key in schema.get("required", [])}
+    if typ == "array":
+        count = schema.get("minItems", 0)
+        item_schema = schema.get("items", {})
+        if schema.get("allOf"):
+            required_values = [branch["contains"]["const"] for branch in schema["allOf"] if isinstance(branch, dict) and "contains" in branch and "const" in branch["contains"]]
+            if required_values:
+                return required_values
+        if schema.get("uniqueItems") and isinstance(item_schema.get("enum"), list):
+            return item_schema["enum"][:count]
+        return [_sample(item_schema, root) for _ in range(count)]
+    if typ == "string":
+        if schema.get("format") == "date-time":
+            return "2026-01-01T00:00:00Z"
+        if schema.get("format") == "date":
+            return "2026-01-01"
+        if schema.get("pattern", "").startswith("^h3-b05-source-trust-root-"):
+            return "h3-b05-source-trust-root-synthetic-record"
+        if schema.get("pattern", "").startswith("^license-disposition:"):
+            return "license-disposition:synthetic/demo@" + "a" * 40 + ":record"
+        pattern = schema.get("pattern", "")
+        if "[0-9a-f]{64}" in pattern:
+            return "a" * 64
+        if "[0-9a-f]{40}" in pattern:
+            return "a" * 40
+        return "x"
+    if typ == "integer":
+        return max(schema.get("minimum", 1), 1)
+    if typ == "number":
+        return 1.0
+    if typ == "boolean":
+        return True
+    return None
+
+
+def test_every_registered_schema_accepts_and_rejects_representative_instances():
+    assert len(SCHEMAS) == 15
+    for path in SCHEMAS:
+        schema = json.loads(path.read_text())
+        name = path.stem
+        instance = _sample(schema)
+        valid = validate_instance(instance, schema["title"])
+        assert valid.status == "VALID", (name, valid.errors)
+        invalid = dict(instance)
+        invalid["unexpected_key"] = True
+        assert validate_instance(invalid, schema["title"]).status == "INVALID", name
+
+
+def test_unknown_schema_id_is_not_resolved_from_untrusted_input():
+    try:
+        validate_instance({}, "https://attacker.invalid/schema")
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("unregistered schema ID accepted")
+
+
+def test_integer_schema_rejects_boolean():
+    schema = json.loads((ROOT / "processor-binding.v1.json").read_text())
+    instance = _sample(schema)
+    instance["schema_version"] = True
+    result = validate_instance(instance, "h3-b05-processor-binding.v1")
+    assert result.status == "INVALID"

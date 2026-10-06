@@ -1,0 +1,52 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "input_refs",
+    "manifest_status"
+  ],
+  "properties": {
+    "schema": {
+      "const": "b05-identity-processor-preflight.v2"
+    },
+    "status": {
+      "enum": [
+        "READY",
+        "REFUSED"
+      ]
+    },
+    "input_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "manifest_status": {
+      "enum": [
+        "VALID",
+        "INVALID",
+        "NOT_OBSERVED"
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.local/b05-identity-processor-v2/identity-processor-preflight.v2.json",
+  "title": "b05-identity-processor-preflight.v2"
+}
