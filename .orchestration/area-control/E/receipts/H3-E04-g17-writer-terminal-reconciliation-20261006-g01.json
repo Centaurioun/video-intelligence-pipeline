@@ -1,0 +1,32 @@
+{
+  "reconciliation_id": "H3-E04-G17-WRITER-TERMINAL-RECONCILIATION-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17.json",
+  "task_packet_blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+  "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "launch_base_sha": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "launch_base_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "remote_terminal_head": "acdd476de0eac2c521300222463b695f5397446f",
+  "remote_terminal_tree": "3017bd63ef92df1f8072727f1340dc6df395bdb3",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
+  "terminal_receipt_blob": "22dd84160cb1f72701a07807411805604741035e",
+  "worker_status": "DONE",
+  "preimplementation_red": "exact target failed UNSUPPORTED_PLAN_LAYOUT on pinned candidate base; environment recovery separately documented",
+  "tests_recorded_by_worker": [
+    "targeted generated two-placement test PASS",
+    "unit local_preview and synthetic semantic tests PASS 15",
+    "full generated real-tool preview test file PASS 13; FFMPEG_HEAVY lease 2, effective concurrency 1"
+  ],
+  "changed_product_paths": [
+    "src/vip_fvs/local_preview.py",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+  ],
+  "git_delta_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g17.json",
+    ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json"
+  ],
+  "scope_check": "No schema, E03, overlay/core, Atlas, canonical-main, protected/archive, provider/model, production export, or Gate3 digest semantics changes reported; await independent exact verification/review",
+  "disposition": "DURABLE_CANDIDATE_READY_FOR_INDEPENDENT_POST_WRITER_GATES; not yet accepted"
+}

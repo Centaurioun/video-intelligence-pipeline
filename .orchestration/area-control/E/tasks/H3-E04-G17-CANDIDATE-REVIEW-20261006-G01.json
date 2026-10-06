@@ -1,0 +1,45 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "target_task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17.json",
+  "target_task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17",
+  "target_packet_blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+  "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "terminal_branch_head": "acdd476de0eac2c521300222463b695f5397446f",
+  "terminal_tree": "3017bd63ef92df1f8072727f1340dc6df395bdb3",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
+  "terminal_receipt_blob": "22dd84160cb1f72701a07807411805604741035e",
+  "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+  "consumer_reconciliation_g02": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
+  "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+  "core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+  "product_write_paths": [
+    "src/vip_fvs/local_preview.py",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+  ],
+  "completion_transport": "Git receipt only; no waiting for chat",
+  "task_packet_id": "H3-E04-G17-CANDIDATE-REVIEW-20261006-G01",
+  "task_type": "INDEPENDENT_CODE_AND_CONTRACT_REVIEW",
+  "objective": "Review the exact immutable g17 candidate and its tests against the approved E04 contract. Assess ordered E03 v3 rebind use, provenance digest pins, refusal coverage for substitution/order/cardinality/digest changes, v1 single-placement compatibility, source-native PTS/timebase preservation, synthetic non-production media and output-integrity protections. Review only; do not edit product files or rerun tests. Write only unique review receipt.",
+  "review_focus": [
+    "Candidate changed paths stay inside frozen E04 code/test domain",
+    "lineage is rebound from exact sealed records and ordered digests feed v2 authorization",
+    "refusal tests cover lineage mutation cases required by the contract",
+    "single-placement compatibility and output/source integrity requirements remain intact",
+    "no prohibited production/protected/provider/architecture changes",
+    "tests and task write scope match frozen authority"
+  ],
+  "review_branch": "review/h3-e04-g17-candidate-20261006-g01",
+  "terminal_review_receipt_path": ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-REVIEW-20261006-G01/g01.json",
+  "allowed_write_paths": [
+    ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-REVIEW-20261006-G01/g01.json"
+  ],
+  "terminal_contract": "APPROVE or NEEDS_WORK with exact findings; commit and non-force push unique receipt branch."
+}

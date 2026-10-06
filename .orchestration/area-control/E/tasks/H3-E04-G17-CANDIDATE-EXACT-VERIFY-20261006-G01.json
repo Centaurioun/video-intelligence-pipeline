@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "target_task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17.json",
+  "target_task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17",
+  "target_packet_blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+  "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "terminal_branch_head": "acdd476de0eac2c521300222463b695f5397446f",
+  "terminal_tree": "3017bd63ef92df1f8072727f1340dc6df395bdb3",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
+  "terminal_receipt_blob": "22dd84160cb1f72701a07807411805604741035e",
+  "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+  "consumer_reconciliation_g02": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
+  "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+  "core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+  "product_write_paths": [
+    "src/vip_fvs/local_preview.py",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+  ],
+  "completion_transport": "Git receipt only; no waiting for chat",
+  "task_packet_id": "H3-E04-G17-CANDIDATE-EXACT-VERIFY-20261006-G01",
+  "task_type": "INDEPENDENT_EXACT_CANDIDATE_VERIFICATION",
+  "objective": "Fresh-fetch and exact-verify the immutable g17 candidate and terminal receipt. Confirm remote branch contains exact candidate and receipt; candidate parent/base/ancestry/tree; only authorized product paths changed from base; terminal lane and receipt paths are unique and authorized; accepted E03 v3 and corrected reconciliation authority pins match. Independently rerun packet test commands against exact candidate SHA using the task environment and FFMPEG_HEAVY=2 for generated real-tool tests; record exact commands, exits, and results. Run git diff --check. Do not edit product files or candidate branch. Write only unique verification receipt.",
+  "tests_to_run": [
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "git diff --check"
+  ],
+  "resource_lease": "FFMPEG_HEAVY=2 for generated real-tool suite; generated/synthetic fixtures only",
+  "exact_base_red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+    "base_sha": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "base_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+    "expected": "UNSUPPORTED_PLAN_LAYOUT pre-implementation RED recorded in immutable terminal receipt"
+  },
+  "verification_branch": "verification/h3-e04-g17-candidate-20261006-g01",
+  "terminal_verification_receipt_path": ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-EXACT-VERIFY-20261006-G01/g01.json",
+  "allowed_write_paths": [
+    ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-EXACT-VERIFY-20261006-G01/g01.json"
+  ],
+  "prohibitions": [
+    "No product edits",
+    "No protected/archive media",
+    "No provider/cloud calls or model changes/downloads",
+    "No production/export execution",
+    "No Gate promotion, canonical-main integration, Atlas mutation, or Gate-3 digest semantics changes"
+  ],
+  "terminal_contract": "VERIFIED_PASS or VERIFIED_FAIL with exact refs and results; commit and non-force push unique receipt branch."
+}
