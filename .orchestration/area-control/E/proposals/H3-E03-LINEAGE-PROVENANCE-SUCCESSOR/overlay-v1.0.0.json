@@ -58,7 +58,7 @@
   "implementation_authorized": false,
   "implementation_plan_authorized": false,
   "dispatch_writer_authorized": false,
-  "scope_boundary": "Design/core/overlay/identity draft only. A future separately dispatched task must consume the frozen core and exact accepted E03 dependency. No Gate-3 plan digest changes; v1/v2 remain readable and lineage unavailable.",
+  "scope_boundary": "Design/core/overlay/identity draft only. Future product implementation and its plan require separate authorization and must use exact product_launch_base or a named verified descendant preserving the accepted source blob. The design package base is not the product launch base.",
   "prohibited_scope": [
     "changing v1/v2 schemas/readers/digest preimages or synthesizing lineage",
     "changing Gate-3 EditPlanRevision/plan_digest semantics",
@@ -74,5 +74,15 @@
     "receipt_path": ".orchestration/area-control/E/receipts/E03-lineage-design-source-audit-20261006.json",
     "read_only": true
   },
-  "e04_consumer_reconciliation_required": "Bind v3 envelope record_digest separately from plan_digest and establish the exact accepted E03 v3 dependency/new E04 base before E04 product work."
+  "e04_consumer_reconciliation_required": "Bind v3 envelope record_digest separately from plan_digest and establish the exact accepted E03 v3 dependency/new E04 base before E04 product work.",
+  "base_role": "design_package_base",
+  "product_launch_base": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "source_path": "src/vip_fvs/real_plan.py",
+    "source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+    "future_plan_and_task_packet_must_bind_same_exact_base": true,
+    "verified_descendant_allowed_only_if_commit_tree_and_source_blob_are_recorded": true
+  }
 }

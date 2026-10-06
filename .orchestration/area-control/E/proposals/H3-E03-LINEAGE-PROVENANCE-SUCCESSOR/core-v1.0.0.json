@@ -3,7 +3,7 @@
   "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
   "prompt_core": {
     "version": "h3-e03-lineage-provenance-successor-core-v1.0.0",
-    "sha256": "864520d1969e1302004e38613d02bf910e497f915f5b2c57a455431286a3bf95",
+    "sha256": "7b1a0e649c3a0945e5e0a2d1c5ac7428c663abfe130b99f5e0e01a4e33ff0b34",
     "goal": "Add a separately versioned, digest-bound per-placement source-record lineage envelope and fail-closed rebind API to RealPlanArtifacts while preserving v1/v2 reads and all Gate-3 plan digest semantics.",
     "dependencies": [
       {
@@ -11,7 +11,10 @@
         "kind": "HARD_BUILD_DEPENDENCY",
         "branch": "execution/h3-e03-integrated-20261006-g01",
         "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
-        "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761"
+        "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+        "product_launch_base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+        "product_launch_base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+        "source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
       },
       {
         "node_id": "H3-E04-G11-NEEDS_CONTEXT",
@@ -96,7 +99,9 @@
       "unchanged Gate-3 plan digest semantics and ReviewBundle/HumanDecision compatibility",
       "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py",
       "run relevant ReviewBundle and HumanDecision compatibility tests",
-      "git diff --check"
+      "git diff --check",
+      "reject explicit nonsequential order_index before plan/artifact creation or rebind",
+      "verify ordered rebind preserves input sequence and does not sort"
     ],
     "verification_hooks": [
       "verification-before-completion"

@@ -1,12 +1,7 @@
 {
   "schema_version": "area-successor-contract-identity-v1",
   "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
-  "version": "v1.0.0",
-  "base": {
-    "ref": "refs/heads/main",
-    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
-    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e"
-  },
+  "version": "v1.1.0",
   "accepted_dependency": {
     "branch": "execution/h3-e03-integrated-20261006-g01",
     "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
@@ -94,7 +89,8 @@
     "new_format": "vip_fvs.real_plan.v3",
     "record_digest": "SHA-256 of canonical UTF-8 JSON with sorted object keys, compact separators, allow_nan=false, omitting only record_digest",
     "lineage_order": "exact placement array order",
-    "gate3_plan_digest": "unchanged existing EditPlanRevision digest semantics"
+    "gate3_plan_digest": "unchanged existing EditPlanRevision digest semantics",
+    "prompt_core_sha256": "SHA-256 of exact raw UTF-8 bytes of sibling core.md, matching remaining-work renderer, preflight, and Atlas verifier convention"
   },
   "write_domain": [
     "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
@@ -141,5 +137,21 @@
       "main E04 consumer is older single-selection snapshot",
       "no current governing real_plan JSON schema at base"
     ]
+  },
+  "design_package_base": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e",
+    "role": "design_package_base_only"
+  },
+  "product_launch_base": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "source_path": "src/vip_fvs/real_plan.py",
+    "source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+    "required_in_future_implementation_plan_and_task_packet": true,
+    "verified_descendant_allowed": true,
+    "descendant_verification": "Record exact commit, tree, and source blob and verify it preserves the accepted source blob."
   }
 }
