@@ -63,7 +63,7 @@
       "src/vip_fvs/real_plan.py",
       "src/vip_fvs/review_bundle.py",
       "src/vip_fvs/human_decision.py",
-      "src/vip_fvs/real_plan.py tests/vip_fvs/unit/test_real_plan.py"
+      "tests/vip_fvs/unit/test_real_plan.py"
     ],
     "forbidden_paths": [
       "src/vip_fvs/real_plan.py",
@@ -105,5 +105,7 @@
     "context_ref": "refs/heads/controller/area/E",
     "context_transfer": "Dispatch receipt supplies exact E controller commit containing this packet; worker must read packet via git show at that SHA before writing."
   },
-  "observed_at_utc": "2026-10-06T07:20:50.144468+00:00"
+  "observed_at_utc": "2026-10-06T07:20:50.144468+00:00",
+  "task_packet_revision": 2,
+  "corrected_before_dispatch_at_utc": "2026-10-06T07:21:21.592047+00:00"
 }
