@@ -32,9 +32,21 @@ def _sample(schema, root=None):
     if "allOf" in schema and schema.get("type") != "array":
         combined = {key: _sample(value, root) for key, value in schema.get("properties", {}).items() if key in schema.get("required", [])}
         for branch in schema["allOf"]:
-            extra = _sample(branch, root)
-            if isinstance(extra, dict):
-                combined.update(extra)
+            if "if" in branch and "then" in branch:
+                condition = branch["if"].get("properties", {})
+                matches = all(combined.get(key) == rule.get("const") for key, rule in condition.items())
+                if matches:
+                    for key, rule in branch["then"].get("properties", {}).items():
+                        combined[key] = _sample(rule, root)
+                    nested = branch["then"].get("if")
+                    if nested:
+                        nested_matches = all(combined.get(key) == rule.get("const") for key, rule in nested.get("properties", {}).items())
+                        selected = branch["then"].get("then" if nested_matches else "else", {})
+                        for key, rule in selected.get("properties", {}).items():
+                            combined[key] = _sample(rule, root)
+            else:
+                extra = _sample(branch, root)
+                if isinstance(extra, dict): combined.update(extra)
         return combined
     if "properties" in schema:
         return {key: _sample(value, root) for key, value in schema.get("properties", {}).items() if key in schema.get("required", [])}
@@ -94,7 +106,7 @@ def test_unknown_schema_id_is_not_resolved_from_untrusted_input():
     try:
         validate_instance({}, "https://attacker.invalid/schema")
     except KeyError:
-        pass
+        assert True
     else:
         raise AssertionError("unregistered schema ID accepted")
 
@@ -172,3 +184,13 @@ def test_gate_rejects_unknown_check_key():
     schema = json.loads((ROOT / "admission-gate-result.v2.json").read_text())
     value = _sample(schema); value["checks"]["unexpected"] = True
     assert validate_instance(value, "b05-admission-gate-result.v2").status == "INVALID"
+
+
+def test_format_checker_rejects_invalid_timestamp():
+    value = _owner_attestation(); value["decision_timestamp_utc"] = "not-a-timestamp"
+    assert validate_instance(value, "b05-owner-attestation.v2").status == "INVALID"
+
+
+def test_pinned_validator_version_is_available():
+    from importlib.metadata import version
+    assert version("jsonschema") == "4.26.0"

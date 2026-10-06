@@ -160,6 +160,53 @@
         "test_identity_bound_failed_gate_aggregates_not_admitted",
         "test_identity_bound_not_admitted_retains_candidate_identity"
       ]
+    },
+    {
+      "requirement": "single raw semantic weight only",
+      "module": "test_records.py",
+      "tests": [
+        "test_subject_requires_single_raw_weight"
+      ]
+    },
+    {
+      "requirement": "identity-bound gates are unique and match final identity",
+      "module": "test_records.py",
+      "tests": [
+        "test_gate_rejects_duplicate_gate_ids",
+        "test_gate_rejects_mismatched_identity"
+      ]
+    },
+    {
+      "requirement": "Manifest mapping compares every projected field after component ID selection",
+      "module": "test_processor_binding.py",
+      "tests": [
+        "test_manifest_mapping_rejects_tuple_mismatch",
+        "test_manifest_revision_is_not_model_revision"
+      ]
+    },
+    {
+      "requirement": "runtime compatibility and authenticated inventory evidence fail closed",
+      "module": "test_processor_binding.py",
+      "tests": [
+        "test_present_component_runtime_compatibility_mismatch",
+        "test_execution_envelope_inventory_digest_mismatch"
+      ]
+    },
+    {
+      "requirement": "same synthetic subject evidence is repeatable and canonical JSON rejects non-finite values",
+      "module": "test_canonical.py",
+      "tests": [
+        "test_subject_digest_repeatable",
+        "test_canonical_rejects_nonfinite_and_unknown_record_kind"
+      ]
+    },
+    {
+      "requirement": "invalid timestamps fail the pinned format validator",
+      "module": "test_schema_validation.py",
+      "tests": [
+        "test_format_checker_rejects_invalid_timestamp",
+        "test_pinned_validator_version_is_available"
+      ]
     }
   ],
   "manifest_v2_consumed_api": {

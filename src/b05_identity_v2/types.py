@@ -34,7 +34,7 @@ class SchemaValidationFailure:
 @dataclass(frozen=True)
 class ArtifactInventoryEntry:
     path: str
-    role: str
+    byte_size: int
     sha256: str
 
 @dataclass(frozen=True)
@@ -75,4 +75,4 @@ class AuthenticatorVerifier(Protocol):
     def verify_envelope(self, envelope: AuthenticatedExecutionEnvelope) -> AuthenticatorVerificationResult: ...
 
 class SchemaValidatorUnavailable(RuntimeError):
-    pass
+    """The exact pinned validator is unavailable in this environment."""

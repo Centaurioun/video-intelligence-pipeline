@@ -32,10 +32,12 @@ def compute_artifact_inventory_digest(inventory: Sequence[ArtifactInventoryEntry
             raise ValueError("INVALID_INVENTORY_PATH")
         if item.path in paths:
             raise ValueError("DUPLICATE_INVENTORY_PATH")
+        if type(item.byte_size) is not int or item.byte_size < 0:
+            raise ValueError("INVALID_INVENTORY_BYTE_SIZE")
         if not _HEX.fullmatch(item.sha256):
             raise ValueError("INVALID_INVENTORY_DIGEST")
         paths.add(item.path)
-        values.append({"relative_path": item.path, "role": item.role, "sha256": item.sha256})
+        values.append({"relative_path": item.path, "byte_size": item.byte_size, "sha256": item.sha256})
     values.sort(key=lambda entry: str(entry["relative_path"]))
     return hashlib.sha256(b"b05:artifact-inventory:v1\n" + canonical_json_bytes(values)).hexdigest()
 

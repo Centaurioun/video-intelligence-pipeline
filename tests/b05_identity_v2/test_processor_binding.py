@@ -73,13 +73,13 @@ def test_envelope_authentication_unavailable_is_not_observed():
 
 
 def test_artifact_inventory_digest_domain_formula():
-    api_module=api(); entries=[ArtifactInventoryEntry("b.bin","weight","b"*64),ArtifactInventoryEntry("a.bin","processor","a"*64)]
+    api_module=api(); entries=[ArtifactInventoryEntry("b.bin",2,"b"*64),ArtifactInventoryEntry("a.bin",1,"a"*64)]
     result=api_module.compute_artifact_inventory_digest(entries)
     reordered=api_module.compute_artifact_inventory_digest(list(reversed(entries)))
     assert result == reordered and len(result)==64
     from b05_identity_v2.canonical import canonical_json_bytes
     import hashlib
-    payload=[{"relative_path":"a.bin","role":"processor","sha256":"a"*64},{"relative_path":"b.bin","role":"weight","sha256":"b"*64}]
+    payload=[{"relative_path":"a.bin","byte_size":1,"sha256":"a"*64},{"relative_path":"b.bin","byte_size":2,"sha256":"b"*64}]
     assert result == hashlib.sha256(b"b05:artifact-inventory:v1\n"+canonical_json_bytes(payload)).hexdigest()
 
 
@@ -124,3 +124,20 @@ def test_disabled_rescale_and_padding_null_rules():
 def test_runtime_compatibility_versions_match_components():
     api_module=api(); value=payload(); value["runtime_compatibility"]["python"]="3.14"
     assert api_module.validate_processor_binding(value).status == "FAIL"
+
+
+def test_manifest_mapping_rejects_tuple_mismatch():
+    api_module=api(); item=ManifestComponent("selected","component","1","manifest-r","c"*64)
+    projection=ManifestRuntimeProjection("selected","component","2","manifest-r","c"*64)
+    with pytest.raises(ValueError): api_module.map_manifest_runtime_component([item],projection)
+
+
+def test_present_component_runtime_compatibility_mismatch():
+    api_module=api(); value=payload(); value["runtime_compatibility"]["transformers"]="2.0"
+    assert api_module.validate_processor_binding(value).status=="FAIL"
+
+
+def test_execution_envelope_inventory_digest_mismatch():
+    api_module=api(); value=payload(); component=value["implementation_closure"]["components"]["transformers_processor"]
+    component["execution_evidence"]={"schema":"b05-same-execution-evidence.v1","execution_id":"synthetic-execution","package_identity":"transformers","exact_version":"1.0","distribution_build_identity":"wheel","artifact_inventory_digest":"e"*64,"use_state":"USED","authenticator":{"scheme":"synthetic","key_id":"test","signature":"AA"}}
+    assert api_module.validate_processor_binding(value).status=="FAIL"

@@ -137,11 +137,22 @@ def test_identity_bound_failed_gate_aggregates_not_admitted():
 
 
 def test_v1_source_artifacts_unchanged():
-    repo=Path("/Users/yusuf/Repos/video-intelligence-pipeline")
-    old="007049681d9fb24133f9a1d8bd626eef58829053"
     import subprocess
-    result=subprocess.run(["git","-C",str(repo),"show",old+":docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json"],capture_output=True,check=True)
-    assert result.stdout
+    import hashlib
+    repo=Path("/Users/yusuf/Repos/video-intelligence-pipeline")
+    sources=[
+      ("cab6a51e9018330012c77d495ddcc9b0955a9e8f","docs/decisions/2026-10-05-h3-b05-local-synthetic-model-trust-license-owner-decision.md","6fcc85bf20f07fdde2026032fdb088b63f3ee731f691ebdd79cfc6c28eb628c1"),
+      ("cab6a51e9018330012c77d495ddcc9b0955a9e8f","docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/contract-map.json","467c4b9e6474ff6a4aa153b0e1c8e739009febc592f0a4ba1b102e788ce16c6d"),
+      ("007049681d9fb24133f9a1d8bd626eef58829053","docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json","0ca8b806c7ed572b36d7b1bd56d10dd818825107c921c94f3da11695f78b1553"),
+      ("007049681d9fb24133f9a1d8bd626eef58829053","docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json","d6199b8235854ffd48f9d04d359d300697d4ff3cc22c31be07cce49808d77137"),
+      ("67a0a405c436395f9d38e767479d8b8bce3044e2","docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition.schema.json","61fa2a847229d2441430f245b5114f62c45190bbfffa0ac701e21ee69a8d46df"),
+      ("67a0a405c436395f9d38e767479d8b8bce3044e2","docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json","0d56d25b81786e7617ad01e66fe56f0863fcf9d3a937a8e913997b2fc835b001"),
+    ]
+    for commit,path,expected in sources:
+        raw=subprocess.run(["git","-C",str(repo),"show",f"{commit}:{path}"],capture_output=True,check=True).stdout
+        assert hashlib.sha256(raw).hexdigest()==expected
+    changed=subprocess.run(["git","diff","--name-only","fca324988f201e04ea3c768ac16c4a7864084f17","--","docs/decisions/2026-10-05-h3-b05-local-synthetic-model-trust-license-owner-decision.md","docs/agent-runs/run-20261005-h3-b05-trust-license-t1-policy-contract/contract-map.json","docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root.schema.json","docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/source-trust-root-record.json","docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition.schema.json","docs/agent-runs/run-20261005-h3-b05-trust-license-implementation/license-disposition-record.json"],cwd=str(Path(__file__).resolve().parents[2]),capture_output=True,check=True,text=True)
+    assert changed.stdout==""
 
 
 def _assert_gate_keys(gate_id):
@@ -153,3 +164,18 @@ def test_processor_binding_gate_requires_exact_check_keys(): _assert_gate_keys("
 def test_manifest_v2_gate_requires_exact_check_keys(): _assert_gate_keys("MANIFEST_V2")
 def test_source_trust_gate_requires_exact_check_keys(): _assert_gate_keys("SOURCE_TRUST")
 def test_license_use_gate_requires_exact_check_keys(): _assert_gate_keys("LICENSE_USE")
+
+
+def test_subject_requires_single_raw_weight():
+    value=subject(); value["role_assignment"]["runtime_weight"]=[]
+    assert api().build_subject_identity(value).status=="REFUSED"
+
+
+def test_gate_rejects_duplicate_gate_ids():
+    fr,_,_=final_fixture(); gates=_gates(fr); gates[-1]=dict(gates[0])
+    assert api().validate_gate_set(gates,fr).status=="INVALID"
+
+
+def test_gate_rejects_mismatched_identity():
+    fr,_,_=final_fixture(); gates=_gates(fr); gates[0]["candidate_identity_sha256"]="f"*64
+    assert api().validate_gate_set(gates,fr).status=="INVALID"
