@@ -52,5 +52,43 @@
     "remaining_work_controller_acceptance": "PENDING"
   },
   "required_owner_decision": "Authorize or decline post-verification remote publication of the exact B-AUX implementation candidate despite the reviewed worker plan no-push boundary, and resolve the workspace source-authorization gate for the eight source files (or authorize local-only handoff/reconciliation without remote candidate durability).",
-  "requested_next_step": "After owner direction, publish only through an authorized non-force execution branch if allowed; then update the authoritative-root handoff by exact path/SHA and let the Remaining-Work controller own any H3-B05/T5 launch."
+  "requested_next_step": "After owner direction, publish only through an authorized non-force execution branch if allowed; then update the authoritative-root handoff by exact path/SHA and let the Remaining-Work controller own any H3-B05/T5 launch.",
+  "source_authorization_diagnosis": {
+    "verified_by": "scripts/verify-workspace.sh at implementation candidate and B-AUX controller worktrees",
+    "implementation_candidate_findings": [
+      "8 src/b05_identity_v2/*.py files classified UNAUTHORIZED by the fixed authority resolver"
+    ],
+    "controller_worktree_findings": [
+      "current local branch is not main",
+      "reference-pack source/map integrity input is unavailable",
+      "unauthorized source count is zero on the controller branch"
+    ],
+    "secret_scan": "PASS; no high-confidence tracked-file matches",
+    "resolver_rules": "scripts/verify-workspace.sh resolves authority from fixed owner/admin portfolio lineage; there is no caller-selectable authority input. A source path is current-authorized only when an exact current write root resolves, a root/branch task packet with exact write domain is present, and a positive current owner witness validates.",
+    "observed_baux_write_root": "NONE",
+    "implication": "The owner decision authorizes the B05 work conceptually, but it is not represented as a source-authority root expansion for the candidate branch. The controller must not edit/bypass the verifier or claim the workspace gate passed."
+  },
+  "minimal_authority_resolution_request": {
+    "purpose": "Make the already reviewed and verified B-AUX support candidate remotely durable for Remaining-Work consumption without canonical-main/Atlas mutation.",
+    "exact_code_candidate": {
+      "commit": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+      "tree": "867094588987fea390856dbd5234db01a800be39"
+    },
+    "receipt_only_candidate": {
+      "commit": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4"
+    },
+    "source_paths_requiring_root_witness": [
+      "src/b05_identity_v2/__init__.py",
+      "src/b05_identity_v2/canonical.py",
+      "src/b05_identity_v2/preflight.py",
+      "src/b05_identity_v2/processor_binding.py",
+      "src/b05_identity_v2/records.py",
+      "src/b05_identity_v2/schema_validation.py",
+      "src/b05_identity_v2/strict_json.py",
+      "src/b05_identity_v2/types.py"
+    ],
+    "proposed_authority_shape": "Current owner/admin portfolio root expansion or equivalent supported witness with an exact B-AUX root branch and these eight paths; no direct mutation to the fixed authority lineage is authorized by this controller Goal.",
+    "status": "PENDING_OWNER_AUTHORITY"
+  }
 }
