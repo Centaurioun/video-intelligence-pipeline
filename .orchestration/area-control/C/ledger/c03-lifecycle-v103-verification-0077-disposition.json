@@ -1,0 +1,11 @@
+{
+  "task": "C03-LIFECYCLE-V103-EXACT-VERIFICATION-R3/areaC-v3-20261006-0077",
+  "status": "VERIFIED_PASS",
+  "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+  "candidate_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-R3/areaC-v3-20261006-0077.json",
+  "branch": "verify/c03-lifecycle-v103-removal-areaC-v3-0077",
+  "terminal_head": "df9a418fced4fd5f7c8bfab7f2156463d3677546",
+  "receipt_blob": "fff3f1d62bc02265241f594cd509f3a1587d5b1c",
+  "evidence": "38 focused tests PASS; exact candidate/tree/scope/ancestry PASS; diff-check PASS; packet and workspace preflights PASS in their correct contexts; Atlas --require-prompt-metadata PASS; original feature chronological RED preserved as NOT_OBSERVED."
+}
