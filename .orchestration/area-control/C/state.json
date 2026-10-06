@@ -169,7 +169,8 @@
     ".orchestration/area-control/C/ledger/c03-task4-needs-context-audit-v1-dispatch.json",
     ".orchestration/worker-receipts/C/C03-SA-NEEDS-CONTEXT-AUDIT/areaC-v3-20261006-0014.json",
     ".orchestration/area-control/C/ledger/c03-task4-owner-decision-packet-20261006.json",
-    ".orchestration/area-control/C/ledger/c03-task4-test-support-v1-packet.json"
+    ".orchestration/area-control/C/ledger/c03-task4-test-support-v1-packet.json",
+    ".orchestration/area-control/C/ledger/c03-task4-test-support-v1-dispatch.json"
   ],
   "updated_at": "2026-10-06T04:48:13Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",

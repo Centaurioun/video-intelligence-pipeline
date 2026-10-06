@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK4-TEST-AUTHORITY-01",
+  "worker_generation": "areaC-v3-20261006-0015",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "project_bound_create_attempt": "NOT_ATTEMPTED; lifecycle-v2 projectless compatibility path used",
+  "projectless_compatibility": {
+    "initial_create_thread_model_override": "OMITTED",
+    "bootstrap_only": true,
+    "thread_id": "01a10f8a-a950-7da3-93e7-7eb0c1872470",
+    "host_id": "local",
+    "routing_correction_model": "gpt-6-luna",
+    "routing_correction_reasoning": "medium",
+    "routing_correction_accepted": true
+  },
+  "dispatch_accepted": true,
+  "packet_path": ".orchestration/area-control/C/ledger/c03-task4-test-support-v1-packet.json",
+  "coordination_packet_commit": "eb37ded4a77e8971c343e6165c7170cb28ee6a12",
+  "candidate_branch": "repair/c03-task4-test-support-areaC-v3-0015",
+  "candidate_base_sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+  "candidate_base_tree": "c874b4f8790186a922b6a42a318c2cb36a7b3b3c",
+  "worktree": "/private/tmp/c03-task4-test-support-20261006-g15",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK4-TEST-AUTHORITY-01/areaC-v3-20261006-0015.json",
+  "completion_transport": "Remote candidate branch and immutable Git terminal receipt; no chat wait.",
+  "dispatched_at": "2026-10-06T04:48:13Z"
+}
