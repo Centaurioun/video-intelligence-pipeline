@@ -20,9 +20,15 @@
   "worktree_path": "/private/tmp/h3-e05-g08-exact-verify",
   "exact_start_check_required": true,
   "completion_transport": "remote branch terminal receipt; no chat wait",
-  "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+  "status": "ACTIVE_EXACT_BASE_WORKTREE_GIT_RECONCILIATION_PENDING",
   "create_thread_accepted": true,
   "thread_id": "01a11172-da54-7ea0-a4cf-57474ae657e0",
   "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
-  "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-06/h3-e05-g08-prewriter-exact-verification/outputs"
+  "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-06/h3-e05-g08-prewriter-exact-verification/outputs",
+  "worktree_start_verified": {
+    "path": "/private/tmp/h3-e05-g08-exact-verify",
+    "status": "CLEAN",
+    "head_sha": "cf9997303302d1dfcbeceb1b1916b631a8ba6532",
+    "head_tree": "917b81307ec1b8362360a6789debaa2abc540aab"
+  }
 }

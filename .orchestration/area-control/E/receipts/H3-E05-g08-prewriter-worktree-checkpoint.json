@@ -1,0 +1,41 @@
+{
+  "schema_version": "area-e-peer-worktree-checkpoint.v1",
+  "receipt_id": "H3-E05-g08-prewriter-worktree-checkpoint",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "captured_at": "2026-10-06T13:42:43+00:00",
+  "workers": [
+    {
+      "task_packet_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G08",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "worktree": "/private/tmp/h3-e05-g08-review",
+      "branch": "review/h3-e05-integrated-repair-20261007-g08",
+      "head_sha": "cf9997303302d1dfcbeceb1b1916b631a8ba6532",
+      "head_tree": "917b81307ec1b8362360a6789debaa2abc540aab",
+      "status": "CLEAN",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G08/g08.json"
+    },
+    {
+      "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G08",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "worktree": "/private/tmp/h3-e05-g08-exact-verify",
+      "branch": "verification/h3-e05-integrated-repair-20261007-g08",
+      "head_sha": "cf9997303302d1dfcbeceb1b1916b631a8ba6532",
+      "head_tree": "917b81307ec1b8362360a6789debaa2abc540aab",
+      "status": "CLEAN",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G08/g08.json"
+    }
+  ],
+  "product_candidate_precreation": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g07",
+    "head_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "head_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "remote_ref": "ABSENT_EXPECTED_BEFORE_PRODUCT_WRITER"
+  },
+  "g06_writer_state": "PEER_EXECUTION_UNOBSERVED; no G06 remote candidate, worktree, or terminal receipt; G07 writer remains locked until quiescence is established."
+}
