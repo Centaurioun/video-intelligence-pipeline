@@ -1,0 +1,13 @@
+{
+  "dispatch_id": "H3-E04-G14-PREWRITER-REVIEW-DISPATCH-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "client_thread_id": "client-new-thread:e16c612d-0f08-4559-ab29-ea2d4f188d49",
+  "host_id": "local",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-G14-PREWRITER-REVIEW-20261006-G01.json",
+  "task_packet_blob": "not applicable; task packet committed on controller ref before dispatch",
+  "candidate_branch": "review/h3-e04-g14-prewriter-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-G14-PREWRITER-REVIEW-20261006-G01/g01.json",
+  "dispatch_status": "CREATE_THREAD_ACCEPTED; Git completion only"
+}
