@@ -1,0 +1,92 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0063",
+  "area": "C",
+  "terminal_status": "APPROVE",
+  "candidate": {
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "candidate_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "candidate_tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+    "writer_terminal_head": "f0a5ccc7178a8e3dcf6c29e5e4fe96d12a1e3ae3",
+    "writer_receipt_blob": "a975cb390419e6464d28f480ed779db7d93bfb0a",
+    "writer_receipt_blob_type": "blob",
+    "changed_paths": [
+      "scripts/verify-remaining-work-atlas.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "tree_verification": "PASS: candidate tree equals packet tree; candidate commit contains exactly the two listed paths."
+  },
+  "routing": {
+    "requested": {
+      "model_id": "gpt-6-luna",
+      "reasoning": "medium",
+      "source": "routing-correction follow-up and packet"
+    },
+    "observed": {
+      "effective_model_id": "NOT_OBSERVED_BY_REVIEWER",
+      "effective_reasoning": "NOT_OBSERVED_BY_REVIEWER",
+      "note": "The review was routed with gpt-6-luna and medium; runtime telemetry exposing effective model configuration was unavailable in the task context."
+    }
+  },
+  "environment": {
+    "python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "verification_worktree": "/private/tmp/c03-task6-plan-test-verifier-review-r2-areaC-v3-0063",
+    "overlay_verification_worktree": "/private/tmp/c03-task6-r2-review-overlay-validation-0063",
+    "verification_base_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "overlays": [
+      {
+        "path": "tests/scripts/test_remaining_work_contracts.py",
+        "source_commit": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "worktree_blob": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6",
+        "committed_in_candidate": false
+      },
+      {
+        "path": "tests/scripts/test_contract_transition_ledger_schema.py",
+        "source_commit": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "worktree_blob": "2c812a3a8722efb5627ab391541b7b8117bc4013",
+        "committed_in_candidate": false
+      }
+    ]
+  },
+  "evidence": {
+    "immutable_writer_receipt": {
+      "result": "PASS: read exact blob a975cb390419e6464d28f480ed779db7d93bfb0a; candidate SHA/tree and declared scope match the packet.",
+      "tdd_red": "PASS: recorded test-only RED on base code, with two canonical C03 launch-verifier rejection failures and controller distinct-A/B plus fail-closed checks passing.",
+      "tdd_green": "PASS: recorded focused GREEN, 3 passed; independent rerun also passed 3 passed, 64 deselected.",
+      "task4_overlay_provenance": "PASS: both permitted overlay files were checked out from exact source commit 1c3725039b0b844249d7273a4aed4ffaf3f1650e; worktree blob IDs match the writer receipt. Neither overlay is committed in the candidate.",
+      "task5_v1_0_3_preservation": "PASS: candidate test retains frozen v1.0.2 snapshot and verifies active v1.0.3 fingerprint, READY state, exact ledger transition prefix, and C04/C05 PLANNED states."
+    },
+    "focused_candidate_tests": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py -k 'controller_bootstrap_state_is_self_locating or batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b or c03_materialized_base'",
+      "result": "PASS: 3 passed, 64 deselected in 2.53s."
+    },
+    "required_five_file_suite_with_exact_overlays": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "PASS: 225 passed in 141.47s in disposable worktree with exactly the two packet-authorized Task4 overlays from source commit 1c3725039b0b844249d7273a4aed4ffaf3f1650e.",
+      "without_overlay_note": "Running the five-file suite without overlays produced 222 passed and 3 expected overlay-dependent failures; the two overlay test files are not candidate paths and their source commit is part of the recorded test contract."
+    },
+    "canonical_atlas_verifier": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+      "result": "PASS: exit 0; ATLAS-VERIFY status=PASS."
+    },
+    "behavioral_controls": {
+      "result": "PASS: authenticated exact C03 overlay accepted; exact overlay_ref required; ordinary materialized-looking data not classified; unauthenticated record returns materialized_base_metadata_missing; stale generated_at_head returns materialized_base_generated_at_head_mismatch; wrong overlay_ref rejected.",
+      "a_b_separation": "PASS: controller launch base A=b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe and manifest generated_at_head B=9296c5fd13ad3e09d020bc2d94d435959b70cdf2 are asserted as distinct."
+    },
+    "diff_check": {
+      "result": "PASS: git diff --check clean; exact candidate path set matches packet."
+    }
+  },
+  "scope": {
+    "candidate_files_modified": false,
+    "only_overlay_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ],
+    "task6_acceptance_or_c03_dispatch_performed": false,
+    "disposition": "APPROVE support candidate only; this review does not accept Task6 or dispatch C03."
+  },
+  "created_at": "2026-10-06T13:31:00+03:00"
+}
