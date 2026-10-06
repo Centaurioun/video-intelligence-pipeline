@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-controller-plan-gates-reconciliation-v1",
+  "receipt_id": "H3-E03-plan-g01-gates-reconciliation-20261006",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "CONTROLLER_INLINE",
+  "plan_candidate": {
+    "branch": "planning/h3-e03-lineage-successor-implementation-plan-20261006-g01",
+    "sha": "51cd81f640a78adfa11811180ecbc3a7045e08ec",
+    "tree": "eb6fff152fc97bdfe8a37d349fadcc7ffc9fe58b",
+    "plan_path": "docs/superpowers/plans/2026-10-06-h3-e03-lineage-provenance-successor-implementation-plan.md"
+  },
+  "review": {
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "receipt_branch": "review/h3-e03-lineage-provenance-plan-20261006-g01",
+    "receipt_head": "a4efff85cc412aad4b7251217b868354cb01f630",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01/g01.json",
+    "verdict": "NEEDS_CHANGES",
+    "finding_ids": ["AUTH-SEQUENCE-001"]
+  },
+  "exact_verification": {
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "receipt_branch": "verification/h3-e03-lineage-provenance-plan-20261006-g01",
+    "receipt_head": "8186f9ae1306b6202e12ccb15365ff860dba4cd8",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G01/g01.json",
+    "verdict": "VERIFIED_PASS",
+    "binding_note": "Pass applies only to g01 plan candidate and cannot cure its missing owner-authority sequencing requirements."
+  },
+  "authority_reconciliation": {
+    "owner_authorization_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "required_sequence": "Independent plan/contract review APPROVE and exact plan verification VERIFIED_PASS before product writer; separate independent candidate review APPROVE and exact verification VERIFIED_PASS after implementation.",
+    "design_overlay": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    "overlay_scope": "DESIGN_ONLY; implementation_authorized=false; implementation_plan_authorized=false; dispatch_writer_authorized=false"
+  },
+  "controller_disposition": "PLAN_G01_NOT_ACCEPTED; PRODUCT_WRITER_REMAINS_LOCKED; bounded plan repair required under existing authorization.",
+  "next_task": "H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-REPAIR-20261006-G02",
+  "canonical_main_mutated": false,
+  "shared_atlas_or_controller_authority_mutated": false,
+  "product_code_changed": false
+}

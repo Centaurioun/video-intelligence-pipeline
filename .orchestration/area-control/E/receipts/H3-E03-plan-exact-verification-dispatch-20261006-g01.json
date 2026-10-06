@@ -15,5 +15,8 @@
   "candidate_worktree": "/private/tmp/h3-e03-lineage-plan-verify-20261006-g01",
   "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G01.json",
   "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G01/g01.json",
-  "status": "DISPATCHED"
+  "status": "TERMINAL_VERIFIED_PASS_SUPERSEDED_BY_REVIEW_FINDING",
+  "terminal_receipt_branch": "verification/h3-e03-lineage-provenance-plan-20261006-g01",
+  "terminal_receipt_head": "8186f9ae1306b6202e12ccb15365ff860dba4cd8",
+  "terminal_verdict": "VERIFIED_PASS"
 }
