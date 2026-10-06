@@ -1,0 +1,20 @@
+{
+  "schema_version": "area-peer-execution-observation-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g02",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium"
+  },
+  "status": "PEER_EXECUTION_UNOBSERVED",
+  "observed_at": "2026-10-06T09:28:00+03:00",
+  "candidate_branch": "review/h3-e04-preview-auth-v2-review-20261006-g02",
+  "candidate_branch_remote_head": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "candidate_branch_expected_base": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g02/g02.json",
+  "terminal_receipt_observed": "NOT_PRESENT_AT_CHECKPOINT",
+  "assigned_worktree_visible_in_local_git_inventory": false,
+  "thread_identity": "client-new-thread:7d454cbe-c883-4e51-a76b-a865c3e493d6",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "disposition": "No success/failure inferred. No duplicate review dispatched because quiescence is not established. Git remains the completion transport; continue independent work only."
+}

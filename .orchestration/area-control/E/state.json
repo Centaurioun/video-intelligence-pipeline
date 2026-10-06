@@ -36,11 +36,13 @@
       "branch": "review/h3-e04-preview-auth-v2-review-20261006-g02",
       "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g02/g02.json",
       "worker_mode": "PEER_THREAD",
-      "status": "IN_FLIGHT_GIT_RECONCILIATION_PENDING",
+      "status": "PEER_EXECUTION_UNOBSERVED",
       "thread_id": "client-new-thread:7d454cbe-c883-4e51-a76b-a865c3e493d6",
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
       "subject_candidate_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
-      "result_contract": "REVIEW=APPROVE or REVIEW=CHANGES_REQUIRED"
+      "result_contract": "REVIEW=APPROVE or REVIEW=CHANGES_REQUIRED",
+      "last_git_checkpoint_head": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+      "observation_receipt": ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-observation-20261006-g02.json"
     }
   ],
   "dependency_waits": [],
@@ -160,9 +162,10 @@
     ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json",
     ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-exact-verification-reconciliation-20261006-g02.json",
     ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02/g02.json",
-    ".orchestration/remaining-work/runs/H3-E04/verification/preview-auth-v2-g02.json"
+    ".orchestration/remaining-work/runs/H3-E04/verification/preview-auth-v2-g02.json",
+    ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-observation-20261006-g02.json"
   ],
-  "updated_at": "2026-10-06T09:24:00+03:00",
+  "updated_at": "2026-10-06T09:28:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -300,7 +303,7 @@
   },
   "authority_frontier": {
     "task_id": "H3-E04",
-    "status": "E04 PREVIEW AUTH V2 G02 EXACT VERIFICATION PASS; REVIEW GATE PENDING",
+    "status": "E04 PREVIEW AUTH V2 G02 EXACT VERIFICATION PASS; REVIEW EXECUTION UNOBSERVED; NO DUPLICATE",
     "accepted_predecessor_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
     "old_consumed_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
     "proposed_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
@@ -338,7 +341,7 @@
     "candidate_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
     "terminal_branch_head": "fce640a79e1716211cec5d536ae66fa3ffd0ba91",
     "worker_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json",
-    "review_and_exact_verification": "G02 VERIFICATION VERIFIED_PASS; INDEPENDENT REVIEW IN FLIGHT",
+    "review_and_exact_verification": "G02 EXACT VERIFICATION VERIFIED_PASS; REVIEW PEER_EXECUTION_UNOBSERVED",
     "review_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006/g01.json",
     "verification_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02/g02.json",
     "review_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-reconciliation-20261006-g01.json",
@@ -350,7 +353,8 @@
     "repair_launch_base_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
     "repair_launch_base_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
     "review_task_packet": ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g02.json",
-    "verification_task_packet": ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02.json"
+    "verification_task_packet": ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02.json",
+    "review_observation_receipt": ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-observation-20261006-g02.json"
   },
   "prepared_e04_gate_packets": [
     ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006.json",
