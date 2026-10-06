@@ -75,5 +75,5 @@
     "workspace_verifier": "FAIL with two known workspace-level conditions: required local branch is main, and reference-pack source/map integrity returned INPUT_NOT_AVAILABLE; other verifier checks passed.",
     "secret_scan": "PASS; high-confidence credential/private-key patterns not found in review diff."
   },
-  "push_status": "PENDING"
+  "push_status": "PUSHED_NON_FORCE; final receipt revision pushed; local and remote review branch heads verified equal."
 }
