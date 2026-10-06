@@ -53,7 +53,6 @@
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium"
     }
-    }
   ],
   "dependency_waits": [
     {
