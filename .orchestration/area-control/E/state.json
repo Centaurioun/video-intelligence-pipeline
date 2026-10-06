@@ -23,28 +23,24 @@
   ],
   "active_tasks": [
     {
-      "task_id": "E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g02",
-      "role": "FRESH_INDEPENDENT_EXACT_VERIFICATION_RETRY",
-      "status": "DISPATCHED",
+      "task_id": "E03-SUCCESSOR-AUTHORITY-REVIEW-20261006-g02",
+      "role": "FRESH_INDEPENDENT_AUTHORITY_REVIEW_RECEIPT_CONFORMANCE_RETRY",
+      "status": "DISPATCH_READY",
       "worker_mode": "PEER_THREAD",
-      "candidate_branch": "verification/e03-successor-authority-20261006-g02",
-      "task_packet": ".orchestration/area-control/E/tasks/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g02.json",
-      "terminal_receipt": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g02.json",
+      "candidate_branch": "review/e03-successor-authority-20261006-g02",
+      "task_packet": ".orchestration/area-control/E/tasks/E03-SUCCESSOR-AUTHORITY-REVIEW-20261006-g02.json",
+      "terminal_receipt": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g02.json",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "base_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
-      "base_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
-      "clientThreadId": "client-new-thread:6231465d-b816-41e2-bebd-de03466d08ff",
-      "observed_model": "NOT_OBSERVED",
-      "observed_reasoning": "NOT_OBSERVED",
-      "remote_branch_head": "83f916605ae0af39ca53854cc39f641bd7b9260c"
+      "base_tree": "c2b9563f39a3226aa98286e4031554def9994eac"
     }
   ],
   "dependency_waits": [
     {
       "node_id": "H3-E03",
       "kind": "INTERNAL_GATING",
-      "required_state": "g02 exact verifier must return a durable VERIFIED_PASS receipt bound byte-for-byte to full 40-character candidate SHA 83f916605ae0af39ca53854cc39f641bd7b9260c before overlay adoption."
+      "required_state": "g02 independent review must return a durable receipt with worker_mode=PEER_THREAD and exact candidate SHA/tree/overlay blob; exact verifier g02 is passed using its first immutable terminal commit 2a7886d6c45f9f1c0fdad8b0313df62f6e17c136."
     }
   ],
   "open_outbound_request_ids": [
@@ -112,9 +108,10 @@
     ".orchestration/area-control/E/receipts/E03-successor-authority-exact-verify-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/E03-successor-authority-review-reconciliation-20261006-g01.json",
     ".orchestration/area-control/E/receipts/E03-successor-authority-exact-verify-g01-binding-failure-debug-20261006.json",
-    ".orchestration/area-control/E/receipts/E03-successor-authority-exact-verify-dispatch-20261006-g02.json"
+    ".orchestration/area-control/E/receipts/E03-successor-authority-exact-verify-dispatch-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/E03-successor-authority-gate-receipt-conformance-debug-20261006.json"
   ],
-  "updated_at": "2026-10-06T06:40:00+03:00",
+  "updated_at": "2026-10-06T06:50:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",

@@ -1,0 +1,91 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "E03-SUCCESSOR-AUTHORITY-REVIEW-20261006-g02",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "role": "FRESH_INDEPENDENT_AUTHORITY_REVIEW_RECEIPT_CONFORMANCE_RETRY",
+  "base": {
+    "sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "sha_length": 40
+  },
+  "candidate": {
+    "branch": "review/e03-successor-authority-20261006-g02",
+    "subject_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "subject_tree": "c2b9563f39a3226aa98286e4031554def9994eac"
+  },
+  "target": {
+    "reconciliation_ref": "refs/heads/planning/e03-successor-fingerprint-authority-reconciliation-20261006",
+    "authority_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g02.json",
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g02.json"
+    ],
+    "forbidden": "All other paths; no product, shared-authority, Frozen-Core, old-overlay, registry, canonical-main, controller-state, or other worker receipt writes."
+  },
+  "inputs": {
+    "review_packet": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/review-packet.md",
+    "authority_map": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/authority-map.json",
+    "owner_authorization": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/owner-authorization.json",
+    "candidate_verification": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/candidate-verification.json",
+    "prior_receipt_conformance_debug": ".orchestration/area-control/E/receipts/E03-successor-authority-gate-receipt-conformance-debug-20261006.json"
+  },
+  "requirements": {
+    "fresh_fetch_all_required_refs": true,
+    "independent_authority_review": true,
+    "immutable_subject_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "immutable_subject_sha_length": 40,
+    "immutable_subject_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
+    "return": "REVIEW=APPROVE or REVIEW=CHANGES_REQUIRED",
+    "receipt_fields_required": [
+      "worker_mode=PEER_THREAD",
+      "requested_model=gpt-6-luna",
+      "requested_reasoning=medium",
+      "observed_model_or_NOT_EXPOSED_BY_HARNESS",
+      "observed_reasoning_or_NOT_EXPOSED_BY_HARNESS",
+      "subject_sha_exact_40_chars",
+      "subject_tree_exact",
+      "overlay_blob_exact",
+      "terminal_result",
+      "blocking_findings"
+    ],
+    "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+    "commit_terminal_receipt_once_and_nonforce_push_before_DONE": true,
+    "receipt_path_immutable_after_terminal_commit": true,
+    "do_not_write_followup_or_push-confirmation_changes_to_same_receipt_path": true,
+    "parent_fresh_fetch_confirms_push": true,
+    "do_not_wait_for_parent_chat": true
+  },
+  "prohibitions": [
+    "No product writes",
+    "No shared-authority writes",
+    "No canonical-main writes",
+    "No protected/archive-media execution",
+    "No provider/cloud calls",
+    "No model download/change",
+    "No production render/export",
+    "No Gate promotion",
+    "Do not launch H3-E03"
+  ],
+  "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "preserved_prior_attempt": {
+    "branch": "origin/review/e03-successor-authority-20261006-g01",
+    "result": "REVIEW=APPROVE",
+    "receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json",
+    "receipt_mode_field_missing": true
+  },
+  "status": "DISPATCH_READY"
+}

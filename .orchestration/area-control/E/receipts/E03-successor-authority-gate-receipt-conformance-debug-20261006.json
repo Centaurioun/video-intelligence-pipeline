@@ -1,0 +1,51 @@
+{
+  "schema_version": "e03-gate-receipt-conformance-debug-v1",
+  "receipt_id": "E03-successor-authority-gate-receipt-conformance-debug-20261006",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "CONTROLLER_INLINE",
+  "systematic_debugging": {
+    "skill": "systematic-debugging",
+    "phase_1_complete": true,
+    "root_causes": [
+      {
+        "gate": "authority_review_g01",
+        "symptom": "Worker terminal receipt omitted worker_mode despite task packet and controller routing requiring peer mode.",
+        "root_cause": "The creation prompt did not explicitly require worker_mode in the terminal receipt; controller dispatch receipt independently records the actual mode as PEER_THREAD.",
+        "bounded_repair": "Fresh independent review g02 with explicit required receipt fields; preserve g01 unchanged."
+      },
+      {
+        "gate": "exact_verification_g02",
+        "symptom": "The terminal receipt at 2a788 was complete and exact, then a later commit 2184 changed the same receipt path to add push confirmation.",
+        "root_cause": "Worker updated the terminal receipt after its terminal commit instead of keeping it immutable and using external parent Git observation for push confirmation.",
+        "bounded_repair": "Use the original immutable terminal receipt commit 2a788 as exact gate evidence; record later path mutation and confirm its content adds only push confirmation without changing subject/result. No duplicate exact verification because the original receipt was already pushed and is in remote history."
+      }
+    ]
+  },
+  "review_g01": {
+    "branch": "origin/review/e03-successor-authority-20261006-g01",
+    "head_sha": "2879f7b42eba98c2e4c7edf3cb29fff984a47599",
+    "receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json",
+    "result": "REVIEW=APPROVE",
+    "worker_mode_dispatch_evidence": "PEER_THREAD",
+    "receipt_worker_mode_field": "MISSING",
+    "gate_disposition": "RESULT_PRESERVED_BUT_REPLACEMENT_REVIEW_RECEIPT_REQUIRED"
+  },
+  "verify_g02": {
+    "branch": "origin/verification/e03-successor-authority-20261006-g02",
+    "valid_immutable_terminal_commit": "2a7886d6c45f9f1c0fdad8b0313df62f6e17c136",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g02.json",
+    "result": "VERIFICATION=VERIFIED_PASS",
+    "worker_mode": "PEER_THREAD",
+    "subject_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "receipt_at_terminal_commit_pushed_before_later_head": true,
+    "push_status_at_terminal_commit": "PENDING",
+    "later_branch_head": "2184b1f3da94407f6bcead5e1bcb9aed1c2135d6",
+    "later_commit_changed_paths": [
+      "M\t.orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g02.json"
+    ],
+    "later_change": "Added push confirmation by modifying same receipt path; terminal receipt path mutation violates append-only receipt immutability. Original terminal commit remains immutable in remote branch history and is selected as gate evidence."
+  },
+  "candidate_unchanged": true,
+  "H3_E03_writer_dispatch_allowed": false
+}
