@@ -1,0 +1,45 @@
+{
+  "task_packet_id": "H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01",
+  "task_type": "EXACT_ACCEPTED_DEPENDENCY_GIT_INTEGRATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "candidate_owning": true,
+  "launch_base": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g12",
+    "sha": "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
+    "tree": "0796b33b85a0a263f3fade0c1d0c57be390dade3",
+    "terminal_status": "NEEDS_CONTEXT; no product changes; terminal receipt is pushed"
+  },
+  "accepted_dependency": {
+    "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json"
+  },
+  "objective": "Create a new E04-only integration candidate whose Git ancestry and tree make the accepted E03 v3 implementation available to the exact E04 g12 continuation. The E04 g12 worktree was correctly blocked because its exact g11-based tree carries E03 v2; this task integrates the accepted E03 candidate without editing, copying, or reimplementing source.",
+  "exact_steps": [
+    "Fresh-fetch origin. Verify both exact refs/trees and that E04 g12 terminal branch is clean/durable with only its two authorized lane/receipt files after base.",
+    "Create the predetermined integration branch from the exact E04 g12 terminal SHA a8f1e084b7dc4405432fa212ec2fa038286d9ac4.",
+    "Merge exact accepted E03 candidate commit 50065fd071c17b3d014c5e0990055511716dd374 with a non-fast-forward merge commit. If a merge conflict occurs, do not manually resolve or modify files; record exact conflict and return BLOCKED.",
+    "Verify both g12 terminal SHA and E03 accepted candidate SHA are ancestors of integration HEAD; verify `src/vip_fvs/real_plan.py` blob equals d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df and exposes `rebind_real_plan_selections`; verify E04 `local_preview.py` and generated two-placement test remain exactly from the g12 base.",
+    "Verify diff from g12 base contains only content arriving from accepted E03 candidate; no other feature edits. Record exact head/tree/parents/paths and `git diff --check`.",
+    "Commit only the unique terminal receipt on the integration branch after merge, and non-force push the exact branch. No tests or media/render execution in this integration task."
+  ],
+  "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01/g01.json",
+  "write_domain": [
+    "Git-only branch integration of exact accepted commits",
+    " .orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01/g01.json"
+  ],
+  "prohibitions": [
+    "no tracked content edits or conflict resolutions",
+    "no source copy/vendor/reimplementation",
+    "no changes to controller/E, overlay, core, E03 branch, E04 g12 branch, Atlas, schemas, registry or other areas",
+    "no canonical-main integration",
+    "no protected/archive media, providers/cloud, model changes/downloads, preview/render/export, Gate promotion"
+  ],
+  "terminal_contract": "Return DONE only with non-force-pushed exact merge candidate and immutable receipt; otherwise BLOCKED/FAILED/NEEDS_CONTEXT with precise evidence. Git only; no chat wait."
+}

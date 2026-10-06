@@ -970,6 +970,20 @@
     "client_thread_id": "client-new-thread:b00d4009-f3cb-4ea7-b55b-e04a9cd47345",
     "worker_mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
-    "requested_reasoning": "medium"
+    "requested_reasoning": "medium",
+    "worker_status": "NEEDS_CONTEXT_RECONCILED; exact g12 base did not include accepted E03 v3; no product edits",
+    "candidate_sha": "b0a39cbe2d00c261551fda863172f5320252fb91",
+    "terminal_branch_head": "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
+    "terminal_tree": "0796b33b85a0a263f3fade0c1d0c57be390dade3",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12/g12.json",
+    "disposition": "PRESERVED; NO PRODUCT CHANGES; exact accepted dependency integration task prepared"
+  },
+  "latest_e04_dependency_materialization": {
+    "task_packet": ".orchestration/area-control/E/tasks/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01.json",
+    "task_packet_id": "H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01",
+    "base_sha": "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+    "status": "PREPARED"
   }
 }
