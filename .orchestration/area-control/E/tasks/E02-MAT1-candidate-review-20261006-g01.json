@@ -1,0 +1,75 @@
+{
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "authority_subject": {
+    "task_id": "E02-MAT1",
+    "branch": "implementation/e02-mat1-20261006-g01",
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "writer_receipt": {
+    "ref": "refs/heads/implementation/e02-mat1-20261006-g01",
+    "path": ".orchestration/worker-receipts/E/E02-MAT1/g01.json",
+    "status": "NEEDS_CONTEXT",
+    "reason": "prescribed .venv/bin/python absent in candidate worktree; focused pytest not started"
+  },
+  "prior_candidate_checkpoint": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "changed_paths": 7,
+    "parent_blob_check": "PASS exact seven blobs equal pinned E01"
+  },
+  "exact_branch_base": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+  },
+  "completion_requirements": [
+    "commit terminal receipt on assigned evidence branch",
+    "non-force push evidence branch",
+    "record exact reviewed/verified candidate SHA/tree, requested/observed routing, evidence, and terminal result"
+  ],
+  "forbidden_actions": [
+    "product/test/schema edits",
+    "touch old pre-v2 ordinary E02 worktree/branch",
+    "modify shared Atlas/controller/project authority",
+    "force push",
+    "provider/cloud",
+    "model download/change/run",
+    "protected/archive media",
+    "production render/export",
+    "Gate promotion",
+    "wait for chat or same-thread recovery"
+  ],
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "E02-MAT1-CANDIDATE-REVIEW-20261006-G01",
+  "role": "independent_code_reviewer",
+  "packet_source": {
+    "ref": "refs/heads/controller/area/E",
+    "path": ".orchestration/area-control/E/tasks/E02-MAT1-candidate-review-20261006-g01.json"
+  },
+  "evidence_branch": "review/e02-mat1-candidate-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-CANDIDATE-REVIEW/g01.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/E02-MAT1-CANDIDATE-REVIEW/g01.json"
+  ],
+  "review_scope": [
+    "review exact seven-file product candidate 08f90528 against its authorized E01 dependency and MAT1 packet",
+    "inspect all exact changed paths and blob substitutions",
+    "assess behavior/test changes and whether candidate preserves source-native temporal authority and all existing constraints",
+    "report material findings with exact file and line evidence",
+    "candidate must not be adopted unless disposition APPROVE"
+  ],
+  "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+  "disposition": "APPROVE or REQUEST_CHANGES",
+  "receipt_fields": [
+    "exact candidate SHA/tree",
+    "findings/disposition",
+    "mode PEER_THREAD",
+    "requested Luna/Medium",
+    "observed NOT_EXPOSED if unavailable"
+  ]
+}

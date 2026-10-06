@@ -1,0 +1,75 @@
+{
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "authority_subject": {
+    "task_id": "E02-MAT1",
+    "branch": "implementation/e02-mat1-20261006-g01",
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "writer_receipt": {
+    "ref": "refs/heads/implementation/e02-mat1-20261006-g01",
+    "path": ".orchestration/worker-receipts/E/E02-MAT1/g01.json",
+    "status": "NEEDS_CONTEXT",
+    "reason": "prescribed .venv/bin/python absent in candidate worktree; focused pytest not started"
+  },
+  "prior_candidate_checkpoint": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "changed_paths": 7,
+    "parent_blob_check": "PASS exact seven blobs equal pinned E01"
+  },
+  "exact_branch_base": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+  },
+  "completion_requirements": [
+    "commit terminal receipt on assigned evidence branch",
+    "non-force push evidence branch",
+    "record exact reviewed/verified candidate SHA/tree, requested/observed routing, evidence, and terminal result"
+  ],
+  "forbidden_actions": [
+    "product/test/schema edits",
+    "touch old pre-v2 ordinary E02 worktree/branch",
+    "modify shared Atlas/controller/project authority",
+    "force push",
+    "provider/cloud",
+    "model download/change/run",
+    "protected/archive media",
+    "production render/export",
+    "Gate promotion",
+    "wait for chat or same-thread recovery"
+  ],
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "E02-MAT1-EXACT-VERIFY-20261006-G01",
+  "role": "exact_candidate_verifier",
+  "packet_source": {
+    "ref": "refs/heads/controller/area/E",
+    "path": ".orchestration/area-control/E/tasks/E02-MAT1-exact-verify-20261006-g01.json"
+  },
+  "evidence_branch": "verification/e02-mat1-candidate-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-VERIFY/g01.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/E02-MAT1-VERIFY/g01.json"
+  ],
+  "verify_scope": [
+    "independently verify exact seven-path set and all candidate blobs against pinned E01 source",
+    "run the exact MAT1 focused pytest command on candidate 08f90528 using an available compatible existing environment",
+    "verify git diff --check and no unauthorized paths",
+    "record exact runtime/environment/interpreter, commands and results; if environment failure remains, return BLOCKED with raw evidence"
+  ],
+  "test_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+  "environment_recovery": {
+    "known_existing_env": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv",
+    "python": "3.14.7",
+    "pytest": "8.3.3",
+    "project_imports_with_PYTHONPATH": "PASS",
+    "no_install_or_download_authorized_by_this_packet": true
+  },
+  "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+  "verification_result": "VERIFIED_PASS or VERIFIED_FAIL or BLOCKED_NOT_DONE"
+}

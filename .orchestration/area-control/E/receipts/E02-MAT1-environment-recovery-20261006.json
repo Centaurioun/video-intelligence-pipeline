@@ -1,0 +1,20 @@
+{
+  "schema_version": "e02-mat1-environment-recovery-receipt.v1",
+  "receipt_id": "E02-MAT1-environment-recovery-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "status": "RECOVERY_PATH_IDENTIFIED",
+  "prior_worker_status": "NEEDS_CONTEXT",
+  "root_cause": "candidate worktree has no relative .venv/bin/python; no tests started (exit 127).",
+  "recovery_ladder": [
+    "checked existing root project environment .venv: Python 3.14.7, pytest 8.3.3, NumPy 2.5.3",
+    "checked existing .venv-gate0: Python 3.11.9, pytest 8.3.3",
+    "confirmed existing root .venv can import gate3 and vip_fvs with PYTHONPATH=src:experiments:.",
+    "no environment mutation, package install, dependency download, or network retrieval occurred"
+  ],
+  "recovery_interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+  "candidate_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+  "candidate_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+  "next": "independent PEER_THREAD exact verification runs prescribed tests using existing environment; independent PEER_THREAD candidate review runs concurrently"
+}
