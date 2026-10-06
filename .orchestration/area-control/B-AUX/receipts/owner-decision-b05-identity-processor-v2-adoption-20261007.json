@@ -1,0 +1,34 @@
+{
+  "schema_version": "b-aux-owner-decision-receipt-v1",
+  "decision_id": "OWNER_DECISION_B05_IDENTITY_PROCESSOR_V2_ADOPTION",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "CONTROLLER_INLINE",
+  "source": "user-provided attachment Pasted text.txt",
+  "decision_file": ".orchestration/area-control/B-AUX/receipts/OWNER_DECISION_B05_IDENTITY_PROCESSOR_V2_ADOPTION-20261007.txt",
+  "decision_sha256": "3f5f47d0ac344791bfdb0a14e6698c6bafea5ed2b6a2b57f3fbef40283338e3d",
+  "decision": "ADOPT reviewed G03 Alternative A identity graph and Processor Binding v4 direction with exact owner-supplied refinements; authorize B-AUX versioned T1/T2/T3/T4/T5 contracts/schema/verifier support package and durable handoff; canonical H3-B05/T5 remains assigned to Remaining-Work owner/controller.",
+  "authority_scope": [
+    "record decision durably",
+    "produce coherent versioned T1/T2/T3/T4/T5 contract/schema/verifier support package implementing the exact decision",
+    "use writing-plans after approved design freeze",
+    "implement and test within B-AUX authorized design/support ownership",
+    "independent review and exact verification",
+    "durable handoff to Remaining-Work Atlas owner/controller"
+  ],
+  "preserved_boundaries": [
+    "approved bounded trust/license policy not reopened",
+    "B-AUX is not canonical H3-B05/T5 owner and must not dispatch it",
+    "no canonical main or Atlas mutation",
+    "no model download/acquisition, provider/cloud call, protected/archive media, production deployment, redistribution, or Gate promotion",
+    "F4R remains Manifest-v2 publication-integrity evidence only",
+    "T5 remains fail-closed unless all four independent gates and exact-purpose attestation pass",
+    "E02-vNext remains read-only/deferred behind current C/E ownership and shared seam"
+  ],
+  "status": "ADOPTED; VERSIONED_PACKAGE_RECONCILIATION_AND_HANDOFF_IN_PROGRESS",
+  "created_at": "2026-10-07",
+  "delivery_confirmed_at": "2026-10-07T02:09:00+03:00",
+  "matches_existing_recorded_decision_sha256": "3f5f47d0ac344791bfdb0a14e6698c6bafea5ed2b6a2b57f3fbef40283338e3d",
+  "new_authority_delta": "NONE; identical decision SHA was already recorded in the B-AUX owner-decision adoption receipt.",
+  "current_status": "OWNER_ACTION_REQUIRED_FOR_CURRENT_SOURCE_ROOT_WITNESS; package review/verification remain valid locally."
+}

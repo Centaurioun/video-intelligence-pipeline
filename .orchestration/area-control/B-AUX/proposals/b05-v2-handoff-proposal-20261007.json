@@ -1,7 +1,7 @@
 {
   "schema_version": "baux-b05-versioned-handoff-proposal-v1",
   "proposal_id": "B-AUX-B05-V2-HANDOFF-20261007",
-  "status": "VERIFIED_PACKAGE_PENDING_REMOTE_DURABILITY_AND_REMAINING_WORK_ACCEPTANCE",
+  "status": "VERIFIED_PACKAGE_PENDING_CURRENT_SOURCE_ROOT_AND_REMAINING_WORK_ACCEPTANCE",
   "area": "B-AUX",
   "authority_ref": "refs/heads/controller/remaining-work/authoritative",
   "authority_root_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
@@ -41,17 +41,17 @@
     "implementation_plan": "worker packet prohibited candidate-branch push; controller has not published the implementation candidate",
     "p0a_authority_receipt": "requires remotely durable B05 package before reconciliation/acceptance",
     "workspace_verifier_command": "bash scripts/verify-workspace.sh",
-    "workspace_verifier_status": "FAIL: non-main branch; reference-pack integrity input unavailable; 8 src/b05_identity_v2 paths absent from current source-authorization inventory",
+    "workspace_verifier_status": "FAIL for candidate: non-main branch; reference-pack integrity INPUT_NOT_AVAILABLE; 8 src/b05_identity_v2 source paths UNAUTHORIZED under fixed current authority resolver. Controller branch verifier: non-main and reference-pack integrity INPUT_NOT_AVAILABLE; unauthorized source count 0.",
     "secret_scan": "PASS: no high-confidence tracked-file matches",
-    "candidate_push": "NOT_PERFORMED"
+    "candidate_push": "NOT_PERFORMED: current source-root witness absent; no verifier bypass"
   },
   "authority_disposition": {
     "canonical_main_mutation": "NOT_AUTHORIZED; NOT_PERFORMED",
     "atlas_mutation": "NOT_PERFORMED",
     "canonical_h3_b05_t5": "NOT_DISPATCHED_BY_B_AUX",
-    "remaining_work_controller_acceptance": "PENDING"
+    "remaining_work_controller_acceptance": "PENDING_CURRENT_SOURCE_ROOT_AND_REMOTE_CANDIDATE_DURABILITY"
   },
-  "required_owner_decision": "Authorize or decline post-verification remote publication of the exact B-AUX implementation candidate despite the reviewed worker plan no-push boundary, and resolve the workspace source-authorization gate for the eight source files (or authorize local-only handoff/reconciliation without remote candidate durability).",
+  "required_owner_decision": "No further identity or implementation decision is needed. Current-authority source-root witness remains absent for the eight exact paths; a portfolio-authority writer must adopt/authorize that root before a candidate push can pass the fixed workspace verifier.",
   "requested_next_step": "After owner direction, publish only through an authorized non-force execution branch if allowed; then update the authoritative-root handoff by exact path/SHA and let the Remaining-Work controller own any H3-B05/T5 launch.",
   "source_authorization_diagnosis": {
     "verified_by": "scripts/verify-workspace.sh at implementation candidate and B-AUX controller worktrees",
@@ -88,7 +88,15 @@
       "src/b05_identity_v2/strict_json.py",
       "src/b05_identity_v2/types.py"
     ],
-    "proposed_authority_shape": "Current owner/admin portfolio root expansion or equivalent supported witness with an exact B-AUX root branch and these eight paths; no direct mutation to the fixed authority lineage is authorized by this controller Goal.",
+    "proposed_authority_shape": "Separate authorized portfolio-authority writer creates a supported current owner-expansion/root witness naming exact B-AUX package branch, task packet, and eight paths; B-AUX does not mutate canonical main or the authoritative Remaining-Work root.",
     "status": "PENDING_OWNER_AUTHORITY"
+  },
+  "owner_decision_reconfirmation": {
+    "decision_id": "OWNER_DECISION_B05_IDENTITY_PROCESSOR_V2_ADOPTION",
+    "sha256": "3f5f47d0ac344791bfdb0a14e6698c6bafea5ed2b6a2b57f3fbef40283338e3d",
+    "matches_existing_recorded_owner_decision": true,
+    "existing_record": ".orchestration/area-control/B-AUX/receipts/b05-owner-decision-adoption-20261006.json",
+    "new_scope_delta": "NONE; exact decision bytes are already recorded and adopted operationally",
+    "decision_delivery_copy": ".orchestration/area-control/B-AUX/receipts/OWNER_DECISION_B05_IDENTITY_PROCESSOR_V2_ADOPTION-20261007.txt"
   }
 }
