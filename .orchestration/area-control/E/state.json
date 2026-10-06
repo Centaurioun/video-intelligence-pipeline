@@ -1234,5 +1234,29 @@
     "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
     "e03_dependency_sha": "50065fd071c17b3d014c5e0990055511716dd374"
   },
-  "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04"
+  "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
+  "e05_launch": {
+    "task_id": "H3-E05",
+    "status": "PREPARED_PENDING_INDEPENDENT_PREWRITER_REVIEW_AND_EXACT_VERIFICATION",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "launch_overlay": ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g01.json",
+    "launch_overlay_sha256": "41c3ef15f64fc4e91deaa7967b922da976a4466ef5b2fb320cb10b2b5339b63e",
+    "accepted_e04_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "accepted_e04_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "task_packets": [
+      ".orchestration/area-control/E/tasks/H3-E05-PREWRITER-REVIEW-20261007-G01.json",
+      ".orchestration/area-control/E/tasks/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G01.json",
+      ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G01.json",
+      ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G01.json"
+    ],
+    "gates": {
+      "review": "PENDING",
+      "exact_verification": "PENDING"
+    },
+    "product_writer_dispatched": false,
+    "canonical_main_modified": false
+  }
 }

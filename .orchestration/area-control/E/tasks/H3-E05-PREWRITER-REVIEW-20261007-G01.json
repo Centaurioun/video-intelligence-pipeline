@@ -1,0 +1,60 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-PREWRITER-REVIEW-20261007-G01",
+  "task_type": "PREWRITER_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "base": {
+    "sha": "d9a3498211565e83f1fbd5a966ab85afab57d234",
+    "tree": "83b5a5d84a4bba678ef485908db53e0b1b570f23",
+    "branch": "controller/area/E"
+  },
+  "candidate": {
+    "branch": "review/h3-e05-prewriter-package-20261007-g01",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G01/g01.json"
+  },
+  "read_only_scope": [
+    ".orchestration/remaining-work/prompts/H3-E05/core.json",
+    ".orchestration/remaining-work/prompts/H3-E05/core.md",
+    ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g01.json",
+    ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G01.json",
+    ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G01.json"
+  ],
+  "objective": "Independently review (APPROVE/NEEDS_WORK) the E05 launch overlay and two exclusive implementation packets against exact accepted E04/E03 heads, core hashes, current authority, compatibility boundaries, TDD/test sufficiency, exclusive path ownership, and peer lifecycle v2. Do not write product/tests, alter packets, or change shared authority. Commit and non-force push only your unique terminal receipt and a compact lane record on the assigned branch. Git receipt is completion transport; do not wait for parent chat.",
+  "review_checks": [
+    "all six consumed contract fingerprints match exact E04 base",
+    "accepted E04 and E03 SHAs/trees/blobs exact",
+    "task packet write domains disjoint",
+    "tests and commands satisfy core",
+    "TDD RED is tied to exact base",
+    "receipt namespaces and branch names unique",
+    "model/reasoning and candidate base exact",
+    "receipt writer does not presume missing APIs silently",
+    "no shared Gate-3 scope widened"
+  ],
+  "forbidden": [
+    "No source/test edits",
+    "No Gate-3 semantic changes",
+    "No Atlas/shared authority edits",
+    "No protected/archive media",
+    "No production/export",
+    "No canonical-main integration"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "finding_required": true,
+    "receipt_commit_non_force_push_required": true
+  }
+}
