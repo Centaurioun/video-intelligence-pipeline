@@ -1,0 +1,65 @@
+{
+  "schema_version": "b-aux-design-repair-receipt-v1",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "task_id": "B-AUX-B05-V2-DESIGN-REPAIR-006",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "status": "DONE_DESIGN_REPAIR",
+  "base": {
+    "sha": "670cca979156cf5399d5d56491bb9d5aecb9546e",
+    "tree": "cdd3d9a0eb6db6833d95fc0c4f34b30bef921464"
+  },
+  "spec_only_commit": {
+    "sha": "7357e6b2b6cd798d65be78ba7c33ca54bf36f2d1",
+    "tree": "ca5070d7c57b84a3ca1dbf01f036982ca627a691",
+    "parent": "670cca979156cf5399d5d56491bb9d5aecb9546e",
+    "changed_paths": [
+      "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md"
+    ]
+  },
+  "finding": {
+    "id": "T5_TRUST_LICENSE_PLAN_PIN",
+    "disposition": "RESOLVED_IN_SPEC",
+    "resolution": "Corrected only the T5 source trust/license implementation plan commit pin from 734d85b9bbb7e975af231240488907135fbd2856 (where the path is absent) to e94e1125630836ada8ef219305da47f9e6ba8b27 (where the exact path exists). Preserved the path and T5 authority language. All other explicitly cited T1-T5 artifact paths checked at their pinned commits exist; no additional mismatches were observed."
+  },
+  "changed_paths": [
+    "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-repair-receipt-006.json"
+  ],
+  "checks": {
+    "exact_base_sha_tree_match": "PASS",
+    "T1_policy_decision_path_at_cab6a51e9018330012c77d495ddcc9b0955a9e8f": "PASS: git cat-file -e",
+    "T1_contract_map_path_at_cab6a51e9018330012c77d495ddcc9b0955a9e8f": "PASS: git cat-file -e",
+    "T2_schema_and_record_paths_at_007049681d9fb24133f9a1d8bd626eef58829053": "PASS: git cat-file -e for both exact paths",
+    "T3_schema_and_record_paths_at_67a0a405c436395f9d38e767479d8b8bce3044e2": "PASS: git cat-file -e for both exact paths",
+    "T4_plan_and_test_matrix_paths_at_734d85b9bbb7e975af231240488907135fbd2856": "PASS: git cat-file -e for both exact paths",
+    "T5_owner_decision_path_at_94626d7bc79194230703adcd9e806fe29bf8a4b2": "PASS: git cat-file -e",
+    "T5_trust_license_plan_at_old_pin_734d85b9bbb7e975af231240488907135fbd2856": "ABSENT: git cat-file -e failed",
+    "T5_trust_license_plan_at_correct_pin_e94e1125630836ada8ef219305da47f9e6ba8b27": "PASS: git cat-file -e",
+    "spec_only_commit_parent_and_changed_path": "PASS",
+    "git_diff_check": "PASS",
+    "receipt_json": "PASS",
+    "exact_changed_path_allowlist": "PASS: specification and assigned receipt only",
+    "tests": "NOT_RUN_DESIGN_ONLY",
+    "commit_signing": "Unsigned commit created with per-command commit.gpgsign=false because the configured 1Password SSH signer did not return; no repository signing configuration changed"
+  },
+  "scope_and_authority": {
+    "canonical_h3_b05_or_t5_dispatch": "NOT_PERFORMED; B-AUX remains NOT_OWNED",
+    "t4_execution": "NOT_PERFORMED",
+    "implementation_or_tests": "NOT_PERFORMED",
+    "identity_or_admission": "NOT_COMPUTED_OR_PERFORMED",
+    "authority_or_main_mutation": "NOT_PERFORMED",
+    "push": "NOT_ATTEMPTED"
+  },
+  "final_commit_binding": {
+    "sha": "RECORDED_IN_HANDOFF",
+    "tree": "RECORDED_IN_HANDOFF"
+  }
+}
