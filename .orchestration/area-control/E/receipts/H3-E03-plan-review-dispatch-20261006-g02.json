@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-controller-peer-dispatch-v2",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "dispatch_primitive": "mcp__codex_app__create_thread",
+  "creation_path": "projectless top-level peer routed to isolated Git worktree",
+  "thread_id": "01a110b2-7401-7a90-8ddf-fc4ae6f467a5",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "subject_sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+  "subject_tree": "39be67c16936272ca6067b1f9471416d14ac6cd4",
+  "candidate_branch": "review/h3-e03-lineage-provenance-plan-20261006-g02",
+  "candidate_worktree": "/private/tmp/h3-e03-lineage-plan-review-20261006-g02",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G02.json",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G02/g02.json",
+  "status": "DISPATCHED"
+}

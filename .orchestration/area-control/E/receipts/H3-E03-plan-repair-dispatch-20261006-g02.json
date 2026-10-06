@@ -15,5 +15,8 @@
   "candidate_worktree": "/private/tmp/h3-e03-lineage-plan-repair-20261006-g02",
   "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-REPAIR-20261006-G02.json",
   "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-REPAIR-20261006-G02/g02.json",
-  "status": "DISPATCHED"
+  "status": "TERMINAL_DONE_GIT_RECONCILED",
+  "terminal_head": "617dd6e23be2be4f891934598e22709d468e4c6b",
+  "terminal_tree": "39be67c16936272ca6067b1f9471416d14ac6cd4",
+  "terminal_receipt_path_committed": true
 }

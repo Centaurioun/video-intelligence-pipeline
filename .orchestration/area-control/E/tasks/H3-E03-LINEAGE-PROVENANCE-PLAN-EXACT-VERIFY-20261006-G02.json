@@ -1,0 +1,41 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G02",
+  "task_type": "EXACT_PLAN_CANDIDATE_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "subject": {
+    "branch": "planning/h3-e03-lineage-successor-implementation-plan-20261006-g02",
+    "sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+    "tree": "39be67c16936272ca6067b1f9471416d14ac6cd4",
+    "plan_path": "docs/superpowers/plans/2026-10-06-h3-e03-lineage-provenance-successor-implementation-plan.md",
+    "plan_blob": "4fd966981c347d1c183787a213838b4ada73b429",
+    "repair_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-REPAIR-20261006-G02/g02.json"
+  },
+  "authority": {
+    "owner_authorization_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "accepted_design_candidate": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "accepted_design_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+    "core_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
+    "core_markdown_sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
+    "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f",
+    "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c"
+  },
+  "product_base": {
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "real_plan_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "candidate_lane": {
+    "branch": "verification/h3-e03-lineage-provenance-plan-20261006-g02",
+    "worktree": "/private/tmp/h3-e03-lineage-plan-verify-20261006-g02",
+    "base_sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+    "write_mode": "UNIQUE_VERIFICATION_RECEIPT_ONLY",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G02/g02.json"
+  },
+  "required_disposition": "VERIFIED_PASS or VERIFIED_FAIL",
+  "prohibitions": ["no plan/product edits", "no product tests", "no protected/archive/provider/model/render/export/Gate/main actions"],
+  "completion_transport": "Git candidate and immutable receipt; no chat dependency",
+  "optional_thread_id": "01a110b2-7f3c-7612-a4f1-8021cf27dfb3"
+}
