@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-controller-peer-task-terminal-receipt-v1",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-REVIEW-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e"
+  },
+  "subject": {
+    "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "candidate_sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+    "candidate_tree": "988bb06840c3817545df786a2bb2165d26b83503",
+    "terminal_head_sha": "0e39619182eb66c0340694414a241c29787a3446",
+    "terminal_head_tree": "ce64c704cf7f90340d6c2d9f262d954c4e0c2f79",
+    "reviewed_path": "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json",
+    "review_method": "Immutable proposal JSON reviewed at the exact terminal head; no source-code or other evidence artifact review was performed."
+  },
+  "review": {
+    "disposition": "APPROVE",
+    "scope": [
+      "evidence support framing and lineage gap as represented in the proposal",
+      "minimality/coherence of proposed E03 successor scope",
+      "v1/v2 compatibility and fail-closed legacy treatment",
+      "boundary between proposed E03 work and separate E04 work",
+      "owner decision requirement and decision binding"
+    ],
+    "findings": [
+      "The proposal identifies a concrete distinction between projected plan equality and identity of the exact sealed ReviewBundle/HumanDecisionArtifact records, and describes the relevant digests and relationships that would need preservation.",
+      "The proposed successor is narrowly scoped to preserving provenance at construction, binding it into the canonical sealed plan record, and exposing rebind validation; it explicitly avoids changing Gate-3 plan digest semantics without separate contract authorization.",
+      "Legacy v1 and accepted v2 plans retain their existing read rules, are marked lineage-unavailable, and are refused by lineage-dependent rebind rather than having provenance synthesized from projections.",
+      "E04 remains a separate consumer obligation with its own authorization and render checks; the proposal states that E03 provenance does not complete or authorize E04.",
+      "The owner decision checklist binds task/core/overlay and dependency identity, digest boundary, paths, compatibility, tests, and writer authorization before implementation."
+    ],
+    "evidence_limit": "This disposition evaluates the internal scope, compatibility, decision-boundary, and evidence framing of the immutable proposal JSON. The listed source/contracts and receipts were not independently opened or verified under the packet's proposal-JSON-only review boundary; this is not source-level confirmation of the proposal's factual claims.",
+    "authority_limit": "Approval is a review disposition on the proposal only. It does not adopt the proposal, authorize a successor writer, modify E03/E04 authority, or authorize product changes or execution."
+  },
+  "synchronization": {
+    "fetch": "PASS: HTTPS fetch with gh auth git-credential retrieved origin/main at 9f95b25f93cf6e5011b966209d882bc0fb2e60e6 and proposal branch at 0e39619182eb66c0340694414a241c29787a3446.",
+    "receipt_branch_base": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "push": "PENDING",
+    "final_remote_compare": "PENDING"
+  },
+  "checks": {
+    "python3 -m json.tool .orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-REVIEW-20261006-G01/g01.json": "PASS",
+    "git diff --check": "PASS"
+  },
+  "terminal_status": "APPROVE"
+}
