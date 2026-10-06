@@ -1,0 +1,33 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-DESIGN-REVIEW-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-DESIGN-REVIEW-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "01a112b2-cb3d-7112-b60f-8ebbffe6e5f5",
+    "host_id": "local",
+    "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_LOCAL_PROJECT_WORKTREE",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "exact_base": {
+    "sha": "1d464ae8bd9640e06ba48bfd1116834a17c43341",
+    "tree": "2b6356939ee55b6f508c3c9a849f7b0d494c89db",
+    "candidate_branch": "codex/baux-b05-v2-design-001"
+  },
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-independent-review-001.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-review-receipt-001.json"
+  ],
+  "read_scope": "Exact owner decision, subject spec, writer receipt, referenced G03/G04 processor/identity reviews, T1-T5 and Manifest-v2 contracts/evidence, canonical JSON implementations.",
+  "write_mode": "EXCLUSIVE_REVIEW_WORKTREE; no edits to subject candidate or authority",
+  "required_disposition": "APPROVE or NEEDS_REVISION with severity-ranked exact evidence; do not claim exact verification or canonical execution readiness",
+  "created_at": "2026-10-06T22:25:00+03:00"
+}
