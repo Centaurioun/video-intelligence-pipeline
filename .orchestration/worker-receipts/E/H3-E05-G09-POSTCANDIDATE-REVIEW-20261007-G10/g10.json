@@ -1,0 +1,76 @@
+{
+  "schema_version": "area-controller-peer-worker-receipt-v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-G09-POSTCANDIDATE-REVIEW-20261007-G10",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "review": {
+    "disposition": "NEEDS_WORK",
+    "candidate": {
+      "product_sha": "af26da6bab07620c567d5e592c2eba3caad9cec1",
+      "product_tree": "d9d02af64c6a7fe07f6c07b6df0b52bad629d463",
+      "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+      "terminal_head": "b7397c1933a05a1637fcf79dfcd0a633c6457ac2",
+      "terminal_tree": "9b25ba14d4ba7377277cc9843c8701967bf6e0ce"
+    },
+    "authority_verification": {
+      "review_packet_sha256": "e53e3a122d5eaa316751665c1b30e29fe47e52a42633c3f8210576b0f4ef3c18",
+      "writer_packet_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+      "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+      "g06_quiescence_evidence": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+      "prewriter_gate_acceptance": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-acceptance-20261007-g01.json"
+    },
+    "findings": [
+      {
+        "id": "G10-F1",
+        "severity": "BLOCKING",
+        "category": "AUTHORITY_SCOPE",
+        "path": "src/vip_fvs/cli.py",
+        "evidence": "git diff --name-status 76e3649eb2f403da3fcdf81769e4581a5e7e3011 af26da6bab07620c567d5e592c2eba3caad9cec1 lists src/vip_fvs/cli.py as modified. The G09 writer packet write_domain.allowed_paths contains only verifier, QC, receipt, two named test files, and two G09 evidence paths; cli.py is absent. The review packet explicitly instructs that this scope violation must not be waived or normalized.",
+        "required_action": "Produce a new candidate that conforms to the exact authorized allowlist, or obtain separate explicit authority for the cli.py change and a newly reviewed immutable task contract."
+      },
+      {
+        "id": "G10-F2",
+        "severity": "MAJOR",
+        "category": "TDD_EVIDENCE",
+        "path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G09/g09.json",
+        "evidence": "The writer receipt says its exact-base falsifier failed with TypeError because TechnicalQC.evaluate did not accept the newly added attempt_id keyword. That demonstrates an API/signature failure on base, not that the intended attempt-mismatch behavioral assertion failed for the intended semantic reason. The final adversarial test asserts BLOCKED plus ATTEMPT_MISMATCH, but the receipt does not show that assertion running against a preimplementation base or equivalent preimplementation snapshot.",
+        "required_action": "Record behavioral RED evidence on the exact base (or a preserved preimplementation snapshot) where the assertion fails for the targeted attempt-binding behavior, then show the same assertion passing on the candidate."
+      }
+    ],
+    "scope_assessment": {
+      "changed_paths": [
+        "src/vip_fvs/cli.py",
+        "src/vip_fvs/real_preview_qc.py",
+        "src/vip_fvs/real_preview_receipt.py",
+        "src/vip_fvs/real_preview_verifier.py",
+        "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+      ],
+      "allowlist_compliant": false,
+      "protected_boundary_violation_observed": false
+    },
+    "static_review": "Reviewed the immutable candidate diff, named adversarial test additions, writer terminal receipt, exact writer packet and overlay, G06 reconciliation evidence, and prewriter gate acceptance. Did not run product code.",
+    "verification": {
+      "candidate_identity": "VERIFIED",
+      "packet_hashes": "VERIFIED",
+      "allowlist": "FAIL",
+      "product_tests": "NOT_RUN_BY_REVIEWER"
+    }
+  },
+  "durable_handoff": {
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-G09-POSTCANDIDATE-REVIEW-20261007-G10/g10.json",
+    "receipt_commit_non_force_push_required": true
+  }
+}
