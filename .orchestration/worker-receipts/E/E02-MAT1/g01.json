@@ -53,6 +53,6 @@
   ],
   "push_facts": {
     "candidate": "PASS non-force push created origin/implementation/e02-mat1-20261006-g01 at 08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
-    "terminal_receipt": "PENDING receipt commit and non-force push"
+    "terminal_receipt": "NON_FORCE_PUSH; terminal receipt commit is published on this candidate branch"
   }
 }
