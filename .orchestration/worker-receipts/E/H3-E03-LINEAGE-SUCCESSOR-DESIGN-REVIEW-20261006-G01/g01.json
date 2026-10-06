@@ -2,20 +2,34 @@
   "TASK": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01",
   "VERDICT": "NEEDS_WORK",
   "TERMINAL_STATUS": "DONE",
-  "REQUESTED_ROUTING": {"model": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium", "reasoning_effort": "medium"},
+  "REQUESTED_ROUTING": {
+    "model": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium",
+    "reasoning_effort": "medium"
+  },
   "OBSERVED_ROUTING": {
     "model": "NOT_INDEPENDENTLY_ATTESTED",
     "reasoning": "NOT_INDEPENDENTLY_ATTESTED",
     "evidence": "Delegation metadata requested MODEL=Luna and REASONING=Medium; no runtime routing attestation was exposed to this reviewer."
   },
-  "CANDIDATE": {"branch": "design/h3-e03-lineage-successor-20261006-g01", "sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825", "tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449"},
-  "ACCEPTED_E03_PIN": {"sha": "9258dfcbb033e63d5658da49532879a28f3bec91", "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761"},
+  "CANDIDATE": {
+    "branch": "design/h3-e03-lineage-successor-20261006-g01",
+    "sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
+    "tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449"
+  },
+  "ACCEPTED_E03_PIN": {
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761"
+  },
   "EVIDENCE": [
     "Checkout HEAD/tree exactly match the task packet candidate; no pre-existing worktree changes were present.",
     "Pinned Area E owner authorization is present on refs/remotes/origin/controller/area/E and authorizes a versioned E03 successor preserving accepted E03 and keeping E04 blocked until successor acceptance and new E04 scoping.",
     "Accepted E03 real_plan.py validates typed ReviewBundle/HumanDecisionArtifact inputs and their pins during construction, projects EditorialDecision, and does not retain exact bundle record/dependency or human-decision record digests in RealPlanArtifacts or v2 serialization. Proposed per-placement digest lineage addresses the documented E04 g11 provenance gap.",
     "The proposed outer record_digest is distinct from plan_digest; frozen identity specifies canonical SHA-256 record binding and preserves Gate-3 digest semantics. v1/v2 lineage unavailability and rebind refusal are explicit. E04 retains independent preview safeguards and requires new scope against the accepted v3 dependency.",
-    "Finding: RealPlanSelection.order_index accepts a caller-specified nonnegative value; the accepted multi-selection builder uses it for placement.order_index (falling back to array index). The design requires lineage order_index and placement.order_index to equal array index, while promising opt-in builders share the existing validated construction path. It does not specify whether opt-in construction rejects nonsequential explicit order_index, normalizes it, or restricts the API. Freeze one rule and add a focused test before implementation to remove ambiguity in ordered rebind behavior."
+    "Finding: RealPlanSelection.order_index accepts a caller-specified nonnegative value; the accepted multi-selection builder uses it for placement.order_index (falling back to array index). The design requires lineage order_index and placement.order_index to equal array index, while promising opt-in builders share the existing validated construction path. It does not specify whether opt-in construction rejects nonsequential explicit order_index, normalizes it, or restricts the API. Freeze one rule and add a focused test before implementation to remove ambiguity in ordered rebind behavior.",
+    "Additional finding: the frozen successor overlay and contract identity declare launch/base SHA 9f95b25 (main). At that SHA src/vip_fvs/real_plan.py is blob 117d78e; accepted E03 is blob dbeb2e9 at 9258dfc, and the cited E04 g11 descendant 3895e60 carries dbeb2e9. The overlay separately lists accepted E03 as a dependency but does not state how that dependency is incorporated into the product writer's launch tree. A main-based checkout therefore lacks the accepted multi-placement v2 implementation the successor must extend. Before implementation dispatch, set the exact launch base to the accepted E03 SHA or to a named, tree-verified integration commit containing that dependency, and align core/overlay/identity and task packet pins.",
+    "Additional finding: the design worker's receipt was marked STATUS=DONE at commit 5700fcd, then materially rewritten in 67cf0b3 (HEAD_SHA/HEAD_TREE, authority reconciliation, handoff, push status, verifier disposition), then rewritten again in ee97667 (confirmed remote head and push status). These are post-DONE mutations of the terminal receipt, not append-only amendments. The durable terminal record is therefore mutable across the reported completion boundary. Preserve the original receipt and issue a separately identified superseding/amendment receipt with explicit supersession linkage for post-DONE corrections; keep terminal records immutable after DONE."
   ],
   "SCOPE_COMPLIANCE": "Read-only review of task-packet scope, candidate artifacts, authorization on the pinned controller ref, accepted E03 source, Gate-3 plan source, and E04 g11 receipt. No product/design artifacts edited and no implementation tests run.",
   "TERMINAL_RECEIPT": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01/g01.json"
