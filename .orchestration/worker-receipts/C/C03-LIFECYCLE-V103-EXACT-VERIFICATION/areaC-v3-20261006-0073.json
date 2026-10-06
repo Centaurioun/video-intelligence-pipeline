@@ -1,0 +1,33 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "TASK": "H3-C03",
+  "STATUS": "NEEDS_CONTEXT",
+  "CANDIDATE_SHA": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+  "CANDIDATE_TREE": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+  "BASE_SHA": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "BASE_TREE": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+  "CANDIDATE_PARENT": "2eefb57a2fdc3ef0408183fe8d8f91f1372003f2",
+  "HEAD_SHA": "PENDING_RECEIPT_COMMIT",
+  "HEAD_TREE": "PENDING_RECEIPT_TREE",
+  "EXACT_CANDIDATE": "PASS: HEAD and tree equal packet candidate; base A is an ancestor",
+  "CHANGED_PATH_DOMAIN": "PASS: candidate delta from base A is exactly the packet-authorized source, integration test, and 0071 progress record",
+  "FOCUSED_TESTS": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "result": "PASS: 37 passed in 2.93s"
+  },
+  "GIT_DIFF_CHECK": "PASS: git diff --check b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe..HEAD",
+  "PROGRESS_RECORD": {
+    "path": ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0071-progress.json",
+    "observed": "PASS fields claim packet/workspace preflight PASS and exact required focused suite 37 passed in 3.20s; records chronological_red_for_initial_behavior as NOT_OBSERVED and describes observed post-implementation regression RED"
+  },
+  "MISSING_REQUIRED_CONTEXT": [
+    "Packet-required writer terminal receipt .orchestration/worker-receipts/C/C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0071.json is absent from the candidate commit/tree and available local receipt directory; only 0070 blocked receipt is present.",
+    "Packet-required accepted Task6 ledger .orchestration/area-control/C/ledger/c03-task6-acceptance-20261006.json is absent from the candidate commit/tree and verifier worktree.",
+    "The packet's authoritative plan, spec, H3-C03 core prompt, overlay, and dependency source files named in read_scope are absent from this candidate checkout, so plan-level behavior/contract fidelity and a fresh accepted-C preflight cannot be independently bound here. The disposable launch packet is available only in the controller workspace."
+  ],
+  "TDD_EVIDENCE": "NOT_FULLY_VERIFIABLE: available progress record explicitly discloses chronological initial RED NOT_OBSERVED; its post-implementation regression RED statement is not independently evidenced by a separate artifact in this checkout.",
+  "UNLOCKS": [],
+  "WRITE_SCOPE": "Only this unique terminal receipt path was added; candidate and support files were not edited.",
+  "REQUESTED_ROUTING": {"MODEL": "gpt-6-luna", "REASONING": "medium"},
+  "WORKER_MODE": "PEER_THREAD"
+}
