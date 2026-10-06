@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-task-environment-recovery.v1",
+  "area": "C",
+  "task_packet_id": "C03-DCM1",
+  "worker_generation": "areaC-v3-20261006-0005",
+  "worker_mode": "CONTROLLER_INLINE",
+  "classification": "ROUTINE_TEST_INTERPRETER_REUSE",
+  "initial_observation": {
+    "assigned_worktree": "/private/tmp/c03-dcm1-20261006-g01",
+    "relative_interpreter": "./.venv-gate0/bin/python",
+    "result": "ABSENT",
+    "worker_exit_statuses": "127 for three required commands"
+  },
+  "recovery_action": {
+    "policy": "AGENTS.md items 52-57 reuse current Goal environment before install; routine dependency recovery is authorized",
+    "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "observed_python": "3.11.9",
+    "observed_pytest": "8.3.3",
+    "network_use": false,
+    "shared_environment_mutation": false,
+    "test_scope": "unchanged; rerun all exact three required commands from assigned worktree using absolute interpreter and PYTHONPATH=experiments:src:."
+  },
+  "worker_followup_sent": true,
+  "dispatch_thread_id": "01a10f0f-f5c9-7123-9f67-a4ef8f628ef2",
+  "status": "AWAITING_GIT_BACKED_TEST_AND_TERMINAL_RECEIPT",
+  "created_at": "2026-10-06T06:55:00+03:00"
+}
