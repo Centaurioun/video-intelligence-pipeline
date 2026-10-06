@@ -1,0 +1,60 @@
+{
+  "task_packet_id": "E02-MAT1-AUTHORITY-REVIEW-20261006-G02",
+  "terminal_status": "DONE",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_routing": "NOT_EXPOSED",
+  "base": {
+    "sha": "a408e0527718f4003c2256c2b739c9022649cb40",
+    "tree": "f92efde7e2ab5f4291d617c4cacd4aa80ca32ad6"
+  },
+  "subject": {
+    "ref": "refs/heads/planning/e02-launch-authority-reconciliation-20261006",
+    "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "tree": "90eaa3f2761402c3c406bda58574bac9fc959945"
+  },
+  "candidate": {
+    "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "tree": "90eaa3f2761402c3c406bda58574bac9fc959945"
+  },
+  "disposition": "REQUEST_CHANGES",
+  "findings": [
+    {
+      "id": "E02-MAT1-AUTHORITY-001",
+      "severity": "CRITICAL",
+      "path": ".orchestration/area-control/ and docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md",
+      "field": "subject_changed_paths / reconciliation_scope",
+      "evidence": "The subject diff from the exact worktree base deletes 27 shared Area Controller authority artifacts, including .orchestration/area-control/BOOTSTRAP.md, E/state.json, four v1 schemas, goals/activation-manifest.json, six role definitions, and historical E receipts; it also deletes docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md. These paths are outside the additive E02 reconciliation artifacts and are not in the stated write domain. The approved design describes this work as additive E02 launch reconciliation and prohibits shared Atlas/controller authority mutation; the handoff still relies on the deleted runtime policy as required operational authority.",
+      "impact": "Merging this subject would remove active project/controller authority and its runtime policy while claiming to leave shared authority unchanged. Do not approve or use this subject to launch MAT1 until the unrelated authority deletions are removed or separately reconciled and authorized."
+    }
+  ],
+  "evidence_refs": [
+    "worktree=/tmp/e02-mat1-authority-review-20261006-g02",
+    "packet=origin/controller/area/E@54d5d856eeedd5af486a77bc940e808c97a82c93:.orchestration/area-control/E/tasks/E02-MAT1-authority-review-20261006-g02.json",
+    "subject=refs/heads/planning/e02-launch-authority-reconciliation-20261006@35957c79959c8b17dbd67b23d94200e3f5ad42d9 tree=90eaa3f2761402c3c406bda58574bac9fc959945",
+    "integration=refs/remotes/origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a tree=1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "h3_e01_source=fe8bb575866522939d93a535ff1dab132bd25c4f tree=63688e31fb063509ad23c64551dee519e2997b14",
+    "blob_map=docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/materialization-blob-map.json at subject; all seven root/E01 blob pairs match their pinned values",
+    "write_domain=.orchestration/worker-receipts/E/E02-MAT1-AUTHORITY-REVIEW-20261006/20261006-g02.json"
+  ],
+  "checks": {
+    "base_sha_tree": "PASS exact worktree base matches packet",
+    "subject_sha_tree": "PASS exact immutable subject matches packet",
+    "package_spec_plan_blob_identities": "PASS spec and plan blob identities match reconciliation receipt",
+    "integration_guard": "PASS integration ref resolves to required 2cd6095587a957575f02c2b996e881ee26c6285a",
+    "h3_e01_guard": "PASS pinned E01 source commit and tree are present and match packet",
+    "seven_path_blob_map": "PASS all seven integration-root and E01 blobs match; exact path count is seven",
+    "v1_schema_immutability": "PASS pinned v1 schema blob is 040d19f2770795e19cc2d2452a4101e07245ac12 on integration root and subject",
+    "sequence_and_launch_gates": "PASS MAT1 review and exact verification gate E02-R; E02-R requires exact MAT1 binding; E03 writer remains unauthorized",
+    "write_domain": "PASS MAT1 and E02-R product/test/schema domains are explicitly bounded; no product/test/schema path changed in subject",
+    "history_merge_check": "PASS subject is a single-parent commit; no merge commit or cherry-pick evidence in the subject commit",
+    "shared_authority_boundary": "FAIL subject deletes shared Area Controller authority and runtime policy; see finding E02-MAT1-AUTHORITY-001",
+    "git_diff_check": "FAIL subject diff reports trailing whitespace in Markdown hard-break lines in spec and self-review docs",
+    "tests": "NOT RUN; review scope is authority/package review, not candidate implementation testing"
+  },
+  "receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-AUTHORITY-REVIEW-20261006/20261006-g02.json",
+  "created_at": "2026-10-06T00:28:38Z",
+  "notes": "Candidate identifies the immutable subject under review. The candidate branch carries this terminal receipt as a separate evidence commit."
+}
