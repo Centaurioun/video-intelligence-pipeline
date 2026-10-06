@@ -1,0 +1,50 @@
+{
+  "schema_version": "area-controller-atlas-adoption-proposal-v1",
+  "proposal_id": "H3-E05-G14-ATLAS-ADOPTION-PROPOSAL-20261006",
+  "proposal_status": "PREPARED_NOT_ADOPTED",
+  "authority_base": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "atlas_path": ".orchestration/remaining-work/atlas/atlas.json",
+    "atlas_sha256": "7aca304bc4387d91a6f2961721e2441ff3141b81dd6cb37672a91bb76caa2ef7"
+  },
+  "target_node_id": "H3-E05",
+  "current_node": {
+    "state": "PLANNED",
+    "candidate_generation": null,
+    "verification_ref": null,
+    "problem_ids": []
+  },
+  "proposed_node": {
+    "state": "VERIFIED",
+    "candidate_generation": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "prompt_core_version": "h3-e05-core-v1.0.0",
+      "overlay_version": "h3-e05-integrated-repair-overlay-20261007-g09",
+      "contract_fingerprints": {
+        "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+        "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+        "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+        "vip_fvs_preview_verifier": "da5145cc94ccc7186978151113680b210d1a0e67",
+        "vip_fvs_preview_qc": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+        "vip_fvs_preview_receipt": "846a5a9c065e50bf7a823bc795d3f180c260c260"
+      }
+    },
+    "verification_ref": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+    "problem_ids": []
+  },
+  "candidate_and_gate_refs": {
+    "product_ref": "origin/execution/h3-e05-integrated-repair-20261007-g14",
+    "product_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "terminal_head": "1d2f70513765fe72ed8cc521485cae9ef5a2ba76",
+    "review_ref": "origin/review/h3-e05-g14-fixture-candidate-20261006",
+    "review_head": "47c5233d8876f02f398bd8cd17cccf3c3968f9b5",
+    "verification_ref": "origin/verification/h3-e05-g14-fixture-candidate-20261006",
+    "verification_head": "b348e074b234a0506352e7e62e5dd050c96c2fd7"
+  },
+  "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
+  "proposed_transition": "H3-E05 PLANNED -> VERIFIED; downstream READY recalculation is owned by the serialized Atlas authority controller.",
+  "scope_note": "This proposal does not edit atlas.json, progress.json, contract-registry.json, controller-state.json, or another area's coordination ref.",
+  "prepared_at_utc": "2026-10-06T18:44:30Z"
+}

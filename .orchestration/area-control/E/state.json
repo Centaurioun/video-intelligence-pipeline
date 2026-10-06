@@ -2163,7 +2163,7 @@
   "prepared_g14": {
     "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
     "worker_mode": "PEER_THREAD",
-    "status": "WRITER_DONE_GATES_PENDING",
+    "status": "ACCEPTED_VERIFIED_ATLAS_PROPOSAL_PREPARED",
     "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
     "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
     "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
@@ -2186,11 +2186,11 @@
     "production_source_byte_identical": true,
     "review_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G14-INDEPENDENT-REVIEW-20261006.json",
     "exact_verification_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G14-EXACT-VERIFICATION-20261006.json",
-    "review_status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+    "review_status": "APPROVE_RECONCILED",
     "review_dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-independent-review-dispatch-20261006.json",
     "review_client_thread_id": "client-new-thread:264b8510-c354-4831-b9aa-247b5cb496af",
     "review_branch": "review/h3-e05-g14-fixture-candidate-20261006",
-    "exact_verification_status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+    "exact_verification_status": "VERIFIED_PASS_RECONCILED",
     "exact_verification_dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-exact-verification-dispatch-20261006.json",
     "exact_verification_client_thread_id": "client-new-thread:e9a73d4e-3f73-4a0e-9b13-dbc708ceab4a",
     "exact_verification_branch": "verification/h3-e05-g14-fixture-candidate-20261006",
@@ -2200,6 +2200,11 @@
     "terminal_tree": "c1428204e1bd05d968397ed8c8d07d9c067f00b9",
     "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json",
     "lane_record_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
-    "writer_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G14-writer-terminal-reconciliation-20261006.json"
+    "writer_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G14-writer-terminal-reconciliation-20261006.json",
+    "acceptance": "ACCEPTED_VERIFIED",
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
+    "atlas_adoption_proposal": ".orchestration/area-control/E/proposals/H3-E05-G14-atlas-adoption-proposal-20261006.json",
+    "review_head": "47c5233d8876f02f398bd8cd17cccf3c3968f9b5",
+    "exact_verification_head": "b348e074b234a0506352e7e62e5dd050c96c2fd7"
   }
 }
