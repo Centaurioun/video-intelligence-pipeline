@@ -1,0 +1,56 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v2",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0024",
+  "area": "C",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "status": "NEEDS_CONTEXT",
+  "review_result": "REQUEST_CHANGES",
+  "candidate": {
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "parent_execution_base_a": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "review_branch": "review/c03-activation-head-b-areaC-v3-0024"
+  },
+  "findings": [
+    {
+      "severity": "BLOCKER",
+      "criterion": "Owner A successor-scope decision is binding",
+      "result": "FAIL",
+      "evidence": ".orchestration/area-control/C/outbox/C-OWNER-C03-SUCCESSOR-AUTHORITY-01.json on origin/controller/area/C has status OWNER_ACTION_REQUIRED and presents options A/B without a recorded selection. The approved plan's claim that decision A remains binding is therefore not established by the available durable owner authority. Candidate v1.0.3 core and activation proceed on A's scope disposition; this authority gap must be resolved before approval.",
+      "requested_change": "Record the explicit owner decision on the durable C authority ref, then regenerate/review activation authority if required so the scope binding is evidence-backed."
+    }
+  ],
+  "checks": {
+    "candidate_identity_and_path_scope": {
+      "result": "PASS",
+      "evidence": "Candidate SHA/tree match packet. Parent is exact A b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe. A-to-B changed paths are exactly atlas/atlas.json, prompts/index.json, the reconciliation overlay, and the reconciliation run record."
+    },
+    "reconciliation_overlay_binding": {
+      "result": "PASS",
+      "evidence": "SHA-256 of reconciliation record is c8ba21790ba8e4af514388fe144760a2a720874a1b5114a0f18f00ad921f1c34 and matches the overlay reference exactly."
+    },
+    "manifest_and_target_blobs": {
+      "result": "PASS",
+      "evidence": "Reconciliation binds manifest digest f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a, 18 unique paths (14 REPLACE, 4 ADD, 0 DELETE); all 18 candidate tree blobs equal the recorded target blob IDs."
+    },
+    "predecessor_and_dependency_bindings": {
+      "result": "PASS",
+      "evidence": "Reconciliation binds DCM1 da993f1f009486d9b092fa6325db965882cc2e09/cbcb32e238e4befe2747b4d2660d73b5fdf78b4e; tooling fc781ca969606a374ec306a1ec753026c4f60450/68a999ca47d3d9a524239da2cfbec84e320f4c83; A b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe/50ce2f1557e9d8cfff344ce8edb077945fd7537e; C02 44a7d4d931d5219efc781f8da54fab850ba8bcc1/5206b1f5c326596a02ec2295202db374f8d42ce5; and B02 f7f415648e4e7521502efe8da7fd0f352d8fc7bc/bf65b439798ab9484b77135406fdbf36256f98aa. B02 tree matches the correction required by the packet."
+    },
+    "contract_transition_and_dependency_control_plane": {
+      "result": "PASS",
+      "evidence": "Only persistent_index_indexer advances 8400a3fb52945a539995b041f72f1c1370f64d40 to 875122c70f9b35bd6fae2a68d734f602bb7aeb84 as H3-C02 producer. Reconciliation explicitly records no dependency control-plane paths imported. Source adapter/search materialized blobs are explicitly NOT_PROMOTED and retain registry fingerprints 02971473c5fee65e3018ea2ef06f731dc2ba6be5 and f44443703acd5fa2be30b99460bd4dfaf8e2c9d2."
+    },
+    "activation_state_and_scope": {
+      "result": "PASS_WITH_OWNER_AUTHORITY_GAP",
+      "evidence": "Atlas marks H3-C03 READY, binds v1.0.3 core digest ecf688848892e4072f9f17324a6aa379c6c0a3fc8bf9947af87e49b462aa115a and exact overlay/dependencies. H3-C04 and H3-C05 remain PLANNED. B contains no launch-pack/controller-state or product implementation paths. v1.0.3 core carries the lifecycle scope and contains no successor-enumeration/snapshot deliverable; the authority for excluding that work remains unproven because the durable owner request is unanswered."
+    }
+  ],
+  "completion_transport": "Git receipt; commit and non-force push on review branch",
+  "created_at": "2026-10-06T06:20:00Z"
+}
