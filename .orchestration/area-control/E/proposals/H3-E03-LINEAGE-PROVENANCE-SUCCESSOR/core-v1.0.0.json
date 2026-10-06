@@ -3,7 +3,7 @@
   "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
   "prompt_core": {
     "version": "h3-e03-lineage-provenance-successor-core-v1.0.0",
-    "sha256": "7b1a0e649c3a0945e5e0a2d1c5ac7428c663abfe130b99f5e0e01a4e33ff0b34",
+    "sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
     "goal": "Add a separately versioned, digest-bound per-placement source-record lineage envelope and fail-closed rebind API to RealPlanArtifacts while preserving v1/v2 reads and all Gate-3 plan digest semantics.",
     "dependencies": [
       {
