@@ -1,0 +1,38 @@
+{
+  "schema_version": "h3-e02-r-peer-worker-receipt-v1",
+  "task_packet_id": "H3-E02-R-20261006-G01",
+  "task_id": "H3-E02-R",
+  "area": "E",
+  "terminal_status": "NEEDS_CONTEXT",
+  "requested_routing": {
+    "model": "Luna (gpt-6-luna)",
+    "reasoning": "Medium"
+  },
+  "observed_routing": {
+    "model": "Unavailable from worker runtime metadata",
+    "reasoning": "Unavailable from worker runtime metadata"
+  },
+  "base": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+  },
+  "candidate": {
+    "branch": "implementation/h3-e02-r-20261006-g01",
+    "product_changes": false,
+    "actual_vip_fvs_review_bundle_successor_fingerprint": null
+  },
+  "blockers": [
+    {
+      "type": "missing_pinned_authority",
+      "details": "The packet-referenced review-bundle-v2-contract.json, e02-r-execution-packet.json, and e02-write-domain-amendment.json are absent at their specified repository paths and were not found in the pinned controller checkout. The required .agents/skills/test-driven-development/SKILL.md is absent from the candidate and configured skill directory. Their contents and digests therefore cannot be verified, so implementation and behavioral RED/GREEN work cannot safely begin."
+    }
+  ],
+  "verification": {
+    "candidate_base_sha_tree_confirmed": true,
+    "candidate_initial_worktree_clean": true,
+    "tdd_red_green": "NOT_RUN: required contract and TDD skill unavailable",
+    "focused_suite": "NOT_RUN",
+    "diff_check_and_domain_schema_guards": "NOT_RUN",
+    "successor_fingerprint": "NOT_MEASURED"
+  }
+}
