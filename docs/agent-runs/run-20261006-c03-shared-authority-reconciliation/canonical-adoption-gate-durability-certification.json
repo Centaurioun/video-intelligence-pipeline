@@ -20,7 +20,7 @@
   },
   "durability_check": {
     "remote": "origin",
-    "remote_url": "https://github.com/Centaurioun/video-intelligence-pipeline.git",
+    "remote_url": "git@github.com:Centaurioun/video-intelligence-pipeline.git",
     "fresh_fetch_performed": true,
     "all_receipt_branches_fetched_back": true,
     "receipt_bytes_read_from_fetched_remote_refs": true,
