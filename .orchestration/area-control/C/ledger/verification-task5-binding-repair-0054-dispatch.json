@@ -1,0 +1,24 @@
+{
+  "schema_version": "area-peer-dispatch-v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R4",
+  "worker_generation": "areaC-v3-20261006-0054",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+  "candidate_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+  "terminal_branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0054",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R4/areaC-v3-20261006-0054.json",
+  "prior_receipt_immutability_deviation": {
+    "first_receipt_commit": "18127b3a4c78e710fa65edb0488464c59a83f4c0",
+    "first_receipt_blob": "43598718adade54abb9f4688b143e69c74fbd2ea",
+    "follow_on_commit": "2ecf206932fd879adc976b2f13cf4b92c398bae4",
+    "follow_on_receipt_blob": "32452854cd40585b31fc3a3438291389bc751c2d",
+    "candidate_and_verification_result_unchanged": true,
+    "disposition": "Preserve both versions. R4 independently reruns the exact check and will write a single immutable receipt."
+  },
+  "completion_transport": "One immutable Git terminal receipt; no chat wait.",
+  "dispatch_status": "PREPARED; pending checkpoint then top-level thread creation",
+  "created_at": "2026-10-06T08:43:08Z"
+}

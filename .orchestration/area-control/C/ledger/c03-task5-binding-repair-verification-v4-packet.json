@@ -1,0 +1,93 @@
+{
+  "schema_version": "area-gate-packet.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R4",
+  "worker_generation": "areaC-v3-20261006-0054",
+  "requested_model": {
+    "family": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "parent": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "candidate_terminal_branch_head": "84aadd813231ad27cea9d25f4766707efa49407f",
+    "candidate_terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR/areaC-v3-20261006-0035.json",
+    "candidate_terminal_receipt_blob": "5582a75649884446968c2def1ca6a448983f5605",
+    "changed_paths": [
+      ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+    ]
+  },
+  "review_gate": {
+    "generation": "areaC-v3-20261006-0042",
+    "disposition": "APPROVE",
+    "branch": "review/c03-activation-head-b-binding-repair-areaC-v3-0042",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW/areaC-v3-20261006-0042.json",
+    "receipt_blob": "5462fe52e11dc160f7247462a62ea79083ea5228"
+  },
+  "prior_verification_history": {
+    "generation": "areaC-v3-20261006-0050",
+    "candidate_verification_result": "VERIFIED_PASS",
+    "first_terminal_commit": "18127b3a4c78e710fa65edb0488464c59a83f4c0",
+    "first_receipt_blob": "43598718adade54abb9f4688b143e69c74fbd2ea",
+    "follow_on_commit": "2ecf206932fd879adc976b2f13cf4b92c398bae4",
+    "follow_on_receipt_blob": "32452854cd40585b31fc3a3438291389bc751c2d",
+    "deviation": "The verifier committed the terminal receipt as push_status=PENDING, then modified the same receipt in a follow-on commit to record push evidence. Both versions are preserved. This R4 generation independently reruns exact checks and MUST commit its one terminal receipt once, then push without any post-terminal receipt edits."
+  },
+  "predecessors": {
+    "accepted_A": {
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+    },
+    "C02": {
+      "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5"
+    },
+    "B02": {
+      "sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "tree": "bf65b439798ab9484b77135406fdbf36256f98aa"
+    },
+    "indexer_contract": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "DCM1": {
+      "sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+      "tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e"
+    }
+  },
+  "accepted_test_support": {
+    "Task4": {
+      "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+      "paths": [
+        "tests/scripts/test_remaining_work_contracts.py",
+        "tests/scripts/test_contract_transition_ledger_schema.py"
+      ]
+    },
+    "Task5": {
+      "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+      "paths": [
+        "tests/scripts/test_verify_remaining_work_atlas.py"
+      ]
+    }
+  },
+  "required_checks": [
+    "Fresh-fetch the project and verify exact candidate SHA/tree/parent, candidate branch terminal head and writer receipt, accepted A/C02/B02/DCM1/contract identities, and all support commit/path blobs.",
+    "Create a disposable workspace at exact candidate SHA 9296c5fd13ad3e09d020bc2d94d435959b70cdf2 and overlay only the three exact accepted support-test paths. Verify each overlaid file blob against its named commit and keep support commits out of product-candidate identity.",
+    "Run exactly tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py with the authorized existing Python environment. Process-local signer isolation is allowed for temporary fixture commits.",
+    "Run scripts/verify-remaining-work-atlas.py --require-prompt-metadata and confirm top-level manifest_sha256, execution_base_sha, dependency heads, DCM1 identity, all 18 target blobs, record/overlay digest chain, H3-C03 READY, H3-C04/C05 PLANNED, and no launch or dispatch state.",
+    "Run exact candidate-range git diff --check and effective Gitleaks. Run scripts/verify-workspace.sh; inherited findings identical in kind to accepted Task5 baseline must be listed and must not be changed.",
+    "Write a single immutable terminal receipt with status, exact checks, requested/observed routing, and push_status=PENDING_AT_RECEIPT_COMMIT. Commit it once, non-force push the assigned branch, then verify remote ref and receipt blob without any follow-on commit or receipt edit. Report push verification through Git only; do not amend the terminal receipt.",
+    "Return VERIFIED_PASS only if every candidate check passes; otherwise return VERIFIED_FAIL, NEEDS_CONTEXT, or BLOCKED with exact evidence."
+  ],
+  "terminal_branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0054",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R4/areaC-v3-20261006-0054.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R4/areaC-v3-20261006-0054.json"
+  ],
+  "forbidden": "Do not modify candidate, accepted A, test-support candidates, product/source/test/schema/plan files, Atlas/controller authority, canonical main, another area, C04/C05, or either prior receipt version. No force push, no post-terminal receipt commit/edit, and no new launch-pack candidate.",
+  "created_at": "2026-10-06T08:43:08Z"
+}

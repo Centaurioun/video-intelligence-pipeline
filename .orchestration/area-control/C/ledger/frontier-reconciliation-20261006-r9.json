@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-frontier-reconciliation-v1",
+  "area": "C",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority_refs": {
+    "refs/heads/main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "refs/heads/controller/area/C": "a04788ee78ef2fbe92eccdc47648fc029cf14a6b",
+    "refs/heads/implementation/area-controller-v1-rollout-20261005": "68315403d288f124892f03b6552fef7f1dd3f54e"
+  },
+  "task5_activation_head_b": {
+    "candidate_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "candidate_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "writer_terminal_head": "84aadd813231ad27cea9d25f4766707efa49407f",
+    "independent_review": {
+      "generation": "areaC-v3-20261006-0042",
+      "status": "APPROVE",
+      "receipt_blob": "5462fe52e11dc160f7247462a62ea79083ea5228"
+    },
+    "exact_verification_r3": {
+      "generation": "areaC-v3-20261006-0050",
+      "result": "VERIFIED_PASS",
+      "first_terminal_commit": "18127b3a4c78e710fa65edb0488464c59a83f4c0",
+      "first_receipt_blob": "43598718adade54abb9f4688b143e69c74fbd2ea",
+      "follow_on_commit": "2ecf206932fd879adc976b2f13cf4b92c398bae4",
+      "follow_on_receipt_blob": "32452854cd40585b31fc3a3438291389bc751c2d",
+      "deviation": "Same terminal receipt file changed only to replace push_status=PENDING with PUSHED_AND_REMOTE_REF_VERIFIED and add transport evidence. The first receipt commit remains an ancestor of the second and both blobs are preserved. Because terminal receipts are immutable, do not accept B solely on this generation; require one fresh exact verification with a single immutable receipt."
+    },
+    "exact_verification_r4": {
+      "generation": "areaC-v3-20261006-0054",
+      "status": "DISPATCH_PREPARED",
+      "packet": ".orchestration/area-control/C/ledger/c03-task5-binding-repair-verification-v4-packet.json",
+      "branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0054",
+      "receipt": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R4/areaC-v3-20261006-0054.json"
+    }
+  },
+  "tooling_repair": {
+    "candidate_sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "review_0051": "APPROVE",
+    "verification_0052": "NEEDS_CONTEXT",
+    "verification_0053": "DISPATCHED_TO_PEER; verify exact source blobs in accepted A test context"
+  },
+  "task4_A": {
+    "support_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "unchanged_product_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+  },
+  "execution_frontier": {
+    "area_status": "RUNNING",
+    "active_tasks": [
+      "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3/areaC-v3-20261006-0053"
+    ],
+    "task6": "LOCKED pending fresh immutable B verification plus tooling APPROVE + VERIFIED_PASS",
+    "next_action": "Checkpoint task 0054 packet, then dispatch it as a top-level gpt-6-luna/medium peer. Continue 0053."
+  },
+  "created_at": "2026-10-06T08:43:08Z"
+}
