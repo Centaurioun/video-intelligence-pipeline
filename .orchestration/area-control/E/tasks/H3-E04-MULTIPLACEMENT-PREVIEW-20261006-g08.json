@@ -1,0 +1,117 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g08",
+  "task_id": "H3-E04",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "Luna", "model_identifier": "gpt-6-luna", "reasoning": "Medium", "thinking": "medium"},
+  "authority": {
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "accepted_e02_candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "accepted_e02_successor_fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+    "accepted_e03_candidate": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "architecture_reconsideration": "5a4a76b230d26c061d4882a6b7133a7c7b29d4c1",
+    "accepted_e04_phase_candidate": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2"
+  },
+  "base": {"sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2", "tree": "13146aec830e9698a7b2ad68563fb43688e573ff"},
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g08",
+    "worktree": "PENDING_PROJECT_BOUND_BOOTSTRAP; exact managed worktree path must be recorded before routing correction",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g08/g08.json"
+  },
+  "task_context": {
+    "packet_path": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g08.json",
+    "context_repository": "Centaurioun/video-intelligence-pipeline",
+    "context_ref": "refs/heads/controller/area/E",
+    "context_transfer": "The project-bound peer must fetch the exact controller E SHA supplied in the post-bootstrap routing correction, then read this task packet and every listed task read_only_path from that SHA using git show <controller_sha>:<path>. These artifacts are deliberately operational files on the area coordination ref and are not expected at the product base commit.",
+    "do_not_begin_substantive_work_until": "The controller records the exact project-bound worktree path and commits the final task packet on controller/area/E, then sends the Luna Medium routing correction with that exact packet commit SHA."
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g08.json",
+      ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g08/g08.json"
+    ],
+    "read_only_paths": [
+      ".orchestration/remaining-work/prompts/H3-E04/core.json",
+      ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+      ".orchestration/area-control/E/receipts/H3-E04-architecture-reconsideration-reconciliation-20261006-g01.json",
+      ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-reconciliation-20261006-g03.json",
+      ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-exact-verification-reconciliation-20261006-g02.json",
+      ".orchestration/area-control/E/receipts/H3-E04-g06-needs-context-reconciliation-20261006.json",
+      ".orchestration/area-control/E/receipts/E02-v2-resume-reconciliation-20261006.json",
+      ".orchestration/area-control/E/receipts/H3-E04-g07-needs-context-reconciliation-20261006.json",
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ],
+    "forbidden_paths": [
+      "src/gate3/render_adapter.py",
+      "src/vip_fvs/real_plan.py",
+      "schemas/**",
+      "frozen E04 core or overlay",
+      "Atlas or shared contract registry",
+      "other area refs",
+      "protected/archive media",
+      "production/export artifacts"
+    ]
+  },
+  "objective": "Complete bounded multi-placement generated-media preview support in the already-authorized E04 local preview adapter. Replace the current singleton-only refusal in render_plan_preview with exact validation and video-only local composition of accepted sealed RealPlanArtifacts. Do not alter the accepted auth-v2 model phase or an upstream producer.",
+  "concrete_fixture_path": {
+    "reference_test": "tests/vip_fvs/unit/test_real_plan.py::test_multi_selection_plan_pins_each_source_and_is_deterministic",
+    "helpers": "_bundle(suffix, revision_id), _accept(bundle), RealPlanSelection, build_real_edit_plan_from_selections",
+    "fixture_plan": "two generated synthetic bundles with revisions rev-1 and rev-2; placement order 0 and 1; common source_pts timebase 1/1000; source intervals [40,80); timeline intervals [0,40) and [40,80); exact source pins, review-bundle pins, decisions and mappings taken only from those accepted artifacts",
+    "required_red": "Current render_plan_preview raises UNSUPPORTED_PLAN_LAYOUT when placement and mapping counts exceed one. Add the two-placement generated-plan behavior test first and record exact RED before implementation."
+  },
+  "required_behavior": [
+    "Keep render_preview single-placement behavior and the v1 authorization digest preimage byte-for-byte compatible.",
+    "Require v2 authorization for multi-placement plans and recompute ordered placement-set, source-set, composition, review-bundle, dependency and human-decision pins against exact accepted plan artifacts.",
+    "Validate exact cardinality and links among placements, mappings, revisions, refinements, review bundles and decisions; reject duplicate/missing/extra identities, non-contiguous indexes, gaps/overlaps, mixed timeline domains/timebases and unsupported streams.",
+    "Resolve each input from named source_revision_id. Hash distinct sources before and after rendering and compare digest and byte count to authorization pins; preserve a separate ordered input record for every placement, including repeated sources.",
+    "Use each refinement's measured source_pts half-open interval and selected source stream. Preserve integer PTS/timebase; never derive cuts from seconds, nominal FPS, semantic timestamps or timeline offsets.",
+    "Compose in plan order with ffmpeg argument arrays and no shell. Explicitly drop every input's audio under VIDEO_ONLY_DROP_AUDIO_V1; reject preserve/mix audio.",
+    "Keep pinned executable hashes/config, bounded timeout/output bytes, private staging, atomic non-overwriting publication, canonical authorized output root, path-escape/source-output overlap checks and collision refusal.",
+    "Probe output independently and persist PreviewArtifact v2 binding ordered inputs, plan/placement/source/composition/auth digests, tool/config/argv digests, output hash/bytes, one video stream, output timebase and measured duration ticks; production_eligible=false and export_eligible=false.",
+    "Add fail-closed unit regressions for authorization pin mismatch, source digest change, revision mismatch, PTS evidence mismatch, order gap/duplicate, timeline gap/overlap, mixed domains/timebases, and unsupported audio policy.",
+    "Add generated local ffmpeg/ffprobe integration coverage for two distinct synthetic MP4s; verify stream count, timebase, duration ticks, ordered input records, source integrity, output publication and collision refusal. Preserve all existing singleton v1/v2 tests."
+  ],
+  "tdd": {
+    "required": true,
+    "sequence": [
+      "Add the two-placement generated-plan unit test through the named RealPlanSelection fixture path.",
+      "Run and record RED at UNSUPPORTED_PLAN_LAYOUT.",
+      "Add fail-closed regressions before implementation.",
+      "Implement only inside the write domain and run the exact focused suites."
+    ]
+  },
+  "resource_lease": {"class": "FFMPEG_HEAVY", "lease_count": 2, "scope": "Generated/synthetic fixture ffmpeg/ffprobe integration tests only"},
+  "tests": [
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "git diff --check"
+  ],
+  "prohibitions": [
+    "No protected/archive media access or rendering",
+    "No production render, export, promotion or publication",
+    "No provider/cloud calls or network egress",
+    "No model/checkpoint acquisition or change",
+    "No canonical-main integration, Atlas mutation or shared authority edits",
+    "No system-wide installation",
+    "No source media mutation/deletion/replacement",
+    "Use only locally generated synthetic test media"
+  ],
+  "terminal_contract": {
+    "allowed_status": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "commit_candidate": true,
+    "non_force_push_candidate": true,
+    "commit_and_non_force_push_terminal_receipt": true,
+    "receipt_immutable_after_terminal_commit": true,
+    "completion_transport": "REMOTE_CANDIDATE_BRANCH_AND_TERMINAL_GIT_RECEIPT; DO NOT WAIT FOR CHAT",
+    "observed_routing": "Record separately; use NOT_EXPOSED if unavailable"
+  }
+}

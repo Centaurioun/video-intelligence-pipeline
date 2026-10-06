@@ -1,0 +1,35 @@
+{
+  "schema_version": "area-e-worker-reconciliation-v1",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g07",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "gpt-6-luna", "reasoning": "medium"},
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "worker_status": "NEEDS_CONTEXT",
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g07",
+  "launch_base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "launch_base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+  "remote_branch_head": "e10508e0cfca1005d39a9ade3a07a7e3b60ea0e6",
+  "remote_branch_tree": "0e60257cc265a2ec6cd4db26f6659c88da71627c",
+  "worker_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g07/g07.json",
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g07/g07.json"
+  ],
+  "product_changes": false,
+  "focused_tests": "NOT_RUN; required RED not observed",
+  "root_cause": "Projectless task snapshot did not contain the controller E packet, current E04 overlay, or referenced reconciliation receipts; explicit local paths in parent checkout were unavailable to the peer.",
+  "push_status_field": "NON_FORCE_PUSH_PENDING",
+  "remote_push_observed": "PASS; origin branch fetched at e10508e0cfca1005d39a9ade3a07a7e3b60ea0e6 and contains exact terminal receipt",
+  "worktree_quiescence": {
+    "inventory": "git worktree list --porcelain exact branch lookup",
+    "worktree": "/private/tmp/h3-e04-multiplacement-preview-20261006-g07",
+    "head": "e10508e0cfca1005d39a9ade3a07a7e3b60ea0e6",
+    "tree": "0e60257cc265a2ec6cd4db26f6659c88da71627c",
+    "clean": true,
+    "untracked_paths": [],
+    "index_lock_present": false,
+    "terminal_receipt_and_clean_worktree": "WRITER_QUIESCENCE_PROVEN"
+  },
+  "classification": "BOUNDED_CONTEXT_REPAIR; NO_PRODUCT_ROOT_CAUSE_ESTABLISHED",
+  "next_action": "Create a new project-bound peer generation with exact task/evidence retrievable from the pushed controller/area/E ref before routing correction; do not reuse or modify g07 candidate.",
+  "created_at": "2026-10-06T10:33:00+03:00"
+}
