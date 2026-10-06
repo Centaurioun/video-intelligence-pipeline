@@ -52,6 +52,13 @@
       "producer": "H3-C02",
       "target_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
       "ledger_transition": "v2 appends the exact H3-C02 third edge while preserving the v1 prefix"
+    },
+    "dcm1_manifest": {
+      "commit": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+      "tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+      "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+      "blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+      "sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a"
     }
   },
   "frozen_core": {
@@ -71,7 +78,11 @@
     "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
     "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
     "terminal_head": "2c54144fabab0ac048af17fc112770c870cadc22",
-    "base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+    "base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "product_blobs": {
+      "src/vip_fvs/multi_source_lifecycle.py": "1a23cb2fd3758b3b0c147bb3863c7fbe1d5bf5c1",
+      "tests/vip_fvs/integration/test_multi_source_lifecycle.py": "2f4106bf3b49d7f26c2b0faa9d4655e0fd5939c4"
+    }
   },
   "accepted_gates": {
     "initial_review": {
@@ -106,5 +117,46 @@
     "C04": "PLANNED_NOT_LAUNCHED_PENDING_SEPARATE_CANONICAL_ADOPTION_ACCEPTANCE",
     "C05": "PLANNED_LOCKED_PENDING_ACCEPTED_C04_AND_FRESH_B05_SOURCE_CONSUMER_AUTHORITY_RECONCILIATION"
   },
-  "canonical_main_mutated": false
+  "canonical_main_mutated": false,
+  "authority_artifacts": {
+    "indexer_transition_ledger": {
+      "path": ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+      "blob": "dbe7bbfb22ead9fa6288e6eb4518c917b37c7c21",
+      "schema_path": "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+      "schema_blob": "00a700c4513cefdcffd2f54f1085d4335a45c20e"
+    },
+    "registry_changes": {
+      "persistent_index_indexer": {
+        "old": "b61db24259cf53f76b687ea572c24bee0037295b",
+        "new": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+        "producer": "H3-C02",
+        "source_commit": "44a7d4d931d5219efc781f8da54fab850ba8bcc1"
+      },
+      "locator_source_observation_semantics_v1": {
+        "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+        "path": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md",
+        "blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+        "source_commit": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b"
+      }
+    },
+    "registry_scope": "Only the C03 consumed indexer transition and C03 consumed locator semantics entry were advanced; unrelated registry differences from Execution Base A were not adopted."
+  },
+  "historical_area_evidence_refs": {
+    "candidate_acceptance": {
+      "ref": "controller/area/C@3158240aa2d7c10698f441d014519924876aa269:.orchestration/area-control/C/ledger/c03-v103-candidate-acceptance-20261006.json",
+      "blob": "5c935d8867af4cae17a9017466c4fa31a1ce8fb6"
+    },
+    "historical_adoption_proposal": {
+      "ref": "controller/area/C@3158240aa2d7c10698f441d014519924876aa269:.orchestration/area-control/C/ledger/c03-v103-canonical-adoption-proposal-20261006.json",
+      "blob": "f3358c3a37c86a51ca3727804c73d645d573f41c",
+      "preserved_unchanged": true,
+      "stale_owner_boundary_language_reconciled_by": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 RESOLVED Option A"
+    },
+    "owner_decision": {
+      "ref": "controller/area/C@3158240aa2d7c10698f441d014519924876aa269:.orchestration/area-control/C/ledger/c03-successor-authority-owner-decision-20261006.json",
+      "blob": "3c541859a295ee29befa95028f2ba4ba3e9676cf",
+      "status": "RESOLVED",
+      "selected_option": "A"
+    }
+  }
 }

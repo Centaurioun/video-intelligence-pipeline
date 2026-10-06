@@ -1560,7 +1560,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C04/core.md",
       "prompt_core_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [

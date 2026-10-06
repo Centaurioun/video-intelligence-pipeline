@@ -1,0 +1,50 @@
+{
+  "schema_version": "remaining-work-c04-overlay-readiness.v1",
+  "goal_id": "C03_CANONICAL_ADOPTION_AND_C04_AUTHORITY_RECONCILIATION",
+  "status": "PREPARED_NOT_LAUNCHED_PENDING_CANONICAL_ADOPTION",
+  "c04_core": {
+    "version": "h3-c04-core-v1.0.0",
+    "path": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+    "sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+    "blob": "4f29d1b2b2cf8f56091a0ded50b87146b3c18d2c"
+  },
+  "consumed_contracts": {
+    "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+    "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+  },
+  "contract_check": "NO_GENUINE_DELTA; each frozen C04 consumed fingerprint matches the post-C03 canonical candidate registry",
+  "c03_dependency": {
+    "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "execution_base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "activation_head_B_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2"
+  },
+  "adoption_base": {
+    "sha": "edd1d9055ce4088c87acf371bf2bec7af2af4b93",
+    "tree": "531ee34981e4f375b39d5f536fae62c4fd23e51f"
+  },
+  "overlay": {
+    "path": ".orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json",
+    "blob": "c91e691d965a77bdfe975f11c25d5652461de898",
+    "sha256": "6ec5809979078cf12f72cc357fa78c07b04149f8118c63e86bf6ff3fe59d79b5",
+    "version": "h3-c04-overlay-after-c03-canonical-adoption-v1.0.0"
+  },
+  "disposition": {
+    "atlas_state": "PLANNED",
+    "launch_disposition": "NOT_LAUNCHED_WAITING_FOR_CANONICAL_ADOPTION_ACCEPTANCE",
+    "product_execution_authorized": false
+  },
+  "c05_boundary": {
+    "state": "PLANNED_LOCKED",
+    "required_prerequisites": [
+      "accepted H3-C04",
+      "fresh B05 source/consumer authority reconciliation"
+    ],
+    "b05_reconciled_in_this_goal": false
+  },
+  "independent_gates": {
+    "review": "PENDING_EXACT_CANDIDATE",
+    "verification": "PENDING_EXACT_CANDIDATE"
+  }
+}
