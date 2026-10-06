@@ -25,20 +25,28 @@
     {
       "task_id": "E03-SUCCESSOR-AUTHORITY-REVIEW-20261006-g01",
       "role": "REVIEW",
-      "status": "DISPATCH_READY",
+      "status": "DISPATCHED",
       "worker_mode": "PEER_THREAD",
       "candidate_branch": "review/e03-successor-authority-20261006-g01",
       "task_packet": ".orchestration/area-control/E/tasks/E03-SUCCESSOR-AUTHORITY-REVIEW-20261006-g01.json",
-      "terminal_receipt": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json"
+      "terminal_receipt": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json",
+      "clientThreadId": "client-new-thread:dc435d9d-045a-42d5-affe-4d7556feec44",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "remote_branch_head": "83f916605ae0af39ca53854cc39f641bd7b9260c"
     },
     {
       "task_id": "E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g01",
       "role": "EXACT_VERIFICATION",
-      "status": "DISPATCH_READY",
+      "status": "DISPATCHED",
       "worker_mode": "PEER_THREAD",
       "candidate_branch": "verification/e03-successor-authority-20261006-g01",
       "task_packet": ".orchestration/area-control/E/tasks/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g01.json",
-      "terminal_receipt": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g01.json"
+      "terminal_receipt": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g01.json",
+      "clientThreadId": "client-new-thread:1e4bde57-b395-4f2e-aa41-f50da56a340b",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "remote_branch_head": "83f916605ae0af39ca53854cc39f641bd7b9260c"
     }
   ],
   "dependency_waits": [
@@ -108,9 +116,11 @@
     ".orchestration/area-control/E/receipts/E03-consumer-reconciliation-controller-disposition-20261006-g02.json",
     ".orchestration/area-control/E/outbox/REQ-20261006-E-SEAM-0001.json",
     ".orchestration/area-control/E/receipts/E02-launch-authority-adoption-20261006-35957.json",
-    ".orchestration/area-control/E/receipts/E02-reconciled-launch-continuation-terminal-20261006.json"
+    ".orchestration/area-control/E/receipts/E02-reconciled-launch-continuation-terminal-20261006.json",
+    ".orchestration/area-control/E/receipts/E03-successor-authority-review-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/E03-successor-authority-exact-verify-dispatch-20261006-g01.json"
   ],
-  "updated_at": "2026-10-06T06:15:00+03:00",
+  "updated_at": "2026-10-06T06:20:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",

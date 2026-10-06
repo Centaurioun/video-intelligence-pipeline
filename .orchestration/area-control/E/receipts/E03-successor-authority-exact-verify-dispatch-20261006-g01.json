@@ -1,0 +1,33 @@
+{
+  "schema_version": "area-controller-peer-dispatch-receipt-v1",
+  "receipt_id": "E03-successor-authority-exact-verify-dispatch-20261006-g01",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "status": "DISPATCHED",
+  "dispatch_primitive": "mcp__codex_app__create_thread",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "observed_routing": "NOT_OBSERVED_BY_CREATE_THREAD_RESULT",
+  "thread_metadata": {
+    "clientThreadId": "client-new-thread:1e4bde57-b395-4f2e-aa41-f50da56a340b",
+    "hostId": "local",
+    "required_for_correctness": false,
+    "waiting_for_chat": false
+  },
+  "task_packet": ".orchestration/area-control/E/tasks/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g01.json",
+  "candidate_branch": "verification/e03-successor-authority-20261006-g01",
+  "remote_branch_head": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+  "subject": {
+    "authority_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "authority_candidate_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g01.json",
+  "completion_transport": "REMOTE_GIT_BRANCH_AND_TERMINAL_RECEIPT",
+  "status_note": "Thread creation accepted with unresolved clientThreadId; no chat waiting or repeated thread polling. Completion will be reconciled from Git at a bounded checkpoint."
+}
