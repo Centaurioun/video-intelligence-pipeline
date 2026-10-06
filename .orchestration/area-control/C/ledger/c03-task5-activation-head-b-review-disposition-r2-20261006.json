@@ -1,0 +1,35 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B",
+  "review_generation": "areaC-v3-20261006-0027",
+  "disposition": "APPROVED_STRUCTURAL_AND_OWNER_AUTHORITY_CRITERIA_ONLY",
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "review": {
+    "branch": "review/c03-activation-head-b-areaC-v3-0027",
+    "head": "767cc2d3c5406ed8c272f967c749b4354466e43e",
+    "receipt_blob": "c42a1500f5ef571bf7754154fc5a7dc007c4e998",
+    "result": "APPROVE"
+  },
+  "owner_authority": {
+    "request_blob": "5ed1cebfb99d85a22184158c535cee443be53978",
+    "response_blob": "3c541859a295ee29befa95028f2ba4ba3e9676cf",
+    "decision": "A",
+    "result": "SUFFICIENT_FOR_SELECTED_SCOPE"
+  },
+  "exact_verification": {
+    "branch": "verify/c03-activation-head-b-areaC-v3-0025",
+    "receipt_blob": "ec190a1d0641066e82c4962628020dad85a45903",
+    "result": "VERIFIED_FAIL",
+    "blocking_failure": "five-file suite reports 222 passed and one stale v1.0.2 current-activation assertion failure; Task5 test-support candidate is now available and is undergoing fresh gates."
+  },
+  "task5_acceptance": "NOT_GRANTED",
+  "task6_unlock": "NOT_AUTHORIZED",
+  "c04_c05": "REMAIN_PLANNED_AND_LOCKED",
+  "next_gate": "Independent review and exact verification of separate support candidate 09259fc83bf7ead39d2b666912d1bf25824f5c72; after both pass, re-review/re-verify unchanged product B under accepted combined support evidence.",
+  "created_at": "2026-10-06T06:25:30Z"
+}
