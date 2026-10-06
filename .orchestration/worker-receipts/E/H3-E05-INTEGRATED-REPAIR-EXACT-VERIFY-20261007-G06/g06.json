@@ -109,7 +109,7 @@
     "interpretation": "G06 repairs the exact reviewed G05 candidate; G05 review is not represented as accepted"
   },
   "scope": "Read-only exact verification of the G06 integrated-repair packet and overlay. No implementation or test execution performed.",
-  "push_status": "PENDING",
+  "push_status": "NON_FORCE_PUSHED",
   "durable_handoff": {
     "verification_branch": "verification/h3-e05-integrated-repair-20261007-g06",
     "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G06/g06.json"
@@ -124,5 +124,11 @@
     "tracked_high_confidence_secret_scan": "PASS: no tracked-file matches",
     "diff_check": "PASS",
     "disposition": "Recorded; neither finding indicates a receipt scope or secret issue"
+  },
+  "canonical_main_observation": {
+    "local_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "verification_base_is_ancestor_of_origin_main": false,
+    "disposition": "verification receipt remains on its exact-base verification branch; canonical main was not changed"
   }
 }
