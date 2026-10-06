@@ -1,0 +1,214 @@
+{
+  "schema_version": "c03-shared-authority-execution-control-v1",
+  "status": "AUTHORIZED_FOR_CONTROLLER_EXECUTION",
+  "controller_role": "C_MAIN_CONTROLLER",
+  "controller_model": {
+    "requested": "Luna",
+    "reasoning": "High"
+  },
+  "approved_authority": {
+    "spec": {
+      "path": "docs/superpowers/specs/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-design.md",
+      "blob_sha": "2518fb8a5785ddfe7cc529c40f02796886f08409"
+    },
+    "plan": {
+      "path": "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+      "blob_sha": "66a831fd4afb1923fdec99f9b005fea6ec5aa7fe"
+    },
+    "plan_self_review": {
+      "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation-plan/plan-self-review.md",
+      "blob_sha": "21f0692bd834e737c4b9410557d59db935bcc6ce"
+    },
+    "owner_decision": {
+      "ref": "refs/heads/controller/area/C",
+      "evidence_path": ".orchestration/area-control/C/ledger/c03-successor-authority-owner-decision-20261006.json",
+      "selected_option": "A"
+    }
+  },
+  "runtime_policy": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "head": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "peer_lifecycle": "docs/orchestration/PEER_WORKER_LIFECYCLE_V2.md",
+    "area_policy": "docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md",
+    "compatibility_evidence": "docs/agent-runs/run-20261006-peer-dispatch-compatibility-recovery/evidence.md"
+  },
+  "expected_starting_refs": {
+    "area_c": "232cbccac7e5f3cd84aa47f37bb05bfc6f1753ff",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "phases": [
+    {
+      "id": "C03-SA-T1-AUTHORITY-FREEZE",
+      "purpose": "Fresh revalidation and immutable 18-path reconciliation input artifacts.",
+      "writer": {
+        "mode": "PEER_THREAD",
+        "model": "Luna",
+        "reasoning": "Medium"
+      },
+      "write_scope": [
+        "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/"
+      ],
+      "candidate_branch_template": "planning/c03-shared-authority-inputs-<YYYYMMDD>-<GENERATION>",
+      "result_gate": [
+        "exact authority still matches",
+        "18-path manifest validates",
+        "contract-impact audit validates"
+      ],
+      "next": "C03-DCM1"
+    },
+    {
+      "id": "C03-DCM1",
+      "purpose": "Exact 18-path accepted dependency product/test blob projection.",
+      "exact_base": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "writer": {
+        "mode": "PEER_THREAD",
+        "model": "Luna",
+        "reasoning": "Medium"
+      },
+      "candidate_branch_template": "integration/c03-dcm1-<YYYYMMDD>-<GENERATION>",
+      "write_domain_policy": "EXACT_FROZEN_18_PATHS_ONLY",
+      "merge_dependency_branches": false,
+      "cherry_pick_dependency_history": false,
+      "delete_authorized": false,
+      "gates": [
+        "writer DONE",
+        "independent peer review APPROVE",
+        "independent exact verifier VERIFIED_PASS",
+        "exact path/blob map MATCH"
+      ],
+      "output_identity": "D"
+    },
+    {
+      "id": "C03-SA-TOOLING-T",
+      "purpose": "TDD ledger-v2, C03 materialized-base profile, and authenticated-projection workspace preflight.",
+      "exact_base_binding": "EXACT_VERIFIED_D_SHA_TREE",
+      "writer": {
+        "mode": "PEER_THREAD",
+        "model": "Luna",
+        "reasoning": "Medium",
+        "tdd_required": true
+      },
+      "candidate_branch_template": "implementation/c03-shared-authority-tooling-<YYYYMMDD>-<GENERATION>",
+      "exact_write_paths": [
+        "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+        "scripts/remaining_work_contracts.py",
+        "scripts/remaining_work_materialized_base.py",
+        "scripts/preflight-remaining-work-launch.py",
+        "tests/scripts/test_remaining_work_contracts.py",
+        "tests/scripts/test_contract_transition_ledger_schema.py",
+        "tests/scripts/test_materialized_base_validation.py",
+        "tests/scripts/test_preflight_remaining_work_launch.py",
+        "tests/scripts/fixtures/"
+      ],
+      "gates": [
+        "RED observed before implementation changes",
+        "GREEN focused tests",
+        "combined tooling regression PASS",
+        "independent peer review APPROVE",
+        "independent exact verifier VERIFIED_PASS"
+      ],
+      "output_identity": "T"
+    },
+    {
+      "id": "C03-SA-EXECUTION-BASE-A",
+      "purpose": "Index-only contract transition, ledger-v2 current snapshot, H3-C02 produced authority, unbound scope-identical C03 v1.0.3 core.",
+      "exact_base_binding": "EXACT_VERIFIED_T_SHA_TREE",
+      "writer": {
+        "mode": "PEER_THREAD",
+        "model": "Luna",
+        "reasoning": "Medium"
+      },
+      "candidate_branch_template": "integration/c03-shared-authority-execution-base-<YYYYMMDD>-<GENERATION>",
+      "constraints": [
+        "must descend from exact D",
+        "advance only persistent_index_indexer registry authority",
+        "do not promote vip_fvs_source_adapter",
+        "do not promote persistent_index_search",
+        "leave active H3-C03 Atlas/core/overlay binding non-launchable and unchanged",
+        "create v1.0.3 core files unbound",
+        "C04/C05 remain locked"
+      ],
+      "gates": [
+        "independent peer review APPROVE",
+        "independent exact verifier VERIFIED_PASS"
+      ],
+      "output_identity": "A"
+    },
+    {
+      "id": "C03-SA-ACTIVATION-B",
+      "purpose": "Bind exact reconciliation evidence, overlay, v1.0.3 Atlas/prompt-index READY authority to execution base A.",
+      "exact_base_binding": "EXACT_VERIFIED_A_SHA_TREE",
+      "writer": {
+        "mode": "PEER_THREAD",
+        "model": "Luna",
+        "reasoning": "Medium"
+      },
+      "candidate_branch_template": "orchestration/c03-shared-authority-activation-<YYYYMMDD>-<GENERATION>",
+      "constraints": [
+        "overlay.base_sha = exact A",
+        "dependency heads = exact C02 and B02",
+        "no successor-enumeration owner problem",
+        "contract_deltas empty only after exact reconciliation",
+        "B may reference A but never self-reference B"
+      ],
+      "gates": [
+        "independent peer review APPROVE",
+        "independent exact verifier VERIFIED_PASS"
+      ],
+      "output_identity": "B"
+    },
+    {
+      "id": "C03-SA-LAUNCH-C",
+      "purpose": "Generate batch-009, controller state, exact packet/workspace preflight and final C Main handoff.",
+      "exact_base_binding": "EXACT_VERIFIED_B_SHA_TREE",
+      "writer": {
+        "mode": "PEER_THREAD",
+        "model": "Luna",
+        "reasoning": "Medium"
+      },
+      "candidate_branch_template": "orchestration/c03-shared-authority-launch-<YYYYMMDD>-<GENERATION>",
+      "constraints": [
+        "render launch pack with existing renderer",
+        "manifest.generated_at_head = exact B",
+        "controller launch_base_sha = exact A",
+        "no prompt dispatched during reconciliation",
+        "packet preflight PASS",
+        "workspace preflight PASS with AUTHENTICATED_PROJECTION",
+        "C04/C05 remain locked"
+      ],
+      "gates": [
+        "final exact peer verification VERIFIED_PASS"
+      ],
+      "output_identity": "C"
+    }
+  ],
+  "peer_dispatch_compatibility": {
+    "primary": "PROJECT_BOUND_PEER_THREAD_WHEN_SUPPORTED",
+    "on_invalid_arguments": "PROJECTLESS_TOP_LEVEL_BOOTSTRAP_ONLY_THEN_CORRECTIVE_SAME_THREAD_ROUTING",
+    "initial_projectless_model_override": "OMIT",
+    "initial_projectless_reasoning_override": "OMIT",
+    "corrective_model": "gpt-6-luna",
+    "corrective_reasoning": "medium",
+    "substantial_work_before_corrective_routing": false,
+    "native_subagent_writer_fallback": false
+  },
+  "final_status_required": "READY_FOR_C03_EXECUTION",
+  "final_product_execution_authorized": false,
+  "downstream": {
+    "c03_product_writer": "SEPARATE_LATER_GOAL_FROM_EXACT_A_AFTER_FINAL_C_PACKAGE",
+    "c04": "LOCKED",
+    "c05": "LOCKED"
+  },
+  "global_forbidden": [
+    "canonical main merge",
+    "force push or force-with-lease",
+    "destructive git cleanup",
+    "successor-enumeration/snapshot scope growth",
+    "protected/archive media execution",
+    "provider/cloud calls",
+    "model download/change",
+    "production render/export",
+    "Gate promotion"
+  ]
+}
