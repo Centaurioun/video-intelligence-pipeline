@@ -1,0 +1,48 @@
+{
+  "schema_version": "independent-feature-review.v1",
+  "task_packet_id": "C04-JOURNAL-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0089",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "candidate": {
+    "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "base_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "base_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+    "branch": "implementation/c04-journal-areaC-v3-0088"
+  },
+  "disposition": "REQUEST_CHANGES",
+  "findings": [
+    {
+      "id": "C04-REVIEW-001",
+      "severity": "P1",
+      "summary": "Required focused-suite claim lacks traceable candidate evidence.",
+      "evidence": "Candidate tree 07d6fbb8480240147b4a71a894d2f28d83ab5399 contains no H3-C04 implementation progress or terminal receipt under .orchestration/remaining-work/runs/H3-C04/ for this candidate generation; the only files there are the 0085 overlay-repair progress and C03 adoption readiness record. A targeted search finds no 63-passed result for this candidate in its progress or terminal receipt. The exact frozen focused-suite command could not be run here: .venv-gate0/bin/python is absent, and system python3 has no pytest installed.",
+      "required_resolution": "Provide durable candidate-bound progress or terminal evidence with the exact focused-suite command and observed 63-passed output, or correct the suite claim and establish the required verification evidence."
+    }
+  ],
+  "checks": {
+    "candidate_and_tree_match_packet": "PASS",
+    "changed_paths": [
+      "src/vip_fvs/multi_source_recovery.py",
+      "src/vip_fvs/real_source_service.py",
+      "tests/vip_fvs/integration/test_multi_source_recovery.py"
+    ],
+    "operation_identity_inputs": "PASS: canonical action, exact locator, old/new digest, and old/new revision; journal reuse also binds manifest pair, generation, and space",
+    "atomic_canonical_persistence": "PASS: canonical JSON, same-directory temporary file, file fsync, replace, and best-effort directory fsync",
+    "crash_replay_and_complete_skip": "PASS by code inspection; still-pending operations replay after ambiguous side effects and COMPLETE operations are skipped",
+    "failure_and_deferred_state": "PASS by code inspection for C03 FAILED/REFUSED outcomes and replacement-blocked removals",
+    "c03_and_sqlite_writer_path": "PASS by code inspection: one-entry index_multi_source_manifest API and exact remove_source_location API retain existing writer tail reconciliation",
+    "focused_test_execution": "NOT_RUN: specified venv missing; system Python has no pytest",
+    "63_passed_claim_traceability": "FAIL: no candidate-bound H3-C04 progress/terminal evidence found"
+  },
+  "push_proof": {
+    "status": "PENDING"
+  }
+}
