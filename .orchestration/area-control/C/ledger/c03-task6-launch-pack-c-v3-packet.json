@@ -25,6 +25,13 @@
     "status": "APPROVED AFTER WORKSPACE-PREFLIGHT AMENDMENT"
   },
   "transition_precheck_ref": ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-transition-precheck-r2-20261006.json",
+  "packet_access": {
+    "source_coordination_ref": "refs/heads/controller/area/C",
+    "source_coordination_sha": "23106df9fecf660f7c56d86abe15189919c17a7a",
+    "source_packet_path": ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-v3-packet.json",
+    "read_command": "git show origin/controller/area/C:.orchestration/area-control/C/ledger/c03-task6-launch-pack-c-v3-packet.json",
+    "must_not_copy_packet_into_candidate_branch": true
+  },
   "authority_refs": {
     "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
     "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
