@@ -94,10 +94,15 @@
         "decision": "main is the only canonical authority root, but it is not a complete bootstrap root; the A07 integration branch is incompatible with later C03 canonical adoption. No coherent complete root identified."
       }
     ],
-    "required_next_action": "Owner-directed reconciliation of the accepted A06/A07/B05 adoption evidence with current main/C03 authority, then a fresh independent root review. Do not synthesize or select a replacement root in this Goal."
+    "required_next_action": "Owner-directed reconciliation of the accepted A06/A07/B05 adoption evidence with current main/C03 authority, then a fresh independent root review. Do not synthesize or select a replacement root in this Goal.",
+    "fresh_remote_ref_query": {
+      "path": "origin-ref-inventory-20261006.txt",
+      "line_count": 162,
+      "authority_ref": "ABSENT"
+    }
   },
   "remote_expected_old": {
-    "status": "LOCAL_RACE_FIXTURES_PASS_INDEPENDENT_REVIEW_PENDING",
+    "status": "PASS_INDEPENDENTLY_VERIFIED",
     "transport": "origin uses SSH Git transport to GitHub (git@github.com:Centaurioun/video-intelligence-pipeline.git).",
     "fixture_script_source": "origin/implementation/h3-b-minimal-plus-p0a-authority-bootstrap-20261005:docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/git-ref-race-fixtures.sh",
     "fixture_script_sha256": "3e8aacf5409f22feccdf10bca99fadeeb6c5d7354401c71f97b6c5a059a4cb46",
@@ -115,7 +120,13 @@
       "https://git-scm.com/docs/git-push: ordinary pushes refuse remote updates that are not fast-forwards.",
       "https://docs.github.com/en/get-started/using-git/dealing-with-non-fast-forward-errors: GitHub rejects a push when another writer has advanced the branch incompatibly."
     ],
-    "remote_race_probe": "NOT_PERFORMED; no temporary GitHub refs were written. The fixture exercises standard local bare receive-pack; the configured GitHub push path is SSH Git."
+    "remote_race_probe": "NOT_PERFORMED; no temporary GitHub refs were written. The fixture exercises standard local bare receive-pack; the configured GitHub push path is SSH Git.",
+    "independent_verification": {
+      "path": "reviews/remote-expected-old-verification.json",
+      "status": "PASS",
+      "candidate_sha": "8591a7010c3dc495cc19770967964ee51c82b8ba",
+      "evidence_boundary": "Local bare-receive-pack race fixtures and Git/GitHub primary documentation; no live GitHub remote race probe."
+    }
   },
   "boundaries": {
     "canonical_main_mutated": false,
@@ -130,13 +141,26 @@
   },
   "open_problem_ids": [
     "P0A-ROOT-INVENTORY-COMPLETENESS",
-    "P0A-REMOTE-EXPECTED-OLD-INDEPENDENT-REVIEW",
     "H3-B05-VERSIONED-IDENTITY-PROCESSOR-HANDOFF-PENDING"
   ],
   "execution_sync": {
     "canonical_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
     "execution_branch": "execution/remaining-work-authority-bootstrap-20261006-p0a-b05-preparation",
     "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
-    "status": "LOCAL_PREPARATION_BRANCH"
+    "status": "LOCAL_ONLY_PUSH_BLOCKED_BY_WORKSPACE_VERIFIER"
+  },
+  "workspace_verifier": {
+    "status": "FAILED_PRE_PUSH_GATE",
+    "command": "bash scripts/verify-workspace.sh",
+    "execution_context": "Fresh detached worktree at base SHA edde2579e8eb3ccd8954685b267e379afd6a159f; verifier could not switch to main because an existing worktree already owns main.",
+    "findings": [
+      "Branch is not main",
+      "Reference-pack source/map integrity failures",
+      "Prototype .env.local missing/ignore check failure",
+      "Three unauthorized src/vip_fvs source paths",
+      "High-confidence secret scan passed"
+    ],
+    "push_performed": false,
+    "resolution": "Do not push the execution branch until a compliant verifier run succeeds; preserve the failed evidence and existing dirty canonical-main worktree."
   }
 }

@@ -1,0 +1,56 @@
+{
+  "schema_version": "p0a-remote-expected-old-independent-verification.v1",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "lane_id": "VERIFY-P0A-REMOTE-EXPECTED-OLD-20261006",
+  "status": "PASS",
+  "candidate": {
+    "base_sha": "8591a7010c3dc495cc19770967964ee51c82b8ba",
+    "candidate_sha": "8591a7010c3dc495cc19770967964ee51c82b8ba",
+    "branch": "verification/p0a-expected-old-20261006"
+  },
+  "checks": [
+    {
+      "command": "git status --short --branch && git rev-parse HEAD && git remote -v",
+      "result": "PASS; clean candidate worktree at the specified SHA. origin fetch and push URLs both use git@github.com:Centaurioun/video-intelligence-pipeline.git (SSH Git URL)."
+    },
+    {
+      "command": "sed -n '1,240p' docs/agent-runs/run-20261006-p0a-and-b05-bootstrap-preparation/git-ref-race-fixtures.sh; cat docs/agent-runs/run-20261006-p0a-and-b05-bootstrap-preparation/git-ref-race-fixture-run.log; cat docs/agent-runs/run-20261006-p0a-and-b05-bootstrap-preparation/p0a-preparation-receipt.json",
+      "result": "PASS; source and captured fresh run evidence inspected."
+    },
+    {
+      "command": "sh docs/agent-runs/run-20261006-p0a-and-b05-bootstrap-preparation/git-ref-race-fixtures.sh",
+      "result": "PASS; existing-ref concurrent plain git push attempts both carried exact expected-old OID fb7aac0cf1760f486877bbc82cc3734afa038fd2; one succeeded, stale update failed, winner stayed 85449f29127b307a92ff649a401f3e46e3cdd5c1. Absent-ref attempts both carried forty zeroes; exactly one succeeded and the second creator failed; winner stayed 9d7faee5414bc49a67690fedb50c40289dd3c6db. Separate stale update-ref CAS checks rejected and preserved winners."
+    },
+    {
+      "command": "git documentation review: git-receive-pack; git-push; GitHub dealing-with-non-fast-forward-errors",
+      "result": "PASS with evidence boundary. receive-pack documents old/new/ref tuples, zero old OID for creation, and receiver processing; git-push documents SSH among Git-protocol transports, default branch fast-forward-only rules, and forced update options. GitHub docs state concurrent incompatible branch updates are refused. Together these support the standard-protocol inference that stale advertised old OIDs cannot update the ref, and plain pushes remain fast-forward-only. No live GitHub race probe was performed, so GitHub implementation behavior is not directly measured."
+    }
+  ],
+  "findings": {
+    "initial_creation_expected_old": "PASS; fixture pre-receive hook records both concurrent transactions with zero old OID; exactly one creator succeeds and the other is rejected without changing the winner.",
+    "existing_ref_expected_old": "PASS; hook records both competing transactions with the same exact current old OID; one succeeds and the stale transaction is rejected without changing the winner.",
+    "later_update_policy": "PASS; fixture uses ordinary `git push` with no force flags or leading-plus refspec. Git push documentation specifies only fast-forward branch updates by default; force and force-with-lease are opt-in override modes. No force or force-with-lease invocation found in fixture.",
+    "transport": "Observed configured origin is SSH Git (`git@github.com:...`) for fetch and push. SSH protocol behavior is supported by Git documentation; applying the standard Git receive-pack old-OID compare-and-swap semantics to GitHub is an evidence-based protocol inference, not a direct live GitHub test.",
+    "live_remote_probe": "NOT_PERFORMED; no GitHub refs created and no remote push attempted."
+  },
+  "sources": [
+    "https://git-scm.com/docs/git-receive-pack",
+    "https://git-scm.com/docs/git-push",
+    "https://docs.github.com/en/get-started/using-git/dealing-with-non-fast-forward-errors"
+  ],
+  "open_problems": [
+    "P0A-ROOT-INVENTORY-COMPLETENESS remains open per preparation receipt; this verification does not resolve owner reconciliation.",
+    "H3-B05-VERSIONED-IDENTITY-PROCESSOR-HANDOFF-PENDING remains open; B05 was not executed."
+  ],
+  "blocker": null,
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-p0a-expected-old-independent-verification/verification.json"
+  ],
+  "shared_contract_delta": "None. Verification-only durable receipt; no product, Atlas, controller, or shared contract changes.",
+  "boundaries": {
+    "remote_ref_created": false,
+    "remote_push_attempted": false,
+    "authority_ref_created": false,
+    "h3_b05_executed": false
+  }
+}
