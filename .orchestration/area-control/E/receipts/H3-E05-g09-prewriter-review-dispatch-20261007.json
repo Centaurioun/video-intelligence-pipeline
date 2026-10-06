@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-e-peer-dispatch.v1",
+  "area": "E",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09",
+  "worker_mode": "CONTROLLER_INLINE",
+  "peer_worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "thread_id": "01a1117a-0163-7150-9a5b-915428f42ed1",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-06/h3-e05-g09-prewriter-review/outputs",
+  "candidate_branch": "review/h3-e05-integrated-repair-20261007-g09",
+  "worktree_path": "/private/tmp/h3-e05-g09-review",
+  "required_start_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+  "required_start_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+  "worktree_status": "CLEAN_EXACT_BASE",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09.json",
+  "task_packet_sha256": "41ad5f12e04321602c77a641431b3691904096550fcc6c2f0d7e9f29424d2fda",
+  "completion_transport": "remote candidate terminal receipt; no chat wait",
+  "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+  "dispatched_at": "2026-10-06T13:49:43Z"
+}

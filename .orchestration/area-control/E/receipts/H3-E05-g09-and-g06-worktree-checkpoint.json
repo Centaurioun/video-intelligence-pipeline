@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-e-peer-worktree-checkpoint.v1",
+  "receipt_id": "H3-E05-G09-AND-G06-PEER-WORKTREE-CHECKPOINT",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "captured_at": "2026-10-06T13:49:43Z",
+  "required_base": {
+    "sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+    "tree": "01b6f4a81661565a249df3720f0634526fac79d5"
+  },
+  "workers": [
+    {
+      "task_packet_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "thread_id": "01a1117a-0163-7150-9a5b-915428f42ed1",
+      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+      "worktree": "/private/tmp/h3-e05-g09-review",
+      "branch": "review/h3-e05-integrated-repair-20261007-g09",
+      "head_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+      "head_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+      "status": "CLEAN",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09/g09.json"
+    },
+    {
+      "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G09",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "thread_id": "01a11179-f10d-7802-ab7e-8f2c5a17c520",
+      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+      "worktree": "/private/tmp/h3-e05-g09-exact-verify",
+      "branch": "verification/h3-e05-integrated-repair-20261007-g09",
+      "head_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+      "head_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+      "status": "CLEAN",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G09/g09.json"
+    },
+    {
+      "task_packet_id": "H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "thread_id": "01a11179-f83b-7851-bdde-f793943ad157",
+      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+      "worktree": "/private/tmp/h3-e05-g06-quiescence-g01",
+      "branch": "reconciliation/e05-g06-quiescence-20261007-g01",
+      "head_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+      "head_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+      "status": "CLEAN",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01/g01.json"
+    }
+  ],
+  "product_writer_dispatch": "NONE; G09 remains locked pending independent gates and G06 quiescence receipt"
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-e-peer-dispatch.v1",
+  "area": "E",
+  "task_packet_id": "H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "peer_worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "thread_id": "01a11179-f83b-7851-bdde-f793943ad157",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-06/h3-e05-g06-quiescence-reconciliation/outputs",
+  "candidate_branch": "reconciliation/e05-g06-quiescence-20261007-g01",
+  "worktree_path": "/private/tmp/h3-e05-g06-quiescence-g01",
+  "required_start_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+  "required_start_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+  "worktree_status": "CLEAN_EXACT_BASE",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01.json",
+  "task_packet_sha256": "1f6cfc6c4e0f578cda0925c6a2e5de6cfdd508773e8f74136f6d8e689f17a973",
+  "completion_transport": "remote candidate terminal receipt; no chat wait",
+  "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+  "dispatched_at": "2026-10-06T13:49:43Z"
+}
