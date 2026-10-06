@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-peer-dispatch-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-AUTHORITY-FREEZE",
+  "worker_generation": "areaC-v3-20261006-0001",
+  "disposition": "FAILED_NO_GIT_CANDIDATE_OR_TERMINAL_RECEIPT",
+  "worker_mode": "PEER_THREAD",
+  "chat_reported_status": "BLOCKED",
+  "authoritative_evidence": {
+    "candidate_worktree": "/private/tmp/c03-sa-t1-authfreeze-20261006-g01",
+    "observed_branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0001",
+    "head_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "tree": "2db622e766837a15009f7d381590e0494c9b62ca",
+    "status": "CLEAN",
+    "remote_candidate_branch": "ABSENT",
+    "terminal_receipt": "ABSENT",
+    "writer_quiescence": "NO_MATCHING_WORKER_PROCESS_OBSERVED; peer thread was terminal/idle in prior bounded diagnostic"
+  },
+  "error_classification": "PACKET_AUTHORITY_REF_INTERPRETATION_ERROR",
+  "explanation": "The peer compared dirty local integration and area-C refs with startup snapshots. Fresh origin/integration remains 2cd6095587a957575f02c2b996e881ee26c6285a; origin/main remains 9f95b25f93cf6e5011b966209d882bc0fb2e60e6; origin/controller/area/C advanced within the same claimed controller generation to 5185699365d7341fecaea6f73afce1d32339cc8c and includes durable owner decision A. These facts do not invalidate the approved package.",
+  "action": "Close generation 0001 without modifying its worktree; redispatch remaining bounded Task1 scope as generation 0002 on a unique candidate branch and receipt path.",
+  "created_at": "2026-10-06T04:46:55+03:00"
+}
