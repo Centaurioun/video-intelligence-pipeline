@@ -1,0 +1,50 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-T1-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0008",
+  "status": "DONE",
+  "disposition": "APPROVE",
+  "result": "APPROVE",
+  "findings": [],
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "branch": "planning/c03-sa-t1-review-20261006-areaC-v3-0003",
+  "base_sha": "96129a82b5e8c41abe604e16eeb50f6531b25e19",
+  "base_tree": "380ce4c17c2e6e1707701abcd7613cf4643140a0",
+  "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+  "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+  "reviewed_candidate_paths": [
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/authority-map.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/contract-impact-audit.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/historical-authority-disposition.json"
+  ],
+  "checks": {
+    "all_four_candidate_json_parse": "PASS",
+    "manifest_cardinality": {
+      "unique_paths": 18,
+      "REPLACE": 14,
+      "ADD": 4,
+      "DELETE": 0,
+      "orchestration_product_paths": 0,
+      "result": "PASS"
+    },
+    "owner_target_and_frozen_source_blobs": "PASS_ALL_18",
+    "canonical_manifest_sha256_without_manifest_sha256_field": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "contract_transitions": {
+      "persistent_index_indexer": "VERIFIED_PRODUCER_TRANSITION_REQUIRED",
+      "vip_fvs_source_adapter": "MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY",
+      "persistent_index_search": "MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY",
+      "result": "PASS"
+    },
+    "owner_decision_A_durable": "PASS",
+    "successor_enumeration_snapshot_scope_added": false,
+    "git_diff_check_1a53c0c03fc717df3d0057c1615cf6f1d1159787_to_0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf": "PASS"
+  },
+  "push_mode": "NON_FORCE",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0008.json"
+}
