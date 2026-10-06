@@ -1,0 +1,24 @@
+{
+  "schema_version": "area-task-packet-clarification.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0035",
+  "thread_id": "01a11022-520a-78e0-8109-0dd850ea2e09",
+  "packet_path": ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-v1-packet.json",
+  "exact_base_B": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+  "correction": {
+    "already_present": {
+      "field": "execution_base_sha",
+      "value": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "evidence": "accepted B reconciliation record line 27"
+    },
+    "only_missing_top_level_field": {
+      "field": "manifest_sha256",
+      "value": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+      "evidence": "the same digest currently appears only at task1_manifest.sha256; the C03 validator requires record.manifest_sha256"
+    }
+  },
+  "instruction": "Preserve execution_base_sha unchanged. Add only the missing top-level manifest_sha256, recompute the record SHA-256, and update only the overlay reconciliation-ref digest. The earlier task packet remains the governing base/write-domain/forbidden-scope contract.",
+  "delivered_via": "peer thread follow-up message after exact Git inspection",
+  "created_at": "2026-10-06T10:38:20+03:00"
+}

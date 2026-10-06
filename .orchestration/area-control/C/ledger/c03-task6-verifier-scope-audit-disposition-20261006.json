@@ -1,0 +1,40 @@
+{
+  "schema_version": "area-reconciliation.v1",
+  "area": "C",
+  "task_packet_id": "C03-VERIFIER-SCOPE-AUTHORITY-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0001",
+  "peer_review": {
+    "branch": "review/c03-verifier-scope-owner-audit-areaC-v3-0001",
+    "head": "f31c8126cdc1d853c242935a5273458b111fbcd1",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-VERIFIER-SCOPE-AUTHORITY-REVIEW/areaC-v3-20261006-0001.json",
+    "receipt_blob": "ef17a77d967b70a0387755534dd2937eaa9cabd3",
+    "disposition": "DISAGREE; NO OWNER DECISION REQUIRED FOR VERIFIER SCOPE"
+  },
+  "controller_adjudication": {
+    "scope_finding": "CONFIRMED: the canonical verifier source file is outside Task 3's write scope, but the defect is in scripts/remaining_work_materialized_base.py, which Task 3 explicitly authorizes. The verifier calls is_materialized_base_candidate without overlay_ref at lines 823-826 and 851; the helper currently recognizes C03 only when overlay_ref equals C03_OVERLAY at lines 37-38. The fix and regression test can stay within Task 3's authorized helper and tests/scripts/test_materialized_base_validation.py paths.",
+    "B_record_finding": "PEER RECEIPT PARTIALLY INCORRECT: accepted B does contain top-level execution_base_sha at line 27, but it does not contain top-level manifest_sha256. That digest appears only under task1_manifest.sha256. The validator requires record.manifest_sha256 at lines 212-215. The activation-head B repair task is already dispatched to add only this missing binding and update the overlay record digest.",
+    "owner_decision_packet": ".orchestration/area-control/C/ledger/c03-task6-owner-decision-packet-20261006.json",
+    "owner_decision_status": "SUPERSEDED_BY_IN_SCOPE_TASK3_REPAIR; no owner action remains for this scope question"
+  },
+  "authoritative_evidence": {
+    "approved_plan": {
+      "ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+      "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+      "task3_write_scope_lines": "213-224"
+    },
+    "tooling_candidate": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "activation_B": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "verifier_call_lines": "scripts/verify-remaining-work-atlas.py:823-829, 845-852",
+    "helper_recognition_lines": "scripts/remaining_work_materialized_base.py:30-50",
+    "profile_record_requirements_lines": "scripts/remaining_work_materialized_base.py:208-215",
+    "actual_B_record_fields": "execution_base_sha at top-level line 27; nested task1_manifest.sha256 at line 12; top-level manifest_sha256 absent"
+  },
+  "next_steps": [
+    "Complete the already-dispatched activation B binding repair without modifying accepted A/B/C evidence.",
+    "Repair exact C03 materialized-base candidate recognition within the approved Task 3 helper/test scope as a fresh tooling candidate; preserve H3-E02 behavior.",
+    "Gate each immutable candidate with independent Luna Medium review and exact verification.",
+    "Rebuild downstream A/B/C candidates only in strict dependency order if the tooling candidate changes.",
+    "Do not accept or dispatch C03 from launch-pack C1; do not unlock C04/C05."
+  ],
+  "created_at": "2026-10-06T10:38:20+03:00"
+}

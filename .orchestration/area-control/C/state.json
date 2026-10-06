@@ -22,7 +22,6 @@
     }
   ],
   "active_tasks": [
-    "C03-VERIFIER-SCOPE-AUTHORITY-REVIEW/areaC-v3-20261006-0001",
     "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR/areaC-v3-20261006-0035"
   ],
   "dependency_waits": [
@@ -45,16 +44,14 @@
       "node_id": "C03 Task6 launch-pack C final acceptance",
       "kind": "HARD_VERIFY_DEPENDENCY",
       "required_state": "Candidate C from exact B, packet/workspace preflight PASS, independent Luna Medium review APPROVE and exact verifier VERIFIED_PASS. No C03 dispatch; C04/C05 remain locked."
-    },
-    {
-      "node_id": "C03 canonical launch-verifier scope",
-      "kind": "OWNER_ACTION",
-      "required_state": "Resolve C-OWNER-C03-ATLAS-VERIFIER-SCOPE-01. Task 5 requires the canonical Atlas verifier to accept the exact C03 materialized-base profile, but approved Task 3 does not authorize editing scripts/verify-remaining-work-atlas.py."
     }
   ],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-v1-clarification-r1.json",
+    ".orchestration/area-control/C/ledger/c03-task6-verifier-scope-audit-disposition-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-recognition-v2-packet.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-verifier-scope-owner-audit-dispatch-20261006.json",
