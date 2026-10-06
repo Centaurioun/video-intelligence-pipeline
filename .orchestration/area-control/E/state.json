@@ -903,6 +903,8 @@
     "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12",
     "accepted_e03_dependency": "50065fd071c17b3d014c5e0990055511716dd374",
     "candidate_base": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
-    "status": "PREPARED_PENDING_INDEPENDENT_OVERLAY_TASK_GATES_AND_ADOPTION"
+    "status": "PREPARED_PENDING_INDEPENDENT_OVERLAY_TASK_GATES_AND_ADOPTION",
+    "review_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01.json",
+    "verification_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G01.json"
   }
 }

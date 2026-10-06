@@ -1,0 +1,43 @@
+{
+  "task_packet_id": "H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01",
+  "task_type": "INDEPENDENT_PREWRITER_AUTHORITY_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "write_mode": "RECEIPT_ONLY",
+  "subject": {
+    "proposal_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-002.json",
+    "proposal_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "task_packet_path": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12.json",
+    "task_packet_blob": "a922d1eb42ef989aadc027e64fba64ea76b5cd8b",
+    "accepted_e03_v3_sha": "50065fd071c17b3d5658da49532879a28f3bec91",
+    "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b"
+  },
+  "authority_refs": {
+    "e03_acceptance": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    "e04_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "e04_prior_overlay": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "g11_problem_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json",
+    "owner_authorization": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json"
+  },
+  "review_questions": [
+    "Does overlay v2 bind exactly to accepted E03 v3 SHA/tree and blob d1ac6091...?",
+    "Does it preserve the frozen E04 core, non-production/synthetic-only scope, and existing resource lease policy while recording old-to-new fingerprint transition?",
+    "Does g12 task correctly consume read-only v3 rebind_real_plan_selections, preserve source-native PTS/timebase, and keep v1 single-placement behavior?",
+    "Are tests, exact g11 base, write/read/forbidden domains, unique branch/receipt, and pre/post gates sufficient?",
+    "Are there any unauthorized changes to Gate-3 digest semantics, schemas, shared registry, Atlas, production export, protected media, provider/model, or E05? Return APPROVE or NEEDS_WORK with exact evidence."
+  ],
+  "required_disposition": "APPROVE or NEEDS_WORK",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01/g01.json"
+  ],
+  "candidate_branch": "review/h3-e04-overlay-successor-002-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01/g01.json",
+  "completion_transport": "Git-only terminal receipt; no chat dependency",
+  "prohibitions": [
+    "no product/core/overlay/task packet edits",
+    "no Atlas/shared registry changes",
+    "no protected/archive media, provider/cloud, model changes/downloads, preview/render/export, Gate promotion, canonical-main integration"
+  ]
+}
