@@ -1,0 +1,56 @@
+{
+  "schema_version": "area-controller-peer-rescue-reconciliation.v2",
+  "receipt_id": "E02-pre-v2-peer-rescue-followup-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "controller_generation": "E-main-20261005T232713+0300",
+  "coordination_ref": "refs/heads/controller/area/E",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "runtime_package_fetched_ref_head": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "runtime_package_sha_is_ancestor_of_fetched_head": true,
+  "peer_lifecycle": "PEER_WORKER_LIFECYCLE_V2",
+  "task_packet_id": "H3-E02-ORDINARY-EXECUTION",
+  "rescue_disposition": "PEER_WORKTREE_OWNERSHIP_AMBIGUOUS",
+  "bounded_worktree_inspection": {
+    "inventory_source": "git worktree list --porcelain",
+    "worktree_path": "/Users/yusuf/.codex/worktrees/13d2/video-intelligence-pipeline",
+    "branch": "execution/h3-e02-after-final-e01-timebase-20261004",
+    "expected_launch_base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "expected_launch_base_tree": "6f90ab49e1ecea10b2f416e047891f594e17f447",
+    "observed_head_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "observed_head_tree": "6f90ab49e1ecea10b2f416e047891f594e17f447",
+    "ahead_of_launch_base": 0,
+    "tracked_changed_paths": [],
+    "untracked_changed_paths": [
+      ".orchestration/remaining-work/runs/H3-E02/peer-worker-receipt.json"
+    ],
+    "worktree_clean": false,
+    "status_snapshots_stable_within_inspection": true,
+    "git_index_lock_present": false,
+    "remote_candidate_branch": "ABSENT",
+    "untracked_worker_receipt_status": "BLOCKED_BEFORE_PRODUCT_EDITS",
+    "writer_process_probe": "No separate matching writer process observed; the inspection shell itself matched its search pattern.",
+    "writer_quiescence": "NOT_PROVEN_DIRTY_WORKTREE_AND_PRE_V2_OWNERSHIP_AMBIGUOUS",
+    "actions": [
+      "LEFT_UNMODIFIED",
+      "NO_PUSH",
+      "NO_DUPLICATE_WRITER",
+      "NO_BRANCH_REASSIGNMENT"
+    ]
+  },
+  "current_area_frontier": {
+    "e02_current_accepted_lineage": "E02-R g05 remains accepted and exact-verified per existing immutable reconciliation",
+    "e04_active_candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g10",
+    "e04_candidate_head_at_checkpoint": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "e04_terminal_receipt": "ABSENT_AT_CHECKPOINT",
+    "e05": "LOCKED_ON_ACCEPTED_E04"
+  },
+  "requested_worker_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "worker_dispatch": "NOT_DISPATCHED_OWNERSHIP_AMBIGUOUS"
+  },
+  "area_status": "RUNNING",
+  "observed_at_utc": "2026-10-06T07:06:23.571151+00:00"
+}
