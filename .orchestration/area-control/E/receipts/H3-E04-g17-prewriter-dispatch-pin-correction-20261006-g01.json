@@ -1,0 +1,22 @@
+{
+  "correction_id": "H3-E04-G17-PREWRITER-DISPATCH-PIN-CORRECTION-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "target_task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17.json",
+  "correct_target_task_packet_blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+  "incorrect_value_recorded_in_dispatch_receipts": "b4c5b2c3",
+  "gate_task_packets": {
+    "review": {
+      "path": ".orchestration/area-control/E/tasks/H3-E04-G17-PREWRITER-REVIEW-20261006-G01.json",
+      "blob": "ca5da2571fc5732cf4c9d00651fb74e5398cd0e6"
+    },
+    "exact_verification": {
+      "path": ".orchestration/area-control/E/tasks/H3-E04-G17-PREWRITER-EXACT-VERIFY-20261006-G01.json",
+      "blob": "c7d35147538dcf6fddda829a9ec5868a7ce0662c"
+    }
+  },
+  "dispatches": {
+    ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-review-dispatch-20261006-g01.json": "client-new-thread:06ef116d-3917-43ac-b22b-809652ce6ea3",
+    ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-exact-verify-dispatch-20261006-g01.json": "client-new-thread:9f631328-cc6b-4236-b102-c73345faf62b"
+  },
+  "disposition": "Dispatch receipt target_packet_blob field was mistyped. The immutable worker task packets themselves pin exact target blob c372... and gate packet blobs are listed. This correction supersedes only the incorrect dispatch metadata; no worker scope or authority changes."
+}
