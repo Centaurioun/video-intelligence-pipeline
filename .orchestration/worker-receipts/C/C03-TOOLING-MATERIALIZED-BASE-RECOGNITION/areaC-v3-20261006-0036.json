@@ -1,0 +1,112 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0036",
+  "status": "DONE",
+  "actual_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "authority_reconciliation": {
+    "fresh_fetch": true,
+    "controller_packet_commit": "1742a1b13da62ceeca893b8777985db98c83cedf",
+    "current_controller_head_at_dispatch": "d22c86aae2c5a676c14a364b592f8fa372696803",
+    "runtime_package": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "approved_execution_package": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "dcm1_candidate": {
+      "sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+      "tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+      "acceptance": "ACCEPTED_FOR_TASK3_TOOLING_ONLY"
+    },
+    "accepted_tooling_t1": {
+      "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+      "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+      "acceptance": "ACCEPTED_FOR_TASK4_EXECUTION_BASE_A_ONLY",
+      "independent_review": "APPROVE",
+      "exact_verification": "VERIFIED_PASS"
+    },
+    "accepted_execution_base_a": {
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+      "acceptance": "ACCEPTED_FOR_TASK5_ACTIVATION_HEAD_B_ONLY"
+    },
+    "accepted_activation_head_b": {
+      "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+      "tree": "0ec7840356641d458640c55ae1841736059be07f",
+      "acceptance": "ACCEPTED_AS_VERIFIED_AREA_CANDIDATE",
+      "exact_verification": "VERIFIED_PASS"
+    },
+    "task6_transition_precheck": "READY_FOR_TASK6_DISPATCH",
+    "activation_b_binding_repair": "separate active task; accepted B candidate head unchanged"
+  },
+  "base": {
+    "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83"
+  },
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0036",
+    "product_commit_sha": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "tree": "2dbf953aff81ff38964e07ccef635be7701a45b9",
+    "changed_paths": [
+      "scripts/remaining_work_materialized_base.py",
+      "tests/scripts/test_materialized_base_validation.py"
+    ]
+  },
+  "implementation": {
+    "summary": "Recognize an omitted-overlay_ref candidate only when the C03 task identity, exact profile version, DCM1 base, dependency map, reconciliation path, and well-formed SHA-256 marker all match. Preserve the explicit overlay_ref fast recognition path for deeper validation and leave E02 logic unchanged.",
+    "write_domain_check": "PASS; only the two authorized code/test paths plus this receipt path are changed",
+    "e02_check": "PASS; existing E02 tests and behavior paths are unchanged",
+    "product_implementation_paths": "UNCHANGED"
+  },
+  "tdd": {
+    "red": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py::test_c03_exact_profile_is_candidate_without_overlay_ref tests/scripts/test_materialized_base_validation.py::test_c03_malformed_or_near_miss_profile_is_not_candidate tests/scripts/test_materialized_base_validation.py::test_c03_exact_overlay_ref_still_selects_deep_authentication_for_malformed_profile",
+      "result": "EXPECTED RED: 1 failed, 6 passed; exact C03 profile was not recognized without overlay_ref"
+    },
+    "focused_green": {
+      "command": "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py",
+      "result": "32 passed"
+    },
+    "combined_regression": {
+      "command": "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "230 passed in 70.52s",
+      "environment_note": "The compatible existing project .venv was used because .venv-gate0 lacks jsonschema; no dependency or environment mutation was made."
+    }
+  },
+  "gates": {
+    "canonical_atlas_verifier": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS"
+    },
+    "git_diff_check": "PASS",
+    "gitleaks": {
+      "command": "gitleaks git --log-opts='fc781ca969606a374ec306a1ec753026c4f60450..6689bc4828288750d1232f5a504ce35139a1d462' --redact=100",
+      "result": "PASS; 1 commit and approximately 2725 bytes scanned; no findings"
+    },
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "exit_status": 1,
+      "inherited_findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+        "src/vip_fvs/multi_source_index.py exists outside the current source allowlist",
+        "src/vip_fvs/semantic_index.py exists outside the current source allowlist"
+      ],
+      "verifier_allowlist_reference_pack_modified": false
+    }
+  },
+  "push_proof": {
+    "transport": "HTTPS with existing gh keyring credential helper, per-command only",
+    "mode": "NON_FORCE",
+    "product_commit_push": "PUSHED_AND_VERIFIED",
+    "product_commit_remote_sha": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "product_commit_remote_tree": "2dbf953aff81ff38964e07ccef635be7701a45b9",
+    "ssh_failure": "Initial SSH fetch failed because the configured agent had no identities; no global Git config was changed."
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION/areaC-v3-20261006-0036.json"
+}
