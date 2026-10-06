@@ -1,0 +1,39 @@
+{
+  "task_packet_id": "H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01",
+  "task_type": "INDEPENDENT_EXACT_DEPENDENCY_INTEGRATION_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "write_mode": "RECEIPT_ONLY",
+  "subject": {
+    "integration_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+    "branch_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "integration_commit": "aaf4c980cac116a1560f7c83635fb0466ae8dbc0",
+    "integration_tree": "b11102b55cdefbf2da40886e52912bca3db348a4",
+    "e04_g12_base_sha": "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
+    "e04_g12_base_tree": "0796b33b85a0a263f3fade0c1d0c57be390dade3",
+    "accepted_e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+  },
+  "worker_receipt": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01/g01.json",
+  "checks": [
+    "Fresh-fetch exact integration branch. Verify terminal receipt path and worker result DONE.",
+    "Verify merge commit parents exactly E04 g12 terminal head and accepted E03 v3 candidate SHA.",
+    "Verify both input commits are ancestors of candidate branch head.",
+    "Verify real_plan.py source blob exact d1ac6091... and rebind_real_plan_selections is present.",
+    "Verify candidate preserves E04 local_preview and generated two-placement test blobs exactly from g12 base; no manual edits or conflicts.",
+    "Verify diff from g12 base is exactly accepted E03 files supplied by the accepted commit; no other code/schema/core/controller/Atlas/main changes.",
+    "Verify git diff --check and branch/receipt non-force push state."
+  ],
+  "required_disposition": "VERIFIED_PASS or VERIFIED_FAIL",
+  "candidate_branch": "verification/h3-e04-e03-v3-dependency-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01/g01.json",
+  "completion_transport": "Git-only receipt; no chat dependency",
+  "prohibitions": [
+    "no product edits",
+    "no branch changes to integration candidate",
+    "no protected/archive media, providers/cloud, model changes/downloads, preview/render/export, Gate promotion, canonical-main integration"
+  ]
+}

@@ -984,8 +984,15 @@
     "base_sha": "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
     "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
     "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
-    "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "status": "INTEGRATION_DONE_REMOTE; EXACT_VERIFICATION_PREPARED",
     "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E04-e03-v3-materialization-dispatch-20261006-g01.json",
-    "client_thread_id": "client-new-thread:c0279ce4-bebd-4cf9-9308-b2153f6025b0"
+    "client_thread_id": "client-new-thread:c0279ce4-bebd-4cf9-9308-b2153f6025b0",
+    "worker_status": "DONE",
+    "integration_head": "aaf4c980cac116a1560f7c83635fb0466ae8dbc0",
+    "integration_tree": "b11102b55cdefbf2da40886e52912bca3db348a4",
+    "remote_branch_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01/g01.json",
+    "verification_task_packet": ".orchestration/area-control/E/tasks/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01.json",
+    "verification_branch": "verification/h3-e04-e03-v3-dependency-20261006-g01"
   }
 }
