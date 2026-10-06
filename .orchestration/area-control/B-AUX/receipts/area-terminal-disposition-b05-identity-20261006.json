@@ -1,0 +1,109 @@
+{
+  "schema_version": "b-aux-area-terminal-disposition-v1",
+  "area": "B-AUX",
+  "goal_id": "B05_IDENTITY_TRUST_AUTHORITY_RECONCILIATION_AND_CONTINUATION",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "coordination_ref": "refs/heads/controller/area/B-AUX",
+  "terminal_status": "OWNER_ACTION_REQUIRED",
+  "runtime_package": {
+    "adopted_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "adopted_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "fresh_branch_head_observed": "68315403d288f124892f03b6552fef7f1dd3f54"
+  },
+  "fresh_authority": {
+    "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "main_delta_b05_relevant": "No B05 identity, trust/license, processor-binding, or Manifest-v2 paths changed since startup main 9f95b25f93cf6e5011b966209d882bc0fb2e60e6; B05 primary remains adopted."
+  },
+  "accepted_f4r": {
+    "status": "F4R_VERIFIED",
+    "candidate_sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+    "candidate_tree": "20dbdccd98ea3828044c570f9691e83ef57af05f",
+    "review": "REVIEW=APPROVE",
+    "review_receipt_commit": "df5234565d0a47495cf493c9837d1247043ef38c",
+    "verification": "VERIFICATION=VERIFIED_PASS",
+    "verification_receipt_commit": "1ccdee9b505408c7c26331899f794852a357f72a",
+    "scope": "Manifest-v2 publication integrity only; T4R preserved, not repeated."
+  },
+  "b05_dispositions": {
+    "processor_binding": {
+      "gen3_evidence": "B05_224_PROCESSOR_BINDING_CERTIFIED",
+      "exact_branch": "codex/h3-b05-224-processor-binding-certification-gen3-20261005",
+      "exact_sha": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+      "verified_facts": "Configured SiglipImageProcessor; runtime SiglipImageProcessorPil; one model process/load; repeatability and normalization PASS; zero network attempts; no downloads or protected media.",
+      "processor_binding_digest_contract": "NOT_APPROVED; no closed/versioned payload or digest formula is authorized."
+    },
+    "manifest_v2": {
+      "F4R": "VERIFIED_PASS",
+      "T5": "LOCKED_PENDING_IDENTITY_AND_SEPARATE_AUTHORIZATION",
+      "candidate_224_v2_manifest_and_current_byte_digests": "NOT_OBSERVED"
+    },
+    "source_trust": {
+      "policy": "B+D local synthetic model trust policy APPROVED; existing bytes only; download/protected media/deployment/redistribution false.",
+      "candidate_224_trust_root": "NOT_FINALIZED_OR_APPROVED"
+    },
+    "license_use": {
+      "T2_T3_interface_integration_candidate": "2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+      "exact_verification": "VERIFIED_PASS at 18d1aa24f234806995c89122d7c94fbea69cd727",
+      "candidate_224_license_disposition": "PENDING; owner disposition and current applicable evidence not complete",
+      "cross_record_check": "B05-INTERFACE-IDENTITY-CROSSRECORD-CHECK OPEN; required before trust/license T4."
+    },
+    "candidate_identity": {
+      "contract": "NOT_APPROVED; amended identity v1 remains a proposal.",
+      "sha256": "NOT_COMPUTED",
+      "candidate_224_admission": "NOT_MADE; NOT_ADMITTED",
+      "T4_matrix": "28 cases; nine remain blocked on identity construction; T4 split not authorized."
+    },
+    "t5_plan": {
+      "manifest_v2": "Task-5-only plan amendment was recommended after identity approval; no T5 dispatch authorization.",
+      "trust_license": "Single serial T4 aggregator remains; no implementation authorization pending identity/processor contract and plan reconciliation."
+    },
+    "h3_b05_eligible_to_unlock_c05": false
+  },
+  "design_review": {
+    "candidate_sha": "62783824236a2d4945eee30909861fc45c108df9",
+    "candidate_tree": "72d77b175c8ce90ae47cdadaad4920b0bff42660",
+    "candidate_receipt_branch_tip": "cc50dff100b7beae9dda50b4525252e2b4321150",
+    "independent_review": "REVIEW=APPROVE",
+    "review_branch_tip": "6ebc3f2744a6d2f6592b37d43626a6a13fdb6cb7",
+    "findings": [],
+    "worker_modes": {
+      "writer": "PEER_THREAD",
+      "reviewer": "PEER_THREAD",
+      "requested_routing": "gpt-6-luna / medium for both",
+      "observed_routing": "NOT_OBSERVED for both"
+    },
+    "design_memo": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/identity-contract-reconciliation.md",
+    "review_memo": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/independent-review.md"
+  },
+  "b_minimal_plus_e02": {
+    "status": "BLOCKED_ON_P0A_AUTHORITY",
+    "read_only_reconciliation": ".orchestration/area-control/B-AUX/ledger/b-minimal-e02-read-only-reconciliation-20261006-r2.json",
+    "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+    "authority_ref_status": "ABSENT",
+    "open_problems": ["P0A-REMOTE-EXPECTED-OLD", "P0A-ROOT-INVENTORY-COMPLETENESS"],
+    "writer_dispatched": false
+  },
+  "owner_action": {
+    "why_required": "The fresh task requires purpose and exact trust-root/license-disposition record digests to be identity-bound; the unapproved amended identity draft explicitly excludes them, the trust/license records already back-reference identity and purpose, and embedding their complete final record digests in that identity is circular. The processor_binding_digest formula and single-weight identity policy are also unapproved. The independent peer review approved only the accuracy of this reconciliation, not the architecture.",
+    "recommended_contract": "Keep candidate_identity_sha256 as versioned artifact/semantic/processor identity; bind exact purpose and exact trust-root/license record-content digests in a separate immutable admission-evidence aggregate; require all four independent gates and records to cross-check the same candidate identity and purpose. Fail closed for multi-weight identity until separately defined. Define a closed versioned processor_binding_digest before identity implementation.",
+    "requested_decisions": [
+      "Choose whether purpose and trust/license record digests are candidate-identity hash members or are bound by a separate non-circular admission aggregate.",
+      "Approve or replace the exact versioned candidate-identity payload, processor-binding digest contract, and multi-weight rule.",
+      "Authorize the dependent T1/schema and single-node trust/license T4 plan reconciliation; authorize implementation/T5 dispatch separately if intended."
+    ],
+    "approved_b_plus_d_trust_policy_reapproval_requested": false
+  },
+  "terminal_scope": {
+    "candidate_224_identity_computation": false,
+    "candidate_admission": false,
+    "model_download_or_execution": false,
+    "provider_or_external_evidence_retrieval": false,
+    "protected_media": false,
+    "canonical_main_integration": false,
+    "atlas_or_contract_registry_mutation": false,
+    "gate_promotion": false
+  },
+  "coordination_ref_head_before_terminal_checkpoint": "295c86ebcea7c92a544ee92bfb746f1eccf00dcd",
+  "created_at": "2026-10-06T19:58:23+03:00"
+}
