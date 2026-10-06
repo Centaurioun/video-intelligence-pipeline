@@ -1,0 +1,95 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-TOOLING-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0009",
+  "status": "BLOCKED",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "observed_routing": "NOT_EXPOSED",
+  "packet": {
+    "source_ref": "refs/remotes/origin/controller/area/C",
+    "source_path": ".orchestration/area-control/C/ledger/c03-tooling-v1-packet.json",
+    "approved_plan_commit": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "approved_plan_path": "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+    "packet_status": "READY_TO_DISPATCH"
+  },
+  "predecessor_acceptance": {
+    "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "acceptance_path": ".orchestration/area-control/C/ledger/c03-dcm1-acceptance-20261006.json",
+    "scope": "Task 3 tooling only",
+    "review_disposition": "APPROVE",
+    "review_commit": "5fcbe5be9378197d50786e9c8e582aedbb790e72",
+    "verification_disposition": "VERIFIED_PASS",
+    "verification_commit": "d32bea1902a5a8661c12060bc14cbab415d43b2f"
+  },
+  "candidate": {
+    "branch": "integration/c03-tooling-20261006-areaC-v3-0001",
+    "base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "product_candidate_sha": null,
+    "product_candidate_tree": null,
+    "product_candidate_status": "NOT_CREATED_BLOCKED_BEFORE_IMPLEMENTATION",
+    "changed_product_paths": [],
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0009.json"
+  },
+  "blocker": {
+    "category": "ROUTINE_PREREQUISITE_UNAVAILABLE_UNDER_PACKET_RESTRICTION",
+    "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "interpreter_version": "Python 3.11.9",
+    "exact_error": "ModuleNotFoundError: No module named 'jsonschema' during pytest collection of tests/scripts/test_contract_transition_ledger_schema.py",
+    "authority": "The task packet requires this existing absolute interpreter, forbids shared environment mutation or dependency installation, and instructs the worker to stop with BLOCKED/NEEDS_CONTEXT when the required environment is unavailable.",
+    "recovery": "NOT_ATTEMPTED; installation and environment mutation are forbidden by this task packet."
+  },
+  "tdd": {
+    "red_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_contract_transition_ledger_schema.py -k v2",
+    "red_exit_status": 2,
+    "red_result": "Collection blocked before tests ran: ModuleNotFoundError for jsonschema.",
+    "green_command": null,
+    "green_result": "NOT_RUN; implementation was not started."
+  },
+  "required_suites": [
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py",
+      "result": "BLOCKED; environment collection failed on missing jsonschema before implementation."
+    },
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py",
+      "result": "NOT_RUN; packet-mandated stop after interpreter prerequisite failure."
+    },
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "NOT_RUN; packet-mandated stop after interpreter prerequisite failure."
+    }
+  ],
+  "workspace_verifier": {
+    "command": "scripts/verify-workspace.sh",
+    "exit_status": 1,
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity INPUT_NOT_AVAILABLE",
+      "src/vip_fvs/multi_source_index.py outside current source allowlist",
+      "src/vip_fvs/semantic_index.py outside current source allowlist"
+    ],
+    "verifier_and_allowlist_edited": false
+  },
+  "other_checks": {
+    "git_diff_check": "PASS on unchanged product base; no product diff",
+    "effective_secret_scan": "NOT_RUN; no product candidate or product commit range exists because work stopped before implementation. No zero-byte scan is claimed.",
+    "source_and_tests_edited": false,
+    "canonical_remaining_work_authority_mutated": false
+  },
+  "synchronization": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "local_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "execution_branch_base": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "remote_execution_branch_before_push": "ABSENT",
+    "push_mode": "NON_FORCE"
+  },
+  "terminal_push": "PENDING",
+  "created_at": "2026-10-06T03:00:00Z"
+}
