@@ -1,0 +1,18 @@
+{
+  "schema_version": "goal-lane-state.v1",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "candidate_sha": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11",
+  "candidate_tree": "7031d7f065055b0fcfa5bed4ec46851810a8421c",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "effective_model_identity": "NOT_EXPOSED_BY_RUNTIME",
+  "status": "ACTIVE",
+  "scope": "Read-only against frozen candidate; only unique gate receipt path may be written.",
+  "lane_id": "exact-g01",
+  "thread_agent": "/root/c04_e05_adoption_exact",
+  "branch": "verification/c04-e05-canonical-adoption-20261007-g01",
+  "worktree": "/Users/yusuf/.codex/worktrees/c04-e05-adoption-exact/video-intelligence-pipeline",
+  "write_path": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/gates/exact-verification-g01.json",
+  "task": "Exact tests and Atlas/registry/ledger/diff/secret verification of frozen candidate; report E01 legacy fixture discrepancy independently."
+}
