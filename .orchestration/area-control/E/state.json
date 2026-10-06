@@ -1237,7 +1237,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "G03_PREWRITER_GATES_DISPATCHED_GIT_RECONCILIATION_PENDING",
+    "status": "G04_PREWRITER_GATES_PREPARED",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1254,11 +1254,13 @@
     ],
     "gates": {
       "g01_review": "NEEDS_WORK",
-      "g01_exact_verification": "PENDING_GIT_RECONCILIATION",
-      "g02_review": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G03",
-      "g02_exact_verification": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G03",
-      "g03_review": "DISPATCHED",
-      "g03_exact_verification": "DISPATCHED"
+      "g01_exact_verification": "VERIFIED_FAIL",
+      "g02_review": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G04",
+      "g02_exact_verification": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G04",
+      "g03_review": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G04",
+      "g03_exact_verification": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G04",
+      "g04_review": "PREPARED",
+      "g04_exact_verification": "PREPARED"
     },
     "product_writer_dispatched": false,
     "canonical_main_modified": false,
@@ -1330,9 +1332,14 @@
       "finding": "missing exact accepted E03 tree",
       "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g01.json"
     },
-    "active_overlay": ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g02.json",
-    "active_overlay_sha256": "47160eece971e4ee683258e29a48531d7b509ac87679cd698509518c8538917b",
-    "active_writer_generation": "G03",
-    "writer_g03_receipt_paths_verified": true
+    "active_overlay": ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g03.json",
+    "active_overlay_sha256": "5532f7b6347b9a1cf917fba354031d6f1cfc1e9a65ee0015997b2154ff5f9dd4",
+    "active_writer_generation": "G04",
+    "writer_g03_receipt_paths_verified": true,
+    "reconciliations": [
+      ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g01.json",
+      ".orchestration/area-control/E/receipts/H3-E05-prewriter-exact-verify-reconciliation-20261007-g01.json",
+      ".orchestration/area-control/E/receipts/H3-E05-packet-generation-reconciliation-20261007-g02.json"
+    ]
   }
 }

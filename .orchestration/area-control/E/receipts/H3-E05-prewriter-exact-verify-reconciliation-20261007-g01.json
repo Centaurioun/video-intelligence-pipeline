@@ -1,0 +1,20 @@
+{
+  "schema_version": "area-e-exact-verification-reconciliation.v1",
+  "receipt_id": "H3-E05-prewriter-exact-verify-reconciliation-20261007-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "verification_branch": "verification/h3-e05-prewriter-package-20261007-g01",
+  "terminal_head": "309dda117ad72636084956306e7cd7f2a4c06b43",
+  "receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G01/g01.json",
+  "receipt_blob": "0a5e9d2d6807f0bc74d3494903ce4ffa382640fa",
+  "status": "VERIFIED_FAIL",
+  "finding": "frozen_core_git_blob contained the SHA-256 content hash, not the Git SHA-1 blob ID.",
+  "observed_correct_git_blob": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+  "observed_json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+  "controller_disposition": "Preserve g01 receipt; successor overlay g03 and packets G04 type Git object ID and content hashes separately. No product writers dispatched.",
+  "successor_overlay_sha256": "5532f7b6347b9a1cf917fba354031d6f1cfc1e9a65ee0015997b2154ff5f9dd4"
+}
