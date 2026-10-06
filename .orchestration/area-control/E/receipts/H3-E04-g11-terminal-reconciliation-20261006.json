@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-e04-worker-terminal-reconciliation.v1",
+  "receipt_id": "H3-E04-g11-terminal-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "gpt-6-luna",
+  "observed_reasoning": "medium",
+  "terminal_status": "NEEDS_CONTEXT",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json",
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
+    "base_sha": "3895e60f388c05db093b8dbd9ac4ef6ce58fe63b",
+    "base_tree": "7b3fa1b6be62467be85fa2773403437f33ec4257",
+    "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+    "candidate_tree": "ebdaf28b65b452b443fc04bcfe88d0a893154fb3",
+    "terminal_branch_head": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+    "terminal_branch_tree": "ebdaf28b65b452b443fc04bcfe88d0a893154fb3",
+    "changed_paths": [
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g11.json"
+    ],
+    "product_code_changes": false,
+    "test_changes": true,
+    "remote_durable": true
+  },
+  "receipt_conformance": {
+    "terminal_receipt_exact_sha_tree": true,
+    "worker_mode_field_omitted": true,
+    "routing_truth_reconstructed_from_dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-dispatch-20261006-g11.json"
+  },
+  "focused_test_evidence": {
+    "two_placement_behavioral_red": "Observed expected UNSUPPORTED_PLAN_LAYOUT failure before implementation.",
+    "implementation_suites": "NOT_RUN after exact plan-to-sealed-lineage gap was confirmed.",
+    "git_diff_check": "PASS per worker receipt."
+  },
+  "problem": {
+    "id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+    "classification": "INPUT_CONTRACT_PROVENANCE_GAP",
+    "finding": "A caller-supplied RealPlanSelection can match projected plan fields while carrying different exact bundle/decision records; the plan does not bind bundle record/dependency digests or the full human-decision record digest.",
+    "evidence_refs": [
+      "execution/h3-e04-multiplacement-preview-20261006-g11@cf3e4f29fdb67fee8b39721b03ce0ec89585063f:.orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g11.json",
+      "execution/h3-e03-integrated-20261006-g01@9258dfcbb033e63d5658da49532879a28f3bec91:src/vip_fvs/real_plan.py",
+      "execution/h3-e03-integrated-20261006-g01@9258dfcbb033e63d5658da49532879a28f3bec91:src/vip_fvs/human_decision.py",
+      "execution/h3-e03-integrated-20261006-g01@9258dfcbb033e63d5658da49532879a28f3bec91:src/vip_fvs/review_bundle.py"
+    ]
+  },
+  "controller_disposition": "G11 terminal NEEDS_CONTEXT reconciled. No product writer remains active. E04 cannot satisfy frozen lineage authorization without an upstream accepted-plan provenance contract or trusted attestation. Prepare a verified bounded authority proposal; do not edit upstream code or shared Atlas.",
+  "observed_at_utc": "2026-10-06T07:27:49.126856+00:00"
+}

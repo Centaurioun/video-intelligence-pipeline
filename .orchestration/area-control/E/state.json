@@ -25,19 +25,7 @@
       "sha": "e353b43f030784f947421bcb26603e7ea91e1f54"
     }
   ],
-  "active_tasks": [
-    {
-      "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11",
-      "branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
-      "launch_base_sha": "3895e60f388c05db093b8dbd9ac4ef6ce58fe63b",
-      "launch_base_tree": "7b3fa1b6be62467be85fa2773403437f33ec4257",
-      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json",
-      "worker_mode": "PEER_THREAD",
-      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
-      "thread_id": "01a11017-fc8d-7ca0-83d6-cb03254a285d",
-      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA"
-    }
-  ],
+  "active_tasks": [],
   "dependency_waits": [],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
@@ -184,9 +172,10 @@
     ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reconciliation-20261006.json",
     ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reference-correction-20261006.json",
     ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json",
-    ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-dispatch-20261006-g11.json"
+    ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-dispatch-20261006-g11.json",
+    ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json"
   ],
-  "updated_at": "2026-10-06T10:23:04.882491+03:00",
+  "updated_at": "2026-10-06T10:27:49.127876+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -458,9 +447,9 @@
   "latest_e04_provenance_problem": {
     "problem_id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
     "classification": "INPUT_CONTRACT_PROVENANCE_GAP",
-    "status": "NEEDS_CONTEXT_TERMINAL_RECEIPT_PENDING",
-    "candidate_sha": "79b2035bfb629c2bf740be97158c7460335544d1",
-    "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reconciliation-20261006.json"
+    "status": "UPSTREAM_AUTHORITY_PROPOSAL_REQUIRED",
+    "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+    "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json"
   },
   "latest_e04_g10_checkpoint_reconciliation_correction": ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reference-correction-20261006.json",
   "latest_e04_g10_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json",
@@ -471,6 +460,15 @@
       "candidate_sha": "79b2035bfb629c2bf740be97158c7460335544d1",
       "terminal_branch_head": "3895e60f388c05db093b8dbd9ac4ef6ce58fe63b",
       "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g10/g10.json"
+    },
+    {
+      "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11",
+      "terminal_status": "NEEDS_CONTEXT",
+      "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+      "candidate_tree": "ebdaf28b65b452b443fc04bcfe88d0a893154fb3",
+      "terminal_commit": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json"
     }
-  ]
+  ],
+  "latest_e04_g11_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json"
 }
