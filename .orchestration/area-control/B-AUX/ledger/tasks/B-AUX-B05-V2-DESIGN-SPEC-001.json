@@ -1,0 +1,47 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-DESIGN-SPEC-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-DESIGN-SPEC-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "01a112ac-77ba-7d32-97c7-30c78f434887",
+    "host_id": "local",
+    "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_LOCAL_PROJECT_WORKTREE",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED",
+    "peer_creation_diagnostic": "initial project-target and named projectless calls returned invalid arguments; minimal projectless top-level call succeeded; full bounded packet then sent via authorized follow-up"
+  },
+  "exact_base": {
+    "ref": "refs/heads/controller/area/B-AUX",
+    "sha": "94626d7bc79194230703adcd9e806fe29bf8a4b2",
+    "tree": "REQUIRES_WORKER_RECEIPT_CONFIRMATION"
+  },
+  "authorization": {
+    "owner_decision": "docs/decisions/2026-10-06-b05-identity-processor-owner-decision.md",
+    "owner_decision_sha256": "3f5f47d0ac344791bfdb0a14e6698c6bafea5ed2b6a2b57f3fbef40283338e3d",
+    "adoption_receipt": ".orchestration/area-control/B-AUX/receipts/b05-owner-decision-adoption-20261006.json",
+    "startup_review": "PASS; completed before this owner decision; not rerun"
+  },
+  "write_domain": [
+    "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-writer-receipt.json"
+  ],
+  "read_scope": "Exact owner decision, current B-AUX/runtime authorities, G03/G04, Processor Binding v4 proposal/review, current T1-T5/Manifest-v2 artifacts and verifier/canonical JSON implementations on cited immutable refs.",
+  "write_mode": "EXCLUSIVE_CANDIDATE_WORKTREE; no canonical or B-AUX branch writes",
+  "required_terminal_handoff": [
+    "candidate branch/commit/tree and changed paths",
+    "consumed exact contract refs",
+    "scope/test/diff checks",
+    "requested and observed routing",
+    "NOT_OBSERVED inputs and unresolved issues",
+    "no claim of independent review or acceptance"
+  ],
+  "created_at": "2026-10-06T22:22:00+03:00"
+}
