@@ -1,0 +1,83 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "TASK": "H3-C03",
+  "STATUS": "VERIFIED_PASS",
+  "WORKER_GENERATION": "areaC-v3-20261006-0077",
+  "WORKER_MODE": "PEER_THREAD",
+  "REQUESTED_ROUTING": {
+    "MODEL": "Luna",
+    "MODEL_ID": "gpt-6-luna",
+    "REASONING": "Medium"
+  },
+  "OBSERVED_ROUTING": {
+    "MODEL": "NOT_OBSERVED",
+    "REASONING": "NOT_OBSERVED"
+  },
+  "BASE_SHA": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+  "BASE_TREE": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+  "CANDIDATE_SHA": "59c23f3dfd5922994c19919c809a2aab9485334b",
+  "CANDIDATE_TREE": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+  "CANDIDATE_BRANCH": "repair/c03-lifecycle-v103-removal-disposition-areaC-v3-0074",
+  "CANDIDATE_PARENT": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+  "CANDIDATE_ANCESTRY": "PASS; base is direct parent of candidate",
+  "VERIFICATION_BRANCH": "verify/c03-lifecycle-v103-removal-areaC-v3-0077",
+  "VERIFICATION_WORKTREE": "/private/tmp/c03-lifecycle-v103-removal-verify-areaC-v3-0077",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0074-progress.json",
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py"
+  ],
+  "SCOPE_CHECK": "PASS; candidate changes are within the repair packet write domain; no candidate or prior receipt edits were made",
+  "TERMINAL_WRITER": {
+    "HEAD_SHA": "2c54144fabab0ac048af17fc112770c870cadc22",
+    "TREE": "0a32bf92cc3ede6a7680c3b37a60206195935a18",
+    "PARENT": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "RECEIPT_PATH": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-REMOVAL-DISPOSITION-REPAIR/areaC-v3-20261006-0074.json",
+    "RECEIPT_BLOB": "68a5f3b36bf44de514774114dcd86a6744588597",
+    "RECEIPT_STATUS": "PASS; BUILD_GREEN; CONTRACT_DELTAS empty; prior chronological RED remains NOT_OBSERVED"
+  },
+  "APPROVED_PLAN": {
+    "REF": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "SHA": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "TASK6_ACCEPTED_C": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "TASK6_ACCEPTANCE": "TASK6_ACCEPTED_FOR_C03_DISPATCH_READINESS_ONLY"
+  },
+  "FOCUSED_TESTS": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "result": "PASS; 38 passed in 3.03s"
+  },
+  "DIFF_CHECK": {
+    "command": "git diff --check 3bd2e767cf4edf67a7dda834eaa72391c9c6777e 59c23f3dfd5922994c19919c809a2aab9485334b",
+    "result": "PASS; exit 0"
+  },
+  "PREFLIGHTS": {
+    "packet": {
+      "checkout": "/private/tmp/c03-task6-accepted-launch-head-c-areaC",
+      "head": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "command": "PYTHONPATH=experiments:src:. python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      "result": "PASS; no problems; authenticated materialized base; dependencies match; BUILD lane"
+    },
+    "workspace": {
+      "preflight_checkout": "/private/tmp/c03-task6-accepted-launch-head-c-areaC",
+      "worktree": "/private/tmp/c03-shared-authority-workspace-A-g56",
+      "head": "ab519b9ebab8fe43e6256430d5455bada6434ca6",
+      "branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
+      "command": "PYTHONPATH=experiments:src:. python3 scripts/preflight-remaining-work-launch.py workspace --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json --worktree /private/tmp/c03-shared-authority-workspace-A-g56",
+      "result": "PASS; no problems; AUTHENTICATED_PROJECTION; exact expected BUILD branch/head"
+    },
+    "atlas": {
+      "checkout": "/private/tmp/c03-task6-accepted-launch-head-c-areaC",
+      "head": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "command": "PYTHONPATH=experiments:src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS; ATLAS-VERIFY status=PASS"
+    }
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "HISTORICAL_TDD": {
+    "initial_chronological_red_for_original_feature": "NOT_OBSERVED; preserved as historical deviation",
+    "repair_red": "Not used as a substitute for the original feature RED"
+  },
+  "DURABLE_HANDOFF": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-R3/areaC-v3-20261006-0077.json",
+  "PUSH_STATUS": "PENDING"
+}
