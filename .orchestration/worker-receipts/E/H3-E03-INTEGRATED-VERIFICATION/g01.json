@@ -70,7 +70,7 @@
   "durable_handoff": {
     "receipt_path": ".orchestration/worker-receipts/E/H3-E03-INTEGRATED-VERIFICATION/g01.json",
     "receipt_branch": "verification/h3-e03-integrated-20261006-g01",
-    "receipt_commit": "PENDING_COMMIT"
+    "receipt_commit": "7cefaea67ceda266b277fd1d51c01babe7e77d85"
   },
-  "PUSH_STATUS": "PENDING"
+  "PUSH_STATUS": "PUSHED_NON_FORCE"
 }
