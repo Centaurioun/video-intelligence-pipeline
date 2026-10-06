@@ -1,0 +1,114 @@
+{
+  "schema_version": "b-aux-peer-worker-receipt-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G03",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "terminal_status": "DONE",
+  "base": {
+    "sha": "6d37339082bed58369157c7fc7e105e6989c2e40",
+    "tree": "94b211509e4d329f733d53cd5746a34e4299c832"
+  },
+  "candidate_subject": {
+    "branch": "planning/baux-processor-binding-design-repair-20261006-g03",
+    "sha": "a39c0fa746b60e3410c50a42b3e988255421dde6",
+    "tree": "f36b076c93bd33ecbd3942e5713c98bdd1048b53",
+    "meaning": "Proposal subject commit before terminal receipt commit; the receipt does not claim to attest its own final commit SHA/tree."
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design-repair-baux-20261006-g03.md",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.v4-baux-20261006-g03.json",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g03.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G03/g03.json"
+  ],
+  "artifacts": {
+    "memo": "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design-repair-baux-20261006-g03.md",
+    "schema": "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.v4-baux-20261006-g03.json",
+    "checklist": "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g03.md"
+  },
+  "authority_refs": [
+    {
+      "ref": "task packet",
+      "sha": "5d541f507b382f3bfed595bcc77c3186c5c10825"
+    },
+    {
+      "ref": "amended runtime worker-mode policy pin",
+      "sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
+    },
+    {
+      "ref": "independent G03 review terminal",
+      "sha": "ac25979c9251f555d7d18a38ad58f79b7c5c7771"
+    },
+    {
+      "ref": "exact task base",
+      "sha": "6d37339082bed58369157c7fc7e105e6989c2e40"
+    },
+    {
+      "ref": "v3 predecessor terminal candidate",
+      "sha": "6d37339082bed58369157c7fc7e105e6989c2e40"
+    },
+    {
+      "ref": "T1/Gen3 evidence anchor",
+      "sha": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d"
+    }
+  ],
+  "finding_dispositions": {
+    "PB-RECEIPT-01": "ADDRESSED: removed trailing whitespace from successor memo/checklist; exact base-to-proposal-subject git diff --check returned success.",
+    "PB-RECEIPT-02": "ADDRESSED: records proposal subject SHA/tree and a separate pre-receipt live remote observation. It explicitly does not claim that the receipt attests its own final commit SHA/tree; controller reconciliation must record the final receipt-updated remote tip/tree after push.",
+    "PB-02-RESAMPLE-GATE": "ADDRESSED: fixed unresolved status is paired with a JSON Schema conditional whose not clause rejects do_resize=true for every resample value/type. The disabled branch requires size=null and resample=NOT_APPLICABLE; no vocabulary values are invented.",
+    "PB-01a": "PRESERVED: enabled rescale requires a number; disabled requires NOT_APPLICABLE; strict parser finite-number and duplicate-key requirements remain explicit.",
+    "PB-01b": "PRESERVED: exact version/build and execution linkage, closure status, and fallback incompleteness reason remain; authentication/fallback authority stays owner/versioned-authority bound.",
+    "PB-01c": "PRESERVED: deterministic single Manifest component selector, exact tuple mapping, and fail-closed null/unobserved sources remain proposed controls.",
+    "PB-02-padding": "PRESERVED: conditional padding rules and explicit multiple semantics remain.",
+    "PB-03": "PRESERVED AS PROVISIONAL: identity placement and projection roles remain non-authoritative; T1 PROCESSOR_BINDING=STILL_VERIFIED remains distinct from future candidate identity binding=INCOMPLETE."
+  },
+  "status_boundaries": {
+    "t1_PROCESSOR_BINDING": "STILL_VERIFIED",
+    "future_candidate_identity_processor_binding": "INCOMPLETE",
+    "gen3_establishes_implementation_closure": false,
+    "proposal_is_authoritative": false
+  },
+  "forbidden_action_attestations": {
+    "candidate_identity_digest_computed": false,
+    "processor_binding_digest_computed": false,
+    "candidate_admission_decision_made": false,
+    "t4_t5_dispatched": false,
+    "model_execution_or_download": false,
+    "provider_cloud_or_external_evidence_activity": false,
+    "protected_media_access": false,
+    "approved_authority_or_product_test_code_mutated": false,
+    "historical_v1_v2_v3_files_edited": false
+  },
+  "verification": {
+    "exact_base_sha_tree": "PASS",
+    "proposal_subject_sha_tree": "PASS",
+    "schema_json_parse": "PASS",
+    "receipt_json_parse": "PASS",
+    "targeted_resize_gate_assertions": "PASS: inspected unresolved-status schema condition; enabled true rejected for string and integer resample examples; only safe disabled tuple (false, size=null, resample=NOT_APPLICABLE) accepted by the targeted assertion; other disabled values and non-null size rejected.",
+    "schema_meta_validation": "NOT_RUN: Python jsonschema module unavailable (ModuleNotFoundError); not installed.",
+    "git_diff_check": "PASS: exact base 6d37339082bed58369157c7fc7e105e6989c2e40 to proposal subject a39c0fa746b60e3410c50a42b3e988255421dde6 returned exit 0.",
+    "tests": "NOT_RUN: non-authoritative design/schema proposal only; implementation and tests are not authorized.",
+    "write_domain": "PASS: only the four packet-assigned successor paths are changed.",
+    "pre_receipt_push_remote_observation": {
+      "method": "HTTPS git ls-remote with command-scoped gh auth git-credential helper",
+      "branch": "planning/baux-processor-binding-design-repair-20261006-g03",
+      "sha": "a39c0fa746b60e3410c50a42b3e988255421dde6",
+      "tree": "f36b076c93bd33ecbd3942e5713c98bdd1048b53",
+      "observation": "Observed after proposal subject push and before terminal receipt creation; this is not the eventual receipt-updated tip/tree."
+    },
+    "final_receipt_updated_remote_tip": "NOT_CLAIMED_BY_THIS_RECEIPT; controller reconciliation must observe after receipt push."
+  },
+  "push": {
+    "status": "PROPOSAL_SUBJECT_PUSHED_NON_FORCE; RECEIPT_COMMIT_PUSH_PENDING",
+    "remote": "https://github.com/Centaurioun/video-intelligence-pipeline.git",
+    "branch": "planning/baux-processor-binding-design-repair-20261006-g03",
+    "method": "git push via HTTPS with command-scoped gh auth git-credential helper"
+  },
+  "created_at": "2026-10-06T22:45:00+03:00"
+}
