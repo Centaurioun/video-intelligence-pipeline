@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-controller-terminal-receipt-v1",
+  "TASK": "H3-E04",
+  "TASK_PACKET_ID": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g07",
+  "STATUS": "NEEDS_CONTEXT",
+  "WORKER_MODE": "PEER_THREAD",
+  "REQUESTED_ROUTING": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "OBSERVED_ROUTING": "NOT_EXPOSED",
+  "BASE_SHA": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "BASE_TREE": "13146aec830e9698a7b2ad68563fb43688e573ff",
+  "HEAD_SHA": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "CHANGED_PATHS": [
+    ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g07/g07.json"
+  ],
+  "FOCUSED_TESTS": {
+    "required_red": "NOT_RUN",
+    "reason": "Required current overlay and reconciliation evidence unavailable; no behavioral test or implementation was performed.",
+    "exact_red_observation": "NOT_OBSERVED"
+  },
+  "CANDIDATE_GENERATION": "g07",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    {
+      "id": "H3-E04-G07-CONTEXT-001",
+      "severity": "BLOCKING_CONTEXT",
+      "details": "The launch requires the current successor overlay and referenced architecture/phase reconciliation receipts. These files were absent from the repository snapshot, and the supplied durable packet directory was unavailable during execution.",
+      "missing_inputs": [
+        "/private/tmp/area-controller-e-20261005/.orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+        "/private/tmp/area-controller-e-20261005/.orchestration/area-control/E/receipts/H3-E04-architecture-reconsideration-reconciliation-20261006-g01.json",
+        "/private/tmp/area-controller-e-20261005/.orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-reconciliation-20261006-g03.json",
+        "/private/tmp/area-controller-e-20261005/.orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-exact-verification-reconciliation-20261006-g02.json",
+        "/private/tmp/area-controller-e-20261005/.orchestration/area-control/E/receipts/H3-E04-g06-needs-context-reconciliation-20261006.json",
+        "/private/tmp/area-controller-e-20261005/.orchestration/area-control/E/receipts/E02-v2-resume-reconciliation-20261006.json",
+        "/private/tmp/area-controller-e-20261005/.orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g07.json"
+      ]
+    }
+  ],
+  "DURABLE_HANDOFF": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g07/g07.json",
+  "UNLOCKS": [],
+  "PUSH_STATUS": "No candidate progress existed to push; remote candidate ref was absent at fetch. Terminal receipt non-force push pending."
+}
