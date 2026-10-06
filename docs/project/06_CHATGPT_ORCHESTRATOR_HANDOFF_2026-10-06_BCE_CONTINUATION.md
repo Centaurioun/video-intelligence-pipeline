@@ -536,7 +536,7 @@ If final launch package eventually reaches `READY_FOR_C03_EXECUTION`:
 
 Current coordination ref at handoff:
 
-`controller/area/E@5a94bb6d35c736b12ac283d3549f28b05f67ac73`
+`controller/area/E@e4126bd12b28d7e95e3de804b2375ea9dc66b633`
 
 Current Area status:
 
@@ -617,7 +617,7 @@ The permitted approach remains:
 - do not touch protected/archive media;
 - do not edit out-of-scope publisher/MAT1 paths.
 
-At the final handoff read, Area-E state listed g05 as in-flight and the g05 task packet was present, but a dedicated g05 dispatch receipt had not yet been observed. Fresh-fetch before inferring actual dispatch/worker progress.
+At the final handoff read, Area-E state listed g05 as in-flight and a dedicated g05 dispatch receipt was present. The peer was created through the projectless bootstrap-only compatibility path, corrective `gpt-6-luna / medium` routing was accepted, and completion remains Git branch + terminal receipt driven.
 
 ### E02-R write domain
 
@@ -644,16 +644,25 @@ g04 used the proven projectless compatibility path:
 - thread ID:
   `01a10ed6-85aa-7eb0-b550-bfecf4b66fa6`
 - corrective routing accepted;
-- requested model:
-  `gpt-6-luna`
-- requested reasoning:
-  `medium`
-- observed model/reasoning:
-  not exposed.
+- requested `gpt-6-luna / medium`;
+- observed model/reasoning not exposed.
 
 g04 then terminated incomplete as described above.
 
-For g05, do not infer a new thread/dispatch identity from Area-E state alone. Read the exact g05 dispatch receipt/worker branch if and when it appears.
+g05 has now also been dispatched through the compatibility path:
+
+- dispatch receipt:
+  `.orchestration/area-control/E/receipts/H3-E02-R-dispatch-20261006-g05.json`
+- thread ID:
+  `01a10edb-8d6a-7852-ab73-4787b8a763ec`
+- projectless bootstrap-only initial thread;
+- initial model/reasoning overrides omitted;
+- corrective routing accepted;
+- requested `gpt-6-luna / medium`;
+- observed model/reasoning not exposed;
+- completion transport = Git candidate branch + unique terminal receipt.
+
+Do not poll/wait on chat; fresh-fetch the g05 candidate branch and receipt when reconciling progress.
 
 ### After E02-R DONE
 
@@ -696,7 +705,7 @@ Verified at handoff creation:
 - `implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e`
 - `controller/area/B-AUX@d489ac16305e60210f063d6b04b5b4bf58f9a7fc`
 - `controller/area/C@5185699365d7341fecaea6f73afce1d32339cc8c`
-- `controller/area/E@5a94bb6d35c736b12ac283d3549f28b05f67ac73`
+- `controller/area/E@e4126bd12b28d7e95e3de804b2375ea9dc66b633`
 - `planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787`
 
 These are a snapshot, not permanent truth. Fresh-fetch before use.
