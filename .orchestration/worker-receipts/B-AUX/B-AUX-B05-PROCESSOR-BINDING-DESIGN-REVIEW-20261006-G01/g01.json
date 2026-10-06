@@ -9,8 +9,8 @@
   "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
   "base_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
   "review_branch": "review/baux-processor-binding-design-20261006-g01",
-  "terminal_sha": null,
-  "terminal_tree": null,
+  "terminal_sha": "67c72848ce75da70c90b46b6ae0813e7ad5bd977",
+  "terminal_tree": "e179ae019099e52f770ebdb14a874976317ba477",
   "changed_paths": [
     "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006.md",
     ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G01/g01.json"
@@ -86,5 +86,7 @@
     "workspace_verifier": "FAIL_BASELINE_ONLY: exit 1 on review branch; reference-pack check failed; prototype .env.local absent; three source files classified unauthorized by baseline verifier",
     "high_confidence_secret_scan": "PASS: zero staged-file matches",
     "tests": "NOT_RUN: documentation-only review; no tests requested"
-  }
+  },
+  "review_artifact_commit_sha": "67c72848ce75da70c90b46b6ae0813e7ad5bd977",
+  "review_artifact_tree": "e179ae019099e52f770ebdb14a874976317ba477"
 }
