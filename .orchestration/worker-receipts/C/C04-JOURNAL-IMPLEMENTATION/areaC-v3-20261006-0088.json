@@ -1,0 +1,52 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "TASK": "H3-C04",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+  "HEAD_SHA": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+  "HEAD_TREE": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+  "CHANGED_PATHS": [
+    "src/vip_fvs/multi_source_recovery.py",
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/integration/test_multi_source_recovery.py",
+    ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0088-implementation-progress.json",
+    ".orchestration/worker-receipts/C/C04-JOURNAL-IMPLEMENTATION/areaC-v3-20261006-0088.json"
+  ],
+  "FOCUSED_TESTS": {
+    "behavioral_red": "PASS: pre-implementation test file ran with 8 behavioral failures because vip_fvs.multi_source_recovery was absent; no collection or environment failure. Exact command and output summary are in the progress artifact.",
+    "behavioral_green": "PASS: 8/8 C04 recovery tests.",
+    "required_suite": "PASS: 63 passed in 3.05s; exact command is in the progress artifact.",
+    "py_compile": "PASS for all changed Python files.",
+    "git_diff_check": "PASS.",
+    "workspace_verifier": "FAIL_WITH_BASELINE_AND_STALE_MAP_FINDINGS; high-confidence secret scan PASS. Findings and packet-authorized stale-map path are recorded in progress artifact."
+  },
+  "CANDIDATE_GENERATION": "areaC-v3-20261006-0088",
+  "CANDIDATE_SHA": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+  "CANDIDATE_TREE": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    {
+      "id": "C04-WORKSPACE-VERIFIER-INHERITED-FINDINGS",
+      "class": "INHERITED_VERIFIER_AND_STALE_SOURCE_MAP",
+      "details": [
+        "Workspace verifier fails its non-main branch, reference-pack integrity, and missing prototype .env.local checks.",
+        "Historical source-authority map rejects several pre-existing multi-source files and packet-authorized src/vip_fvs/multi_source_recovery.py; H3-C04 core explicitly authorizes the latter path.",
+        "Tracked-file secret scan and changed-path credential-marker scan pass. No verifier or source-authority map edits were made."
+      ]
+    }
+  ],
+  "DURABLE_HANDOFF": ".orchestration/worker-receipts/C/C04-JOURNAL-IMPLEMENTATION/areaC-v3-20261006-0088.json",
+  "UNLOCKS": [],
+  "PUSH_STATUS": "PENDING",
+  "WORKER_MODE": "PEER_THREAD",
+  "REQUESTED_ROUTING": {
+    "MODEL": "gpt-6-luna",
+    "REASONING": "medium"
+  },
+  "OBSERVED_ROUTING": "NOT_EXPOSED",
+  "PUSH_EVIDENCE": {
+    "fresh_fetch_before_initial_push": "PASS",
+    "remote_branch_before_initial_push": "ABSENT",
+    "required_push_mode": "non-force fast-forward"
+  }
+}
