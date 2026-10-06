@@ -1,0 +1,19 @@
+{
+  "reconciliation_id": "H3-E04-G15-PREWRITER-REVIEW-RECONCILIATION-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g15.json",
+  "task_packet_blob": "0efa7b4f389e8368b2e3f29539aae11dca4ed5b6",
+  "review_branch": "review/h3-e04-g15-prewriter-20261006-g01",
+  "review_head": "3d242cd949ed9f53cc0ccb90d9e3781fad9ec3f8",
+  "review_tree": "05bee8849bd204c3d7c9f2c288c6172c709ad31e",
+  "review_receipt": ".orchestration/worker-receipts/E/H3-E04-G15-PREWRITER-REVIEW-20261006-G01/g01.json",
+  "status": "NEEDS_WORK",
+  "finding": {
+    "id": "G15-WRITE-DOMAIN-LANE-001",
+    "severity": "BLOCKING",
+    "summary": "write domain authorizes the entire E04 lane directory, leaving prior lane records mutable",
+    "required_resolution": "replace the directory entry with the exact g15 lane_record_path; preserve all earlier lane records and receipts"
+  },
+  "disposition": "G15_SUPERSEDED_BEFORE_WRITER; no product writer dispatched; preserve g15 exact verification result separately if it completes",
+  "next_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g16.json"
+}
