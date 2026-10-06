@@ -1,0 +1,28 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0036",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {
+    "family": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "observed_model": {
+    "model_id": "NOT_EXPOSED_TO_CONTROLLER",
+    "reasoning": "NOT_EXPOSED_TO_CONTROLLER"
+  },
+  "thread_id": "01a1102a-ac66-78d3-8466-2b2119f57305",
+  "packet_path": ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-recognition-v2-packet.json",
+  "packet_ref": "refs/heads/controller/area/C",
+  "packet_sha": "1742a1b13da62ceeca893b8777985db98c83cedf",
+  "candidate_branch": "repair/c03-materialized-base-recognition-areaC-v3-0036",
+  "candidate_base": {
+    "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83"
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION/areaC-v3-20261006-0036.json",
+  "status": "DISPATCHED_GIT_RECEIPT_PENDING",
+  "created_at": "2026-10-06T10:43:19+03:00"
+}
