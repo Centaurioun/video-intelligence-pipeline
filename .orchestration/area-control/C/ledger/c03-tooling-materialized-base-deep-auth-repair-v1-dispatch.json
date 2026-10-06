@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0046",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "dispatch_method": "PROJECTLESS_TOP_LEVEL_BOOTSTRAP_ONLY_THEN_ROUTING_CORRECTION",
+  "bootstrap_thread_id": "01a11041-bb33-7e23-8078-4ace46f4c709",
+  "host_id": "local",
+  "routing_correction": {"model": "gpt-6-luna", "reasoning": "medium", "accepted": true},
+  "packet_path": ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-deep-auth-repair-v1-packet.json",
+  "packet_commit": "671daf03f59c67c33a5c1f14eb39578c3f89c97a",
+  "base": {"sha": "6689bc4828288750d1232f5a504ce35139a1d462", "tree": "2dbf953aff81ff38964e07ccef635be7701a45b9"},
+  "candidate_branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+  "worktree": "/Users/yusuf/.codex/worktrees/c03-t3-deepauth-repair/video-intelligence-pipeline",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR/areaC-v3-20261006-0046.json",
+  "dispatch_accepted": true,
+  "created_at": "2026-10-06T11:09:00+03:00"
+}
