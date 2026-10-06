@@ -1,0 +1,97 @@
+{
+  "schema_version": "b-minimal-plus-e02-read-only-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "reconciliation": "B-MINIMAL-PLUS-E02-VNEXT",
+  "mode": "READ_ONLY",
+  "fresh_refs": {
+    "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "area_C": "6f99273782bc800f29940a4dad445a44db1b9947",
+    "area_E": "87b43ff32c019b4bf592f31326e7db2907b3b36e",
+    "area_B_AUX_before_receipt": "614ed04d211ab25f568c7885d2be8a55ce3f65ce",
+    "p0a_branch": "c0e46c8cc8cdef9ba1cd441c622966e271cc28df",
+    "manifest_reconciliation": "8e800d4f6c7b93c5652134b74799ec0bd87685ca",
+    "runtime_package_adopted": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "runtime_package_fresh_head": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
+  },
+  "canonical_main": {
+    "controller_state": {
+      "stage": "RECONCILED_NEXT_PACK_GENERATED_UNDISPATCHED",
+      "prompts_dispatched": false,
+      "current_launch_pack_dispatched": false
+    },
+    "H3_E02": {
+      "state": "READY",
+      "candidate_generation": null,
+      "verification_ref": null
+    },
+    "H3_B05": {
+      "state": "READY",
+      "candidate_generation": null,
+      "verification_ref": null
+    },
+    "H3_C05": {
+      "state": "PLANNED",
+      "dependencies": [
+        "H3-C04",
+        "H3-B05"
+      ]
+    }
+  },
+  "area_C": {
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "active_tasks": [],
+    "open_seam_ids": [
+      "SEAM-C-B-AUX-H3B05-C05-001"
+    ],
+    "baux_response": ".orchestration/area-control/B-AUX/outbox/RESP-20261006-C-BAUX-0004.json"
+  },
+  "area_E": {
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "e02_active_tasks": [],
+    "dependency_waits": [
+      "H3-E05-SHARED-ATLAS-ADOPTION"
+    ],
+    "e02_own_stream": "E02-R ACCEPTED_VERIFIED_CONSUMER_RECONCILED",
+    "e02_candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "e02_review": "APPROVE",
+    "e02_exact_verification": "VERIFIED_PASS",
+    "b_minimal_plus_e02_vnext": "SEPARATE_STREAM_NOT_RESOLVED_OR_AUTHORIZED"
+  },
+  "p0a": {
+    "candidate_sha": "e0c64e3682468ae562bb9313ba59815fdfb75f7a",
+    "candidate_tree": "66f74c076a125d32d7f5ab90e9520bfc95b88c79",
+    "authoritative_ref": "refs/heads/controller/remaining-work/authoritative",
+    "remote_ref_status": "ABSENT_ON_FRESH_LS_REMOTE",
+    "open_problems": [
+      "P0A-REMOTE-EXPECTED-OLD",
+      "P0A-ROOT-INVENTORY-COMPLETENESS"
+    ],
+    "p0b_p1_or_authority_ref_creation": "NOT_AUTHORIZED; NOT_ATTEMPTED",
+    "authoritative_ref_fresh_ls_remote": "ABSENT",
+    "blocker_evidence": {
+      "P0A-REMOTE-EXPECTED-OLD": "OPEN; proposed plain push does not enforce recorded expected-old OID",
+      "P0A-ROOT-INVENTORY-COMPLETENESS": "OPEN; accepted-root uniqueness not established by inventory/dispositions"
+    }
+  },
+  "disposition": {
+    "e02_writer": "NOT_DISPATCHED",
+    "successor_launch_authority": "NOT_PREPARED; P0A blockers remain open",
+    "baux_write_domain": "DEFERRED_SEAM_PENDING_P0A_AND_CURRENT_C_E_OWNERSHIP_RECONCILIATION",
+    "canonical_h3_b05_t5": "NOT_DISPATCHED_BY_B_AUX; OWNERSHIP_REMAINS_WITH_REMAINING_WORK_CONTROLLER"
+  },
+  "observed_at": "2026-10-07T00:46:25+03:00",
+  "evidence_paths": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/area-control/C/state.json",
+    ".orchestration/area-control/B-AUX/outbox/RESP-20261006-C-BAUX-0004.json",
+    "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/blocked-disposition.json",
+    "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/root-selection-evidence.json",
+    "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/review/p0a-review-04.json",
+    "docs/agent-runs/run-20261005-h3-b-minimal-plus-p0a/authority-protocol-v1.json",
+    "E02-reconciled-launch-continuation-terminal-20261006.json",
+    "H3-E02-R-acceptance-20261006-g05.json",
+    "AREA-E-terminal-reconciliation-20261006-G01.json"
+  ]
+}
