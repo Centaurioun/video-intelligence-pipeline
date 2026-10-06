@@ -1,0 +1,89 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0064",
+  "area": "C",
+  "terminal_status": "VERIFIED_PASS",
+  "candidate": {
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "candidate_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "candidate_tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+    "writer_terminal_head": "f0a5ccc7178a8e3dcf6c29e5e4fe96d12a1e3ae3",
+    "writer_receipt_blob": "a975cb390419e6464d28f480ed779db7d93bfb0a",
+    "writer_receipt_blob_type": "blob",
+    "changed_paths": [
+      "scripts/verify-remaining-work-atlas.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "tree_verification": "PASS: git rev-parse candidate^{tree} equals packet candidate_tree; candidate diff contains exactly the two listed paths."
+  },
+  "routing": {
+    "requested": {
+      "model_id": "gpt-6-luna",
+      "reasoning": "medium",
+      "source": "routing-correction follow-up and packet"
+    },
+    "observed": {
+      "effective_model_id": "NOT_OBSERVED_BY_WORKER",
+      "effective_reasoning": "NOT_OBSERVED_BY_WORKER",
+      "note": "The worker was routed with gpt-6-luna and medium; runtime telemetry exposing the effective model configuration was unavailable in this task context."
+    }
+  },
+  "environment": {
+    "python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "python_version": "Python 3.14.7",
+    "jsonschema_version": "4.26.0",
+    "verification_worktree": "/private/tmp/c03-task6-plan-test-verifier-conflict-areaC-v3-0064-suite",
+    "verification_base_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "overlays": [
+      {
+        "path": "tests/scripts/test_remaining_work_contracts.py",
+        "source_commit": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "worktree_blob": "84485349bc4c139fea8de8a20920805ed80c8d7b",
+        "committed_in_candidate": false
+      },
+      {
+        "path": "tests/scripts/test_contract_transition_ledger_schema.py",
+        "source_commit": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "worktree_blob": "ded53f3c8a1a93ab3f5cf8531b6d4187be144571",
+        "committed_in_candidate": false
+      }
+    ]
+  },
+  "evidence": {
+    "required_five_file_suite": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "PASS: 225 passed in 166.89s (0:02:46)."
+    },
+    "canonical_atlas_verifier": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+      "result": "PASS: exit 0; ATLAS-VERIFY status=PASS."
+    },
+    "diff_check": {
+      "command": "git diff --check",
+      "result": "PASS: exit 0; no whitespace errors in candidate-plus-overlay verification worktree."
+    },
+    "independent_c03_behavior_checks": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py -k 'batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b or c03_materialized_base_rejects_ordinary_unauthenticated_and_stale_records'",
+      "result": "PASS: 2 passed, 65 deselected in 1.90s.",
+      "verified_cases": [
+        "controller launch base A and batch generated-at-head B are the packet's exact distinct SHAs",
+        "exact authenticated C03 overlay succeeds in the canonical verifier",
+        "ordinary overlay is not classified as a materialized-base candidate",
+        "unauthenticated record is rejected with materialized_base_metadata_missing",
+        "stale generated-at-head is rejected with materialized_base_generated_at_head_mismatch",
+        "wrong overlay ref is not classified as a materialized-base candidate"
+      ]
+    }
+  },
+  "scope": {
+    "candidate_files_modified": false,
+    "only_overlay_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ],
+    "task6_acceptance_or_c03_dispatch_performed": false
+  },
+  "created_at": "2026-10-06T13:26:35+03:00"
+}
