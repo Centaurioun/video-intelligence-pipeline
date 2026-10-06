@@ -1,0 +1,17 @@
+{
+  "schema_version": "area-e-candidate-review-reconciliation.v1",
+  "receipt_id": "H3-E05-candidate-review-g05-reconciliation",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "branch": "review/h3-e05-candidate-20261007-g05",
+  "terminal_head": "a7775e3816a3eb371b54d242ac71be433eeae63a",
+  "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-CANDIDATE-REVIEW-20261007-G05/g05.json",
+  "receipt_blob": "751c91f2312087ce98a0d6d9d3215f8028a8f10c",
+  "status": "NEEDS_WORK",
+  "finding_id": "H3-E05-REVIEW-01",
+  "finding": "Candidate does not modify real_preview_verifier.py and lacks independent lifecycle re-read plus generalized multi-placement/source/decision/digest binding.",
+  "scope_status": "TechnicalQC change and its MEASURED/evidence-class tests approved by reviewer; verifier and receipt contracts remain incomplete.",
+  "controller_disposition": "Preserve G05 candidate and G05 blocked receipt-lane test. Prepare G06 integrated repair from exact G05 candidate; G05 exact verification remains pending and G05 candidate is not accepted."
+}

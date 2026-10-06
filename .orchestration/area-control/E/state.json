@@ -1237,7 +1237,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "G05_VERIFIER_QC_CANDIDATE_GATING_IN_PROGRESS",
+    "status": "G06_REPAIR_PACKET_GATES_PREPARED",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1265,8 +1265,10 @@
       "g05_exact_verification": "VERIFIED_PASS_RECONCILED",
       "receipt_writer_g05": "BLOCKED_RECONCILED_TERMINAL_INACTIVE",
       "verifier_qc_g05_writer": "DONE_GIT_RECONCILED",
-      "verifier_qc_g05_review": "DISPATCHED",
-      "verifier_qc_g05_exact_verification": "DISPATCHED"
+      "verifier_qc_g05_review": "NEEDS_WORK",
+      "verifier_qc_g05_exact_verification": "DISPATCHED",
+      "integrated_repair_g06_review": "PREPARED",
+      "integrated_repair_g06_exact_verification": "PREPARED"
     },
     "product_writer_dispatched": false,
     "canonical_main_modified": false,
@@ -1378,9 +1380,9 @@
       "finding": "missing exact accepted E03 tree",
       "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g01.json"
     },
-    "active_overlay": ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g04.json",
-    "active_overlay_sha256": "04b200b3bd63bbc5a2d59e1c14c31703ed6a7c33ff77cd13481608faf4d0b31a",
-    "active_writer_generation": "G05",
+    "active_overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g06.json",
+    "active_overlay_sha256": "4d7a5395d9fdbb9cfa1e1cca6fff3099b04b0e4b5b2dd99c98d4afff88954cc2",
+    "active_writer_generation": "G06",
     "writer_g03_receipt_paths_verified": true,
     "reconciliations": [
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g01.json",
@@ -1456,6 +1458,14 @@
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium"
       }
-    ]
+    ],
+    "g06_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G06.json",
+    "environment_recovery": {
+      "existing_interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+      "observed_pytest": "8.3.3",
+      "required_import_path": "PYTHONPATH=src:experiments:.",
+      "source": "controller read-only preflight on receipt worker worktree",
+      "mutation_required": false
+    }
   }
 }
