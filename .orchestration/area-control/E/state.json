@@ -412,9 +412,10 @@
     ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-exact-verification-dispatch.json",
     ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json",
     ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-dispatch-reconciliation.json",
-    ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-worktree-checkpoint.json"
+    ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-worktree-checkpoint.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json"
   ],
-  "updated_at": "2026-10-06T13:42:43+00:00",
+  "updated_at": "2026-10-06T13:46:00+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -1284,8 +1285,8 @@
       "integrated_repair_g07_review": "PEER_THREAD_HANDLE_MISSING_NO_GIT_EXECUTION",
       "integrated_repair_g07_exact_verification": "PEER_THREAD_HANDLE_MISSING_NO_GIT_EXECUTION",
       "integrated_repair_g07_writer": "LOCKED_UNTIL_G06_QUIESCENCE_AND_G07_PREFLIGHT_PASS",
-      "integrated_repair_g08_review": "DISPATCHED",
-      "integrated_repair_g08_exact_verification": "DISPATCHED"
+      "integrated_repair_g08_review": "NEEDS_WORK_RECONCILED",
+      "integrated_repair_g08_exact_verification": "NEEDS_CONTEXT_RECONCILED"
     },
     "product_writer_dispatched": true,
     "canonical_main_modified": false,
@@ -1439,7 +1440,8 @@
       ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-exact-verification-dispatch.json",
       ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json",
       ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-dispatch-reconciliation.json",
-      ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-worktree-checkpoint.json"
+      ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-worktree-checkpoint.json",
+      ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
     "product_writers_dispatched": true,
@@ -1481,7 +1483,7 @@
         "disposition_correction": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json"
       }
     ],
-    "frontier": "G08 prewriter peers running in verified clean worktrees; G06 writer quiescence unresolved; G07 writer not dispatched",
+    "frontier": "G08 review NEEDS_WORK and exact verification NEEDS_CONTEXT are reconciled; G06 writer quiescence remains unresolved; no E05 product writer is authorized",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
@@ -1552,12 +1554,14 @@
         "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-review-dispatch.json",
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium",
-        "status": "ACTIVE_EXACT_BASE_WORKTREE_GIT_RECONCILIATION_PENDING",
+        "status": "TERMINAL_NEEDS_WORK_RECONCILED",
         "thread_id": "01a11172-d3cd-70c1-984b-998b82724700",
         "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
         "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-06/h3-e05-g08-prewriter-review/outputs",
         "worktree_start_sha": "cf9997303302d1dfcbeceb1b1916b631a8ba6532",
-        "worktree_start_tree": "917b81307ec1b8362360a6789debaa2abc540aab"
+        "worktree_start_tree": "917b81307ec1b8362360a6789debaa2abc540aab",
+        "terminal_receipt_head": "ff0d6e7e68a1f1924e3b0c8511720204d7c6a768",
+        "terminal_disposition": "NEEDS_WORK"
       },
       {
         "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G08",
@@ -1567,12 +1571,14 @@
         "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-exact-verification-dispatch.json",
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium",
-        "status": "ACTIVE_EXACT_BASE_WORKTREE_GIT_RECONCILIATION_PENDING",
+        "status": "TERMINAL_NEEDS_CONTEXT_RECONCILED",
         "thread_id": "01a11172-da54-7ea0-a4cf-57474ae657e0",
         "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
         "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-06/h3-e05-g08-prewriter-exact-verification/outputs",
         "worktree_start_sha": "cf9997303302d1dfcbeceb1b1916b631a8ba6532",
-        "worktree_start_tree": "917b81307ec1b8362360a6789debaa2abc540aab"
+        "worktree_start_tree": "917b81307ec1b8362360a6789debaa2abc540aab",
+        "terminal_receipt_head": "29bebc37ec0931818b568c03d80cf2359c1020b9",
+        "terminal_disposition": "NEEDS_CONTEXT"
       }
     ],
     "g06_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G06.json",
