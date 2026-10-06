@@ -1,0 +1,35 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT",
+  "disposition": "REVIEW_APPROVED_VERIFICATION_PENDING",
+  "product_candidate": {
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "support_candidate": {
+    "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+    "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "tree": "799956485b0b443dde0e5a9da02182da0b75e789"
+  },
+  "writer_receipt": {
+    "blob": "47c6d8c17ee14557ec4becf0e5a8e2e83386982a",
+    "result": "TEST_SUPPORT_COMPLETE"
+  },
+  "independent_review": {
+    "generation": "areaC-v3-20261006-0028",
+    "branch": "review/c03-task5-atlas-test-support-areaC-v3-0028",
+    "head": "6980fd8c7dc755b6d50ed741f3e0b359cdf5c38e",
+    "receipt_blob": "a5c5f832ccb5c243bf2285a4f3b4b6a5da74f1df",
+    "result": "APPROVE"
+  },
+  "exact_verification": {
+    "generation": "areaC-v3-20261006-0029",
+    "branch": "verify/c03-task5-atlas-test-support-areaC-v3-0029",
+    "result": "PENDING_GIT_RECEIPT"
+  },
+  "candidate_acceptance": "NOT_GRANTED_UNTIL_VERIFIED_PASS",
+  "task5_acceptance": "NOT_GRANTED",
+  "task6_unlock": "NOT_AUTHORIZED",
+  "created_at": "2026-10-06T06:26:36Z"
+}
