@@ -1,0 +1,67 @@
+{
+  "schema_version": "b-aux-frontier-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "coordination_ref": "refs/heads/controller/area/B-AUX",
+  "runtime_package": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "adopted_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "fresh_head": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "worker_mode_routing_amendment_read": true
+  },
+  "project_authority": {
+    "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "main_changed_b05_relevant_paths_since_previous_reconciliation": false
+  },
+  "frontier": {
+    "manifest_v2": {
+      "f4r": "VERIFIED_PASS_PRESERVED",
+      "t5": "LOCKED_PENDING_IDENTITY_AND_SEPARATE_AUTHORIZATION",
+      "ready_baux_writer": false
+    },
+    "processor_identity_trust_license": {
+      "processor_gen3_evidence": "CERTIFIED",
+      "candidate_identity_contract": "NOT_APPROVED",
+      "candidate_224_admission": "NOT_MADE",
+      "trust_license_t4": "BLOCKED_PENDING_OWNER_DECISION_AND_PLAN_RECONCILIATION",
+      "ready_baux_writer": false
+    },
+    "b_minimal_plus_e02": {
+      "p0a_branch": "refs/remotes/origin/implementation/h3-b-minimal-plus-p0a-authority-bootstrap-20261005",
+      "p0a_head": "c0e46c8cc8cdef9ba1cd441c622966e271cc28df",
+      "authoritative_remaining_work_ref": "ABSENT",
+      "open_problems": [
+        "P0A-REMOTE-EXPECTED-OLD",
+        "P0A-ROOT-INVENTORY-COMPLETENESS"
+      ],
+      "baux_e02_writer": "NOT_DISPATCHED",
+      "ready_baux_writer": false
+    }
+  },
+  "current_area_dependencies": {
+    "C": {
+      "ref": "refs/remotes/origin/controller/area/C",
+      "head": "617bb28d93d663b205c33c35774d9495342bf301",
+      "status": "RUNNING",
+      "active_task": "C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING/areaC-v3-20261006-0084",
+      "c05": "WAITING_FOR_C04_EXACT_ACCEPTANCE_AND_B05_CONSUMER_SOURCE_AUTHORITY"
+    },
+    "E": {
+      "ref": "refs/remotes/origin/controller/area/E",
+      "head": "781e5339d2cfdc1f5888923af331101c19224a69",
+      "status": "RUNNING",
+      "e02_product_writer": "NOT_PRESENT",
+      "e05_g13": "DISPATCHED_NO_GIT_DELTA_OBSERVED; WRITER_QUIESCENCE_NOT_ADJUDICATED",
+      "baux_e02_write_domain": "DEFERRED_PENDING_P0A_AND_CURRENT_C_E_RECONCILIATION"
+    }
+  },
+  "disposition": {
+    "area_status": "OWNER_ACTION_REQUIRED",
+    "active_baux_tasks": [],
+    "safe_independent_ready_work": [],
+    "reason": "F4R is complete; T5 and trust/license T4 require unresolved candidate identity, processor digest, and owner authorization decisions; B-Minimal+ E02 remains behind P0A blockers. No independent B-AUX writer is dependency-safe and authorized.",
+    "claim_retained": true
+  },
+  "observed_at": "2026-10-06T20:07:43+03:00"
+}
