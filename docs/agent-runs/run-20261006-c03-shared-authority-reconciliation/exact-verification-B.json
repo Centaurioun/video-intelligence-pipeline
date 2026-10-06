@@ -1,0 +1,106 @@
+{
+  "schema_version": "exact-verification-receipt.v1",
+  "run_id": "C03_CANONICAL_ADOPTION_AND_C04_AUTHORITY_RECONCILIATION",
+  "lane_id": "VERIFY-B-3c397ab",
+  "status": "VERIFIED_PASS",
+  "candidate": {
+    "sha": "3c397ab214aae7cb0ea7811212561b83c330bd7e",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "base_ref": "origin/main",
+    "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "lane_model": {
+    "requested": "gpt-6-luna",
+    "reasoning": "medium",
+    "runtime_identity_observation": "NOT_AVAILABLE_TO_WORKER"
+  },
+  "scope": {
+    "candidate_files_changed_from_origin_main": 55,
+    "canonical_main_mutated": false,
+    "writes": [
+      "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/exact-verification-B.json"
+    ]
+  },
+  "checks": {
+    "candidate_identity_and_clean_start": {
+      "status": "PASS",
+      "observed": "At verification start HEAD and tree matched the immutable candidate SHA/tree; lane branch was codex/c03-adoption-verification-3c397ab with a clean worktree. origin/main resolved to the stated base SHA."
+    },
+    "changed_path_inventory": {
+      "status": "PASS",
+      "command": "git diff --name-status origin/main...HEAD",
+      "observed": "55 paths; product/test closure, C02/C03 authority artifacts, verifier/ledger support, C04 overlay/readiness, and DCM1 manifest. No C05 or B05 reconciliation paths were changed."
+    },
+    "atlas_verifier": {
+      "status": "PASS",
+      "command": "PYTHONPATH=experiments:src:tests:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "observed": "ATLAS-VERIFY status=PASS"
+    },
+    "json_and_transition_schema": {
+      "status": "PASS",
+      "command": "Python json.loads on Atlas, provenance registry, transition ledger, progress, prompt index, C04 overlay/readiness, and C03 evidence; jsonschema.validate transition ledger against schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+      "observed": "All eight documents parsed; transition ledger validated against v2 schema."
+    },
+    "transition_ledger": {
+      "status": "PASS",
+      "command": "scripts.remaining_work_contracts.validate_transition_ledger(root, ledger, registry_by_id, atlas_by_id)",
+      "observed": "No validation errors. The ordered B01 -> B02 -> C02 indexer history, fixed baseline, immutable source blobs, dependency evidence, and snapshot chain validate."
+    },
+    "C03_materialized_base": {
+      "status": "PASS",
+      "command": "scripts.remaining_work_materialized_base.validate_materialized_base(root, H3-C03, node, overlay, current_controller_sha=9f95b25f93cf6e5011b966209d882bc0fb2e60e6, generated_at_head=fbd3ae9691441c1de832a8c923084d8127b5d52e, overlay_ref=node.overlay_ref)",
+      "observed": "VALID at accepted launch-pack C; also VALID at activation head B 9296c5fd13ad3e09d020bc2d94d435959b70cdf2. Candidate HEAD is not a valid materialized generation head, as expected after canonical adoption."
+    },
+    "accepted_C03_blobs_and_gates": {
+      "status": "PASS",
+      "observed": "All 18 DCM1 target paths hash to the exact target blobs in the reconciliation record. C03 v1.0.3 core, metadata, reconciled overlay, ledger, complete-scope review receipt, and exact-verification receipt match their pinned blob identities."
+    },
+    "C03_product_suite": {
+      "status": "PASS",
+      "command": "PYTHONPATH=experiments:src:tests:scripts:.:/Users/yusuf/.codex/environments/c03-canonical-adoption-py311/lib/python3.11/site-packages /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      "observed": "38 passed in 4.28s"
+    },
+    "C02_product_suite": {
+      "status": "PASS",
+      "command": "PYTHONPATH=experiments:src:tests:scripts:.:/Users/yusuf/.codex/environments/c03-canonical-adoption-py311/lib/python3.11/site-packages /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py experiments/persistent_local_index/tests/test_indexer.py",
+      "observed": "30 passed in 5.34s"
+    },
+    "transition_ledger_focused_tests": {
+      "status": "PASS",
+      "command": "PYTHONPATH=experiments:src:tests:scripts:.:/Users/yusuf/.codex/environments/c03-canonical-adoption-py311/lib/python3.11/site-packages /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_remaining_work_contracts.py",
+      "observed": "73 passed in 77.01s"
+    },
+    "C04_core_contracts_overlay_and_not_launched": {
+      "status": "PASS",
+      "observed": "Frozen C04 core SHA256 and Git blob match. All three consumed contracts (persistent_index_terminal, persistent_index_storage, resource_policy_v5) exactly match both registry and overlay fingerprints. Overlay base_sha, reconciled_at_head, and c03_canonical_adoption_commit all match readiness adoption_base 28f2801a872fd58c169de27bc440b215f809829b. Atlas C04 remains PLANNED with null candidate_generation and verification_ref; overlay says NOT_LAUNCHED_WAITING_FOR_CANONICAL_ADOPTION_ACCEPTANCE and c04_product_execution_authorized=false."
+    },
+    "C04_packet_preflight_fail_closed": {
+      "status": "PASS_EXPECTED_BLOCK",
+      "command": "PYTHONPATH=experiments:src:tests:scripts:. python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-C04 --overlay .orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json",
+      "observed": "FAIL with task_not_launchable:PLANNED and recommended_state BLOCKED, as required."
+    },
+    "accepted_C03_launch_pack_preflight": {
+      "status": "PASS_RECORDED_AND_IDENTITY_CHECKED",
+      "observed": "Exact copied C03 receipt 0082 blob d4fcd19fe3601630f7235248eb060f952265a8b1 records packet preflight PASS at accepted launch-pack C fbd3ae9691441c1de832a8c923084d8127b5d52e and authenticates the materialized base. This worker did not rerun that packet in a checkout at the historical launch-pack head because the assigned checkout is pinned to the final candidate."
+    },
+    "C03_preflight_against_final_candidate": {
+      "status": "NOT_APPLICABLE_TO_ADOPTED_STATE",
+      "command": "PYTHONPATH=experiments:src:tests:scripts:. python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      "observed": "The current candidate controller-state points to batch-006, which has no C03 launch entry; preflight returned materialized_base_manifest_binding_mismatch before launch-state disposition. Accepted launch-pack C preflight is separately recorded above."
+    },
+    "C05_lock_and_no_B05_reconciliation": {
+      "status": "PASS",
+      "observed": "C05 remains PLANNED, candidate_generation/overlay_ref/verification_ref are null, and C04 readiness keeps c05_boundary=PLANNED_LOCKED with b05_reconciled_in_this_goal=false. No B05 or C05 paths occur in the candidate changed-path inventory."
+    },
+    "diff_check": {
+      "status": "PASS",
+      "command": "git diff --check origin/main...HEAD",
+      "observed": "exit 0; no whitespace errors."
+    }
+  },
+  "limitations": [
+    "The accepted C03 launch-pack packet preflight was not rerun in this final-candidate checkout; its exact accepted terminal receipt was verified by blob identity and records the successful run.",
+    "The full repository-wide pytest suite was not run; focused C02/C03 and transition-ledger suites above passed."
+  ],
+  "conclusion": "VERIFIED_PASS"
+}
