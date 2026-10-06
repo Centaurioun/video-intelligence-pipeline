@@ -63,5 +63,5 @@
     "workspace_verifier": "FAIL with two reported workspace-level conditions: assigned branch is not main; reference-pack source/map returned INPUT_NOT_AVAILABLE. Other checks included tracked-file high-confidence secret scan PASS, report integrity PASS, and bootstrap dry-run PASS.",
     "tests": "NOT_RUN; documentation-only task"
   },
-  "push_status": "PENDING_NON_FORCE_PUSH"
+  "push_status": "PUSHED_NON_FORCE; after fetch, origin branch was an ancestor of local and the non-force push succeeded; remote branch confirmed at 70f3b04cc594089e3b48bf2146270601344974c before this receipt status confirmation commit."
 }
