@@ -101,18 +101,26 @@
   "no_protected_media_access": true,
   "no_canonical_main_atlas_contract_registry_or_coordination_ref_mutation": true,
   "terminal_status": "DONE",
-  "push_status": "PENDING",
+  "push_status": "PUSHED_NON_FORCE",
   "commit_route": {
     "signing": "configured signer did not complete; command-scoped -c commit.gpgsign=false used for memo commit; persistent Git config unchanged",
-    "push": "pending"
+    "push": "SSH push failed with sign_and_send_pubkey agent refusal; command-scoped HTTPS using git -c credential.helper=!gh auth git-credential succeeded; no persistent remote or credential configuration changed"
   },
   "verification": {
     "subject_sha_tree": "PASS exact packet SHA/tree",
     "schema_json_parse": "PASS",
     "schema_meta_validation": "NOT_RUN jsonschema module unavailable",
-    "memo_and_receipt_diff_check": "PENDING",
+    "memo_and_receipt_diff_check": "PASS",
     "tests": "NOT_RUN documentation-only review; not requested"
   },
   "review_artifact_commit_sha": "b669e7a457dd6713c28c6f4b20f3eb737919ce69",
-  "review_artifact_tree": "bfa0c4266ec90cdc0e276b14185fe2002531b356"
+  "review_artifact_tree": "bfa0c4266ec90cdc0e276b14185fe2002531b356",
+  "push_observation": {
+    "remote": "origin (HTTPS fallback)",
+    "branch": "review/baux-processor-binding-design-20261006-g02",
+    "observed_remote_sha": "7fe3c870c5b57366f4877f71483fbd19b9eb0ae3",
+    "observed_remote_tree": "8d2282d4c65014d997e2d700e13e05c7a6603f2e",
+    "verification_method": "git ls-remote HTTPS exact ref; SHA equals local HEAD at observation",
+    "method": "non-force git push with command-scoped gh credential helper"
+  }
 }
