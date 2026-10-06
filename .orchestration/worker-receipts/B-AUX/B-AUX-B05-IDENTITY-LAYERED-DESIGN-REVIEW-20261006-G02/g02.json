@@ -58,5 +58,6 @@
     "atlas_main_or_coordination_mutation": false,
     "helper_spawned": false
   },
-  "push_status": "PENDING"
+  "push_status": "PUSHED_NON_FORCE; review branch fetch matched at 3b38a8f01455c5430ce67480f811a4da973efe6f before this receipt confirmation commit",
+  "remote_tip_confirmed_before_receipt_confirmation": "3b38a8f01455c5430ce67480f811a4da973efe6f"
 }
