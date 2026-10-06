@@ -287,16 +287,14 @@
     "classification": "BOUNDED_REMEDIATION_WITHIN_EXISTING_FROZEN_CORE"
   },
   "latest_e04_worker_generation": {
-    "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g04",
-    "worker_status": "NEEDS_CONTEXT",
-    "candidate_branch": "execution/h3-e04-real-preview-20261006-g04",
-    "candidate_head": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
-    "candidate_tree": "4c5e9650456b385e209ce52114cb7ac37832781e",
-    "code_candidate": false,
-    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g04.json",
-    "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-g04-needs-context-reconciliation-20261006.json",
-    "classification": "ARCHITECTURE_RECONSIDERATION_REQUIRED",
-    "receipt_conformance": "SHORT_HEAD_SHA; PUSH_STATUS_STALE; RECEIPT_CHANGED_AFTER_INITIAL_TERMINAL_COMMIT"
+    "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g05",
+    "worker_status": "IN_FLIGHT",
+    "candidate_branch": "execution/h3-e04-real-preview-20261006-g05",
+    "launch_base_sha": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+    "launch_base_tree": "4c5e9650456b385e209ce52114cb7ac37832781e",
+    "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E04-real-preview-dispatch-20261006-g05.json",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g05.json",
+    "architecture_basis": ".orchestration/area-control/E/receipts/H3-E04-architecture-reconsideration-reconciliation-20261006-g01.json"
   },
   "latest_e04_architecture_reconsideration": {
     "task_packet_id": "H3-E04-MULTIPLACEMENT-ARCHITECTURE-REVIEW-20261006-g01",
