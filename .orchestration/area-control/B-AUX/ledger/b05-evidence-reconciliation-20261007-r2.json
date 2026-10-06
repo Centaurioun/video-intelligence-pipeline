@@ -1,0 +1,87 @@
+{
+  "schema_version": "b-aux-b05-evidence-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "mode": "CONTROLLER_INLINE_EVIDENCE_RECONCILIATION",
+  "fresh_authority": {
+    "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "area_B_AUX_before_this_checkpoint": "f43765639a90565e710f2a2fa8a2291d8e8cab69",
+    "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "runtime_adopted": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "area_C": "6f99273782bc800f29940a4dad445a44db1b9947",
+    "area_E": "87b43ff32c019b4bf592f31326e7db2907b3b36e"
+  },
+  "owner_authority": {
+    "decision_commit": "94626d7bc79194230703adcd9e806fe29bf8a4b2",
+    "decision": "docs/decisions/2026-10-06-b05-identity-processor-owner-decision.md",
+    "adopted_by_B_AUX": true,
+    "authorized_scope": "Versioned T1/T2/T3/T4/T5 contract, schema and verifier support; implementation plan; implementation, tests, review and exact verification.",
+    "canonical_h3_b05_or_t5_dispatch": "RETAINED_BY_OWNING_REMAINING_WORK_CONTROLLER; B-AUX MUST NOT DISPATCH",
+    "trust_license_policy_reopened": false
+  },
+  "preserved_f4r": {
+    "candidate_sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+    "tree": "20dbdccd98ea3828044c570f9691e83ef57af05f",
+    "review": "APPROVE",
+    "review_receipt_commit": "df5234565d0a47495cf493c9837d1247043ef38c",
+    "exact_verification": "VERIFIED_PASS",
+    "verification_receipt_commit": "1ccdee9b505408c7c26331899f794852a357f72a",
+    "scope": "Manifest-v2 publication integrity only; no candidate-224 admission authority."
+  },
+  "processor_binding": {
+    "historical_gen3_commit": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+    "historical_t1_processor_evidence": "CERTIFIED",
+    "observed_processor_identity": {
+      "model": "google/siglip-base-patch16-224",
+      "revision": "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+      "weights_sha256": "2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8",
+      "processor_digest": "4806b21bbf8b71362f21a021f2be993f6339e67c212f776f73b03b8f12ea7980",
+      "image_preprocessing_digest": "d11ccb80f15d358a11bdb070e92e2d889005874b7db15823d5f10d9b2533b14a"
+    },
+    "owner_approved_direction": "Processor Binding v4, CLOSURE_COMPLETE only, authenticated same-execution evidence, deterministic single-component Manifest mapping, explicit null semantics and single-weight scope.",
+    "versioned_support_implementation": "NOT_YET_IMPLEMENTED; do not infer processor_binding_digest value from Gen3 evidence"
+  },
+  "identity_and_trust_license": {
+    "owner_approved_identity_direction": "Two-layer subject/final candidate identity with purpose binding and separated trust-root/license disposition records; exclude gate outcomes and owner attestation from final identity as defined by adopted decision.",
+    "versioned_contract_status": "DESIGN_CANDIDATE_REVIEWED_AND_EXACTLY_VERIFIED; IMPLEMENTATION_NOT_STARTED_PENDING_PLAN_REVIEW",
+    "design_candidate": "bf04ee5f461085adadbcc32b54aa5f40d6e64dc5",
+    "design_tree": "cf35ec85853dd70d3094c52af9c6a0e29b37247c",
+    "design_review": "APPROVE",
+    "design_exact_verification": "VERIFIED_PASS",
+    "implementation_plan_candidate": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "implementation_plan_tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9",
+    "implementation_plan_exact_verification": "VERIFIED_PASS",
+    "implementation_plan_fresh_review": "DISPATCHED; no review result observed",
+    "implementation_plan_review_task": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-003.json",
+    "candidate_224_identity_sha256": "NOT_COMPUTED",
+    "candidate_224_admission": "NOT_ADMITTED",
+    "trust_policy": "B+D bounded project evidence for already-present bytes and local synthetic benchmark candidate admission; no download, protected-media, deployment or redistribution authority.",
+    "candidate_224_source_trust_gate": "NOT_PASS",
+    "candidate_224_license_use_gate": "NOT_PASS"
+  },
+  "manifest_t5_and_four_gates": {
+    "t2_t3_integrated_candidate": "2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+    "t2_t3_exact_verification": "VERIFIED_PASS",
+    "candidate_224_manifest_v2_gate": "NOT_ESTABLISHED_FOR_FINAL_IDENTITY",
+    "independent_gates": ["PROCESSOR_BINDING", "MANIFEST_V2", "SOURCE_TRUST", "LICENSE_USE"],
+    "gate_conflation_permitted": false,
+    "t5_preflight_and_admission": "FAIL_CLOSED_PENDING_COMPLETE_SAME_IDENTITY_GATE_RESULTS_AND_EXACT_PURPOSE_OWNER_DISPOSITION",
+    "t5_execution_or_dispatch_by_B_AUX": "PROHIBITED"
+  },
+  "evidence_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-verification-receipt-002.json",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-repair-receipt-002.json",
+    ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-003.json",
+    ".orchestration/area-control/B-AUX/ledger/gates/F4R-20261006.json",
+    ".orchestration/area-control/B-AUX/receipts/b05-owner-decision-adoption-20261006.json",
+    "docs/decisions/2026-10-06-b05-identity-processor-owner-decision.md"
+  ],
+  "disposition": {
+    "next_B05_gate": "Complete exact candidate plan review; do not start implementation until APPROVE.",
+    "identity_or_admission_computed": false,
+    "candidate_224_trust_or_license_disposition_finalized": false,
+    "t5_authorized": false,
+    "f4r_repeated": false
+  },
+  "observed_at": "2026-10-07T00:52:16+03:00"
+}
