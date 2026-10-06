@@ -1,0 +1,15 @@
+{
+  "schema_version": "area-e-runtime-package-pin-correction-v1",
+  "receipt_id": "runtime-package-pin-correction-20261006-1c007052",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "coordination_ref": "refs/heads/controller/area/E",
+  "requested_adopted_runtime_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "observed_fetched_runtime_ref_head": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "observed_relationship": "requested SHA is an ancestor of fetched ref head; fetched tip is observational and was not authorized as the adoption target",
+  "supersedes_field_in_receipt": ".orchestration/area-control/E/receipts/E02-peer-v2-resume-reconciliation-20261006-g02.json#/runtime_package_sha",
+  "corrected_state_path": ".orchestration/area-control/E/state.json",
+  "corrected_state_runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "area_goal_or_project_authority_changed": false,
+  "created_at": "2026-10-06T11:31:00+03:00"
+}
