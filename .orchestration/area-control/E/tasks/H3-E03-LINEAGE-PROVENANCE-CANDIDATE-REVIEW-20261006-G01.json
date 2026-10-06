@@ -1,0 +1,52 @@
+{
+  "authority": {
+    "accepted_design_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "accepted_plan_sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+    "owner_authorization": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "plan_acceptance": ".orchestration/area-control/E/receipts/H3-E03-implementation-plan-acceptance-20261006-g02.json"
+  },
+  "candidate_branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
+  "completion_transport": "Commit and non-force push unique terminal receipt; no chat dependency.",
+  "exclusive_writer": true,
+  "prohibitions": [
+    "no product changes",
+    "no other area/controller/Atlas/schema writes",
+    "no protected/archive media, provider/cloud, model downloads, preview/render/export, Gate promotion, canonical-main integration"
+  ],
+  "read_sources": [
+    "src/vip_fvs/real_plan.py",
+    "tests/vip_fvs/unit/test_real_plan.py",
+    "tests/vip_fvs/unit/test_review_bundle.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+    ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/g02.json"
+  ],
+  "receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "review_questions": [
+    "Is v3 separately versioned and canonical record_digest bound to full ordered per-placement lineage (ReviewBundle.record_digest, dependency_digest, HumanDecision.record_digest, placement/order/refinement/decision identity)?",
+    "Does construction/rebind validate exact ordered typed RealPlanSelection lineage and fail closed on substituted/reordered/duplicate/omitted/extra/unknown-version/digest-mismatch cases, without synthesizing v1/v2 lineage?",
+    "Are v1/v2 formats and digest semantics preserved, and are ReviewBundle/HumanDecision and Gate-3 EditPlanRevision/plan_digest semantics unchanged?",
+    "Do tests cover one/multi-placement, round-trip, lineage mutation/cardinality/order/cross-link, alternate sealed records with same projections, legacy v1/v2, fail-closed rebind?",
+    "Identify concrete correctness/security/compatibility blockers with file/line and evidence. Disposition APPROVE or NEEDS_WORK; no silent scope expansion."
+  ],
+  "subject": {
+    "base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "candidate_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "changed_paths": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ]
+  },
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01",
+  "task_type": "INDEPENDENT_CODE_AND_CONTRACT_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json"
+  ]
+}

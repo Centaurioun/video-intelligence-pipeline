@@ -792,5 +792,40 @@
     "verification_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G02/g02.json",
     "verification_head": "2dc4cf7ba00b6d33d7abd548db4dd45518047c9f",
     "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-implementation-plan-acceptance-20261006-g02.json"
+  },
+  "latest_lineage_successor_execution": {
+    "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02",
+    "worker_mode": "PEER_THREAD",
+    "worker_status": "DONE_RECONCILED_CANDIDATE_DURABLE; STANDARD_TERMINAL_RECEIPT_MISSING",
+    "launch_base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "launch_base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "candidate_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "remote_branch_head": "37d7c6258928bb38674ac7a158bb77372f408427",
+    "remote_head_tree": "8dfce806562e47e6bfe067d9dd3cebbc3ca17643",
+    "durable_run_report": ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/g02.json",
+    "expected_standard_terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02/g02.json",
+    "standard_terminal_receipt_present": false,
+    "disposition": "PRESERVE_CANDIDATE; RECEIPT_COMPLETION_PEER_DISPATCHED; REVIEW_PEER_DISPATCHED; NO_ACCEPTANCE_UNTIL_GATES",
+    "changed_product_paths": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ]
+  },
+  "pending_lineage_successor_gates": {
+    "receipt_completion": {
+      "task_packet": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01.json",
+      "worker_mode": "PEER_THREAD",
+      "branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
+      "status": "PREPARED"
+    },
+    "candidate_review": {
+      "task_packet": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01.json",
+      "worker_mode": "PEER_THREAD",
+      "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
+      "status": "PREPARED"
+    }
   }
 }

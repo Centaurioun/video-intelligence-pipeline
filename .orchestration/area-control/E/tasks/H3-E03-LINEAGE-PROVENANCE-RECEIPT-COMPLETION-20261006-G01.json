@@ -1,0 +1,42 @@
+{
+  "base": {
+    "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "sha": "37d7c6258928bb38674ac7a158bb77372f408427",
+    "tree": "8dfce806562e47e6bfe067d9dd3cebbc3ca17643"
+  },
+  "candidate_branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
+  "exclusive_writer": true,
+  "instructions": [
+    "Do not modify the product candidate or its branch.",
+    "Fresh-fetch origin and read controller packet/handoff via git show origin/controller/area/E:<path>.",
+    "Verify current source branch is at or descends from the exact candidate and candidate tree/authorized paths match.",
+    "Create an immutable truthful receipt that records actual PEER_THREAD mode only if the harness/task evidence supports it; otherwise report observed mode accurately. Requested MODEL=Luna, REASONING=Medium. Record candidate SHA/tree, base SHA/tree, changed paths, tests/limitations exactly from file-backed evidence, exact push state and terminal status.",
+    "Commit receipt only on the predetermined completion branch, non-force push, and return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. No code changes, tests, providers, protected media, model downloads, render/export, Gate promotion, main integration, or extra worker."
+  ],
+  "read_from": {
+    "coordination_ref": "refs/remotes/origin/controller/area/E",
+    "task_packet": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02.json",
+    "worker_handoff": ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/g02.json"
+  },
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "required_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01/g01.json",
+  "subject_candidate": {
+    "authorized_code_paths": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ],
+    "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "launch_base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b"
+  },
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01",
+  "task_type": "CANDIDATE_TERMINAL_RECEIPT_COMPLETION",
+  "terminal_contract": "Git candidate/receipt is completion transport; no chat dependency.",
+  "worker_mode": "PEER_THREAD",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01/g01.json"
+  ]
+}
