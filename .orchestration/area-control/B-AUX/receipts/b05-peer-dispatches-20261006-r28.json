@@ -1,0 +1,11 @@
+{
+  "schema_version": "b-aux-peer-dispatch-receipt-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "dispatches": [
+    {"task_packet_id": "B-AUX-B05-V2-DESIGN-REPAIR-007", "worker_mode": "PEER_THREAD", "thread_id": "01a112f6-5c3a-7a90-8a12-184c72cf6641", "host_id": "local", "requested_model": "gpt-6-luna", "requested_reasoning": "medium", "observed_model": "NOT_OBSERVED", "observed_reasoning": "NOT_OBSERVED", "candidate_base_sha": "389cf89e9b283ba48994cc61c9e88d45155b8be6", "candidate_terminal_sha": "bf04ee5f461085adadbcc32b54aa5f40d6e64dc5", "candidate_terminal_tree": "cf35ec85853dd70d3094c52af9c6a0e29b37247c", "worktree": "/private/tmp/baux-b05-v2-design-repair-007", "dispatch_status": "TERMINAL_COMPLETED"},
+    {"task_packet_id": "B-AUX-B05-V2-DESIGN-REVIEW-008", "worker_mode": "PEER_THREAD", "thread_id": "01a112fa-5de5-7311-a631-398ba376c48a", "host_id": "local", "requested_model": "gpt-6-luna", "requested_reasoning": "medium", "observed_model": "NOT_OBSERVED", "observed_reasoning": "NOT_OBSERVED", "candidate_sha": "bf04ee5f461085adadbcc32b54aa5f40d6e64dc5", "worktree": "/private/tmp/baux-b05-v2-design-review-008", "task_packet_ref": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-DESIGN-REVIEW-008.json", "dispatch_status": "DISPATCHED"},
+    {"task_packet_id": "B-AUX-B05-V2-DESIGN-VERIFY-003", "worker_mode": "PEER_THREAD", "thread_id": "01a112fa-672a-7682-8c88-ce26ec8dda9c", "host_id": "local", "requested_model": "gpt-6-luna", "requested_reasoning": "medium", "observed_model": "NOT_OBSERVED", "observed_reasoning": "NOT_OBSERVED", "candidate_sha": "bf04ee5f461085adadbcc32b54aa5f40d6e64dc5", "worktree": "/private/tmp/baux-b05-v2-design-exact-003", "task_packet_ref": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-DESIGN-VERIFY-003.json", "dispatch_status": "DISPATCHED"}
+  ],
+  "created_at": "2026-10-07T05:52:00+03:00"
+}

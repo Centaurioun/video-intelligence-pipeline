@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-DESIGN-REPAIR-007",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-DESIGN-REPAIR-007",
   "worker_mode": "PEER_THREAD",
@@ -35,5 +35,15 @@
   ],
   "write_mode": "EXCLUSIVE_CANDIDATE_WORKTREE",
   "required_terminal_handoff": ["typed pre-identity refusal model", "scheduler provenance path removal", "exact candidate SHA/tree", "changed paths and checks"],
-  "created_at": "2026-10-07T05:10:00+03:00"
+  "created_at": "2026-10-07T05:10:00+03:00",
+  "terminal": {
+    "candidate_sha": "bf04ee5f461085adadbcc32b54aa5f40d6e64dc5",
+    "candidate_tree": "cf35ec85853dd70d3094c52af9c6a0e29b37247c",
+    "spec_only_sha": "2fbb6b6c847eb77d6db3db6bd434a8e9efe7e3fd",
+    "spec_only_tree": "bb3005f004497e80362854e462c7a1f95a3cba5c",
+    "branch": "planning/baux-b05-v2-design-repair-007",
+    "worktree": "/private/tmp/baux-b05-v2-design-repair-007",
+    "receipt": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-repair-receipt-007.json",
+    "status": "REPAIRED_PENDING_FRESH_REVIEW_AND_VERIFICATION"
+  }
 }
