@@ -1,0 +1,68 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW-R2",
+  "worker_generation": "areaC-v3-20261006-0027",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "parent_a_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "parent_a_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+  },
+  "prior_review": {
+    "branch": "review/c03-activation-head-b-areaC-v3-0024",
+    "head": "75c0922a00ac467fe21b166f5aeb618804f11cfa",
+    "result": "REQUEST_CHANGES",
+    "single_finding": "Reviewer concluded owner decision A was not established after reading immutable OWNER_ACTION_REQUIRED request; the exact matching durable C response selects A and status RESOLVED."
+  },
+  "owner_authority_evidence": {
+    "request_id": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01",
+    "request_path": ".orchestration/area-control/C/outbox/C-OWNER-C03-SUCCESSOR-AUTHORITY-01.json",
+    "request_blob": "5ed1cebfb99d85a22184158c535cee443be53978",
+    "request_status": "OWNER_ACTION_REQUIRED (original request preserved unchanged)",
+    "response_path": ".orchestration/area-control/C/ledger/c03-successor-authority-owner-decision-20261006.json",
+    "response_blob": "3c541859a295ee29befa95028f2ba4ba3e9676cf",
+    "response_status": "RESOLVED; selected_option A; decision excludes successor-enumeration/snapshot work from current H3-C03 criteria; response explicitly does not authorize READY/C04/C05."
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW/areaC-v3-20261006-0027.json"
+    ],
+    "read_only": [
+      "exact immutable B and A",
+      "Task5 packet and approved plan",
+      "current C authority request and matching response blobs above",
+      "accepted dependency receipts and task5 exact verifier receipt"
+    ],
+    "forbidden_scope": "No candidate/product/test changes; no other receipt changes; no C04/C05; no canonical main/integration/Atlas/controller authority or another area coordination ref."
+  },
+  "review_criteria": [
+    "Verify exact B SHA/tree and exact four-path A-to-B boundary.",
+    "Verify reconciliation and overlay SHA256 bind, Task1 manifest digest/counts, exact 18 target blobs, DCM1/T/A/C02/B02 candidate and tree identities, and the corrected B02 tree.",
+    "Verify only persistent_index_indexer advances from 8400a3fb52945a539995b041f72f1c1370f64d40 to 875122c70f9b35bd6fae2a68d734f602bb7aeb84; no dependency control-plane state is imported; source-adapter/search remain NOT_PROMOTED.",
+    "Verify frozen v1.0.3 semantics/scope are exact and successor-enumeration/snapshot remains outside the selected A scope.",
+    "Verify Atlas binds H3-C03 READY to v1.0.3 and exact overlay/dependencies on B; C04 and C05 remain PLANNED; no launch pack/controller-state or implementation changes.",
+    "Resolve the prior review blocker using the exact request/response blobs above. Do not treat the immutable original outbox status alone as the only owner evidence; decide whether the response is valid and sufficient under the current policy.",
+    "Do not convert the separate exact-suite failure into an approval claim. Record that exact verification returned VERIFIED_FAIL on the stale v1.0.2 assertion; this reviewer disposition does not accept B or unlock Task6."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW/areaC-v3-20261006-0027.json",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "review_result_required": "APPROVE or REQUEST_CHANGES",
+    "completion_transport": "Git receipt; do not wait for chat."
+  },
+  "created_at": "2026-10-06T06:19:19Z"
+}
