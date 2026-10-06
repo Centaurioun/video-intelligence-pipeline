@@ -1,0 +1,31 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R2",
+  "worker_generation": "areaC-v3-20261006-0052",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "dispatch_method": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_CREATE_TIME_ROUTING",
+  "project_bound_attempt": "NOT_ATTEMPTED",
+  "initial_create_thread_model_override": "gpt-6-luna; accepted",
+  "initial_create_thread_reasoning_override": "medium; accepted",
+  "thread_id": "01a11055-253a-7792-bd86-a774927acdbd",
+  "host_id": "local",
+  "packet_path": ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-deep-auth-verification-v2-packet.json",
+  "packet_commit": "c5e436f6121e316c7f2e1dd1631965896568db7d",
+  "candidate": {
+    "sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "tree": "134a465cb45276da68eb9dd5347d924bab0a219f"
+  },
+  "candidate_branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+  "worktree": "/private/tmp/c03-tooling-deepauth-verify-20261006-g52",
+  "terminal_branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0052",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R2/areaC-v3-20261006-0052.json",
+  "dispatch_accepted": true,
+  "dispatched_at": "2026-10-06T08:29:56Z",
+  "completion_transport": "Git terminal receipt only; no chat wait."
+}
