@@ -1,0 +1,49 @@
+{
+  "schema_version": "area-worker-git-reconciliation.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0010",
+  "worker_mode": "PEER_THREAD",
+  "dispatch_path": ".orchestration/area-control/C/ledger/c03-tooling-v2-dispatch.json",
+  "candidate_branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+  "candidate_base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "candidate_base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+  "candidate_sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+  "candidate_tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+  "observed_at": "2026-10-06T03:49:19Z",
+  "fresh_authority": {
+    "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin_controller_area_C": "7bfbf68d21e1144b00118826c40e7470fcc095d3",
+    "origin_candidate_branch_head": "fc781ca969606a374ec306a1ec753026c4f60450"
+  },
+  "candidate_observation": {
+    "base_ancestry": "EXACT_DCM1_BASE",
+    "changed_paths": [
+      "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+      "scripts/preflight-remaining-work-launch.py",
+      "scripts/remaining_work_contracts.py",
+      "scripts/remaining_work_materialized_base.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py",
+      "tests/scripts/test_materialized_base_validation.py",
+      "tests/scripts/test_preflight_remaining_work_launch.py",
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "all_paths_in_assigned_write_domain": true,
+    "candidate_branch_remote": "PUSHED_NON_FORCE_OBSERVED_AT_EXACT_SHA",
+    "worktree_at_reconciliation": "CLEAN",
+    "git_diff_check": "PASS",
+    "terminal_receipt_remote": "ABSENT_AT_CHECKPOINT"
+  },
+  "controller_disposition": "DURABLE_PRODUCT_CHECKPOINT_NOT_TERMINAL",
+  "acceptance": "NOT_YET_ACCEPTED; do not dispatch independent gating review/verification or launch Task A until the immutable terminal receipt is observed from Git.",
+  "actions": {
+    "candidate_modified_by_controller": false,
+    "terminal_receipt_modified_by_controller": false,
+    "next_task_launched": false,
+    "next_action": "At a later bounded Git reconciliation checkpoint, consume the terminal receipt if present. No duplicate writer is permitted while this peer lifecycle remains unresolved."
+  }
+}
