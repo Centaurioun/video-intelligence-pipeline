@@ -1,0 +1,133 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0035",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "DONE",
+  "actual_mode": "PEER_THREAD",
+  "model_identity": {
+    "requested": {
+      "family": "LUNA",
+      "model_id": "gpt-6-luna",
+      "reasoning": "medium"
+    },
+    "observed": {
+      "model_id": "NOT_OBSERVED",
+      "reasoning": "NOT_OBSERVED",
+      "source": "No effective runtime metadata was exposed to this peer thread."
+    }
+  },
+  "packet_authority": {
+    "source_commit": "1b586eb0608d04b731d49aa67c3f4368302d0da0",
+    "packet_sha256": "1fad4a353b18cfba1827829c3590a9622ccf5295971c82ef00dc5a3fdb8d9e13",
+    "clarification_commit": "d22c86aae2c5a676c14a364b592f8fa372696803",
+    "latest_controller_C_at_pre_push": "94fe3f30f0f579da49d255054f8e0905e24be330",
+    "latest_packet_content_unchanged": true,
+    "latest_clarification_content_sha256": "b4e53b723e09a02f010f3c0826f3099604c0bba6ac46506465c12e7b264c175e"
+  },
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "candidate_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "candidate_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "changed_candidate_paths": [
+      ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+    ],
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR/areaC-v3-20261006-0035.json"
+  },
+  "checks": {
+    "fresh_identity_and_dependency_checks": {
+      "status": "PASS",
+      "refs": {
+        "origin/main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+        "origin/integration/h3-a07-verified-adoption-20261005": "2cd6095587a957575f02c2b996e881ee26c6285a",
+        "origin/controller/area/B-AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+        "origin/controller/area/C": "94fe3f30f0f579da49d255054f8e0905e24be330"
+      },
+      "accepted_A_sha_tree": [
+        "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+        "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+      ],
+      "accepted_B_sha_tree": [
+        "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+        "0ec7840356641d458640c55ae1841736059be07f"
+      ],
+      "accepted_C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "accepted_B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"
+    },
+    "reconciliation_overlay_manifest_DCM1_A_dependencies_and_18_target_blobs": {
+      "status": "PASS",
+      "record_sha256": "686be9c592ebecc11fa1e259a0fe25e1a79be31857200c714b0a48a9c57fef61"
+    },
+    "combined_Task4_Task5_regression": {
+      "status": "PASS",
+      "command": "PYTHONPATH=src:scripts:. python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "223 passed in 74.72s",
+      "workspace": "/private/tmp/c03-task4-task5-regression-20261006",
+      "environment": {
+        "path": "/private/tmp/c03-task4-task5-gate0-venv",
+        "python": "Gate 0 Python 3.11 base at /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+        "pytest": "8.3.3",
+        "jsonschema": "4.26.0",
+        "recovery": "Goal-local venv; pytest/jsonschema dependencies installed from local package cache after the shared .venv-gate0 lacked them; shared environment was not changed.",
+        "temporary_git_signing": "Disabled only in this test process to avoid the host 1Password signing agent for disposable fixture commits."
+      }
+    },
+    "canonical_atlas_verifier": {
+      "status": "PASS",
+      "command": "PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "exact_output": "ATLAS-VERIFY status=PASS atlas=/private/tmp/c03-head-b-binding-repair-20261006/.orchestration/remaining-work/atlas/atlas.json"
+    },
+    "v1_0_2_v1_0_3_core_semantic_comparison": {
+      "status": "PASS",
+      "authorized_differences": [
+        "version label v1.0.2 to v1.0.3",
+        "persistent_index_indexer fingerprint 8400a3fb52945a539995b041f72f1c1370f64d40 to 875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+      ],
+      "all_other_core_text_identical": true
+    },
+    "candidate_scope_and_C04_C05_lock": {
+      "status": "PASS",
+      "candidate_paths_only": [
+        ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+        ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+      ],
+      "atlas_and_prompt_index_unchanged": true,
+      "product_paths_changed": false,
+      "C04_C05_state": "PLANNED",
+      "launch_pack_or_dispatch_state_introduced": false
+    },
+    "git_diff_check": {
+      "status": "PASS",
+      "command": "git diff --check"
+    },
+    "gitleaks": {
+      "status": "PASS",
+      "command": "gitleaks git --log-opts=0b0ef0bf4787c5fb0281962e606f4ebac26e59a4..9296c5fd13ad3e09d020bc2d94d435959b70cdf2 --redact=100",
+      "result": "1 commit scanned; no leaks found."
+    },
+    "workspace_verifier": {
+      "status": "FAIL_INHERITED_FINDINGS_PRESERVED",
+      "command": "bash scripts/verify-workspace.sh",
+      "exit_code": 1,
+      "summary": "Verification failed with 3 failure(s).",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+        "src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py classified UNAUTHORIZED by existing source authorization verifier"
+      ],
+      "no_verifier_allowlist_or_source_changes": true
+    }
+  },
+  "push_proof": {
+    "candidate_branch_pushed_non_force": true,
+    "remote_ref": "refs/heads/activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "candidate_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "candidate_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "fresh_fetch_verified_remote_sha_and_tree": true,
+    "terminal_receipt_will_be_committed_as_descendant_and_pushed_non_force": true
+  },
+  "open_problems": []
+}
