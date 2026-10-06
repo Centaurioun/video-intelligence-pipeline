@@ -1,0 +1,18 @@
+{
+  "schema_version": "area-e-review-reconciliation.v1",
+  "receipt_id": "H3-E05-prewriter-review-reconciliation-20261007-g04",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate_branch": "review/h3-e05-prewriter-package-20261007-g04",
+  "terminal_head": "0e4cb1e5ecabf9bad55c414f79c7d60e5357f930",
+  "receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G04/g04.json",
+  "receipt_blob": "8c37f6470764700cb96911d02bca672d5c6f72c5",
+  "status": "NEEDS_WORK",
+  "finding": "Both G04 writer allowlists retained G01 receipt and lane paths despite G04 candidate receipt path.",
+  "controller_disposition": "Preserved G04 review and exact-verification findings; G05 packets update candidate receipt, allowlisted receipt, lane record, and branch names together. No product writer dispatched.",
+  "successor_generation": "G05"
+}

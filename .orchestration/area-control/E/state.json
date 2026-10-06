@@ -1259,7 +1259,7 @@
       "g02_exact_verification": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G04",
       "g03_review": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G04",
       "g03_exact_verification": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G04",
-      "g04_review": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G05",
+      "g04_review": "NEEDS_WORK",
       "g04_exact_verification": "VERIFIED_FAIL",
       "g05_review": "DISPATCHED",
       "g05_exact_verification": "DISPATCHED"
@@ -1382,7 +1382,8 @@
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g01.json",
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-exact-verify-reconciliation-20261007-g01.json",
       ".orchestration/area-control/E/receipts/H3-E05-packet-generation-reconciliation-20261007-g02.json",
-      ".orchestration/area-control/E/receipts/H3-E05-prewriter-exact-verify-reconciliation-20261007-g04.json"
+      ".orchestration/area-control/E/receipts/H3-E05-prewriter-exact-verify-reconciliation-20261007-g04.json",
+      ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g04.json"
     ]
   }
 }
