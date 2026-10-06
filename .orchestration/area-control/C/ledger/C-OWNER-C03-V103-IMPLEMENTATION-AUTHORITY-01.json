@@ -1,0 +1,65 @@
+{
+  "schema_version": "area-owner-decision-request.v1",
+  "request_id": "C-OWNER-C03-V103-IMPLEMENTATION-AUTHORITY-01",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "requested_at": "2026-10-06T12:05:00Z",
+  "area_status": "OWNER_ACTION_REQUIRED",
+  "authority_refs": {
+    "coordination_ref": "refs/heads/controller/area/C",
+    "coordination_head_at_request": "7f2aa7dd2516e25f806db922a530581887e1158f",
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "approved_plan": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e"
+  },
+  "task6": {
+    "accepted_candidate": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "support_candidate": "51bb7ee554bc1906d4f23ea48491f68d16128046e",
+    "acceptance": "TASK6_ACCEPTED_FOR_C03_DISPATCH_READINESS_ONLY",
+    "dispatch_authorized_by_acceptance": false
+  },
+  "c03_candidate": {
+    "branch": "repair/c03-lifecycle-v103-removal-disposition-areaC-v3-0074",
+    "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "terminal_head": "2c54144fabab0ac048af17fc112770c870cadc22",
+    "base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "technical_verification": "VERIFIED_PASS; receipt .orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-R3/areaC-v3-20261006-0077.json",
+    "review": "NEEDS_CONTEXT overall; APPROVE_TECHNICAL, authority unresolved; receipt .orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-R3/areaC-v3-20261006-0078.json",
+    "acceptance": "NOT_GRANTED"
+  },
+  "authority_conflict": {
+    "approved_plan_clause": "The approved plan at exact SHA 1a53c0c03fc717df3d0057c1615cf6f1d1159787 says C03 product implementation is not part of that plan and requires fresh reconciliation before dispatch.",
+    "goal_clause": "C-GOAL v1 directs Area C to advance C03 -> C04 -> C05 to the maximum currently authorized verified state, completing/repairing only the missing bounded scope.",
+    "user_direction": "The user stated C03 dispatch may occur only after Task 6 is actually accepted and directed automatic continuation of the approved C03 plan. Task 6 was accepted, but the reviewer concluded this establishes a prerequisite, not explicit authority to implement beyond the plan exclusion.",
+    "fresh_review": "Generation 0078 reviewed the C Goal, Task 6 authorization/acceptance, 0071 dispatch packet, and approved plan; technical disposition APPROVE_TECHNICAL, overall NEEDS_CONTEXT.",
+    "separate_boundary": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains separate and unchanged; no successor-enumeration/snapshot work is included in this request."
+  },
+  "owner_decision_requested": {
+    "question": "Does the current Area C Goal plus the user direction to continue after Task 6 acceptance authorize bounded C03 v1.0.3 product implementation from exact A despite the approved plan\u2019s explicit product-implementation exclusion, or must implementation wait for separately authorized plan/scope authority?",
+    "options": [
+      {
+        "id": "AUTHORIZE_BOUNDED_C03_V103",
+        "meaning": "Explicitly authorize the already-bounded C03 v1.0.3 implementation lane from exact A without changing the approved plan, and allow the unchanged candidate 59c23f3d... to receive a fresh independent review for acceptance."
+      },
+      {
+        "id": "KEEP_PLAN_BOUNDARY",
+        "meaning": "Affirm that the plan excludes C03 product implementation; keep candidate 59c23f3d... unaccepted and require a separately authorized plan/scope decision before further C03 implementation."
+      }
+    ],
+    "recommended_action": "AUTHORIZE_BOUNDED_C03_V103 if the intended scope of the current Area Goal is to execute C03 after Task 6 readiness; otherwise KEEP_PLAN_BOUNDARY."
+  },
+  "independent_work_exhaustion": {
+    "C03_build": "candidate produced, repair RED observed, 38 focused tests pass, exact verification 0077 VERIFIED_PASS; review authority disposition NEEDS_CONTEXT",
+    "C04": "HARD_BUILD_DEPENDENCY on accepted full C03; not dispatchable",
+    "C05": "HARD_BUILD_DEPENDENCY on C04 and external B05 source availability; not dispatchable",
+    "other_independent_C_work": "NONE safely executable under current authority"
+  },
+  "terminal_disposition": {
+    "area_status": "OWNER_ACTION_REQUIRED",
+    "candidate_acceptance": "NOT_GRANTED",
+    "C04_C05": "LOCKED",
+    "reason": "No safe independent C task remains. Exact C03 technical evidence is complete, but fresh independent review identified a substantive authority gap between the Area Goal/user continuation wording and the approved plan exclusion."
+  }
+}
