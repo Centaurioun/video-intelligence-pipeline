@@ -1,0 +1,34 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E04-PREVIEW-AUTH-V2-20261006-g02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "terminal_status": "DONE",
+  "TASK": "Reject booleans in v2 measured output integer fields",
+  "STATUS": "DONE",
+  "BRANCH": "execution/h3-e04-preview-auth-v2-20261006-g02",
+  "BASE_SHA": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+  "BASE_TREE": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+  "HEAD_SHA": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "HEAD_TREE": "13146aec830e9698a7b2ad68563fb43688e573ff",
+  "CHANGED_PATHS": [
+    "src/vip_fvs/local_preview.py",
+    "tests/vip_fvs/unit/test_local_preview.py",
+    ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json"
+  ],
+  "SUMMARY": "Added bool rejection regressions for all five v2 output measurement integer fields, observed all five failing before implementation, then enforced type(value) is int in v2 PreviewArtifact validation. Existing v1 digest compatibility and render_preview behavior remain unchanged.",
+  "TESTS": {
+    "behavioral_red": {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py -k bool_output_integer_fields",
+      "result": "RED: 5 failed; each bool-valued output field was accepted"
+    },
+    "focused_green": {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+      "result": "PASS: 13 passed"
+    },
+    "git_diff_check": "PASS"
+  },
+  "PUSH_STATUS": "IMPLEMENTATION_PUSHED_NON_FORCE; RECEIPT_PUSH_PENDING_NON_FORCE"
+}
