@@ -1,0 +1,23 @@
+{
+  "correction_id": "H3-E04-G11-CANDIDATE-VS-TERMINAL-TREE-CORRECTION-20261006-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "supersedes_field": ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json:candidate.terminal_branch_tree",
+  "historical_pair": {
+    "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+    "candidate_tree": "ebdaf28b65b452b443fc04bcfe88d0a893154fb3"
+  },
+  "verified_git_objects": {
+    "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+    "candidate_tree": "ebdaf28b65b452b443fc04bcfe88d0a893154fb3",
+    "terminal_branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
+    "terminal_branch_head": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+    "terminal_branch_tree": "1e9c26a061586480de6fba5b943075fb48864ee0",
+    "candidate_is_terminal_ancestor": true
+  },
+  "g12_base": {
+    "sha": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+    "tree": "1e9c26a061586480de6fba5b943075fb48864ee0"
+  },
+  "explanation": "The E04 g11 candidate commit cf3e... has tree ebdaf.... The later terminal branch commit 22d1... adds the terminal receipt and has tree 1e9c.... The old controller reconciliation paired the terminal_branch_head with the candidate commit tree. The g12 task correctly launches from the terminal commit/tree pair.",
+  "disposition": "APPEND_ONLY_CORRECTION; historical receipt remains unchanged; this correction supersedes only the terminal_branch_tree field."
+}
