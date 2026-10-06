@@ -1,0 +1,90 @@
+{
+  "schema_version": "area-controller-peer-review-receipt-v1",
+  "task_packet_id": "E02-MAT1-CANDIDATE-REVIEW-20261006-G01",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "terminal_status": "DONE",
+  "disposition": "APPROVE",
+  "candidate": {
+    "branch": "implementation/e02-mat1-20261006-g01",
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "dependency_sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "dependency_tree": "63688e31fb063509ad23c64551dee519e2997b14"
+  },
+  "review": {
+    "changed_path_count": 7,
+    "changed_paths": [
+      "src/gate3/functional_prototype.py",
+      "src/gate3/refinement.py",
+      "src/gate3/refinement_request.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ],
+    "candidate_blobs_equal_pinned_e01_dependency": "PASS",
+    "candidate_changed_paths_within_authorized_set": "PASS",
+    "git_diff_check": "PASS",
+    "findings": [],
+    "evidence": [
+      {
+        "file": "src/gate3/refinement_request.py",
+        "lines": [16, 76],
+        "finding": "Frozen request envelope requires a lowercase SHA-256 digest, exact integer PTS endpoints, a non-empty half-open interval, and a valid optional rational timebase."
+      },
+      {
+        "file": "src/vip_fvs/refinement_adapter.py",
+        "lines": [38, 50],
+        "finding": "Named source hashing refuses a final-component symlink and non-regular files."
+      },
+      {
+        "file": "src/vip_fvs/refinement_adapter.py",
+        "lines": [162, 251],
+        "finding": "Adapter checks expected digest, measured stream and timebase, requests the exact source PTS interval, rechecks source digest, and refuses a refinement that is not binding-eligible MEASURED evidence."
+      },
+      {
+        "file": "src/gate3/refinement.py",
+        "lines": [161, 226],
+        "finding": "Binding requires a well-formed request identity whose digest and source-native interval match the record."
+      },
+      {
+        "file": "src/gate3/refinement.py",
+        "lines": [377, 449],
+        "finding": "Authoritative binding remeasures or verifies named bytes and enforces exact stream, PTS enumeration, timebase, measured DTS/reorder evidence, tail, and request constraints."
+      },
+      {
+        "file": "tests/vip_fvs/adversarial/test_temporal_authority.py",
+        "lines": [1, 792],
+        "finding": "Adversarial coverage exercises malformed or mismatched request identity, request digest binding, locator mismatch, invalid timebases, deterministic identity, and source identity separation."
+      },
+      {
+        "file": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+        "lines": [1, 1440],
+        "finding": "Reviewed test changes for request-envelope validation and source-native authority paths."
+      },
+      {
+        "file": "tests/vip_fvs/unit/test_refinement_adapter.py",
+        "lines": [1, 99],
+        "finding": "Reviewed adapter regression coverage for request-driven refinement and fail-closed refusals."
+      }
+    ],
+    "runtime_tests": {
+      "executed": false,
+      "reason": "This review task was a static candidate review; the authorized focused runtime command is assigned to the separate exact-verification task. The writer receipt reports its candidate-local .venv absent and that focused pytest was not started.",
+      "interpretation": "APPROVE is based on exact pinned dependency identity, source and test review, and diff checks; it does not claim a runtime test pass."
+    }
+  },
+  "evidence_branch": "review/e02-mat1-candidate-20261006-g01",
+  "receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-CANDIDATE-REVIEW/g01.json",
+  "push": {
+    "mode": "non-force",
+    "status": "PENDING"
+  }
+}
