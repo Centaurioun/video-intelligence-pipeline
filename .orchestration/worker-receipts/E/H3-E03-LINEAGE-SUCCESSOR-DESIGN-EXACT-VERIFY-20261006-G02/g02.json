@@ -1,0 +1,52 @@
+{
+  "schema_version": "area-exact-verification-receipt-v1",
+  "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02",
+  "task_type": "EXACT_DESIGN_PACKAGE_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "verdict": "VERIFIED_PASS",
+  "requested_routing": {
+    "model": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "observed_routing": {
+    "model": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium",
+    "evidence": "Delegated task execution context specified MODEL=Luna and REASONING=Medium."
+  },
+  "candidate": {
+    "branch": "design/h3-e03-lineage-successor-20261006-g03",
+    "sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+    "package_commit": "6246ca602fd2edcf4ed786caf75225e1a7ccb503",
+    "package_tree": "be2a56fff2e54388ff9de6960892f33f78f95b1f",
+    "verification_branch": "verification/h3-e03-lineage-successor-design-20261006-g02"
+  },
+  "terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02/g02.json",
+  "checks": {
+    "candidate_identity": "PASS: expected HEAD 5d923fa80938becea31a6db3370364f6f3a86b74, tree faa1d837b45724c24df89e0620d692df2d0c7bfb, verification branch verification/h3-e03-lineage-successor-design-20261006-g02 observed.",
+    "package_identity": "PASS: package commit 6246ca602fd2edcf4ed786caf75225e1a7ccb503 has tree be2a56fff2e54388ff9de6960892f33f78f95b1f.",
+    "changed_paths": "PASS: package delta from 4d51c051f58f021f7abf0ab95f7fbaa535369fbe contains only spec, core JSON, core.md, overlay, contract identity, and unique g03 repair receipt. Terminal commit itself adds only the g03 repair receipt. No schema, registry, shared contract, product, test, or E04 files changed.",
+    "json_parse": "PASS: core JSON, overlay JSON, contract identity JSON, and g03 receipt parse successfully.",
+    "diff_check": "PASS: git diff --check 4d51c051f58f021f7abf0ab95f7fbaa535369fbe 5d923fa80938becea31a6db3370364f6f3a86b74 returned exit 0.",
+    "core_markdown_hash": "PASS: SHA-256 of exact raw core.md bytes is 3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515; equals core.prompt_core.sha256 and contract_identity.prompt_core_artifact.sha256. No canonical self-field hash was computed.",
+    "source_fingerprints": "PASS: all eight frozen_contracts git_blob_sha1 values in contract identity resolve identically at their recorded refs; real_plan.py, review_bundle.py, and human_decision.py values also match core consumed_contracts at accepted E03 9258dfcbb033e63d5658da49532879a28f3bec91.",
+    "product_launch_base": "PASS: overlay binds execution/h3-e03-integrated-20261006-g01 at 9258dfcbb033e63d5658da49532879a28f3bec91, tree 346564f5bdf145d5d40fa3ef1c51e2bed2140761, source src/vip_fvs/real_plan.py blob dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3; observed tree/blob match.",
+    "ancestry": {
+      "command": "git merge-base --is-ancestor 6246ca602fd2edcf4ed786caf75225e1a7ccb503 5d923fa80938becea31a6db3370364f6f3a86b74",
+      "exit_code": 0,
+      "meaning": "Package commit is an ancestor of the terminal candidate commit.",
+      "note": "This verifies package-to-terminal ancestry only. No E03-to-E04 ancestry claim is made."
+    },
+    "consumed_contracts_equality": "PASS: core.prompt_core.consumed_contracts exactly equals overlay.consumed_contracts.",
+    "write_path_equality": "PASS: overlay.design_task_write_paths exactly equals contract_identity.write_domain and contains only the current package paths plus unique g03 receipt.",
+    "implementation_authority": "PASS: overlay implementation_authorized, implementation_plan_authorized, and dispatch_writer_authorized are all false.",
+    "scope": "PASS: exact package delta includes no schema, registry, shared contract, product, tests, or E04 changes."
+  },
+  "findings": [],
+  "g01_false_method_claim": "Not adopted. The G01 controller reconciliation records its canonical prompt_core-minus-digest calculation as incompatible with the current renderer/preflight/Atlas convention. This verification used raw sibling core.md UTF-8 bytes. The prior inaccurate E03-to-E04 ancestry subclaim was not repeated; the recorded ancestry command checks package commit to terminal candidate only.",
+  "remote_durability": "The verification branch had no origin ref before push; pending this receipt commit and non-force push.",
+  "observed_at_utc": "2026-10-06T09:45:17Z"
+}
