@@ -43,14 +43,17 @@
     },
     {
       "task": "C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082",
-      "status": "DISPATCHED; awaiting Git terminal receipt; candidate unchanged",
+      "status": "VERIFIED_PASS; exact candidate and all required checks passed; acceptance still waits for independent review",
       "worker_mode": "PEER_THREAD",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "thread_id": "01a1114d-4966-7720-bf3b-5a2728e69980",
       "branch": "verify/c03-lifecycle-v103-post-auth-areaC-v3-0082",
       "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
-      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082.json"
+      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082.json",
+      "terminal_head": "17ae71299b7ed8b63ef110ff8f3bc236ff205d39",
+      "receipt_blob": "d4fcd19fe3601630f7235248eb060f952265a8b1",
+      "disposition_path": ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-disposition.json"
     }
   ],
   "dependency_waits": [
@@ -73,6 +76,7 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-disposition.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-packet.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-review-0081-packet.json",
     ".orchestration/area-control/C/ledger/c03-ready-for-execution-handoff-20261006.json",

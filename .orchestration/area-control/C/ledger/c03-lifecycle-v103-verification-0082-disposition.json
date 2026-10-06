@@ -1,0 +1,26 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "goal_id": "C03_V103_IMPLEMENTATION_AND_AREA_CONTINUATION",
+  "task": "C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082",
+  "status": "VERIFIED_PASS",
+  "candidate": {
+    "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "branch": "repair/c03-lifecycle-v103-removal-disposition-areaC-v3-0074",
+    "terminal_head": "2c54144fabab0ac048af17fc112770c870cadc22"
+  },
+  "verifier_receipt": {
+    "branch": "verify/c03-lifecycle-v103-post-auth-areaC-v3-0082",
+    "terminal_head": "17ae71299b7ed8b63ef110ff8f3bc236ff205d39",
+    "path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082.json",
+    "blob": "d4fcd19fe3601630f7235248eb060f952265a8b1"
+  },
+  "summary": "Fresh exact verification passed: 38 focused tests; candidate ancestry, terminal receipt, and write-domain checks; diff-check; exact packet and BUILD workspace preflights; canonical Atlas verifier with required prompt metadata; original chronological feature RED preserved as NOT_OBSERVED.",
+  "acceptance": "NOT_GRANTED_PENDING_INDEPENDENT_REVIEW",
+  "observed_routing": "NOT_AVAILABLE_TO_WORKER",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  }
+}
