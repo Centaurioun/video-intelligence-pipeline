@@ -29,7 +29,10 @@
     {
       "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-REVIEW-20261006-G01",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCH_READY",
+      "status": "DISPATCHED",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "clientThreadId": "client-new-thread:b6579db0-46b7-4b7b-885f-9bc5744eb1f6",
       "candidate_branch": "review/h3-e03-plan-lineage-proposal-20261006-g01",
       "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
       "subject_sha": "0e39619182eb66c0340694414a241c29787a3446",
@@ -38,7 +41,10 @@
     {
       "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G01",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCH_READY",
+      "status": "DISPATCHED",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "clientThreadId": "client-new-thread:c999369d-5028-4d92-960a-0a960c4b8ff4",
       "candidate_branch": "verification/h3-e03-plan-lineage-proposal-20261006-g01",
       "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
       "subject_sha": "0e39619182eb66c0340694414a241c29787a3446",
@@ -199,7 +205,9 @@
     ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-git-checkpoint-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-recovery-20261006-g01.json",
     ".orchestration/area-control/E/tasks/H3-E03-PLAN-LINEAGE-PROPOSAL-REVIEW-20261006-G01.json",
-    ".orchestration/area-control/E/tasks/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G01.json"
+    ".orchestration/area-control/E/tasks/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G01.json",
+    ".orchestration/area-control/E/receipts/h3-e03-plan-lineage-proposal-review-20261006-g01-dispatch.json",
+    ".orchestration/area-control/E/receipts/h3-e03-plan-lineage-proposal-exact-verify-20261006-g01-dispatch.json"
   ],
   "updated_at": "2026-10-06T10:27:49.127876+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
