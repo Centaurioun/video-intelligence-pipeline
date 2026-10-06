@@ -21,25 +21,7 @@
       "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9"
     }
   ],
-  "active_tasks": [
-    {
-      "task_id": "H3-E03-REAL-PLAN-ASSEMBLY-20261006-g01",
-      "role": "H4_REAL_PLAN_ASSEMBLY",
-      "status": "DISPATCHED",
-      "worker_mode": "PEER_THREAD",
-      "candidate_branch": "execution/h3-e03-real-plan-assembly-20261006-g01",
-      "task_packet": ".orchestration/area-control/E/tasks/H3-E03-REAL-PLAN-ASSEMBLY-20261006-g01.json",
-      "terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json",
-      "requested_model": "gpt-6-luna",
-      "requested_reasoning": "medium",
-      "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
-      "base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
-      "clientThreadId": "client-new-thread:8dbbd22f-00b2-46c5-98ab-1ccf777956bb",
-      "observed_model": "NOT_OBSERVED",
-      "observed_reasoning": "NOT_OBSERVED",
-      "remote_branch_head": "e18984fb747b1afba81bbd9eedf6c934aa47d240"
-    }
-  ],
+  "active_tasks": [],
   "dependency_waits": [],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
@@ -109,9 +91,11 @@
     ".orchestration/area-control/E/receipts/E03-successor-overlay-adoption-20261006-g02.json",
     ".orchestration/area-control/E/receipts/h4-editorial-assembly-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/h4-real-plan-assembly-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E03-editorial-checkpoint-reconciliation-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E03-editorial-checkpoint-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E03-real-plan-checkpoint-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E03-integrated-candidate-freeze-20261006-g01.json"
   ],
-  "updated_at": "2026-10-06T07:08:57+03:00",
+  "updated_at": "2026-10-06T07:12:57+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
@@ -158,5 +142,12 @@
     "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
     "adoption_receipt": ".orchestration/area-control/E/receipts/E03-successor-overlay-adoption-20261006-g02.json",
     "gates_receipt": ".orchestration/area-control/E/receipts/E03-successor-authority-gates-reconciliation-20261006-g02.json"
+  },
+  "active_candidate": {
+    "task_id": "H3-E03",
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "status": "FROZEN_PENDING_REVIEW_AND_EXACT_VERIFICATION"
   }
 }

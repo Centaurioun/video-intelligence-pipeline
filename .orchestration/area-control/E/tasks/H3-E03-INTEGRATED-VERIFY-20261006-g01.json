@@ -1,0 +1,71 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E03-INTEGRATED-VERIFY-20261006-g01",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "task_type": "EXACT_CANDIDATE_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "subject": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"
+  },
+  "authority": {
+    "reconciliation_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
+    "frozen_core_blob": "1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+    "consumer_fingerprints": {
+      "vip_fvs_review_bundle": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+      "vip_fvs_human_decision": "ab57eede1c435d8d209f3a6160338876152199e0"
+    }
+  },
+  "verification_requirements": [
+    "Fetch and verify the exact remote candidate branch equals subject SHA/tree, exact launch base/tree ancestry, clean isolated checkout, and authorized changed paths.",
+    "Run the listed focused tests on the exact subject, plus any minimal necessary frozen-core regressions; record full commands, exit status, and summary.",
+    "Check deterministic multi-selection bindings, per-selection ACCEPT/measured/source/revision pins, exact decision target revision, same-track overlap refusal, revision-1/no-supersedes and later immediate-prior lineage, sealed v1 readback and v2 roundtrip, source_revision_ids, no fabricated policy/principal authority, export_eligible=false.",
+    "Confirm no prohibited media/provider/model/export/Gate/main activity.",
+    "Do not modify the subject candidate. Write only the unique verification receipt path."
+  ],
+  "required_result": "VERIFICATION=VERIFIED_PASS or VERIFICATION=VERIFIED_FAIL or VERIFICATION=NEEDS_CONTEXT",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-INTEGRATED-VERIFICATION/g01.json",
+  "candidate_branch": "verification/h3-e03-integrated-20261006-g01",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-INTEGRATED-VERIFICATION/g01.json"
+  ],
+  "prohibitions": [
+    "No product edits",
+    "No protected/archive-media use",
+    "No provider/cloud calls or model downloads",
+    "No production render/export or Gate promotion",
+    "No canonical-main integration",
+    "No force push"
+  ],
+  "tests": [
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/gate3/test_fvs_synthetic.py",
+    "git diff --check"
+  ],
+  "receipt_contract": [
+    "TASK",
+    "STATUS",
+    "worker_mode=PEER_THREAD",
+    "requested_model",
+    "requested_reasoning",
+    "subject_sha",
+    "subject_tree",
+    "verification_disposition",
+    "commands",
+    "results",
+    "durable_handoff",
+    "PUSH_STATUS"
+  ],
+  "do_not_wait_for_parent_chat": true
+}

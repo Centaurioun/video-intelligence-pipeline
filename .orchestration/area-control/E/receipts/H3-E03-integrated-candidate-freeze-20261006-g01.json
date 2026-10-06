@@ -1,0 +1,37 @@
+{
+  "schema_version": "area-controller-integrated-candidate-freeze-v1",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "task_id": "H3-E03",
+  "candidate_branch": "execution/h3-e03-integrated-20261006-g01",
+  "candidate_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "candidate_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "launch_base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "launch_base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+  "remote_branch_exact": true,
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E03/lanes/editorial-assembly/g01.json",
+    ".orchestration/remaining-work/runs/H3-E03/lanes/real-plan-assembly/g01.json",
+    ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json",
+    ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json",
+    "src/vip_fvs/editorial_plan.py",
+    "src/vip_fvs/real_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan.py",
+    "tests/vip_fvs/unit/test_real_plan.py"
+  ],
+  "integration_method": "Controller cherry-picked both disjoint H4 product commits and the real-plan terminal receipt commit onto a fresh branch rooted at exact H3-E02-R launch base. Original worker branches and receipts remain unchanged.",
+  "focused_tests": "PASS: 45 passed across editorial plan, real plan, real-plan revision binding, and Gate-3 synthetic plan regression.",
+  "workspace_verifier": {
+    "exit_status": 1,
+    "secret_scan": "PASS; no tracked high-confidence secret matches",
+    "context_failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+    ]
+  },
+  "worker_reconciliations": [
+    ".orchestration/area-control/E/receipts/H3-E03-editorial-checkpoint-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E03-real-plan-checkpoint-reconciliation-20261006-g01.json"
+  ],
+  "disposition": "FROZEN_FOR_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION; NOT_YET_ACCEPTED",
+  "frozen_at": "2026-10-06T04:12:57Z"
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-controller-worker-checkpoint-reconciliation-v1",
+  "task_id": "H3-E03-REAL-PLAN-ASSEMBLY-20261006-g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "worker_terminal_status": "DONE",
+  "candidate_branch": "execution/h3-e03-real-plan-assembly-20261006-g01",
+  "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+  "implementation_sha": "afee3b49c01ff0a76fd322a9a90d939a5646db30",
+  "implementation_tree": "0c618ec523418b2719b3ec1b592e162e25a3966e",
+  "receipt_commit_sha": "3a297965c45540cf7686f33aba3c54b7507cab1b",
+  "receipt_commit_tree": "2a519975044d398ecd73f408c57b8237a2c86dc8",
+  "remote_branch_head": "3a297965c45540cf7686f33aba3c54b7507cab1b",
+  "candidate_is_exactly_pushed": true,
+  "worktree_clean_at_reconciliation": true,
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E03/lanes/real-plan-assembly/g01.json",
+    ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json",
+    "src/vip_fvs/real_plan.py",
+    "tests/vip_fvs/unit/test_real_plan.py"
+  ],
+  "authorized_path_check": "PASS",
+  "worker_receipt_path": ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json",
+  "worker_receipt_immutability": "PRESERVED",
+  "receipt_disposition": "Worker receipt accurately binds implementation commit/tree and confirms implementation push; its push field explicitly says terminal receipt push was pending at authoring. Remote branch tip proves the receipt commit itself was later pushed.",
+  "tdd_evidence": "Worker receipt records 7 passed and 2 expected failures on pre-implementation source; candidate focused tests pass 10.",
+  "integration_disposition": "DURABLE_LANE_CHECKPOINT; H3-E03 COMBINED CANDIDATE, FEATURE REVIEW, EXACT VERIFICATION, AND ACCEPTANCE REMAIN PENDING",
+  "reconciled_at": "2026-10-06T04:12:57Z"
+}

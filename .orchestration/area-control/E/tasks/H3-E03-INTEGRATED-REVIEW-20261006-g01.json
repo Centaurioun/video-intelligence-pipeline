@@ -1,0 +1,83 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E03-INTEGRATED-REVIEW-20261006-g01",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "task_type": "INDEPENDENT_FEATURE_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "subject": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"
+  },
+  "authority": {
+    "reconciliation_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
+    "frozen_core_blob": "1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+    "accepted_dependencies": {
+      "H3-E01": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "E02-MAT1": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+      "H3-E02-R": "e18984fb747b1afba81bbd9eedf6c934aa47d240"
+    }
+  },
+  "read_scope": [
+    "src/vip_fvs/editorial_plan.py",
+    "src/vip_fvs/real_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan.py",
+    "tests/vip_fvs/unit/test_real_plan.py",
+    "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+    "src/gate3/plan.py",
+    "src/gate3/placement.py",
+    "src/gate3/editorial.py",
+    ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json",
+    ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json",
+    ".orchestration/area-control/E/receipts/H3-E03-editorial-checkpoint-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E03-real-plan-checkpoint-reconciliation-20261006-g01.json"
+  ],
+  "review_requirements": [
+    "Review only exact subject SHA/tree; independently assess frozen-core requirements, data/provenance binding, deterministic identity, exact timebase/half-open intervals, overlap, revisions/supersedes, sealed v1/v2 compatibility, current decisions, and export authority false by default.",
+    "Check changed paths are authorized and no protected media/providers/cloud/model downloads/production render/export/Gate promotion/canonical-main edits occurred.",
+    "Evaluate test coverage and implementation edge cases. Chronological TDD RED for editorial lane is NOT_OBSERVED in its worker receipt; controller efficacy check documented two expected failures against base and five passes on candidate. Real-plan worker records TDD RED.",
+    "Do not modify the subject candidate. Write only the unique review receipt path."
+  ],
+  "required_result": "REVIEW=APPROVE or REVIEW=REQUEST_CHANGES with exact findings and severity",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-INTEGRATED-REVIEW/g01.json",
+  "candidate_branch": "review/h3-e03-integrated-20261006-g01",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-INTEGRATED-REVIEW/g01.json"
+  ],
+  "prohibitions": [
+    "No product edits",
+    "No protected/archive-media use",
+    "No provider/cloud calls or model downloads",
+    "No production render/export or Gate promotion",
+    "No canonical-main integration",
+    "No force push"
+  ],
+  "tests": [
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/gate3/test_fvs_synthetic.py"
+  ],
+  "receipt_contract": [
+    "TASK",
+    "STATUS",
+    "worker_mode=PEER_THREAD",
+    "requested_model",
+    "requested_reasoning",
+    "subject_sha",
+    "subject_tree",
+    "review_disposition",
+    "findings",
+    "durable_handoff",
+    "PUSH_STATUS"
+  ],
+  "do_not_wait_for_parent_chat": true
+}
