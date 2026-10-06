@@ -207,6 +207,27 @@
         "test_format_checker_rejects_invalid_timestamp",
         "test_pinned_validator_version_is_available"
       ]
+    },
+    {
+      "requirement": "aggregation independently revalidates exactly four identity-bound gate records and their digest map, including forged GateSetResult instances",
+      "module": "test_records.py",
+      "tests": [
+        "test_aggregation_revalidates_gate_set_contents_and_edges"
+      ]
+    },
+    {
+      "requirement": "semantic-space model, revision, weight, and image-preprocessing bindings match subject identity fields",
+      "module": "test_records.py",
+      "tests": [
+        "test_semantic_space_subject_edges_must_match"
+      ]
+    },
+    {
+      "requirement": "all UTC-suffixed timestamp schemas reject nonzero offsets and accept UTC Z or +00:00",
+      "module": "test_schema_validation.py",
+      "tests": [
+        "test_all_utc_timestamp_fields_reject_non_utc_offsets_and_accept_zero_offset"
+      ]
     }
   ],
   "manifest_v2_consumed_api": {

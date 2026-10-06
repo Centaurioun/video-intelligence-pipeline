@@ -64,7 +64,11 @@ def build_subject_identity(payload: object) -> SubjectIdentityResult:
     assigned_paths=[path for role_paths in payload["role_assignment"].values() for path in role_paths]
     if len(assigned_paths)!=len(set(assigned_paths)) or any(not path or path.startswith("/") or ".." in path.split("/") for path in assigned_paths):
         return SubjectIdentityResult("REFUSED",None,_refusal("IDENTITY","CROSS_RECORD_MISMATCH","role paths must be unique relative paths"))
-    if payload["space_id"]!=expected or semantic["weights_sha256"]!=payload["raw_weights_content_sha256"] or len(payload["role_assignment"]["runtime_weight"])!=1:
+    if (payload["space_id"]!=expected or semantic["model_identity"]!=payload["model_identity"]
+        or semantic["frozen_revision"]!=payload["immutable_revision"]
+        or semantic["weights_sha256"]!=payload["raw_weights_content_sha256"]
+        or semantic["image_preprocessing_digest"]!=payload["image_preprocessing_digest"]
+        or len(payload["role_assignment"]["runtime_weight"])!=1):
         return SubjectIdentityResult("REFUSED",None,_refusal("IDENTITY","CROSS_RECORD_MISMATCH","subject semantic identity mismatch"))
     return SubjectIdentityResult("VALID",record_digest("subject",payload))
 
@@ -117,8 +121,15 @@ def validate_gate_set(gates: Sequence[Mapping[str, object]], final_identity: Fin
 
 def aggregate_admission(final_identity: FinalIdentity, gates: GateSetResult, attestation: Mapping[str, object]) -> AggregationResult:
     approved=validate_owner_attestation(attestation,final_identity,final_identity.license_disposition_record_sha256)
-    admitted=gates.status=="VALID" and all(g.get("status")=="PASS" for g in gates.results) and approved
-    return AggregationResult("ADMITTED" if admitted else "NOT_ADMITTED",final_identity.candidate_identity_sha256,str(final_identity.record["purpose"]),dict(gates.digests),record_digest("owner_attestation",dict(attestation)) if approved else None)
+    # GateSetResult is a convenience dataclass, not an unforgeable trust token.
+    # Re-validate its complete contents and independently recompute every edge.
+    fresh=validate_gate_set(gates.results,final_identity) if isinstance(gates,GateSetResult) else GateSetResult("INVALID",(),{},("GATE_SET_TYPE_INVALID",))
+    gate_set_valid=(gates.status=="VALID" and fresh.status=="VALID"
+        and dict(gates.digests)==dict(fresh.digests)
+        and set(gates.digests)==set(_GATE_KEYS))
+    admitted=gate_set_valid and all(g.get("status")=="PASS" for g in fresh.results) and approved
+    digests=dict(fresh.digests) if fresh.status=="VALID" else {}
+    return AggregationResult("ADMITTED" if admitted else "NOT_ADMITTED",final_identity.candidate_identity_sha256,str(final_identity.record["purpose"]),digests,record_digest("owner_attestation",dict(attestation)) if approved else None)
 
 
 def _is_digest(value: str) -> bool:

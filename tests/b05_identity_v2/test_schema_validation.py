@@ -180,6 +180,19 @@ def test_attestation_rejects_unknown_key():
     assert validate_instance(value, "b05-owner-attestation.v2").status == "INVALID"
 
 
+def test_all_utc_timestamp_fields_reject_non_utc_offsets_and_accept_zero_offset():
+    targets=[("owner-attestation.v2.json","b05-owner-attestation.v2","decision_timestamp_utc"),
+             ("source-trust-root.v2.json","h3-b05-source-trust-root-record.v2","decision_timestamp_utc"),
+             ("admission-gate-result.v2.json","b05-admission-gate-result.v2","evaluated_at_utc"),
+             ("admission-aggregation.v2.json","b05-admission-aggregation.v2","evaluated_at_utc")]
+    for filename,schema_id,field in targets:
+        schema=json.loads((ROOT/filename).read_text()); sample=_sample(schema)
+        sample[field]="2026-01-01T01:00:00+01:00"
+        assert validate_instance(sample,schema_id).status=="INVALID", (filename,"non-UTC offset accepted")
+        sample[field]="2026-01-01T00:00:00+00:00"
+        assert validate_instance(sample,schema_id).status=="VALID", (filename,"UTC zero offset rejected")
+
+
 def test_gate_rejects_unknown_check_key():
     schema = json.loads((ROOT / "admission-gate-result.v2.json").read_text())
     value = _sample(schema); value["checks"]["unexpected"] = True

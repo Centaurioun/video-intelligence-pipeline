@@ -22,6 +22,7 @@ def api():
 def subject():
     schema=json.loads((ROOT/"schemas/b05-identity-processor-v2/subject-identity.v2.json").read_text())
     value=_sample(schema); value["raw_weights_content_sha256"]="2"*64; value["semantic_space"]["weights_sha256"]="2"*64
+    value["semantic_space"]["frozen_revision"]=value["immutable_revision"]
     value["role_assignment"]["runtime_weight"]=["synthetic.bin"]
     value["space_id"]=hashlib.sha256(canonical_json_bytes(value["semantic_space"])).hexdigest()
     return value
@@ -50,6 +51,13 @@ def test_space_id_recomputed():
 def test_space_id_mismatch_refuses():
     value=subject(); value["space_id"]="0"*64
     assert api().build_subject_identity(value).status=="REFUSED"
+
+
+@pytest.mark.parametrize("field,value",[("model_identity","other-model"),("frozen_revision","other-revision"),("image_preprocessing_digest","f"*64)])
+def test_semantic_space_subject_edges_must_match(field,value):
+    value_payload=subject(); value_payload["semantic_space"][field]=value
+    value_payload["space_id"]=hashlib.sha256(canonical_json_bytes(value_payload["semantic_space"])).hexdigest()
+    assert api().build_subject_identity(value_payload).status=="REFUSED"
 
 
 def test_final_identity_has_exact_five_fields():
@@ -111,6 +119,21 @@ def test_admitted_requires_all_gates_and_approved_attestation():
     schema=json.loads((ROOT/"schemas/b05-identity-processor-v2/owner-attestation.v2.json").read_text())
     attestation=_sample(schema); attestation["candidate_identity_sha256"]=fr.candidate_identity_sha256; attestation["purpose"]=PURPOSE; attestation["license_disposition_record_sha256"]=fr.license_disposition_record_sha256
     assert api_module.aggregate_admission(fr,gates,attestation).status=="ADMITTED"
+
+
+@pytest.mark.parametrize("mutation",["empty","missing","duplicate","wrong_identity","forged_digest"])
+def test_aggregation_revalidates_gate_set_contents_and_edges(mutation):
+    fr,_,_=final_fixture(); api_module=api(); valid=api_module.validate_gate_set(_gates(fr),fr)
+    schema=json.loads((ROOT/"schemas/b05-identity-processor-v2/owner-attestation.v2.json").read_text())
+    attestation=_sample(schema); attestation["candidate_identity_sha256"]=fr.candidate_identity_sha256; attestation["purpose"]=PURPOSE; attestation["license_disposition_record_sha256"]=fr.license_disposition_record_sha256
+    if mutation=="empty": forged=api_module.GateSetResult("VALID",(),{})
+    elif mutation=="missing": forged=api_module.GateSetResult("VALID",valid.results[:-1],dict(valid.digests))
+    elif mutation=="duplicate": forged=api_module.GateSetResult("VALID",valid.results+(valid.results[0],),dict(valid.digests))
+    elif mutation=="wrong_identity":
+        changed=[dict(g) for g in valid.results]; changed[0]["candidate_identity_sha256"]="f"*64
+        forged=api_module.GateSetResult("VALID",tuple(changed),dict(valid.digests))
+    else: forged=api_module.GateSetResult("VALID",valid.results,{k:"0"*64 for k in valid.digests})
+    assert api_module.aggregate_admission(fr,forged,attestation).status=="NOT_ADMITTED"
 
 
 def test_gate_pass_rejects_false_required_check():

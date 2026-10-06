@@ -61,7 +61,8 @@
     },
     "evaluated_at_utc": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|\\+00:00)$"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
