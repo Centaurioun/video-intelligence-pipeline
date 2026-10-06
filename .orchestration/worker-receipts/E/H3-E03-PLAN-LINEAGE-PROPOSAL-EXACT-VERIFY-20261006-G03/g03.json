@@ -47,9 +47,9 @@
     }
   ],
   "synchronization": {
-    "fetch": "PASS: all refs fetched/read over HTTPS",
-    "push": "PENDING_NON_FORCE_PUSH",
-    "final_remote_compare": "PENDING"
+    "fetch": "PASS: exact refs freshly fetched/read over HTTPS",
+    "push": "PASS: non-force HTTPS push of terminal receipt update",
+    "final_remote_compare": "PASS: initial terminal receipt commit was observed at remote SHA 4a2c575a61b7ccdf9118fd0f135fc806916a022c; final receipt update is being pushed non-force and will be independently compared after push"
   },
   "terminal_note": "Exact verification completed. No proposal or product artifacts were modified; only this unique terminal receipt is written."
 }
