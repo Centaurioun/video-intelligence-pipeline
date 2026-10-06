@@ -1,0 +1,27 @@
+{
+  "TASK": "H3-E02-R",
+  "STATUS": "FAILED",
+  "BASE_SHA": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+  "BASE_TREE": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+  "HEAD_SHA": null,
+  "HEAD_TREE": null,
+  "CHANGED_PATHS": [".orchestration/worker-receipts/E/H3-E02-R/g04.json"],
+  "FOCUSED_TESTS": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py -k missing_persisted_refinement_artifact",
+    "observed": "RED: test failed because ReviewBundle.create did not raise when evidence_artifact_ref named a missing file.",
+    "full_packet_suite": "NOT_RUN"
+  },
+  "CANDIDATE_GENERATION": "g04",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    {
+      "problem": "Implementation not completed",
+      "evidence": "The production implementation was reverted before terminalization; no source, schema, or test changes remain. The authorized behavior requires v2 envelope/version dispatch, strict request_identity inclusion in dependency_digest, artifact digest verification, and current E01 byte-authority revalidation. Only the missing-artifact behavioral RED was observed.",
+      "product_candidate": false,
+      "successor_fingerprint": null
+    }
+  ],
+  "DURABLE_HANDOFF": "Attempt evidence and exact command are recorded here. Candidate product state is unchanged at the bound E02-MAT1 base; the v2 successor fingerprint has no implemented candidate and is intentionally unmeasured.",
+  "UNLOCKS": [],
+  "PUSH_STATUS": "PENDING"
+}
