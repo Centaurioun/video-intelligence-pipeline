@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E04-REAL-PREVIEW-20261006-g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "terminal_status": "NEEDS_CONTEXT",
+  "TASK": "H3-E04 local preview generalization for accepted REAL plan revisions",
+  "STATUS": "NEEDS_CONTEXT",
+  "BASE_SHA": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "HEAD_SHA": "790739bbd37e4f64f8ee6c9571a1ca6d1deae471",
+  "HEAD_TREE": "fd14a24310307c388c4747e6f1e02184a0990299",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g01.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g01.json"
+  ],
+  "PROBLEM": "E04-GENERATED-REAL-MEDIA-FIXTURE-001",
+  "SUMMARY": "Observed behavioral RED for the missing generalized plan-preview entrypoint. The required real-tools tests cannot currently reach preview behavior: the existing lifecycle fixture fails current E01 byte-authority revalidation, and the multi-selection plan fixture is synthetic but not decodable by installed ffmpeg. No unverified implementation was retained. Needs a generated, byte-authoritative, decodable multi-source fixture to continue TDD.",
+  "FOCUSED_TESTS": {
+    "behavioral_red": "EXPECTED_FAILURE: no render_plan_preview entrypoint",
+    "required_real_preview_integration": "BLOCKED_BY_INVALID_FIXTURE",
+    "local_semantic_synthetic": "PASS: 7 passed",
+    "local_preview_unit": "PASS within combined run: 6 passed",
+    "git_diff_check": "PASS"
+  },
+  "DURABLE_HANDOFF": {
+    "state_path": ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g01.json",
+    "blocker": "Create a decodable generated multi-source fixture through current byte-authoritative E01 refinement before behavior implementation."
+  },
+  "PUSH_STATUS": "BLOCKER_COMMIT_PUSH_PENDING; RECEIPT_COMMIT_PUSH_PENDING_AT_RECEIPT_CREATION"
+}
