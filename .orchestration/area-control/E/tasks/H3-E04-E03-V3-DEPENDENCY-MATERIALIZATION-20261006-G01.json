@@ -31,11 +31,11 @@
   "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
   "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01/g01.json",
   "write_domain": [
-    "Git-only branch integration of exact accepted commits",
-    " .orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01/g01.json"
+    "Git-only branch integration of the exact accepted E03 candidate into the exact E04 terminal branch",
+    ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01/g01.json"
   ],
   "prohibitions": [
-    "no tracked content edits or conflict resolutions",
+    "no manual tracked content edits; merged content may only be the exact accepted E03 candidate commit; no conflict resolutions",
     "no source copy/vendor/reimplementation",
     "no changes to controller/E, overlay, core, E03 branch, E04 g12 branch, Atlas, schemas, registry or other areas",
     "no canonical-main integration",
