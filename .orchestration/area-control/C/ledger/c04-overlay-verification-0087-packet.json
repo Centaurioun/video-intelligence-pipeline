@@ -55,7 +55,7 @@
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
   "requested_reasoning": "Medium",
-  "worktree": "PENDING_CREATION",
+  "worktree": "/Users/yusuf/.codex/worktrees/c04-overlay-verify-0087/video-intelligence-pipeline",
   "candidate_branch": "verify/c04-launch-overlay-areaC-v3-0087",
   "receipt_path": ".orchestration/worker-receipts/C/C04-LAUNCH-OVERLAY-EXACT-VERIFICATION/areaC-v3-20261006-0087.json",
   "task": "Exact-verify the immutable overlay candidate against fresh fetched canonical authority and the packet. Verify exact candidate SHA/tree, clean scope, JSON/schema, identities/contracts, A/B distinction, authorization flags, preserved previous generation and diff check. Return VERIFIED_PASS only if all checks pass; else VERIFIED_FAIL/NEEDS_CONTEXT. Do not edit the candidate or any product paths.",
