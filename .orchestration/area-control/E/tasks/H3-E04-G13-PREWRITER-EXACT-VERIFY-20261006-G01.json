@@ -1,0 +1,31 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "target_task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g13.json",
+  "target_task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g13",
+  "target_packet_blob": "1f679d00d0999006474ba94235f24bf89fffcea3",
+  "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "candidate_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "candidate_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "controller_packet_base_sha": "6362ce51",
+  "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "accepted_e03_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+  "overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-002.json",
+  "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+  "core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "completion_transport": "Git branch and immutable terminal receipt; no waiting for chat",
+  "task_packet_id": "H3-E04-G13-PREWRITER-EXACT-VERIFY-20261006-G01",
+  "task_type": "INDEPENDENT_EXACT_G13_AUTHORITY_PACKET_VERIFICATION",
+  "objective": "Independently exact-verify the g13 authority packet and its immutable dependencies. Fresh-fetch; compare exact packet blob and pinned integration branch SHA/tree; prove accepted E03 v3 commit is ancestor and source blob/API exact; verify overlay path hash and adoption evidence; verify frozen core blob; check candidate branch uniqueness and packet paths/prohibition/test/TDD/receipt invariants. Do not run product tests, edit product code, change task authority, Atlas, schemas, or other area files. Write only the unique verification receipt.",
+  "candidate_branch_for_receipt": "verification/h3-e04-g13-prewriter-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-G13-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
+  "allowed_write_paths": [
+    ".orchestration/worker-receipts/E/H3-E04-G13-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json"
+  ],
+  "terminal_contract": "Return VERIFIED_PASS or VERIFIED_FAIL with exact checked refs, hashes, and reasons; commit and non-force push unique receipt branch. No product edits and no chat-only completion."
+}

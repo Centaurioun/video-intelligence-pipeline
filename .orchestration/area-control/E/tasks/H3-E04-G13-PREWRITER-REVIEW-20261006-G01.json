@@ -1,0 +1,40 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "target_task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g13.json",
+  "target_task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g13",
+  "target_packet_blob": "1f679d00d0999006474ba94235f24bf89fffcea3",
+  "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "candidate_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "candidate_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "controller_packet_base_sha": "6362ce51",
+  "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "accepted_e03_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+  "overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-002.json",
+  "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+  "core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "completion_transport": "Git branch and immutable terminal receipt; no waiting for chat",
+  "task_packet_id": "H3-E04-G13-PREWRITER-REVIEW-20261006-G01",
+  "task_type": "INDEPENDENT_PREWRITER_TASK_AND_AUTHORITY_REVIEW",
+  "objective": "Independently review the exact g13 task packet and its frozen E04 authority inputs before any product writer is dispatched. Decide APPROVE only if task/base/dependency/overlay/core/write domain/tests/prohibitions/receipt contract are internally consistent and within E authority. Verify g12 NEEDS_CONTEXT is preserved and that g13 uses exact verified integration head with accepted E03 v3. Do not edit product code, task authority, Atlas, schemas, or other area files. Write only the unique review receipt.",
+  "review_questions": [
+    "Does g13 bind exact base SHA/tree and exact accepted E03 v3 SHA/tree/source blob?",
+    "Does adopted overlay blob and frozen core match packet pins?",
+    "Are allowed/forbidden paths exclusive and safely bounded?",
+    "Do tests cover requested multi-placement behavior and frozen single-placement/safety contracts?",
+    "Does TDD require a fresh exact-base RED before edits?",
+    "Are protected/archive/provider/model/export/Gate/main prohibitions explicit?",
+    "Does packet correctly preserve g12 NEEDS_CONTEXT without treating it as success?"
+  ],
+  "candidate_branch_for_receipt": "review/h3-e04-g13-prewriter-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-G13-PREWRITER-REVIEW-20261006-G01/g01.json",
+  "allowed_write_paths": [
+    ".orchestration/worker-receipts/E/H3-E04-G13-PREWRITER-REVIEW-20261006-G01/g01.json"
+  ],
+  "terminal_contract": "Return APPROVE or NEEDS_WORK with exact evidence; commit and non-force push unique receipt branch. No product edits and no chat-only completion."
+}
