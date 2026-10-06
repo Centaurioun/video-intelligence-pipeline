@@ -1,0 +1,47 @@
+{
+  "schema_version": "area-worker-lane-state-v1",
+  "task_id": "H3-E04-REAL-PREVIEW-20261006-g06",
+  "worker_mode": "PEER_THREAD",
+  "status": "NEEDS_CONTEXT",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g06",
+  "base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview-g06.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW-20261006-g06/g06.json"
+  ],
+  "authority": {
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "architecture_review_head": "5a4a76b230d26c061d4882a6b7133a7c7b29d4c1",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "accepted_e03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91"
+  },
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_identifier": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED_BY_HARNESS",
+    "observed_reasoning": "NOT_EXPOSED_BY_HARNESS"
+  },
+  "verification": {
+    "base_sha_and_tree": "MATCH",
+    "baseline_unit_and_semantic": "PASS: 15 passed",
+    "baseline_generated_real_tools": "PASS: 1 passed",
+    "multi_placement_behavioral_red": "NOT_RUN",
+    "multi_placement_behavioral_green": "NOT_RUN",
+    "git_diff_check": "PASS"
+  },
+  "blocker": {
+    "id": "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001",
+    "status": "NEEDS_CONTEXT",
+    "detail": "No implementation changes made. The branch has accepted v2 authorization/artifact digest fields, but the renderer still rejects plans with more than one placement, and PreviewAuthorization v2 still includes required singular source_revision_id/source_sha256/placement_digest/mapping_digest legacy members in addition to aggregate fields. There is no implementation path that validates each ordered plan placement against its source pin, mapping-linked measured source PTS evidence and per-placement decision lineage before rendering. Composition, output verification and artifact v2 materialization are also absent. No multi-placement RED was added or observed, so implementing against only existing singleton tests would not establish the packet's required behavioral contract."
+  },
+  "prohibitions_observed": [
+    "No protected/archive media accessed",
+    "No provider/cloud calls or model downloads",
+    "No production rendering/export/publication/distribution or Gate promotion",
+    "No shared authority or canonical-main edits"
+  ],
+  "durable_handoff": "Start with a generated two-placement RealPlanArtifacts test and a v2 authorization builder that binds placement_set_digest, unique ordered source pins, composition_digest, per-placement review/decision pins and canonical output root. Observe the test fail against render_plan_preview. Implement ordered plan/mapping/refinement validation and source-native PTS evidence checks before adding concat argv; then verify generated output duration, stream/timebase, source hashes, v2 PreviewArtifact digest and fail-closed path/audio cases."
+}
