@@ -24,7 +24,7 @@
     "tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9",
     "source_branch": "baux/b05-plan-review-003",
     "worker_lane_branch": "baux/b05-plan-review-005",
-    "worktree": "NOT_OBSERVED"
+    "worktree": "/private/tmp/baux-b05-plan-review-005"
   },
   "write_domain": [
     "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-independent-review-005.md",
@@ -40,5 +40,12 @@
     "pre_dispatch_checks": "Neither prior review appeared in active or archived thread listings; expected review worktrees and remote branches absent; no review receipts found. Candidate remains exactly fca324988f201e04ea3c768ac16c4a7864084f17.",
     "routing_diagnosis": "Repository pilot evidence records PROJECTLESS_TOP_LEVEL create_thread as successful and PROJECT_BOUND create_thread as rejected/invalid; this dispatch follows the demonstrated projectless pattern.",
     "no_fallback": true
+  },
+  "worktree_observation": {
+    "branch": "baux/b05-plan-review-005",
+    "head": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9",
+    "status": "CLEAN",
+    "observed_at": "2026-10-07T01:00:17+03:00"
   }
 }
