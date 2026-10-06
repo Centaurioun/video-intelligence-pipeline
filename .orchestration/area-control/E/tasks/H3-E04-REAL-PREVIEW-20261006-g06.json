@@ -1,0 +1,113 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g06",
+  "task_id": "H3-E04",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "authority": {
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "architecture_review_head": "5a4a76b230d26c061d4882a6b7133a7c7b29d4c1",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "accepted_e03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91"
+  },
+  "phase": "RENDER_AND_SYNTHETIC_INTEGRATION_AFTER_ACCEPTED_AUTH_V2_DATA_MODEL",
+  "base": {
+    "sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "tree": "13146aec830e9698a7b2ad68563fb43688e573ff"
+  },
+  "candidate": {
+    "branch": "execution/h3-e04-real-preview-20261006-g06",
+    "worktree": "/private/tmp/h3-e04-real-preview-20261006-g06",
+    "starting_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "starting_tree": "13146aec830e9698a7b2ad68563fb43688e573ff"
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview-g06.json",
+      ".orchestration/remaining-work/runs/H3-E04/"
+    ],
+    "read_only_paths": [
+      ".orchestration/remaining-work/prompts/H3-E04/core.json",
+      ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      ".orchestration/area-control/E/receipts/H3-E04-architecture-reconsideration-reconciliation-20261006-g01.json",
+      ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-reconciliation-20261006-g03.json",
+      ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-exact-verification-reconciliation-20261006-g02.json"
+    ],
+    "forbidden_paths": [
+      "src/gate3/render_adapter.py unless independently shown necessary and separately reconciled before edits",
+      "frozen core",
+      "overlay",
+      "Atlas",
+      "global contract registry",
+      "other area refs",
+      "protected/archive media",
+      "production/export artifacts"
+    ]
+  },
+  "accepted_predecessor_phase": {
+    "candidate_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "focused_tests": "13 passed",
+    "review_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-reconciliation-20261006-g03.json",
+    "verification_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-exact-verification-reconciliation-20261006-g02.json"
+  },
+  "implementation_constraints": [
+    "Preserve existing render_preview single-placement behavior and v1 digest preimage byte-for-byte.",
+    "Add a generalized render_plan_preview entrypoint over validated sealed RealPlanArtifacts and named source revision IDs; never infer approval or consent from aggregate digests.",
+    "Use exact source-native measured source_pts half-open intervals and selected source stream for each placement; never compute cuts from seconds or nominal FPS.",
+    "Require one timeline domain/timebase, unique contiguous order indexes, contiguous video-only placement intervals, and fail closed on gaps, overlaps, mixed timeline domains/timebases, mismatched artifact cardinality/links, unsupported streams, or ambiguous audio. Explicitly drop audio for every input; reject retain/mix requests.",
+    "Build argv as argument arrays with no shell; use pinned executable hashes/config, bounded timeout/output bytes, private staging, atomic non-overwriting publication beneath canonical authorized output root; reject path escape, output collision, source/output overlap and unsafe identifiers.",
+    "Hash every distinct source before and after render and verify revision/digest/bytes against sealed plan and authorization. Preserve ordered per-placement input records even for repeated source IDs.",
+    "Probe produced output independently and persist PreviewArtifact v2 with exact source/placement/mapping/decision/tool/config/argv identities, output hash/bytes, one video stream, output timebase and measured duration ticks; production_eligible=false and export_eligible=false.",
+    "No product change to E05 verifier/QC/receipt or shared gate3 files. Record E05 consumer-impact notes only in H3-E04 run artifacts."
+  ],
+  "tdd": "Add generated synthetic single/multi-placement and fail-closed regressions first; observe RED, then implement and show GREEN. Keep test fixtures generated locally and non-protected.",
+  "resource_lease": {
+    "class": "FFMPEG_HEAVY",
+    "lease_count": 2,
+    "scope": "Only generated/synthetic fixture ffmpeg/ffprobe integration tests."
+  },
+  "tests": [
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "git diff --check"
+  ],
+  "prohibitions": [
+    "No protected/archive media access or rendering",
+    "No production render/export/promotion",
+    "No provider/cloud calls",
+    "No model/checkpoint download/change",
+    "No canonical-main integration or shared authority edits",
+    "No system-wide installation",
+    "No source mutation/deletion/replacement",
+    "No test fixture outside local generated/synthetic media"
+  ],
+  "terminal_contract": {
+    "allowed_status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "commit_durable_progress": true,
+    "non_force_push_candidate_branch": true,
+    "unique_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW-20261006-g06/g06.json",
+    "immutable_after_terminal_commit": true,
+    "do_not_wait_for_parent_chat": true
+  }
+}
