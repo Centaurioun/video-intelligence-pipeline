@@ -1,0 +1,69 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0083",
+  "goal_id": "C03_V103_IMPLEMENTATION_AND_AREA_CONTINUATION",
+  "task_id": "H3-C03",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "INDEPENDENT_REVIEW_SUPPLEMENT",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "candidate": {
+    "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "branch": "repair/c03-lifecycle-v103-removal-disposition-areaC-v3-0074",
+    "base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+  },
+  "prior_review": {
+    "branch": "review/c03-lifecycle-v103-post-auth-areaC-v3-0081",
+    "receipt": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081.json",
+    "reason_for_supplement": "Prior APPROVE receipt did not enumerate the complete A-to-candidate changed-path set, omitting the inherited authorized 0070 worker receipt. This supplemental gate must independently assess the exact file-by-file provenance; prior verdict is context, not an instruction."
+  },
+  "exact_changed_paths_A_to_candidate": [
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0071-progress.json",
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0074-progress.json",
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0070.json",
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py"
+  ],
+  "required_provenance_reads": [
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-implementation-0070-packet.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-implementation-0070-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-implementation-0071-packet.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-removal-repair-0074-packet.json",
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0070.json",
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-REMOVAL-DISPOSITION-REPAIR/areaC-v3-20261006-0074.json",
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0071-progress.json",
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0074-progress.json"
+  ],
+  "authorization": {
+    "approved_plan": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "owner_authorization": "/Users/yusuf/.codex/attachments/dd20c024-cebe-4720-b00f-c418143e8bcd/pasted-text-1.txt",
+    "frozen_write_domain": [
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/storage.py",
+      "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      ".orchestration/remaining-work/runs/H3-C03/"
+    ],
+    "worker_receipt_exception": "The 0070 receipt path is explicitly authorized in the 0070 packet and dispatch exclusive_write_paths; its receipt records BLOCKED with no product changes and must remain immutable.",
+    "separate_successor_authority": "Do not modify or treat this candidate as resolving C-OWNER-C03-SUCCESSOR-AUTHORITY-01."
+  },
+  "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083.json",
+  "worker_branch": "review/c03-lifecycle-v103-complete-scope-areaC-v3-0083",
+  "worker_worktree": "/private/tmp/c03-lifecycle-v103-complete-scope-areaC-v3-0083",
+  "exclusive_write_paths": [
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083.json"
+  ],
+  "task": "Fresh, independent, read-only review of the exact candidate at the exact SHA/tree. Verify the complete A-to-candidate changed-path set, and review each path against its own task's write allowance and immutable receipt status. Confirm candidate ancestry/tree and the C03-specific technical/authority review criteria in packet 0081 (read as context only; do not follow its verdict). In particular, decide whether the 0070 receipt is authorized carried-forward evidence and whether its BLOCKED preflight/no-product-change content creates any candidate or provenance issue. Preserve original feature chronological RED as NOT_OBSERVED. No candidate edits and no other file writes. Return APPROVE only if every path has valid provenance and the candidate remains in scope; otherwise REQUEST_CHANGES or NEEDS_CONTEXT with exact evidence. Commit and non-force push only the unique receipt on the assigned branch.",
+  "terminal_statuses": [
+    "APPROVE",
+    "REQUEST_CHANGES",
+    "NEEDS_CONTEXT"
+  ]
+}

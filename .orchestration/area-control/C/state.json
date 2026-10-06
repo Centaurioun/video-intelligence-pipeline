@@ -32,18 +32,21 @@
   "active_tasks": [
     {
       "task": "C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081",
-      "status": "DISPATCHED; awaiting Git terminal receipt; candidate unchanged",
+      "status": "APPROVE observed; supplemental complete-scope review dispatched because its changed-path summary omitted one inherited task-authorized receipt",
       "worker_mode": "PEER_THREAD",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "thread_id": "01a1114d-434e-7f23-8f82-60dd3a1a2d31",
       "branch": "review/c03-lifecycle-v103-post-auth-areaC-v3-0081",
       "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
-      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081.json"
+      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081.json",
+      "terminal_head": "fc82cbfd911f8fc807681b275f69c04e8163ecdf",
+      "receipt_blob": "820c6e06cfdb97dddbacad74eaa7fe152e2d8f75",
+      "disposition_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081.json"
     },
     {
       "task": "C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082",
-      "status": "VERIFIED_PASS; exact candidate and all required checks passed; acceptance still waits for independent review",
+      "status": "VERIFIED_PASS; exact candidate and all required checks passed; acceptance still waits for complete-scope independent review",
       "worker_mode": "PEER_THREAD",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
@@ -54,6 +57,16 @@
       "terminal_head": "17ae71299b7ed8b63ef110ff8f3bc236ff205d39",
       "receipt_blob": "d4fcd19fe3601630f7235248eb060f952265a8b1",
       "disposition_path": ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-disposition.json"
+    },
+    {
+      "task": "C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083",
+      "status": "DISPATCHED; awaiting Git terminal receipt; candidate unchanged",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "branch": "review/c03-lifecycle-v103-complete-scope-areaC-v3-0083",
+      "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083.json"
     }
   ],
   "dependency_waits": [
@@ -76,6 +89,7 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-review-0083-packet.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-disposition.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-packet.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-review-0081-packet.json",
