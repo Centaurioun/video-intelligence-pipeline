@@ -2,7 +2,7 @@
   "schema_version": "goal-problem.v1",
   "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
   "problem_id": "C04-E01-E02-BOUNDARY-COMPAT-001",
-  "status": "RESOLVED_IN_SUCCESSOR_CANDIDATE_PENDING_G02",
+  "status": "RESOLVED_BY_SUCCESSOR_FIXTURE_AND_G02_GATES",
   "classification": "LEGACY_TEST_FIXTURE_CONTRACT_MISMATCH",
   "observed_at": "2026-10-07",
   "exact_candidate_frozen": true,
@@ -33,7 +33,7 @@
     "E04_dependency_test_blob_materialized": "57ccf43960e98e8b6f2639dcab8fc071feab3897",
     "E01_adversarial_test_blob_materialized": "6352733334ed671b992c1812968928800db8e8cf"
   },
-  "disposition": "Both E01/MAT1 transitions are owner-authorized and present in the frozen candidate. Independent review returned REQUEST_CHANGES and exact verification reproduced 6 E01 legacy fixture failures. No further contract transition is authorized; no product/test changes made. Preserve candidate and receipts; canonical main remains untouched.",
+  "disposition": "The six legacy fixture failures were resolved by the recorded test-only byte-bound fixture successor. Fresh independent review APPROVE and exact verification VERIFIED_PASS on the frozen successor candidate. No production blobs or contract transitions were changed.",
   "root_cause_evidence": {
     "mocked_record_keys": [
       "end_ticks",
@@ -59,14 +59,16 @@
   },
   "independent_gate_receipts": {
     "review": {
-      "path": "gates/adoption-review-g01.json",
-      "result": "REQUEST_CHANGES",
-      "commit": "71a89a695af47dbeb8309525c79b13b39f930368"
+      "path": "gates/adoption-review-g02.json",
+      "result": "APPROVE",
+      "candidate_sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
+      "source_commit": "368b0ec950947e6047fcb55aac0c044d7ba04eb2"
     },
     "exact_verification": {
-      "path": "gates/exact-verification-g01.json",
-      "result": "VERIFIED_PASS_WITH_SEPARATE_E01_LEGACY_FAILURE",
-      "commit": "7cbd1b036055e4a371c85a5ebef2610dae404550"
+      "path": "gates/exact-verification-g02.json",
+      "result": "VERIFIED_PASS",
+      "candidate_sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
+      "source_commit": "030326fb3279f2b07429fcf1f59ae3c8838cd105"
     }
   },
   "resolution": {

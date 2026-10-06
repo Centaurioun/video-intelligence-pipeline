@@ -7,9 +7,12 @@
   "requested_model": "gpt-6-luna",
   "requested_reasoning": "medium",
   "effective_model_identity": "NOT_EXPOSED_BY_RUNTIME",
-  "status": "ACTIVE",
+  "status": "TERMINAL_INACTIVE",
   "scope": "Read-only against frozen exact candidate; only unique gate receipt path may be written.",
   "lane_id": "exact-g02",
   "write_path": "gates/exact-verification-g02.json",
-  "task": "Exact verification of candidate hashes, all C04/E01/E02/E03/E04/E05 suites, Atlas, registry, ledger, prompt metadata, diff check, and secret scan."
+  "task": "Exact verification of candidate hashes, all C04/E01/E02/E03/E04/E05 suites, Atlas, registry, ledger, prompt metadata, diff check, and secret scan.",
+  "disposition": "VERIFIED_PASS",
+  "receipt_integrated_at": "2026-10-07",
+  "source_receipt_commit": "030326fb3279f2b07429fcf1f59ae3c8838cd105"
 }

@@ -7,9 +7,12 @@
   "requested_model": "gpt-6-luna",
   "requested_reasoning": "medium",
   "effective_model_identity": "NOT_EXPOSED_BY_RUNTIME",
-  "status": "ACTIVE",
+  "status": "TERMINAL_INACTIVE",
   "scope": "Read-only against frozen exact candidate; only unique gate receipt path may be written.",
   "lane_id": "review-g02",
   "write_path": "gates/adoption-review-g02.json",
-  "task": "Independent adoption review of successor candidate and all lineage/transition/F02 evidence."
+  "task": "Independent adoption review of successor candidate and all lineage/transition/F02 evidence.",
+  "disposition": "APPROVE",
+  "receipt_integrated_at": "2026-10-07",
+  "source_receipt_commit": "368b0ec950947e6047fcb55aac0c044d7ba04eb2"
 }

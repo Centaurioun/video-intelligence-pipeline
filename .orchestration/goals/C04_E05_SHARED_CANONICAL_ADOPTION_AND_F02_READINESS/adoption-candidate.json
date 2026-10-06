@@ -1,7 +1,7 @@
 {
   "schema_version": "shared-canonical-adoption-candidate.v3",
   "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
-  "status": "FROZEN_PENDING_INDEPENDENT_GATES_G02",
+  "status": "READY_FOR_OWNER_C04_E05_CANONICAL_MERGE_DECISION",
   "base": {
     "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
     "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb"
@@ -93,8 +93,8 @@
     "H3-F02": "READY; derived by Atlas dependencies"
   },
   "problem_ref": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/problems/C04-E01-E02-BOUNDARY-COMPAT-001.json",
-  "review_gate": "PENDING_FRESH_INDEPENDENT_REVIEW_G02",
-  "exact_verification_gate": "PENDING_FRESH_EXACT_VERIFICATION_G02",
+  "review_gate": "APPROVE; adoption-review-g02.json",
+  "exact_verification_gate": "VERIFIED_PASS; exact-verification-g02.json",
   "reconciliation_checks": {
     "atlas_verifier": "PASS",
     "C04_exact": "PASS; 63 passed",
@@ -103,7 +103,7 @@
     "E04_exact": "PASS; 28 passed",
     "E05_exact": "PASS; 59 passed",
     "transition_ledger_schema": "PASS; 13 passed",
-    "E01_MAT1_compatibility": "PASS; 142 passed (successor test fixtures, production blobs unchanged)"
+    "E01_MAT1_compatibility": "PASS; 142 passed on byte-bound fixture successor"
   },
   "candidate": {
     "sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
@@ -191,5 +191,17 @@
     "product_blobs_changed": false,
     "contract_transitions_added": [],
     "supersedes_candidate": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11"
+  },
+  "independent_gate_refs": {
+    "review": {
+      "result": "APPROVE",
+      "path": "gates/adoption-review-g02.json",
+      "source_commit": "368b0ec950947e6047fcb55aac0c044d7ba04eb2"
+    },
+    "exact_verification": {
+      "result": "VERIFIED_PASS",
+      "path": "gates/exact-verification-g02.json",
+      "source_commit": "030326fb3279f2b07429fcf1f59ae3c8838cd105"
+    }
   }
 }

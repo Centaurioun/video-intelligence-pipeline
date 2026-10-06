@@ -1,0 +1,138 @@
+{
+  "schema_version": "shared-canonical-adoption-durable-certification.v1",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "terminal_status": "READY_FOR_OWNER_C04_E05_CANONICAL_MERGE_DECISION",
+  "canonical_base": {
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb"
+  },
+  "candidate": {
+    "sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "branch": "codex/c04-e05-e01-fixture-successor"
+  },
+  "candidate_changed_path_count": 67,
+  "changed_path_inventory_ref": "candidate-freeze-receipt-v2.json#changed_paths",
+  "accepted_roots": {
+    "H3-C04": {
+      "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"
+    },
+    "H3-E01": {
+      "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+    },
+    "E02-MAT1": {
+      "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+      "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+    },
+    "H3-E02-R": {
+      "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+      "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"
+    },
+    "H3-E03": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b"
+    },
+    "H3-E04": {
+      "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    }
+  },
+  "accepted_dependency_support_blobs": {
+    "tests/vip_fvs/adversarial/test_temporal_authority.py": "6352733334ed671b992c1812968928800db8e8cf",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py": "2410e3779af50f69c02d2471150fd4a4225c53c6",
+    "tests/vip_fvs/unit/test_local_preview.py": "57ccf43960e98e8b6f2639dcab8fc071feab3897"
+  },
+  "compatibility_test_successor": {
+    "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "accepted_predecessor_blob": "2410e3779af50f69c02d2471150fd4a4225c53c6",
+    "candidate_blob": "41fbfb1c5e5e79222bd2fed200f4990a6eeb73d5",
+    "scope": "test fixtures only; positive preparation-path guards now use generated local bytes and the accepted adapter to create C2_named_byte_binding records; negative-boundary mocks remain synthetic",
+    "product_blobs_changed": false,
+    "contract_transitions_added": [],
+    "supersedes_candidate": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11"
+  },
+  "authorized_contract_transitions": {
+    "vip_fvs_real_plan": [
+      "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+    ],
+    "vip_fvs_local_preview": [
+      "65b99260c220ff9f0b8de132b1a104589572a43c",
+      "5164abaa2bd11e2d5640eb8702ffbbc841c30c10"
+    ],
+    "vip_fvs_preview_verifier": [
+      "da5145cc94ccc7186978151113680b210d1a0e67",
+      "693d65be313d7c5e7552a13e17ce136c3344fc90"
+    ],
+    "vip_fvs_preview_qc": [
+      "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+      "ac71d7aafe4c60af50ab163514a5eec22eace2be"
+    ],
+    "vip_fvs_preview_receipt": [
+      "846a5a9c065e50bf7a823bc795d3f180c260c260",
+      "95c4de3c2d86e6b696e1edb780fe2962d6174385"
+    ],
+    "vip_fvs_review_bundle": [
+      "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "a9864ca780cf0fb1022a4af66dffdd05fb0fba67"
+    ],
+    "vip_fvs_human_decision": [
+      "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "ab57eede1c435d8d209f3a6160338876152199e0"
+    ],
+    "gate3_refinement": [
+      "a27f0081a94900ad3abc37f09e04d26345428062",
+      "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044"
+    ],
+    "vip_fvs_refinement_adapter": [
+      "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+      "e9b83ef1550ad4e57e1ce07479c58be675178fb6"
+    ]
+  },
+  "review": {
+    "result": "APPROVE",
+    "candidate_sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
+    "candidate_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "receipt": "gates/adoption-review-g02.json",
+    "source_lane_commit": "368b0ec950947e6047fcb55aac0c044d7ba04eb2",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_routing": "NOT_EXPOSED_BY_HARNESS"
+  },
+  "exact_verification": {
+    "result": "VERIFIED_PASS",
+    "candidate_sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
+    "candidate_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "receipt": "gates/exact-verification-g02.json",
+    "source_lane_commit": "030326fb3279f2b07429fcf1f59ae3c8838cd105",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_routing": "NOT_EXPOSED_BY_RUNTIME"
+  },
+  "checks": {
+    "C04": "PASS; 63 passed",
+    "E01_MAT1": "PASS; 142 passed",
+    "E02_R": "PASS; 56 passed",
+    "E03": "PASS; 117 passed",
+    "E04": "PASS; 28 passed",
+    "E05": "PASS; 59 passed",
+    "transition_ledger_schema": "PASS; 13 passed",
+    "atlas_verifier": "PASS",
+    "H3-F01": "VERIFIED",
+    "H3-F02": "READY; Atlas-derived from hard dependencies"
+  },
+  "contract_deltas": "Nine explicitly authorized old-to-new transitions; no additional transitions.",
+  "durability": {
+    "execution_branch": "codex/c04-e05-e01-fixture-successor",
+    "gate_receipts_in_branch": true,
+    "canonical_main_mutated": false,
+    "must_verify_remote_after_push": true
+  },
+  "canonical_main_mutated": false
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": "shared-canonical-adoption-owner-decision.v6",
   "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
-  "status": "OWNER_AUTHORIZED_TRANSITIONS_RECONCILED; SUCCESSOR_FIXTURE_CANDIDATE_FROZEN_FOR_G02",
+  "status": "READY_FOR_OWNER_C04_E05_CANONICAL_MERGE_DECISION",
   "canonical_authority": {
     "ref": "refs/heads/main",
     "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
@@ -200,8 +200,24 @@
     "supersedes_candidate": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11"
   },
   "independent_gates": {
-    "review": "PENDING_G02",
-    "exact_verification": "PENDING_G02",
+    "review": {
+      "result": "APPROVE",
+      "path": "gates/adoption-review-g02.json",
+      "source_commit": "368b0ec950947e6047fcb55aac0c044d7ba04eb2"
+    },
+    "exact_verification": {
+      "result": "VERIFIED_PASS",
+      "path": "gates/exact-verification-g02.json",
+      "source_commit": "030326fb3279f2b07429fcf1f59ae3c8838cd105"
+    },
     "same_candidate_sha_tree": true
+  },
+  "durability": {
+    "execution_branch": "codex/c04-e05-e01-fixture-successor",
+    "receipt_files_in_execution_branch": [
+      "gates/adoption-review-g02.json",
+      "gates/exact-verification-g02.json"
+    ],
+    "requires_final_fetch_compare": true
   }
 }
