@@ -1,0 +1,55 @@
+{
+  "schema_version": "area-controller-peer-task-terminal-receipt-v1",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "terminal_status": "DONE",
+  "required_result": "VERIFIED_FAIL",
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e"
+  },
+  "subject": {
+    "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "sha": "0e39619182eb66c0340694414a241c29787a3446",
+    "tree": "ce64c704cf7f90340d6c2d9f262d954c4e0c2f79",
+    "fresh_https_observation": "PASS"
+  },
+  "candidate": {
+    "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "sha": "0e39619182eb66c0340694414a241c29787a3446",
+    "tree": "ce64c704cf7f90340d6c2d9f262d954c4e0c2f79",
+    "changed_paths": [
+      "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json",
+      ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01/g01.json"
+    ]
+  },
+  "checks": {
+    "fresh_https_fetch_exact_subject_sha_tree": "PASS: ls-remote observed 0e39619182eb66c0340694414a241c29787a3446; fetched tree ce64c704cf7f90340d6c2d9f262d954c4e0c2f79",
+    "base_exact_and_ancestry": "PASS: local HEAD equals packet base SHA/tree; base is ancestor of subject",
+    "candidate_and_terminal_receipt_sha_tree_exact_against_subject": "PASS: proposal candidate SHA 0b19a2861ddc05f8ce4364fe2e125dfdabe61859 has tree 988bb06840c3817545df786a2bb2165d26b83503; it is ancestor of subject. Subject additionally contains only its G01 terminal receipt.",
+    "exact_two_path_delta_and_receipt_path_uniqueness": "PASS: base-to-subject paths are proposal.json and G01 g01.json; G03 receipt path was absent before creation and unique",
+    "json_parse_and_proposal_disposition": "PASS: proposal and G01 receipt parse as JSON; disposition is PROPOSED_FOR_OWNER_DECISION and proposal_only=true",
+    "source_sha_blob_comparison": "FAIL: accepted E03 head SHA/tree match 9258dfcbb033e63d5658da49532879a28f3bec91/346564f5bdf145d5d40fa3ef1c51e2bed2140761 and core blob matches 1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d, but proposal cites E03 overlay blob bfa76df687e8a48289504540b35d63bf01e507c0 while the overlay at that exact accepted head is 7a737e235ce2836d58636bec19ebfbf200bb8f5a (overlay-successor-001). Proposal also cites E04 overlay blob 878cb1f94db3e405ec6ae085799f269884ef7d7c, which is not present at its stated exact frozen base ref 9f95b25f93cf6e5011b966209d882bc0fb2e60e6.",
+    "proposal_not_accepted_or_adopted": "PASS: disposition remains PROPOSED_FOR_OWNER_DECISION; no acceptance claim found",
+    "git_diff_check": "PASS: git diff --check base..subject clean",
+    "no_product_test_schema_core_overlay_shared_authority_changes": "PASS: base-to-subject delta contains only proposal.json and its G01 terminal receipt"
+  },
+  "findings": [
+    {
+      "id": "SOURCE_OVERLAY_PIN_MISMATCH",
+      "severity": "FAIL",
+      "detail": "Proposal source pins do not fully match the current exact source refs stated in the proposal. E03 accepted overlay pin differs at the accepted head. The E04 overlay pin cannot be found at the stated frozen base ref. Owner decision should not rely on these overlay pins until reconciled."
+    }
+  ],
+  "synchronization": {
+    "fetch": "PASS: all refs fetched/read over HTTPS",
+    "push": "PENDING_NON_FORCE_PUSH",
+    "final_remote_compare": "PENDING"
+  },
+  "terminal_note": "Exact verification completed. No proposal or product artifacts were modified; only this unique terminal receipt is written."
+}
