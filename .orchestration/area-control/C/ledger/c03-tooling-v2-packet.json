@@ -38,7 +38,7 @@
   "fresh_authority_at_dispatch": {
     "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
     "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
-    "origin_controller_area_C": "3ddfe5edb3a3bd3c88ba11bd7798f647ad5323b6",
+    "origin_controller_area_C": "3ddfe5edc1e1f3b2fe7f1276ca90fddc341d7346",
     "origin_controller_area_B_AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
     "owner_decision": "A"
   },
@@ -97,9 +97,25 @@
     "Only exact product write domain above and this unique terminal receipt may be changed."
   ],
   "terminal_contract": {
-    "statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
     "candidate_commit": "Commit product candidate first. Then write immutable terminal receipt in a separate commit, non-force push both candidate branch updates, and never modify the receipt after terminal commit.",
-    "receipt_must_include": ["worker_mode PEER_THREAD", "requested Luna/gpt-6-luna/Medium", "observed routing or NOT_EXPOSED", "exact base/candidate SHA/tree", "exact changed path list", "RED then GREEN commands/results", "all required test results", "workspace verifier findings", "effective secret scan evidence", "candidate and terminal push status"],
+    "receipt_must_include": [
+      "worker_mode PEER_THREAD",
+      "requested Luna/gpt-6-luna/Medium",
+      "observed routing or NOT_EXPOSED",
+      "exact base/candidate SHA/tree",
+      "exact changed path list",
+      "RED then GREEN commands/results",
+      "all required test results",
+      "workspace verifier findings",
+      "effective secret scan evidence",
+      "candidate and terminal push status"
+    ],
     "completion_transport": "Remote candidate branch and immutable Git receipt only. Do not wait on chat for completion."
   },
   "created_at": "2026-10-06T03:22:00Z"
