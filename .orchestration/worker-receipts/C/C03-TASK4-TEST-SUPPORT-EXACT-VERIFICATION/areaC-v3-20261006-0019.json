@@ -1,0 +1,61 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0019",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "status": "DONE",
+  "result": "VERIFIED_PASS",
+  "status_reason": "Exact candidate identity and parent/base, exclusive receipt write boundary, focused regression suite, Atlas verifier, and diff check all passed.",
+  "candidate": {
+    "branch": "repair/c03-task4-test-support-areaC-v3-0015",
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "parent_sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "changed_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ],
+    "product_candidate": {
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+      "distinct_from_test_support_candidate": true
+    }
+  },
+  "evidence_branch": {
+    "branch": "verify/c03-task4-test-support-areaC-v3-0019",
+    "base_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "base_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "worktree": "/private/tmp/c03-test-support-verification-20261006-g19"
+  },
+  "required_checks": {
+    "exact_candidate_identity": {
+      "result": "PASS",
+      "evidence": "Worktree HEAD is 1c3725039b0b844249d7273a4aed4ffaf3f1650e with tree 5da0ac47a70033c362bc10d27ee5c16b754bd255; candidate parent is d0d14c77d9ece805ded50b81af6c33ecc22fabe3."
+    },
+    "write_domain": {
+      "result": "PASS",
+      "evidence": "Evidence worktree was clean before receipt creation; only the packet's exclusive terminal receipt path was written. Source candidate and product candidate were read-only."
+    },
+    "focused_regression_suite": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "PASS (exit status 0)",
+      "environment": "Supplied readable isolated jsonschema==4.26.0 target used through PYTHONPATH; no shared environment mutation."
+    },
+    "atlas_verifier": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS (exit status 0)"
+    },
+    "git_diff_check": {
+      "command": "git diff --check d0d14c77d9ece805ded50b81af6c33ecc22fabe3 1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "result": "PASS (exit status 0)"
+    }
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION/areaC-v3-20261006-0019.json"
+}
