@@ -1,0 +1,29 @@
+{
+  "schema_version": "area-peer-dispatch.v1",
+  "task_packet_id": "C03-SA-NEEDS-CONTEXT-AUDIT",
+  "worker_generation": "areaC-v3-20261006-0014",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "base_sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+  "base_tree": "c874b4f8790186a922b6a42a318c2cb36a7b3b3c",
+  "candidate_branch": "analysis/c03-sa-execution-base-a-needs-context-areaC-v3-0014",
+  "worktree": "/private/tmp/c03-task4-needs-context-audit-20261006-g06",
+  "candidate_write_domain": [
+    ".orchestration/worker-receipts/C/C03-SA-NEEDS-CONTEXT-AUDIT/areaC-v3-20261006-0014.json"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-NEEDS-CONTEXT-AUDIT/areaC-v3-20261006-0014.json",
+  "task4_needs_context_receipt": {
+    "branch_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "receipt_blob": "5614de8fc0eb46314a96416f914a0f58a50eda4d",
+    "status": "NEEDS_CONTEXT"
+  },
+  "dispatch_compatibility": {
+    "method": "projectless top-level thread with pre-created local worktree",
+    "initial_create_thread_routing_override": "OMITTED",
+    "substantive_work_allowed_before_corrective_routing": false,
+    "corrective_routing_required": "gpt-6-luna / medium"
+  },
+  "created_at": "2026-10-06T04:35:12Z"
+}
