@@ -1,0 +1,29 @@
+{
+  "schema_version": "area-debugging-audit.v1",
+  "area": "C",
+  "task_packet_id": "C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING",
+  "worker_generation": "areaC-v3-20261006-0084",
+  "recorded_at": "2026-10-06T17:10:46Z",
+  "candidate": {
+    "branch": "implementation/h3-c04-areaC-v3-0084",
+    "sha": "f9bd62db7aa5645f8daa79f2894dadd933a3e387",
+    "tree": "6b043bb8423ba6c662162e1948ea3531b64cd984",
+    "status": "NEEDS_CONTEXT; not accepted; product/test work not started"
+  },
+  "systematic_debugging": {
+    "observed_failure": "Overlay generation classified locator_source_observation_semantics_v1 as a new H3-C04 direct consumed-contract delta and stopped launch.",
+    "root_cause": "The overlay author treated a C03 contract/registry input as if it were an H3-C04 consumed contract. It referenced Atlas H3-C04 consumed_contracts, but the exact current H3-C04 list does not contain locator_source_observation_semantics_v1.",
+    "authoritative_evidence": {
+      "canonical_main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "atlas_H3_C04_consumed_contracts": [
+        "persistent_index_terminal=3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+        "persistent_index_storage=c95c180dc44abc59590249880d3162cc8aab7b56",
+        "resource_policy_v5=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+      ],
+      "frozen_core_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+      "read_only_audit": "Native explorer confirms locator semantics is not a direct H3-C04 consumed contract; C03 registry/adoption context does not widen C04's frozen list."
+    },
+    "disposition": "Not a new architecture/authority contradiction. Preserve candidate/receipt 0084 as NEEDS_CONTEXT history. A new exact peer generation may correct the overlay within the already-authorized C04 scope once 0084 terminal receipt is remotely durable and prior writer quiescence is verified.",
+    "constraints": "No change to core, Atlas, old overlay, C03 A/B identities, existing receipts, or C04 product code/test files; no C04 writer until corrected overlay has fresh independent APPROVE and VERIFIED_PASS."
+  }
+}

@@ -42,6 +42,7 @@
     ".orchestration/area-control/C/ledger/c03-v103-candidate-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-v103-canonical-adoption-proposal-20261006.json",
     ".orchestration/area-control/C/ledger/c04-post-adoption-overlay-authoring-0084-packet.json",
+    ".orchestration/area-control/C/ledger/c04-overlay-contract-misclassification-audit-0084.json",
     ".orchestration/area-control/C/ledger/c04-post-adoption-overlay-authoring-0084-packet-addendum-1.json",
     ".orchestration/area-control/C/ledger/c05-b05-dependency-refresh-20261006.json",
     ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082.json",
@@ -379,7 +380,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T17:07:26Z",
+  "updated_at": "2026-10-06T17:10:46Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
