@@ -1,0 +1,56 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0003",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "consumed_candidate": {
+    "branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+    "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "terminal_branch_head": "d8d00b284815736a9218716fc58f02a6b8482120",
+    "terminal_branch_tree": "51393856d68565c6c1a0f6ec4f94e2879505d212",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0002.json"
+  },
+  "candidate": {
+    "base_sha": "d8d00b284815736a9218716fc58f02a6b8482120",
+    "base_tree": "51393856d68565c6c1a0f6ec4f94e2879505d212",
+    "branch": "planning/c03-sa-t1-review-20261006-areaC-v3-0001",
+    "worktree": "/private/tmp/c03-sa-t1-review-20261006-g01",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0003.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0003.json"
+  ],
+  "task": "Independently adversarially review the immutable C03 Task1 authority-freeze candidate. Read the approved spec and plan plus all four artifacts at candidate SHA. Judge whether the exact authority map, 18-path manifest, contract-impact audit, and historical-authority disposition comply without authority laundering or scope expansion. Do not edit/rewrite candidate artifacts. Return APPROVE or REJECT with evidence-bound findings.",
+  "required_tests": [
+    "Independently reconcile all referenced origin project refs, owner decision A, Atlas accepted candidate identities and trees, exact candidate blobs, and frozen integration source states.",
+    "Check the manifest is exactly 18 unique paths, 14 REPLACE, 4 ADD, 0 DELETE, with no .orchestration/** product path.",
+    "Check only persistent_index_indexer is a producer transition; source_adapter and search retain historical registry authority.",
+    "Check all four JSON artifacts parse; validate recorded manifest digest; run git diff --check on candidate changes."
+  ],
+  "forbidden_scope": [
+    "Do not modify candidate content or any product/test/schema code.",
+    "Do not edit canonical Atlas, controller authority, integration/main, or source candidate branch.",
+    "Do not merge/cherry-pick/rebase or force push.",
+    "Only write the unique terminal receipt within the assigned write domain.",
+    "Do not wait for chat; completion transport is pushed candidate branch plus immutable terminal receipt."
+  ],
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "completion": "Commit and non-force push the receipt on the assigned exact branch; receipt must cite candidate SHA/tree and reviewer disposition or verifier status.",
+    "candidate_branch_must_remain_based_on": "d8d00b284815736a9218716fc58f02a6b8482120"
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0004",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "consumed_candidate": {
+    "branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+    "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "terminal_branch_head": "d8d00b284815736a9218716fc58f02a6b8482120",
+    "terminal_branch_tree": "51393856d68565c6c1a0f6ec4f94e2879505d212",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0002.json"
+  },
+  "candidate": {
+    "base_sha": "d8d00b284815736a9218716fc58f02a6b8482120",
+    "base_tree": "51393856d68565c6c1a0f6ec4f94e2879505d212",
+    "branch": "planning/c03-sa-t1-verify-20261006-areaC-v3-0001",
+    "worktree": "/private/tmp/c03-sa-t1-verify-20261006-g01",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-EXACT-VERIFICATION/areaC-v3-20261006-0004.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-SA-T1-EXACT-VERIFICATION/areaC-v3-20261006-0004.json"
+  ],
+  "task": "Perform exact-candidate verification of the immutable C03 Task1 authority-freeze candidate; this is a gating verifier. Independently execute the deterministic validation from fresh refs and the approved plan, record exact results, and do not change candidate artifacts.",
+  "required_tests": [
+    "Fresh git fetch --prune origin; exact integration=2cd6095587a957575f02c2b996e881ee26c6285a and main=9f95b25f93cf6e5011b966209d882bc0fb2e60e6; same-generation origin/controller/area/C carries owner decision A.",
+    "Verify accepted Atlas VERIFIED SHA/tree for H3-B01=4bbb267c654dbe3c251041da4b297d7ef1f48556/ad288a556200e2f0aac31cca9c2b1987db079aad; H3-B02=f7f415648e4e7521502efe8da7fd0f352d8fc7bc/bf65b439798ab9484b77135406fdbf36256f98aa; H3-B03=b73416b731b5332d780c56692ee5f42911d1fae8/7ba284887657461793c249de16a263838d295d0c; H3-B04=73959e08ce962d9d21d294b29a703afc69e54009/aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df; H3-C01=c52b1b8089b2f903cab08ceb673913bab736d5d0/fe0e97ca12ad5855b595affd177afb2c8aa9b40e; H3-C02=44a7d4d931d5219efc781f8da54fab850ba8bcc1/5206b1f5c326596a02ec2295202db374f8d42ce5.",
+    "Independently verify exactly 18 unique paths, action counts 14/4/0, target blobs equal declared owner candidates, current source blob or ABSENT equals exact integration base, no .orchestration/** paths, no extra contract transitions.",
+    "Recompute canonical deterministic manifest SHA256 and compare f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a.",
+    "Run python3 -m json.tool on all four artifacts and git diff --check. Write VERIFIED_PASS only if every required check passes."
+  ],
+  "forbidden_scope": [
+    "Do not modify candidate content or any product/test/schema code.",
+    "Do not edit canonical Atlas, controller authority, integration/main, or source candidate branch.",
+    "Do not merge/cherry-pick/rebase or force push.",
+    "Only write the unique terminal receipt within the assigned write domain.",
+    "Do not wait for chat; completion transport is pushed candidate branch plus immutable terminal receipt."
+  ],
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "completion": "Commit and non-force push the receipt on the assigned exact branch; receipt must cite candidate SHA/tree and reviewer disposition or verifier status.",
+    "candidate_branch_must_remain_based_on": "d8d00b284815736a9218716fc58f02a6b8482120"
+  }
+}
