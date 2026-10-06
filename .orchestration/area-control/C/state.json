@@ -17,10 +17,6 @@
       "sha": "2cd6095587a957575f02c2b996e881ee26c6285a"
     },
     {
-      "ref": "refs/heads/controller/area/B-AUX",
-      "sha": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc"
-    },
-    {
       "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
       "sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
     },
@@ -29,67 +25,26 @@
       "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
     }
   ],
-  "active_tasks": [
-    {
-      "task": "C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081",
-      "status": "APPROVE observed; supplemental complete-scope review dispatched because its changed-path summary omitted one inherited task-authorized receipt",
-      "worker_mode": "PEER_THREAD",
-      "requested_model": "gpt-6-luna",
-      "requested_reasoning": "medium",
-      "thread_id": "01a1114d-434e-7f23-8f82-60dd3a1a2d31",
-      "branch": "review/c03-lifecycle-v103-post-auth-areaC-v3-0081",
-      "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
-      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081.json",
-      "terminal_head": "fc82cbfd911f8fc807681b275f69c04e8163ecdf",
-      "receipt_blob": "820c6e06cfdb97dddbacad74eaa7fe152e2d8f75",
-      "disposition_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081.json"
-    },
-    {
-      "task": "C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082",
-      "status": "VERIFIED_PASS; exact candidate and all required checks passed; acceptance still waits for complete-scope independent review",
-      "worker_mode": "PEER_THREAD",
-      "requested_model": "gpt-6-luna",
-      "requested_reasoning": "medium",
-      "thread_id": "01a1114d-4966-7720-bf3b-5a2728e69980",
-      "branch": "verify/c03-lifecycle-v103-post-auth-areaC-v3-0082",
-      "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
-      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082.json",
-      "terminal_head": "17ae71299b7ed8b63ef110ff8f3bc236ff205d39",
-      "receipt_blob": "d4fcd19fe3601630f7235248eb060f952265a8b1",
-      "disposition_path": ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-disposition.json"
-    },
-    {
-      "task": "C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083",
-      "status": "DISPATCHED; awaiting Git terminal receipt; candidate unchanged",
-      "worker_mode": "PEER_THREAD",
-      "requested_model": "gpt-6-luna",
-      "requested_reasoning": "medium",
-      "branch": "review/c03-lifecycle-v103-complete-scope-areaC-v3-0083",
-      "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
-      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083.json",
-      "thread_id": "01a11156-d228-7cf3-ab0d-7aa73241a31b"
-    }
-  ],
+  "active_tasks": [],
   "dependency_waits": [
     {
       "node_id": "H3-C04",
-      "kind": "HARD_BUILD_DEPENDENCY",
-      "required_state": "Deferred by this objective: H3-C03 is READY_FOR_C03_EXECUTION but not product-complete/accepted. C04 remains PLANNED and locked until a separate C03 implementation Goal reaches full acceptance."
+      "kind": "SHARED_AUTHORITY_ADOPTION_AND_HARD_BUILD_DEPENDENCY",
+      "required_state": "C03 bounded v1.0.3 candidate 59c23f3dfd5922994c19919c809a2aab9485334b is independently accepted in Area C, but canonical main Atlas still says H3-C03 PLANNED with null candidate_generation/overlay_ref and H3-C04 PLANNED with null overlay_ref. Await separately authorized shared-controller adoption; preserve C-OWNER-C03-SUCCESSOR-AUTHORITY-01."
     },
     {
       "node_id": "H3-C05",
       "kind": "HARD_BUILD_DEPENDENCY",
-      "required_state": "Deferred by this objective: H3-C05 remains PLANNED behind C04 and B05 source availability; no C05 dispatch."
-    },
-    {
-      "node_id": "C03 product implementation",
-      "kind": "HARD_BUILD_DEPENDENCY",
-      "required_state": "Out of scope for this readiness objective by explicit user instruction. The earlier unaccepted candidate 59c23f3d is preserved but excluded; the separate implementation authority packet remains unresolved for any future product implementation."
+      "required_state": "C05 remains PLANNED and locked until C04 is accepted; fresh B05 consumer/source authority must also pass."
     }
   ],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082.json",
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083.json",
+    ".orchestration/area-control/C/ledger/c03-v103-candidate-acceptance-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-v103-canonical-adoption-proposal-20261006.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-review-0083-packet.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-disposition.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-packet.json",
@@ -709,5 +664,17 @@
       "origin_sha": "ccfa2398e9c97381e3637d9d2bb86b10d1203695",
       "status": "SYNCED"
     }
-  }
+  },
+  "current_goal_progress": {
+    "goal_id": "C03_V103_IMPLEMENTATION_AND_AREA_CONTINUATION",
+    "status": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+    "accepted_candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "accepted_candidate_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "canonical_adoption": "PROPOSAL_PREPARED; not applied",
+    "C04": "LOCKED pending canonical H3-C03 adoption/overlay and preserved owner boundary",
+    "C05": "LOCKED behind C04 and fresh B05 source authority"
+  },
+  "open_owner_boundary_ids": [
+    "C-OWNER-C03-SUCCESSOR-AUTHORITY-01"
+  ]
 }

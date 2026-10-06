@@ -1,0 +1,73 @@
+{
+  "schema_version": "area-candidate-adoption-proposal.v1",
+  "area": "C",
+  "goal_id": "C03_V103_IMPLEMENTATION_AND_AREA_CONTINUATION",
+  "status": "PREPARED_FOR_SEPARATELY_AUTHORIZED_SHARED_CONTROLLER",
+  "candidate_acceptance": ".orchestration/area-control/C/ledger/c03-v103-candidate-acceptance-20261006.json",
+  "fresh_authority": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "approved_plan": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "coordination_ref": "controller/area/C",
+    "coordination_head_before_proposal_commit": "89b69a3e"
+  },
+  "proposed_candidate": {
+    "task_id": "H3-C03",
+    "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "candidate_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "execution_base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "activation_head_B": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "A_and_B_are_distinct": true,
+    "review": "APPROVE; complete-scope receipt 0083",
+    "verification": "VERIFIED_PASS; receipt 0082"
+  },
+  "current_canonical_state": {
+    "atlas_ref": "refs/heads/main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "H3-C03": {
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "overlay_ref": null,
+      "verification_ref": null
+    },
+    "H3-C04": {
+      "state": "PLANNED",
+      "core": "h3-c04-core-v1.0.0",
+      "overlay_ref": null,
+      "hard_dependency": "H3-C03"
+    },
+    "H3-C05": "PLANNED; hard dependency on H3-C04; B05 consumer authority must be fresh-reconciled"
+  },
+  "c04_consumed_contracts_observed": [
+    {
+      "id": "persistent_index_terminal",
+      "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+    },
+    {
+      "id": "persistent_index_storage",
+      "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+    },
+    {
+      "id": "resource_policy_v5",
+      "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    }
+  ],
+  "proposed_action": "The separately authorized shared-controller writer should reconcile the accepted C03 candidate and its exact gates into canonical Atlas/controller authority, preserve A/B distinction and the separate successor-enumeration boundary, and only then generate/reconcile a C04 overlay. Do not change the approved C03 plan or infer C04/C05 readiness from the area ref alone.",
+  "non_mutation": {
+    "canonical_main_mutated": false,
+    "atlas_mutated": false,
+    "approved_plan_mutated": false,
+    "launch_pack_mutated": false,
+    "C04_C05_dispatched": false
+  },
+  "terminal_area_state": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+  "deferred_boundaries": [
+    "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 remains separate and unresolved for downstream C04 eligibility; this proposal does not close it.",
+    "Canonical adoption is serialized to the separately authorized shared-controller writer."
+  ],
+  "c04_frontier_reconciliation": {
+    "candidate_predecessor": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "fresh_contract_check": "C04 core v1.0.0 exact consumed fingerprints match canonical main; C03 candidate reports CONTRACT_DELTAS=[]; core dependency is HARD_BUILD_DEPENDENCY on H3-C03.",
+    "writer_ownership_check": "No active C03 writer remains; prior candidate and gate branches are terminal. C04 declared write domain does not overlap the changed C03 product/test paths, but launch authority/overlay is absent.",
+    "dispatch_disposition": "LOCKED: canonical Atlas still records H3-C03 PLANNED with null candidate_generation/overlay_ref and H3-C04 PLANNED with null overlay_ref. The area ref cannot substitute for canonical adoption authority."
+  }
+}
