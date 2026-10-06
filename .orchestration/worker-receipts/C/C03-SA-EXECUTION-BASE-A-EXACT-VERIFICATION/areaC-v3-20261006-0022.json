@@ -1,0 +1,91 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-EXECUTION-BASE-A-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0022",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "status": "VERIFIED_PASS",
+  "status_reason": "Exact product candidate identity and authorized five-file regression suite verified using the separately accepted test-support evidence only as two uncommitted test overlays in the disposable combined worktree.",
+  "base": {
+    "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83"
+  },
+  "candidate": {
+    "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "terminal_branch_head_at_verification": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "terminal_branch_head_parent": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "changed_paths_from_task3_base": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md"
+    ],
+    "source_identity": "PASS; exact SHA and tree verified in product worktree; product candidate was not modified",
+    "remote_push": {
+      "mode": "non-force",
+      "target_branch": "verify/c03-task4-product-A-areaC-v3-0022",
+      "command": "git push origin HEAD:refs/heads/verify/c03-task4-product-A-areaC-v3-0022",
+      "status": "PENDING_AT_RECEIPT_COMMIT"
+    }
+  },
+  "test_support_evidence": {
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "overlaid_paths_only": [
+      "tests/scripts/test_contract_transition_ledger_schema.py",
+      "tests/scripts/test_remaining_work_contracts.py"
+    ],
+    "overlay_state": "UNCOMMITTED_IN_DISPOSABLE_COMBINED_WORKTREE_ONLY"
+  },
+  "required_checks": {
+    "focused_regression_suite": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "PASS: 223 passed in 136.58s",
+      "worktree_base": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "support_overlay_source": "1c3725039b0b844249d7273a4aed4ffaf3f1650e"
+    },
+    "atlas_verifier_product": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS"
+    },
+    "atlas_verifier_combined": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS"
+    },
+    "git_diff_check": {
+      "command": "git diff --check fc781ca969606a374ec306a1ec753026c4f60450 b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "result": "PASS"
+    },
+    "combined_worktree_diff_check": "PASS; only the two authorized test files are modified",
+    "product_ref_integrity": "PASS; integration ref resolves to packet-recorded terminal receipt head d0d14c77d9ece805ded50b81af6c33ecc22fabe3, whose parent is exact candidate b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe; candidate SHA/tree remain unchanged",
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "result": "FAILED with 3 inherited workspace findings, unrelated to this receipt-only verification",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+        "unexpected source files outside authorized paths: src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py"
+      ]
+    },
+    "secret_audit": {
+      "tool": "gitleaks protect --staged --redact=100",
+      "result": "PASS; no leaks found in staged receipt"
+    }
+  },
+  "scope_and_state": {
+    "product_candidate": "Exact Task 3 candidate b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe / 50ce2f1557e9d8cfff344ce8edb077945fd7537e verified",
+    "support_candidate": "Used solely as two test-file inputs; never used as the product candidate or base",
+    "disposable_combined_worktree": "/private/tmp/c03-task4-product-combined-20261006-g22",
+    "product_worktree": "/private/tmp/c03-task4-product-verification-20261006-g22"
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A-EXACT-VERIFICATION/areaC-v3-20261006-0022.json"
+}
