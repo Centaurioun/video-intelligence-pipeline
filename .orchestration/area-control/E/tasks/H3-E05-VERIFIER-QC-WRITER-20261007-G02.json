@@ -1,0 +1,91 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "authority": {
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "frozen_core_path": ".orchestration/remaining-work/prompts/H3-E05/core.json",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "frozen_core_git_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "launch_overlay_path": ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g02.json",
+    "launch_overlay_sha256": "47160eece971e4ee683258e29a48531d7b509ac87679cd698509518c8538917b",
+    "accepted_e04_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "accepted_e04_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+  },
+  "base": {
+    "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "branch": "origin/execution/h3-e04-multiplacement-preview-20261006-g17"
+  },
+  "prohibitions": [
+    "protected/archive media",
+    "provider/cloud calls",
+    "model changes/downloads",
+    "production render/export/publication",
+    "Gate promotion",
+    "canonical-main integration",
+    "Gate-3 plan_digest/EditPlanRevision semantic changes",
+    "Atlas/shared authority mutation",
+    "destructive Git",
+    "no chat waiting; Git branch and unique terminal receipt are completion transport"
+  ],
+  "tests": [
+    "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "run focused real-preview verifier/receipt and Gate-3 qc/verify/receipt regressions",
+    "git diff --check"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "candidate_commit_required": true,
+    "non_force_push_required": true,
+    "terminal_receipt_commit_and_non_force_push_required": true,
+    "candidate_and_tree_exact": true
+  },
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-VERIFIER-QC-WRITER-20261007-G02",
+  "task_type": "E05_VERIFIER_AND_TECHNICAL_QC_IMPLEMENTATION",
+  "candidate": {
+    "branch": "execution/h3-e05-verifier-qc-20261007-g02",
+    "worktree": "new unique candidate branch from the exact accepted E04 base; no chat dependency",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G01/g02.json"
+  },
+  "objective": "Implement the frozen-core independent PreviewVerification and measured TechnicalQC contracts on the exact accepted E04 base. TechnicalQC consumes independent verifier PASS plus measured output facts, remains MEASURED, and never implies visual/editorial suitability. Preserve explicit HumanDecision ACCEPT as EDITORIAL_INFERENCE; visual/audio remain NOT_OBSERVED absent supplied human observation. Do not edit real_preview_receipt.py or any receipt/adversarial-test path.",
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/real_preview_verifier.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "tests/vip_fvs/unit/test_real_preview_qc.py",
+      ".orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g01.json",
+      ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G01/g01.json"
+    ],
+    "forbidden_paths": [
+      "all paths outside explicit allowlist",
+      "src/gate3/** unless a verified focused regression proves an existing shared gap and controller separately authorizes bounded follow-up",
+      "schemas/**",
+      "AGENTS.md",
+      "frozen H3-E05 core/overlay",
+      "Atlas/shared contract registry",
+      "other area refs",
+      "canonical main"
+    ]
+  },
+  "tdd": {
+    "required": true,
+    "requirement": "Add or extend frozen focused tests first; demonstrate meaningful RED on exact base before implementation; then GREEN for verifier digest/source/timebase/PTS/plan/authorization/producer-self-attestation refusal, TechnicalQC verifier/output/timing/duration/scope rules, and evidence-class separation."
+  },
+  "status": "PREPARED_PENDING_G02_PREWRITER_REVIEW_AND_EXACT_VERIFICATION"
+}

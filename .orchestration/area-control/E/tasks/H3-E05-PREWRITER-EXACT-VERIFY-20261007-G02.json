@@ -1,0 +1,58 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G02",
+  "task_type": "PREWRITER_EXACT_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "base": {
+    "sha": "3feff8b8e73a9115f02767866e303148f1b60985",
+    "tree": "b6fbc88db04a5ea52a4623c8d9077490fc0a620f",
+    "branch": "controller/area/E"
+  },
+  "candidate": {
+    "branch": "verification/h3-e05-prewriter-package-20261007-g02",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G02/g02.json"
+  },
+  "read_only_scope": [
+    ".orchestration/remaining-work/prompts/H3-E05/core.json",
+    ".orchestration/remaining-work/prompts/H3-E05/core.md",
+    ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g02.json",
+    ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G02.json",
+    ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G02.json"
+  ],
+  "objective": "Independently exact-verify (VERIFIED_PASS/VERIFIED_FAIL) the append-only H3-E05 overlay/task successor after g01 review. Verify exact accepted E03 SHA, tree and source blob; accepted E04 SHA/tree; all six consumed contract fingerprints; core and overlay hashes; TDD/test sufficiency; disjoint paths; task receipt uniqueness; and whether the receipt lane can close against frozen interfaces. Read g01 finding and confirm correction. No product or packet edits. Commit/non-force-push unique terminal receipt only; Git is completion transport, no chat waiting.",
+  "review_checks": [
+    "g01 reviewer finding corrected with exact accepted E03 tree",
+    "all six consumed contract fingerprints match accepted E04 candidate",
+    "accepted E03/E04 SHAs trees and source blob exact",
+    "overlay SHA in both writer packets exact",
+    "write domains disjoint and unique",
+    "focused test paths and exact commands match frozen core",
+    "terminal receipts unique and immutable",
+    "no shared Gate-3 or Atlas authority widened"
+  ],
+  "forbidden": [
+    "No source/test/packet edits",
+    "No Gate-3 semantic changes",
+    "No Atlas/shared authority edits",
+    "No protected/archive media",
+    "No production/export",
+    "No canonical-main integration"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_commit_non_force_push_required": true
+  }
+}

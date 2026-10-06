@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-e-review-reconciliation.v1",
+  "receipt_id": "H3-E05-prewriter-review-reconciliation-20261007-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate_branch": "review/h3-e05-prewriter-package-20261007-g01",
+  "candidate_sha": "ec3077d5a3ebaddcf6286dda38e51a7dc819a50b",
+  "terminal_head": "33a9cae270d8cc6279d8b8e4eec742474d7512da",
+  "receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G01/g01.json",
+  "receipt_blob": "78582cc9f662820b59ee1a4e92447eeaad1244e6",
+  "status": "NEEDS_WORK",
+  "finding": "Accepted H3-E03 tree missing from E05 launch overlay.",
+  "controller_disposition": "Preserved g01 unchanged. Create append-only overlay and packet generation g02 with exact E03 tree, rerun independent review and exact verification before writer dispatch.",
+  "writer_dispatched": false
+}
