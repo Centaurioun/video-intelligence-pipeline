@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0060",
+  "status": "NEEDS_CONTEXT",
+  "candidate": {
+    "sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+    "tree": "f03e8e11ec437bf2e3223423e8c0aea02b24fe81",
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0059",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "review_worktree_head": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+    "review_worktree_tree": "f03e8e11ec437bf2e3223423e8c0aea02b24fe81"
+  },
+  "review": {
+    "result": "NEEDS_CONTEXT",
+    "scope": "support candidate acceptance only; Task 6 product candidate and dispatch were not accepted or authorized",
+    "assessment": {
+      "A_B_provenance_assertions": "The candidate tests assert the authorized distinct values launch_base_sha=A (b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe) and generated_at_head=B (9296c5fd13ad3e09d020bc2d94d435959b70cdf2), and assert A != B.",
+      "exact_overlay_ref_classification": "Both verifier classification calls now pass overlay_ref. The helper recognizes the C03 exception only for task H3-C03 and the exact C03 overlay path; the validator then applies the C03 profile checks. Tests cover exact identity, an ordinary task, and a wrong overlay path.",
+      "fail_closed_controls": "Tests assert unauthenticated reconciliation metadata and a stale execution base fail with stable error codes. Existing verifier path checks resolve overlay paths and require them to remain within repository root.",
+      "scope_containment": "Candidate diff from the exact Task 6 base changes only scripts/verify-remaining-work-atlas.py and tests/scripts/test_verify_remaining_work_atlas.py. The exact Task 6 product candidate changes only controller state and launch-pack/preflight artifacts, confirming this reviewed commit is support-only.",
+      "tdd_evidence": "Not established. The writer receipt required by the packet was not present in the authorized review worktree or identified among the available immutable gate receipts. The changed tests are file-backed assertions, but there is no writer-receipt evidence of their execution against this exact candidate."
+    },
+    "evidence": [
+      {
+        "source": "tests/scripts/test_verify_remaining_work_atlas.py",
+        "detail": "Adds positive A/B launch-pack verification and exact overlay identity, ordinary-task, wrong-ref, unauthenticated, and stale-base regression cases."
+      },
+      {
+        "source": ".orchestration/remaining-work/runs/H3-C03/shared-authority-launch-preflight-20261006.json",
+        "detail": "Records the prior exact failure: verifier materialized-metadata classifier was called without overlay_ref, causing valid C03 A/B metadata to be treated as ordinary. Also records the launch pack was generated but undispatched."
+      },
+      {
+        "source": "docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md",
+        "detail": "Phase 6.2 requires RED/GREEN tests for Launch Pack behavior."
+      }
+    ],
+    "required_context": "Provide the immutable writer receipt for candidate 87e54bd393be514fb0834a2b23198f30e6cfe4ad, including exact test command and result (and RED/GREEN evidence if recorded), so the TDD criterion can be decided."
+  },
+  "changed_paths": [
+    ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-REVIEW/areaC-v3-20261006-0060.json"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-REVIEW/areaC-v3-20261006-0060.json"
+}
