@@ -1,0 +1,62 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "source_candidate": {
+    "branch": "repair/c03-task4-test-support-areaC-v3-0015",
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "base_sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "changed_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ],
+    "product_candidate_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "product_candidate_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+  },
+  "write_domain_policy": "Source candidate and authority inputs are READ_ONLY_SHARED. Write only the unique terminal receipt path on this evidence branch. Do not alter test-support or product candidate.",
+  "task_packet_id": "C03-TASK4-TEST-SUPPORT-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0016",
+  "gate_kind": "INDEPENDENT_REVIEW",
+  "candidate": {
+    "base_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "base_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "branch": "review/c03-task4-test-support-areaC-v3-0016",
+    "worktree": "/private/tmp/c03-task4-test-support-review-20261006-g16",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-INDEPENDENT-REVIEW/areaC-v3-20261006-0016.json"
+  },
+  "exclusive_write_paths": [
+    ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-INDEPENDENT-REVIEW/areaC-v3-20261006-0016.json"
+  ],
+  "read_only": [
+    "exact source candidate commit/tree and diff from d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "owner authorization and append-only clarifications on origin/controller/area/C",
+    "approved Task 4 plan and ledger snapshots"
+  ],
+  "task": "Independently review exact test-only candidate. Confirm v1 snapshot and byte-for-byte B01/B02 prefix are preserved; B02 remains ordinal 2; C02 blob 875122c70f9b35bd6fae2a68d734f602bb7aeb84 is edge 3/current tip; synthetic v2 fixture starts from exactly the two-edge historical prefix; only the two authorized test paths differ; product candidate remains b2476d4c. Return APPROVE only if all are correct, otherwise REQUEST_CHANGES with precise evidence.",
+  "required_result": "APPROVE",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "required_result": "APPROVE",
+    "receipt_fields": [
+      "actual PEER_THREAD mode",
+      "requested/observed routing separated",
+      "exact candidate SHA/tree",
+      "changed paths",
+      "review findings or exact commands/results",
+      "non-force push proof"
+    ],
+    "completion_transport": "Commit immutable receipt, non-force push evidence branch, verify remote hashes; no chat dependency."
+  },
+  "created_at": "2026-10-06T05:03:00Z"
+}
