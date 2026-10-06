@@ -5,7 +5,7 @@
   "worker_generation": "areaC-v3-20261006-0071",
   "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
   "task_id": "H3-C03",
-  "status": "READY_TO_DISPATCH",
+  "status": "DISPATCHED_TO_PEER",
   "gate_kind": "BUILD",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
@@ -119,5 +119,10 @@
     "worker_mode PEER_THREAD",
     "requested MODEL=Luna REASONING=Medium, observed routing separately"
   ],
-  "dispatch_condition": "Task6 launch pack C is accepted. This is the authorized C03 BUILD dispatch from exact A; it does not accept H3-C03 or authorize C04/C05."
+  "dispatch_condition": "Task6 launch pack C is accepted. This is the authorized C03 BUILD dispatch from exact A; it does not accept H3-C03 or authorize C04/C05.",
+  "thread_id": "01a110ee-d5f6-7dc2-a863-f1d3a15f2bfe",
+  "host_id": "local",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "dispatch_accepted": true
 }
