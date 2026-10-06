@@ -1,0 +1,35 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-DCM1-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0008",
+  "worker_mode": "PEER_THREAD",
+  "branch": "verify/c03-dcm1-20261006-areaC-v3-0008",
+  "terminal_head": "d32bea1902a5a8661c12060bc14cbab415d43b2f",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-DCM1-EXACT-VERIFICATION/areaC-v3-20261006-0008.json",
+  "terminal_receipt_blob": "8543e6468d26447245d7d59dba4e39248e4d1954",
+  "terminal_status": "DONE",
+  "verification_status": "VERIFIED_PASS",
+  "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+  "manifest_source_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+  "manifest_blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+  "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+  "branch_integrity": {
+    "terminal_parent": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "changed_paths": [".orchestration/worker-receipts/C/C03-DCM1-EXACT-VERIFICATION/areaC-v3-20261006-0008.json"],
+    "result": "PASS"
+  },
+  "reproduced_checks": {
+    "manifest_target_blobs": "18/18 exact",
+    "path_counts": {"REPLACE": 14, "ADD": 4, "DELETE": 0},
+    "persistent_index_tests": "160 passed",
+    "vip_fvs_tests": "48 passed",
+    "compileall": "PASS",
+    "git_diff_check": "PASS",
+    "effective_gitleaks": "1 commit, approximately 100372 bytes, 0 findings",
+    "workspace_verifier": "exit 1; all three findings recorded, verifier/allowlist not changed"
+  },
+  "disposition": "EXACT_VERIFICATION_PASS_WITH_BOUNDARY_CONCERNS_PRESERVED",
+  "created_at": "2026-10-06T02:55:01Z"
+}
