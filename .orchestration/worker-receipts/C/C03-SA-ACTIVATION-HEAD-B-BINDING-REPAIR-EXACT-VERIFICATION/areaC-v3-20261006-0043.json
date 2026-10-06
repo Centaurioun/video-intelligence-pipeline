@@ -1,0 +1,45 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0043",
+  "status": "VERIFIED_FAIL",
+  "actual_mode": "PEER_THREAD",
+  "model_identity": {
+    "requested": {"family": "LUNA", "model_id": "gpt-6-luna", "reasoning": "medium"},
+    "observed": {"model_id": "NOT_EXPOSED", "reasoning": "NOT_EXPOSED", "source": "Runtime model metadata was not exposed to this peer thread."}
+  },
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "candidate_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "candidate_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "changed_paths": [
+      ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+    ],
+    "candidate_unchanged": true
+  },
+  "checks": {
+    "fresh_fetch_and_identity": {"status": "PASS", "command": "git fetch origin controller/area/C activation/c03-shared-authority-head-b-areaC-v3-0035", "result": "Controller ref fetched. Candidate branch remote tip is 84aadd813231ad27cea9d25f4766707efa49407f; its parent/product commit equals packet SHA 9296c5fd13ad3e09d020bc2d94d435959b70cdf2. Candidate parent is 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4."},
+    "accepted_support_overlay": {"status": "PASS", "workspace": "/tmp/c03-brepair-disposable", "files": {
+      "tests/scripts/test_contract_transition_ledger_schema.py": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "tests/scripts/test_remaining_work_contracts.py": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "tests/scripts/test_verify_remaining_work_atlas.py": "09259fc83bf7ead39d2b666912d1bf25824f5c72"
+    }},
+    "required_regression_suite": {"status": "PASS", "command": "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py", "result": "223 passed in 71.08s", "environment": "Existing project .venv Python 3.14.7, pytest 8.3.3; temporary fixture signing disabled only for this process because host 1Password signer failed. Earlier attempts outside this environment and with signer enabled are not treated as behavioral results."},
+    "atlas_verifier": {"status": "PASS", "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata", "result": "ATLAS-VERIFY status=PASS"},
+    "manifest_and_binding_chain": {"status": "PASS", "recorded_execution_base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe", "recorded_manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a", "recorded_dcm1_sha": "da993f1f009486d9b092fa6325db965882cc2e09", "target_blob_count": 18, "dependencies": {"H3-C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1", "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"}, "basis": "Exact candidate reconciliation record and atlas verifier; no candidate files changed."},
+    "C04_C05_lock_and_C03_launch_state": {"status": "PASS", "state": "Atlas marks H3-C04 and H3-C05 PLANNED; candidate adds no launch or dispatch state."},
+    "diff_check": {"status": "PASS", "command": "git diff --check 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4 9296c5fd13ad3e09d020bc2d94d435959b70cdf2"},
+    "gitleaks": {"status": "PASS", "command": "gitleaks detect --source /tmp/c03-brepair-disposable --log-opts=0b0ef0bf4787c5fb0281962e606f4ebac26e59a4..9296c5fd13ad3e09d020bc2d94d435959b70cdf2 --redact", "result": "1 commit scanned; no leaks found."},
+    "workspace_verifier": {"status": "FAIL_INHERITED_FINDINGS_PRESERVED", "command": "scripts/verify-workspace.sh", "exit_code": 1, "findings": ["local branch is not main", "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE", "src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py classified UNAUTHORIZED by existing source authorization verifier"], "candidate_modified": false}
+  },
+  "environment_attempts": [
+    "Initial SSH fetch failed because the host SSH agent had no usable identities; HTTPS gh credential helper fetch succeeded.",
+    "Initial bare python3 lacked pytest; existing project .venv was then used.",
+    "Initial pytest run used host signer and failed in temporary fixture commits; corrected run disabled system/global git config for that process and passed all tests."
+  ],
+  "terminal_branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0043",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION/areaC-v3-20261006-0043.json",
+  "push_status": "PENDING"
+}
