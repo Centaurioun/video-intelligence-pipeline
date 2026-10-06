@@ -1,0 +1,26 @@
+{
+  "schema_version": "c-area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW-R3",
+  "worker_generation": "areaC-v3-20261006-0067",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "result": "APPROVE",
+  "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "candidate_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+  "support_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW-R2/areaC-v3-0067.json",
+  "receipt_blob": "678e60768cd84a886a05541a83d8983b6cf3dcf1",
+  "terminal_branch": "review/c03-task6-product-areaC-v3-0067",
+  "terminal_branch_head": "ec90d0c3020065f952d7f055695ac884751af751",
+  "terminal_parent": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "changed_paths": [
+    ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW-R2/areaC-v3-0067.json"
+  ],
+  "review_boundary": "Exact Task6 product artifact under accepted support only; not dispatch readiness or acceptance. Receipt confirms A=Execution Base and B=Activation Head are distinct and correctly bound; dispatch remains false and C04/C05 remain planned.",
+  "reconciled_at": "2026-10-06T10:50:00Z",
+  "task6_acceptance": "PENDING_EXACT_VERIFICATION_0068"
+}

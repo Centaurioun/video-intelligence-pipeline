@@ -6,7 +6,7 @@
   "worker_mode": "PEER_THREAD",
   "requested_model_id": "gpt-6-luna",
   "requested_reasoning": "medium",
-  "dispatch_status": "DISPATCHED_TO_PEER",
+  "dispatch_status": "TERMINAL_RECEIPT_RECONCILED",
   "task_packet_path": ".orchestration/area-control/C/ledger/c03-task6-product-review-r3-packet.json",
   "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
   "candidate_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
@@ -22,5 +22,8 @@
   "host_id": "local",
   "dispatch_accepted": true,
   "observed_model": "NOT_OBSERVED",
-  "observed_reasoning": "NOT_OBSERVED"
+  "observed_reasoning": "NOT_OBSERVED",
+  "terminal_branch_head": "ec90d0c3020065f952d7f055695ac884751af751",
+  "terminal_receipt_blob": "678e60768cd84a886a05541a83d8983b6cf3dcf1",
+  "result": "APPROVE"
 }
