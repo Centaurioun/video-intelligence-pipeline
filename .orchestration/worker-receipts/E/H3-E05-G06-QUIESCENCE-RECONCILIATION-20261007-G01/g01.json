@@ -1,0 +1,82 @@
+{
+  "schema_version": "area-controller-peer-terminal-receipt-v1",
+  "task_packet_id": "H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01",
+  "status": "NEEDS_CONTEXT",
+  "quiescence_disposition": "QUIESCENCE_NOT_ESTABLISHED",
+  "observed_at": "2026-10-06T13:51:04Z",
+  "base": {
+    "sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+    "tree": "01b6f4a81661565a249df3720f0634526fac79d5"
+  },
+  "evidence": {
+    "g06_task_packet": {
+      "path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G06.json",
+      "sha256": "52f47e14ff443b9b50b3486f53f0c2d2a18ef5887a31424f6e3239bafbf886d8",
+      "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g06",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G06/g06.json"
+    },
+    "g06_overlay": {
+      "path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g06.json",
+      "sha256": "4d7a5395d9fdbb9cfa1e1cca6fff3099b04b0e4b5b2dd99c98d4afff88954cc2"
+    },
+    "dispatch_failure_reconciliation": {
+      "path": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json",
+      "sha256": "94616b625f59e4589a979032a70c3bb5f983fb211a0353d1abb96eb5b221ecb0",
+      "disposition": "PEER_THREAD_DISPATCH_BLOCKED; G06 invalidated before product execution",
+      "observed_local_worktree": "ABSENT",
+      "observed_remote_candidate_ref": "ABSENT",
+      "observed_terminal_receipt": "ABSENT"
+    },
+    "execution_observation_correction": {
+      "path": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json",
+      "sha256": "dece3ec1b7dfc42fefb1758767bfbc3dd9a5ed2b6439c5ea0c65cd1000f979af",
+      "create_thread_accepted": true,
+      "client_thread_id": "client-new-thread:df3f2764-4f15-496b-a31e-6f6f9a1cc7bb",
+      "disposition": "PEER_EXECUTION_UNOBSERVED",
+      "writer_quiescence": "NOT_ESTABLISHED",
+      "instruction": "Treat G06 as unobserved, not failed or stopped; retain branch and receipt history unchanged."
+    },
+    "g08_pre-writer_reconciliation": {
+      "path": ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json",
+      "g06_status": "PEER_EXECUTION_UNOBSERVED_MISBASED_BRANCH_NO_TERMINAL_RECEIPT",
+      "quiescence": "NOT_ESTABLISHED",
+      "duplicate_writer_dispatch": "PROHIBITED"
+    },
+    "git_inventory": {
+      "g06_local_branch": {
+        "ref": "refs/heads/execution/h3-e05-integrated-repair-20261007-g06",
+        "head": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+        "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e",
+        "required_g06_base": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+        "merge_base_with_required_g06_base": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+        "required_g06_base_is_ancestor": false,
+        "worktree": "No linked G06 execution writer worktree appeared in git worktree list --porcelain; the listed G06-related linked worktrees were verification and review lanes."
+      },
+      "g06_remote_execution_ref": "ABSENT after fetching origin/controller/area/E and querying origin heads",
+      "g06_terminal_receipt": "ABSENT at the task-specified path from the inspected durable controller and G06 verification refs",
+      "candidate_reconciliation_worktree": {
+        "path": "/private/tmp/h3-e05-g06-quiescence-g01",
+        "branch": "reconciliation/e05-g06-quiescence-20261007-g01",
+        "start_head": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+        "start_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+        "dirty_before_receipt": false
+      }
+    },
+    "g09_gate": {
+      "path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+      "status": "PREPARED_PENDING_G09_PREWRITER_REVIEW_EXACT_VERIFICATION_AND_G06_QUIESCENCE",
+      "required_precondition": "G06 quiescence dispatch_gate PASS",
+      "disposition": "No G09 product writer dispatch evidence was found in the scoped durable controller artifacts; G09 remains gated."
+    }
+  },
+  "reason": "The G06 branch/worktree state shows the candidate is misbased and no linked execution writer checkout is present, but the accepted peer execution has no durable terminal receipt or authoritative missing-handle evidence. The correction receipt explicitly requires treating G06 as unobserved. An absent remote candidate ref alone cannot establish quiescence.",
+  "required_next_evidence": [
+    "durable G06 terminal receipt or authoritative evidence that the accepted G06 worker handle is missing and no writer ownership remains"
+  ],
+  "scope_confirmation": {
+    "no_g06_branch_or_worktree_modified": true,
+    "no_product_writer_dispatched": true,
+    "no_chat_inventory_or_wait_used": true,
+    "only_unique_terminal_receipt_written": true
+  }
+}
