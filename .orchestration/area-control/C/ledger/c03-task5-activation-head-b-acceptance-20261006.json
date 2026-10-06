@@ -1,0 +1,86 @@
+{
+  "schema_version": "area-gate-acceptance.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B",
+  "disposition": "ACCEPTED_AS_VERIFIED_AREA_CANDIDATE",
+  "scope": "Task 5 activation-head B only; acceptance is operational evidence for the unchanged candidate, not a mutation/adoption of canonical Atlas/controller authority.",
+  "product_candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "terminal_branch_head": "7884a857a85a7b1a8ebb92601e0bbdb2719b5f12",
+    "changed_paths_from_A": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      ".orchestration/remaining-work/prompts/index.json",
+      ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+    ]
+  },
+  "accepted_test_support": {
+    "task4": {
+      "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+      "paths": [
+        "tests/scripts/test_remaining_work_contracts.py",
+        "tests/scripts/test_contract_transition_ledger_schema.py"
+      ]
+    },
+    "task5": {
+      "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+      "paths": [
+        "tests/scripts/test_verify_remaining_work_atlas.py"
+      ]
+    },
+    "disposition": "Accepted separately as test-support evidence; neither support SHA substitutes for the product candidate SHA."
+  },
+  "independent_review": {
+    "generation": "areaC-v3-20261006-0030",
+    "branch": "review/c03-activation-head-b-areaC-v3-0030",
+    "branch_head": "435868b173e402fd5e1a9b7ed75df1a7e42e1430",
+    "receipt_blob": "b597e9f7aba597d61448f3baecf2c17871705c39",
+    "result": "APPROVE",
+    "worker_mode": "PEER_THREAD",
+    "candidate_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "candidate_tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "exact_verification": {
+    "generation": "areaC-v3-20261006-0032",
+    "branch": "verify/c03-activation-head-b-areaC-v3-0032",
+    "branch_head": "5d7e32fed0df8328004308c48f17ded571f60ced",
+    "receipt_blob": "6fff1f809d80a9c1ea3f1786e75473fabdb70ed4",
+    "result": "VERIFIED_PASS",
+    "worker_mode": "PEER_THREAD",
+    "candidate_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "candidate_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "combined_suite": "223 passed",
+    "canonical_atlas_verifier": "PASS --require-prompt-metadata",
+    "diff_check": "PASS",
+    "gitleaks": "PASS",
+    "workspace_verifier": "FAIL_INHERITED_FINDINGS_ONLY; exact four documented findings classified under packet and Task4 precedent; no verifier/allowlist/reference-pack change."
+  },
+  "predecessors": {
+    "accepted_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "accepted_A_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "current_B02_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+    "current_B02_tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+    "current_C02_sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "current_C02_tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+    "consumed_indexer": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+  },
+  "owner_authority": {
+    "request_blob": "5ed1cebfb99d85a22184158c535cee443be53978",
+    "response_blob": "3c541859a295ee29befa95028f2ba4ba3e9676cf",
+    "decision": "A",
+    "scope": "Sufficient for selected Task5 scope; successor-enumeration remains outside this task and C04/C05 remain locked."
+  },
+  "project_authority_observation": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "B_AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "note": "Fresh fetched before transition; Task5 acceptance does not modify these refs."
+  },
+  "task6_unlock": "AUTHORIZED_FOR_FRESH_TRANSITION_RECONCILIATION; dispatch only after exact B and consumed dependency identities are freshly reconciled.",
+  "c04_c05": "REMAIN_LOCKED",
+  "created_at": "2026-10-06T06:49:35Z"
+}
