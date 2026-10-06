@@ -1,0 +1,90 @@
+{
+  "schema_version": "area-controller-peer-terminal-receipt-v2",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-PREWRITER-REVIEW-20261007-G02",
+  "task_type": "PREWRITER_REVIEW",
+  "status": "DONE",
+  "finding": {
+    "verdict": "NEEDS_WORK",
+    "summary": "The g01 accepted-E03-tree omission is corrected, but both g02 writer packets designate terminal receipt paths that their write allowlists do not permit.",
+    "evidence": {
+      "reviewed_controller_head": "9926f24349f14fbac3d232d30bc0fea0ec0ba431",
+      "review_task_packet": ".orchestration/area-control/E/tasks/H3-E05-PREWRITER-REVIEW-20261007-G02.json",
+      "review_task_packet_base_sha": "3feff8b8e73a9115f02767866e303148f1b60985",
+      "g01_finding": "Accepted H3-E03 tree missing from E05 launch overlay.",
+      "g01_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g01.json",
+      "g01_correction_confirmed": true,
+      "accepted_e03": {
+        "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+        "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+        "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+        "git_observed_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+        "git_observed_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+      },
+      "accepted_e04": {
+        "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+        "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+        "git_observed_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd"
+      },
+      "writer_receipt_path_mismatches": [
+        {
+          "task_packet": ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G02.json",
+          "designated_terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G01/g02.json",
+          "write_allowlist_receipt": ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G01/g01.json"
+        },
+        {
+          "task_packet": ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G02.json",
+          "designated_terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G01/g02.json",
+          "write_allowlist_receipt": ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G01/g01.json"
+        }
+      ],
+      "required_change": "Reconcile each g02 writer packet's candidate.terminal_receipt_path with its exclusive write_domain.allowed_paths, keeping both paths unique and append-only before dispatch."
+    }
+  },
+  "review": {
+    "assignment_base_sha": "3feff8b8e73a9115f02767866e303148f1b60985",
+    "assignment_base_tree": "b6fbc88db04a5ea52a4623c8d9077490fc0a620f",
+    "candidate_sha": "9926f24349f14fbac3d232d30bc0fea0ec0ba431",
+    "candidate_tree": "4e4bafe10a51d5068df65f5eca5ea56b91a7406b",
+    "candidate_branch": "controller/area/E",
+    "review_branch": "review/h3-e05-prewriter-package-20261007-g02",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "checks": {
+      "g01_missing_e03_tree_finding_corrected": true,
+      "accepted_e03_sha_tree_and_source_blob_match_git": true,
+      "accepted_e04_sha_and_tree_match_git": true,
+      "all_six_fingerprints_match_frozen_core_and_accepted_e04_tree": true,
+      "frozen_core_hashes_match_writer_packets": true,
+      "launch_overlay_sha256_matches_both_writer_packets": true,
+      "implementation_write_domains_disjoint": true,
+      "focused_test_paths_and_commands_match_frozen_core": true,
+      "focused_unit_test_path_is_created_by_verifier_writer_tdd": true,
+      "receipt_writer_frozen_verifier_qc_interfaces_exist_at_e04_base": true,
+      "designated_writer_receipt_paths_are_in_write_allowlists": false,
+      "writer_terminal_receipt_paths_unique": true,
+      "gate3_and_atlas_authority_not_widened": true
+    },
+    "scope": "Read-only review of the g02 frozen core, overlay, and two current writer packets, plus the g01 finding and accepted E03/E04 pins needed for the assigned checks. No product, test, overlay, task-packet, Atlas, or shared-authority edits."
+  },
+  "verification": {
+    "workspace_verifier": "FAIL_WITH_TWO_REPORTED_FINDINGS",
+    "workspace_verifier_findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+    ],
+    "secret_scan": "PASS; no tracked-file credential matches",
+    "receipt_json_parse": "PASS",
+    "diff_check": "PASS"
+  },
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G02/g02.json"
+  ],
+  "durable_handoff": {
+    "candidate_sha": "9926f24349f14fbac3d232d30bc0fea0ec0ba431",
+    "finding_id": "H3-E05-PREWRITER-REVIEW-20261007-G02-WRITER-RECEIPT-ALLOWLIST-MISMATCH",
+    "disposition": "NEEDS_WORK",
+    "unlocks": []
+  },
+  "push_status": "PUSHED_NON_FORCE"
+}
