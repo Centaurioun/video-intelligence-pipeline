@@ -23,6 +23,6 @@
   "reconciled_at_head": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
   "dependency_materialization_reconciliation_ref": {
     "path": ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json",
-    "sha256": "c8ba21790ba8e4af514388fe144760a2a720874a1b5114a0f18f00ad921f1c34"
+    "sha256": "686be9c592ebecc11fa1e259a0fe25e1a79be31857200c714b0a48a9c57fef61"
   }
 }

@@ -80,5 +80,6 @@
       "promotion": "NOT_PROMOTED"
     }
   },
-  "overlay_ref": ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json"
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+  "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a"
 }
