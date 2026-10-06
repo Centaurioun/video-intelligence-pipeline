@@ -1,0 +1,18 @@
+{
+  "task_packet_id": "H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "proposal_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+  "g12_task_blob": "a922d1eb42ef989aadc027e64fba64ea76b5cd8b",
+  "accepted_e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "candidate_branch": "verification/h3-e04-overlay-successor-002-20261006-g02",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G02/g02.json",
+  "create_thread_status": "ACCEPTED_PENDING_WORKTREE_SETUP",
+  "client_thread_id": "client-new-thread:ed07e0d7-3b5b-4799-9d50-b36cf634e097",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "completion_transport": "Git-only"
+}
