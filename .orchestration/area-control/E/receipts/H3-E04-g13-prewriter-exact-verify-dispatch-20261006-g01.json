@@ -1,0 +1,13 @@
+{
+  "dispatch_id": "H3-E04-G13-PREWRITER-EXACT-VERIFY-DISPATCH-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "client_thread_id": "client-new-thread:06399ece-0222-46c3-9f33-9d367feefd7d",
+  "host_id": "local",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-G13-PREWRITER-EXACT-VERIFY-20261006-G01.json",
+  "task_packet_blob": "5633ac17a79c7dc79eb39fdd9a2b772abcf9e701",
+  "candidate_branch": "verification/h3-e04-g13-prewriter-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-G13-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
+  "dispatch_status": "CREATE_THREAD_ACCEPTED; completion via Git only"
+}
