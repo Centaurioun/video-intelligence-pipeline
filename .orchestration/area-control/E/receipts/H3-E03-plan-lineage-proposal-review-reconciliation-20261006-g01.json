@@ -1,0 +1,25 @@
+{
+  "schema_version": "area-controller-peer-review-reconciliation.v1",
+  "receipt_id": "H3-E03-plan-lineage-proposal-review-reconciliation-20261006-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-REVIEW-20261006-G01",
+  "worker_terminal_status": "APPROVE",
+  "worker_mode_at_receipt": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "candidate_sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+  "candidate_tree": "988bb06840c3817545df786a2bb2165d26b83503",
+  "terminal_branch_head": "44df019ecee7a15b031a833cbf23b7b2d52493fa",
+  "review_branch": "review/h3-e03-plan-lineage-proposal-20261006-g01",
+  "review_receipt_path": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-REVIEW-20261006-G01/g01.json",
+  "parent_checks": {
+    "fresh_remote_branch_observed": "PASS",
+    "receipt_identity_matches_packet": "PASS",
+    "independent_disposition": "APPROVE"
+  },
+  "review_limit": "Reviewer assessed immutable proposal JSON and did not independently open source/contracts; proposal factual evidence remains load-bearing for exact verification.",
+  "authority_limit": "No adoption or E03 writer authorized; exact verification still pending."
+}

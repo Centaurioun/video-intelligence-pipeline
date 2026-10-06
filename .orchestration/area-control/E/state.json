@@ -27,21 +27,9 @@
   ],
   "active_tasks": [
     {
-      "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-REVIEW-20261006-G01",
-      "worker_mode": "PEER_THREAD",
-      "status": "IN_FLIGHT_LOCAL_UNPUSHED",
-      "candidate_branch": "review/h3-e03-plan-lineage-proposal-20261006-g01",
-      "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
-      "subject_sha": "0e39619182eb66c0340694414a241c29787a3446",
-      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-REVIEW-20261006-G01/g01.json"
-    },
-    {
       "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G02",
       "worker_mode": "PEER_THREAD",
       "status": "DISPATCHED",
-      "requested_model": "gpt-6-luna",
-      "requested_reasoning": "medium",
-      "clientThreadId": "client-new-thread:864ccb1f-4827-4ecd-bd2d-d308f57e3b67",
       "candidate_branch": "verification/h3-e03-plan-lineage-proposal-20261006-g02",
       "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
       "subject_sha": "0e39619182eb66c0340694414a241c29787a3446",
@@ -209,7 +197,8 @@
     ".orchestration/area-control/E/receipts/h3-e03-plan-lineage-proposal-exact-verify-20261006-g01-git-checkpoint.json",
     ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g01-reconciliation-20261006.json",
     ".orchestration/area-control/E/tasks/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G02.json",
-    ".orchestration/area-control/E/receipts/h3-e03-plan-lineage-proposal-exact-verify-g02-dispatch.json"
+    ".orchestration/area-control/E/receipts/h3-e03-plan-lineage-proposal-exact-verify-g02-dispatch.json",
+    ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-review-reconciliation-20261006-g01.json"
   ],
   "updated_at": "2026-10-06T10:27:49.127876+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
