@@ -916,6 +916,9 @@
     "review_g01_status": "NEEDS_WORK",
     "review_g01_receipt": ".orchestration/worker-receipts/E/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01/g01.json",
     "review_g02_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G02.json",
-    "verification_g02_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G02.json"
+    "verification_g02_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G02.json",
+    "review_g02_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "review_g02_dispatch": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-review-dispatch-20261006-g02.json",
+    "review_g02_client_thread_id": "client-new-thread:23b1e3cc-8334-43e9-9f11-9a9084f74587"
   }
 }
