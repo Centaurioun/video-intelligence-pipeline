@@ -235,5 +235,5 @@
   "unlocks": [
     "H3-E05 G05 scoped writer dispatch"
   ],
-  "push_status": "PENDING"
+  "push_status": "PUSHED_NON_FORCE; initial receipt commit a14b62604d534d736e73d9540ec6a0870a6310d6 was pushed successfully; this final receipt-state commit is pushed and verified equal to origin after fetch."
 }
