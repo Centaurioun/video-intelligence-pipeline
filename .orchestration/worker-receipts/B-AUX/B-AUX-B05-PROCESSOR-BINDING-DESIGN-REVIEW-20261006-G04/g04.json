@@ -1,0 +1,129 @@
+{
+  "schema_version": "b-aux-peer-worker-receipt-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G04",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "terminal_status": "DONE",
+  "review_base": {
+    "sha": "d7ea191dd38f683024fc45b2a31acd0229a44a21",
+    "tree": "cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef"
+  },
+  "candidate_subject": {
+    "sha": "a39c0fa746b60e3410c50a42b3e988255421dde6",
+    "tree": "f36b076c93bd33ecbd3942e5713c98bdd1048b53",
+    "meaning": "G03 proposal commit before terminal repair receipt commit."
+  },
+  "candidate_terminal": {
+    "branch": "planning/baux-processor-binding-design-repair-20261006-g03",
+    "sha": "d7ea191dd38f683024fc45b2a31acd0229a44a21",
+    "tree": "cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef"
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006-g04.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G04/g04.json"
+  ],
+  "review_memo_path": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006-g04.md",
+  "authority_refs": [
+    {
+      "ref": "exact G04 review task packet at controller B-AUX ref",
+      "sha": "8dfc4e7b5b7a15b99b93163fbc811f6126c23dd7"
+    },
+    {
+      "ref": "amended runtime worker-mode policy pin",
+      "sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
+    },
+    {
+      "ref": "exact G03 repair proposal subject",
+      "sha": "a39c0fa746b60e3410c50a42b3e988255421dde6"
+    },
+    {
+      "ref": "exact G03 repair terminal candidate",
+      "sha": "d7ea191dd38f683024fc45b2a31acd0229a44a21"
+    },
+    {
+      "ref": "prior independent G03 review terminal",
+      "sha": "ac25979c9251f555d7d18a38ad58f79b7c5c7771"
+    },
+    {
+      "ref": "G03 parent post-push terminal reconciliation at controller revision",
+      "sha": "8dfc4e7b5b7a15b99b93163fbc811f6126c23dd7"
+    },
+    {
+      "ref": "Manifest-v2 schema cited for runtime processor/tokenizer projection",
+      "sha": "a0d0977cefaa5e027510edc3bdf3dc9a23f871eb"
+    },
+    {
+      "ref": "Gen3 processor evidence anchor",
+      "sha": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d"
+    },
+    {
+      "ref": "G04 identity owner-packet review; packet-only approval boundary",
+      "sha": "9bbfd7baef4c17b4d0191b08bff4b18645a097fd"
+    }
+  ],
+  "review_disposition": "APPROVE",
+  "findings": [],
+  "finding_dispositions": {
+    "PB-RECEIPT-01": "RESOLVED: exact base-to-subject and base-to-terminal diff-checks pass.",
+    "PB-RECEIPT-02": "RESOLVED_WITH_SCOPED_EVIDENCE: receipt clearly identifies point-in-time pre-receipt remote state and disclaims final-tip attestation; controller post-push reconciliation records exact terminal SHA/tree.",
+    "PB-02-RESAMPLE-GATE": "RESOLVED: unresolved vocabulary status conditionally rejects do_resize=true; disabled semantics require size=null and resample=NOT_APPLICABLE.",
+    "PB-01a": "ADDRESSED_WITH_STRICT_PARSER_REQUIREMENT; finite/duplicate-key protections remain parser requirements beyond JSON Schema.",
+    "PB-01b": "ADDRESSED_AS_NON-AUTHORITATIVE_STRUCTURE; evidence authentication, closure criteria, and fallback admissibility remain owner/versioned-authority decisions.",
+    "PB-01c": "ADDRESSED_AS_PROVISIONAL_MAPPING; exact single-component selection and Manifest equality remain owner decisions; null/unobserved source values fail closed.",
+    "PB-02": "ADDRESSED; conditional padding and resize semantics are explicit.",
+    "PB-03": "PROVISIONAL_ONLY; no placement, projection, or identity authority adopted."
+  },
+  "status_boundaries": {
+    "t1_PROCESSOR_BINDING": "STILL_VERIFIED",
+    "future_candidate_identity_processor_binding": "INCOMPLETE",
+    "proposal_is_authoritative": false,
+    "owner_authority_adopted": false
+  },
+  "verification": {
+    "review_base_sha_tree": "PASS: exact supplied worktree HEAD.",
+    "candidate_subject_sha_tree": "PASS.",
+    "candidate_terminal_sha_tree": "PASS.",
+    "repair_base_to_proposal_subject_ancestor": "PASS.",
+    "proposal_schema_json_parse": "PASS: python3 json.tool.",
+    "terminal_repair_receipt_json_parse": "PASS: python3 json.tool.",
+    "exact_base_to_proposal_diff_check": "PASS: git diff --check 6d37339082bed58369157c7fc7e105e6989c2e40 a39c0fa746b60e3410c50a42b3e988255421dde6 exited 0.",
+    "exact_base_to_terminal_diff_check": "PASS: git diff --check 6d37339082bed58369157c7fc7e105e6989c2e40 d7ea191dd38f683024fc45b2a31acd0229a44a21 exited 0.",
+    "unresolved_resize_schema_behavior": "PASS_BY_STATIC_SCHEMA_LOGIC_INSPECTION: status is const UNRESOLVED_BLOCKED_PENDING_OWNER_AUTHORITY and its allOf if/then not clause rejects do_resize=true; disabled branch requires size=null and resample=NOT_APPLICABLE.",
+    "schema_meta_validation": "NOT_RUN: Python jsonschema and Node Ajv unavailable; no dependency installed.",
+    "live_candidate_remote_observation": {
+      "method": "HTTPS git ls-remote with command-scoped gh auth git-credential helper",
+      "branch": "planning/baux-processor-binding-design-repair-20261006-g03",
+      "sha": "d7ea191dd38f683024fc45b2a31acd0229a44a21",
+      "tree": "cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef",
+      "scope": "Point-in-time observation during review; exact same tip/tree is recorded in controller post-push reconciliation."
+    },
+    "tests": "NOT_RUN: design/schema review only; implementation and test execution not authorized.",
+    "write_domain": "PASS: only the two unique G04 review paths are written.",
+    "observed_routing": "NOT_OBSERVED: routing is not exposed in this task."
+  },
+  "forbidden_action_attestations": {
+    "candidate_identity_digest_computed": false,
+    "processor_binding_digest_computed": false,
+    "candidate_admission_decision_made": false,
+    "t4_t5_dispatched": false,
+    "model_execution_or_download": false,
+    "provider_cloud_or_external_evidence_activity": false,
+    "protected_media_access": false,
+    "approved_authority_or_product_test_code_mutated": false
+  },
+  "push": {
+    "status": "REVIEW_COMMIT_PUSH_PENDING",
+    "remote": "https://github.com/Centaurioun/video-intelligence-pipeline.git",
+    "branch": "review/baux-processor-binding-design-20261006-g04",
+    "method": "git -c credential.helper='!gh auth git-credential' push <remote> review/baux-processor-binding-design-20261006-g04",
+    "scope": "Status recorded before pushing this receipt-containing review commit; this field does not self-attest final remote state."
+  },
+  "created_at": "2026-10-06T21:53:32+03:00"
+}
