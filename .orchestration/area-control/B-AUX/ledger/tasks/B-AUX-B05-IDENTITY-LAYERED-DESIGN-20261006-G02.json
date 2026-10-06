@@ -1,0 +1,53 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-20261006-G02",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "SUBSTANTIAL_RESTARTABLE_DESIGN_RECONCILIATION",
+  "base_sha": "89270770d1f73dd4ffc918be340dddea1bd066cc",
+  "base_tree": "f6fc93b1d75abf163e9fb8bbf59340ddfbbfd05f",
+  "candidate_branch": "planning/baux-identity-layered-design-20261006-g02",
+  "candidate_worktree": "/private/tmp/baux-identity-layered-design-20261006-g02",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g02.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-20261006-G02/g02.json"
+  ],
+  "read_scope": [
+    "Current refs main, controller/area/B-AUX, integration/h3-a07-verified-adoption-20261005, implementation/area-controller-v1-rollout-20261005, controller/area/C, controller/area/E, and P0A bootstrap branch",
+    "Current B05 T1 candidate-admission and model-selection authority",
+    "Manifest-v2 T1-T5 schemas, design, plan, preflights, and accepted F4R evidence",
+    "Approved source trust/license owner decision, schemas, T1-T3 interfaces, T4 matrix, and implementation plan",
+    "Candidate-224 admission and exact processor Gen3 evidence, including exact Git blob identity and file digest",
+    "Prior identity-contract proposal and independent review at exact recorded SHAs"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Produce a non-authoritative, independently reviewable contract proposal that reconciles existing approved authority with the full B05 goal. The final versioned candidate identity must bind the exact model/repository/revision, accepted bytes and Manifest-v2 identity, weight identity where required, processor-binding digest, preprocessing and semantic-space binding, source/release file-set digests, role/full-release-manifest identity, exact trust-root record content digest, exact license-disposition record content digest, and purpose LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION. Do not silently omit a required binding or claim authority absent from the sources.",
+  "required_analysis": [
+    "Determine from exact current approved sources whether any existing contract already fixes the composite identity and processor_binding_digest. Separate authority from receipts, proposals, and preflights.",
+    "Explain the circularity caused by trust/license records carrying candidate identity and purpose while their final content digests are required identity inputs.",
+    "Propose a versioned, closed, non-circular dependency order satisfying every identity input above. State exact field roles, canonical bytes, domain/version separation, and cross-record relationships at proposal level; distinguish any base candidate subject identity from a final admission-bound identity if necessary.",
+    "Compare at least two viable alternatives, preserve rejected alternatives and reconsideration triggers, and identify all new architectural choices requiring owner authority.",
+    "Cover processor-binding ownership and Gen3 evidence limits, multi-weight fail-closed policy, the four independent gates, exact-purpose owner disposition, and the exact consequences for T1/T2/T3/T4/T5 schemas and plans.",
+    "Preserve accepted F4R exactly; do not compute candidate-224 identity or make an admission decision."
+  ],
+  "forbidden": [
+    "No product/test/schema edits or implementation planning.",
+    "No model execution, model download, provider/cloud call, network evidence retrieval, protected media, T5 dispatch, candidate identity computation, or admission decision.",
+    "No canonical main, Atlas, contract-registry, or other area coordination-ref mutation."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-20261006-G02/g02.json",
+  "terminal_status_enum": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+  "required_receipt_fields": [
+    "worker_mode=PEER_THREAD",
+    "requested_model and requested_reasoning; observed routing separately or NOT_OBSERVED",
+    "exact base SHA/tree and candidate SHA/tree",
+    "changed paths and memo path",
+    "exact consumed authority refs/SHAs",
+    "design disposition and owner-boundary finding",
+    "no identity computation/admission and no forbidden execution",
+    "terminal status and push status"
+  ],
+  "created_at": "2026-10-06T20:15:22+03:00"
+}
