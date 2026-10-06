@@ -389,7 +389,9 @@
     ".orchestration/area-control/E/receipts/H3-E04-g14-prewriter-gates-reconciliation-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g15-prewriter-review-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g15-prewriter-exact-verify-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E04-g15-prewriter-review-reconciliation-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E04-g15-prewriter-review-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-g16-prewriter-review-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-g16-prewriter-exact-verify-dispatch-20261006-g01.json"
   ],
   "updated_at": "2026-10-06T10:29:32+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
@@ -1113,10 +1115,20 @@
     "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
     "lane_record_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g16.json",
     "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g16/g16.json",
-    "status": "PREPARED_REVIEW_AND_EXACT_VERIFICATION_PENDING",
+    "status": "PREWRITER_REVIEW_AND_EXACT_VERIFICATION_DISPATCHED",
     "supersedes": "g15_NEEDS_WORK_LANE_DIRECTORY_BROAD",
     "worker_mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
-    "requested_reasoning": "medium"
+    "requested_reasoning": "medium",
+    "review_task": ".orchestration/area-control/E/tasks/H3-E04-G16-PREWRITER-REVIEW-20261006-G01.json",
+    "review_branch": "review/h3-e04-g16-prewriter-20261006-g01",
+    "review_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g16-prewriter-review-dispatch-20261006-g01.json",
+    "review_client_thread_id": "client-new-thread:e2c89748-52a4-40a8-b299-ceca57898e20",
+    "review_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "verification_task": ".orchestration/area-control/E/tasks/H3-E04-G16-PREWRITER-EXACT-VERIFY-20261006-G01.json",
+    "verification_branch": "verification/h3-e04-g16-prewriter-20261006-g01",
+    "verification_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g16-prewriter-exact-verify-dispatch-20261006-g01.json",
+    "verification_client_thread_id": "client-new-thread:e794c341-f347-4262-a4a4-5c4b9fed2ae3",
+    "verification_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING"
   }
 }
