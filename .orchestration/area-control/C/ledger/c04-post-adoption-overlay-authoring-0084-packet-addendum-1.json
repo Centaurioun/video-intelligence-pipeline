@@ -1,0 +1,26 @@
+{
+  "schema_version": "area-task-packet-addendum.v1",
+  "area": "C",
+  "task_packet_id": "C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING",
+  "worker_generation": "areaC-v3-20261006-0084",
+  "amends_packet": ".orchestration/area-control/C/ledger/c04-post-adoption-overlay-authoring-0084-packet.json",
+  "created_at": "2026-10-06T17:05:58Z",
+  "correction": {
+    "field": "approved_plan",
+    "incorrect_packet_value": {
+      "ref": "refs/heads/main",
+      "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+    },
+    "correct_predecessor_plan": {
+      "ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+      "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+    },
+    "canonical_project_authority": {
+      "ref": "refs/heads/main",
+      "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+    },
+    "reason": "The task packet incorrectly labeled canonical main as the approved C03 plan. Main is fresh project authority; the planning ref is the approved C03 predecessor plan. This correction changes no scope, base, branch, worktree, write domain, or gate requirements."
+  },
+  "worker_notification": "Sent same-thread corrective routing clarification after successful Luna Medium routing; worker is instructed to preserve original packet bytes and record this correction in progress/terminal receipt.",
+  "immutability": "Original task packet and all candidate/receipt evidence remain unchanged."
+}
