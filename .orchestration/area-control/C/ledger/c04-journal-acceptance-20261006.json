@@ -1,0 +1,61 @@
+{
+  "schema_version": "area-candidate-acceptance.v1",
+  "area": "C",
+  "task_id": "H3-C04",
+  "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
+  "status": "ACCEPTED_EXACT_CANDIDATE",
+  "candidate": {
+    "product_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "product_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "base_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "base_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+    "branch": "implementation/c04-journal-areaC-v3-0088",
+    "remote_branch_tip": "7ce0d9604aaa1a9c27494519093af1451209075d",
+    "remote_tip_contains_candidate": true,
+    "canonical_main_integrated": false
+  },
+  "build": {
+    "generation": "areaC-v3-20261006-0088",
+    "worker_mode": "PEER_THREAD",
+    "status": "BUILD_GREEN",
+    "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-IMPLEMENTATION/areaC-v3-20261006-0088.json",
+    "progress_path": ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0088-implementation-progress.json"
+  },
+  "review": {
+    "generation": "areaC-v3-20261006-0092",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "disposition": "APPROVE",
+    "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-INDEPENDENT-REVIEW/areaC-v3-20261006-0092.json",
+    "remote_branch": "review/c04-journal-areaC-v3-0092",
+    "remote_tip": "6d374c8c29620d1b58d2b759f17d5c9b8e6e8a4e"
+  },
+  "exact_verification": {
+    "generation": "areaC-v3-20261006-0090",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "disposition": "VERIFIED_PASS",
+    "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json",
+    "remote_branch": "verify/c04-journal-areaC-v3-0090",
+    "remote_tip": "f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd",
+    "required_suite": "63 passed in 3.35s on exact candidate SHA",
+    "other_checks": {
+      "py_compile": "PASS",
+      "git_diff_check": "PASS",
+      "nonempty_gitleaks_candidate_range": "PASS"
+    },
+    "workspace_verifier": "FAIL_WITH_INHERITED_BASELINE_AND_STALE_SOURCE_MAP_FINDINGS; tracked-file secret scan passed; no verifier/map edits"
+  },
+  "review_history": {
+    "generation": "areaC-v3-20261006-0089",
+    "disposition": "REQUEST_CHANGES",
+    "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-INDEPENDENT-REVIEW/areaC-v3-20261006-0089.json",
+    "finding": "C04-REVIEW-001 missing traceable focused-suite evidence",
+    "resolution": "Fresh exact verifier receipt 0090 binds exact suite command and 63-pass output to unchanged product candidate; fresh independent review 0092 accepted."
+  },
+  "contract_deltas": [],
+  "acceptance_effect": "C04 is accepted as an exact candidate under the C Area Goal. This does not mutate Atlas/controller authority, adopt the candidate to canonical main, or unlock C05 while H3-B05 remains unsatisfied.",
+  "accepted_at": "2026-10-06T20:51:00+03:00"
+}

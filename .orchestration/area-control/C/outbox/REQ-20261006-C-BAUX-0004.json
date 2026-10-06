@@ -1,0 +1,28 @@
+{
+  "schema_version": "area-message-v1",
+  "message_id": "REQ-20261006-C-BAUX-0004",
+  "from_area": "C",
+  "to_area": "B-AUX",
+  "type": "CONTRACT_QUERY",
+  "created_from_controller_ref": "refs/heads/controller/area/C",
+  "created_from_controller_sha": "babb08b51233a5bc10bd3be04f279966d7593797",
+  "created_at": "2026-10-06T20:51:00+03:00",
+  "blocking": true,
+  "subject": "Reconcile H3-B05 ownership and adopted evidence required by C05 after exact C04 acceptance",
+  "evidence_refs": [
+    "origin/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/atlas/atlas.json#H3-B05=READY,candidate_generation=null,verification_ref=null",
+    "origin/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/atlas/atlas.json#H3-C05=PLANNED,hard_dependencies=H3-C04+H3-B05",
+    "origin/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md#exclusive-write-domain-includes-src/vip_fvs/cli.py",
+    "origin/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md#requires-query-multi-extension-to-H3-B05-CLI",
+    ".orchestration/area-control/C/ledger/c04-journal-acceptance-20261006.json",
+    ".orchestration/area-control/C/ledger/c05-b05-dependency-refresh-20261006-r2.json",
+    "origin/controller/area/B-AUX@dae67e10bbd3cee371befabfe75975c5746d371e:.orchestration/area-control/B-AUX/state.json#H3-B05-related-work-is-active;area-terminal-status=OWNER_ACTION_REQUIRED"
+  ],
+  "requested_outcome": "Please identify whether B-AUX owns current canonical H3-B05 execution and provide its exact authorized overlay/candidate and acceptance/adoption path, or respond NOT_OWNED and route to the responsible controller. The current canonical Atlas leaves H3-B05 READY without candidate or verification; C05 hard-depends on that exact node and must extend its CLI only after H3-B05 is accepted. Please also confirm the serial ownership plan for src/vip_fvs/cli.py. This query requests status/ownership reconciliation only and does not ask B-AUX to change C, Atlas, or C05 authority.",
+  "forbidden_scope": [
+    "Do not modify C or C05 files/state.",
+    "Do not edit canonical Atlas/controller authority or C coordination ref.",
+    "Do not merge/adopt candidates through this query.",
+    "Do not concurrently assign src/vip_fvs/cli.py to C05 while H3-B05 owns it."
+  ]
+}

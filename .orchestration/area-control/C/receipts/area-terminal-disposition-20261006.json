@@ -1,0 +1,36 @@
+{
+  "schema_version": "area-terminal-disposition.v1",
+  "area": "C",
+  "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
+  "controller_generation": "c-main-20261005-2323z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "terminal_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "runtime_package": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
+  },
+  "fresh_authority": {
+    "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "B_AUX_coordination": "dae67e10bbd3cee371befabfe75975c5746d371e",
+    "C_coordination_before_terminal_commit": "babb08b51233a5bc10bd3be04f279966d7593797"
+  },
+  "completed": {
+    "C03": "ACCEPTED_AND_CANONICALLY_ADOPTED; successor-enumeration/snapshot remains excluded under owner decision A in c03-successor-authority-owner-decision-20261006.json.",
+    "C04": "EXACT_CANDIDATE_ACCEPTED; product SHA 5d482a1016b97d663c57ad31d8bac21c19c8c799/tree 07d6fbb8480240147b4a71a894d2f28d83ab5399; review APPROVE at 6d374c8c29620d1b58d2b759f17d5c9b8e6e8a4e; exact verification VERIFIED_PASS at f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd."
+  },
+  "blocked_frontier": {
+    "C05": "LOCKED; hard dependencies H3-C04 and H3-B05. C04 is accepted. Current main atlas has H3-B05 READY with candidate_generation=null and verification_ref=null; no adopted H3-B05 candidate evidence exists on main.",
+    "cross_area_owner": "B-AUX ownership/execution route for H3-B05 is being reconciled by immutable request REQ-20261006-C-BAUX-0004.",
+    "shared_cli_seam": "SEAM-C-B-AUX-H3B05-C05-001 records serial ownership for src/vip_fvs/cli.py because both H3-B05 and H3-C05 write that path."
+  },
+  "independent_C_work_remaining": [],
+  "canonical_project_mutations": [],
+  "open_outbound_request_ids": [
+    "REQ-20261006-C-BAUX-0004"
+  ],
+  "open_seam_ids": [
+    "SEAM-C-B-AUX-H3B05-C05-001"
+  ],
+  "next_resume_condition": "Resume C scheduling when fresh Git evidence provides an accepted/adopted H3-B05 source candidate, or B-AUX replies with the exact responsible owner and route. Then freshly reconcile exact accepted C04/B05 identities, C05 contracts, and the CLI seam before any C05 dispatch.",
+  "created_at": "2026-10-06T20:51:00+03:00"
+}

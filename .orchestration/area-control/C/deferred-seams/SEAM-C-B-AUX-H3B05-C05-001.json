@@ -1,0 +1,66 @@
+{
+  "schema_version": "deferred-seam-v1",
+  "seam_id": "SEAM-C-B-AUX-H3B05-C05-001",
+  "affected_areas": [
+    "B-AUX",
+    "C"
+  ],
+  "conflict_dimensions": [
+    "FILE_OVERLAP",
+    "DEPENDENCY_OVERLAP"
+  ],
+  "paths": [
+    "src/vip_fvs/cli.py"
+  ],
+  "contracts": [
+    "H3-B05 local index/query CLI contract",
+    "H3-C05 query-multi multi-source CLI extension contract"
+  ],
+  "authority_surfaces": [
+    "origin/main H3-B05 and H3-C05 Atlas nodes",
+    "H3-B05 v1.0.1 frozen core",
+    "H3-C05 v1.0.1 frozen core",
+    "refs/heads/controller/area/B-AUX",
+    "refs/heads/controller/area/C"
+  ],
+  "candidate_refs": [
+    {
+      "ref": "refs/heads/implementation/c04-journal-areaC-v3-0088",
+      "sha": "7ce0d9604aaa1a9c27494519093af1451209075d"
+    }
+  ],
+  "evidence_refs": [
+    "origin/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/atlas/atlas.json#H3-B05=READY,H3-C05=PLANNED",
+    "origin/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md#write-domain-src/vip_fvs/cli.py",
+    "origin/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md#query-multi-requires-B05-CLI-extension",
+    ".orchestration/area-control/C/ledger/c04-journal-acceptance-20261006.json",
+    ".orchestration/area-control/C/ledger/c05-b05-dependency-refresh-20261006-r2.json",
+    ".orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0004.json"
+  ],
+  "blocking_scope": [
+    "Do not launch C05 or assign its CLI write until exact H3-B05 is accepted and its CLI output is reconciled against C05 query-multi requirements."
+  ],
+  "independent_work_allowed": [
+    "C03 and C04 acceptance records are complete; no remaining C03/C04 build or gate task is dependency-safe under the current Area Goal while H3-B05 is absent."
+  ],
+  "required_tests": [
+    "Run exact H3-B05 frozen focused suite for its candidate.",
+    "Before C05 dispatch, define and run C05 focused suite including query-multi CLI integration and non-mutation/provenance checks."
+  ],
+  "requalification_requirements": [
+    "Fresh-fetch main, B-AUX, C coordination ref, exact H3-B05 candidate, and exact accepted C04 candidate.",
+    "Require exact H3-B05 review/verification and current authorized adoption/source evidence before C05 dispatch.",
+    "Reconcile C04 real_source_service.py and journal APIs with C05 service integration.",
+    "Freeze a single sequential owner and exact base for src/vip_fvs/cli.py; ensure C05 query-multi extends the accepted B05 CLI without altering query-local semantics.",
+    "Recompute all C05 consumed contract fingerprints and validate against the frozen core before authoring a launch overlay."
+  ],
+  "forbidden_scope": [
+    "Do not modify B-AUX or any other area coordination ref.",
+    "Do not modify canonical Atlas/controller authority.",
+    "Do not launch C05 before both hard dependencies are satisfied.",
+    "Do not concurrently assign src/vip_fvs/cli.py to B05 and C05 writers.",
+    "Do not force-push or canonically integrate the C04 candidate."
+  ],
+  "seam_controller_recommendation": "Keep C05 locked. Let the H3-B05 owner finish and accept its CLI boundary first; then reconcile exact C04 and B05 heads and assign a fresh C05 packet from the authorized composed base. Preserve all existing CLI behavior and add query-multi only under the C05 core.",
+  "created_at": "2026-10-06T20:51:00+03:00"
+}

@@ -1,0 +1,60 @@
+{
+  "schema_version": "area-dependency-refresh.v1",
+  "area": "C",
+  "checked_at": "2026-10-06T20:51:00+03:00",
+  "canonical_main": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "accepted_c04": {
+    "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "candidate_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "canonical_main_integrated": false
+  },
+  "h3_b05": {
+    "atlas_state": "READY",
+    "candidate_generation": null,
+    "verification_ref": null,
+    "adopted_candidate_evidence_on_main": false,
+    "status": "UNSATISFIED_FOR_H3_C05"
+  },
+  "h3_c05": {
+    "atlas_state": "PLANNED",
+    "hard_dependencies": [
+      "H3-C04",
+      "H3-B05"
+    ],
+    "status": "LOCKED_EXTERNAL_B05_DEPENDENCY"
+  },
+  "c05_core_contracts": {
+    "match_frozen_core_and_main_atlas": true,
+    "fingerprints": {
+      "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+    }
+  },
+  "c04_candidate_scope_reconciliation": {
+    "changed_paths": [
+      "src/vip_fvs/multi_source_recovery.py",
+      "src/vip_fvs/real_source_service.py",
+      "tests/vip_fvs/integration/test_multi_source_recovery.py"
+    ],
+    "consumed_c05_fingerprint_files_changed": false,
+    "direct_contract_deltas": [],
+    "shared_write_paths": [
+      "src/vip_fvs/real_source_service.py"
+    ],
+    "note": "C04 service integration is an accepted predecessor input for any later C05 launch; read/reconcile exact service behavior before creating a C05 overlay."
+  },
+  "cross_area_cli_seam": {
+    "path": "src/vip_fvs/cli.py",
+    "h3_b05_owner": "B-AUX ownership not yet confirmed; B-AUX state says H3-B05 READY and separately reports B05 identity authority waits",
+    "h3_c05_requirement": "H3-C05 extends the H3-B05 CLI with query-multi",
+    "disposition": "SERIALIZE_WRITERS; C05 remains locked and may not overlap H3-B05 CLI work"
+  },
+  "next_action": "Wait for immutable B-AUX response to C request 0004 or fresh accepted/adopted H3-B05 evidence on canonical main; then reconcile exact C04/B05 identities and C05 interface before dispatch."
+}
