@@ -1,0 +1,12 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-REVIEW",
+  "generation": "areaC-v3-20261006-0060",
+  "candidate_sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+  "disposition": "NEEDS_CONTEXT",
+  "branch": "review/c03-task6-plan-test-verifier-repair-areaC-v3-0060",
+  "terminal_head": "80a09b9ef6e4bde263d800371332f4ad5e38735a",
+  "receipt_blob": "696dff260ebccea0c2dcdae242128a18de9bac46",
+  "finding": "Review ran before writer terminal receipt 0059 was available in the immutable review worktree; it did not decide candidate correctness."
+}

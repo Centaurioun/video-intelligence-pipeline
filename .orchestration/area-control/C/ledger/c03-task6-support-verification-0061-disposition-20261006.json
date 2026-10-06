@@ -1,0 +1,12 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-EXACT-VERIFICATION",
+  "generation": "areaC-v3-20261006-0061",
+  "candidate_sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+  "disposition": "NEEDS_CONTEXT",
+  "branch": "verify/c03-task6-plan-test-verifier-repair-areaC-v3-0061",
+  "terminal_head": "d23f585b3153b556a4e2f896be88c1e4274f9738",
+  "receipt_blob": "a260bff7342c1b17648c2ec828e0e21920e8fc15",
+  "finding": "Required Python 3.11.9 interpreter lacks jsonschema; existing project Python 3.14 environment has jsonschema, but accepted Task4 test-support overlay and Task5 v1.0.3 test update must also be included in the corrected verification context."
+}

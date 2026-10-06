@@ -1,0 +1,89 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2",
+  "worker_generation": "areaC-v3-20261006-0062",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "authorization": "Bounded remediation under C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01. Preserve A/B distinctness and product candidate fbd3ae...; repair only the existing two authorized files, incorporating accepted Task5 test-support behavior in the same test file. Do not modify the approved plan or other file paths.",
+  "base": {
+    "sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "role": "exact unchanged Task6 product candidate; support candidate context only"
+  },
+  "prior_support_checkpoint": {
+    "sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+    "tree": "f03e8e11ec437bf2e3223423e8c0aea02b24fe81",
+    "status": "preserved unaccepted checkpoint; prior support gates NEEDS_CONTEXT; do not rewrite its branch or receipts"
+  },
+  "accepted_test_support_inputs": [
+    {
+      "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "paths": [
+        "tests/scripts/test_remaining_work_contracts.py",
+        "tests/scripts/test_contract_transition_ledger_schema.py"
+      ],
+      "use": "overlay only in disposable full-suite verification worktree; never commit these paths in this task"
+    },
+    {
+      "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "path": "tests/scripts/test_verify_remaining_work_atlas.py",
+      "use": "incorporate accepted v1.0.3/current-activation and frozen-v1.0.2 snapshot assertions into the authorized test file while preserving the new A/B and overlay regression tests"
+    }
+  ],
+  "candidate": {
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+    "worktree": "/private/tmp/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "role": "tooling/test-support only, not Task6 product replacement",
+    "allowed_changed_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py",
+      "scripts/verify-remaining-work-atlas.py",
+      ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2/areaC-v3-20261006-0062.json"
+    ]
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py",
+      "scripts/verify-remaining-work-atlas.py",
+      ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2/areaC-v3-20261006-0062.json"
+    ],
+    "read_only": [
+      "Task6 candidate and exact receipts",
+      "accepted Task4 and Task5 test-support commits listed above",
+      "approved Task6 plan",
+      "materialized-base classifier/validator"
+    ],
+    "forbidden_scope": "No product/launch-pack changes, no plan/spec/schema/other test/script changes, no Atlas/controller/main/other-area authority edits, no rewriting existing receipts, no Task6/C03 acceptance or dispatch, no C04/C05 unlock."
+  },
+  "systematic_debugging": "Phase 1/2 evidence: exact Task6 failure receipt 0058 records suite 222/1 fail and Atlas mismatch; current verifier omits overlay_ref from two existing classifier calls. Fresh review/verify 0060/0061 exposed additional test-context defects: writer support file omitted accepted Task5 C03 v1.0.3 test update, and required five-file suite must use accepted Task4 test-support overlay; the venv-gate0 interpreter lacks jsonschema while existing project .venv has jsonschema 4.26.0.",
+  "task": "Use TDD. First reproduce the baseline C03 materialized A/B failure on exact base fbd3ae and, before changing scripts/verify-remaining-work-atlas.py, update tests/scripts/test_verify_remaining_work_atlas.py to (a) retain accepted Task5 historical v1.0.2 snapshot/current v1.0.3 assertions from 09259, and (b) prove controller launch_base_sha exact A, manifest generated_at_head exact B, A != B, exact authenticated C03 overlay/reconciliation acceptance, and fail-closed ordinary, wrong-overlay-ref, unauthenticated, and stale cases. Run focused tests before verifier change and record expected RED. Then make the minimum existing-API change to pass exact overlay_ref into both materialized-base classification calls; do not weaken validation or add a bypass.",
+  "required_verification": [
+    "Focused test in isolated candidate worktree before script change: PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py -k \"controller_bootstrap_state_is_self_locating or batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b or c03_materialized_base\"; document expected failure before verifier correction.",
+    "After code change, run the same focused tests and require pass.",
+    "Create a separate disposable worktree at the exact candidate SHA; overlay only the two accepted Task4 test files from 1c3725039b0b844249d7273a4aed4ffaf3f1650e. Do not commit or include those overlay paths in the candidate.",
+    "In that disposable context, run PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py.",
+    "Run PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json.",
+    "Run git diff --check and verify exact changed paths."
+  ],
+  "environment": "Prefer existing /Users/yusuf/Repos/video-intelligence-pipeline/.venv Python 3.14 with jsonschema 4.26.0; record exact runtime. If unavailable, follow repo routine prerequisite recovery policy in a goal-local environment; do not silently treat import failure as behavioral RED.",
+  "terminal_branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2/areaC-v3-20261006-0062.json",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "immutable_receipt": true,
+    "commit_once_then_non_force_push": true
+  },
+  "created_at": "2026-10-06T10:04:00Z"
+}
