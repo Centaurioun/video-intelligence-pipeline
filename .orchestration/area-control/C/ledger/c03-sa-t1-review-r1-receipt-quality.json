@@ -1,0 +1,17 @@
+{
+  "schema_version": "area-review-receipt-quality-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0003",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "gpt-6-luna",
+  "observed_reasoning": "medium",
+  "review_disposition_from_worker": "APPROVE",
+  "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0003.json",
+  "conformance": "INCOMPLETE_RECEIPT_MISSING_WORKER_MODE_FIELD",
+  "note": "The immutable terminal receipt contains reviewer_model and reviewer_reasoning, and the dispatch record proves it was PEER_THREAD, but the receipt itself omits the required actual worker_mode field. Preserve the receipt as review evidence; do not alter it. Require a fresh independent review generation with explicit worker_mode in its terminal receipt before accepting the Task1 review gate.",
+  "created_at": "2026-10-06T05:51:00+03:00"
+}

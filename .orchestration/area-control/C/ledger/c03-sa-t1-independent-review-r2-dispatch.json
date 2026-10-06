@@ -1,0 +1,21 @@
+{
+  "schema_version": "area-peer-dispatch-record.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0007",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": null,
+  "observed_reasoning": null,
+  "candidate_branch": "planning/c03-sa-t1-review-20261006-areaC-v3-0002",
+  "candidate_worktree": "/private/tmp/c03-sa-t1-review-20261006-g02",
+  "candidate_base_sha": "46afd4ae72f31d44ced3d7ba85d6b20a2714514e",
+  "candidate_base_tree": "c8ebd6acc1703f57a8d3ce39e6dbaf3cc5d6f197",
+  "consumed_candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0007.json",
+  "dispatch_status": "PREPARED_NOT_DISPATCHED",
+  "supersedes_generation": "areaC-v3-20261006-0003",
+  "created_at": "2026-10-06T05:51:00+03:00"
+}

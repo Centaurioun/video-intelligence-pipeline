@@ -1,0 +1,74 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0007",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "packet_source": {
+    "ref": "refs/remotes/origin/controller/area/C",
+    "path": ".orchestration/area-control/C/ledger/c03-sa-t1-independent-review-r2-packet.json",
+    "instruction": "Fetch origin and read the immutable packet from origin/controller/area/C; the assigned review worktree is based before this packet commit and will not contain it."
+  },
+  "consumed_candidate": {
+    "task1_branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+    "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "terminal_branch_head": "d8d00b284815736a9218716fc58f02a6b8482120",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0002.json"
+  },
+  "candidate": {
+    "base_sha": "46afd4ae72f31d44ced3d7ba85d6b20a2714514e",
+    "base_tree": "c8ebd6acc1703f57a8d3ce39e6dbaf3cc5d6f197",
+    "branch": "planning/c03-sa-t1-review-20261006-areaC-v3-0002",
+    "worktree": "/private/tmp/c03-sa-t1-review-20261006-g02",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0007.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0007.json"
+  ],
+  "task": "Independently review the exact immutable Task1 candidate artifacts against the approved spec and plan; review findings must be evidence-bound and disposition APPROVE or REJECT. Do not edit candidate artifacts or product code. The prior review returned APPROVE but its immutable receipt omitted worker_mode; this is a fresh review and must produce a conforming receipt.",
+  "required_checks": [
+    "All four candidate JSON artifacts parse.",
+    "Manifest has exactly 18 unique paths and 14 REPLACE, 4 ADD, 0 DELETE, no .orchestration/** product paths.",
+    "All owner candidate blobs and frozen integration source blob/ABSENT values match; declared canonical manifest SHA256 recomputes.",
+    "Only persistent_index_indexer is an authorized producer transition; source_adapter and search preserve historical contract authority.",
+    "Owner decision A remains durable and successor-enumeration/snapshot scope has not been introduced.",
+    "git diff --check against source candidate task base 1a53c0c03fc717df3d0057c1615cf6f1d1159787 passes."
+  ],
+  "forbidden_scope": [
+    "Do not modify source candidate or product/test/schema files.",
+    "Do not edit Atlas/controller authority.",
+    "Only write the unique receipt on the assigned branch.",
+    "No force push, merge, cherry-pick, rebase, reset, or clean."
+  ],
+  "terminal_receipt_must_include": {
+    "status": "DONE",
+    "disposition": "APPROVE or REJECT",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "gpt-6-luna if exposed by harness",
+    "observed_reasoning": "medium if exposed by harness",
+    "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0007.json"
+  },
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "commit_and_push": "Commit the unique immutable terminal receipt and non-force push the branch. Git receipt is the completion transport; no chat response is needed."
+  },
+  "created_at": "2026-10-06T05:51:00+03:00"
+}
