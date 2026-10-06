@@ -1,0 +1,35 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-RECEIPT-REPAIR-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-RECEIPT-REPAIR-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "01a1136e-f46e-77e1-8d3e-5f9f69e5a5db",
+    "host_id": "local",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_RECEIPT_ONLY",
+  "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-receipt-repair-001/outputs",
+  "base": {
+    "sha": "3910a629950d2cf1d889886d91a74f4a89068f61",
+    "tree": "ea12a401add7593df0e08a811013ff3e80ab7fa8",
+    "code_checkpoint_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "branch": "baux/b05-v2-implementation-001",
+    "worktree": "/private/tmp/baux-b05-v2-implementation-001"
+  },
+  "review_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-final-review-001/outputs/b05-v2-final-review.json",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-implementation-receipt.json"
+  ],
+  "write_mode": "RECEIPT_ONLY",
+  "scope": "Add exact hashes for every changed non-receipt artifact and correct historical review status wording; do not modify code or other files.",
+  "terminal": null
+}

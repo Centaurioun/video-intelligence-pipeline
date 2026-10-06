@@ -1,0 +1,20 @@
+{
+  "schema": "baux-peer-dispatch-receipt.v1",
+  "task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "dispatch": {
+    "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-RECEIPT-REPAIR-001.json",
+    "thread_id": "01a1136e-f46e-77e1-8d3e-5f9f69e5a5db",
+    "host_id": "local",
+    "project_context": "PROJECTLESS_TOP_LEVEL_THREAD",
+    "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-receipt-repair-001/outputs",
+    "base_sha": "3910a629950d2cf1d889886d91a74f4a89068f61",
+    "code_checkpoint_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "purpose": "Receipt-only complete artifact hash and review-history reconciliation",
+    "status": "DISPATCHED_WAITING_FOR_RECEIPT"
+  }
+}

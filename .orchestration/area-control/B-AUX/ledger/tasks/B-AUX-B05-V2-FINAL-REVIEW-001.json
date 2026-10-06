@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-FINAL-REVIEW-001",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-FINAL-REVIEW-001",
   "worker_mode": "PEER_THREAD",
@@ -28,5 +28,15 @@
   },
   "write_mode": "READ_ONLY_CANDIDATE; RECEIPT_ONLY_IN_PROJECTLESS_OUTPUT_DIRECTORY",
   "scope": "Independent gating review of exact final B05 v2 package, prior finding closure, artifact receipt binding and boundaries.",
-  "terminal": null
+  "terminal": {
+    "status": "COMPLETED_IDLE",
+    "disposition": "NEEDS_WORK",
+    "candidate_sha": "3910a629950d2cf1d889886d91a74f4a89068f61",
+    "candidate_tree": "ea12a401add7593df0e08a811013ff3e80ab7fa8",
+    "review_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-final-review-001/outputs/b05-v2-final-review.json",
+    "findings": [
+      "B05V2-FINAL-PROVENANCE-001 HIGH: missing source/test hashes from artifact hash coverage",
+      "B05V2-FINAL-STALE-DISPOSITION-002 MEDIUM: outdated review status wording"
+    ]
+  }
 }
