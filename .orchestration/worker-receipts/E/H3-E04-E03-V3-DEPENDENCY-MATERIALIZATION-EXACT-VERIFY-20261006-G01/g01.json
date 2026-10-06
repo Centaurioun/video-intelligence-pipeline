@@ -1,0 +1,40 @@
+{
+  "task_packet_id": "H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01",
+  "status": "VERIFIED_PASS",
+  "task_type": "INDEPENDENT_EXACT_DEPENDENCY_INTEGRATION_VERIFICATION",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "candidate_branch_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "candidate_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "integration_commit": "aaf4c980cac116a1560f7c83635fb0466ae8dbc0",
+  "integration_tree": "b11102b55cdefbf2da40886e52912bca3db348a4",
+  "checks": {
+    "fresh_fetched_candidate_branch_at_packet_head": true,
+    "worker_receipt_present_and_status_done": true,
+    "merge_commit_parents_exactly_g12_then_accepted_e03": true,
+    "g12_and_accepted_e03_are_ancestors_of_candidate_head": true,
+    "accepted_e03_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "real_plan_blob_matches_accepted_e03": true,
+    "rebind_real_plan_selections_present_per_worker_receipt": true,
+    "e04_local_preview_blob_unchanged": "f15df782665daea278fc813d10a66f32fbdcb30b",
+    "e04_generated_two_placement_test_blob_unchanged": "fe28de9615e0d5ecc229fa4047fc02164abd4fd3",
+    "diff_from_g12_contains_only_accepted_e03_source_and_unit_test": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ],
+    "integration_receipt_is_only_post_merge_candidate_change": true,
+    "git_diff_check": "PASS"
+  },
+  "input_refs": {
+    "e04_g12_terminal_sha": "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
+    "accepted_e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    "worker_receipt": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01/g01.json"
+  },
+  "scope": "Exact Git integration verification only; no product edits or task tests, media, rendering, providers, model changes, Gate promotion, or canonical-main integration.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01/g01.json",
+  "verification_branch": "verification/h3-e04-e03-v3-dependency-20261006-g01",
+  "push_status": "PENDING_NON_FORCE_PUSH"
+}
