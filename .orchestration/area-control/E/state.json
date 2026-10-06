@@ -395,7 +395,8 @@
     ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
     ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-review-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-exact-verify-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-dispatch-pin-correction-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-dispatch-pin-correction-20261006-g01.json",
+    ".orchestration/worker-receipts/E/H3-E04-G15-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json"
   ],
   "updated_at": "2026-10-06T10:29:32+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
@@ -1102,11 +1103,15 @@
     "verification_branch": "verification/h3-e04-g15-prewriter-20261006-g01",
     "verification_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g15-prewriter-exact-verify-dispatch-20261006-g01.json",
     "verification_client_thread_id": "client-new-thread:32ee7476-8185-4279-b426-a2568e6d6792",
-    "verification_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "verification_status": "VERIFIED_PASS_RECONCILED_NOT_ADOPTED_PACKET_SUPERSEDED",
     "review_head": "3d242cd949ed9f53cc0ccb90d9e3781fad9ec3f8",
     "review_receipt": ".orchestration/worker-receipts/E/H3-E04-G15-PREWRITER-REVIEW-20261006-G01/g01.json",
     "review_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g15-prewriter-review-reconciliation-20261006-g01.json",
-    "writer_dispatched": false
+    "writer_dispatched": false,
+    "verification_head": "b959c3ea261068c0cfb5b68777bb591fae1e4cb0",
+    "verification_tree": "VERIFIED_FROM_REMOTE_REF",
+    "verification_receipt": ".orchestration/worker-receipts/E/H3-E04-G15-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
+    "verification_disposition": "Exact g15 packet checks pass; not adopted because independent review NEEDS_WORK blocked its write domain."
   },
   "latest_e04_g16": {
     "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g16.json",
