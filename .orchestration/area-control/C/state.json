@@ -26,7 +26,7 @@
     {
       "node_id": "C03 Task6 launch-pack C",
       "kind": "HARD_VERIFY_DEPENDENCY",
-      "required_state": "Support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046 has fresh independent review APPROVE and exact verification VERIFIED_PASS, accepted as tooling/test support only. Fresh product-bound review and exact verification are next against unchanged Task6 candidate fbd3ae9691441c1de832a8c923084d8127b5d52e with exact support overlays. No Task6 acceptance/C03 dispatch/C04/C05 unlock until product-bound gates pass."
+      "required_state": "Support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046 has APPROVE + VERIFIED_PASS and is accepted as support only. Fresh product-bound review 0065 and exact verification 0066 are prepared for the unchanged Task6 product candidate fbd3ae9691441c1de832a8c923084d8127b5d52e with exact accepted support overlays; Task6 remains unaccepted and undispatched until both pass."
     },
     {
       "node_id": "C05 B05 coordinator source availability",
@@ -52,6 +52,10 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task6-product-review-r2-packet.json",
+    ".orchestration/area-control/C/ledger/c03-task6-product-review-r2-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-task6-product-verify-r2-packet.json",
+    ".orchestration/area-control/C/ledger/c03-task6-product-verify-r2-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-task6-plan-test-verifier-conflict-support-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task6-support-r2-review-disposition-0063-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task6-support-r2-verification-disposition-0064-20261006.json",
@@ -341,7 +345,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T10:30:51Z",
+  "updated_at": "2026-10-06T10:32:00Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
