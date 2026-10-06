@@ -1,0 +1,27 @@
+{
+  "reconciliation_id": "H3-E04-V3-CONSUMER-RECONCILIATION-G01-CONTROLLER-RECONCILIATION",
+  "worker_mode": "CONTROLLER_INLINE",
+  "worker_packet": ".orchestration/area-control/E/tasks/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01.json",
+  "worker_receipt": ".orchestration/worker-receipts/E/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01/g01.json",
+  "worker_branch": "reconciliation/h3-e04-v3-consumer-20261006-g01",
+  "worker_branch_head": "938a820289083424b327a5b343938d53c12d2ec3",
+  "source_e04_g11_head": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+  "accepted_e03_v3_sha": "50065fd071c17b3d5658da49532879a28f3bec91",
+  "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "accepted_e03_v3_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+  "consumer_fingerprint_transition": {
+    "from": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+    "to": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "algorithm": "exact Git blob SHA of src/vip_fvs/real_plan.py"
+  },
+  "H3_E04_MULTIPLACEMENT_PROVENANCE_001": "RESOLVED_FOR_FOLLOW_ON_CONSUMER_TASK; g11 behavior was correctly blocked because E03 v2 omitted exact source-record lineage; accepted E03 v3 binds required ordered digests in RealPlanArtifacts.record_digest and exposes rebind_real_plan_selections.",
+  "core_and_scope": "Frozen E04 core and consumer-only write domain suffice. Do not edit E03, Gate-3 producer, schemas, registry, frozen core, Atlas, or shared contracts.",
+  "follow_on_task": [
+    "Pin exact accepted E03 v3 SHA/tree and source blob d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df.",
+    "Use read-only rebind_real_plan_selections from E03 v3 on exact ordered RealPlanSelection inputs.",
+    "Keep local_preview consumer implementation in frozen E04 write domain.",
+    "Rerun g11 two-placement generated-plan target, frozen local preview/semantic synthetic tests and generated real-tool preview tests.",
+    "Keep only generated/synthetic non-production media and preserve source-native measured PTS/timebase, authorization pins, immutable sources, output probe, bounded/private atomic publication."
+  ],
+  "receipt_status": "worker receipt reports push pending at snapshot; fresh remote shows receipt branch at commit and receipt present; see exact git ref evidence"
+}

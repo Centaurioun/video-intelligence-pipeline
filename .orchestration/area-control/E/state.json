@@ -725,15 +725,20 @@
   "latest_e04_provenance_problem": {
     "problem_id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
     "classification": "INPUT_CONTRACT_PROVENANCE_GAP",
-    "status": "RECONCILIATION_PEER_DISPATCHED",
+    "status": "RESOLVED_FOR_FOLLOW_ON_CONSUMER_TASK; OVERLAY_SUCCESSOR_GATES_REQUIRED",
     "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
-    "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json",
+    "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json",
     "accepted_predecessor_sha": "50065fd071c17b3d014c5e0990055511716dd374",
     "next_action": "PEER_READ_ONLY_CONSUMER_RECONCILIATION_BEFORE_NEW_OVERLAY_OR_WRITER",
     "reconciliation_task_packet": ".orchestration/area-control/E/tasks/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01.json",
     "reconciliation_worker_branch": "reconciliation/h3-e04-v3-consumer-20261006-g01",
     "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-dispatch-20261006-g01.json",
-    "worker_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING"
+    "worker_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "worker_receipt": ".orchestration/worker-receipts/E/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01/g01.json",
+    "worker_branch_head": "938a820289083424b327a5b343938d53c12d2ec3",
+    "accepted_e03_v3_sha": "50065fd071c17b3d5658da49532879a28f3bec91",
+    "accepted_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "new_consumed_contract_fingerprint": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
   },
   "latest_e04_g10_checkpoint_reconciliation_correction": ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reference-correction-20261006.json",
   "latest_e04_g10_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json",
