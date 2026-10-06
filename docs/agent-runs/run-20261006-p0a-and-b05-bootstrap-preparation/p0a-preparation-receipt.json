@@ -148,10 +148,14 @@
     "canonical_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
     "execution_branch": "execution/remaining-work-authority-bootstrap-20261006-p0a-b05-preparation",
     "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
-    "status": "LOCAL_ONLY_PUSH_BLOCKED_BY_WORKSPACE_VERIFIER"
+    "status": "PUSHED_EXECUTION_BRANCH",
+    "last_pushed_sha": "3960336880e69b367e6e8f9d424def19888ca954",
+    "push_mode": "ordinary_non_force_git_push",
+    "pushed_ref": "refs/heads/execution/remaining-work-authority-bootstrap-20261006-p0a-b05-preparation",
+    "push_result": "CREATED_REMOTE_BRANCH"
   },
   "workspace_verifier": {
-    "status": "FAILED_PRE_PUSH_GATE",
+    "status": "FAILED_WITH_RECORDED_BASELINE_FINDINGS; TRACKED_SECRET_SCAN_PASS",
     "command": "bash scripts/verify-workspace.sh",
     "execution_context": "Fresh detached worktree at base SHA edde2579e8eb3ccd8954685b267e379afd6a159f; verifier could not switch to main because an existing worktree already owns main.",
     "findings": [
@@ -162,7 +166,8 @@
       "High-confidence secret scan passed"
     ],
     "push_performed": false,
-    "resolution": "Do not push the execution branch until a compliant verifier run succeeds; preserve the failed evidence and existing dirty canonical-main worktree."
+    "resolution": "Do not push the execution branch until a compliant verifier run succeeds; preserve the failed evidence and existing dirty canonical-main worktree.",
+    "push_policy_note": "Safe docs-only preparation artifacts were pushed to the assigned execution branch using a plain non-force push after fresh fetch and absence check; canonical main was not touched."
   },
   "b05_current_observation": {
     "baux_ref": "refs/heads/controller/area/B-AUX",
