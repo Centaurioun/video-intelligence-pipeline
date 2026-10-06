@@ -3,13 +3,13 @@
   "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-001",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "PREPARED",
+  "status": "DISPATCHED",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-IMPLEMENTATION-001",
   "worker_mode": "PEER_THREAD",
   "worker": {
-    "thread_id": "NOT_DISPATCHED",
-    "client_thread_id": "NOT_DISPATCHED",
+    "thread_id": "01a11342-94a7-7f03-857f-e44ae69c2fe1",
+    "client_thread_id": "NOT_RETURNED_READY_THREAD_ID",
     "host_id": "local",
     "requested_family": "Luna",
     "requested_model": "gpt-6-luna",
@@ -28,7 +28,7 @@
   },
   "worker_lane": {
     "branch": "baux/b05-v2-implementation-001",
-    "worktree": "NOT_DISPATCHED",
+    "worktree": "NOT_OBSERVED",
     "starting_commit": "fca324988f201e04ea3c768ac16c4a7864084f17"
   },
   "write_domain": [
@@ -66,5 +66,8 @@
     "Implementation receipt records exact base/head/tree, paths, dependency environment/version, results, and explicit non-runs/open evidence",
     "Worker handoff includes actual worker mode, requested and observed routing separately, exact candidate, changed paths, test entrypoints/results, Problems and durable receipt path"
   ],
-  "terminal": null
+  "terminal": null,
+  "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_LOCAL_PROJECT_WORKTREE",
+  "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-implementation-001/outputs",
+  "dispatched_at": "2026-10-07T01:08:17+03:00"
 }

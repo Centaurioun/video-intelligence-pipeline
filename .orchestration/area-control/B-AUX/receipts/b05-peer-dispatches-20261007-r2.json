@@ -1,0 +1,21 @@
+{
+  "schema": "baux-peer-dispatch-receipt.v1",
+  "task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "dispatch": {
+    "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-001.json",
+    "thread_id": "01a11342-94a7-7f03-857f-e44ae69c2fe1",
+    "host_id": "local",
+    "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_LOCAL_PROJECT_WORKTREE",
+    "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-implementation-001/outputs",
+    "starting_commit": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "expected_branch": "baux/b05-v2-implementation-001",
+    "worktree": "NOT_OBSERVED",
+    "purpose": "Sequential execution of the exact reviewed B05 v2 support-package plan, tasks 1-5",
+    "status": "DISPATCHED_WAITING_FOR_WORKER_PROGRESS"
+  }
+}
