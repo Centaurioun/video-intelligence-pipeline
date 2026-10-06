@@ -22,14 +22,14 @@
     }
   ],
   "active_tasks": [
-    "C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW-R2/areaC-v3-20261006-0065",
-    "C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION-R2/areaC-v3-20261006-0066"
+    "C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW-R3/areaC-v3-20261006-0067",
+    "C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION-R3/areaC-v3-20261006-0068"
   ],
   "dependency_waits": [
     {
       "node_id": "C03 Task6 launch-pack C",
       "kind": "HARD_VERIFY_DEPENDENCY",
-      "required_state": "Accepted support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046 is support-only; fresh product-bound peer review 0065 and exact verification 0066 have been dispatched concurrently for unchanged Task6 product fbd3ae9691441c1de832a8c923084d8127b5d52e. Task6 remains unaccepted and undispatched pending both gates."
+      "required_state": "Accepted support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046 is support-only. Prior peer attempts 0065/0066 stopped NEEDS_CONTEXT before gating because packets were not in candidate-only worktrees; no receipts or candidate changes. Fresh review 0067 and exact verification 0068 are prepared concurrently on isolated branches at unchanged Task6 product fbd3ae9691441c1de832a8c923084d8127b5d52e, with controller packet paths supplied directly. Task6 remains unaccepted and undispatched pending both gates."
     },
     {
       "node_id": "C05 B05 coordinator source availability",
@@ -55,6 +55,11 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task6-product-gate-dispatch-correction-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-task6-product-verify-r3-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-task6-product-verify-r3-packet.json",
+    ".orchestration/area-control/C/ledger/c03-task6-product-review-r3-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-task6-product-review-r3-packet.json",
     ".orchestration/area-control/C/ledger/c03-task6-product-review-r2-packet.json",
     ".orchestration/area-control/C/ledger/c03-task6-product-review-r2-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-task6-product-verify-r2-packet.json",
@@ -348,11 +353,25 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T10:36:00Z",
+  "updated_at": "2026-10-06T10:45:00Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
   "terminal_inactive_tasks": [
+    {
+      "task": "areaC-v3-20261006-0066",
+      "status": "NEEDS_CONTEXT; dispatch recovery only, no substantive gate, no receipt; see dispatch-correction ledger",
+      "thread_id": "01a110c9-3fd0-7be2-ae2e-115273ed291c",
+      "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "worktree_clean": true
+    },
+    {
+      "task": "areaC-v3-20261006-0065",
+      "status": "NEEDS_CONTEXT; dispatch recovery only, no substantive gate, no receipt; see dispatch-correction ledger",
+      "thread_id": "01a110c9-46a6-7c03-8d34-45c92561a4ae",
+      "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "worktree_clean": true
+    },
     {
       "task": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-REVIEW/areaC-v3-20261006-0063",
       "status": "APPROVE; support candidate only",

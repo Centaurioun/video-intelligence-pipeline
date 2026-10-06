@@ -1,0 +1,27 @@
+{
+  "schema_version": "c-area-dispatch-correction.v1",
+  "area": "C",
+  "recorded_at": "2026-10-06T10:45:00Z",
+  "failed_attempts": [
+    {
+      "generation": "areaC-v3-20261006-0065",
+      "thread_id": "01a110c9-46a6-7c03-8d34-45c92561a4ae",
+      "status": "NEEDS_CONTEXT",
+      "reason": "Required packet path was absent from candidate-only worktree; peer performed no review, wrote no receipt, made no commit or push.",
+      "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "worktree_clean": true
+    },
+    {
+      "generation": "areaC-v3-20261006-0066",
+      "thread_id": "01a110c9-3fd0-7be2-ae2e-115273ed291c",
+      "status": "NEEDS_CONTEXT",
+      "reason": "Required packet path was absent from candidate-only worktree; peer performed no verification, wrote no receipt, made no commit or push.",
+      "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "worktree_clean": true
+    }
+  ],
+  "preserved_candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "preserved_candidate_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+  "preserved_support_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+  "recovery": "Create fresh generations 0067 and 0068 on isolated branches at unchanged product SHA; provide controller-side task packet via absolute path and direct prompt. No gate result recorded from attempts 0065/0066."
+}
