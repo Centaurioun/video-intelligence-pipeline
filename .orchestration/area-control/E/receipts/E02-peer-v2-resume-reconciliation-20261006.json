@@ -1,0 +1,72 @@
+{
+  "schema_version": "e02-peer-v2-resume-reconciliation.v1",
+  "receipt_id": "E02-peer-v2-resume-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "controller_generation": "E-main-20261005T232713+0300",
+  "coordination_ref": "refs/heads/controller/area/E",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "runtime_package_fetched_ref_head": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "runtime_package_sha_is_ancestor_of_fetched_head": true,
+  "adopted_policy": "PEER_WORKER_LIFECYCLE_V2",
+  "status": "RUNNING",
+  "ordinary_h3_e02": {
+    "rescue_receipt": ".orchestration/area-control/E/receipts/E02-pre-v2-peer-rescue-followup-20261006.json",
+    "branch": "execution/h3-e02-after-final-e01-timebase-20261004",
+    "launch_base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "observed_head_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "tree": "6f90ab49e1ecea10b2f416e047891f594e17f447",
+    "commits_ahead": 0,
+    "tracked_changed_paths": [],
+    "untracked_changed_paths": [
+      ".orchestration/remaining-work/runs/H3-E02/peer-worker-receipt.json"
+    ],
+    "worktree_clean": false,
+    "writer_quiescence": "NOT_PROVEN",
+    "disposition": "PEER_WORKTREE_OWNERSHIP_AMBIGUOUS",
+    "action": "LEFT_UNMODIFIED; no push, replacement writer, branch reassignment, cleanup, or chat wait"
+  },
+  "independent_e02_git_reconciliation": {
+    "mat1_candidate": {
+      "branch": "implementation/e02-mat1-20261006-g01",
+      "candidate_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+      "candidate_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+      "remote_branch_tip": "24daa8eb80d65048dea4d6b965c141af53d921db",
+      "continuation_terminal": "DONE",
+      "continuation_receipt": "verification/e02-mat1-completion-20261006-g02:.orchestration/worker-receipts/E/E02-MAT1/g02.json",
+      "independent_review": "APPROVE",
+      "exact_verification": "VERIFIED_PASS",
+      "verification_receipt": "verification/e02-mat1-candidate-20261006-g02:.orchestration/worker-receipts/E/E02-MAT1-VERIFY/g02.json"
+    },
+    "h3_e02_r": {
+      "candidate_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+      "candidate_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+      "acceptance": "ACCEPTED_H3_E02_R_CANDIDATE_PENDING_E03_CONSUMER_FINGERPRINT_RECONCILIATION",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json"
+    },
+    "h3_e03": {
+      "accepted_candidate_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "accepted_candidate_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+      "accepted_against_mat1_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+      "accepted_against_e02_r_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240"
+    }
+  },
+  "project_authority": {
+    "main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration_ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "integration_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "planning_ref": "refs/heads/planning/e02-launch-authority-reconciliation-20261006",
+    "planning_sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9"
+  },
+  "prohibitions_preserved": [
+    "B-Minimal+ E02-vNext conflation",
+    "protected/archive media",
+    "provider/cloud calls",
+    "model downloads or changes",
+    "production render/export",
+    "Gate promotion",
+    "canonical-main integration",
+    "shared Atlas/controller mutation"
+  ]
+}

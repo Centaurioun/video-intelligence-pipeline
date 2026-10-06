@@ -173,7 +173,8 @@
     ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reference-correction-20261006.json",
     ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json",
     ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-dispatch-20261006-g11.json",
-    ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json"
+    ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json",
+    ".orchestration/area-control/E/receipts/E02-peer-v2-resume-reconciliation-20261006.json"
   ],
   "updated_at": "2026-10-06T10:27:49.127876+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
