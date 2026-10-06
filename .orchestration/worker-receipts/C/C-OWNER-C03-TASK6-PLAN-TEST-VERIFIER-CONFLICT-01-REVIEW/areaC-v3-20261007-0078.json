@@ -1,0 +1,39 @@
+{
+  "schema_version": "independent-review-receipt.v1",
+  "review_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REVIEW",
+  "generation": "areaC-v3-20261007-0078",
+  "status": "REQUEST_CHANGES",
+  "candidate": {
+    "base_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+    "changed_paths": []
+  },
+  "scope": [
+    "tests/scripts/test_verify_remaining_work_atlas.py",
+    "scripts/verify-remaining-work-atlas.py"
+  ],
+  "findings": [
+    {
+      "severity": "P1",
+      "finding": "Required executable evidence is incomplete. The reviewed tree is identical to its base, so it supplies no candidate-specific TDD RED/GREEN sequence or five-file suite result. The available H3-C03 preflight receipt records the five-file suite as 222 passed / 1 failed and the Atlas verifier as failing on this exact overlay_ref omission. During this review, the five-file pytest command could not start because the environment has no pytest module. Do not treat current static tests or the Atlas verifier pass as a replacement for the requested post-fix evidence.",
+      "evidence": {
+        "preflight_receipt": ".orchestration/remaining-work/runs/H3-C03/shared-authority-launch-preflight-20261006.json",
+        "suite_attempt": "PYTHONPATH=src:. python3 -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py tests/scripts/test_remaining_work_contracts.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_render_remaining_work_launch_pack.py tests/scripts/test_preflight_remaining_work_launch.py",
+        "suite_attempt_result": "NOT_RUN: No module named pytest"
+      }
+    }
+  ],
+  "checks": {
+    "A_B_identity": "PASS_STATIC: launch_base_sha A and generated_at_head B remain distinct exact identities in controller/manifest; batch-009 exact values are asserted in test_batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b",
+    "exception_scope": "PASS_STATIC: C03 classifier fast path requires exact C03 overlay_ref; tests assert no-ref and wrong-overlay-ref fail classification",
+    "ordinary_unauthenticated_stale": "PASS_STATIC: regression test checks ordinary overlay rejection, missing auth metadata, and stale generated_at_head",
+    "verifier_overlay_binding": "PASS_STATIC: verifier invokes classifier with overlay_ref and passes overlay_ref to validate_materialized_base for exact overlay",
+    "strict_overlay_validation": "PASS_STATIC: validate_materialized_base routes exact C03 path into _validate_c03_profile",
+    "generic_bypass": "PASS_STATIC_FOR_C03: no C03 generic bypass observed; C03 exact-path condition is explicit",
+    "atlas_require_prompt_metadata": "PASS: PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py --root . --require-prompt-metadata",
+    "diff_check": "PASS: git diff --check base..candidate (empty tree delta)",
+    "exact_five_file_suite": "NOT_RUN: pytest unavailable",
+    "tdd_red_green": "NOT_ESTABLISHED: no candidate-specific executable RED/GREEN evidence found"
+  },
+  "disposition": "Do not accept as verified until candidate-specific TDD RED/GREEN and the exact five-file suite pass are durably recorded. This review does not alter product candidate fbd3ae9691441c1de832a8c923084d8127b5d52e or any product/plan/Atlas/controller authority."
+}
