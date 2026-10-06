@@ -1,0 +1,35 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E04-REAL-PREVIEW-20261006-g02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "terminal_status": "NEEDS_CONTEXT",
+  "TASK": "H3-E04 local preview generalization for accepted REAL plan revisions",
+  "STATUS": "NEEDS_CONTEXT",
+  "BASE_SHA": "ad328794082f9c4c4eeaa88fddd613d7ee86c357",
+  "CHECKPOINT_SHA": "5fb6860287f4dc562e5c8e54a8fa03cf72d76ed2",
+  "CHECKPOINT_TREE": "841b9a3cb237f17d4a80bf827e7e3b95d904132e",
+  "CHANGED_PATHS": [
+    "src/vip_fvs/local_preview.py",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g02.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g02.json"
+  ],
+  "PROBLEM": "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001",
+  "SUMMARY": "Replaced the detached stale refinement fixture with generated decodable bytes, current E01 byte-authority revalidation, and source-native measured PTS/timebase evidence from those bytes. Observed behavioral RED for the absent plan-preview entrypoint and GREEN for a generated accepted revision-2 single-placement preview. The broader contract requires multi-placement rendering with deterministic order and aggregate authorization/source/tool pins; current PreviewAuthorization, PreviewArtifact, and renderer bind one source, placement, mapping, and interval. Multi-placement input is refused closed pending a bounded aggregate authority/composition contract.",
+  "FOCUSED_TESTS": {
+    "behavioral_red": "EXPECTED_FAILURE: no render_plan_preview entrypoint for accepted revision-2 plan",
+    "required_real_preview_integration": "PASS: 1 passed",
+    "local_semantic_synthetic": "PASS: 2 passed",
+    "local_preview_unit": "PASS: 5 passed",
+    "git_diff_check": "PASS",
+    "workspace_verifier": "EXIT_1: branch-not-main and reference-pack integrity INPUT_NOT_AVAILABLE; tracked-file secret scan passed"
+  },
+  "DURABLE_HANDOFF": {
+    "state_path": ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g02.json",
+    "blocker": "Define the authorized aggregate pin format and output artifact evidence for deterministic contiguous multi-placement previews before implementing that path."
+  },
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH"
+}
