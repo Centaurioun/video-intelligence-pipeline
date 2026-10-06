@@ -162,5 +162,14 @@
     ],
     "push_performed": false,
     "resolution": "Do not push the execution branch until a compliant verifier run succeeds; preserve the failed evidence and existing dirty canonical-main worktree."
+  },
+  "b05_current_observation": {
+    "baux_ref": "refs/heads/controller/area/B-AUX",
+    "baux_sha": "1a4d2ce93db9ad9b68476ae9cc8cf764f2d6e461",
+    "observed_state": "RUNNING",
+    "active_task": "B-AUX-B05-V2-DESIGN-REVIEW-001",
+    "active_task_status": "DISPATCHED",
+    "handoff_status": "NOT_READY; package still requires terminal design decision, independent exact-candidate review, exact verification, and durable READY handoff.",
+    "observed_at_utc": "2026-10-06T19:35:58Z"
   }
 }
