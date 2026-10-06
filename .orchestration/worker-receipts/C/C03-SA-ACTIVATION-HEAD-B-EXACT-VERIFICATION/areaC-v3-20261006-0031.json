@@ -1,0 +1,96 @@
+{
+  "schema_version": "area-worker-receipt.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION-R2",
+  "worker_generation": "areaC-v3-20261006-0031",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "verification_result": "VERIFIED_FAIL",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_OBSERVED",
+    "observed_reasoning": "NOT_OBSERVED"
+  },
+  "product_candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "base_a_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "base_a_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+  },
+  "test_support_evidence": {
+    "task4": {
+      "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+      "overlaid_paths": [
+        "tests/scripts/test_remaining_work_contracts.py",
+        "tests/scripts/test_contract_transition_ledger_schema.py"
+      ]
+    },
+    "task5": {
+      "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+      "overlaid_paths": [
+        "tests/scripts/test_verify_remaining_work_atlas.py"
+      ]
+    },
+    "overlay_disposition": "DISPOSABLE_WORKTREE_ONLY; product candidate unchanged"
+  },
+  "verification": {
+    "exact_five_file_suite": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "PASS",
+      "summary": "223 passed in 172.29s"
+    },
+    "canonical_atlas_verifier": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS"
+    },
+    "semantic_and_dependency_checks": {
+      "result": "PASS",
+      "checks": {
+        "reconciliation_status": "PASS_RECONCILED",
+        "manifest_path_count": "PASS_18",
+        "manifest_action_counts": "PASS_14_REPLACE_4_ADD_0_DELETE",
+        "all_18_target_blobs": "PASS_EXACT_MATCH",
+        "overlay_reconciliation_sha256": "PASS_c8ba21790ba8e4af514388fe144760a2a720874a1b5114a0f18f00ad921f1c34",
+        "overlay_reconciled_head": "PASS_b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+        "dependency_control_plane_import": "PASS_FALSE",
+        "indexer_only_fingerprint_transition": "PASS_8400a3fb52945a539995b041f72f1c1370f64d40_TO_875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+        "core_v1_0_2_to_v1_0_3": "PASS_GOAL_AND_ALL_FIELDS_EQUAL_EXCEPT_VERSION_SHA256_AND_INDEXER_FINGERPRINT",
+        "atlas_readiness": "PASS_C03_READY_C04_C05_PLANNED",
+        "candidate_changed_paths": "PASS_EXACTLY_ATLAS_OVERLAY_PROMPT_INDEX_RECONCILIATION_JSON",
+        "four_path_boundary": "PASS_EXACTLY_ATLAS_OVERLAY_PROMPT_INDEX_RECONCILIATION_JSON"
+      }
+    },
+    "diff_check": {
+      "command": "git diff --check b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+      "result": "PASS"
+    },
+    "gitleaks": {
+      "command": "gitleaks detect --no-banner --redact --log-opts='b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe..0b0ef0bf4787c5fb0281962e606f4ebac26e59a4' --source .",
+      "result": "PASS_NO_LEAKS"
+    },
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "result": "FAIL_INHERITED_FINDINGS",
+      "exit_code": 1,
+      "findings": [
+        "local branch is not main (expected for the disposable exact-candidate verification worktree)",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+        "unexpected source file exists outside authorized paths: src/vip_fvs/multi_source_index.py",
+        "unexpected source file exists outside authorized paths: src/vip_fvs/semantic_index.py"
+      ],
+      "additional_observation": "Verifier's secret scan reported no tracked-file matches. No workspace verifier, allowlist, or reference-pack changes were made."
+    }
+  },
+  "disposition": "VERIFIED_FAIL because packet-required workspace verifier reports inherited/environmental findings on the disposable exact-candidate worktree.",
+  "changed_paths": [
+    ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0031.json"
+  ],
+  "push_status": "PENDING",
+  "created_at": "2026-10-06T06:36:45Z"
+}
