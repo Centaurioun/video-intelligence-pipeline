@@ -1,0 +1,101 @@
+{
+  "schema_version": "area-controller-peer-worker-receipt-v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-G10-POSTCANDIDATE-EXACT-VERIFY-20261007-G11",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "result": "VERIFIED_PASS",
+  "packet": {
+    "path": ".orchestration/area-control/E/tasks/H3-E05-G10-POSTCANDIDATE-EXACT-VERIFY-20261007-G11.json",
+    "sha256": "0cd634bce789a51e5da7e73aea5530ec3c444caeffc97f926b411516975643d4"
+  },
+  "authority": {
+    "writer_task_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G10.json",
+    "writer_task_sha256": "b3c7d00a9875b3bbbd8c324c8efdf394ae17ceff837b74543559e8c3e9ad09d8",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "g06_quiescence_receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "g06_disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "g09_postcandidate_gate_receipt": ".orchestration/area-control/E/receipts/H3-E05-g09-postcandidate-gates-reconciliation-20261007-g01.json",
+    "accepted_dependencies": {
+      "H3-E03": "50065fd071c17b3d014c5e0990055511716dd374",
+      "H3-E04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+    },
+    "references_verified": true
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g10",
+    "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "product_sha": "65af9f7ef24473526b15ca4dbc69d28f3383f7a9",
+    "product_tree": "aee4c6da6948467591bfc0c739974fe6a0186432",
+    "terminal_head": "14eacfb15747928542a58060471eeac541f5860c",
+    "terminal_tree": "cd45e4504e07039ccac73662b0ef56d7cdf28c8d",
+    "base_is_ancestor_of_product": true,
+    "product_is_ancestor_of_terminal": true,
+    "product_tree_verified": true,
+    "terminal_tree_verified": true,
+    "changed_paths_from_base_to_terminal": [
+      ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g10.json",
+      ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G10/g10.json",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ],
+    "product_changed_paths": [
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ],
+    "all_changed_paths_within_frozen_allowlist": true,
+    "cli_py_blob_matches_exact_base": "821bcd239baa60d5feae77bf55db2aa8489a07c3"
+  },
+  "verification": {
+    "fresh_fetch": "PASS: origin candidate terminal ref resolved to 14eacfb15747928542a58060471eeac541f5860c",
+    "writer_and_overlay_hashes": "PASS",
+    "accepted_dependency_pins": "PASS: E03 and E04 SHA values match accepted receipts",
+    "g06_reconciliation": "PASS: disposition is G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "behavioral_red": {
+      "result": "PASS: independently reproduced on exact G05 base",
+      "method": "In a temporary detached worktree at 76e3649eb2f403da3fcdf81769e4581a5e7e3011, ran the candidate's same-attempt falsifier against base source without source edits.",
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py::test_technical_qc_requires_same_explicit_attempt_as_verification",
+      "observed_failure": "TypeError: TechnicalQC.evaluate() got an unexpected keyword argument 'attempt_id'"
+    },
+    "focused_tests": {
+      "result": "PASS",
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+      "checkout": "temporary detached worktree at terminal head 14eacfb15747928542a58060471eeac541f5860c",
+      "summary": "57 passed in 0.43s"
+    },
+    "diff_check": "PASS: git diff --check 76e3649eb2f403da3fcdf81769e4581a5e7e3011 65af9f7ef24473526b15ca4dbc69d28f3383f7a9 exited 0",
+    "workspace_verifier": {
+      "result": "FAIL with two workspace/baseline findings; all other checks passed",
+      "command": "scripts/verify-workspace.sh",
+      "findings": [
+        "local branch is not main (expected for detached candidate verification)",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ]
+    },
+    "high_confidence_secret_scan": "PASS: scripts/verify-workspace.sh reported no tracked-file matches; independent git grep --cached credential-pattern scan returned no matches",
+    "protected_boundary": "PASS: this verification used synthetic pytest fixtures only; no protected/archive media, provider/cloud/model calls or downloads, production render/export, publication, or Gate promotion were used."
+  },
+  "contract_deltas": [],
+  "open_problems": [],
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E05-G10-POSTCANDIDATE-EXACT-VERIFY-20261007-G11/g11.json"
+  ],
+  "push_status": "PENDING"
+}
