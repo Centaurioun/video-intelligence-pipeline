@@ -1,0 +1,38 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0058",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "gate_kind": "EXACT_VERIFICATION",
+  "candidate": {
+    "branch": "launch/c03-shared-authority-head-c-areaC-v3-0056",
+    "content_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "content_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "terminal_branch_head": "89050bd5e7d474a88ae15b8555bd500d6ad1417a",
+    "terminal_receipt_blob": "cfbb498eb952c376495ef88a9283217cef7868d9",
+    "base_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "manifest_sha256": "34029f8cd88e821f5c466ca4f5c129e9df7810fa35864215186932becfabcb24"
+  },
+  "support_overlays": [
+    {"sha":"1c3725039b0b844249d7273a4aed4ffaf3f1650e","paths":["tests/scripts/test_remaining_work_contracts.py","tests/scripts/test_contract_transition_ledger_schema.py"]},
+    {"sha":"09259fc83bf7ead39d2b666912d1bf25824f5c72","paths":["tests/scripts/test_verify_remaining_work_atlas.py"]}
+  ],
+  "required_checks": [
+    "Fresh-fetch and verify terminal branch/head/receipt blob and exact content SHA/tree/parent/changed paths.",
+    "Use a disposable worktree at exact content SHA fbd3ae9691441c1de832a8c923084d8127b5d52e. Overlay only the three accepted test-support paths with exact blob verification; keep product candidate and support commits out of candidate identity.",
+    "Run exact five-file suite: PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+    "Run canonical Atlas verifier with --require-prompt-metadata and the exact batch-009 manifest; run packet and workspace preflights from the candidate; exact candidate-range diff-check and Gitleaks; run workspace verifier and list unchanged inherited findings.",
+    "Write one immutable terminal receipt only on verify/c03-launch-pack-c-areaC-v3-0058; requested MODEL=Luna/gpt-6-luna, REASONING=Medium; record observed routing separately; commit once, non-force push, verify remote branch/receipt blob without editing the receipt afterward."
+  ],
+  "required_result": "VERIFIED_PASS",
+  "allowed_results": ["VERIFIED_PASS", "VERIFIED_FAIL", "NEEDS_CONTEXT", "BLOCKED"],
+  "receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION/areaC-v3-20261006-0058.json",
+  "terminal_branch": "verify/c03-launch-pack-c-areaC-v3-0058",
+  "forbidden": "Do not modify candidate/test support/test/schema/script/plan/spec/authority files or prior receipts. Do not repair the test or verifier conflict in this task. Do not dispatch C03 or unlock C04/C05.",
+  "created_at": "2026-10-06T09:28:24Z"
+}

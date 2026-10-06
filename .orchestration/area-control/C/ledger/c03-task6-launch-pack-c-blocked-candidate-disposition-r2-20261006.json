@@ -1,0 +1,47 @@
+{
+  "schema_version": "area-transition-disposition.v1",
+  "area": "C",
+  "transition": "TASK5_B_TO_TASK6_LAUNCH_PACK_C",
+  "generation": "areaC-v3-20261006-0056",
+  "disposition": "BLOCKED_CANDIDATE_PRESERVED_NOT_ACCEPTED_NOT_DISPATCHABLE",
+  "candidate": {
+    "branch": "launch/c03-shared-authority-head-c-areaC-v3-0056",
+    "content_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "content_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "terminal_branch_head": "89050bd5e7d474a88ae15b8555bd500d6ad1417a",
+    "terminal_receipt_blob": "cfbb498eb952c376495ef88a9283217cef7868d9",
+    "manifest_sha256": "34029f8cd88e821f5c466ca4f5c129e9df7810fa35864215186932becfabcb24",
+    "base_B": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+  },
+  "worker_result": "BLOCKED",
+  "failed_required_checks": {
+    "five_file_suite": "222 passed, 1 failed: test_controller_bootstrap_state_is_self_locating asserts launch_base_sha equals manifest.generated_at_head, conflicting with approved Task 6 plan requiring launch_base_sha=A and generated_at_head=B.",
+    "atlas_verifier": "FAIL: launch overlay base/generation mismatch for H3-C03. In verifier launch-output classification, is_materialized_base_candidate(task_id, embedded_overlay) is called without overlay_ref; valid A/B materialized metadata is classified as ordinary overlay.",
+    "packet_preflight": "PASS",
+    "workspace_preflight": "PASS_AUTHENTICATED_PROJECTION",
+    "diff_check": "PASS",
+    "gitleaks": "PASS_NO_LEAKS",
+    "workspace_verifier": "FAIL_WITH_INHERITED_FINDINGS; recorded in worker receipt"
+  },
+  "root_cause_evidence": {
+    "test_support_source": "09259fc83bf7ead39d2b666912d1bf25824f5c72:tests/scripts/test_verify_remaining_work_atlas.py:1054",
+    "approved_plan": "1a53c0c03fc717df3d0057c1615cf6f1d1159787:docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md:589-590",
+    "verifier_source": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2:scripts/verify-remaining-work-atlas.py:826-829",
+    "authority_conflict": "The approved plan deliberately requires different A and B identities in launch state versus pack generation, while an existing accepted test-support assertion requires them equal. The verifier's launch-output classifier also omits overlay_ref needed to recognize the materialized C03 overlay."
+  },
+  "preservation": {
+    "candidate_preserved": true,
+    "receipt_immutable": true,
+    "batch_state": "GENERATED_NOT_DISPATCHED",
+    "C03_dispatched": false,
+    "C04_C05": "REMAIN_LOCKED",
+    "canonical_authority_mutated": false,
+    "prior_blocked_generation_0034_preserved": true
+  },
+  "next_gate_tasks": {
+    "independent_review": "areaC-v3-20261006-0057 pending",
+    "exact_verification": "areaC-v3-20261006-0058 pending"
+  },
+  "created_at": "2026-10-06T09:28:24Z"
+}

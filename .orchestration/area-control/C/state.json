@@ -22,13 +22,14 @@
     }
   ],
   "active_tasks": [
-    "C03-SA-LAUNCH-PACK-HEAD-C-R2/areaC-v3-20261006-0056"
+    "C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW/areaC-v3-20261006-0057",
+    "C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION/areaC-v3-20261006-0058"
   ],
   "dependency_waits": [
     {
       "node_id": "C03 Task6 launch-pack C",
       "kind": "HARD_VERIFY_DEPENDENCY",
-      "required_state": "Task5 repaired B 9296c5fd13ad3e09d020bc2d94d435959b70cdf2 and tooling support 2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4 both have APPROVE + VERIFIED_PASS and are accepted in the C operational ledger. Task6 writer generation 0056 is dispatched from exact B. Preserve generation 0034 as BLOCKED on old B SHA 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4. No C03 dispatch, canonical authority mutation, or C04/C05 unlock."
+      "required_state": "Generation 0056 candidate fbd3ae9691441c1de832a8c923084d8127b5d52e is preserved, GENERATED_NOT_DISPATCHED, and not accepted. Exact review 0057 and verification 0058 are running. Suite failure conflicts with approved plan (launch_base_sha=A, generated_at_head=B); verifier rejects because its candidate classifier omits overlay_ref. No C03 dispatch/C04/C05 unlock until the contradiction is resolved and all exact gates pass."
     },
     {
       "node_id": "C05 B05 coordinator source availability",
@@ -54,6 +55,10 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0056.json",
+    ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-verification-v1-packet.json",
+    ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-review-v1-packet.json",
+    ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-blocked-candidate-disposition-r2-20261006.json",
     ".orchestration/area-control/C/ledger/launch-task6-0056-dispatch.json",
     ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R4/areaC-v3-20261006-0055.json",
     ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-v3-packet.json",
@@ -312,11 +317,20 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T08:58:39Z",
+  "updated_at": "2026-10-06T09:28:24Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
   "terminal_inactive_tasks": [
+    {
+      "task": "C03-SA-LAUNCH-PACK-HEAD-C-R2/areaC-v3-20261006-0056",
+      "status": "BLOCKED; exact candidate/terminal receipt remotely durable; required suite and Atlas verifier failed within authorized write domain",
+      "receipt": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0056.json",
+      "branch": "launch/c03-shared-authority-head-c-areaC-v3-0056",
+      "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "terminal_head": "89050bd5e7d474a88ae15b8555bd500d6ad1417a",
+      "receipt_blob": "cfbb498eb952c376495ef88a9283217cef7868d9"
+    },
     {
       "task": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R4/areaC-v3-20261006-0055",
       "status": "VERIFIED_PASS; immutable one-commit terminal receipt freshly fetched, exact candidate and context identity matched",

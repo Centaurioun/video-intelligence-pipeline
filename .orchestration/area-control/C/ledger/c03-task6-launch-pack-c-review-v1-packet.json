@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0057",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "gate_kind": "INDEPENDENT_REVIEW",
+  "candidate": {
+    "branch": "launch/c03-shared-authority-head-c-areaC-v3-0056",
+    "content_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "content_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "terminal_branch_head": "89050bd5e7d474a88ae15b8555bd500d6ad1417a",
+    "terminal_receipt_blob": "cfbb498eb952c376495ef88a9283217cef7868d9",
+    "base_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "execution_base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "manifest_sha256": "34029f8cd88e821f5c466ca4f5c129e9df7810fa35864215186932becfabcb24"
+  },
+  "write_domain": {
+    "exclusive": [
+      ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW/areaC-v3-20261006-0057.json"
+    ],
+    "read_only": [
+      "exact Task6 candidate content commit and terminal evidence",
+      "approved Task6 plan/spec",
+      "accepted Task4 A and Task5 B plus independent gate receipts",
+      "accepted Task4/Task5 support evidence and tooling support evidence",
+      "fresh project authority refs in C transition precheck r2"
+    ],
+    "forbidden": "No edits to candidate, tests/support files, scripts/verifier/schema, plans/specs, canonical Atlas/controller/main/integration/B-AUX, another area, C04/C05, or prior receipts."
+  },
+  "review_questions": [
+    "Does exact product content SHA fbd3ae96... match the terminal record and write only the approved seven candidate paths?",
+    "Does batch-009 contain H3-C03 exactly once, exclude H3-E02/other tasks, use the accepted B generation head and exact C03 overlay, and remain GENERATED_NOT_DISPATCHED?",
+    "Does candidate controller-state preserve launch_base_sha=A, exact reconciliation ref, and false dispatch flags as required by the approved plan?",
+    "Do receipt and handoff identify exact A/B, manifest SHA256, and content head without self-reference, while preserving C04/C05 as PLANNED?",
+    "Assess the writer-reported test and verifier failures against the exact approved plan and source. Do not fix them. State whether they reveal an authority contradiction that prevents approval."
+  ],
+  "required_disposition": "APPROVE",
+  "allowed_dispositions": ["APPROVE", "REQUEST_CHANGES", "NEEDS_CONTEXT"],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW/areaC-v3-20261006-0057.json",
+  "terminal_branch": "review/c03-launch-pack-c-areaC-v3-0057",
+  "completion": "Commit one immutable terminal receipt, non-force push, fresh-verify remote receipt blob; no chat wait.",
+  "created_at": "2026-10-06T09:28:24Z"
+}
