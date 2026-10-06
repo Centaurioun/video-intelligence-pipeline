@@ -1,33 +1,65 @@
 {
-  "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02",
-  "worker_mode": "PEER_THREAD",
-  "requested_routing": {
-    "model": "gpt-6-luna",
-    "reasoning": "Medium"
+  "accepted_design_pins": {
+    "candidate_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c",
+    "core_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
+    "core_markdown_sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
+    "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f"
   },
-  "observed_routing": "NOT_EXPOSED_BY_RUNTIME",
-  "status": "DONE",
   "base": {
     "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
-    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
-    "source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+    "source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761"
   },
   "candidate": {
     "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
-    "head_sha": "50065fd071c17b3d014c5e0990055511716dd374",
-    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
     "changed_paths": [
       "src/vip_fvs/real_plan.py",
       "tests/vip_fvs/unit/test_real_plan.py"
     ],
-    "commit": "feat: add lineage-bound real plan v3"
+    "commit": "feat: add lineage-bound real plan v3",
+    "head_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b"
   },
-  "accepted_design_pins": {
-    "candidate_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
-    "core_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
-    "core_markdown_sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
-    "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f",
-    "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c"
+  "controller_receipt": {
+    "path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02/g02.json",
+    "writer": "task controller; worker did not write outside its three-path allowlist"
+  },
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/g02.json",
+  "environment_recovery": {
+    "network_use": "authorized routine development dependency retrieval only",
+    "package_source": "public package registry using cached wheels",
+    "packages": [
+      "pytest 9.1.1",
+      "jsonschema 4.26.0",
+      "numpy 2.4.6",
+      "Pillow 12.3.0"
+    ],
+    "reason": "isolated worktree lacked the specified venv; existing interpreter/site-packages did not expose all required test imports",
+    "scope": "task-local ignored .venv-gate0 only"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_RUNTIME",
+  "postimplementation_gates": "Independent code review and exact verification remain controller-owned follow-up gates; no E03 acceptance claimed.",
+  "problems": [
+    "The task's literal PYTHONPATH=src:. omits experiments/ required for persistent_local_index test imports; tests ran with PYTHONPATH=src:experiments:.",
+    "Parallel execution of these test modules races on shared synthetic fixture paths; the required modules were rerun serially and passed."
+  ],
+  "push_status": {
+    "branch_was_absent_on_origin_at_fetch": true,
+    "command": "git push origin HEAD:refs/heads/execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "pushed_commit_at_first_push": "29a3d1ed5db25a14cd1a2d2a394aee9f7baf3177",
+    "remote_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "state": "NON_FORCE_PUSH_SUCCEEDED"
+  },
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "status": "DONE",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02",
+  "tdd": {
+    "postimplementation_order_test": "GREEN observed in test_real_plan.py",
+    "preimplementation_order_test": "RED observed: expected order_index rejection but builder progressed to later overlap validation"
   },
   "test_results": [
     {
@@ -51,41 +83,15 @@
       "result": "PASS"
     }
   ],
-  "tdd": {
-    "preimplementation_order_test": "RED observed: expected order_index rejection but builder progressed to later overlap validation",
-    "postimplementation_order_test": "GREEN observed in test_real_plan.py"
-  },
-  "environment_recovery": {
-    "scope": "task-local ignored .venv-gate0 only",
-    "packages": [
-      "pytest 9.1.1",
-      "jsonschema 4.26.0",
-      "numpy 2.4.6",
-      "Pillow 12.3.0"
-    ],
-    "package_source": "public package registry using cached wheels",
-    "network_use": "authorized routine development dependency retrieval only",
-    "reason": "isolated worktree lacked the specified venv; existing interpreter/site-packages did not expose all required test imports"
-  },
+  "worker_mode": "PEER_THREAD",
   "workspace_verifier": {
     "command": "bash scripts/verify-workspace.sh",
-    "result": "BASELINE_LIMITATIONS",
     "failures": [
       "local branch is not main (candidate branch required by task)",
       "reference-pack source/map integrity reports INPUT_NOT_AVAILABLE"
     ],
     "high_confidence_secret_scan": "PASS: no tracked-file matches",
-    "other_reported_checks": "PASS"
-  },
-  "problems": [
-    "The task's literal PYTHONPATH=src:. omits experiments/ required for persistent_local_index test imports; tests ran with PYTHONPATH=src:experiments:.",
-    "Parallel execution of these test modules races on shared synthetic fixture paths; the required modules were rerun serially and passed."
-  ],
-  "durable_handoff": ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/g02.json",
-  "controller_receipt": {
-    "path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02/g02.json",
-    "writer": "task controller; worker did not write outside its three-path allowlist"
-  },
-  "postimplementation_gates": "Independent code review and exact verification remain controller-owned follow-up gates; no E03 acceptance claimed.",
-  "push_status": "PENDING"
+    "other_reported_checks": "PASS",
+    "result": "BASELINE_LIMITATIONS"
+  }
 }
