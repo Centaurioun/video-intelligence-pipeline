@@ -1,0 +1,59 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G05",
+  "task_type": "PREWRITER_EXACT_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "base": {
+    "sha": "af043893d67d85cf56047117c253a4e18d6e1410",
+    "tree": "ac491932c7588243eda04296af241824b9754ae3",
+    "branch": "controller/area/E"
+  },
+  "candidate": {
+    "branch": "verification/h3-e05-prewriter-package-20261007-g05",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G05/g05.json"
+  },
+  "read_only_scope": [
+    ".orchestration/remaining-work/prompts/H3-E05/core.json",
+    ".orchestration/remaining-work/prompts/H3-E05/core.md",
+    ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g04.json",
+    ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G05.json",
+    ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G05.json"
+  ],
+  "objective": "Independently exact-verify VERIFIED_PASS/VERIFIED_FAIL the exact H3-E05 G05 packet generation. Confirm prior G01/G03/G04 findings are corrected. Validate every task packet field, not only summary paths: candidate branch and receipt, write_domain.allowed_paths, lane path, task ID namespace, core hash typing, overlay hash, accepted dependency SHAs/trees/blob, all six consumed fingerprints, and TDD/test scope. Read-only. Commit/non-force-push unique terminal receipt. Git is completion transport; no chat waiting.",
+  "required_checks": [
+    "candidate branch/path, every allowed path and lane path are G05 and unique",
+    "40-hex Git blob separated from core JSON/MD SHA256",
+    "overlay G04 hash exact",
+    "accepted E03/E04 SHA/tree/blob exact",
+    "six consumed contract fingerprints exact",
+    "writers disjoint",
+    "tests and TDD match frozen core",
+    "unique worker receipt path",
+    "no shared authority broadened"
+  ],
+  "forbidden": [
+    "No source/test/packet edits",
+    "No Atlas/shared authority edits",
+    "No Gate-3 semantic changes",
+    "No protected/archive media",
+    "No production/export",
+    "No canonical-main integration"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_commit_non_force_push_required": true
+  }
+}

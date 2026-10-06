@@ -1,0 +1,18 @@
+{
+  "schema_version": "area-e-exact-verification-reconciliation.v1",
+  "receipt_id": "H3-E05-prewriter-exact-verify-reconciliation-20261007-g04",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "verification_branch": "verification/h3-e05-prewriter-package-20261007-g04",
+  "terminal_head": "1b643d9a79ea9d8a3b9aa131d512959fdf2a1951",
+  "receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G04/g04.json",
+  "receipt_blob": "775e5b6a82e2d11fcba2db387e8e1297a4beb463",
+  "status": "VERIFIED_FAIL",
+  "finding": "G04 candidate.terminal_receipt_path names G04, but write_domain.allowed_paths still names G01 receipt and lane paths.",
+  "controller_disposition": "Preserved receipt. Prepare append-only G05 packet successor aligning every path in candidate and exclusive allowed_paths; no product writer dispatched.",
+  "successor_generation": "G05"
+}
