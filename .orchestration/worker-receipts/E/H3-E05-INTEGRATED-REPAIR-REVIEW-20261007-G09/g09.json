@@ -1,0 +1,75 @@
+{
+  "schema_version": "area-e-prewriter-review.v1",
+  "receipt_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09",
+  "worker_mode": "PEER_THREAD",
+  "reviewed_at": "2026-10-06",
+  "reviewer_base": {
+    "branch": "review/h3-e05-integrated-repair-20261007-g09",
+    "sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+    "tree": "01b6f4a81661565a249df3720f0634526fac79d5"
+  },
+  "subject": {
+    "writer_task": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    "writer_task_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+    "overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5"
+  },
+  "disposition": "NEEDS_WORK",
+  "checks": {
+    "writer_task_and_overlay_hashes": "PASS",
+    "candidate_branch_exact_launch_sha_tree": "NOT_VERIFIED_REMOTE_BRANCH_ABSENT",
+    "accepted_e03_dependency": {
+      "status": "PASS",
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json"
+    },
+    "accepted_e04_dependency": {
+      "status": "PASS",
+      "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json"
+    },
+    "exclusive_write_domain_and_receipt_namespace": "PASS_UNIQUE_ALLOWLIST_AND_REVIEW_RECEIPT_PATH",
+    "tdd_tests_environment_and_protected_boundaries": "PASS_PACKET_SPECIFIES_TDD_FOCUSED_TESTS_EXISTING_ENVIRONMENT_NO_ENVIRONMENT_MUTATION_AND_PROTECTED_BOUNDARIES",
+    "g06_quiescence_dispatch_gate": "FAIL_REQUIRED_RECONCILIATION_RECEIPT_ABSENT; QUIESCENCE_NOT_ESTABLISHED",
+    "product_code_or_tests_run": false
+  },
+  "findings": [
+    {
+      "id": "H3-E05-G09-REVIEW-01",
+      "severity": "BLOCKING",
+      "finding": "The overlay and writer task both prohibit product dispatch until G06 is terminal or Git-backed controller evidence establishes quiescence. The named reconciliation receipt .orchestration/area-control/E/receipts/H3-E05-G06-quiescence-reconciliation-20261007-g01.json is absent from the fetched controller branch. The latest supplied G08 reconciliation reports G06 PEER_EXECUTION_UNOBSERVED_MISBASED_BRANCH_NO_TERMINAL_RECEIPT, quiescence NOT_ESTABLISHED, and duplicate writer dispatch PROHIBITED. No G06 terminal receipt was present in the specified evidence. Therefore the required dispatch gate fails.",
+      "required_resolution": "Obtain and verify the named Git-backed G06 terminal/quiescence reconciliation evidence, then rerun prewriter review before dispatch. Do not make product edits or dispatch another writer in this exclusive write domain until the gate passes."
+    },
+    {
+      "id": "H3-E05-G09-REVIEW-02",
+      "severity": "BLOCKING",
+      "finding": "Fresh remote ref inspection did not find execution/h3-e05-integrated-repair-20261007-g09, so the exact launch SHA/tree 76e3649eb2f403da3fcdf81769e4581a5e7e3011/63988b2bace852ac3efc6619998cbbf6c1ab726c could not be verified on the candidate branch.",
+      "required_resolution": "Publish or otherwise provide the exact authorized candidate ref and verify its HEAD and tree before any writer execution."
+    }
+  ],
+  "evidence": {
+    "g08_prewrite_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json",
+    "g08_observed_g06_state": "PEER_EXECUTION_UNOBSERVED_MISBASED_BRANCH_NO_TERMINAL_RECEIPT",
+    "g08_observed_quiescence": "NOT_ESTABLISHED",
+    "g06_dispatch_failure_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json",
+    "g06_unobserved_execution_correction": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json",
+    "g06_quiescence_reconciliation": "ABSENT",
+    "candidate_remote_ref": "ABSENT_AT_REVIEW",
+    "candidate_expected_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_expected_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "scope_attestation": {
+    "read_only_review": true,
+    "product_source_or_tests_modified": false,
+    "product_code_executed": false,
+    "tests_run": false,
+    "external_calls_or_protected_media_used": false,
+    "controller_task_overlay_or_shared_authority_modified": false
+  },
+  "terminal_status": "DONE"
+}
