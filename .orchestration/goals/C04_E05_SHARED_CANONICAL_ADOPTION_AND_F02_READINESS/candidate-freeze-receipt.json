@@ -170,5 +170,26 @@
   },
   "canonical_main_mutated": false,
   "independent_review": "PENDING",
-  "exact_verification": "PENDING"
+  "exact_verification": "PENDING",
+  "supplemental_workspace_checks": {
+    "workspace_verifier": {
+      "result": "FAIL_WITH_INHERITED_BASELINE_AND_STALE_SOURCE_MAP_FINDINGS",
+      "command": "bash scripts/verify-workspace.sh",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored",
+        "source-authority map flags multi_source_index, multi_source_lifecycle, semantic_index, and the exact accepted H3-C04 multi_source_recovery candidate path"
+      ],
+      "candidate_claim": "These workspace findings are not candidate acceptance evidence; they are separately disclosed for exact-gate context."
+    },
+    "whole_worktree_gitleaks": {
+      "result": "2 findings in unchanged historical lane notes outside candidate changed paths",
+      "files": [
+        "docs/agent-runs/run-20260912-gate0-execution-review/lanes/policy-provenance.md",
+        "docs/agent-runs/run-20260912-issue11-remediation/lanes/envelope.md"
+      ]
+    },
+    "candidate_range_gitleaks": "PASS; no leaks"
+  }
 }
