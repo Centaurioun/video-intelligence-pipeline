@@ -418,9 +418,10 @@
     ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-review-dispatch-20261007.json",
     ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-exact-verification-dispatch-20261007.json",
     ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-reconciliation-dispatch-20261007-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E05-g09-and-g06-worktree-checkpoint.json"
+    ".orchestration/area-control/E/receipts/H3-E05-g09-and-g06-worktree-checkpoint.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-reconciliation.json"
   ],
-  "updated_at": "2026-10-06T13:49:43+00:00",
+  "updated_at": "2026-10-06T13:49:55+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -1296,8 +1297,8 @@
       "integrated_repair_g07_writer": "LOCKED_UNTIL_G06_QUIESCENCE_AND_G07_PREFLIGHT_PASS",
       "integrated_repair_g08_review": "NEEDS_WORK_RECONCILED",
       "integrated_repair_g08_exact_verification": "NEEDS_CONTEXT_RECONCILED",
-      "integrated_repair_g09_review": "DISPATCHED_GIT_RECONCILIATION_PENDING",
-      "integrated_repair_g09_exact_verification": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+      "integrated_repair_g09_review": "NEEDS_WORK_RECONCILED",
+      "integrated_repair_g09_exact_verification": "NEEDS_CONTEXT_RECONCILED",
       "integrated_repair_g09_writer": "LOCKED_UNTIL_G06_QUIESCENCE_AND_BOTH_G09_PREFLIGHT_GATES_PASS",
       "g06_quiescence_reconciliation": "DISPATCHED_GIT_RECONCILIATION_PENDING"
     },
@@ -1454,7 +1455,8 @@
       ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json",
       ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-dispatch-reconciliation.json",
       ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-worktree-checkpoint.json",
-      ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json"
+      ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json",
+      ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-reconciliation.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
     "product_writers_dispatched": true,
@@ -1496,7 +1498,7 @@
         "disposition_correction": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json"
       }
     ],
-    "frontier": "G09 prewriter review/exact verification and G06 quiescence reconciliation peers dispatched from exact clean worktrees. No product writer dispatched; G09 remains locked until both prewriter gates and G06 quiescence evidence pass.",
+    "frontier": "G09 review NEEDS_WORK and exact verification NEEDS_CONTEXT reconciled. G09 candidate ref is now published at exact base only. G06 quiescence reconciliation remains pending; no E05 product writer is authorized.",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
@@ -1652,7 +1654,7 @@
     "prepared_g09": {
       "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
       "worker_mode": "PEER_THREAD",
-      "status": "READ_ONLY_PREWRITER_AND_QUIESCENCE_PEERS_DISPATCHED; PRODUCT_WRITER_LOCKED",
+      "status": "G09_PREFLIGHT_NEEDS_REPAIR; CANDIDATE_REF_PUBLISHED_EXACT_BASE; G06_QUIESCENCE_PENDING",
       "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
       "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
       "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
@@ -1672,7 +1674,10 @@
       "g06_reconciliation_task_sha256": "1f6cfc6c4e0f578cda0925c6a2e5de6cfdd508773e8f74136f6d8e689f17a973",
       "prewriter_base_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
       "prewriter_base_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
-      "worktree_checkpoint": ".orchestration/area-control/E/receipts/H3-E05-g09-and-g06-worktree-checkpoint.json"
+      "worktree_checkpoint": ".orchestration/area-control/E/receipts/H3-E05-g09-and-g06-worktree-checkpoint.json",
+      "candidate_remote_ref": "origin/execution/h3-e05-integrated-repair-20261007-g09",
+      "candidate_remote_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "candidate_remote_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
     }
   }
 }
