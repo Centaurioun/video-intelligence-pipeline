@@ -1,0 +1,96 @@
+{
+  "schema_version": "peer-exact-verification-receipt-v1",
+  "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G01",
+  "status": "VERIFIED_FAIL",
+  "completion_status": "DONE",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "verification_branch": "verification/h3-e05-prewriter-package-20261007-g01",
+  "base_sha": "d9a3498211565e83f1fbd5a966ab85afab57d234",
+  "base_tree": "83b5a5d84a4bba678ef485908db53e0b1b570f23",
+  "controller_packet_head": "ec3077d5a3ebaddcf6286dda38e51a7dc819a50b",
+  "controller_packet_parent": "d9a3498211565e83f1fbd5a966ab85afab57d234",
+  "target_packet": {
+    "path": ".orchestration/area-control/E/tasks/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G01.json",
+    "blob": "43e2abfa5820a17c59d43f760500152fc06b3512",
+    "result": "PASS; packet is committed on controller head; declared verification base/tree match its parent"
+  },
+  "verified_inputs": {
+    "frozen_core": {
+      "json_path": ".orchestration/remaining-work/prompts/H3-E05/core.json",
+      "json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+      "actual_git_blob": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+      "markdown_path": ".orchestration/remaining-work/prompts/H3-E05/core.md",
+      "markdown_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29"
+    },
+    "overlay": {
+      "path": ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g01.json",
+      "blob": "fb6aeb47ea419aca614f6865f11928874cc32ca5",
+      "sha256": "41c3ef15f64fc4e91deaa7967b922da976a4466ef5b2fb320cb10b2b5339b63e"
+    },
+    "implementation_packets": {
+      "verifier_qc": {
+        "path": ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G01.json",
+        "blob": "0e4176541a887c1db0b1772f6c30310827cce237"
+      },
+      "receipt": {
+        "path": ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G01.json",
+        "blob": "a13d806d8b9d1addb9ec8c5477f26d9b56731750"
+      }
+    },
+    "accepted_dependencies": {
+      "H3-E04": {
+        "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+        "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+        "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+        "acceptance_receipt_binds_candidate": true
+      },
+      "H3-E03": {
+        "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+        "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+        "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+        "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+        "acceptance_receipt_binds_candidate": true,
+        "is_ancestor_of_e04": true
+      }
+    },
+    "consumed_contracts": [
+      {"id": "gate3_qc", "expected": "e9161a659625dea00fb2b2cb5d269c2cc56de5af", "actual_at_e04": "e9161a659625dea00fb2b2cb5d269c2cc56de5af", "match": true},
+      {"id": "gate3_reconciliation", "expected": "a2e524da259598a8252185df41ea94e023947f80", "actual_at_e04": "a2e524da259598a8252185df41ea94e023947f80", "match": true},
+      {"id": "real_source_fvs_reconciliation", "expected": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22", "actual_at_e04": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22", "match": true},
+      {"id": "vip_fvs_preview_verifier", "expected": "da5145cc94ccc7186978151113680b210d1a0e67", "actual_at_e04": "da5145cc94ccc7186978151113680b210d1a0e67", "match": true},
+      {"id": "vip_fvs_preview_qc", "expected": "9b42e82439318fbbe1a0372eba8d1793d33a5442", "actual_at_e04": "9b42e82439318fbbe1a0372eba8d1793d33a5442", "match": true},
+      {"id": "vip_fvs_preview_receipt", "expected": "846a5a9c065e50bf7a823bc795d3f180c260c260", "actual_at_e04": "846a5a9c065e50bf7a823bc795d3f180c260c260", "match": true}
+    ]
+  },
+  "checks": {
+    "core_markdown_sha256_exact": true,
+    "core_json_content_sha256_exact": true,
+    "overlay_sha256_exact": true,
+    "accepted_e04_sha_tree_and_receipt_exact": true,
+    "accepted_e03_sha_tree_source_blob_and_receipt_exact": true,
+    "six_consumed_fingerprints_match_exact_e04_tree": true,
+    "worker_write_domains_disjoint": true,
+    "worker_test_commands_cover_frozen_focused_test_slices": true,
+    "tdd_red_binds_to_exact_e04_sha_and_tree": true,
+    "receipt_writer_handles_missing_dependency_interface_explicitly": true,
+    "writer_and_verifier_branch_names_unique": true,
+    "receipt_paths_unique": true,
+    "no_shared_gate3_scope_widened": true,
+    "local_tests_run": false
+  },
+  "findings": [
+    {
+      "severity": "BLOCKING_AUTHORITY_PIN_TYPE_MISMATCH",
+      "path": ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g01.json",
+      "field": "frozen_core_git_blob",
+      "recorded": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+      "actual": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+      "details": "The 64-character recorded value equals SHA-256(core.json), but this repository uses SHA-1 Git object IDs and the actual Git blob is 80a93ca5b2a57f9e2897bf4de1a115bec81956af. The field is explicitly named frozen_core_git_blob and the verifier/worker authority packets repeat the 64-character value as that pin. The content is cryptographically identified by the separate hash observed here, but the Git-blob pin is false; exact packet verification therefore fails until the field is corrected in a successor packet/overlay."
+    }
+  ],
+  "product_tests_or_edits": "NONE; exact verification only",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G01/g01.json",
+  "push_status": "PENDING_NON_FORCE_PUSH"
+}
