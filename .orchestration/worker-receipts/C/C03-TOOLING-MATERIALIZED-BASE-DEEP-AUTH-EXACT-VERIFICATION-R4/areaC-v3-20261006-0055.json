@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R4",
+  "worker_generation": "areaC-v3-20261006-0055",
+  "status": "VERIFIED_PASS",
+  "actual_mode": "PEER_THREAD",
+  "model_identity": {
+    "requested": {"family": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
+    "observed": {"model_id": "NOT_EXPOSED", "reasoning": "NOT_EXPOSED", "source": "Runtime model metadata was not exposed to this peer thread."}
+  },
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+    "candidate_sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "candidate_tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+    "candidate_parent": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "changed_paths": ["scripts/remaining_work_materialized_base.py", "tests/scripts/test_materialized_base_validation.py"],
+    "candidate_unchanged": true,
+    "branch_tip_at_verification": "c08d4913a312c5f52dbd122d6ec4054e80c3550e",
+    "branch_tip_parent": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "branch_tip_change": "Candidate remains the direct parent; branch tip adds only the repair worker receipt."
+  },
+  "verification_context": {
+    "disposable_task5_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "disposable_task5_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "workspace": "/private/tmp/c03-verify-tooling-deepauth-20261006-g55",
+    "task5_acceptance_claimed": false,
+    "overlay_support_commits": ["1c3725039b0b844249d7273a4aed4ffaf3f1650e", "09259fc83bf7ead39d2b666912d1bf25824f5c72"],
+    "support_file_blobs": {
+      "tests/scripts/test_remaining_work_contracts.py": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6",
+      "tests/scripts/test_contract_transition_ledger_schema.py": "2c812a3a8722efb5627ab391541b7b8117bc4013",
+      "tests/scripts/test_verify_remaining_work_atlas.py": "2e5cf992d5a074475b2bd5f9ddc5a368235f31ea"
+    },
+    "overlay_scope": "Only the three support test files above were overlaid. Candidate files and all other Task5 context files remained unchanged."
+  },
+  "checks": {
+    "fresh_fetch_and_identity": {"status": "PASS", "evidence": "Origin fetched before and after checks. Candidate SHA/tree/parent and two product paths matched the packet. Candidate branch tip c08d4913 has candidate as direct parent and adds only its worker receipt. Task5 SHA/tree and support-file blobs matched packet. Assigned terminal branch was absent before creation."},
+    "required_regression_suite": {"status": "PASS", "command": "PYTHONPATH=src:scripts:. /private/tmp/c03-task4-task5-gate0-venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py", "result": "223 passed in 137.11s."},
+    "atlas_verifier": {"status": "PASS", "command": "PYTHONPATH=src:scripts:. /private/tmp/c03-task4-task5-gate0-venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata", "result": "ATLAS-VERIFY status=PASS."},
+    "candidate_diff_check": {"status": "PASS", "command": "git diff 6689bc4828288750d1232f5a504ce35139a1d462 2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4 --check", "result": "No whitespace errors."},
+    "gitleaks": {"status": "PASS", "command": "gitleaks git . --log-opts='6689bc4828288750d1232f5a504ce35139a1d462..2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4' --redact", "result": "1 commit scanned; no leaks found."},
+    "workspace_verifier": {"status": "FAIL_INHERITED_FINDINGS_PRESERVED", "command": "bash scripts/verify-workspace.sh", "exit_code": 1, "findings": ["local branch is not main", "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match", "src/vip_fvs/multi_source_index.py classified UNAUTHORIZED", "src/vip_fvs/semantic_index.py classified UNAUTHORIZED"], "adjudication": "These match the pre-existing findings recorded by the repair receipt. No verifier, allowlist, reference-pack, source, or candidate files were changed."}
+  },
+  "terminal_branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0055",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R4/areaC-v3-20261006-0055.json",
+  "push_status": "PENDING_AT_RECEIPT_COMMIT",
+  "terminal_push": {"push_mode": "non-force", "status_at_receipt_creation": "PENDING_AT_RECEIPT_COMMIT"},
+  "scope_note": "Task5 B was a disposable test context only. This receipt makes no Task5 acceptance claim and authorizes no Task6 dispatch or unlock."
+}
