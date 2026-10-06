@@ -21,19 +21,20 @@ from vip_fvs.human_decision import create_human_decision
 from vip_fvs.review_bundle import ReviewBundle
 
 
-def _bundle() -> ReviewBundle:
+def _bundle(suffix: str = "", revision_id: str = "rev-1") -> ReviewBundle:
     from gate3.fixturegen import build_mp4
     from vip_fvs.refinement_adapter import refine_retrieval_candidate
-    source = Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4"
+    source = Path(tempfile.gettempdir()) / f"vip-fvs-v3-plan-fixture{suffix}.mp4"
     source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
     source_sha = hashlib.sha256(source.read_bytes()).hexdigest()
     measured = dict(refine_retrieval_candidate(
         {"source_path": str(source), "source_sha256": source_sha, "pts": 40, "rank": 1, "score": .9},
-        source_path=source, source_revision_id="rev-1", requested_pts=(40, 80),
+        source_path=source, source_revision_id=revision_id, requested_pts=(40, 80),
         stream_index=0, selected_stream_index=0, attempt_id="attempt-1",
     ).measured_refinement)
-    measured["refinement_id"] = "refinement-1"
-    probe = source.with_name("vip-fvs-v3-plan-probe.json")
+    refinement_id = "refinement-1" if revision_id == "rev-1" else f"refinement-{revision_id}"
+    measured["refinement_id"] = refinement_id
+    probe = source.with_name(f"vip-fvs-v3-plan-probe{suffix}.json")
     probe.write_text(json.dumps({"source_bytes_sha256": source_sha, "stream_index": 0,
                                  "media_timescale": 1000, "pts_ticks": [0, 40, 80],
                                  "frames": [{"stream_index": 0, "best_effort_timestamp": "0"},
@@ -42,9 +43,12 @@ def _bundle() -> ReviewBundle:
                                 sort_keys=True, separators=(",", ":")) + "\n")
     measured["source_probe_artifact_ref"] = str(probe)
     measured["source_probe_digest"] = hashlib.sha256(probe.read_bytes()).hexdigest()
-    artifact = source.with_name("vip-fvs-v3-plan-refinement.json")
+    artifact = source.with_name(f"vip-fvs-v3-plan-refinement{suffix}.json")
     artifact.write_text(json.dumps(measured, sort_keys=True, separators=(",", ":")) + "\n")
     raw = copy.deepcopy(payload())
+    raw["source"]["source_revision_id"] = revision_id
+    raw["refinement"]["refinement_id"] = refinement_id
+    raw["refinement"]["source_revision_id"] = revision_id
     raw["source"]["source_sha256"] = source_sha
     raw["source"]["source_byte_count"] = source.stat().st_size
     raw["source"]["timebase"] = {"num": 1, "den": 1000}
@@ -195,3 +199,57 @@ def test_missing_evidence_pin_and_fabricated_policy_authority_fail_closed(monkey
         build_real_edit_plan(bundle, decision, plan_id="plan-1", plan_revision=1, pinned_evidence_digests={})
     with pytest.raises((ValueError, TypeError)):
         build_real_edit_plan(bundle, decision, plan_id="plan-1", plan_revision=1, policy_decision_ref="fabricated-policy")
+
+
+def test_multi_selection_plan_pins_each_source_and_is_deterministic(monkeypatch):
+    from vip_fvs.real_plan import RealPlanSelection, build_real_edit_plan_from_selections
+
+    first = _bundle()
+    second = _bundle("-second", "rev-2")
+    selections = [
+        RealPlanSelection(first, _accept(first, decision_id="decision-1"), timeline_start_ticks=0),
+        RealPlanSelection(second, _accept(second, decision_id="decision-2"), timeline_start_ticks=40),
+    ]
+    built = build_real_edit_plan_from_selections(selections, plan_id="plan-multi", plan_revision=1)
+    rebuilt = build_real_edit_plan_from_selections(selections, plan_id="plan-multi", plan_revision=1)
+    assert built.plan.source_revision_ids == ("rev-1", "rev-2")
+    assert len(built.placements) == len(built.mappings) == 2
+    assert [p.timeline_start_ticks for p in built.placements] == [0, 40]
+    assert [p.order_index for p in built.placements] == [0, 1]
+    assert built.plan.digest == rebuilt.plan.digest
+    assert built.plan.export_eligible is False
+
+
+def test_multi_selection_refuses_same_track_overlap(monkeypatch):
+    from vip_fvs.real_plan import RealPlanSelection, build_real_edit_plan_from_selections
+
+    first = _bundle()
+    second = _bundle("-overlap", "rev-overlap")
+    with pytest.raises(ValueError, match="overlap"):
+        build_real_edit_plan_from_selections([
+            RealPlanSelection(first, _accept(first), timeline_start_ticks=0),
+            RealPlanSelection(second, _accept(second, decision_id="decision-2"), timeline_start_ticks=20),
+        ], plan_id="plan-overlap", plan_revision=1)
+
+
+def test_multi_selection_sealed_readback_and_successor_use_fresh_decisions(monkeypatch, tmp_path):
+    from vip_fvs.real_plan import (RealPlanSelection, build_real_edit_plan_from_selections,
+                                   load_real_plan, save_real_plan)
+
+    first = _bundle("-lineage-1", "rev-lineage-1")
+    second = _bundle("-lineage-2", "rev-lineage-2")
+    prior = build_real_edit_plan_from_selections([
+        RealPlanSelection(first, _accept(first, decision_id="decision-lineage-1")),
+    ], plan_id="plan-lineage", plan_revision=1)
+    prior_path = save_real_plan(prior, tmp_path / "prior.json")
+    assert load_real_plan(prior_path).plan_digest == prior.plan_digest
+
+    successor = build_real_edit_plan_from_selections([
+        RealPlanSelection(second, _accept(second, decision_id="decision-lineage-2", target_plan_revision=2)),
+    ], plan_id="plan-lineage", plan_revision=2, prior_revision=prior.plan)
+    assert successor.plan.supersedes == prior.plan.digest
+    assert successor.plan.derived_from_refs == (prior.plan.digest,)
+    assert successor.plan.source_revision_ids == ("rev-lineage-2",)
+    assert set(successor.plan.pinned_decisions) == {"refinement-rev-lineage-2"}
+    successor_path = save_real_plan(successor, tmp_path / "successor.json")
+    assert load_real_plan(successor_path).plan_digest == successor.plan_digest

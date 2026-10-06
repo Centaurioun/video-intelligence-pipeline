@@ -1,0 +1,23 @@
+{
+  "schema_version": "h3-e03-lane-state-v1",
+  "task_id": "H3-E03-REAL-PLAN-ASSEMBLY-20261006-g01",
+  "lane_id": "H3-E03-REAL-PLAN-ASSEMBLY-20261006-g01",
+  "status": "BUILD_GREEN",
+  "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "changed_paths": [
+    "src/vip_fvs/real_plan.py",
+    "tests/vip_fvs/unit/test_real_plan.py"
+  ],
+  "verification": {
+    "exact_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py",
+    "exact_command_status": "COLLECTION_BLOCKED_MISSING_LOCAL_SOURCE_ROOT",
+    "exact_command_error": "ModuleNotFoundError: No module named 'persistent_local_index'",
+    "recovered_command": "PYTHONPATH=src:.:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py",
+    "recovered_result": "10 passed",
+    "diff_check": "passed",
+    "behavioral_red": "with experiments source root, 7 passed and 2 failed because RealPlanSelection/build_real_edit_plan_from_selections were not yet implemented"
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "durable_handoff": "Multi-selection builder and sealed v2 readback are implemented in the assigned real-plan layer; legacy v1 path remains covered. Terminal receipt carries final verification and commit provenance."
+}
