@@ -11,6 +11,7 @@ from gate3.qc import QCReport
 from gate3.receipt import manifest_inventory_errors, verify_verifier_report
 from gate3.verify import VERIFIER_ID
 from vip_fvs.local_preview import PreviewArtifact
+from vip_fvs.real_preview_receipt import RealPreviewReceipt
 from vip_fvs.real_preview_qc import TechnicalQC
 from vip_fvs.real_preview_verifier import verify_preview
 
@@ -62,6 +63,53 @@ def _report(attestation):
         ],
         "attestation": attestation,
     }
+
+
+@pytest.mark.parametrize("missing_artifact", ["verifier", "technical_qc"])
+def test_succeeded_receipt_rejects_missing_artifact_attempt_id(tmp_path, missing_artifact):
+    import hashlib
+
+    output = tmp_path / "preview.mp4"
+    verifier = tmp_path / "verifier.json"
+    technical_qc = tmp_path / "technical-qc.json"
+    output.write_bytes(b"preview")
+    verifier.write_text('{"status":"PASS","attempt_id":"attempt-1"}\n')
+    technical_qc.write_text('{"status":"PASS","attempt_id":"attempt-1"}\n')
+    target = verifier if missing_artifact == "verifier" else technical_qc
+    target.write_text('{"status":"PASS"}\n')
+
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    record = {
+        "schema": "vip_fvs.real_preview_receipt.v1", "receipt_id": "preview-receipt:1",
+        "run_id": "run-1", "attempt_id": "attempt-1", "status": "SUCCEEDED",
+        "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW",
+        "source": {"source_revision_id": "revision-1", "source_sha256": "a" * 64,
+                   "source_byte_count": 10, "selected_stream_index": 0,
+                   "timebase": {"num": 1, "den": 1000}},
+        "lifecycle": {"review_bundle_ref": "bundle", "review_bundle_digest": "a" * 64,
+                      "review_bundle_dependency_digest": "a" * 64, "decision_ref": "decision",
+                      "decision_digest": "a" * 64, "plan_ref": "plan", "plan_digest": "a" * 64,
+                      "placement_digest": "a" * 64, "mapping_digest": "a" * 64},
+        "authorization": {"authorization_id": "auth-1", "authorization_digest": "a" * 64,
+                          "policy_identity": "policy:preview", "scope": "NON_PRODUCTION_PREVIEW"},
+        "preview": {"output_ref": str(output), "output_sha256": digest(output),
+                    "output_byte_count": output.stat().st_size, "source_sha256_before": "a" * 64,
+                    "source_sha256_after": "a" * 64, "source_byte_count_before": 10,
+                    "source_byte_count_after": 10, "source_start_pts": 0, "source_end_pts": 1000,
+                    "preview_digest": "a" * 64},
+        "verifier": {"status": "PASS", "attempt_id": "attempt-1", "digest": digest(verifier),
+                     "artifact_ref": str(verifier), "evidence_class": "MEASURED"},
+        "technical_qc": {"status": "PASS", "attempt_id": "attempt-1", "digest": digest(technical_qc),
+                         "artifact_ref": str(technical_qc), "evidence_class": "MEASURED"},
+        "tooling": {"ffprobe_digest": "a" * 64, "ffmpeg_digest": "a" * 64,
+                    "configuration_digest": "a" * 64},
+        "production_eligible": False, "export_eligible": False,
+        "NOT_OBSERVED": ["visual inspection", "audio inspection"],
+    }
+    with pytest.raises(ValueError, match="attempt/status mismatch"):
+        RealPreviewReceipt.create(record, authorized_output_root=tmp_path)
 
 
 def test_verifier_disagreement_cannot_be_consumed_as_receipt_evidence(tmp_path):

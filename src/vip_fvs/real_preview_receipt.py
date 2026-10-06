@@ -162,7 +162,9 @@ class RealPreviewReceipt:
                 except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                     raise ValueError(f"SUCCEEDED preview {name} artifact is unreadable") from exc
                 if (not isinstance(evidence, Mapping) or evidence.get("status") != "PASS"
-                        or ("attempt_id" in evidence and evidence.get("attempt_id") != value["attempt_id"])):
+                        or not isinstance(evidence.get("attempt_id"), str)
+                        or not evidence.get("attempt_id").strip()
+                        or evidence.get("attempt_id") != value["attempt_id"]):
                     raise ValueError(f"SUCCEEDED preview {name} attempt/status mismatch")
         _scan(value)
         return cls(value, receipt_digest(value))
