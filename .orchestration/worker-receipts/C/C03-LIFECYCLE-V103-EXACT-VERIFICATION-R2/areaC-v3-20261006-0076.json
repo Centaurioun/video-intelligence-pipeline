@@ -1,0 +1,86 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "TASK": "H3-C03",
+  "STATUS": "VERIFIED_FAIL",
+  "BASE_SHA": "59c23f3dfd5922994c19919c809a2aab9485334b",
+  "BASE_TREE": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+  "HEAD_SHA": "59c23f3dfd5922994c19919c809a2aab9485334b",
+  "HEAD_TREE": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+  "CHANGED_PATHS": [
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-R2/areaC-v3-20261006-0076.json"
+  ],
+  "CANDIDATE": {
+    "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "parent": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+    "branch": "repair/c03-lifecycle-v103-removal-disposition-areaC-v3-0074",
+    "terminal_head": "2c54144fabab0ac048af17fc112770c870cadc22",
+    "terminal_tree": "0a32bf92cc3ede6a7680c3b37a60206195935a18",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-REMOVAL-DISPOSITION-REPAIR/areaC-v3-20261006-0074.json",
+    "terminal_receipt_blob": "68a5f3b36bf44de514774114dcd86a6744588597",
+    "terminal_receipt_binding": "PASS; candidate SHA/tree in terminal receipt match packet; terminal Git tree contains the specified receipt blob"
+  },
+  "PLAN_AND_ACCEPTANCE": {
+    "approved_plan_ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "approved_plan_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "plan_status": "APPROVED; EXECUTION AUTHORIZED",
+    "task6_acceptance_path": "/private/tmp/area-controller-c-main-20261005-2321/.orchestration/area-control/C/ledger/c03-task6-acceptance-20261006.json",
+    "task6_acceptance": "TASK6_ACCEPTED_FOR_C03_DISPATCH_READINESS_ONLY",
+    "product_launch_head": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "support_candidate": "51bb7ee554bc1906d4f23ea48491f68d16128046e",
+    "plan_criteria": {
+      "repair_red": "PASS_OBSERVED per candidate terminal receipt and progress record: real persistent-index repeated exact-location removal returned REMOVED instead of ALREADY_ABSENT before fix",
+      "original_feature_red": "NOT_OBSERVED; preserved as historical deviation per terminal receipt and progress record",
+      "contract_deltas": "PASS; empty in terminal receipt",
+      "C04_C05": "PASS; both PLANNED on accepted launch head; no unlock observed"
+    }
+  },
+  "IDENTITY_AND_SCOPE": {
+    "candidate_ancestry_from_base": "PASS",
+    "candidate_tree_identity": "PASS",
+    "candidate_changed_paths": [
+      ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0074-progress.json",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "tests/vip_fvs/integration/test_multi_source_lifecycle.py"
+    ],
+    "candidate_path_scope": "PASS; exact implementation, focused test, and progress paths; prior terminal receipt is only on the separately designated terminal head",
+    "diff_check_base_to_candidate": "PASS",
+    "contract_deltas": [],
+    "accepted_launch_checkout": {
+      "path": "/private/tmp/c03-task6-accepted-launch-head-c-areaC",
+      "head": "fbd3ae9691441c1de832a8c923084d8127b5d52e"
+    }
+  },
+  "FOCUSED_TESTS": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "result": "PASS: 38 passed in 2.86s"
+  },
+  "PREFLIGHTS": {
+    "packet": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/preflight-remaining-work-launch.py packet --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      "status": "PASS",
+      "base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "checks": "BUILD lane; dependencies MATCH; contracts MATCH; transition ledger VALID; materialized base AUTHENTICATED; core hash ecf688848892e4072f9f17324a6aa379c6c0a3fc8bf9947af87e49b462aa115a; no problems"
+    },
+    "workspace": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/preflight-remaining-work-launch.py workspace --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json --worktree /private/tmp/c03-lifecycle-v103-removal-verify-areaC-v3-0076",
+      "status": "FAIL",
+      "result": "BLOCKED; branch_mismatch: verify/c03-lifecycle-v103-removal-areaC-v3-0076 != implementation/c03-lifecycle-v103-areaC-v3-0025",
+      "disposition": "Exact packet-designated verification worktree and candidate were preserved; no branch switch or alternate worktree was substituted. Required workspace preflight did not pass."
+    },
+    "atlas": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "status": "PASS"
+    }
+  },
+  "VERIFICATION_DISPOSITION": "VERIFIED_FAIL because the required workspace preflight failed on the exact verification worktree branch contract, despite focused tests, packet preflight, Atlas verification, and candidate identity/scope checks passing.",
+  "WORKER_GENERATION": "areaC-v3-20261006-0076",
+  "WORKER_MODE": "PEER_THREAD",
+  "REQUESTED_ROUTING": {
+    "MODEL": "Luna",
+    "REASONING": "Medium"
+  },
+  "OBSERVED_ROUTING": "NOT_AVAILABLE_TO_WORKER",
+  "PUSH_STATUS": "PENDING",
+  "DURABLE_HANDOFF": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-R2/areaC-v3-20261006-0076.json"
+}
