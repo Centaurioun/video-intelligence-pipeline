@@ -21,7 +21,10 @@ import tempfile
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
-from .real_plan import RealPlanArtifacts
+from .real_plan import (RealPlanArtifacts, RealPlanSelection,
+                        rebind_real_plan_selections)
+from .review_bundle import ReviewBundle
+from .human_decision import HumanDecisionArtifact
 
 
 class PreviewRefusal(RuntimeError):
@@ -180,7 +183,8 @@ def _tool_identity(path: Path, label: str) -> dict[str, Any]:
     return {"path": str(path), "sha256": _sha(data), "version": "INJECTED_OR_NOT_OBSERVED"}
 
 
-def tool_configuration_digest(probe_id: Mapping[str, Any], ffmpeg_id: Mapping[str, Any]) -> str:
+def tool_configuration_digest(probe_id: Mapping[str, Any], ffmpeg_id: Mapping[str, Any], *,
+                              multi_placement: bool = False) -> str:
     """Digest the closed argv/configuration surface used by this adapter.
 
     Source, temporary-output, and measured PTS values are deliberately not
@@ -188,7 +192,7 @@ def tool_configuration_digest(probe_id: Mapping[str, Any], ffmpeg_id: Mapping[st
     identity is included so an authorization cannot be replayed with the same
     options but a different executable.
     """
-    return _digest({
+    value = {
         "network_allowed": False,
         "shell": False,
         "ffprobe": {
@@ -205,7 +209,21 @@ def tool_configuration_digest(probe_id: Mapping[str, Any], ffmpeg_id: Mapping[st
                              "-video_track_timescale", "<source_timebase_den>", "-an", "-f", "mp4",
                              "<temporary_output>"],
         },
-    })
+    }
+    if multi_placement:
+        value["ffmpeg"]["multi_placement"] = {
+            "segment_argv_options": ["-copyts", "-i", "<source>", "-map", "0:<stream>",
+                                     "-vf", "trim=start_pts=<start_pts>:end_pts=<end_pts>,setpts=PTS-STARTPTS",
+                                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+                                     "-pix_fmt", "yuv420p", "-fps_mode", "passthrough",
+                                     "-video_track_timescale", "<timeline_timebase_den>", "-an", "-f", "mp4"],
+            "concat_argv_options": ["-f", "concat", "-safe", "0", "-i", "<private_manifest>",
+                                    "-c", "copy", "-video_track_timescale", "<timeline_timebase_den>",
+                                    "-an", "-f", "mp4"],
+            "concatenation": "private_manifest_concat_demuxer_stream_copy_v1",
+            "network_allowed": False, "shell": False,
+        }
+    return _digest(value)
 
 
 @dataclass(frozen=True)
@@ -488,6 +506,7 @@ class LocalPreviewAdapter:
 
     def render_plan_preview(self, artifacts: RealPlanArtifacts, *, authorization: PreviewAuthorization,
                             source_paths: Mapping[str, str | os.PathLike[str]],
+                            selections: tuple[RealPlanSelection, ...] | list[RealPlanSelection] | None = None,
                             output_root: str | os.PathLike[str],
                             ffprobe_executable: str | os.PathLike[str],
                             ffmpeg_executable: str | os.PathLike[str],
@@ -502,12 +521,20 @@ class LocalPreviewAdapter:
         """
         if not isinstance(artifacts, RealPlanArtifacts):
             raise _refuse("MISSING_AUTHORIZATION")
+        if not isinstance(authorization, PreviewAuthorization):
+            raise _refuse("MISSING_AUTHORIZATION")
         if artifacts.plan.plan_revision < 2:
             raise _refuse("PLAN_REVISION_REQUIRED")
         placements = artifacts.placements or (artifacts.placement,)
         mappings = artifacts.mappings or (artifacts.mapping,)
         if len(placements) != 1 or len(mappings) != 1:
-            raise _refuse("UNSUPPORTED_PLAN_LAYOUT", "only one contiguous video placement is supported")
+            if authorization.schema_version != "v2" or selections is None:
+                raise _refuse("UNSUPPORTED_PLAN_LAYOUT", "multi-placement requires v2 authorization and sealed selections")
+            return self._render_multi_plan_preview(
+                artifacts, authorization=authorization, source_paths=source_paths, selections=selections,
+                output_root=output_root, ffprobe_executable=ffprobe_executable,
+                ffmpeg_executable=ffmpeg_executable, timeout_seconds=timeout_seconds,
+                producer_attempt_id=producer_attempt_id)
         revision_id = artifacts.plan.pinned_refinements[mappings[0].source_refinement_id]["source_revision_id"]
         source = source_paths.get(revision_id)
         if source is None:
@@ -518,6 +545,251 @@ class LocalPreviewAdapter:
             ffmpeg_executable=ffmpeg_executable, timeout_seconds=timeout_seconds,
             producer_attempt_id=producer_attempt_id,
         )
+
+    def _render_multi_plan_preview(self, artifacts: RealPlanArtifacts, *, authorization: PreviewAuthorization,
+                                   source_paths: Mapping[str, str | os.PathLike[str]],
+                                   selections: tuple[RealPlanSelection, ...] | list[RealPlanSelection],
+                                   output_root: str | os.PathLike[str],
+                                   ffprobe_executable: str | os.PathLike[str],
+                                   ffmpeg_executable: str | os.PathLike[str],
+                                   timeout_seconds: float | None, producer_attempt_id: str) -> PreviewArtifact:
+        """Render ordered, lineage-revalidated placements into a local preview."""
+        if not artifacts.lineage or len(artifacts.placements) < 2:
+            raise _refuse("REAL_PLAN_LINEAGE_REQUIRED")
+        try:
+            checked: list[RealPlanSelection] = []
+            for selection in selections:
+                if not isinstance(selection, RealPlanSelection):
+                    raise ValueError("invalid selection type")
+                bundle = ReviewBundle.from_record(selection.bundle.to_record())
+                decision = HumanDecisionArtifact.from_record(selection.decision.to_record())
+                if not bundle.current_e01_validated:
+                    raise ValueError("sealed review bundle E01 authority was not revalidated")
+                checked.append(RealPlanSelection(bundle, decision, selection.track,
+                                                 selection.timeline_start_ticks, selection.order_index))
+            verified = tuple(rebind_real_plan_selections(artifacts, tuple(checked)))
+        except (TypeError, ValueError, KeyError) as exc:
+            raise _refuse("REAL_PLAN_LINEAGE_MISMATCH", str(exc)) from exc
+        if len(verified) != len(artifacts.placements) or len(source_paths) != len(verified):
+            raise _refuse("SOURCE_REVISION_SET_MISMATCH")
+        if authorization.schema_version != "v2" or authorization.plan_digest != artifacts.plan.digest:
+            raise _refuse("V2_AUTHORIZATION_REQUIRED")
+        placements, mappings = artifacts.placements, artifacts.mappings
+        if (len(mappings) != len(placements) or tuple(artifacts.plan.placements) != placements or
+                tuple(p.order_index for p in placements) != tuple(range(len(placements)))):
+            raise _refuse("REAL_PLAN_LINEAGE_MISMATCH", "placement order or cardinality")
+        probe = _local_path(ffprobe_executable, "ffprobe")
+        ffmpeg = _local_path(ffmpeg_executable, "ffmpeg")
+        probe_id, ffmpeg_id = _tool_identity(probe, "ffprobe"), _tool_identity(ffmpeg, "ffmpeg")
+        if probe_id["sha256"] != authorization.ffprobe_tool_digest or ffmpeg_id["sha256"] != authorization.ffmpeg_tool_digest:
+            raise _refuse("TOOL_IDENTITY_MISMATCH")
+        if tool_configuration_digest(probe_id, ffmpeg_id, multi_placement=True) != authorization.tool_config_digest:
+            raise _refuse("TOOL_CONFIG_MISMATCH")
+        timeout = authorization.timeout_seconds if timeout_seconds is None else timeout_seconds
+        if timeout <= 0 or timeout > authorization.timeout_seconds:
+            raise _refuse("UNSUPPORTED_OPTIONS", "timeout")
+        expected_bundle = tuple(s.bundle.record_digest for s in verified)
+        expected_dependencies = tuple(s.bundle.dependency_digest for s in verified)
+        expected_decisions = tuple(s.decision.record_digest for s in verified)
+        if (authorization.review_bundle_record_digests != expected_bundle or
+                authorization.review_bundle_dependency_digests != expected_dependencies or
+                authorization.human_decision_digests != expected_decisions):
+            raise _refuse("SEALED_RECORD_PIN_MISMATCH")
+        placement_records = tuple({"order_index": i, "placement_digest": _digest(p.to_record()),
+                                    "mapping_digest": m.record_digest}
+                                   for i, (p, m) in enumerate(zip(placements, mappings)))
+        expected_placement_set = placement_set_digest(artifacts.plan.digest, placement_records)
+        if authorization.placement_set_digest != expected_placement_set:
+            raise _refuse("STALE", "placement set digest")
+        root = _local_path(output_root, "output_root")
+        if root != authorization.output_root or str(root) != os.path.realpath(root):
+            raise _refuse("PATH_ESCAPE", "output root is not authorized")
+        pins: list[PreviewSourcePin] = []
+        source_items: list[dict[str, Any]] = []
+        source_hashes: list[tuple[Path, bytes, str]] = []
+        input_paths: list[Path] = []
+        timebase = None
+        composition: list[dict[str, Any]] = []
+        total_duration = 0
+        for i, (selection, placement, mapping) in enumerate(zip(verified, placements, mappings)):
+            payload = selection.bundle.payload
+            revision_id = payload["source"]["source_revision_id"]
+            source_value = source_paths.get(revision_id)
+            if source_value is None:
+                raise _refuse("SOURCE_REVISION_REQUIRED", revision_id)
+            source = _local_path(source_value, "source")
+            refinement = artifacts.plan.pinned_refinements.get(mapping.source_refinement_id)
+            if not isinstance(refinement, Mapping) or revision_id != payload["source"]["source_revision_id"]:
+                raise _refuse("INVALID_TIMING_DOMAIN")
+            interval, tb = refinement.get("source_pts_interval", {}), refinement.get("timebase", {})
+            if (interval.get("time_domain") != "source_pts" or interval.get("endpoint_semantics") != "half_open" or
+                    type(interval.get("start")) is not int or type(interval.get("end")) is not int or
+                    interval["end"] <= interval["start"]):
+                raise _refuse("INVALID_TIMING_DOMAIN")
+            identity = (tb.get("num"), tb.get("den"))
+            if any(type(v) is not int or v <= 0 for v in identity) or identity != (
+                    placement.timeline_domain.time_base.num, placement.timeline_domain.time_base.den):
+                raise _refuse("INVALID_TIMING_DOMAIN", "timeline/source timebase mismatch")
+            if timebase is None:
+                timebase = identity
+            elif timebase != identity:
+                raise _refuse("INVALID_TIMING_DOMAIN", "incompatible source timebases")
+            if (mapping.scale_num != 1 or mapping.scale_den != 1 or
+                    mapping.timeline_domain != placement.timeline_domain or
+                    mapping.source_start_pts != interval["start"] or mapping.source_end_pts != interval["end"]):
+                raise _refuse("INVALID_TIMING_DOMAIN", "unsupported mapping")
+            evidence_ref = refinement.get("source_probe_artifact_ref") or refinement.get("evidence_artifact_ref")
+            evidence_digest = refinement.get("source_probe_digest") if refinement.get("source_probe_artifact_ref") else refinement.get("evidence_digest")
+            try:
+                evidence_bytes = Path(evidence_ref).read_bytes()
+                if _sha(evidence_bytes) != evidence_digest:
+                    raise ValueError("evidence digest mismatch")
+                evidence = json.loads(evidence_bytes.decode("utf-8"))
+                pts: set[int] = set()
+                for key, fields in (("frames", ("best_effort_timestamp", "pts", "pkt_pts")), ("packets", ("pts",))):
+                    for frame in evidence.get(key, ()):
+                        if isinstance(frame, Mapping) and frame.get("stream_index") is not None and int(frame["stream_index"]) == refinement["selected_stream_index"]:
+                            for field_name in fields:
+                                value = frame.get(field_name)
+                                if type(value) is int: pts.add(value)
+                                elif isinstance(value, str) and value.strip().lstrip("-").isdigit(): pts.add(int(value))
+                if interval["start"] not in pts or interval["end"] not in pts:
+                    raise ValueError("source PTS endpoints were not observed")
+            except (OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
+                raise _refuse("SOURCE_PTS_EVIDENCE_INVALID", str(exc)) from exc
+            try:
+                before_bytes = source.read_bytes()
+            except OSError as exc:
+                raise _refuse("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
+            source_sha = _sha(before_bytes)
+            if (source_sha != payload["source"]["source_sha256"] or
+                    len(before_bytes) != payload["source"].get("source_byte_count")):
+                raise _refuse("SOURCE_DIGEST_MISMATCH", revision_id)
+            source_probe_argv = (str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(source))
+            try:
+                source_probe_result = self.runner(list(source_probe_argv), shell=False, capture_output=True,
+                                                  check=False, timeout=timeout)
+            except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
+                raise _refuse("PROBE_FAILED", _exception_detail(exc)) from exc
+            source_probe_code, source_probe_stdout, source_probe_stderr = _completed(source_probe_result)
+            if source_probe_code != 0:
+                raise _refuse("PROBE_FAILED", _failure_detail(source_probe_code, source_probe_stderr))
+            try:
+                source_probe = json.loads(source_probe_stdout.decode("utf-8"))
+                selected_streams = [s for s in source_probe["streams"] if s.get("codec_type") == "video"
+                                    and int(s["index"]) == refinement["selected_stream_index"]]
+                if len(selected_streams) != 1 or selected_streams[0].get("time_base") != f"{identity[0]}/{identity[1]}":
+                    raise ValueError("selected source stream/timebase mismatch")
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+                raise _refuse("PROBE_MISMATCH", str(exc)) from exc
+            if revision_id in {p.source_revision_id for p in pins}:
+                raise _refuse("SOURCE_REVISION_SET_MISMATCH", "duplicate source revision")
+            pins.append(PreviewSourcePin(revision_id, source_sha, len(before_bytes)))
+            source_hashes.append((source, before_bytes, source_sha)); input_paths.append(source)
+            stream_index = refinement["selected_stream_index"]
+            source_items.append({"order_index": i, "placement_id": placement.placement_id,
+                                 "source_revision_id": revision_id, "source_sha256": source_sha,
+                                 "byte_count": len(before_bytes), "stream_index": stream_index,
+                                 "source_pts_start": interval["start"], "source_pts_end_exclusive": interval["end"]})
+            duration = interval["end"] - interval["start"]
+            if placement.timeline_end_ticks - placement.timeline_start_ticks != duration or placement.timeline_start_ticks != total_duration:
+                raise _refuse("UNSUPPORTED_PLAN_LAYOUT", "placements must be contiguous and preserve measured PTS duration")
+            total_duration += duration
+            composition.append({"order_index": i, "placement_id": placement.placement_id,
+                                "placement_digest": _digest(placement.to_record()), "mapping_digest": mapping.record_digest,
+                                "source_revision_id": revision_id, "source_sha256": source_sha,
+                                "stream_index": stream_index, "source_timebase": {"num": identity[0], "den": identity[1]},
+                                "source_pts_start": interval["start"], "source_pts_end_exclusive": interval["end"],
+                                "timeline_start_ticks": placement.timeline_start_ticks,
+                                "timeline_end_ticks": placement.timeline_end_ticks})
+        expected_source_set = source_set_digest(pins)
+        if authorization.ordered_source_pins != tuple(pins) or authorization.source_set_digest != expected_source_set:
+            raise _refuse("STALE", "source set digest")
+        composition_value = composition_digest(artifacts.plan.digest,
+                                               {"domain_id": placements[0].timeline_domain.domain_id,
+                                                "time_base": {"num": timebase[0], "den": timebase[1]}}, composition)
+        if authorization.composition_digest != composition_value:
+            raise _refuse("STALE", "composition digest")
+        if authorization.record_digest != authorization.compute_digest() or authorization.revoked:
+            raise _refuse("STALE", "authorization digest")
+        if authorization.expires_at is not None:
+            try:
+                expiry = datetime.fromisoformat(authorization.expires_at.replace("Z", "+00:00"))
+                if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc): raise _refuse("STALE")
+            except ValueError as exc: raise _refuse("STALE", "invalid expiry") from exc
+        if artifacts.plan.export_eligible or authorization.production_eligible or authorization.export_eligible:
+            raise _refuse("INVALID_SCOPE")
+        root.mkdir(parents=True, exist_ok=True)
+        if any(not source.is_file() or _inside(source, root) for source in input_paths):
+            raise _refuse("PATH_ESCAPE", "source/output roles overlap")
+        plan_id = artifacts.plan.plan_id
+        if not isinstance(plan_id, str) or not plan_id or Path(plan_id).name != plan_id or plan_id in {".", ".."}:
+            raise _refuse("PATH_ESCAPE", "unsafe plan id")
+        final = root / f"{plan_id}.preview.mp4"
+        temp_dir = Path(tempfile.mkdtemp(prefix=f".{final.name}.", dir=str(root)))
+        temp = temp_dir / "render.mp4"
+        segment_paths = [temp_dir / f"placement-{i}.mp4" for i in range(len(input_paths))]
+        ffmpeg_commands: list[list[str]] = []
+        for i, (source, segment, record) in enumerate(zip(input_paths, segment_paths, composition)):
+            stream_index = record["stream_index"]
+            filter_expr = (f"trim=start_pts={record['source_pts_start']}:end_pts="
+                           f"{record['source_pts_end_exclusive']},setpts=PTS-STARTPTS")
+            ffmpeg_commands.append([str(ffmpeg), "-v", "error", "-nostdin", "-copyts", "-i", str(source),
+                "-map", f"0:{stream_index}", "-vf", filter_expr, "-c:v", "libx264", "-preset", "ultrafast",
+                "-crf", "18", "-pix_fmt", "yuv420p", "-fps_mode", "passthrough", "-video_track_timescale",
+                str(timebase[1]), "-an", "-f", "mp4", str(segment)])
+        manifest = temp_dir / "concat-list.txt"
+        def concat_quote(path: Path) -> str:
+            return "'" + str(path).replace("'", "'\\''") + "'"
+        manifest.write_text("".join(f"file {concat_quote(segment)}\n" for segment in segment_paths), encoding="utf-8")
+        concat_argv = [str(ffmpeg), "-v", "error", "-nostdin", "-f", "concat", "-safe", "0", "-i", str(manifest),
+                       "-c", "copy", "-video_track_timescale", str(timebase[1]), "-an", "-f", "mp4", str(temp)]
+        ffmpeg_commands.append(concat_argv)
+        flattened_argv = [arg for command in ffmpeg_commands for arg in ("--COMMAND--", *command)]
+        try:
+            for command, destination in zip(ffmpeg_commands, [*segment_paths, temp]):
+                try: result = self.runner(command, shell=False, capture_output=True, check=False, timeout=timeout)
+                except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
+                    raise _refuse("RENDER_FAILED", _exception_detail(exc)) from exc
+                code, _, stderr = _completed(result)
+                if code != 0 or not destination.is_file() or destination.stat().st_size <= 0 or destination.stat().st_size > authorization.max_output_bytes:
+                    raise _refuse("RENDER_FAILED", _render_failure_detail(code, stderr, destination, tuple(command)))
+            if temp.stat().st_size > authorization.max_output_bytes:
+                raise _refuse("RENDER_FAILED", "output byte limit exceeded")
+            output_probe_argv = [str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(temp)]
+            try: output_result = self.runner(output_probe_argv, shell=False, capture_output=True, check=False, timeout=timeout)
+            except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
+                raise _refuse("OUTPUT_PROBE_FAILED", _exception_detail(exc)) from exc
+            output_code, output_stdout, output_stderr = _completed(output_result)
+            if output_code != 0: raise _refuse("OUTPUT_PROBE_FAILED", _failure_detail(output_code, output_stderr))
+            try:
+                measured = json.loads(output_stdout.decode("utf-8")); videos = [s for s in measured["streams"] if s.get("codec_type") == "video"]
+                if len(videos) != 1 or videos[0].get("time_base") != f"{timebase[0]}/{timebase[1]}" or int(videos[0]["duration_ts"]) != total_duration:
+                    raise ValueError(f"output stream, timebase, or duration mismatch: {videos}")
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+                raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
+            for source, before_bytes, before_sha in source_hashes:
+                after_bytes = source.read_bytes()
+                if _sha(after_bytes) != before_sha or len(after_bytes) != len(before_bytes):
+                    raise _refuse("SOURCE_DIGEST_MISMATCH")
+            output_bytes = temp.read_bytes(); output_sha = _sha(output_bytes)
+            try: os.link(temp, final)
+            except FileExistsError as exc: raise _refuse("OUTPUT_EXISTS") from exc
+            ordered_inputs = tuple(source_items)
+            return PreviewArtifact(final, len(output_bytes), output_sha, source_hashes[0][2], source_hashes[0][2],
+                len(source_hashes[0][1]), len(source_hashes[0][1]), pins[0].source_revision_id,
+                composition[0]["stream_index"], timebase[0], timebase[1], composition[0]["source_pts_start"],
+                composition[0]["source_pts_end_exclusive"], artifacts.plan.digest,
+                _digest(placements[0].to_record()), mappings[0].record_digest, authorization.record_digest,
+                tuple(output_probe_argv), tuple(flattened_argv), probe_id, ffmpeg_id, schema_version="v2",
+                ordered_inputs=ordered_inputs, placement_set_digest=expected_placement_set,
+                source_set_digest=expected_source_set, composition_digest=composition_value,
+                tool_config_digest=authorization.tool_config_digest,
+                ffprobe_argv_digest=_digest(output_probe_argv), ffmpeg_argv_digest=_digest(ffmpeg_commands),
+                output_video_stream_count=1, output_timebase_num=timebase[0], output_timebase_den=timebase[1],
+                output_duration_ticks=total_duration)
+        finally:
+            temp.unlink(missing_ok=True); shutil.rmtree(temp_dir, ignore_errors=True)
 
     def render_preview(self, artifacts: RealPlanArtifacts, *, authorization: PreviewAuthorization,
                        source_path: str | os.PathLike[str], output_root: str | os.PathLike[str],
