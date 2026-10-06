@@ -1,0 +1,33 @@
+{
+  "schema_version": "area-candidate-precheck.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-AUTHORITY-FREEZE",
+  "worker_generation": "areaC-v3-20261006-0002",
+  "worker_mode": "CONTROLLER_INLINE",
+  "disposition": "PRELIMINARY_PASS_NOT_GATING",
+  "candidate": {
+    "branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+    "sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "terminal_branch_head": "d8d00b284815736a9218716fc58f02a6b8482120"
+  },
+  "checks": {
+    "source_commit_changed_paths_exactly_four_authorized_task1_artifacts": true,
+    "receipt_binds_exact_candidate_sha_tree": true,
+    "manifest_entries": 18,
+    "unique_paths": 18,
+    "actions": {
+      "REPLACE": 14,
+      "ADD": 4,
+      "DELETE": 0
+    },
+    "owner_candidate_target_blobs_exact": true,
+    "integration_source_blob_or_absent_exact": true,
+    "forbidden_orchestration_product_paths": 0,
+    "declared_manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "recomputed_manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "json_parse_and_digest_script": "PASS"
+  },
+  "gate_disclaimer": "This controller-side precheck does not replace the dispatched independent Luna Medium review and exact-verification receipts; Task 1 remains unaccepted until both peer gates pass.",
+  "created_at": "2026-10-06T05:13:00+03:00"
+}
