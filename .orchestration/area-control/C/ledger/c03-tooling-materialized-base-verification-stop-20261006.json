@@ -1,0 +1,25 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0045",
+  "disposition": "STOPPED_AT_SAFE_CHECKPOINT_AFTER_BLOCKING_REVIEW",
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0036",
+    "sha": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "tree": "2dbf953aff81ff38964e07ccef635be7701a45b9"
+  },
+  "thread_observation": {
+    "thread_id": "01a1103c-6fab-7283-b5ba-e3099c4110cd",
+    "status_after_stop_request": "idle",
+    "worker_report": "Stopped at safe checkpoint. Candidate and source files unchanged. Verification branch was created at exact candidate but left clean with no receipt. No VERIFIED_PASS issued."
+  },
+  "checks_completed_before_stop_request": {
+    "combined_five_file_suite": "230 passed",
+    "canonical_atlas_verifier": "PASS",
+    "git_diff_check": "PASS",
+    "gitleaks": "PASS",
+    "workspace_verifier": "exit 1 with baseline/workspace findings"
+  },
+  "acceptance_effect": "NONE. These checks are chat-observed partial evidence, not a terminal verification receipt; the blocking review finding prevents T2 acceptance. A new repair candidate is required."
+}

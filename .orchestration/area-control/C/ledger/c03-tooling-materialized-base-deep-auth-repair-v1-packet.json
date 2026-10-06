@@ -1,0 +1,52 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0046",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "base": {"sha": "6689bc4828288750d1232f5a504ce35139a1d462", "tree": "2dbf953aff81ff38964e07ccef635be7701a45b9", "role": "immutable T2 candidate with one blocking independent review finding"},
+  "review_finding": {
+    "receipt_branch": "review/c03-tooling-materialized-base-recognition-areaC-v3-0044",
+    "receipt_blob": "2a5b2e2621a23bf4505e712dca3d7d6438d9cada",
+    "id": "C03-REVIEW-01",
+    "root_cause": "validate_materialized_base routes H3-C03 into _validate_c03_profile only when overlay_ref == C03_OVERLAY. The canonical verifier omits overlay_ref. The exact C03 marker is recognized as a candidate but then falls through to legacy H3-E02 validation and returns materialized_base_metadata_on_nonmaterialized_task instead of authenticating the exact C03 profile."
+  },
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR/areaC-v3-20261006-0046.json"
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      "scripts/remaining_work_materialized_base.py",
+      "tests/scripts/test_materialized_base_validation.py",
+      ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR/areaC-v3-20261006-0046.json"
+    ],
+    "read_only": [
+      "accepted T1/tooling receipt and immutable T2 candidate/receipt",
+      "review/c03-tooling-materialized-base-recognition-areaC-v3-0044 terminal receipt",
+      "canonical verifier call sites and approved Task 3 plan"
+    ],
+    "forbidden": "Do not modify scripts/verify-remaining-work-atlas.py or any other source/test path, schemas, plan/spec, accepted T1/A/B/C, canonical Atlas/controller/main/integration/B-AUX, other area refs, or C04/C05. Do not rewrite T2, any terminal receipt, or historical receipt versions. Preserve H3-E02 behavior."
+  },
+  "task": "Apply TDD to the exact review finding. On base 6689bc4, first add/run a validator-level regression using the existing exact C03 projection fixture but omit the overlay_ref argument. Demonstrate RED because the valid exact C03 profile does not enter deep authentication. Add a second assertion/test proving an omitted-overlay_ref C03 profile with a tampered dependency/projection/reconciliation value fails closed. Then make the minimal routing correction so both exact profile and explicit C03 overlay_ref paths use _validate_c03_profile, while malformed exact-ref overlays still enter deep validation and reject. Preserve E02. Do not edit canonical verifier source. Candidate T3 supersedes T2 for downstream only after its own independent APPROVE and VERIFIED_PASS gates.",
+  "required_checks": [
+    "Fresh-fetch; verify base SHA/tree and all accepted predecessor identities before editing.",
+    "TDD RED on the exact base: validator-level omitted-overlay_ref test fails for the expected C03 routing reason; then GREEN after the minimal fix.",
+    "Run focused tests/scripts/test_materialized_base_validation.py.",
+    "Run the exact five-file suite: tests/scripts/test_remaining_work_contracts.py, tests/scripts/test_contract_transition_ledger_schema.py, tests/scripts/test_materialized_base_validation.py, tests/scripts/test_preflight_remaining_work_launch.py, tests/scripts/test_verify_remaining_work_atlas.py.",
+    "Run scripts/verify-remaining-work-atlas.py --require-prompt-metadata on exact candidate.",
+    "Run git diff --check and Gitleaks on exact base-to-candidate range; run workspace verifier and report existing baseline findings without modifying verifier, allowlist, or reference-pack.",
+    "Verify exact changed paths, no product behavior paths, no canonical verifier edit, E02 preserved, accepted candidates and C04/C05 locks unchanged. Commit candidate and immutable receipt; non-force push and fresh-fetch verify both."
+  ],
+  "environment_guidance": "Use existing /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python (pytest 8.3.3, jsonschema 4.26.0). The Gate 0 venv lacks jsonschema. No dependency install is needed. Use GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null only if needed for disposable fixture commits. HTTPS gh auth per-command override is available; no global config changes.",
+  "terminal_contract": {
+    "statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "receipt_fields": ["actual_mode=PEER_THREAD", "requested/observed routing separately", "exact base/candidate SHA/tree", "changed paths", "TDD RED/GREEN evidence", "required checks", "non-force push proof"],
+    "completion_transport": "Commit candidate and immutable receipt, non-force push, and confirm exact remote refs by fresh fetch. Do not wait for chat."
+  }
+}

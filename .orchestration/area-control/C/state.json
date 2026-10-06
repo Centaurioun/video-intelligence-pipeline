@@ -23,8 +23,7 @@
   ],
   "active_tasks": [
     "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION/areaC-v3-20261006-0043",
-    "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-REVIEW/areaC-v3-20261006-0044",
-    "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-EXACT-VERIFICATION/areaC-v3-20261006-0045"
+    "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR/areaC-v3-20261006-0046"
   ],
   "dependency_waits": [
     {
@@ -51,6 +50,9 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-deep-auth-review-disposition-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-verification-stop-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-deep-auth-repair-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-task5-binding-repair-review-disposition-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-review-v2-packet.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-review-v2-dispatch.json",
