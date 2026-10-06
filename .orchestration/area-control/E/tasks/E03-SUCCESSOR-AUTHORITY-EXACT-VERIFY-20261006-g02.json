@@ -1,0 +1,85 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g02",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "role": "FRESH_INDEPENDENT_EXACT_VERIFICATION_RETRY",
+  "base": {
+    "sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "sha_length": 40
+  },
+  "candidate": {
+    "branch": "verification/e03-successor-authority-20261006-g02",
+    "subject_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "subject_sha_length": 40,
+    "subject_tree": "c2b9563f39a3226aa98286e4031554def9994eac"
+  },
+  "target": {
+    "reconciliation_ref": "refs/heads/planning/e03-successor-fingerprint-authority-reconciliation-20261006",
+    "authority_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g02.json",
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g02.json"
+    ],
+    "forbidden": "Every other path; no product, shared-authority, frozen core, old overlay, registry, canonical-main, controller-state, or other worker receipt writes."
+  },
+  "inputs": {
+    "exact_verification_packet": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/exact-verification-packet.json",
+    "authority_map": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/authority-map.json",
+    "owner_authorization": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/owner-authorization.json",
+    "candidate_verification": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/candidate-verification.json",
+    "prior_invalid_receipt_debug": ".orchestration/area-control/E/receipts/E03-successor-authority-exact-verify-g01-binding-failure-debug-20261006.json"
+  },
+  "requirements": {
+    "fresh_fetch_all_required_refs": true,
+    "independent_exact_verification": true,
+    "immutable_subject_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "immutable_subject_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
+    "exact_subject_binding": {
+      "expected_length": 40,
+      "receipt_subject_sha_must_equal": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+      "receipt_base_sha_must_equal": "83f916605ae0af39ca53854cc39f641bd7b9260c"
+    },
+    "include_worker_mode": "PEER_THREAD",
+    "include_requested_and_observed_routing_separately": true,
+    "observed_routing": "NOT_EXPOSED_BY_HARNESS if unavailable, do not infer",
+    "terminal_result": "VERIFICATION=VERIFIED_PASS or VERIFICATION=FAILED",
+    "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+    "receipt_commit_nonforce_push_branch_before_done": true,
+    "validate_json_and_git_diff_check_before_commit": true,
+    "do_not_wait_for_parent_chat": true
+  },
+  "prohibitions": [
+    "No product writes",
+    "No shared-authority writes",
+    "No canonical-main writes",
+    "No protected/archive-media execution",
+    "No provider/cloud calls",
+    "No model download/change",
+    "No production render/export",
+    "No Gate promotion",
+    "Do not launch H3-E03"
+  ],
+  "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "preserved_prior_attempt": {
+    "branch": "origin/verification/e03-successor-authority-20261006-g01",
+    "head_sha": "e320f57c0422870d116d2d23c3322c1f11088e7d",
+    "receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g01.json",
+    "terminal_result_not_accepted_as_gate": true
+  },
+  "status": "DISPATCH_READY"
+}

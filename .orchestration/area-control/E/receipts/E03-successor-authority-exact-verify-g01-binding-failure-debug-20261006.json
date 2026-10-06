@@ -1,0 +1,36 @@
+{
+  "schema_version": "e03-exact-verification-binding-debug-v1",
+  "receipt_id": "E03-successor-authority-exact-verify-g01-binding-failure-debug-20261006",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "CONTROLLER_INLINE",
+  "systematic_debugging": {
+    "skill": "systematic-debugging",
+    "phase_1_complete": true,
+    "reproduction": "Fresh Git read of remote g01 branch repeatedly yields a worker terminal receipt whose subject.authority_candidate_sha and subject.base_sha are 39 characters, while task packet expected 40.",
+    "root_cause": "The verification receipt serialization dropped the final character of both SHA fields. Exact receipt binding failed. The candidate branch parent itself is the full expected SHA and is unchanged; other verification checks in the receipt do not cure the broken subject identity.",
+    "pattern_comparison": "The independent review g01 receipt uses the full 40-character subject SHA. Exact verifier g01 is the only gate artifact with this truncation.",
+    "hypothesis": "The previous verifier manually serialized the SHA incorrectly when writing its terminal receipt; this is an artifact-level binding error, not evidence of candidate or source drift.",
+    "minimal_test": "A fresh independent verifier will assert expected SHA length=40 and exact string equality against both the receipt subject and base fields before returning VERIFIED_PASS.",
+    "repair": "Rerun exact verification from the same immutable candidate as fresh peer g02; preserve g01 receipt unchanged."
+  },
+  "invalid_gate_evidence": {
+    "branch": "origin/verification/e03-successor-authority-20261006-g01",
+    "head_sha": "e320f57c0422870d116d2d23c3322c1f11088e7d",
+    "parent_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "changed_paths": [
+      ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g01.json"
+    ],
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g01.json",
+    "claimed_result": "VERIFICATION=VERIFIED_PASS",
+    "expected_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "receipt_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260",
+    "expected_length": 40,
+    "observed_length": 39,
+    "exact_subject_binding": "FAIL"
+  },
+  "candidate_integrity": "PASS: g01 branch parent remains the exact candidate; no product paths changed.",
+  "disposition": "DO_NOT_ACCEPT_G01_AS_EXACT_VERIFICATION_GATE; RETRY_EXACT_VERIFICATION_G02",
+  "adoption_allowed": false,
+  "H3_E03_writer_dispatch_allowed": false
+}

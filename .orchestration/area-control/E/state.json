@@ -23,24 +23,24 @@
   ],
   "active_tasks": [
     {
-      "task_id": "E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g01",
-      "role": "EXACT_VERIFICATION",
-      "status": "DISPATCHED",
+      "task_id": "E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g02",
+      "role": "FRESH_INDEPENDENT_EXACT_VERIFICATION_RETRY",
+      "status": "DISPATCH_READY",
       "worker_mode": "PEER_THREAD",
-      "candidate_branch": "verification/e03-successor-authority-20261006-g01",
-      "task_packet": ".orchestration/area-control/E/tasks/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g01.json",
-      "terminal_receipt": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g01.json",
-      "clientThreadId": "client-new-thread:1e4bde57-b395-4f2e-aa41-f50da56a340b",
-      "observed_model": "NOT_OBSERVED",
-      "observed_reasoning": "NOT_OBSERVED",
-      "remote_branch_head": "83f916605ae0af39ca53854cc39f641bd7b9260c"
+      "candidate_branch": "verification/e03-successor-authority-20261006-g02",
+      "task_packet": ".orchestration/area-control/E/tasks/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g02.json",
+      "terminal_receipt": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g02.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "base_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+      "base_tree": "c2b9563f39a3226aa98286e4031554def9994eac"
     }
   ],
   "dependency_waits": [
     {
       "node_id": "H3-E03",
       "kind": "INTERNAL_GATING",
-      "required_state": "Both independent E03 successor-authority gates must be durable and pass against authority candidate 83f916605ae0af39ca53854cc39f641bd7b9260c and overlay blob bfa76df687e8a48289504540b35d63bf01e507c0 before adoption or writer dispatch."
+      "required_state": "A fresh g02 exact verifier receipt must bind all 40 characters of 83f916605ae0af39ca53854cc39f641bd7b9260c and return VERIFIED_PASS before overlay adoption."
     }
   ],
   "open_outbound_request_ids": [
@@ -106,9 +106,10 @@
     ".orchestration/area-control/E/receipts/E02-reconciled-launch-continuation-terminal-20261006.json",
     ".orchestration/area-control/E/receipts/E03-successor-authority-review-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/E03-successor-authority-exact-verify-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/E03-successor-authority-review-reconciliation-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/E03-successor-authority-review-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/E03-successor-authority-exact-verify-g01-binding-failure-debug-20261006.json"
   ],
-  "updated_at": "2026-10-06T06:22:00+03:00",
+  "updated_at": "2026-10-06T06:36:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
