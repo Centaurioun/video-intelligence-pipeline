@@ -1,0 +1,220 @@
+{
+  "schema_version": "e03-consumer-fingerprint-reconciliation-receipt-v1",
+  "task_packet_id": "E03-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G02",
+  "task_id": "E03-CONSUMER-FINGERPRINT-RECONCILIATION",
+  "continuation_of": "E03-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "gpt-6-luna",
+    "observed_reasoning": "Medium"
+  },
+  "terminal_status": "DONE",
+  "frontier_disposition": "E03_WRITER_BLOCKED",
+  "launch_base": {
+    "branch": "reconciliation/e03-consumer-fingerprints-20261006-g02",
+    "worktree": "/private/tmp/e03-consumer-reconcile-20261006-g02",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e"
+  },
+  "packet": {
+    "source_ref": "refs/heads/controller/area/E",
+    "packet_commit": "94d4c17f4cd0221bf1dd8c33e694c33ac2626038",
+    "packet_path": ".orchestration/area-control/E/tasks/E03-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-g02.json",
+    "fetch_then_git_show_used": true
+  },
+  "current_authority_fetch": {
+    "command": "git fetch origin refs/heads/main:refs/remotes/origin/main refs/heads/integration/h3-a07-verified-adoption-20261005:refs/remotes/origin/integration/h3-a07-verified-adoption-20261005 refs/heads/planning/e02-launch-authority-reconciliation-20261006:refs/remotes/origin/planning/e02-launch-authority-reconciliation-20261006 refs/heads/controller/area/E:refs/remotes/origin/controller/area/E refs/heads/implementation/h3-e02-r-20261006-g05:refs/remotes/origin/implementation/h3-e02-r-20261006-g05 refs/heads/review/h3-e02-r-g05-20261006-g01:refs/remotes/origin/review/h3-e02-r-g05-20261006-g01 refs/heads/verification/h3-e02-r-g05-20261006-g01:refs/remotes/origin/verification/h3-e02-r-g05-20261006-g01",
+    "result": "PASS",
+    "fetched_heads": {
+      "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "integration/h3-a07-verified-adoption-20261005": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "planning/e02-launch-authority-reconciliation-20261006": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "controller/area/E": "146608753f1e12f47ca86c8c9284a04e7b75c752",
+      "implementation/h3-e02-r-20261006-g05": "962bd5521f13e10b4717954c9851cfe7f1bfeb07",
+      "review/h3-e02-r-g05-20261006-g01": "aeaeff7b6d469387df23b0150f77999681e39462",
+      "verification/h3-e02-r-g05-20261006-g01": "3640fe03aea4c76e9626e52207b82bf340473364"
+    }
+  },
+  "e02_acceptance_lineage": {
+    "acceptance_receipt_commit": "fdc983edbbd02da555c5ec5107af6d4eed85c52b",
+    "acceptance_receipt_blob": "e840854b694a1edaf4a44da0b4bb38f894c10b90",
+    "candidate_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "candidate_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "terminal_branch_head": "962bd5521f13e10b4717954c9851cfe7f1bfeb07",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E02-R/g05.json",
+    "terminal_receipt_found_at": "962bd5521f13e10b4717954c9851cfe7f1bfeb07",
+    "candidate_ancestor_of_terminal_head": true,
+    "review": {
+      "commit": "aeaeff7b6d469387df23b0150f77999681e39462",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E02-R-CANDIDATE-REVIEW/g01.json",
+      "disposition": "APPROVE"
+    },
+    "verification": {
+      "receipt_commit": "9998e0be843688371edf18dc6885d62c33b23545",
+      "fetched_branch_head": "3640fe03aea4c76e9626e52207b82bf340473364",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E02-R-EXACT-VERIFY/g01.json",
+      "result": "VERIFIED_PASS",
+      "candidate_sha_and_tree_match": true
+    },
+    "acceptance_disposition": "ACCEPTED_H3_E02_R_CANDIDATE_PENDING_E03_CONSUMER_FINGERPRINT_RECONCILIATION",
+    "acceptance_receipt_e03_writer_authorized": false
+  },
+  "e03_authority": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "planning_reconciliation": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "core_path": ".orchestration/remaining-work/prompts/H3-E03/core.json",
+    "core_blob": "1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
+    "overlay_blob": "7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+    "main_registry_path": ".orchestration/remaining-work/atlas/contract-registry.json",
+    "main_registry_blob": "ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8",
+    "planning_registry_blob": "dd1ae9492ea050473f4517f83d6bd63f3d66e3fe",
+    "main_and_planning_relevant_registry_values_match": true,
+    "overlay_has_review_bundle_or_human_decision_successor_delta": false
+  },
+  "measurement_method": "For each path, git rev-parse <candidate_sha>:<path> measures the accepted E02 candidate Git blob. Compare to frozen core consumed_contracts and current registry entries at main and planning reconciliation.",
+  "consumed_contract_reconciliation": [
+    {
+      "id": "canonical_contracts",
+      "path": "docs/architecture/CANONICAL_CONTRACTS.md",
+      "command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:docs/architecture/CANONICAL_CONTRACTS.md",
+      "accepted_e02_candidate_fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "frozen_e03_core_fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "current_registry_fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "result": "UNCHANGED"
+    },
+    {
+      "id": "gate3_plan",
+      "path": "src/gate3/plan.py",
+      "command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/gate3/plan.py",
+      "accepted_e02_candidate_fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+      "frozen_e03_core_fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+      "current_registry_fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+      "result": "UNCHANGED"
+    },
+    {
+      "id": "vip_fvs_editorial_plan",
+      "path": "src/vip_fvs/editorial_plan.py",
+      "command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/editorial_plan.py",
+      "accepted_e02_candidate_fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+      "frozen_e03_core_fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+      "current_registry_fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+      "result": "UNCHANGED"
+    },
+    {
+      "id": "vip_fvs_review_bundle",
+      "path": "src/vip_fvs/review_bundle.py",
+      "command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/review_bundle.py",
+      "accepted_e02_candidate_fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+      "frozen_e03_core_fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "current_registry_fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "result": "SHARED_AUTHORITY_ADOPTION_REQUIRED"
+    },
+    {
+      "id": "vip_fvs_human_decision",
+      "path": "src/vip_fvs/human_decision.py",
+      "command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/human_decision.py",
+      "accepted_e02_candidate_fingerprint": "ab57eede1c435d8d209f3a6160338876152199e0",
+      "frozen_e03_core_fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "current_registry_fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "result": "SHARED_AUTHORITY_ADOPTION_REQUIRED"
+    },
+    {
+      "id": "vip_fvs_real_plan",
+      "path": "src/vip_fvs/real_plan.py",
+      "command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/real_plan.py",
+      "accepted_e02_candidate_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "frozen_e03_core_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "current_registry_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "result": "UNCHANGED"
+    }
+  ],
+  "shared_authority_adoption_proposal": {
+    "status": "PROPOSED_NOT_APPLIED",
+    "impacted_consumer": "H3-E03",
+    "candidate_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "candidate_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "proposals": [
+      {
+        "contract_id": "vip_fvs_review_bundle",
+        "path": "src/vip_fvs/review_bundle.py",
+        "old_fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+        "new_fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+        "evidence": "Accepted E02 candidate blob measured with git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/review_bundle.py; acceptance receipt at fdc983edbbd02da555c5ec5107af6d4eed85c52b, candidate tree 21804c960b27bd7a6e0102b0e965e4fa96bf6270, exact verifier receipt commit 9998e0be843688371edf18dc6885d62c33b23545, review receipt commit aeaeff7b6d469387df23b0150f77999681e39462."
+      },
+      {
+        "contract_id": "vip_fvs_human_decision",
+        "path": "src/vip_fvs/human_decision.py",
+        "old_fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+        "new_fingerprint": "ab57eede1c435d8d209f3a6160338876152199e0",
+        "evidence": "Accepted E02 candidate blob measured with git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/human_decision.py; acceptance receipt at fdc983edbbd02da555c5ec5107af6d4eed85c52b, candidate tree 21804c960b27bd7a6e0102b0e965e4fa96bf6270, exact verifier receipt commit 9998e0be843688371edf18dc6885d62c33b23545, review receipt commit aeaeff7b6d469387df23b0150f77999681e39462."
+      }
+    ],
+    "required_authority_action": "Shared owner/controller must adopt these exact successor blob fingerprints in the governing contract registry and E03 dependency authority, or issue a newer E03 launch overlay that explicitly authorizes task-local rebinding. Current overlay-successor-001 has neither delta; no such authority was changed here."
+  },
+  "disposition_basis": [
+    "The E03 frozen core consumes all six IDs at the listed fingerprints; four match the accepted E02 candidate and current registry.",
+    "Accepted E02 introduces actual successor blobs for vip_fvs_review_bundle and vip_fvs_human_decision; the current main and planning registries still record the old values.",
+    "E03 overlay-successor-001 only records H3-E01-CD-001 (gate3_refinement) pending E02/E03 lineage reconciliation and contains no review_bundle or human_decision delta or authorization for local rebinding.",
+    "E02 acceptance receipt explicitly leaves e03_writer_authorized=false pending this reconciliation. Therefore E03_WRITER_BLOCKED until exact shared-authority adoption or explicit current overlay authorization is issued."
+  ],
+  "checks": [
+    {
+      "name": "launch_base_identity",
+      "command": "git rev-parse HEAD && git rev-parse HEAD^{tree}",
+      "result": "PASS",
+      "observed": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6 / 45205440b31209afbf3498b793e6a6c7075c7a4e"
+    },
+    {
+      "name": "authority_blob_identity",
+      "command": "git rev-parse 9f95b25f93cf6e5011b966209d882bc0fb2e60e6:<core|overlay|atlas/contract-registry path>",
+      "result": "PASS",
+      "observed": "core 1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d; overlay 7a737e235ce2836d58636bec19ebfbf200bb8f5a; registry ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8"
+    },
+    {
+      "name": "candidate_tree_and_ancestry",
+      "command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240^{tree}; git merge-base --is-ancestor e18984fb747b1afba81bbd9eedf6c934aa47d240 962bd5521f13e10b4717954c9851cfe7f1bfeb07",
+      "result": "PASS",
+      "observed": "21804c960b27bd7a6e0102b0e965e4fa96bf6270; ancestor exit 0"
+    },
+    {
+      "name": "six_contract_blob_measurements",
+      "command": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:<each consumed path>",
+      "result": "PASS_WITH_TWO_DELTAS",
+      "observed": "Four match frozen core and current registry; two exact changed blob IDs recorded above."
+    },
+    {
+      "name": "review_and_exact_verification_receipts",
+      "command": "git show aeaeff7b6d469387df23b0150f77999681e39462:<review receipt>; git show 9998e0be843688371edf18dc6885d62c33b23545:<exact verification receipt>; git merge-base --is-ancestor 9998e0be843688371edf18dc6885d62c33b23545 3640fe03aea4c76e9626e52207b82bf340473364",
+      "result": "PASS",
+      "observed": "Review APPROVE; exact verification VERIFIED_PASS; receipt commit ancestor of fetched verification branch head."
+    },
+    {
+      "name": "acceptance_receipt",
+      "command": "git show fdc983edbbd02da555c5ec5107af6d4eed85c52b:.orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json",
+      "result": "PASS",
+      "observed": "Exact candidate/tree accepted pending E03 reconciliation; e03_writer_authorized=false."
+    },
+    {
+      "name": "write_scope",
+      "result": "PASS",
+      "observed": "Only terminal receipt path is changed. No product, test, schema, Atlas, registry, E03 core/overlay, canonical main, or other-area authority edits."
+    }
+  ],
+  "downstream_constraints": {
+    "e03_writer_authorized": false,
+    "e04_hard_dependency": true,
+    "e05_hard_dependency": true,
+    "e04_synthetic_non_production_only": true,
+    "b_minimal_plus_e02_vnext_separate": true
+  },
+  "durability": {
+    "receipt_path": ".orchestration/worker-receipts/E/E03-CONSUMER-FINGERPRINT-RECONCILIATION/g02.json",
+    "commit": null,
+    "push": null
+  }
+}
