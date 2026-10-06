@@ -1,0 +1,68 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-TASK4-TEST-SUPPORT-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0020",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "status": "DONE",
+  "status_reason": "APPROVE. Independent review confirms all packet invariants. The candidate is exactly base commit 1c3725039b0b844249d7273a4aed4ffaf3f1650e / tree 5da0ac47a70033c362bc10d27ee5c16b754bd255; only the two authorized test files changed from its stated predecessor. Historical snapshot at 2cd6095587a957575f02c2b996e881ee26c6285a is v1 sequence 1 with the required digest and exactly the ordered H3-B01 ordinal 1 / H3-B02 ordinal 2 edges. The materialized v2 ledger preserves those exact first two edges and has H3-C02 C02 blob 875122c70f9b35bd6fae2a68d734f602bb7aeb84 as ordinal 3 and current tip. The synthetic v2 fixture is built from a deep copy of exactly the two historical edges before appending edge 3. Product candidate remains distinct at b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe / tree 50ce2f1557e9d8cfff344ce8edb077945fd7537e. Focused regression suite passed: 73 passed.",
+  "base": {
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255"
+  },
+  "candidate": {
+    "branch": "review/c03-task4-test-support-areaC-v3-0020",
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "changed_paths": [
+      "tests/scripts/test_contract_transition_ledger_schema.py",
+      "tests/scripts/test_remaining_work_contracts.py"
+    ],
+    "review_result": "APPROVE",
+    "product_candidate": {
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+    }
+  },
+  "required_checks": {
+    "focused_regression_suite": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py",
+      "result": "PASS: 73 passed in 85.72s"
+    },
+    "historical_v1_snapshot": {
+      "commit_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "schema_version": "remaining-work-contract-transition-ledger.v1",
+      "sequence": 1,
+      "digest": "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f",
+      "ordered_prefix": [
+        {"ordinal": 1, "producer_task_id": "H3-B01"},
+        {"ordinal": 2, "producer_task_id": "H3-B02"}
+      ],
+      "result": "PASS"
+    },
+    "current_ledger": {
+      "schema_version": "remaining-work-contract-transition-ledger.v2",
+      "sequence": 2,
+      "edge_3_producer_task_id": "H3-C02",
+      "edge_3_ordinal": 3,
+      "edge_3_result_fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "edge_3_source_blob_sha": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "current_tip": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "result": "PASS"
+    },
+    "synthetic_v2_fixture": {
+      "historical_edge_count_before_append": 2,
+      "construction": "deep copy of exact historical v1 edges followed by one C02 edge",
+      "result": "PASS"
+    },
+    "changed_path_scope": "PASS: exactly the two packet-authorized tests changed",
+    "product_candidate_identity": "PASS: distinct candidate commit and tree match packet"
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-INDEPENDENT-REVIEW/areaC-v3-20261006-0020.json"
+}
