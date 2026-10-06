@@ -10,6 +10,7 @@ import pytest
 from gate3.qc import QCReport
 from gate3.receipt import manifest_inventory_errors, verify_verifier_report
 from gate3.verify import VERIFIER_ID
+from vip_fvs.real_preview_verifier import PreviewVerification
 
 
 def _attestation(path: pathlib.Path, *, agreement="AGREE"):
@@ -161,3 +162,21 @@ def test_refinement_rejects_source_digest_change_after_refinement(tmp_path, monk
             source_revision_id="rev-1",
             requested_pts=(10, 20),
         )
+
+
+def test_preview_verification_binds_ordered_multi_source_lineage():
+    """A receipt cannot claim generalized lineage the verifier did not attest."""
+    verification = PreviewVerification(
+        status="PASS",
+        attempt_id="attempt-1",
+        source_sha256="a" * 64,
+        output_sha256="b" * 64,
+        source_byte_count=1,
+        output_byte_count=1,
+        artifact_id="preview-1",
+        checks=(),
+    ).to_record()
+
+    assert "ordered_source_pins" in verification
+    assert "placement_digests" in verification
+    assert "mapping_digests" in verification
