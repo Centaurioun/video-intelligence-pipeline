@@ -516,6 +516,36 @@ def _source(tmp_path: Path) -> Path:
     return path
 
 
+def _byte_bound_source(tmp_path: Path) -> Path:
+    """Build the exact local bytes required by the current C2 revalidation contract."""
+    from gate3.fixturegen import build_mp4
+
+    path = tmp_path / "byte-bound-generated-source.mp4"
+    path.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
+    return path
+
+
+def _byte_bound_refinement(probe: RealSourceProbeBinding) -> dict:
+    """Produce a real C2-bound record for positive preparation-path guards."""
+    from vip_fvs.refinement_adapter import refine_retrieval_candidate
+
+    hit = SimpleNamespace(
+        source_sha256=probe.source_sha256, source_path=str(probe.source_path),
+        pts=40, timebase_num=probe.timebase_num, timebase_den=probe.timebase_den,
+        rank=1, score=0.9,
+    )
+    result = refine_retrieval_candidate(
+        hit, source_path=probe.source_path,
+        source_revision_id=probe.source_revision_id, requested_pts=(40, 80),
+        stream_index=probe.selected_stream_index,
+        selected_stream_index=probe.selected_stream_index,
+        attempt_id="attempt-tb-1", stage_idempotency_key="real-source:attempt-tb-1",
+        tool_identity={"name": "vip_fvs.real_source_service", "version": "v3"},
+    )
+    assert result.binding_eligible
+    return dict(result.measured_refinement)
+
+
 def _probe(source: Path, run_dir: Path, *, frames=(), packets=(), pts_ticks=None) -> RealSourceProbeBinding:
     payload: dict = {
         "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
@@ -821,13 +851,12 @@ def _authorization(source: Path, index: Path, output: Path, runtime, query: str 
     }
 
 
-def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict, output_root: Path | None = None):
+def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict | None, output_root: Path | None = None):
     """Run one full preparation with an injected measured refinement.
 
-    ``measured`` must already carry the keys the service cross-checks
-    (``source_revision_id``, ``stream_index``, ``source_content_digest``,
-    ``start_ticks``, ``end_ticks``) and may or may not carry ``time_base``.
-    ``output_root`` lets a caller exercise path-length boundaries.
+    A dictionary is injected for negative boundary cases.  ``None`` leaves the
+    production adapter active for positive-path tests that cross E02's current
+    byte-binding revalidation.  ``output_root`` exercises path-length boundaries.
     """
     from persistent_local_index.model_space import semantic_space_id as _space_id
 
@@ -849,10 +878,11 @@ def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict, output_root:
             ),),
         ),
     )
-    monkeypatch.setattr(
-        "vip_fvs.real_source_service.refine_retrieval_candidate",
-        lambda *a, **k: SimpleNamespace(measured_refinement=dict(measured), binding_eligible=True),
-    )
+    if measured is not None:
+        monkeypatch.setattr(
+            "vip_fvs.real_source_service.refine_retrieval_candidate",
+            lambda *a, **k: SimpleNamespace(measured_refinement=dict(measured), binding_eligible=True),
+        )
     request = RealSourceRequest(
         source_path=probe.source_path, query="target",
         authorization=_authorization(probe.source_path, index, output, runtime),
@@ -925,9 +955,9 @@ def test_matching_measured_timebase_is_published_as_authority(tmp_path: Path, mo
     the probe", Task 7 carries an explicit code-review item for that distinction;
     no brittle source-string test is invented to manufacture RED here.
     """
-    source = _source(tmp_path)
+    source = _byte_bound_source(tmp_path)
     probe = _probe(source, tmp_path / "run", frames=(40, 80))
-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured = _byte_bound_refinement(probe)
     result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
     payload = result.bundle.payload
     assert payload["source"]["timebase"] == {"num": 1, "den": 1000}
@@ -997,9 +1027,9 @@ def test_authoritative_other_evidence_classes_refuse(tmp_path: Path, monkeypatch
 def test_measured_evidence_class_positive_guard(tmp_path: Path, monkeypatch) -> None:
     """D6-C: POSITIVE_GUARD — a validated MEASURED record still publishes and
     the compact refinement sources its class from the authoritative record."""
-    source = _source(tmp_path)
+    source = _byte_bound_source(tmp_path)
     probe = _probe(source, tmp_path / "run", frames=(40, 80))
-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured = _byte_bound_refinement(probe)
     result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
     payload = result.bundle.payload
     assert payload["refinement"]["evidence_class"] == measured["evidence_class"]
@@ -1171,9 +1201,11 @@ def test_iter_lying_timebase_mapping_cannot_persist_a_divergent_timebase(tmp_pat
     timebase: the artifact and the bundle can never disagree, and no extension
     can survive into the sealed artifact.
     """
-    source = _source(tmp_path)
+    source = _byte_bound_source(tmp_path)
     probe = _probe(source, tmp_path / "run", frames=(40, 80))
-    measured = _measured_base(source, time_base=_IterLiarMapping({"num": 1, "den": 1000, "display_rate": "25"}))
+    measured = _byte_bound_refinement(probe)
+    measured["time_base"] = _IterLiarMapping({"num": 1, "den": 1000, "display_rate": "25"})
+    measured["evidence_digest"] = _honest_digest(measured)
     result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
     artifact = json.loads(pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"]).read_bytes())
     assert artifact["time_base"] == {"num": 1, "den": 1000}
@@ -1212,9 +1244,9 @@ def test_unserializable_authoritative_mapping_refuses_before_any_write(tmp_path:
 
 def test_timebase_values_are_persisted_exactly_as_validated(tmp_path: Path, monkeypatch) -> None:
     """D5 positive guard: the artifact and bundle must agree on the timebase."""
-    source = _source(tmp_path)
+    source = _byte_bound_source(tmp_path)
     probe = _probe(source, tmp_path / "run", frames=(40, 80))
-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured = _byte_bound_refinement(probe)
     result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
     artifact = json.loads(pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"]).read_bytes())
     assert artifact["time_base"] == {"num": 1, "den": 1000}
@@ -1357,9 +1389,9 @@ def test_published_artifact_satisfies_gate3_evidence_digest(tmp_path: Path, monk
     This is the mechanical guarantee that a service-published artifact will not
     later fail real_plan's `_load_authoritative_refinement`.
     """
-    source = _source(tmp_path)
+    source = _byte_bound_source(tmp_path)
     probe = _probe(source, tmp_path / "run", frames=(40, 80))
-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured = _byte_bound_refinement(probe)
     result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
 
     artifact_path = pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"])
@@ -1383,9 +1415,10 @@ def test_digest_values_are_never_silently_replaced(tmp_path: Path, monkeypatch, 
     A digest that already equals its projection publishes unchanged; every other
     value refuses rather than being replaced by a recomputed one.
     """
-    source = _source(tmp_path)
+    source = _byte_bound_source(tmp_path)
     probe = _probe(source, tmp_path / "run", frames=(40, 80))
-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured = (_byte_bound_refinement(probe) if digest_value == _TRUE_DIGEST_SENTINEL
+                else _measured_base(source, time_base={"num": 1, "den": 1000}))
     true_digest = measured["evidence_digest"]
     measured["evidence_digest"] = true_digest if digest_value == _TRUE_DIGEST_SENTINEL else digest_value
     if digest_value == _TRUE_DIGEST_SENTINEL:
