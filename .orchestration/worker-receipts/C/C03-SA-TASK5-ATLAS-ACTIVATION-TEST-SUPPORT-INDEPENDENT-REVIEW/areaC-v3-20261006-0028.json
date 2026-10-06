@@ -1,0 +1,66 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0028",
+  "status": "DONE",
+  "result": "APPROVE",
+  "review_result": "APPROVE",
+  "worker_mode": {
+    "requested": "PEER_THREAD",
+    "actual": "PEER_THREAD",
+    "evidence": "This work ran in the separately created Codex peer thread; no sub-agent execution is claimed."
+  },
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "gpt-6-luna",
+    "observed_reasoning": "medium"
+  },
+  "candidate_identity": {
+    "product_candidate": {
+      "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+      "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+      "tree": "0ec7840356641d458640c55ae1841736059be07f",
+      "disposition": "reviewed_as_product_candidate_only"
+    },
+    "test_support_candidate": {
+      "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+      "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+      "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+      "changed_paths": [
+        "tests/scripts/test_verify_remaining_work_atlas.py"
+      ],
+      "disposition": "test_support_evidence_only_not_product_candidate"
+    },
+    "writer_receipt_commit": "d41856632a41621ce4b0c05fd8ad12d6ddbcb995"
+  },
+  "review": {
+    "criteria_results": {
+      "exact_candidate_sha_tree_and_parent": "PASS; support candidate tree matches packet, and its sole parent is exact product B SHA",
+      "one_file_boundary": "PASS; diff from product B contains only tests/scripts/test_verify_remaining_work_atlas.py",
+      "immutable_v102_snapshot": "PASS; test asserts v1.0.2 core SHA-256, Git blob identity, metadata SHA-256, version, and prior indexer fingerprint 8400a3fb52945a539995b041f72f1c1370f64d40",
+      "current_v103_binding": "PASS; test asserts v1.0.3 metadata/version, active core/index binding, READY state, and indexer fingerprint 875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "historical_ledger_invariants": "PASS; test pins B01/B02/C02 producer prefix, ordinals 1/2/3, B02 edge id, C02 predecessor/result fingerprints, and exact ledger tip blob",
+      "c04_c05_locks": "PASS; test asserts both Atlas nodes and prompt-index entries remain PLANNED",
+      "writer_receipt_and_routing": "PASS; separate terminal receipt accurately identifies product B and test-support candidate, one-file change, test evidence, and requested/actual PEER_THREAD routing",
+      "scope_and_assertion_specificity": "PASS; assertions use exact versions, fingerprints, states, and byte identities without broad acceptance or weakening historical identity"
+    },
+    "verification": {
+      "candidate_tree_and_parent": "PASS; git show reports 09259fc83bf7ead39d2b666912d1bf25824f5c72 tree 799956485b0b443dde0e5a9da02182da0b75e789 parent 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+      "changed_path_check": "PASS; git diff --stat from B reports only tests/scripts/test_verify_remaining_work_atlas.py",
+      "focused_test": {
+        "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py::test_c03_v102_snapshot_is_preserved_and_v103_is_current_activation",
+        "result": "PASS",
+        "summary": "1 passed in 0.06s"
+      },
+      "diff_check": "PASS; git diff --check from product B to test-support candidate"
+    },
+    "findings": [],
+    "open_problem_ids": [],
+    "blocker": null
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT-INDEPENDENT-REVIEW/areaC-v3-20261006-0028.json",
+  "created_at": "2026-10-06T06:30:00Z"
+}
