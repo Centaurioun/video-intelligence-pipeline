@@ -1,0 +1,42 @@
+{
+  "schema_version": "area-reconciliation.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B",
+  "worker_generation": "areaC-v3-20261006-0023",
+  "disposition": "CONTINUE_AFTER_CONTROLLER_OWNED_OPERATIONAL_REF_ADVANCE",
+  "packet_path": ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json",
+  "packet_expected_controller_ref_before_dispatch": "ccfe54e36de680a135a42d2a935ddf4cded5a568",
+  "actual_controller_ref_at_worker_preflight": "5e168fe816c7d4c7a2fd829d429a14dab785491d",
+  "exact_delta": {
+    "added": [
+      ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
+      ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
+    ],
+    "modified": [
+      ".orchestration/area-control/C/state.json"
+    ],
+    "changed_by": "Area C controller only; activation packet and Task 4 A acceptance were durably recorded after the packet's frozen controller-ref checkpoint",
+    "project_authority_refs_changed": false
+  },
+  "fresh_authority_reconciliation": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin_controller_area_b_aux": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "task4_a_candidate": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "task4_a_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "task4_a_terminal_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "owner_successor_scope_decision": "A; RESOLVED; successor enumeration/snapshot excluded from current C03 completion criteria"
+  },
+  "candidate_reconciliation": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "worktree": "/private/tmp/c03-activation-head-b-20261006-g23",
+    "head": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "status": "CLEAN; NO_TASK_WRITES; exact authorized base preserved",
+    "remote_candidate_branch": "NOT_YET_PUBLISHED"
+  },
+  "decision": "The worker correctly stopped before edits under the original packet. The changed coordination ref contains only the controller-owned acceptance, dispatch packet, and operational-state update. Fresh project refs and accepted candidate identities remain exact. Continue the same bounded peer task on the same clean worktree and candidate branch; no duplicate writer or product-candidate substitution is created.",
+  "authority_boundary": "This reconciliation advances only the C operational record. It does not change Task 4 A, project authority, dependencies, write domain, activation authority, C04/C05 status, or the approved plan.",
+  "created_at": "2026-10-06T05:42:05Z"
+}
