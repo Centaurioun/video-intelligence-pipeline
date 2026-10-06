@@ -1,0 +1,80 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK4-TEST-AUTHORITY-01",
+  "worker_generation": "areaC-v3-20261006-0015",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "authorization": "C-OWNER-C03-TASK4-TEST-AUTHORITY-01, directly authorized by user in current turn",
+  "packet_source": {
+    "ref": "refs/remotes/origin/controller/area/C",
+    "path": ".orchestration/area-control/C/ledger/c03-task4-test-support-v1-packet.json",
+    "instruction": "Fresh-fetch origin and read this immutable packet before work."
+  },
+  "product_candidate": {
+    "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "terminal_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "terminal_status": "NEEDS_CONTEXT",
+    "instruction": "This is the unchanged product candidate. The test-support branch is not a replacement or modification of this candidate."
+  },
+  "candidate": {
+    "base_sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "base_tree": "c874b4f8790186a922b6a42a318c2cb36a7b3b3c",
+    "branch": "repair/c03-task4-test-support-areaC-v3-0015",
+    "worktree": "/private/tmp/c03-task4-test-support-20261006-g15",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK4-TEST-AUTHORITY-01/areaC-v3-20261006-0015.json"
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py",
+      ".orchestration/worker-receipts/C/C-OWNER-C03-TASK4-TEST-AUTHORITY-01/areaC-v3-20261006-0015.json"
+    ],
+    "read_only": [
+      ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/area-control/C/ledger/c03-task4-owner-decision-packet-20261006.json",
+      "approved C03 plan and current authority refs"
+    ],
+    "forbidden": "All other tracked paths, including all product paths, schemas, scripts, plan/spec files, Atlas/controller authority, Area-C behavior, activation/launch authority, C04 and C05."
+  },
+  "task": "Correct only the three diagnosed regression-test assumptions under explicit user authorization. Preserve the exact v1 snapshot and byte-for-byte B01/B02 historical prefix. Assert B02 stays edge 2 and authorized C02 source blob 875122c70f9b35bd6fae2a68d734f602bb7aeb84 is current edge 3/tip. Construct the synthetic v2 ledger from exactly the historical two-edge prefix before appending its synthetic third edge. Preserve both historical terminal-receipt versions as evidence; do not rewrite either.",
+  "required_tdd": "Use TDD: first reproduce the diagnosed RED tests on the exact base and record commands/assertion failures; then make minimal test-only edits; rerun relevant tests to GREEN. Do not change product candidate b247.",
+  "required_checks": [
+    "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+    "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "git diff --check",
+    "effective gitleaks scan for exact candidate range"
+  ],
+  "forbidden_scope": [
+    "No product code, schema, scripts, plans/specs, Atlas/controller authority, C03 behavior/activation/launch, C04, C05, canonical main, integration branch, or other area refs.",
+    "Do not substitute the test-support candidate SHA/tree for product candidate b247/tree 50ce2.",
+    "No receipt rewriting; terminal receipt is immutable once committed."
+  ],
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_fields": [
+      "actual worker_mode PEER_THREAD",
+      "requested Luna/gpt-6-luna/Medium and observed routing separately or NOT_EXPOSED",
+      "exact base/candidate SHA/tree",
+      "changed paths",
+      "TDD RED/GREEN evidence",
+      "required test/verifier/diff/secret scan results",
+      "non-force push proof"
+    ],
+    "completion_transport": "Commit test-only candidate and immutable terminal receipt, non-force push branch, verify fresh remote SHA/receipt; do not wait for chat."
+  },
+  "created_at": "2026-10-06T04:48:13Z"
+}
