@@ -1,0 +1,76 @@
+{
+  "TASK": "H3-E03-INTEGRATED-VERIFY-20261006-g01",
+  "STATUS": "DONE",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": {
+    "name": "Luna",
+    "identifier": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "observed_model": "NOT_OBSERVED",
+  "requested_reasoning": "Medium",
+  "observed_reasoning": "NOT_OBSERVED",
+  "subject_branch": "execution/h3-e03-integrated-20261006-g01",
+  "subject_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "subject_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+  "verification_disposition": "VERIFICATION=VERIFIED_PASS",
+  "identity_and_scope": {
+    "remote_candidate_branch_equals_subject_sha": true,
+    "remote_candidate_tree_equals_subject_tree": true,
+    "base_is_ancestor_of_subject": true,
+    "isolated_worktree_clean_before_verification": true,
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-E03/lanes/editorial-assembly/g01.json",
+      ".orchestration/remaining-work/runs/H3-E03/lanes/real-plan-assembly/g01.json",
+      ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json",
+      ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json",
+      "src/vip_fvs/editorial_plan.py",
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_editorial_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ],
+    "candidate_modified": false
+  },
+  "commands": [
+    {
+      "command": "git fetch --prune origin; git rev-parse origin/execution/h3-e03-integrated-20261006-g01^{commit}; git rev-parse origin/execution/h3-e03-integrated-20261006-g01^{tree}; git merge-base --is-ancestor e18984fb747b1afba81bbd9eedf6c934aa47d240 origin/execution/h3-e03-integrated-20261006-g01; git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240^{tree}",
+      "exit_status": 0,
+      "summary": "Remote subject SHA/tree and exact base/tree matched packet; base ancestry confirmed."
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/gate3/test_fvs_synthetic.py",
+      "exit_status": 0,
+      "summary": "45 passed in 0.23s."
+    },
+    {
+      "command": "git diff --check",
+      "exit_status": 0,
+      "summary": "Candidate diff has no whitespace errors."
+    },
+    {
+      "command": "bash scripts/verify-workspace.sh",
+      "exit_status": 1,
+      "summary": "High-confidence tracked-file secret scan passed with no matches. Two unrelated workspace checks failed: local branch is not main; reference-pack source/map integrity status is INPUT_NOT_AVAILABLE. No candidate paths were flagged by the source-authority scan."
+    }
+  ],
+  "results": {
+    "multi_selection_deterministic_bindings": "PASS",
+    "per_selection_accept_measured_source_revision_pins": "PASS",
+    "exact_decision_target_revision": "PASS",
+    "same_track_overlap_refusal": "PASS",
+    "revision_1_no_supersedes_and_later_immediate_prior_lineage": "PASS",
+    "sealed_v1_readback_and_v2_roundtrip": "PASS",
+    "source_revision_ids": "PASS",
+    "no_fabricated_policy_or_principal_authority": "PASS",
+    "export_eligible_false": "PASS",
+    "prohibited_media_provider_model_export_gate_or_main_activity": "NONE_OBSERVED"
+  },
+  "durable_handoff": {
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E03-INTEGRATED-VERIFICATION/g01.json",
+    "receipt_branch": "verification/h3-e03-integrated-20261006-g01",
+    "receipt_commit": "PENDING_COMMIT"
+  },
+  "PUSH_STATUS": "PENDING"
+}
