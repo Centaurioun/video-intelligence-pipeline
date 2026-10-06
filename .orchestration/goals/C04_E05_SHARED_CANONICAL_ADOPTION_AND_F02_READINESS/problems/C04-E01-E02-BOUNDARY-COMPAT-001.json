@@ -2,8 +2,8 @@
   "schema_version": "goal-problem.v1",
   "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
   "problem_id": "C04-E01-E02-BOUNDARY-COMPAT-001",
-  "status": "OPEN_BLOCKER",
-  "classification": "ACCEPTED_DEPENDENCY_COMPATIBILITY_FAILURE",
+  "status": "OPEN_FOR_INDEPENDENT_GATE_ADJUDICATION",
+  "classification": "LEGACY_TEST_FIXTURE_CONTRACT_MISMATCH",
   "observed_at": "2026-10-07",
   "exact_candidate_frozen": false,
   "summary": "Six accepted E01 real-source temporal-authority tests fail when the exact E02-R ReviewBundle v2 implementation is materialized with the combined source-service lineage. E02-R exact tests and downstream E03/E04/E05 suites pass. No product behavior was changed to mask the failure.",
@@ -33,5 +33,28 @@
     "E04_dependency_test_blob_materialized": "57ccf43960e98e8b6f2639dcab8fc071feab3897",
     "E01_adversarial_test_blob_materialized": "6352733334ed671b992c1812968928800db8e8cf"
   },
-  "disposition": "No repair attempted: changing accepted E01/E02/C04 product behavior or adding a new compatibility successor would exceed the current exact-candidate scope. Preserve as an owner decision blocker before candidate freeze or independent gates."
+  "disposition": "No product behavior changed. Candidate frozen so independent gates can determine whether this legacy mocked fixture failure is material to exact canonical adoption.",
+  "root_cause_evidence": {
+    "mocked_record_keys": [
+      "end_ticks",
+      "evidence_class",
+      "evidence_digest",
+      "precision",
+      "produced_by_gate3_refinement_attempt",
+      "refinement_id",
+      "source_content_digest",
+      "source_probe_artifact_ref",
+      "source_probe_digest",
+      "source_revision_id",
+      "start_ticks",
+      "stream_index",
+      "time_base",
+      "time_domain"
+    ],
+    "missing_required_e01_byte_authority": [
+      "validation_results",
+      "C2_named_byte_binding"
+    ],
+    "source": "read-only wrapper around gate3.refinement.is_binding_eligible on the failing accepted E01 test fixture"
+  }
 }

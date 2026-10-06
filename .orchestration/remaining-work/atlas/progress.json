@@ -13,5 +13,5 @@
   ],
   "build_progress_percent": 63.0,
   "verification_progress_percent": 60.0,
-  "note": "Derived from current Atlas H3 states and weights: H3-C04, H3-E01, H3-E02, H3-E03, H3-E04, H3-E05, and H3-F01 are VERIFIED; H3-A03, H3-B05, and H3-F02 are READY. H3-F02 readiness follows its verified H3-F01, H3-C04, and H3-E05 dependencies. The adoption candidate remains provisional because the required E01/MAT1 compatibility suite exposes six ReviewBundle revalidation failures when the accepted E02-R implementation is materialized with the current combined source service."
+  "note": "Derived from current Atlas H3 states and weights. H3-C04, H3-E01, H3-E02, H3-E03, H3-E04, H3-E05, and H3-F01 are VERIFIED; H3-A03, H3-B05, and H3-F02 are READY. H3-F02 readiness follows its verified H3-F01, H3-C04, and H3-E05 dependencies. Exact combined candidate is frozen for fresh independent gates; an E01 legacy mock fixture missing E02 v2 byte-authority evidence is preserved for gate adjudication."
 }

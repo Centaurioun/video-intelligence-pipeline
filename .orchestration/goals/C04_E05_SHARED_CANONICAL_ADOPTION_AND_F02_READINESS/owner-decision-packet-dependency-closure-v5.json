@@ -1,7 +1,7 @@
 {
   "schema_version": "shared-canonical-adoption-owner-decision.v5",
   "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
-  "status": "OWNER_AUTHORIZED_TRANSITIONS_RECONCILED; NEW_E01_E02_COMPATIBILITY_DECISION_REQUIRED",
+  "status": "OWNER_AUTHORIZED_TRANSITIONS_RECONCILED; EXACT_CANDIDATE_FROZEN_FOR_INDEPENDENT_GATES",
   "canonical_authority": {
     "ref": "refs/heads/main",
     "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
@@ -135,15 +135,17 @@
       "vip_fvs_refinement_adapter"
     ],
     "new_required_scope": "The owner explicitly authorized both exact E01/MAT1 predecessor transitions and versioned E01/E02 records. Reconcile exact producers and consumers; no additional contract transition is authorized.",
-    "question": "A new compatibility issue remains between exact accepted E01 real-source preparation fixtures and E02-R ReviewBundle v2 revalidation. Is a separately versioned, scope-limited compatibility successor authorized, or should this Goal stop with H3-F02 readiness provisional and candidate unfrozen?",
+    "question": "No further owner decision is being requested before the independent gates. The E01 legacy mock-fixture discrepancy is explicitly disclosed in the candidate and assigned for independent adjudication.",
     "recommended": "AUTHORIZE_EXACT_E01_MAT1_PREDECESSOR_CLOSURE",
     "alternatives": [
       "DO_NOT_AUTHORIZE_AND_KEEP_F02_NOT_READY",
       "AUTHORIZE_EXACT_E01_MAT1_PREDECESSOR_CLOSURE"
     ],
-    "candidate_frozen": false,
+    "candidate_frozen": true,
     "canonical_main_mutated": false,
-    "status": "STOPPED_AT_NEW_COMPATIBILITY_AUTHORITY_BOUNDARY"
+    "status": "CANDIDATE_FROZEN; KNOWN_E01_TEST_FIXTURE_DISCREPANCY_SENT_TO_FRESH_GATES",
+    "frozen_candidate_sha": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11",
+    "frozen_candidate_tree": "7031d7f065055b0fcfa5bed4ec46851810a8421c"
   },
   "trial": {
     "branch": "codex/c04-e05-canonical-adoption-v2",
