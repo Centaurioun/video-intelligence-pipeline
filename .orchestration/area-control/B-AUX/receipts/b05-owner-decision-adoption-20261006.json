@@ -1,0 +1,33 @@
+{
+  "schema_version": "b-aux-owner-decision-adoption-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "task_packet_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "worker_mode": "CONTROLLER_INLINE",
+  "owner_decision_file": "docs/decisions/2026-10-06-b05-identity-processor-owner-decision.md",
+  "owner_decision_sha256": "3f5f47d0ac344791bfdb0a14e6698c6bafea5ed2b6a2b57f3fbef40283338e3d",
+  "owner_decision_attachment_sha256": "3f5f47d0ac344791bfdb0a14e6698c6bafea5ed2b6a2b57f3fbef40283338e3d",
+  "area_base_sha": "758d3a75cad44bcdc9ae3716140768c24ee4af18",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+  "decision": "ADOPT_G03_ALTERNATIVE_A_WITH_OWNER_SUPPLIED_REFINEMENTS; ADOPT_PROCESSOR_BINDING_V4_DIRECTION_WITH_OWNER_SUPPLIED_RULES",
+  "authorized_scope": [
+    "durably record owner decision",
+    "produce coherent versioned T1/T2/T3/T4/T5 contract/schema/verifier authority support package",
+    "write a reconciled implementation plan after design freeze",
+    "implement and test versioned contract/schema/verifier support within B-AUX ownership",
+    "independent review and exact verification",
+    "durable handoff to Remaining-Work Atlas owner/controller"
+  ],
+  "preserved_boundaries": [
+    "approved bounded trust/license policy not reopened",
+    "B-AUX does not own or dispatch canonical H3-B05/T5 execution",
+    "no canonical Atlas/main mutation",
+    "no candidate-224 identity computation or admission until exact evidence and owner disposition requirements pass",
+    "no download, acquisition, provider/cloud, protected media, deployment, redistribution, Gate promotion, destructive Git, or force push",
+    "F4R remains accepted publication-integrity evidence only",
+    "B-Minimal+ E02-vNext remains read-only and deferred behind P0A"
+  ],
+  "status": "ADOPTED_OPERATIONAL_AUTHORITY; VERSIONED_PACKAGE_IN_PROGRESS",
+  "created_at": "2026-10-06T22:21:47+03:00"
+}

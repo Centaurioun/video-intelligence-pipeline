@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:21:40+03:00",
   "coordination_ref": "refs/heads/controller/area/B-AUX",
-  "area_status": "OWNER_ACTION_REQUIRED",
+  "area_status": "RUNNING",
   "goal_ref": ".orchestration/area-control/goals/B-AUX-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -49,17 +49,19 @@
       "sha": "040595638e31cb026cff6bf49e3b29ee1dba4b13"
     }
   ],
-  "active_tasks": [],
+  "active_tasks": [
+    "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006"
+  ],
   "dependency_waits": [
     {
-      "node_id": "B05-CANDIDATE-IDENTITY-AND-TRUST-T4",
-      "kind": "EXTERNAL_AUTHORITY",
-      "required_state": "Owner/versioned authority for subject versus final identity, purpose and space_id treatment, T3 exact-record digest split, processor_binding_digest and closure/fallback, deterministic Manifest component mapping, and resampling vocabulary; reconcile compatible T1/T2/T3/T4/T5 schemas/plans and issue distinct implementation/T4/T5 execution authority. Do not compute candidate-224 identity."
+      "node_id": "B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+      "kind": "HARD_VERIFY_DEPENDENCY",
+      "required_state": "Freeze coherent versioned identity and processor-binding package; independently review APPROVE and exact verification VERIFIED_PASS before declaring READY_FOR_REMAINING_WORK_H3_B05_HANDOFF. B-AUX does not dispatch canonical H3-B05/T5."
     },
     {
       "node_id": "B-MINIMAL-PLUS-E02-VNEXT",
       "kind": "EXTERNAL_AUTHORITY",
-      "required_state": "Resolve P0A-REMOTE-EXPECTED-OLD and P0A-ROOT-INVENTORY-COMPLETENESS; establish current authoritative controller ref and accepted-root uniqueness; recheck current C/E ownership before any product writer. Fresh main is edde2579e8eb3ccd8954685b267e379afd6a159f; E02 has no candidate or verification."
+      "required_state": "Resolve P0A-REMOTE-EXPECTED-OLD and P0A-ROOT-INVENTORY-COMPLETENESS; establish current authoritative controller ref and accepted-root uniqueness; recheck current C/E ownership before any product writer."
     }
   ],
   "open_outbound_request_ids": [],
@@ -67,6 +69,7 @@
     "SEAM-BMIN-E02-VNEXT-001"
   ],
   "latest_receipt_refs": [
+    ".orchestration/area-control/B-AUX/receipts/b05-owner-decision-adoption-20261006.json",
     ".orchestration/area-control/B-AUX/receipts/area-terminal-disposition-b05-identity-20261006-r3.json",
     ".orchestration/area-control/B-AUX/receipts/b05-peer-dispatches-20261006-r8.json",
     ".orchestration/area-control/B-AUX/outbox/RESP-20261006-C-BAUX-0004.json",
@@ -156,7 +159,7 @@
     ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g02-20261006.json",
     ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g02-20261006.json"
   ],
-  "updated_at": "2026-10-06T22:09:00+03:00",
+  "updated_at": "2026-10-06T22:21:47+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
