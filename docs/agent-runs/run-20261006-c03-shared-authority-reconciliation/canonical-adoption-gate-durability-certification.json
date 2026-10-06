@@ -1,0 +1,92 @@
+{
+  "schema_version": "canonical-adoption-gate-durability-certification.v1",
+  "goal_id": "C03_CANONICAL_ADOPTION_GATE_DURABILITY_CERTIFICATION",
+  "status": "READY_FOR_OWNER_CANONICAL_MERGE_DECISION",
+  "candidate": {
+    "branch": "codex/c03-canonical-adoption",
+    "sha": "3c397ab214aae7cb0ea7811212561b83c330bd7e",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "canonical_base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "ahead_of_main": 5,
+    "behind_main": 0,
+    "changed_path_count_from_base": 55,
+    "local_remote_sha_equal": true,
+    "candidate_unchanged": true
+  },
+  "canonical_main": {
+    "ref": "origin/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "mutated": false
+  },
+  "durability_check": {
+    "remote": "origin",
+    "remote_url": "https://github.com/Centaurioun/video-intelligence-pipeline.git",
+    "fresh_fetch_performed": true,
+    "all_receipt_branches_fetched_back": true,
+    "receipt_bytes_read_from_fetched_remote_refs": true,
+    "no_force_push": true
+  },
+  "adoption_gates": {
+    "review": {
+      "disposition": "APPROVE",
+      "branch": "codex/c03-adoption-review-3c397ab",
+      "head": "c013ff94c0ddfc84103efb7b4951d40a0073c860",
+      "receipt_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/independent-review-A.json",
+      "receipt_blob": "4db985c49135aba162d4a56bb7610065e2a3d237",
+      "fetched_back_and_identity_checked": true,
+      "candidate_sha": "3c397ab214aae7cb0ea7811212561b83c330bd7e",
+      "candidate_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+      "canonical_base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+    },
+    "exact_verification": {
+      "disposition": "VERIFIED_PASS",
+      "branch": "codex/c03-adoption-verification-3c397ab",
+      "head": "7833f5aeb5f6713a0e106ed439e8a3d9eb3819f7",
+      "receipt_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/exact-verification-B.json",
+      "receipt_blob": "a693251c2fcfb2ca0894540908287380194536dd",
+      "fetched_back_and_identity_checked": true,
+      "candidate_sha": "3c397ab214aae7cb0ea7811212561b83c330bd7e",
+      "candidate_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+      "canonical_base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+    }
+  },
+  "c04_overlay_gates": {
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json",
+    "overlay_blob": "5ef96e4666ab896c98366440b099a129e04ff184",
+    "overlay_sha256": "c970952e9b353800930850b2f1b7d09cd80ef8454c90c4c0811999857b26f86e",
+    "accepted_c03_candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "state": "PLANNED",
+    "launch_disposition": "NOT_LAUNCHED_WAITING_FOR_CANONICAL_ADOPTION_ACCEPTANCE",
+    "product_execution_authorized": false,
+    "overlay_adoption_base_sha": "28f2801a872fd58c169de27bc440b215f809829b",
+    "gates": {
+      "review": {
+        "disposition": "APPROVE",
+        "branch": "codex/c04-overlay-review-3c397ab",
+        "head": "d5d6cff3ee91c61e37b20391afd93f23093f2461",
+        "receipt_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/c04-overlay-review.json",
+        "receipt_blob": "cc0c16245a42d6fbf9153f33340627f99bb5360b",
+        "fetched_back_and_identity_checked": true
+      },
+      "exact_verification": {
+        "disposition": "VERIFIED_PASS",
+        "branch": "codex/c04-overlay-verification-3c397ab",
+        "head": "f8312698c1d7ca36a5ebaba6be16a0ede4ce0517",
+        "receipt_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/c04-overlay-verification.json",
+        "receipt_blob": "de29780341fbdb69771089b313a37fe14f10badd",
+        "fetched_back_and_identity_checked": true
+      },
+      "preflight": "EXPECTED_FAIL_CLOSED task_not_launchable:PLANNED"
+    },
+    "no_c04_execution": true
+  },
+  "fresh_remote_equality": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_candidate": "3c397ab214aae7cb0ea7811212561b83c330bd7e",
+    "candidate_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "main_to_candidate_left_right": "0 5",
+    "candidate_changed_paths": 55,
+    "new_candidate_commits_since_frozen_sha": 0
+  },
+  "final_disposition": "The frozen canonical-adoption candidate and all required independent gate receipts are remotely fetchable and bind to the required exact identities. C04 overlay review and exact verification are separately satisfied. Ready for the owner's canonical-main merge decision; this receipt does not authorize or perform that merge."
+}
