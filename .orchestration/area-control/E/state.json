@@ -397,7 +397,8 @@
     ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-exact-verify-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-dispatch-pin-correction-20261006-g01.json",
     ".orchestration/worker-receipts/E/H3-E04-G15-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
-    ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-gates-reconciliation-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-gates-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-g17-product-dispatch-20261006-g01.json"
   ],
   "updated_at": "2026-10-06T10:29:32+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
@@ -1159,7 +1160,7 @@
     "consumer_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
     "lane_record_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g17.json",
     "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
-    "status": "PREWRITER_GATES_ACCEPTED_WRITER_DISPATCH_READY",
+    "status": "PRODUCT_WRITER_DISPATCHED",
     "supersedes": "g16_VERIFIED_FAIL_AUTHORITY_RECORD_INCONSISTENCY",
     "worker_mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
@@ -1179,6 +1180,13 @@
     "review_receipt": ".orchestration/worker-receipts/E/H3-E04-G17-PREWRITER-REVIEW-20261006-G01/g01.json",
     "verification_head": "0a1ddf40af366717a260eef5f3b0b5e5398f6dfd",
     "verification_receipt": ".orchestration/worker-receipts/E/H3-E04-G17-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
-    "gates_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-gates-reconciliation-20261006-g01.json"
+    "gates_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-gates-reconciliation-20261006-g01.json",
+    "writer_client_thread_id": "client-new-thread:c89c0f2a-9f37-431d-a9d0-cbcbd621da6c",
+    "writer_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g17-product-dispatch-20261006-g01.json",
+    "writer_requested_model": "gpt-6-luna",
+    "writer_requested_reasoning": "medium",
+    "writer_candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+    "writer_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
+    "writer_completion_transport": "Git only"
   }
 }
