@@ -1,0 +1,43 @@
+{
+  "schema_version": "area-e-prewriter-gates-reconciliation.v1",
+  "receipt_id": "H3-E05-G09-PREWRITER-G10-GATES-RECONCILIATION",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "reconciled_at_utc": "2026-10-06T15:38:20.234046+00:00",
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "changed_paths": []
+  },
+  "g06_quiescence": {
+    "status": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json"
+  },
+  "g10_exact_verification": {
+    "branch": "verification/h3-e05-g09-prewriter-20261007-g10",
+    "head": "da1dd767c1ec6ffc98cce67609df152ed3b23a70",
+    "tree": "96cae00242c1daef0a2ee7d72f84da8f516863d3",
+    "receipt": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json",
+    "result": "VERIFIED_PASS",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "GPT-6 Luna",
+    "observed_reasoning": "Medium"
+  },
+  "g10_review": {
+    "branch": "review/h3-e05-g09-prewriter-20261007-g10",
+    "head": "d3f23aa1042407fdb5fe4b6dc807d8b9b2c4ef82",
+    "tree": "887627f3f273430115c31ab170b27581bb69d3a3",
+    "receipt": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-REVIEW-20261007-G10/g10.json",
+    "result": "NEEDS_WORK",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+    "finding": "Fresh exact verification receipt was not present in the reviewer checkout at review time; no candidate or authority defect was reported."
+  },
+  "controller_disposition": "The exact-verification gate is now reconciled PASS. G10 review remains NEEDS_WORK and is not a passing review; dispatch one fresh independent review bound to the now-present exact verification receipt. Product writer remains locked."
+}

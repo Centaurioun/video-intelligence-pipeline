@@ -431,9 +431,12 @@
     ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-review-20261007-g10-dispatch.json",
     ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-exact-verify-20261007-g10-dispatch.json",
     ".orchestration/area-control/E/receipts/H3-E05-g09-exact-verify-g10-reconciliation.json",
-    ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json"
+    ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g09-g10-gates-reconciliation.json",
+    ".orchestration/area-control/E/tasks/H3-E05-G09-PREWRITER-REVIEW-20261007-G11.json",
+    ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-REVIEW-20261007-G10/g10.json"
   ],
-  "updated_at": "2026-10-06T15:36:59.906195+00:00",
+  "updated_at": "2026-10-06T15:38:20.236842+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -1475,7 +1478,8 @@
       ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
       ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-review-20261007-g10-dispatch.json",
       ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-exact-verify-20261007-g10-dispatch.json",
-      ".orchestration/area-control/E/receipts/H3-E05-g09-exact-verify-g10-reconciliation.json"
+      ".orchestration/area-control/E/receipts/H3-E05-g09-exact-verify-g10-reconciliation.json",
+      ".orchestration/area-control/E/receipts/H3-E05-g09-g10-gates-reconciliation.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
     "product_writers_dispatched": true,
@@ -1517,7 +1521,7 @@
         "disposition_correction": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json"
       }
     ],
-    "frontier": "Fresh exact verification G10 is VERIFIED_PASS against the exact G09/G05 base; independent prewriter review G10 is still pending. No product writer dispatch until review also returns APPROVE.",
+    "frontier": "G10 exact verification is VERIFIED_PASS; G10 review NEEDS_WORK only because paired verification evidence was unavailable to it at review time. Fresh independent review G11 now consumes the durable G10 verification receipt. No product writer until G11 APPROVE.",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
@@ -1724,7 +1728,7 @@
       "latest_disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT"
     },
     "fresh_g09_gates": {
-      "status": "REVIEW_PENDING",
+      "status": "REVIEW_G11_REQUIRED",
       "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
       "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
       "review_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G09-PREWRITER-REVIEW-20261007-G10.json",
@@ -1751,7 +1755,13 @@
       "exact_verify_tree": "96cae00242c1daef0a2ee7d72f84da8f516863d3",
       "exact_verify_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g09-exact-verify-g10-reconciliation.json",
       "exact_verify_observed_model": "GPT-6 Luna",
-      "exact_verify_observed_reasoning": "Medium"
+      "exact_verify_observed_reasoning": "Medium",
+      "review_g10_status": "NEEDS_WORK_RECONCILED",
+      "review_g10_head": "d3f23aa1042407fdb5fe4b6dc807d8b9b2c4ef82",
+      "g10_gates_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g09-g10-gates-reconciliation.json",
+      "review_g11_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G09-PREWRITER-REVIEW-20261007-G11.json",
+      "review_g11_branch": "review/h3-e05-g09-prewriter-20261007-g11",
+      "review_g11_receipt": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-REVIEW-20261007-G11/g11.json"
     }
   }
 }
