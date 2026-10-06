@@ -1,0 +1,79 @@
+{
+  "schema_version": "area-e-prewriter-exact-verification-terminal-v1",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G08",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "verification_worktree": "/private/tmp/h3-e05-g08-exact-verify",
+  "verification_branch": "verification/h3-e05-integrated-repair-20261007-g08",
+  "base": {
+    "sha": "cf9997303302d1dfcbeceb1b1916b631a8ba6532",
+    "tree": "917b81307ec1b8362360a6789debaa2abc540aab",
+    "verified_before_edits": true
+  },
+  "subject_inputs": {
+    "controller_ref": "origin/controller/area/E",
+    "writer_task": {
+      "path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G07.json",
+      "expected_sha256": "6b3f393de8149b50e8d3dc43a368979dbdd21c6c6085070fe7a3171e584b20a6",
+      "observed_sha256": "6b3f393de8149b50e8d3dc43a368979dbdd21c6c6085070fe7a3171e584b20a6",
+      "result": "MATCH"
+    },
+    "overlay": {
+      "path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g07.json",
+      "expected_sha256": "1ec68fdfbdc4ba44013f4546391e92ac789d70547726ca11c4979130fb006f98",
+      "observed_sha256": "1ec68fdfbdc4ba44013f4546391e92ac789d70547726ca11c4979130fb006f98",
+      "result": "MATCH"
+    }
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g07",
+    "expected_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "expected_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "observed_local_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "observed_local_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "observed_remote_ref": "ABSENT_AFTER_FETCH",
+    "product_candidate_verification": "NOT_OBSERVED"
+  },
+  "dependency_checks": {
+    "H3-E04": {
+      "expected_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "observed_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "expected_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "observed_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "result": "MATCH"
+    },
+    "H3-E03": {
+      "expected_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "observed_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "expected_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "observed_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "result": "MATCH"
+    }
+  },
+  "guard_checks": {
+    "G06_execution": {
+      "required_disposition": "PEER_EXECUTION_UNOBSERVED",
+      "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json",
+      "result": "CONFIRMED; do not infer failure, stop, or quiescence"
+    },
+    "G07_pre-writer": {
+      "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-dispatch-reconciliation.json",
+      "result": "NO PRODUCT WRITES OBSERVED; read-only gates remain unobserved"
+    },
+    "writer_quiescence": "NOT_ESTABLISHED",
+    "TDD_tests_environment": "NOT_OBSERVED; candidate execution branch absent remotely, and product code/tests were not run",
+    "protected_boundaries": "NO protected/archive/provider/model/production/Gate-promotion/Atlas/main action performed"
+  },
+  "verification_disposition": "NOT_OBSERVED",
+  "review_disposition": "NOT_APPLICABLE",
+  "terminal_status": "NEEDS_CONTEXT",
+  "blockers": [
+    "No remote G07 execution candidate exists to inspect; local candidate ref remains at exact launch base.",
+    "G06 remains PEER_EXECUTION_UNOBSERVED, and its writer quiescence has not been established.",
+    "The G07 prewriter dispatch reconciliation records both read-only gates as unobserved; this G08 receipt does not substitute for or disposition the independent review gate."
+  ],
+  "only_changed_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G08/g08.json",
+  "created_at": "2026-10-06T13:43:18Z"
+}
