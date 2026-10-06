@@ -1,0 +1,117 @@
+{
+  "schema_version": "e03-consumer-reconciliation-controller-disposition-v1",
+  "receipt_id": "E03-consumer-reconciliation-controller-disposition-20261006-g02",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "peer_worker_mode": "PEER_THREAD",
+  "peer_routing": {
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "gpt-6-luna",
+    "observed_reasoning": "Medium"
+  },
+  "peer_terminal": {
+    "branch": "reconciliation/e03-consumer-fingerprints-20261006-g02",
+    "commit": "f1bd2b6f0ec70c835d15453ae490bf2bf65389ca",
+    "receipt": ".orchestration/worker-receipts/E/E03-CONSUMER-FINGERPRINT-RECONCILIATION/g02.json",
+    "status": "DONE",
+    "diff_paths": [
+      ".orchestration/worker-receipts/E/E03-CONSUMER-FINGERPRINT-RECONCILIATION/g02.json"
+    ]
+  },
+  "e02_candidate": {
+    "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "accepted": true,
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "v1_compatibility": "VERIFIED"
+  },
+  "consumer_reconciliation": {
+    "status": "VERIFIED_WITH_TWO_SHARED_AUTHORITY_DELTAS",
+    "unchanged_count": 4,
+    "changed_count": 2,
+    "proposal": {
+      "schema_version": "e03-consumer-fingerprint-adoption-proposal-v1",
+      "proposal_status": "VERIFIED_PROPOSAL_NOT_APPLIED",
+      "authority_semantics": "NON_AUTHORITATIVE_AREA_E_PROPOSAL",
+      "candidate": {
+        "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+        "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+        "branch": "implementation/h3-e02-r-20261006-g05"
+      },
+      "consumer": {
+        "task_id": "H3-E03",
+        "core_blob": "1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+        "overlay_blob": "7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+        "required_action": "serialized shared-authority adoption or explicit newer launch-overlay rebinding"
+      },
+      "proposed_contract_fingerprint_updates": [
+        {
+          "contract_id": "vip_fvs_review_bundle",
+          "path": "src/vip_fvs/review_bundle.py",
+          "old_registry_and_core": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+          "new_accepted_candidate_blob": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+          "measurement": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/review_bundle.py"
+        },
+        {
+          "contract_id": "vip_fvs_human_decision",
+          "path": "src/vip_fvs/human_decision.py",
+          "old_registry_and_core": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+          "new_accepted_candidate_blob": "ab57eede1c435d8d209f3a6160338876152199e0",
+          "measurement": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/human_decision.py"
+        }
+      ],
+      "unchanged_e03_consumed_contracts": [
+        {
+          "contract_id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "contract_id": "gate3_plan",
+          "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f"
+        },
+        {
+          "contract_id": "vip_fvs_editorial_plan",
+          "fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1"
+        },
+        {
+          "contract_id": "vip_fvs_real_plan",
+          "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+        }
+      ],
+      "evidence": {
+        "reconciliation_receipt_branch": "reconciliation/e03-consumer-fingerprints-20261006-g02",
+        "reconciliation_terminal_commit": "f1bd2b6f0ec70c835d15453ae490bf2bf65389ca",
+        "review_commit": "aeaeff7b6d469387df23b0150f77999681e39462",
+        "exact_verification_terminal_commit": "9998e0be843688371edf18dc6885d62c33b23545",
+        "exact_verification_branch_head": "3640fe03aea4c76e9626e52207b82bf340473364",
+        "e02_acceptance_commit": "fdc983edbbd02da555c5ec5107af6d4eed85c52b",
+        "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
+      },
+      "impacts": [
+        "E03 frozen core and main/planning contract registries pin prior fingerprints.",
+        "Current E03 overlay-successor-001 contains no review_bundle or human_decision successor delta or task-local rebinding authorization.",
+        "H3-E03 writer is blocked until this serialized authority seam resolves.",
+        "E04 remains hard-dependent on E03 and synthetic/non-production only; E05 remains hard-dependent on E04.",
+        "B-Minimal+ E02-vNext is separate and unaffected."
+      ],
+      "applied": false
+    }
+  },
+  "immutable_event": {
+    "path": ".orchestration/area-control/E/outbox/REQ-20261006-E-SEAM-0001.json",
+    "message_id": "REQ-20261006-E-SEAM-0001",
+    "to_area": "SEAM",
+    "type": "SHARED_SEAM",
+    "created_from_controller_sha": "146608753f1e12f47ca86c8c9284a04e7b75c752"
+  },
+  "area_effect": {
+    "e03": "BLOCKED_PENDING_SERIALIZED_SHARED_AUTHORITY_ADOPTION_OR_EXPLICIT_NEWER_OVERLAY",
+    "e04": "BLOCKED_HARD_DEPENDENCY_ON_E03; generated/synthetic NON_PRODUCTION only",
+    "e05": "BLOCKED_HARD_DEPENDENCY_ON_E04",
+    "b_minimal_plus_e02_vnext": "SEPARATE_AUTHORITY_STREAM"
+  },
+  "terminal_state": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS"
+}
