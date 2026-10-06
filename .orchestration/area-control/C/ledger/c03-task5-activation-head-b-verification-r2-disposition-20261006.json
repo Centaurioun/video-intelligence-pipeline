@@ -1,0 +1,41 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0031",
+  "disposition": "PRESERVED_VERIFIED_FAIL_CLASSIFICATION_ONLY; FRESH_R3_RECHECK_ACTIVE",
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "receipt": {
+    "branch": "verify/c03-activation-head-b-areaC-v3-0031",
+    "head": "501b41bd28ae4feb1ab1a7bc5fcf66f43824b8c2",
+    "receipt_blob": "96e4a044864228a806036f2e0029cc5f2f3548cd",
+    "result": "VERIFIED_FAIL"
+  },
+  "candidate_specific_results": {
+    "combined_suite": "PASS; 223 passed in 172.29s",
+    "canonical_atlas_verifier": "PASS",
+    "semantic_dependency_identity_scope_diff_and_gitleaks": "PASS"
+  },
+  "workspace_verifier": {
+    "result": "FAIL_INHERITED_FINDINGS",
+    "findings": [
+      "verification worktree branch is not main",
+      "reference-pack source/map INPUT_NOT_AVAILABLE",
+      "src/vip_fvs/multi_source_index.py outside source allowlist",
+      "src/vip_fvs/semantic_index.py outside source allowlist"
+    ],
+    "secret_scan": "PASS; no tracked-file matches"
+  },
+  "classification_basis": {
+    "task5_packet": "requires run scripts/verify-workspace.sh and record inherited findings without modifying verifier/allowlist/reference-pack; it does not authorize changing baseline/environment to erase those findings.",
+    "task4_precedent": "accepted Task4 A exact verification result VERIFIED_PASS while recording the same categories as inherited findings outside its acceptance gate.",
+    "A_to_B_source_scope": "git diff confirms both unexpected source paths are unchanged from accepted A to B."
+  },
+  "gate_conclusion": "Receipt result VERIFIED_FAIL is preserved as issued, but it does not establish a B-specific failure. Fresh Luna Medium exact verification generation 0032 was dispatched with the inherited-finding classification explicit. Task5 acceptance remains NOT_GRANTED pending that exact Git receipt and the already-approved fresh product review.",
+  "task6_unlock": "NOT_AUTHORIZED",
+  "created_at": "2026-10-06T06:41:58Z"
+}

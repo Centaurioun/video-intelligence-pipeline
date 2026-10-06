@@ -22,7 +22,6 @@
     }
   ],
   "active_tasks": [
-    "C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION-R2/areaC-v3-20261006-0031",
     "C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION-R3/areaC-v3-20261006-0032"
   ],
   "dependency_waits": [
@@ -50,6 +49,8 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-verification-r2-disposition-20261006.json",
+    ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0031.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-verification-v3-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-verification-v3-packet.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-review-v2-dispatch.json",
@@ -232,7 +233,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T06:40:48Z",
+  "updated_at": "2026-10-06T06:41:58Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
