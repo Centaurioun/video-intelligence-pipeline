@@ -1237,7 +1237,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "G06_REPAIR_PACKET_GATES_PREPARED",
+    "status": "G06_REPAIR_PACKET_GATES_DISPATCHED",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1267,8 +1267,8 @@
       "verifier_qc_g05_writer": "DONE_GIT_RECONCILED",
       "verifier_qc_g05_review": "NEEDS_WORK",
       "verifier_qc_g05_exact_verification": "DISPATCHED",
-      "integrated_repair_g06_review": "PREPARED",
-      "integrated_repair_g06_exact_verification": "PREPARED"
+      "integrated_repair_g06_review": "DISPATCHED",
+      "integrated_repair_g06_exact_verification": "DISPATCHED"
     },
     "product_writer_dispatched": false,
     "canonical_main_modified": false,
@@ -1369,6 +1369,26 @@
         "branch": "verification/h3-e05-prewriter-package-20261007-g05",
         "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G05/g05.json",
         "client_thread_id": "client-new-thread:8df3e848-daa9-45de-b925-a2bf7a82372b",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium"
+      },
+      {
+        "task_packet_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G06",
+        "worker_mode": "PEER_THREAD",
+        "branch": "review/h3-e05-integrated-repair-20261007-g06",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G06/g06.json",
+        "client_thread_id": "client-new-thread:4b3e5ba6-7af1-4f73-adba-e809d25e341c",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium"
+      },
+      {
+        "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G06",
+        "worker_mode": "PEER_THREAD",
+        "branch": "verification/h3-e05-integrated-repair-20261007-g06",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G06/g06.json",
+        "client_thread_id": "client-new-thread:5d39c7eb-2b6f-481c-8d18-f33d886cf817",
         "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium"

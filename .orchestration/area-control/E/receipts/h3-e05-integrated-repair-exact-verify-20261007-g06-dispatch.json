@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-peer-dispatch-receipt.v1",
+  "area": "E",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G06",
+  "worker_mode": "CONTROLLER_INLINE",
+  "dispatch_worker_mode": "PEER_THREAD",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "base_sha": "1f03e64fb869c9b691d0488f10da44610d4017fe",
+  "candidate_branch": "verification/h3-e05-integrated-repair-20261007-g06",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G06/g06.json",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED_BY_CREATE_THREAD",
+  "observed_reasoning": "NOT_EXPOSED_BY_CREATE_THREAD",
+  "client_thread_id": "client-new-thread:5d39c7eb-2b6f-481c-8d18-f33d886cf817",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+  "completion_transport": "REMOTE_BRANCH_AND_UNIQUE_TERMINAL_RECEIPT"
+}
