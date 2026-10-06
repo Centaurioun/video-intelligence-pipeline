@@ -667,6 +667,25 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "do_rescale": {
+                "const": true
+              }
+            },
+            "required": [
+              "do_rescale"
+            ]
+          },
+          "then": {
+            "properties": {
+              "rescale_factor": {
+                "type": "number"
+              }
+            }
+          }
         }
       ]
     },
