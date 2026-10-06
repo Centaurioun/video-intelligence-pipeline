@@ -91,7 +91,17 @@ def inject(fault_class: FaultClass | str, payload: Mapping[str, Any]) -> Injecti
         details["disposition"] = "BLOCKED_PREREQUISITE" if detected else "ACCEPTED"
     elif fault_class is FaultClass.I_CORRUPT_AT_REST:
         text = str(payload.get("payload", ""))
-        detected = not (text.startswith("{") and text.endswith("}"))
+        try:
+            decoded = json.loads(text)
+        except json.JSONDecodeError:
+            detected = True
+        else:
+            nested = decoded.get("payload") if isinstance(decoded, dict) else None
+            if isinstance(nested, str) and nested.lstrip().startswith("{"):
+                try:
+                    json.loads(nested)
+                except json.JSONDecodeError:
+                    detected = True
         details["disposition"] = "BLOCKED_PREREQUISITE" if detected else "ACCEPTED"
     elif fault_class is FaultClass.J_POST_SUCCESS_INVALIDATION:
         chain = list(payload.get("chain", []))

@@ -1,0 +1,20 @@
+{
+  "lane_id": "F02-POSTBUILD-REVIEW",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "candidate_sha": "8eabf7658fedd64f0b3906309c244371bc23615d",
+  "candidate_tree": "17a14a568385d254f52dc10f00971803be1178f6",
+  "disposition": "REJECT",
+  "finding": {
+    "severity": "HIGH",
+    "path": "src/gate2/faults.py",
+    "line": 92,
+    "summary": "Corrupt-at-rest detector accepted malformed JSON-like content based only on opening and closing braces.",
+    "reproduction": "{\"payload\": \"{\"}"
+  },
+  "repair": {
+    "status": "APPLIED_PENDING_INDEPENDENT_REVIEW_AND_VERIFICATION",
+    "root_cause": "The harness used superficial brace checks rather than parsing the synthetic persisted JSON content and JSON-like nested payload.",
+    "test_first_red": "test_corrupt_at_rest_detects_malformed_json_content: 2 failed, 1 passed; failures reproduced reviewer examples before implementation change.",
+    "green": "60 focused F02 tests passed; py_compile and git diff --check passed."
+  }
+}

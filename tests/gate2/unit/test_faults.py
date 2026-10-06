@@ -56,3 +56,17 @@ def test_schedule_is_payload_deterministic_without_wall_clock_or_threads():
     result = inject(FaultClass.L_CONCURRENT_WRITER, payload)
     assert result.details["schedule"] == (("a", 0), ("b", 1), ("c", 2))
     assert result == inject(FaultClass.L_CONCURRENT_WRITER, payload)
+
+@pytest.mark.parametrize("text", ['{"payload": "{"}', '{"unterminated":', '{not-json}'])
+def test_corrupt_at_rest_detects_malformed_json_content(text):
+    result = inject(FaultClass.I_CORRUPT_AT_REST, {"payload": text})
+    assert result.disposition == "PASS"
+    assert result.detected is True
+    assert result.details["disposition"] == "BLOCKED_PREREQUISITE"
+
+
+def test_corrupt_at_rest_accepts_valid_json_object_content():
+    result = inject(FaultClass.I_CORRUPT_AT_REST, {"payload": '{"payload": "intact"}'})
+    assert result.disposition == "NOT_TRIGGERED"
+    assert result.detected is False
+    assert result.details["disposition"] == "ACCEPTED"
