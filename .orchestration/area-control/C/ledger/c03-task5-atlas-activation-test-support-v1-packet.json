@@ -1,0 +1,73 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0026",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "plan_path": "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+  "plan_section": "Task 4 Step 10 activation-head B / same combined tooling-Atlas regression suite; test-support-only repair",
+  "candidate": {
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "product_branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "product_candidate_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "product_candidate_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+    "worktree": "fresh peer worktree; create candidate branch from exact base SHA above",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT/areaC-v3-20261006-0026.json"
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py",
+      ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT/areaC-v3-20261006-0026.json"
+    ],
+    "read_only": [
+      "exact Task5 candidate B and accepted Task4 A/test-support receipts",
+      "controller/area/C current authority and owner scope response",
+      "approved C03 plan, Task5 packet, Peer Worker Lifecycle v2 and runtime policy"
+    ],
+    "forbidden_scope": "Do not modify product code, any schema/script/plan/spec, either previously authorized Task4 test-support file, Atlas/controller/activation/launch authority, product candidate B, C04/C05, canonical main/integration, other area refs, or either historical terminal receipt version."
+  },
+  "task": [
+    "Repair only the stale test assumption identified by the exact Task5 verifier: the current test hard-codes the v1.0.2 core as the current Atlas activation, while exact immutable B activates authorized v1.0.3.",
+    "Keep the historical v1.0.2 snapshot assertions and its byte identity intact. Add/adjust assertions to prove B current activation state and exact v1.0.3 core/metadata binding, persistent_index_indexer fingerprint 875122c70f9b35bd6fae2a68d734f602bb7aeb84, and C04/C05 remain PLANNED. Do not weaken to accepting arbitrary versions or states.",
+    "Preserve exact historical B01/B02 ledger prefix, B02 as transition edge 2, and authorized C02 edge 3/tip 875122c70f9b35bd6fae2a68d734f602bb7aeb84; do not edit the ledger or its tests outside the single named test file.",
+    "TDD: use the existing exact-candidate failure as pre-change RED evidence; edit the test and demonstrate the focused test plus full five-file Task5 suite pass. Use Gate 0 Python and the accepted isolated jsonschema target from the existing Task4 support receipt.",
+    "Keep the test-support branch separate. Do not merge its test commit into B or report its SHA/tree as a replacement for product candidate B.",
+    "Run canonical Atlas verifier with --require-prompt-metadata and git diff --check. Commit durable test progress, non-force push candidate branch, then commit/push terminal receipt and fresh-fetch confirm exact remote heads."
+  ],
+  "required_tests": {
+    "focused": "tests/scripts/test_verify_remaining_work_atlas.py::test_c03_v102_is_current_scoped_contract_activation (rename if appropriate to describe preserved v1.0.2 snapshot plus v1.0.3 activation)",
+    "combined_command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+    "support_overlay": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py from accepted support 1c3725039b0b844249d7273a4aed4ffaf3f1650e; overlay only in disposable test workspace"
+    ],
+    "canonical_atlas": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "diff_check": "git diff --check"
+  },
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_fields": [
+      "actual worker_mode PEER_THREAD",
+      "requested and observed model/reasoning separately",
+      "exact base/candidate SHA/tree",
+      "changed paths",
+      "tests and results",
+      "non-force push proof"
+    ],
+    "completion_transport": "Git candidate and immutable terminal receipt; do not wait for chat."
+  },
+  "created_at": "2026-10-06T06:11:32Z"
+}

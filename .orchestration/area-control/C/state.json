@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:23:09+03:00",
   "coordination_ref": "refs/heads/controller/area/C",
-  "area_status": "OWNER_ACTION_REQUIRED",
+  "area_status": "RUNNING",
   "goal_ref": ".orchestration/area-control/goals/C-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -34,24 +34,20 @@
       "required_state": "Do not launch until H3-C03 is fully exactly reconciled, verified, and accepted under current frozen v1.0.2 scope; successor-enumeration/snapshot work is explicitly outside current C03 completion criteria by owner decision A. The separate shared-authority contract/composition route remains unresolved."
     },
     {
-      "node_id": "C03 contract/source graph reconciliation",
-      "kind": "HARD_VERIFY_DEPENDENCY",
-      "required_state": "Task4 A accepted as exact candidate b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe/tree 50ce2f... after support gates and product gates. Task5 activation-head B is active on that exact base. Task6 launch-pack C remains locked until B review APPROVE and exact verification VERIFIED_PASS; C04/C05 remain locked."
-    },
-    {
       "node_id": "C03 accepted predecessor code and frozen indexer contract reconciliation",
       "kind": "EXTERNAL_AUTHORITY",
       "required_state": "Owner decision A is durable. The new approved package authorizes a bounded exact dependency-closure projection and forward-only shared-authority transition; final C03 launch requires all D/T/A/B/C gates."
     },
     {
-      "node_id": "C03 Task5 activation-head B test-support authority",
-      "kind": "OWNER_ACTION_REQUIRED",
-      "required_state": "Authorize one separate peer test-support task limited to tests/scripts/test_verify_remaining_work_atlas.py, or decline. Task5 candidate 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4 remains unaccepted after exact suite 222 passed / 1 failed; Task6 C and C04/C05 remain locked."
+      "node_id": "C03 contract/source graph reconciliation",
+      "kind": "HARD_VERIFY_DEPENDENCY",
+      "required_state": "Task5 B candidate 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4 remains immutable. Single-file test-support repair is active at exact B base; Task5 acceptance still requires passing required suite plus fresh independent APPROVE and VERIFIED_PASS gates. Task6 launch-pack C and C04/C05 remain locked."
     }
   ],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task5-atlas-activation-test-support-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-task5-test-authority-owner-action-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-disposition-20261006.json",
     ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0025.json",
@@ -212,7 +208,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T06:07:48Z",
+  "updated_at": "2026-10-06T06:11:32Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
