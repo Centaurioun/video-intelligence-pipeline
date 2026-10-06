@@ -34,6 +34,8 @@
       ]
     },
     "secret_audit": "PASS_HIGH_CONFIDENCE_TRACKED_FILE_SCAN_NO_MATCHES",
-    "push_status": "PENDING"
+    "push_status": "NON_FORCE_PUSHED_CHECKPOINT",
+    "pushed_checkpoint_commit": "87ea1d012b824596096250e32cb3a7c40b4951de",
+    "execution_branch": "review/baux-b05-identity-reconciliation-20261006-g01"
   }
 }
