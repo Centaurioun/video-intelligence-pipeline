@@ -1,0 +1,52 @@
+{
+  "schema_version": "remaining-work-lane-state.v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "base": {
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "product_commit": "af26da6bab07620c567d5e592c2eba3caad9cec1",
+    "product_tree": "d9d02af64c6a7fe07f6c07b6df0b52bad629d463",
+    "changed_paths": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ]
+  },
+  "implementation": {
+    "summary": "TechnicalQC binds an explicit same-attempt identity and keeps MEASURED-only semantics. The independent verifier re-reads output and ordered source bytes, checks sealed v2 plan/authorization, ordered placement/review/decision/source lineage, source PTS evidence, stream/timebase and composition digests. Successful receipts re-read verifier/QC artifacts and validate their PASS status and attempt identity; v2 receipt digest slots bind ordered source, review, decision, placement, mapping/composition and output manifest digests.",
+    "contract_deltas": [],
+    "problems": [],
+    "preserved_dependencies": {
+      "H3-E03": "50065fd071c17b3d014c5e0990055511716dd374",
+      "H3-E04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+    }
+  },
+  "tdd": {
+    "behavioral_red_on_exact_base": [
+      "TechnicalQC rejected attempt_id because no same-attempt API existed",
+      "G05 verifier disagreement receipt falsifier retained"
+    ],
+    "green": true
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "result": "57 passed",
+    "py_compile": "PASS",
+    "diff_check": "PASS"
+  },
+  "workspace_checks": {
+    "workspace_verifier": "FAIL with baseline conditions: local branch is not main; reference-pack source/map integrity INPUT_NOT_AVAILABLE",
+    "secret_scan": "PASS: high-confidence secret scan had no tracked-file matches",
+    "main_observation": "main equals origin/main at 9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "push_status": "PRODUCT_COMMIT_NON_FORCE_PUSHED",
+  "receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G09/g09.json"
+}

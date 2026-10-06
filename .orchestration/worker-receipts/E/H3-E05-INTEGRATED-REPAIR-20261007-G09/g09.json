@@ -1,0 +1,68 @@
+{
+  "schema_version": "area-controller-peer-worker-receipt-v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "gate_evidence": {
+    "g06_quiescence_receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "g10_exact_verification": "VERIFIED_PASS",
+    "g12_prewrite_review": "APPROVE",
+    "prewriter_acceptance": ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-acceptance-20261007-g01.json"
+  },
+  "base": {
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "product_sha": "af26da6bab07620c567d5e592c2eba3caad9cec1",
+    "product_tree": "d9d02af64c6a7fe07f6c07b6df0b52bad629d463",
+    "changed_paths": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ]
+  },
+  "implementation": {
+    "summary": "Added same-attempt TechnicalQC binding; independent v2 manifest verification for sealed authorization/plan, ordered placement/source/review/decision lineage, source PTS evidence, stream/timebase, composition, output and tool bytes; and successful receipt revalidation of verifier/QC PASS artifacts and attempt identity. Multi-placement v2 receipt fields bind aggregate digests over the ordered source, review, decision, placement, composition and output manifest evidence. Legacy v1 receipt layout and non-production boundaries remain intact.",
+    "contract_deltas": [],
+    "problems": [],
+    "unlocks": []
+  },
+  "tdd": {
+    "behavioral_red_on_exact_base": [
+      "TechnicalQC.evaluate rejected the new explicit attempt_id falsifier with TypeError before implementation",
+      "G05 verifier disagreement cannot be consumed as receipt evidence test retained"
+    ],
+    "green": true
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "result": "57 passed",
+    "py_compile": "PASS",
+    "diff_check": "PASS"
+  },
+  "workspace_verifier": {
+    "result": "FAIL with two baseline findings: execution branch is not main; reference-pack source/map integrity INPUT_NOT_AVAILABLE",
+    "secret_scan": "PASS: no high-confidence tracked-file matches"
+  },
+  "push_status": "PRODUCT_COMMIT_NON_FORCE_PUSHED; TERMINAL_RECEIPT_PENDING",
+  "durable_handoff": {
+    "state_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g09.json",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G09/g09.json"
+  }
+}
