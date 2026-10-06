@@ -63,7 +63,7 @@ def _preview_real(args: Any) -> dict[str, Any]:
         strict_artifact_digests=True,
     )
     verifier = verification.to_record()
-    qc_report = TechnicalQC.evaluate(verification)
+    qc_report = TechnicalQC.evaluate(verification, attempt_id=args.attempt_id)
     qc = qc_report.to_record()
     verifier_path = output_root / "verifier.json"
     qc_path = output_root / "technical-qc.json"
