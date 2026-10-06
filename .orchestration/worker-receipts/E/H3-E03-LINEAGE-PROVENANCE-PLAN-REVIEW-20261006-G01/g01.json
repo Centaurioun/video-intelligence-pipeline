@@ -1,0 +1,52 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "terminal_status": "DONE",
+  "TASK": "Independent review of H3-E03 lineage provenance successor implementation plan",
+  "STATUS": "NEEDS_CHANGES",
+  "SUBJECT": {
+    "path": "docs/superpowers/plans/2026-10-06-h3-e03-lineage-provenance-successor-implementation-plan.md",
+    "commit": "51cd81f640a78adfa11811180ecbc3a7045e08ec",
+    "tree": "eb6fff152fc97bdfe8a37d349fadcc7ffc9fe58b"
+  },
+  "BASE": {
+    "accepted_design_candidate": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "accepted_product_base": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "accepted_product_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "product_source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "VERDICT": "NEEDS_CHANGES",
+  "FINDINGS": [
+    {
+      "id": "AUTH-SEQUENCE-001",
+      "severity": "BLOCKING",
+      "location": "Global Constraints; Task 7; Execution Handoff",
+      "finding": "The plan places the independent APPROVE review and VERIFIED_PASS exact verification only after product implementation (Task 7 steps 4–5; Global Constraints). The current Area E owner authorization receipt E03-lineage-successor-owner-authorization-20261006 requires independent review and exact verification before product execution and after product implementation. The plan also says the implementation task is authorized by the bounded successor overlay, but the pinned overlay explicitly declares implementation_authorized=false and dispatch_writer_authorized=false. The plan therefore neither identifies the actual owner authorization receipt as the implementation authority nor supplies the required pre-execution gates. The g11 E04 receipt is NEEDS_CONTEXT due to the exact lineage gap; it supports the required product scope but does not waive these authority gates.",
+      "required_change": "Correct the authority statement to cite the exact owner authorization receipt and preserve the overlay's design-only status. Add explicit pre-execution independent plan/contract review and exact verification gates, with durable receipts bound to the exact plan candidate and accepted core/overlay/identity pins; require both to pass before dispatching the product writer. Retain the separate post-implementation candidate review and exact verification gates. Keep E04 blocked until E03 successor acceptance and new E04 scoping."
+    }
+  ],
+  "REVIEWED_DIMENSIONS": {
+    "architecture_and_scope": "The v3 opt-in envelope, v1/v2 preservation, exact source lineage, Gate-3 digest boundary, and prohibition scope track the accepted design.",
+    "api_and_compatibility": "The typed lineage, builder, save/load, and rebind API shapes and legacy compatibility requirements are materially covered.",
+    "tests_and_tdd": "The plan specifies sequential focused RED/GREEN work and mutation, order, digest, rebind, compatibility, and unchanged Gate-3 digest coverage; product tests were not run during this review.",
+    "ownership_and_paths": "The sole product writer and product path allowlist are explicit; reviewer/verification receipt paths remain controller-assigned.",
+    "separate_gates": "Post-implementation review and exact verification are explicit; required pre-execution review and verification are missing."
+  },
+  "PROHIBITIONS_OBSERVED": [
+    "No plan or product code edits",
+    "No product tests",
+    "No protected/archive media, provider/cloud, model change/download, preview/render/export, Gate promotion, or canonical-main integration"
+  ],
+  "CHANGED_PATHS": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01/g01.json"
+  ],
+  "DURABLE_HANDOFF": {
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01/g01.json",
+    "receipt_is_immutable_after_commit": true
+  },
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH_AFTER_RECEIPT_COMMIT"
+}
