@@ -1,0 +1,129 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g02",
+  "task_id": "H3-E04",
+  "h4_lane": "H4_LOCAL_PREVIEW_GENERALIZATION",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "authority": {
+    "frozen_core_ref": "refs/heads/main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "frozen_core_sha256": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852",
+    "task_overlay_ref": "refs/heads/controller/area/E",
+    "task_overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+    "task_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "overlay_adoption_receipt": ".orchestration/area-control/E/receipts/H3-E04-overlay-adoption-20261006-g01.json",
+    "H3_E03_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-acceptance-20261006-g01.json"
+  },
+  "base": {
+    "sha": "ad328794082f9c4c4eeaa88fddd613d7ee86c357",
+    "tree": "c0262e07914638784f6f35cd48edc465fc2fd964"
+  },
+  "candidate": {
+    "branch": "execution/h3-e04-real-preview-20261006-g02",
+    "worktree": "/private/tmp/h3-e04-real-preview-20261006-g02",
+    "starting_sha": "ad328794082f9c4c4eeaa88fddd613d7ee86c357",
+    "starting_tree": "c0262e07914638784f6f35cd48edc465fc2fd964"
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g02.json",
+      ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g02.json"
+    ],
+    "read_only_paths": [
+      "src/gate3/render_adapter.py",
+      "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/real_source_probe.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "src/vip_fvs/real_source_service.py",
+      "src/gate3/refinement.py",
+      "src/gate3/fixturegen.py",
+      "tests/vip_fvs/integration/test_real_source_prepare.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py",
+      "tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g01.json",
+      ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g01.json"
+    ],
+    "forbidden_paths": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/prompts/H3-E04/core.json",
+      ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+      "canonical main, Atlas, global contract registry, and all other area refs",
+      "protected/archive media"
+    ]
+  },
+  "requirements": [
+    "Preserve current LocalPreviewAdapter single-placement behavior and add a generalized plan-preview path for accepted E03 plan revisions using generated/synthetic fixture media only.",
+    "PreviewAuthorization remains closed and digest-bound to NON_PRODUCTION_PREVIEW, exact plan digest, placement/mapping digests or deterministic multi-placement aggregate digests, exact source revision/digest set, absolute output root, tool digests/configuration, limits, and sealed review/decision lineage. It cannot grant production/export.",
+    "For multi-placement preview, require one timeline domain/timebase and deterministic timeline order. Support only contiguous video-only placements; gaps, overlaps, incompatible timebases, unsupported stream layouts, or ambiguous audio policy fail closed.",
+    "Use the accepted plan's source-native measured PTS intervals as the sole cut authority. Never derive cuts from seconds or nominal FPS. Hash every source before and after render and require identity with plan/authorization pins.",
+    "Pin ffprobe/ffmpeg executable digests and argv/configuration. Invoke tools through non-shell argv with bounded timeout/output bytes, private staging, and non-overwriting atomic publication inside the authorized output root.",
+    "Measure the rendered output independently with ffprobe for stream count, timebase, and duration; persist exact output SHA-256/byte count and all input/source/tool identities in PreviewArtifact.",
+    "Keep src/gate3/render_adapter.py read-only unless the controller issues a new exact bounded packet after a demonstrated required dependency; do not widen this packet's ownership.",
+    "Resume from g01 without editing its immutable lane record or terminal receipt. First prove the generated source fixture passes current E01 byte-authority revalidation and ffprobe/ffmpeg decoding; use measured source-native PTS/timebase evidence from the generated bytes. Do not use detached, stale /tmp refinement artifacts or synthetic MP4 bytes that local ffmpeg cannot decode."
+  ],
+  "tdd": "Before behavior code, add failing generated-fixture tests and observe behavioral RED. Then implement minimal behavior and demonstrate GREEN. Environment/tool collection failures are not behavioral RED; do not install or mutate system tools.",
+  "tests": [
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+    "git diff --check"
+  ],
+  "resource_policy": {
+    "resource_class": "FFMPEG_HEAVY",
+    "lease_count": 1,
+    "lease_limit": 2,
+    "fixture_policy": "Create tiny decodable synthetic fixtures under pytest tmp_path; use only installed local ffmpeg/ffprobe; never read protected/archive media."
+  },
+  "prohibitions": [
+    "No protected/archive media",
+    "No provider/cloud calls or model downloads",
+    "No production rendering/export/publication/distribution",
+    "No Gate promotion or production_eligible/export_eligible grant",
+    "No semantic/model/provider timestamps or seconds-times-nominal-FPS as exact boundaries",
+    "No source mutation, rewrite, replacement, deletion, or cleanup",
+    "No canonical-main integration or force push",
+    "No system-wide tool installation"
+  ],
+  "terminal_contract": {
+    "allowed_status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "commit_durable_progress": true,
+    "non_force_push_candidate_branch": true,
+    "unique_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g02.json",
+    "receipt_immutable_after_terminal_commit": true,
+    "do_not_wait_for_parent_chat": true
+  },
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "resume_context": {
+    "previous_task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g01",
+    "previous_candidate_branch": "execution/h3-e04-real-preview-20261006-g01",
+    "previous_candidate_head": "ad328794082f9c4c4eeaa88fddd613d7ee86c357",
+    "previous_candidate_tree": "c0262e07914638784f6f35cd48edc465fc2fd964",
+    "previous_worker_checkpoint_sha": "790739bbd37e4f64f8ee6c9571a1ca6d1deae471",
+    "previous_worker_checkpoint_tree": "fd14a24310307c388c4747e6f1e02184a0990299",
+    "previous_terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g01.json",
+    "previous_terminal_status": "NEEDS_CONTEXT",
+    "problem_id": "E04-GENERATED-REAL-MEDIA-FIXTURE-001",
+    "exact_missing_context": "Existing integration fixture fails E01 byte-authority revalidation; multi-selection generated MP4 is not decodable by ffmpeg. No product implementation retained.",
+    "next_step": "Repair the generated lifecycle fixture inside the assigned integration test path using current byte-authoritative E01 refinement and decodable synthetic media. Re-run behavioral RED against the missing plan-preview entrypoint before implementation."
+  }
+}

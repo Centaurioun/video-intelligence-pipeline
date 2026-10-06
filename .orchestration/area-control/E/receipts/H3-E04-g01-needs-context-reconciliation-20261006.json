@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-controller-peer-terminal-reconciliation-v1",
+  "receipt_id": "H3-E04-g01-needs-context-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g01",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g01",
+  "candidate_head": "ad328794082f9c4c4eeaa88fddd613d7ee86c357",
+  "candidate_tree": "c0262e07914638784f6f35cd48edc465fc2fd964",
+  "worker_checkpoint_sha": "790739bbd37e4f64f8ee6c9571a1ca6d1deae471",
+  "worker_checkpoint_tree": "fd14a24310307c388c4747e6f1e02184a0990299",
+  "worker_receipt_path": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g01.json",
+  "worker_terminal_status": "NEEDS_CONTEXT",
+  "worker_mode_claim": "PEER_THREAD",
+  "remote_branch_contains_checkpoint_and_receipt": true,
+  "product_candidate": false,
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g01.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g01.json"
+  ],
+  "independent_review_or_exact_product_verification": "NOT_DISPATCHED; NO PRODUCT CANDIDATE",
+  "classification": "BOUNDED_REMEDIATION_WITHIN_EXISTING_E04_WRITE_DOMAIN",
+  "problem_id": "E04-GENERATED-REAL-MEDIA-FIXTURE-001",
+  "exact_blocker": "Lifecycle fixture fails E01 byte-authority revalidation; multi-selection generated MP4 is not decodable by ffmpeg. Worker retained no product implementation.",
+  "next_generation_task_packet": ".orchestration/area-control/E/tasks/H3-E04-REAL-PREVIEW-20261006-g02.json"
+}
