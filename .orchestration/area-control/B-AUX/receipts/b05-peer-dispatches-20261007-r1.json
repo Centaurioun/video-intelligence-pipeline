@@ -1,0 +1,21 @@
+{
+  "schema": "baux-peer-dispatch-receipt.v1",
+  "task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "dispatch": {
+    "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-005.json",
+    "thread_id": "01a11336-ce14-7932-8cb4-4a43dbcf3479",
+    "host_id": "local",
+    "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_LOCAL_PROJECT_WORKTREE",
+    "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-plan-review-005/outputs",
+    "candidate_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "candidate_tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9",
+    "worktree": "NOT_OBSERVED",
+    "purpose": "Independent gating review of exact repaired B05 v2 implementation plan",
+    "status": "DISPATCHED_WAITING_FOR_WORKER_PROGRESS"
+  }
+}
