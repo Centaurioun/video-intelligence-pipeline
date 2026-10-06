@@ -1,0 +1,53 @@
+{
+  "task_packet_id": "H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01",
+  "status": "DONE",
+  "task_type": "EXACT_ACCEPTED_DEPENDENCY_GIT_INTEGRATION",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "inputs": {
+    "e04_g12_terminal": {
+      "branch": "execution/h3-e04-multiplacement-preview-20261006-g12",
+      "sha": "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
+      "tree": "0796b33b85a0a263f3fade0c1d0c57be390dade3",
+      "remote_branch_head": "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
+      "terminal_status": "NEEDS_CONTEXT; no product changes; only authorized lane and receipt files after its implementation head"
+    },
+    "accepted_e03_v3": {
+      "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+      "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "remote_branch_head": "37d7c6258928bb38674ac7a158bb77372f408427",
+      "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json"
+    }
+  },
+  "integration": {
+    "merge_strategy": "non-fast-forward merge; no conflict resolution required",
+    "merge_commit": "aaf4c980cac116a1560f7c83635fb0466ae8dbc0",
+    "merge_tree": "b11102b55cdefbf2da40886e52912bca3db348a4",
+    "parents": [
+      "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
+      "50065fd071c17b3d014c5e0990055511716dd374"
+    ],
+    "changed_paths_from_g12": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ],
+    "real_plan_blob_matches_accepted_e03": true,
+    "rebind_real_plan_selections_present": true,
+    "e04_local_preview_blob_unchanged": "f15df782665daea278fc813d10a66f32fbdcb30b",
+    "e04_generated_two_placement_test_blob_unchanged": "fe28de9615e0d5ecc229fa4047fc02164abd4fd3",
+    "git_diff_check": "PASS"
+  },
+  "verification": {
+    "g12_terminal_is_ancestor": true,
+    "accepted_e03_candidate_is_ancestor": true,
+    "workspace_verifier": "EXIT_1 for pre-existing context checks: branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE; high-confidence tracked-file secret scan passed; source authorization unauthorized-count=0",
+    "gitleaks_candidate_commit_scan": "PASS; one merge commit scanned; no leaks found",
+    "task_tests_media_or_render": "NOT RUN per packet"
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01/g01.json",
+  "push_status": "WILL_NON_FORCE_PUSH_THIS_CANDIDATE_BRANCH_AFTER_RECEIPT_COMMIT"
+}
