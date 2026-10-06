@@ -67,6 +67,7 @@ def build_subject_identity(payload: object) -> SubjectIdentityResult:
     if (payload["space_id"]!=expected or semantic["model_identity"]!=payload["model_identity"]
         or semantic["frozen_revision"]!=payload["immutable_revision"]
         or semantic["weights_sha256"]!=payload["raw_weights_content_sha256"]
+        or semantic["processor_digest"]!=payload["processor_binding_digest"]
         or semantic["image_preprocessing_digest"]!=payload["image_preprocessing_digest"]
         or len(payload["role_assignment"]["runtime_weight"])!=1):
         return SubjectIdentityResult("REFUSED",None,_refusal("IDENTITY","CROSS_RECORD_MISMATCH","subject semantic identity mismatch"))

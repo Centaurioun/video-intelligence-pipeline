@@ -53,7 +53,7 @@ def test_space_id_mismatch_refuses():
     assert api().build_subject_identity(value).status=="REFUSED"
 
 
-@pytest.mark.parametrize("field,value",[("model_identity","other-model"),("frozen_revision","other-revision"),("image_preprocessing_digest","f"*64)])
+@pytest.mark.parametrize("field,value",[("model_identity","other-model"),("frozen_revision","other-revision"),("image_preprocessing_digest","f"*64),("processor_digest","f"*64)])
 def test_semantic_space_subject_edges_must_match(field,value):
     value_payload=subject(); value_payload["semantic_space"][field]=value
     value_payload["space_id"]=hashlib.sha256(canonical_json_bytes(value_payload["semantic_space"])).hexdigest()

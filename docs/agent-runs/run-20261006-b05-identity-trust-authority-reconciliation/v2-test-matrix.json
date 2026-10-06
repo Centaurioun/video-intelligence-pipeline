@@ -216,7 +216,7 @@
       ]
     },
     {
-      "requirement": "semantic-space model, revision, weight, and image-preprocessing bindings match subject identity fields",
+      "requirement": "semantic-space model, revision, weight, processor, and image-preprocessing bindings match subject identity fields",
       "module": "test_records.py",
       "tests": [
         "test_semantic_space_subject_edges_must_match"
