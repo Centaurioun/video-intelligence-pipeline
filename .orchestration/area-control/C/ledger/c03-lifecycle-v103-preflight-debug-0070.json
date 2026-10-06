@@ -1,0 +1,15 @@
+{
+  "schema_version": "c03-preflight-debug.v1",
+  "generation": "areaC-v3-20261006-0070",
+  "status": "ROOT_CAUSE_CONFIRMED",
+  "symptom": "H3-C03 packet preflight blocked, no source changes",
+  "root_cause": "The packet said worker_worktree was exact-A and told peer to run packet preflight there; task launch overlay, batch-009 manifest, and Atlas context only exist on accepted launch-pack head C. Packet and workspace preflight have different correct source contexts.",
+  "evidence": [
+    "0070 receipt blob a7448b6b4f0e82bc82b868a9f034bfe96d521e8f records exact-A context and missing overlay",
+    "0069 receipt blob 3b8c67bfa123fc413ac5c59a32e5ba246d6d9999 records packet PASS from C and workspace PASS from A",
+    "No source/product paths modified; 0070 terminal branch adds only its receipt"
+  ],
+  "hypothesis": "Run packet preflight in exact accepted C worktree; run workspace preflight from C while supplying clean exact-A writer worktree.",
+  "minimal_reproduction": "The fresh exact verifier 0069 already ran and passed both commands under the split contexts.",
+  "next_attempt": "Generation 0071 repeats packet gate from C and workspace gate against A branch checkpoint; product work remains blocked until both fresh gates pass."
+}
