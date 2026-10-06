@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-owner-decision-packet.v1",
+  "area": "C",
+  "decision_id": "C-OWNER-C03-ATLAS-VERIFIER-SCOPE-01",
+  "status": "OWNER_DECISION_REQUIRED",
+  "context": {
+    "goal": "C Main Goal v1; continue the current Goal and coordination ref",
+    "approved_plan_ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "approved_plan_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "coordination_ref": "refs/heads/controller/area/C",
+    "coordination_head_at_packet": "cb1212f0c993fc3e5790116d9328c8eeb2592336"
+  },
+  "verified_progress": {
+    "task4_product_A": "ACCEPTED_FOR_TASK5_ACTIVATION_HEAD_B_ONLY",
+    "product_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "task5_activation_B": "ACCEPTED",
+    "activation_B_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "task6_launch_pack_C1": "BLOCKED_NOT_ACCEPTED",
+    "launch_pack_C1_sha": "3f52d4bafb8e6413203fee62a286a41a099f4f61",
+    "terminal_branch_head": "0bce4323f5638fdd8745b41f75f65c1f34fea068",
+    "terminal_receipt": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0034.json"
+  },
+  "root_cause": {
+    "canonical_verifier": "At the launch-pack check, scripts/verify-remaining-work-atlas.py calls is_materialized_base_candidate(task_id, embedded_overlay) without overlay_ref. The approved C03 profile is recognized by that helper only when overlay_ref equals the exact C03 overlay path. The verifier therefore rejects the planned B-generated pack because overlay base A differs from generated_at_head B.",
+    "plan_scope": "Approved Task 3 names tests/scripts/test_verify_remaining_work_atlas.py in the combined suite but does not grant write authority to scripts/verify-remaining-work-atlas.py. Task 5 requires that canonical verifier to pass. The current accepted tooling candidate cannot satisfy both constraints for the exact C03 profile.",
+    "separate_B_evidence_defect": "Accepted activation B's frozen reconciliation record includes the manifest digest only under task1_manifest.sha256 and omits top-level manifest_sha256 and execution_base_sha fields that scripts/remaining_work_materialized_base.py requires. A future B candidate must correct these bindings and receive its own gates; existing B and receipts remain immutable evidence."
+  },
+  "preserved_evidence": {
+    "launch_preflight_report": "launch/c03-shared-authority-head-c-areaC-v3-0034:.orchestration/remaining-work/runs/H3-C03/shared-authority-launch-preflight-20261006.json",
+    "worker_terminal_receipt": "launch/c03-shared-authority-head-c-areaC-v3-0034:.orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0034.json",
+    "immutable_candidates": [
+      "A b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "B 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+      "C1 3f52d4bafb8e6413203fee62a286a41a099f4f61"
+    ]
+  },
+  "minimum_owner_decision": {
+    "question": "Authorize a narrow amendment to Task 3 tooling scope for the C03 launch-verifier integration, including scripts/verify-remaining-work-atlas.py and tests/scripts/test_verify_remaining_work_atlas.py, while preserving H3-E02 behavior and the exact C03 profile; then permit fresh downstream tooling, A, B, and C candidates with independent gates?",
+    "options": [
+      "AUTHORIZE_NARROW_VERIFIER_SCOPE_AMENDMENT_AND_REBUILD_DOWNSTREAM_CANDIDATES",
+      "KEEP_APPROVED_SCOPE_UNCHANGED_AND_DEFER_C03_LAUNCH"
+    ],
+    "constraints_if_authorized": [
+      "Keep existing tooling/A/B/C candidates and receipts immutable.",
+      "Preserve the H3-E02 materialized-base profile and behavior.",
+      "Correct B reconciliation bindings only in a fresh B candidate; do not rewrite accepted B.",
+      "Do not dispatch C03 or unlock C04/C05 before fresh exact gates pass."
+    ]
+  },
+  "area_boundary": {
+    "maximum_verified_state": "Task 5 activation-head B accepted; no READY_FOR_C03_EXECUTION handoff.",
+    "C04_C05": "Remain locked.",
+    "canonical_authority": "No Atlas/controller/main/integration authority mutated.",
+    "owner_decision_A": "Successor-enumeration/snapshot boundary remains separate and unchanged."
+  },
+  "created_at": "2026-10-06T10:20:45+03:00"
+}
