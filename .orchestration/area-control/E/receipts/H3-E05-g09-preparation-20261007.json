@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-e-writer-generation-preparation.v1",
+  "receipt_id": "H3-E05-G09-PREPARATION",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+  "task_packet_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+  "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+  "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+  "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+  "exact_base": {
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "product_writer_dispatched": false,
+  "dispatch_gate": "G06 quiescence must be established from Git-backed terminal or controller reconciliation evidence before any product edits.",
+  "prewriter_gate_status": "PENDING",
+  "status": "PREPARED_LOCKED_PENDING_PREWRITER_REVIEW_EXACT_VERIFICATION_AND_G06_QUIESCENCE",
+  "created_at": "2026-10-06T13:50:00Z"
+}

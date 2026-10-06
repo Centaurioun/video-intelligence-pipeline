@@ -413,9 +413,10 @@
     ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json",
     ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-dispatch-reconciliation.json",
     ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-worktree-checkpoint.json",
-    ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json"
+    ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g09-preparation-20261007.json"
   ],
-  "updated_at": "2026-10-06T13:46:00+00:00",
+  "updated_at": "2026-10-06T13:50:00+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -1262,7 +1263,8 @@
       ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G07.json",
       ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G07.json",
       ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G08.json",
-      ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G08.json"
+      ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G08.json",
+      ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json"
     ],
     "gates": {
       "g01_review": "NEEDS_WORK",
@@ -1483,7 +1485,7 @@
         "disposition_correction": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json"
       }
     ],
-    "frontier": "G08 review NEEDS_WORK and exact verification NEEDS_CONTEXT are reconciled; G06 writer quiescence remains unresolved; no E05 product writer is authorized",
+    "frontier": "G09 writer packet prepared at exact G05 candidate base with a mandatory G06 quiescence dispatch gate; independent prewriter gates pending; no product writer dispatched.",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
@@ -1590,6 +1592,22 @@
       "mutation_required": false
     },
     "g07_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G07.json",
-    "g07_prepared_overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g07.json"
+    "g07_prepared_overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g07.json",
+    "prepared_g09": {
+      "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
+      "worker_mode": "PEER_THREAD",
+      "status": "PREPARED_LOCKED_PENDING_GATES_AND_G06_QUIESCENCE",
+      "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+      "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+      "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+      "task_packet_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+      "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+      "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G09/g09.json",
+      "preparation_receipt": ".orchestration/area-control/E/receipts/H3-E05-g09-preparation-20261007.json",
+      "dispatch_gate_receipt": ".orchestration/area-control/E/receipts/H3-E05-G06-quiescence-reconciliation-20261007-g01.json",
+      "product_writer_dispatched": false
+    }
   }
 }
