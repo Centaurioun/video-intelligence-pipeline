@@ -1,0 +1,29 @@
+{
+  "reconciliation_id": "H3-E04-G17-POSTWRITER-GATES-RECONCILIATION-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+  "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "terminal_head": "acdd476de0eac2c521300222463b695f5397446f",
+  "terminal_tree": "3017bd63ef92df1f8072727f1340dc6df395bdb3",
+  "review": {
+    "branch": "review/h3-e04-g17-candidate-20261006-g01",
+    "head": "e1fc50d061bb028dbbb6f91e8ee8a7de7175256b",
+    "receipt": ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-REVIEW-20261006-G01/g01.json",
+    "verdict": "APPROVE",
+    "findings": []
+  },
+  "exact_verification": {
+    "branch": "verification/h3-e04-g17-candidate-20261006-g01",
+    "head": "613ad069ac4e967aefdfeba591a691d1abd1be31",
+    "receipt": ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-EXACT-VERIFY-20261006-G01/g01.json",
+    "verdict": "VERIFIED_PASS",
+    "tests_passed": [
+      "two-placement generated target 1 passed",
+      "unit plus semantic synthetic tests 15 passed",
+      "generated real-tool integration tests 13 passed",
+      "diff checks passed"
+    ]
+  },
+  "disposition": "POSTWRITER_REVIEW_AND_EXACT_VERIFICATION_PASS; candidate eligible for consumer fingerprint reconciliation; no acceptance until that reconciliation completes"
+}
