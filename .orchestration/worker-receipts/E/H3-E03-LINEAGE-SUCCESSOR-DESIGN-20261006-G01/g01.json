@@ -49,9 +49,10 @@
     "contract_identity": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
     "first_push_commit": "7e4a12fec7a67a7ac69d42fdf08ae83b73cb50ed",
     "candidate_commit_before_audit_reconciliation": "da43d6e65b396029397867cfff177bd65d2edee0",
-    "terminal_receipt_commit": "This receipt is committed immediately after the candidate artifacts commit; final branch head is reported in the parent handoff."
+    "terminal_receipt_commit": "This receipt is committed immediately after the candidate artifacts commit; final branch head is reported in the parent handoff.",
+    "confirmed_remote_head": "67cf0b3fde78fde2de69f68db0958c5166e706c0"
   },
   "UNLOCKS": "Design package is ready for owner/area disposition. No implementation writer is dispatched or authorized by this receipt.",
-  "PUSH_STATUS": "Previous design revision was pushed at da43d6e65b396029397867cfff177bd65d2edee0; audit reconciliation candidate is ready for fresh-fetch and non-force push.",
+  "PUSH_STATUS": "NON_FORCE_PUSHED; local and origin candidate branch matched at 67cf0b3fde78fde2de69f68db0958c5166e706c0 after fresh fetch.",
   "WORKSPACE_VERIFIER_DISPOSITION": "Required pre-push workspace verifier was run. Its high-confidence secret scan passed. Three repository-wide checks failed outside this task write domain: canonical-main branch assumption, reference-pack integrity unavailable, and local prototype .env.local fixture absent. No files outside task write domain were changed. Source/consumer contract was then updated using the exact read-only compatibility audit receipt; JSON, core/spec digest, exact source identities, diff and staged secret scans revalidated."
 }
