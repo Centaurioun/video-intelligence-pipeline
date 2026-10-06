@@ -29,7 +29,7 @@
   ],
   "DURABLE_HANDOFF": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0070.json",
   "UNLOCKS": [],
-  "PUSH_STATUS": "PENDING",
+  "PUSH_STATUS": "PASS_NON_FORCE_FAST_FORWARD",
   "WORKER_MODE": "PEER_THREAD",
   "REQUESTED_ROUTING": {
     "MODEL": "Luna",
@@ -41,7 +41,7 @@
     "branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
     "clean_exact_base": true,
     "packet_path": "/private/tmp/area-controller-c-main-20261005-2321/.orchestration/area-control/C/ledger/c03-lifecycle-v103-implementation-0070-packet.json",
-    "packet_sha256": "UNCOMPUTED",
+    "packet_sha256": "75194d49f3399694e830cdfa9beb98e958cc7a75c50b523c14c7a6337f083054",
     "packet_preflight": "BLOCKED: canonical overlay / batch-009 launch pack absent and Atlas overlay_ref null",
     "workspace_preflight": "BLOCKED: packet preflight prerequisite unavailable",
     "fetch_prune_origin": "PASS"
