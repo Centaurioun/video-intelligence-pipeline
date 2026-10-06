@@ -1,0 +1,72 @@
+{
+  "schema_version": "area-worker-review-receipt.v1",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0042",
+  "requested_routing": {
+    "model_id": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "actual_mode": "PEER_THREAD",
+    "actual_model_id": "NOT_EXPOSED",
+    "reasoning": "NOT_EXPOSED"
+  },
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "parent": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4"
+  },
+  "disposition": "APPROVE",
+  "review_questions": [
+    {
+      "question": "Does the exact candidate add the required top-level manifest_sha256 while preserving execution_base_sha, nested manifest binding, dependency_heads, DCM1 identity, all 18 target blobs, canonical-main pin, accepted A identity, and C02/B02 identities?",
+      "status": "PASS",
+      "evidence": "Top-level record manifest_sha256 equals the nested manifest's declared digest f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a. execution_base_sha is b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe; overlay and record dependency_heads agree at C02 44a7d4d931d5219efc781f8da54fab850ba8bcc1 and B02 f7f415648e4e7521502efe8da7fd0f352d8fc7bc; DCM1 SHA/tree are da993f1f009486d9b092fa6325db965882cc2e09/cbcb32e238e4befe2747b4d2660d73b5fdf78b4e. Focused _validate_c03_profile returned PASS for all 18 unique target blobs and their presence at DCM1 and execution base; accepted B02/C02 identities in the manifest agree with the record. Fresh origin/main is 9f95b25f93cf6e5011b966209d882bc0fb2e60e6, equal to canonical_main_at_activation. The candidate changes neither Atlas nor accepted A evidence, so the repair preserves that identity."
+    },
+    {
+      "question": "Are the reconciliation record digest and overlay reconciliation-ref SHA recomputed consistently?",
+      "status": "PASS",
+      "evidence": "SHA-256 of the candidate reconciliation record bytes is 686be9c592ebecc11fa1e259a0fe25e1a79be31857200c714b0a48a9c57fef61, equal to the overlay reconciliation reference. The record's manifest_sha256 equals the manifest's declared digest."
+    },
+    {
+      "question": "Are changes limited to the exact reconciliation record and C03 overlay, with accepted A/B/C and historical receipt versions unchanged?",
+      "status": "PASS",
+      "evidence": "Parent-to-candidate diff contains exactly .orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json and .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json. No accepted candidate, Atlas, controller, or receipt path changes."
+    },
+    {
+      "question": "Does this remain activation-head B only, with no product behavior, C03 launch, or C04/C05 unlock?",
+      "status": "PASS",
+      "evidence": "The two-file patch only adds the manifest digest binding to the reconciliation record and updates the overlay's reconciliation-record SHA-256. No product or test files change, and no launch or unlock state is modified."
+    },
+    {
+      "question": "Is the repair within the approved Task 4 B write domain and separate from the Task 3 recognition fix?",
+      "status": "PASS",
+      "evidence": "Changes are confined to the packet's two designated reconciliation artifacts. The patch contains no Task 3 recognition implementation or test paths; the repair is limited to binding the existing reconciliation record and overlay."
+    }
+  ],
+  "verification": {
+    "focused_validator": "scripts/remaining_work_materialized_base.py::_validate_c03_profile",
+    "result": "PASS",
+    "candidate_parent_diff_paths": [
+      ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json",
+      ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json"
+    ],
+    "canonical_main_observed": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "candidate_branch_remote_tip_observed": "84aadd813231ad27cea9d25f4766707efa49407f",
+    "candidate_reviewed_at_packet_sha": true,
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL_PREEXISTING_OR_BASELINE_CONTEXT",
+      "failure_count": 3,
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+        "source authorization reports src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py unauthorized"
+      ],
+      "secret_scan": "PASS: no tracked-file high-confidence matches; no tracked credential environment file"
+    }
+  },
+  "terminal_branch": "review/c03-activation-head-b-binding-repair-areaC-v3-0042",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW/areaC-v3-20261006-0042.json"
+}
