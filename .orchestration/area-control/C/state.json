@@ -28,6 +28,11 @@
   ],
   "dependency_waits": [
     {
+      "node_id": "C03 Task6 launch-pack C",
+      "kind": "HARD_VERIFY_DEPENDENCY",
+      "required_state": "Do not dispatch a new launch-pack candidate until Task5 repaired B 9296c5fd13ad3e09d020bc2d94d435959b70cdf2 receives APPROVE + VERIFIED_PASS and tooling deep-auth candidate 2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4 receives APPROVE + VERIFIED_PASS. Prior generation 0034 is BLOCKED on the old B SHA 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4 and remains preserved, not current output. Fresh-reconcile all consumed dependencies before a new Task6 dispatch."
+    },
+    {
       "node_id": "C05 B05 coordinator source availability",
       "kind": "EXTERNAL_AUTHORITY",
       "required_state": "B-AUX response RESP-20261006-C-BAUX-0002 is NOT_OWNED and identifies no staging route. C05 remains PLANNED behind C04; re-route to shared authority only when C05 becomes transition-ready. Adopted blob 7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c differs from current integration blob a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e."
@@ -51,6 +56,8 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-blocked-candidate-disposition-20261006.json",
+    ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0034.json",
     ".orchestration/area-control/C/ledger/review-c03-tooling-materialized-base-deep-auth-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/verification-c03-tooling-materialized-base-deep-auth-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-deep-auth-review-v1-packet.json",
@@ -282,7 +289,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T08:22:25Z",
+  "updated_at": "2026-10-06T08:23:09Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
