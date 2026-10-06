@@ -1,0 +1,79 @@
+{
+  "schema_version": "area-transition-precheck.v1",
+  "area": "C",
+  "transition": "TASK3_TOOLING_TO_TASK4_EXECUTION_BASE_A",
+  "result": "READY_FOR_BOUNDED_TASK4_WRITER_DISPATCH",
+  "fresh_authority": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin_controller_area_B_AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "origin_controller_area_C_before_packet": "3308d1f06a8b472636aa1133a125454dbac9b43b",
+    "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "approved_plan_commit": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+  },
+  "accepted_predecessors": {
+    "task1_manifest": {
+      "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+      "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+      "branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+      "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+      "blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+      "sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+      "counts": {"unique_paths": 18, "REPLACE": 14, "ADD": 4, "DELETE": 0}
+    },
+    "dcm1": {
+      "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+      "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+      "branch": "integration/c03-dcm1-20261006-areaC-v3-0001",
+      "terminal_branch_head": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+      "acceptance": "ACCEPTED_FOR_TASK3_TOOLING_ONLY",
+      "review": "APPROVE at 5fcbe5be9378197d50786e9c8e582aedbb790e72",
+      "verification": "VERIFIED_PASS at d32bea1902a5a8661c12060bc14cbab415d43b2f"
+    },
+    "tooling_T": {
+      "candidate_sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+      "candidate_tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+      "branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+      "terminal_branch_head": "d24c3618ec9923965e086a60f0a3e44d2810765d",
+      "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+      "terminal_receipt_blob": "d95b0b65a2f8571e92fff05d5be3f09823946036",
+      "review": {"branch": "review/c03-tooling-20261006-areaC-v3-0011", "head": "481f77412605042574847bab0b07372ad86718e6", "receipt_blob": "dd0db170ef1cec0f9f043cff5595793d864e8161", "disposition": "APPROVE"},
+      "verification": {"branch": "verify/c03-tooling-20261006-areaC-v3-0012", "head": "b7cd0fda93cc52dfe1d574c815f4a91b6912a950", "receipt_blob": "368a1d9ba5bbd898715d7b3f8d6bd7a620dea804", "result": "VERIFIED_PASS"},
+      "acceptance_path": ".orchestration/area-control/C/ledger/c03-tooling-acceptance-v1.json",
+      "acceptance": "ACCEPTED_FOR_TASK4_EXECUTION_BASE_A_ONLY"
+    }
+  },
+  "dependency_reconciliation": {
+    "H3_C02_candidate": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "H3_C02_tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+    "H3_B02_candidate": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+    "H3_B02_tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+    "C02_indexer_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "C03_v1_0_2_core_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
+    "C03_v1_0_2_core_blob": "0c4f8c78ec58ec2f23edef9800c4b2ec4e9e14b6",
+    "C03_v1_0_2_core_json_blob": "9bb939d99529013fc906931ae1b95da689b3e5af",
+    "base_registry_indexer": "8400a3fb52945a539995b041f72f1c1370f64d40",
+    "historical_ledger_v1_digest": "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f",
+    "owner_decision": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 = A; excludes successor-enumeration/snapshot from this C03 scope"
+  },
+  "shared_surface_conflict_check": {
+    "active_C_tasks_before_transition": [],
+    "open_C_seams": [],
+    "B_AUX_head": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "other_area_product_branch_mutation": "NONE_OBSERVED",
+    "proposed_candidate_only_paths": [
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json"
+    ],
+    "canonical_main_or_integration_write": false
+  },
+  "open_constraints": [
+    "DCM1 exact materialization does not authorize C03 use/launch of src/vip_fvs/multi_source_index.py or src/vip_fvs/semantic_index.py; current workspace verifier flags both outside its source allowlist.",
+    "Reference-pack source/map integrity remains INPUT_NOT_AVAILABLE; no positive integrity claim is authorized.",
+    "Task A may update only the persistent_index_indexer registry tip and H3-C02 produced_contracts as specified. It must not promote vip_fvs_source_adapter or persistent_index_search or rewrite their historical producer authority."
+  ],
+  "observed_at": "2026-10-06T04:10:09Z"
+}

@@ -1,0 +1,83 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-EXECUTION-BASE-A",
+  "worker_generation": "areaC-v3-20261006-0013",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "precheck_path": ".orchestration/area-control/C/ledger/c03-task4-transition-precheck-20261006.json",
+  "packet_source": {"ref": "refs/remotes/origin/controller/area/C", "path": ".orchestration/area-control/C/ledger/c03-task4-execution-base-a-v1-packet.json", "instruction": "Fresh-fetch origin and read this immutable packet from current origin/controller/area/C. Reconcile all exact predecessor identities and required files before editing."},
+  "accepted_base_T": {
+    "candidate_sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "candidate_tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+    "branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+    "terminal_branch_head": "d24c3618ec9923965e086a60f0a3e44d2810765d",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+    "review_branch_head": "481f77412605042574847bab0b07372ad86718e6",
+    "verification_branch_head": "b7cd0fda93cc52dfe1d574c815f4a91b6912a950",
+    "acceptance_path": ".orchestration/area-control/C/ledger/c03-tooling-acceptance-v1.json"
+  },
+  "accepted_dependency_inputs": {
+    "task1_manifest_candidate": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "manifest_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "manifest_blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+    "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "manifest_counts": {"unique_paths": 18, "REPLACE": 14, "ADD": 4, "DELETE": 0},
+    "dcm1_candidate": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "dcm1_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "H3_C02_candidate": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "H3_C02_tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+    "H3_B02_candidate": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+    "H3_B02_tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+    "C02_indexer_source_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+  },
+  "candidate": {
+    "base_sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "base_tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+    "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "worktree": "/private/tmp/c03-execution-base-a-20261006-g05",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A/areaC-v3-20261006-0013.json"
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json",
+      ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A/areaC-v3-20261006-0013.json"
+    ],
+    "atlas_json_only": ["shared registry mirror persistent_index_indexer", "H3-C02 produced_contracts persistent_index_indexer"],
+    "atlas_json_forbidden": ["any H3-C03 state/core/overlay/candidate binding edits", "all other task-node changes", "Atlas/controller state outside the three listed Atlas artifacts"]
+  },
+  "task": "Build only approved execution-base A from exact verified Task 3 candidate T. First verify base SHA/tree, T acceptance/review/verification receipts and remote refs; fetch and verify the exact Task-1 manifest and 18 target blobs; confirm DCM1 ancestry and open boundary constraints. Then make only the five listed product-path changes. Advance persistent_index_indexer registry authority from 8400a3fb52945a539995b041f72f1c1370f64d40 to 875122c70f9b35bd6fae2a68d734f602bb7aeb84 with source experiments/persistent_local_index/indexer.py@44a7d4d931d5219efc781f8da54fab850ba8bcc1. Add only H3-C02 produced_contracts.persistent_index_indexer with that fingerprint; preserve H3-C02 consumed contracts/candidate generation. Preserve ledger-v1 snapshot sequence 1/digest and B01/B02 edge prefix exactly; make v2 sequence 2 with previous_snapshot commit 2cd6095587a957575f02c2b996e881ee26c6285a and digest 2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f; preserve exact Task 3-approved edge 3 and recompute canonical digest. Create H3-C03 v1.0.3 core files semantically identical to v1.0.2 except version, new core SHA-256, and consumed indexer fingerprint 8400a3fb... -> 875122c7.... Keep H3-C03 inactive/non-launchable on A: do not bind its Atlas or prompt-index authority, install overlay, set READY, generate launch pack, or unlock C04/C05. Do not promote source_adapter or persistent_index_search registry authority. Candidate branch is a reviewable proposal only; do not merge or modify canonical main, integration, another area's ref, or current controller authority.",
+  "required_checks": [
+    "Fresh-fetch and confirm main=9f95b25f93cf6e5011b966209d882bc0fb2e60e6, integration=2cd6095587a957575f02c2b996e881ee26c6285a, current Area C has accepted Task3 A-only disposition, runtime=68315403d288f124892f03b6552fef7f1dd3f54e, and this worktree HEAD/tree equal exact base T.",
+    "Verify Task1 manifest candidate/blob/digest and all 18 target blobs; verify DCM1 is ancestor of T and T's DONE/review/verification receipts are at the exact accepted hashes in the packet. Preserve the source allowlist and reference-pack concerns; do not claim those checks passed.",
+    "Verify only persistent_index_indexer changes in contract-registry and Atlas shared registry mirror; only H3-C02 produced_contracts adds this indexer fingerprint; no H3-C02 history/consumed/candidate data changes. Keep source_adapter and persistent_index_search registry entries byte-identical.",
+    "Verify ledger v1 snapshot digest and two-edge prefix remain unchanged; ledger v2 preserves the exact approved third edge, previous snapshot and canonical digest.",
+    "Verify H3-C03 v1.0.3 core semantics are identical to v1.0.2 except the three explicitly authorized identity/indexer fields; no successor-enumeration/snapshot scope is added. H3-C03 remains DIRTY_BY_CONTRACT_DELTA/non-launchable on A; no overlay/READY/launch pack/C04/C05.",
+    "Run PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py.",
+    "Run PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata and git diff --check.",
+    "Run scripts/verify-workspace.sh and record full exit/findings. Expected inherited findings include branch-not-main, reference-pack INPUT_NOT_AVAILABLE, and source allowlist flags; do not edit the verifier, allowlist, or reference pack.",
+    "Run effective gitleaks over exact base T to product candidate A; record commits/bytes/findings. Commit the product candidate, then write an immutable DONE/NEEDS_CONTEXT/BLOCKED/FAILED receipt on this branch, non-force push candidate and receipt, and verify fresh remote branch/receipt hashes. Do not report Task4 A accepted; it still requires independent gating review and exact verification."
+  ],
+  "forbidden_scope": [
+    "No C03 product implementation, tests/schema/script edits, C03 activation/overlay/READY, launch pack, C04/C05, source allowlist/reference pack changes, or paths outside the exact five product paths and unique receipt.",
+    "No merge, cherry-pick, rebase, force push, reset, clean, canonical main/integration mutation, another area's coordination-ref edit, or shared-authority adoption outside this bounded candidate.",
+    "No successor-enumeration/snapshot authority work; no retroactive source_adapter or persistent_index_search produced-contract authority.",
+    "No post-terminal receipt modification; do not treat chat as completion transport."
+  ],
+  "terminal_contract": {
+    "statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "receipt_fields": ["worker_mode PEER_THREAD", "requested Luna/gpt-6-luna/Medium", "observed routing or NOT_EXPOSED", "exact base/candidate SHA/tree", "exact changed paths", "required test/verifier results", "effective secret scan", "non-force push proof"],
+    "completion_transport": "Remote candidate branch and immutable Git terminal receipt."
+  },
+  "created_at": "2026-10-06T04:10:09Z"
+}
