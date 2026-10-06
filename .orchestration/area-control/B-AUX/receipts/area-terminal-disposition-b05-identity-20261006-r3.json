@@ -1,0 +1,90 @@
+{
+  "schema_version": "b-aux-area-terminal-disposition-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "coordination_ref": "refs/heads/controller/area/B-AUX",
+  "worker_mode": "CONTROLLER_INLINE",
+  "terminal_status": "OWNER_ACTION_REQUIRED",
+  "updated_from": ".orchestration/area-control/B-AUX/receipts/area-terminal-disposition-b05-identity-20261006-r2.json",
+  "authority_snapshot": {
+    "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "b_aux_base": "92904856462b2ed0c6ed1b9f3a8cd5c56c721907",
+    "area_c": "6f99273782bc800f29940a4dad445a44db1b9947",
+    "area_e": "87b43ff32c019b4bf592f31326e7db2907b3b36e",
+    "p0a": "c0e46c8cc8cdef9ba1cd441c622966e271cc28df",
+    "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
+  },
+  "preserved_authority_and_evidence": {
+    "approved_trust_license_policy": {
+      "decision": "H3-B05-LOCAL-SYNTHETIC-MODEL-TRUST-LICENSE-2026-10-05",
+      "source": "e94e1125630836ada8ef219305da47f9e6ba8b27:docs/decisions/2026-10-05-h3-b05-local-synthetic-model-trust-license-owner-decision.md",
+      "status": "APPROVED_BOUNDED_PROJECT_EVIDENCE_POLICY",
+      "scope": "B+D project evidence for already-present bytes and local synthetic admission only; download/protected media/deployment/redistribution remain false",
+      "candidate_224_disposition": "NOT_APPROVED_OR_FINALIZED",
+      "owner_reapproval_requested": false
+    },
+    "accepted_f4r": {
+      "candidate_sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+      "tree": "20dbdccd98ea3828044c570f9691e83ef57af05f",
+      "review_receipt_commit": "df5234565d0a47495cf493c9837d1247043ef38c",
+      "verification_receipt_commit": "1ccdee9b505408c7c26331899f794852a357f72a",
+      "scope": "Manifest-v2 publication integrity only; preserved without redo"
+    },
+    "processor_evidence": {
+      "candidate_ref": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+      "t1_processor_gate": "CERTIFIED",
+      "observed_configured_processor": "SiglipImageProcessor",
+      "observed_runtime_processor": "SiglipImageProcessorPil",
+      "observed_model_loads": 1,
+      "observed_network_attempts": 0,
+      "future_processor_binding_digest": "NOT_DEFINED_OR_APPROVED"
+    }
+  },
+  "phase_a_disposition": {
+    "design_candidate": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3",
+    "design_proposal": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g03.md",
+    "independent_review": "9bbfd7baef4c17b4d0191b08bff4b18645a097fd",
+    "review_disposition": "APPROVE_OWNER_PACKET_ONLY",
+    "contract_adoption": "NOT_ADOPTED",
+    "conclusion": "The approved trust/license policy does not settle candidate identity construction, exact-record T3 v2 split, processor_binding_digest, or purpose/space_id placement. These are new versioned architecture choices, not reapproval of the bounded trust/license policy.",
+    "identity_hash": "NOT_COMPUTED",
+    "candidate_224_admission": "NOT_MADE; NOT_ADMITTED",
+    "t4_t5_execution_authority": "NOT_GRANTED"
+  },
+  "minimum_owner_decision_packet": {
+    "reviewed_subject_candidate_sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3",
+    "independent_review_artifact_sha": "9bbfd7baef4c17b4d0191b08bff4b18645a097fd",
+    "decision_file": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g03.md",
+    "request": [
+      "Choose the subject/final identity graph and canonical digest rules, including exact trust-root and license-record digest treatment and the T3 v2 evidence/owner-attestation split needed to avoid the current embedded-owner cycle.",
+      "Choose whether exact purpose and space_id are in/transitive to final identity or adjacent mandatory equality/recomputation checks, preserving the four independent gate results and exact-purpose owner disposition under every option.",
+      "Authorize or reject a closed processor_binding_digest contract, its runtime/implementation closure and fallback rules, and the current single-weight v1 boundary; specify any compatible T1/T2/T3/T4/T5 schema/verifier/plan revisions.",
+      "Separately state whether T4 and/or T5 execution is authorized after compatible contract and plan reconciliation; this request does not seek reapproval of the already-approved bounded trust/license policy."
+    ],
+    "review_limit": "G04 approves packet clarity only; it does not choose or adopt any design alternative."
+  },
+  "b_minimal_e02": {
+    "writer_dispatched": false,
+    "p0a_blockers": [
+      "P0A-REMOTE-EXPECTED-OLD",
+      "P0A-ROOT-INVENTORY-COMPLETENESS"
+    ],
+    "canonical_authoritative_controller_ref": "NOT_OBSERVED",
+    "disposition": "WAITING_EXTERNAL_DEPENDENCY; no E02 product writer or successor authority prepared"
+  },
+  "other_independent_work": {
+    "safe_ready_tasks": [],
+    "read_only_reconciliation": "completed against fresh main, C/E refs, and P0A ref",
+    "next_action": "Await only the genuinely new identity/processor authority decision and P0A external correction; preserve the B-AUX claim and do not compute identity or launch T4/T5/E02"
+  },
+  "forbidden_actions_not_taken": [
+    "canonical-main or Remaining-Work Atlas mutation",
+    "candidate-224 identity or processor digest computation",
+    "candidate admission or T5 dispatch",
+    "F4R redo",
+    "download, provider, protected-media, deployment, or redistribution activity",
+    "B-Minimal+ E02 product writer dispatch"
+  ],
+  "created_at": "2026-10-06T19:09:00Z"
+}
