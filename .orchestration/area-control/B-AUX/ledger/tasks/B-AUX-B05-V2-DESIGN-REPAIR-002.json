@@ -1,0 +1,37 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-DESIGN-REPAIR-002",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-DESIGN-REPAIR-002",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "01a112c3-7ae4-7291-b257-ebdf6c5a114e",
+    "host_id": "local",
+    "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_LOCAL_PROJECT_WORKTREE",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "exact_base": {
+    "sha": "648684d523db395f43806ee1b24eddcd1473131a",
+    "tree": "953cbf0a2d33c63af07c942558b4ba8c3051182d",
+    "branch": "planning/baux-b05-v2-design-repair-001"
+  },
+  "review_basis": {
+    "disposition": "NEEDS_REVISION",
+    "review_commit": "082a7465a0828c3751aa7dbe4ff856a9d924d3b0",
+    "finding": "B05-V2-DR-004"
+  },
+  "write_domain": [
+    "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-repair-receipt-002.json"
+  ],
+  "write_mode": "EXCLUSIVE_CANDIDATE_WORKTREE",
+  "required_terminal_handoff": ["candidate SHA/tree", "exact changed paths", "five non-conflicting field type assertions", "checks", "actual routing"],
+  "created_at": "2026-10-06T23:45:00+03:00"
+}
