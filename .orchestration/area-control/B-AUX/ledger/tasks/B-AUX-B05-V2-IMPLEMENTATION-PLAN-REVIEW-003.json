@@ -3,15 +3,37 @@
   "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-003",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "SUPERSEDED_BY_REVIEW_005",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-IMPLEMENTATION-PLAN-REVIEW-003",
   "worker_mode": "PEER_THREAD",
-  "worker": {"thread_id": "NOT_OBSERVED", "client_thread_id": "client-new-thread:9583c028-e82d-4d73-a3a7-637e13784761", "host_id": "local", "requested_family": "Luna", "requested_model": "gpt-6-luna", "requested_reasoning": "medium", "effective_model": "NOT_OBSERVED", "effective_reasoning": "NOT_OBSERVED"},
-  "exact_candidate": {"sha": "fca324988f201e04ea3c768ac16c4a7864084f17", "tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9", "branch": "baux/b05-plan-review-003", "worktree": "/private/tmp/baux-b05-v2-implementation-plan-review-003"},
-  "write_domain": ["docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-independent-review-003.md", "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-review-receipt-003.json"],
+  "worker": {
+    "thread_id": "NOT_OBSERVED",
+    "client_thread_id": "client-new-thread:9583c028-e82d-4d73-a3a7-637e13784761",
+    "host_id": "local",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "exact_candidate": {
+    "sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9",
+    "branch": "baux/b05-plan-review-003",
+    "worktree": "/private/tmp/baux-b05-v2-implementation-plan-review-003"
+  },
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-independent-review-003.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-review-receipt-003.json"
+  ],
   "write_mode": "EXCLUSIVE_REVIEW_WORKTREE_NO_PLAN_EDITS",
   "created_at": "2026-10-07T09:15:00+03:00",
   "scope": "Fresh independent gating review of the exact repaired plan against approved design, owner decision, runtime and planning policy, and all previous findings. Specifically verify stable selected_component_id contract and rejection/test coverage, T5 refusal versus identity-bound NOT_ADMITTED semantics, and preservation of all prior repairs and scope boundaries. Do not edit plan or implementation.",
-  "terminal": null
+  "terminal": {
+    "status": "SUPERSEDED_NO_MATERIALIZED_REVIEW_WORKER",
+    "review_approval_commit": "614a3d1f1becd5409c0b53e5966ec1a59d6b24d2",
+    "review_disposition": "APPROVE",
+    "reason": "No corresponding actual thread, checked-out worktree, remote review branch, or review artifacts were found; the exact plan has now received a completed independent APPROVE from review-005. Any late client-only request has no remaining write authorization."
+  }
 }

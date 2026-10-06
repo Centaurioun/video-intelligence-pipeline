@@ -1,0 +1,70 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "PREPARED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-IMPLEMENTATION-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "NOT_DISPATCHED",
+    "client_thread_id": "NOT_DISPATCHED",
+    "host_id": "local",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "base": {
+    "plan_candidate_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "plan_candidate_tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9",
+    "accepted_design_sha": "bf04ee5f461085adadbcc32b54aa5f40d6e64dc5",
+    "owner_decision_sha": "94626d7bc79194230703adcd9e806fe29bf8a4b2",
+    "exact_plan_verification_commit": "4d8a600b559787fe32da2ea2194f73150c74020a",
+    "plan_review_disposition": "APPROVE",
+    "plan_review_commit": "614a3d1f1becd5409c0b53e5966ec1a59d6b24d2"
+  },
+  "worker_lane": {
+    "branch": "baux/b05-v2-implementation-001",
+    "worktree": "NOT_DISPATCHED",
+    "starting_commit": "fca324988f201e04ea3c768ac16c4a7864084f17"
+  },
+  "write_domain": [
+    "src/b05_identity_v2/",
+    "schemas/b05-identity-processor-v2/",
+    "tests/b05_identity_v2/",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-contract-map.json",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-test-matrix.json",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-golden-vectors.json",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-implementation-receipt.json"
+  ],
+  "read_scope": [
+    "the exact plan and design pinned in base",
+    "docs/decisions/2026-10-06-b05-identity-processor-owner-decision.md",
+    "Manifest-v2 pinned plan and test matrix cited by the B05 plan",
+    "existing v1 schemas, source records, canonical_json.py, and focused tests required by the plan"
+  ],
+  "write_mode": "EXCLUSIVE_IMPLEMENTATION_WORKTREE; SINGLE_SEQUENTIAL_OWNER_FOR_PLAN_TASKS_1_TO_5; TDD_REQUIRED",
+  "scope": "Execute the exact reviewed B05 v2 plan tasks 1-5 sequentially in their listed order; commit after each task; run all exact planned focused, compatibility, static, schema-validator, matrix and receipt checks. Use only synthetic in-memory/temporary fixtures. Follow repository routine dependency recovery for jsonschema==4.26.0 in an isolated Goal-local environment if needed; do not add it as a runtime dependency.",
+  "hard_boundaries": [
+    "No candidate-224 identity or admission computation",
+    "No candidate-specific trust/license disposition finalization",
+    "No T4/T5 execution, canonical dispatch, admission execution, or model/provider/network operation",
+    "No Manifest-v2 parser/file-set/publication implementation duplication",
+    "No v1 artifact changes",
+    "No canonical main, Atlas, controller-authority, or shared-area mutation",
+    "No push under the implementation plan; return candidate commit/tree and receipts for controller disposition",
+    "No schema-validator-unavailable claim of pass; report BLOCKED/NOT_READY if authorized prerequisite recovery is exhausted"
+  ],
+  "completion_contract": [
+    "Plan tasks 1-5 completed and committed in order with TDD RED evidence and GREEN outputs",
+    "All plan-named test commands run and outputs recorded truthfully",
+    "All 15 schemas validate through Draft202012Validator plus FormatChecker in the authorized environment",
+    "All golden vectors, exact matrix mappings, v1 byte-preservation, compileall, JSON and diff checks pass",
+    "Implementation receipt records exact base/head/tree, paths, dependency environment/version, results, and explicit non-runs/open evidence",
+    "Worker handoff includes actual worker mode, requested and observed routing separately, exact candidate, changed paths, test entrypoints/results, Problems and durable receipt path"
+  ],
+  "terminal": null
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": "b-aux-gating-review-adoption-v1",
+  "area": "B-AUX",
+  "task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "worker_mode": "CONTROLLER_INLINE_ADJUDICATION",
+  "candidate": {
+    "sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9",
+    "plan": "docs/superpowers/plans/2026-10-07-h3-b05-identity-processor-binding-v2-implementation-plan.md",
+    "plan_verification": "VERIFIED_PASS",
+    "exact_verifier_commit": "4d8a600b559787fe32da2ea2194f73150c74020a"
+  },
+  "independent_review": {
+    "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-005.json",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED",
+    "thread_id": "01a11336-ce14-7932-8cb4-4a43dbcf3479",
+    "review_branch": "baux/b05-plan-review-005",
+    "review_commit": "614a3d1f1becd5409c0b53e5966ec1a59d6b24d2",
+    "review_tree": "23321255ab65cc5a426564ab82ef125833b23498",
+    "review_worktree": "/private/tmp/baux-b05-plan-review-005",
+    "disposition": "APPROVE",
+    "findings": [],
+    "changed_paths": [
+      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-independent-review-005.md",
+      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-review-receipt-005.json"
+    ],
+    "worker_thread_id_observation": "NOT_OBSERVED_IN_WORKER_METADATA; actual thread id confirmed by controller create_thread response and terminal wait_threads snapshot",
+    "terminal_status": "COMPLETED_IDLE"
+  },
+  "previous_dispatch_reconciliation": {
+    "review_003": {
+      "client_thread_id": "client-new-thread:9583c028-e82d-4d73-a3a7-637e13784761",
+      "thread_id": "NOT_OBSERVED",
+      "disposition": "SUPERSEDED_BY_REVIEW_005_APPROVE; no materialized thread, checkout, or review artifact was found in available active/archive/local evidence"
+    },
+    "review_004": {
+      "client_thread_id": "client-new-thread:bbb922a6-a688-487c-b712-7226ae21269d",
+      "thread_id": "NOT_OBSERVED",
+      "disposition": "SUPERSEDED_BY_REVIEW_005_APPROVE; project-bound route returned only a client handle, with no materialized thread, checkout, or review artifact found"
+    }
+  },
+  "controller_disposition": "ACCEPT_REVIEW_GATE; implementation may begin only within the exact reviewed plan and its write boundaries",
+  "source_history_integrated": "Merge c58deb3a6e4bf0c8c2c8d0032db500069cf42ade preserves the exact candidate plan and review commits as ancestors on refs/heads/controller/area/B-AUX.",
+  "observed_at": "2026-10-07T01:07:32+03:00"
+}
