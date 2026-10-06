@@ -1,0 +1,26 @@
+{
+  "reconciliation_id": "H3-E04-G13-PREWRITER-GATES-RECONCILIATION-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g13.json",
+  "task_packet_blob": "5633ac17a79c7dc79eb39fdd9a2b772abcf9e701",
+  "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "candidate_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "candidate_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "review": {
+    "branch": "review/h3-e04-g13-prewriter-20261006-g01",
+    "head": "19ac09ffa389fd00eea4659083a2880ff8f6e249",
+    "tree": "a23e7cd1394361731cfc70132c03a5d28d665a50",
+    "receipt": ".orchestration/worker-receipts/E/H3-E04-G13-PREWRITER-REVIEW-20261006-G01/g01.json",
+    "status": "NEEDS_WORK",
+    "finding": "G13-WRITE-DOMAIN-001: g13 write domain authorized mutation of prior g12 terminal receipt and omitted g13 terminal receipt"
+  },
+  "exact_verification": {
+    "branch": "verification/h3-e04-g13-prewriter-20261006-g01",
+    "head": "8f58b4d5fd768d8aa363760414d07e8a13a49cbd",
+    "tree": "3101042fa1b747ac9b5a909b92a9b61d0a8e5f7d",
+    "receipt": ".orchestration/worker-receipts/E/H3-E04-G13-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
+    "status": "VERIFIED_PASS"
+  },
+  "disposition": "SUPERSEDED_BEFORE_WRITER; review NEEDS_WORK controls; g13 exact verification passes its checked invariants but did not identify the review write-domain defect. No product writer dispatched.",
+  "current_successor": "g14 then g15, g16, and g17 according to state.json"
+}

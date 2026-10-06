@@ -398,7 +398,8 @@
     ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-dispatch-pin-correction-20261006-g01.json",
     ".orchestration/worker-receipts/E/H3-E04-G15-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g17-prewriter-gates-reconciliation-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E04-g17-product-dispatch-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E04-g17-product-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-g13-prewriter-gates-reconciliation-20261006-g01.json"
   ],
   "updated_at": "2026-10-06T10:29:32+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
@@ -1040,13 +1041,20 @@
     "review_branch": "review/h3-e04-g13-prewriter-20261006-g01",
     "review_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g13-prewriter-review-dispatch-20261006-g01.json",
     "review_client_thread_id": "client-new-thread:d1a93bf8-5c16-40c1-8aa3-23b229d35708",
-    "review_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "review_status": "NEEDS_WORK_RECONCILED",
     "verification_task": ".orchestration/area-control/E/tasks/H3-E04-G13-PREWRITER-EXACT-VERIFY-20261006-G01.json",
     "verification_branch": "verification/h3-e04-g13-prewriter-20261006-g01",
     "verification_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g13-prewriter-exact-verify-dispatch-20261006-g01.json",
     "verification_client_thread_id": "client-new-thread:06399ece-0222-46c3-9f33-9d367feefd7d",
-    "verification_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
-    "supersession_reason": "Prewriter controller audit found lane_record_path still pointed to g12 lane record. Existing review/verification gate peers remain scoped to immutable g13 packet and will not gate writer/adoption."
+    "verification_status": "VERIFIED_PASS_RECONCILED_NOT_ADOPTED_PACKET_SUPERSEDED",
+    "supersession_reason": "Prewriter controller audit found lane_record_path still pointed to g12 lane record. Existing review/verification gate peers remain scoped to immutable g13 packet and will not gate writer/adoption.",
+    "review_head": "19ac09ffa389fd00eea4659083a2880ff8f6e249",
+    "review_receipt": ".orchestration/worker-receipts/E/H3-E04-G13-PREWRITER-REVIEW-20261006-G01/g01.json",
+    "verification_head": "8f58b4d5fd768d8aa363760414d07e8a13a49cbd",
+    "verification_receipt": ".orchestration/worker-receipts/E/H3-E04-G13-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
+    "gates_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g13-prewriter-gates-reconciliation-20261006-g01.json",
+    "writer_dispatched": false,
+    "verification_tree": "3101042fa1b747ac9b5a909b92a9b61d0a8e5f7d"
   },
   "latest_e04_g14": {
     "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g14.json",
