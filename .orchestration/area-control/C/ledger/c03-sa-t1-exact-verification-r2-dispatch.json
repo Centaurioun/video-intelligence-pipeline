@@ -15,7 +15,16 @@
   "candidate_base_tree": "5ec495de920ee473162c7a0c7fc3a1ec43dee619",
   "consumed_candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
   "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-EXACT-VERIFICATION/areaC-v3-20261006-0006.json",
-  "dispatch_status": "PREPARED_NOT_DISPATCHED",
+  "dispatch_status": "ACCEPTED",
   "supersedes_generation": "areaC-v3-20261006-0004",
-  "created_at": "2026-10-06T05:33:00+03:00"
+  "created_at": "2026-10-06T05:33:00+03:00",
+  "peer_thread_id": "01a10efa-29b3-7112-a792-ca077fcdeb27",
+  "accepted_at": "2026-10-06T05:40:00+03:00",
+  "project_bound_attempt": {
+    "result": "ACCEPTED",
+    "thread_id": "01a10efa-29b3-7112-a792-ca077fcdeb27",
+    "host_id": "local",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "medium"
+  }
 }
