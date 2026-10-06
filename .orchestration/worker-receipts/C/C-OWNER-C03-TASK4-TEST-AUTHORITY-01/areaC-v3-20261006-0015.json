@@ -1,0 +1,105 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C-OWNER-C03-TASK4-TEST-AUTHORITY-01",
+  "worker_generation": "areaC-v3-20261006-0015",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "status": "DONE",
+  "status_reason": "Corrected the three authorized C03 transition-ledger regression-test assumptions with test-only edits. The packet-prescribed five-file suite passed in the existing project .venv after adding scripts to PYTHONPATH. The separately approved-plan .venv-gate0 interpreter could not collect tests because jsonschema is absent; no environment or dependency mutation was made.",
+  "base": {
+    "sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "tree": "c874b4f8790186a922b6a42a318c2cb36a7b3b3c"
+  },
+  "product_candidate": {
+    "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "status": "UNCHANGED"
+  },
+  "candidate": {
+    "branch": "repair/c03-task4-test-support-areaC-v3-0015",
+    "test_commit_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "test_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "changed_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ]
+  },
+  "tdd": {
+    "red": [
+      {
+        "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py::test_exact_c03_v2_edge_three_validates_and_wrong_evidence_fails tests/scripts/test_contract_transition_ledger_schema.py::test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot",
+        "result": "1 passed, 1 failed in 1.33s; the schema test asserted that its current three-edge fixture was valid after appending a synthetic edge, but validation rejected the resulting four-edge history."
+      },
+      {
+        "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+        "result": "220 passed, 2 failed in 136.65s; stale assertions expected the current ledger to be v1/two-edge and expected B02 to remain the tip, while the approved C02 edge is current edge 3."
+      }
+    ],
+    "green": [
+      {
+        "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py::test_concrete_b01_b02_history tests/scripts/test_remaining_work_contracts.py::test_valid_v3_ledger_with_v1_registry_refuses_with_tip_mismatch tests/scripts/test_remaining_work_contracts.py::test_exact_c03_v2_edge_three_validates_and_wrong_evidence_fails tests/scripts/test_contract_transition_ledger_schema.py::test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot",
+        "result": "4 passed in 1.82s"
+      },
+      {
+        "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+        "result": "223 passed in 135.82s"
+      }
+    ],
+    "asserted_history": {
+      "historical_v1_commit": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "historical_v1_digest": "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f",
+      "historical_prefix": ["H3-B01:1", "H3-B02:2"],
+      "current_edge_3_producer": "H3-C02",
+      "current_edge_3_result_and_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+    }
+  },
+  "required_checks": {
+    "packet_exact_suite_with_declared_pythonpath": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "COLLECTION_FAILED: ModuleNotFoundError: No module named remaining_work_contracts; the packet PYTHONPATH omits scripts."
+    },
+    "approved_plan_suite_with_gate0_python": {
+      "requested_command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "worktree_relative_result": "FAILED: .venv-gate0/bin/python does not exist in the prepared worktree.",
+      "available_interpreter_result": "Using /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python with PYTHONPATH=src:. failed collection because jsonschema is not installed in that interpreter.",
+      "environment_corrected_suite": {
+        "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+        "result": "223 passed in 192.12s"
+      },
+      "prerequisite_recovery": {
+        "package": "jsonschema==4.26.0 and its declared dependencies: attrs, jsonschema-specifications, referencing, rpds-py, typing-extensions",
+        "manager": "pip 24.0",
+        "environment": "/private/tmp/c03-task4-test-support-20261006-g15-prereqs (isolated task-local target; shared .venv-gate0 not mutated)",
+        "install_command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pip install --target /private/tmp/c03-task4-test-support-20261006-g15-prereqs jsonschema==4.26.0",
+        "network": "Public package index retrieval used for the Python 3.11 compatible rpds-py wheel; remaining wheels were available from cache."
+      }
+    },
+    "atlas_verifier": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS"
+    },
+    "git_diff_check": "PASS",
+    "effective_secret_scan": {
+      "command": "gitleaks git --log-opts='d0d14c77d9ece805ded50b81af6c33ecc22fabe3..1c3725039b0b844249d7273a4aed4ffaf3f1650e' --redact",
+      "result": "PASS; 1 commit, approximately 4.12 KB scanned, no leaks found."
+    }
+  },
+  "remote_push": {
+    "mode": "non-force",
+    "command": "git push origin HEAD:refs/heads/repair/c03-task4-test-support-areaC-v3-0015",
+    "test_candidate_status": "PUSHED_AND_FRESH_FETCH_VERIFIED",
+    "observed_remote_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e"
+  },
+  "preservation": {
+    "historical_terminal_receipts": "Both historical terminal-receipt versions were left untouched.",
+    "product_candidate": "No product candidate paths or authority were changed."
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK4-TEST-AUTHORITY-01/areaC-v3-20261006-0015.json"
+}
