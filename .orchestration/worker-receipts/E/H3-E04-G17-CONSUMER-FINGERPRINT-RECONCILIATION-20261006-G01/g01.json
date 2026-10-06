@@ -1,0 +1,83 @@
+{
+  "receipt_id": "H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01",
+  "status": "RESOLVED",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01.json",
+  "lane": {
+    "branch": "reconciliation/h3-e04-g17-consumer-fingerprint-20261006-g01",
+    "base_sha": "1522a6bff521d7c4379aedef9d6131c189a76e5e",
+    "write_mode": "EXCLUSIVE_RECEIPT_ONLY"
+  },
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+    "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "terminal_head": "acdd476de0eac2c521300222463b695f5397446f",
+    "terminal_tree": "3017bd63ef92df1f8072727f1340dc6df395bdb3",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
+    "terminal_receipt_blob": "22dd84160cb1f72701a07807411805604741035e",
+    "terminal_parent_is_candidate": true
+  },
+  "accepted_e03_dependency": {
+    "authority": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    "authority_blob": "3a0e143d5aee093a067b59aadb4529865f2f80db",
+    "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "source_path": "src/vip_fvs/real_plan.py",
+    "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "api": "vip_fvs.real_plan.rebind_real_plan_selections",
+    "candidate_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "candidate_matches_accepted_source": true
+  },
+  "consumer_fingerprint": {
+    "reconciliation": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
+    "reconciliation_blob": "35507233627f4936239dd2bebda7ebbb604a7420",
+    "transition": {
+      "from": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+      "to": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "algorithm": "exact Git blob SHA of src/vip_fvs/real_plan.py"
+    },
+    "candidate_consumer_path": "src/vip_fvs/local_preview.py",
+    "candidate_consumer_blob": "5164abaa2bd11e2d5640eb8702ffbbc841c30c10",
+    "call_order_and_dataflow": [
+      "Requires v3 lineage-bearing real plan and at least two placements.",
+      "Reconstructs each supplied ReviewBundle and HumanDecisionArtifact from sealed records and requires current E01 validation.",
+      "Calls rebind_real_plan_selections(artifacts, tuple(checked)) before authorization digest-pin checks and before rendering/tool work.",
+      "Derives ordered tuples of ReviewBundle record_digest, dependency_digest, and HumanDecision record_digest from returned verified selections; compares each with v2 authorization pins and refuses SEALED_RECORD_PIN_MISMATCH on divergence."
+    ],
+    "issue": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+    "issue_disposition": "Resolved by exact lineage rebind and ordered sealed-record/dependency digest validation on accepted E03 v3 source."
+  },
+  "generated_test": {
+    "path": "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "candidate_blob": "4d442b14b59306ad871399288b8037fb23da5df9",
+    "coverage_observed": [
+      "Generated two-placement sealed successor plan reaches preview renderer.",
+      "Alternate sealed HumanDecision with same projection is refused through REAL_PLAN_LINEAGE_MISMATCH.",
+      "Altered ReviewBundle record with unchanged dependency digest is refused through REAL_PLAN_LINEAGE_MISMATCH.",
+      "Authorization ordered ReviewBundle-record pin mismatch is refused through SEALED_RECORD_PIN_MISMATCH.",
+      "Altered plan-lineage fields are refused."
+    ],
+    "candidate_terminal_receipt_test_evidence": "Focused generated integration file reported PASS: 13 passed; 1.30s."
+  },
+  "historical_reconciliation": {
+    "prior_g01": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json",
+    "prior_g01_blob": "c45f598f1945a58910b3d8bf52c176d2399b32ce",
+    "historical_sha_typo_correction": ".orchestration/area-control/E/receipts/H3-E04-v3-accepted-dependency-pin-correction-20261006-g01.json",
+    "correction_blob": "a763140ddb586ebb7fac375c5751c534f6ebb3d8",
+    "disposition": "Preserved unchanged. Current g02 successor supersedes g01 and pins accepted E03 SHA/blob transition; correction receipt corroborates historical SHA typo repair."
+  },
+  "verification": {
+    "fresh_fetch": "PASS",
+    "candidate_and_terminal_refs_and_trees": "PASS exact packet values; terminal commit parent is candidate SHA",
+    "accepted_e03_api_and_candidate_source_blob": "PASS exact Git blob match",
+    "consumer_and_generated_test_blobs": "PASS exact packet-pinned Git blobs",
+    "g02_reconciliation_blob_and_transition": "PASS exact packet-pinned blob and transition",
+    "scope": "Receipt-only change; no product, shared authority, schema, core/overlay, or E03 source edits. No protected/archive media, provider/cloud, model operation, production render/export, or Gate promotion.",
+    "workspace_verifier": {
+      "command": "./scripts/verify-workspace.sh",
+      "result": "FAIL with 2 findings: local branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE.",
+      "high_confidence_secret_scan": "PASS: no tracked-file matches",
+      "scope": "Repository-wide verifier findings are outside this receipt-only lane; no workspace state was altered to address them."
+    }
+  }
+}
