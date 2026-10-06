@@ -22,13 +22,14 @@
     }
   ],
   "active_tasks": [
-    "C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0071"
+    "C03-LIFECYCLE-V103-INDEPENDENT-REVIEW/areaC-v3-20261006-0072",
+    "C03-LIFECYCLE-V103-EXACT-VERIFICATION/areaC-v3-20261006-0073"
   ],
   "dependency_waits": [
     {
       "node_id": "C03 Task6 launch-pack C",
       "kind": "HARD_VERIFY_DEPENDENCY",
-      "required_state": "Task6 is accepted. C03 peer generation 0071 is recovering the first preflight-only blocked attempt: packet preflight must run from accepted C, then workspace preflight against exact-A branch 0025. No product changes exist yet; C04/C05 remain PLANNED."
+      "required_state": "C03 implementation candidate 3bd2e767cf4edf67a7dda834eaa72391c9c6777e/tree fb211f865e6adad03a8741ec7ccdbbb026d43b23 is BUILD_GREEN with 37 focused tests, exact preflights and scope record. Fresh independent Luna Medium review 0072 and exact verification 0073 are active concurrently. C03 remains unaccepted pending both gates; C04/C05 remain locked."
     },
     {
       "node_id": "C05 B05 coordinator source availability",
@@ -43,7 +44,7 @@
     {
       "node_id": "C03 accepted predecessor code and frozen indexer contract reconciliation",
       "kind": "EXTERNAL_AUTHORITY",
-      "required_state": "Task6 is accepted. C03 peer generation 0071 is recovering the first preflight-only blocked attempt: packet preflight must run from accepted C, then workspace preflight against exact-A branch 0025. No product changes exist yet; C04/C05 remain PLANNED."
+      "required_state": "C03 implementation candidate 3bd2e767cf4edf67a7dda834eaa72391c9c6777e/tree fb211f865e6adad03a8741ec7ccdbbb026d43b23 is BUILD_GREEN with 37 focused tests, exact preflights and scope record. Fresh independent Luna Medium review 0072 and exact verification 0073 are active concurrently. C03 remains unaccepted pending both gates; C04/C05 remain locked."
     },
     {
       "node_id": "C03 Task6 launch-pack C final acceptance",
@@ -54,6 +55,11 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verify-0073-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verify-0073-packet.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-review-0072-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-review-0072-packet.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-candidate-checkpoint-0071.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-preflight-debug-0070.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-implementation-0071-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-implementation-0071-packet.json",
@@ -361,11 +367,21 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T11:20:00Z",
+  "updated_at": "2026-10-06T11:28:00Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
   "terminal_inactive_tasks": [
+    {
+      "task": "C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0071",
+      "status": "BUILD_GREEN; exact candidate 3bd2e767; 37 focused tests pass; pending independent review 0072 and exact verification 0073",
+      "receipt": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0071.json",
+      "branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
+      "terminal_head": "ab519b9ebab8fe43e6256430d5455bada6434ca6",
+      "candidate_sha": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+      "candidate_tree": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+      "receipt_blob": "a39a770135113008a1b8cb8045a66161fc299980"
+    },
     {
       "task": "C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0070",
       "status": "BLOCKED before implementation due incorrect packet-preflight cwd; no product changes; checkpoint preserved and corrected in 0071",

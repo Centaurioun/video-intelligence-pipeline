@@ -1,0 +1,64 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-LIFECYCLE-V103-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0073",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "task_id": "H3-C03",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "EXACT_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "candidate_sha": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+    "candidate_tree": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+    "candidate_branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
+    "candidate_terminal_head": "ab519b9ebab8fe43e6256430d5455bada6434ca6",
+    "candidate_commit_parent": "2eefb57a2fdc3ef0408183fe8d8f91f1372003f2",
+    "candidate_terminal_receipt_blob": "a39a770135113008a1b8cb8045a66161fc299980",
+    "execution_base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "execution_base_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "launch_pack_C": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "accepted_Task6": ".orchestration/area-control/C/ledger/c03-task6-acceptance-20261006.json",
+    "write_paths": [
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0071-progress.json"
+    ],
+    "dependency_heads": {
+      "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "H3-C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1"
+    }
+  },
+  "worker_branch": "verify/c03-lifecycle-v103-areaC-v3-0073",
+  "worker_worktree": "/private/tmp/c03-lifecycle-v103-verify-areaC-v3-0073",
+  "exclusive_write_paths": [
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION/areaC-v3-20261006-0073.json"
+  ],
+  "read_scope": [
+    "AGENTS.md",
+    "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+    "docs/superpowers/specs/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-design.md",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+    ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0071.json",
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0071-progress.json",
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    "src/vip_fvs/real_source_service.py",
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/storage.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py"
+  ],
+  "forbidden_scope": "Do not edit candidate or support files, do not amend/overwrite worker receipts, do not change Atlas/controller authority, do not launch C04/C05, only commit/push your unique receipt path.",
+  "task": "Fresh exact verification of H3-C03 candidate 3bd2e767cf4edf67a7dda834eaa72391c9c6777e/tree fb211f865e6adad03a8741ec7ccdbbb026d43b23. Verify candidate is exact, parent/base ancestry A, terminal writer receipt and progress bind candidate, changed-path domain exact, no unsupported contract delta, no C04/C05 unlock. Re-run: PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py; also git diff --check. Validate packet/workspace preflight PASS evidence from writer receipt and fresh accepted C; inspect all required behaviors and TDD evidence including acknowledged NOT_OBSERVED initial chronological RED. Return VERIFIED_PASS only if evidence and exact tests satisfy the frozen plan; otherwise VERIFIED_FAIL/NEEDS_CONTEXT with precise evidence.",
+  "required_commands": [
+    "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "git diff --check"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION/areaC-v3-20261006-0073.json"
+}

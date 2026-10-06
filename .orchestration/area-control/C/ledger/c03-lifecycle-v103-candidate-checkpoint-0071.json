@@ -1,0 +1,20 @@
+{
+  "schema_version": "c03-build-candidate-checkpoint.v1",
+  "area": "C",
+  "task": "H3-C03",
+  "generation": "areaC-v3-20261006-0071",
+  "candidate_sha": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+  "candidate_tree": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+  "candidate_branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
+  "candidate_terminal_branch_head": "ab519b9ebab8fe43e6256430d5455bada6434ca6",
+  "base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "base_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+  "writer_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0071.json",
+  "writer_receipt_blob": "a39a770135113008a1b8cb8045a66161fc299980",
+  "changed_paths": [
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0071-progress.json"
+  ],
+  "gate_state": "BUILD_GREEN; fresh independent review 0072 + exact verification 0073 dispatched concurrently; C03 unaccepted; C04/C05 locked"
+}
