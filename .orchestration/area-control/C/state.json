@@ -668,5 +668,27 @@
       "status": "PEER_ROUTING_CORRECTION_BLOCKED",
       "receipt": "none; thread remained inert before repository access"
     }
-  ]
+  ],
+  "turn_boundary_sync": {
+    "canonical_main": {
+      "local_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "origin_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "status": "SYNCED"
+    },
+    "active_execution_checkout": {
+      "branch": "integration/h3-a07-verified-adoption-20261005",
+      "local_sha": "4af4c90d47eac0531191c11c76516c2590d70e37",
+      "origin_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "ahead_behind": "0/6",
+      "dirty_status_entries": 62,
+      "status": "SYNC_BLOCKED_PRESERVED",
+      "action": "No fast-forward or cleanup attempted because the checkout contains pre-existing tracked and untracked state."
+    },
+    "controller_coordination_worktree": {
+      "branch": "controller/area/C",
+      "local_sha": "ccfa2398e9c97381e3637d9d2bb86b10d1203695",
+      "origin_sha": "ccfa2398e9c97381e3637d9d2bb86b10d1203695",
+      "status": "SYNCED"
+    }
+  }
 }
