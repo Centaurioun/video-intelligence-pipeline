@@ -1,0 +1,41 @@
+{
+  "schema_version": "area-e-peer-dispatch-receipt-v1",
+  "receipt_id": "H3-E04-multiplacement-preview-dispatch-20261006-g07",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g07",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "peer_lifecycle": "PEER_WORKER_LIFECYCLE_V2",
+  "bootstrap": {
+    "primitive": "mcp__codex_app__create_thread",
+    "target": "PROJECTLESS_TOP_LEVEL_LOCAL",
+    "initial_routing_override": "OMITTED",
+    "initial_prompt": "BOOTSTRAP_ONLY; NO PRODUCT INSPECTION, WRITES, TESTS, REVIEW OR VERIFICATION",
+    "returned_thread_id": "01a10ff9-9c33-7473-a813-aa289a244966",
+    "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+    "project_bound_attempt": "NOT_ATTEMPTED; projectless compatibility route used from runtime package's documented Codex App wrapper evidence"
+  },
+  "routing_correction": {
+    "primitive": "mcp__codex_app__send_message_to_thread",
+    "thread_id": "01a10ff9-9c33-7473-a813-aa289a244966",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "accepted": true,
+    "substantive_work_authorized_after_correction": true
+  },
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g07",
+    "worktree": "/private/tmp/h3-e04-multiplacement-preview-20261006-g07",
+    "base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g07/g07.json"
+  },
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g07.json",
+  "completion_transport": "REMOTE_CANDIDATE_BRANCH_AND_TERMINAL_RECEIPT_ONLY; NO WAIT_FOR_CHAT",
+  "created_at": "2026-10-06T10:25:00+03:00"
+}
