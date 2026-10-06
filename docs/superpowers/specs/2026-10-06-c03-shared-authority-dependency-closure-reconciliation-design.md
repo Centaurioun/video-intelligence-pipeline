@@ -1,7 +1,7 @@
 # H3-C03 Shared-Authority Dependency-Closure Reconciliation Design
 
 **Date:** 2026-10-06  
-**Status:** APPROVED AFTER PLANNING-DISCOVERY AMENDMENT; IMPLEMENTATION-PLANNING AUTHORIZED  
+**Status:** AMENDED AGAIN AFTER WORKSPACE-PREFLIGHT DISCOVERY; OWNER RE-REVIEW REQUIRED  
 **Task:** `H3-C03-SHARED-AUTHORITY-DEPENDENCY-CLOSURE-RECONCILIATION`
 
 ## 1. Purpose
@@ -514,6 +514,23 @@ Unlike the historical E02 materialization, C03 DCM1 is exact blob projection.
 
 The C03 materialized-base validator must validate that projection directly rather than pretending it was a Git merge.
 
+### 9.3 Workspace-preflight semantics for authenticated projection bases
+
+Current workspace preflight normally requires every `dependency_heads` commit to be an ancestor of the worktree HEAD.
+
+That rule is correct for ordinary launches and for historical merge-based materializations, but it is not a valid proof for C03-DCM1 because this design deliberately uses exact blob projection rather than Git merge ancestry.
+
+Therefore `scripts/preflight-remaining-work-launch.py` may be amended narrowly:
+
+- packet preflight MUST first authenticate the C03 materialized-base profile successfully;
+- workspace HEAD MUST still descend from the exact overlay `base_sha`;
+- when packet checks report `materialized_base = AUTHENTICATED`, workspace preflight must treat the exact dependency-head materialization as proven by the authenticated profile/reconciliation record rather than requiring raw Git ancestry to each dependency commit;
+- the workspace result must expose that distinction explicitly, e.g. `dependency_materialization_mode = AUTHENTICATED_PROJECTION`;
+- ordinary/non-materialized tasks retain the existing raw dependency-ancestor requirement unchanged;
+- historical H3-E02 behavior must remain passing.
+
+A materialized overlay that fails packet authentication must never receive this exception.
+
 ### 9.3 Stale-base refusal
 
 If any of the following drift before launch:
@@ -544,6 +561,7 @@ Its planned write surface is limited to the exact paths needed for the approved 
 - `schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json`
 - `scripts/remaining_work_contracts.py`
 - `scripts/remaining_work_materialized_base.py`
+- `scripts/preflight-remaining-work-launch.py`
 - focused tests for contract-ledger, materialized-base and launch-preflight behavior.
 
 The implementation plan must freeze the exact file list before execution.
@@ -773,7 +791,8 @@ This design is ready for implementation planning only when the owner approves th
 7. materialized `vip_fvs_source_adapter` and `persistent_index_search` blobs do not silently acquire new registry authority;
 8. `persistent_index_indexer` alone advances through the versioned append-only ledger successor required by C03;
 9. legacy ledger v1 and E02 materialized-base behavior remain valid;
-10. C03 v1.0.3 is scope-identical except required authority bindings;
-11. exact launch preflight must pass before C03 implementation;
-12. C04/C05 remain locked;
-13. no protected/archive/provider/model/export/Gate/main action is authorized by this spec.
+10. workspace preflight accepts C03 exact projection only after packet-level materialized-base authentication and preserves ordinary ancestry checks;
+11. C03 v1.0.3 is scope-identical except required authority bindings;
+12. exact launch preflight must pass before C03 implementation;
+13. C04/C05 remain locked;
+14. no protected/archive/provider/model/export/Gate/main action is authorized by this spec.
