@@ -54,7 +54,9 @@
     "markdown_lint": "NOT_AVAILABLE (markdownlint and markdownlint-cli2 not found on PATH)",
     "git_diff_check": "PASS (staged git diff --check exit 0)",
     "receipt_json": "PASS (python3 -m json.tool)",
-    "authorized_path_scope": "PASS (exactly the two assigned paths)"
+    "authorized_path_scope": "PASS (exactly the two assigned paths)",
+    "workspace_verifier": "FAIL_WITH_EXPECTED_LANE_LIMITS: local branch is not main; reference-pack source/map integrity status INPUT_NOT_AVAILABLE; verifier reported 0 unauthorized paths and no tracked-file secret matches",
+    "secret_scan": "PASS: verify-workspace high-confidence tracked-file secret scan reported no matches"
   },
   "observed_routing_and_work": {
     "requested_model_reasoning": "Recorded separately above; runtime effective routing NOT_OBSERVED.",
@@ -65,7 +67,7 @@
     "network_or_model_activity": "NOT_PERFORMED"
   },
   "uncovered_architecture_question": "Authenticated same-execution processor evidence envelope trust mechanism/key provenance and complete dynamic/native dependency closure require a separately specified verifier-support contract. Until available, v1 processor closure fails closed.",
-  "push_status": "NOT_ATTEMPTED; no remote push performed in this peer turn",
+  "push_status": "NOT_ATTEMPTED: workspace verifier did not pass cleanly for this non-main isolated candidate lane; no remote branch mutation",
   "candidate_subject": {
     "sha": "2cba2e1dd0045da2239973af8a93af1a53c1d0ba",
     "tree": "e9d3e7d632a3f4b16ae49d13383e3f60a43a8fc8",
