@@ -120,14 +120,14 @@
     },
     {
       "requirement": "v1 compatibility byte preservation",
-      "module": "test_records.py",
+      "module": "test_records.py and test_schema_validation.py",
       "tests": [
         "test_v1_source_artifacts_unchanged"
       ]
     },
     {
       "requirement": "four gate-specific exact check-key contracts",
-      "module": "test_records.py",
+      "module": "test_records.py and test_schema_validation.py",
       "tests": [
         "test_processor_binding_gate_requires_exact_check_keys",
         "test_manifest_v2_gate_requires_exact_check_keys",
