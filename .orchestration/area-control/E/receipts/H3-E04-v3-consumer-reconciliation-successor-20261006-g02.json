@@ -1,0 +1,27 @@
+{
+  "reconciliation_id": "H3-E04-V3-CONSUMER-RECONCILIATION-SUCCESSOR-20261006-G02",
+  "worker_mode": "CONTROLLER_INLINE",
+  "supersedes_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json",
+  "historical_reconciliation_sha_error": {
+    "field": "accepted_e03_v3_sha",
+    "recorded": "50065fd071c17b3d5658da49532879a28f3bec91"
+  },
+  "prior_correction_receipt": ".orchestration/area-control/E/receipts/H3-E04-v3-accepted-dependency-pin-correction-20261006-g01.json",
+  "accepted_e03_authority": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+  "accepted_e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "accepted_e03_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+  "dependency_materialization_exact_verification": {
+    "receipt": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01/g01.json",
+    "branch": "verification/h3-e04-e03-v3-dependency-20261006-g01",
+    "head": "2091e7e2f9ee5e414ffde999754d03d37053a337",
+    "status": "VERIFIED_PASS"
+  },
+  "consumer_fingerprint_transition": {
+    "from": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+    "to": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "algorithm": "exact Git blob SHA of src/vip_fvs/real_plan.py"
+  },
+  "disposition": "Append-only successor reconciliation. Correct accepted E03 v3 SHA is fixed by the owner-authorized acceptance receipt and exact candidate/tree/source blob. The earlier g01 reconciliation and its historical typo remain unchanged; the prior pin correction is corroborating evidence. All E04 successors must cite this g02 reconciliation for the exact accepted SHA and fingerprint transition.",
+  "no_product_authority_change": true
+}

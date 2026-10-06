@@ -391,7 +391,8 @@
     ".orchestration/area-control/E/receipts/H3-E04-g15-prewriter-exact-verify-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g15-prewriter-review-reconciliation-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g16-prewriter-review-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E04-g16-prewriter-exact-verify-dispatch-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E04-g16-prewriter-exact-verify-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json"
   ],
   "updated_at": "2026-10-06T10:29:32+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
@@ -1115,7 +1116,7 @@
     "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
     "lane_record_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g16.json",
     "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g16/g16.json",
-    "status": "PREWRITER_REVIEW_AND_EXACT_VERIFICATION_DISPATCHED",
+    "status": "SUPERSEDED_BEFORE_WRITER_EXACT_VERIFICATION_FAILED",
     "supersedes": "g15_NEEDS_WORK_LANE_DIRECTORY_BROAD",
     "worker_mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
@@ -1124,11 +1125,35 @@
     "review_branch": "review/h3-e04-g16-prewriter-20261006-g01",
     "review_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g16-prewriter-review-dispatch-20261006-g01.json",
     "review_client_thread_id": "client-new-thread:e2c89748-52a4-40a8-b299-ceca57898e20",
-    "review_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "review_status": "APPROVE_RECONCILED",
     "verification_task": ".orchestration/area-control/E/tasks/H3-E04-G16-PREWRITER-EXACT-VERIFY-20261006-G01.json",
     "verification_branch": "verification/h3-e04-g16-prewriter-20261006-g01",
     "verification_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g16-prewriter-exact-verify-dispatch-20261006-g01.json",
     "verification_client_thread_id": "client-new-thread:e794c341-f347-4262-a4a4-5c4b9fed2ae3",
-    "verification_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING"
+    "verification_status": "VERIFIED_FAIL_RECONCILED",
+    "review_head": "85dd0ac7c7dffe10ece9dd6ae8ec2b513a56998d",
+    "review_receipt": ".orchestration/worker-receipts/E/H3-E04-G16-PREWRITER-REVIEW-20261006-G01/g01.json",
+    "verification_head": "6136998acec8d9d9fd01d9bf2734e2b41d795a12",
+    "verification_receipt": ".orchestration/worker-receipts/E/H3-E04-G16-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
+    "reconciliation_finding": "BLOCKING_AUTHORITY_RECORD_INCONSISTENCY in immutable g01 consumer reconciliation; corrected append-only in g02 successor",
+    "writer_dispatched": false
+  },
+  "latest_e04_g17": {
+    "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17.json",
+    "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17",
+    "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+    "launch_base_sha": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "launch_base_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+    "accepted_e03_dependency_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "consumer_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
+    "lane_record_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g17.json",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
+    "status": "PREPARED_REVIEW_AND_EXACT_VERIFICATION_PENDING",
+    "supersedes": "g16_VERIFIED_FAIL_AUTHORITY_RECORD_INCONSISTENCY",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium"
   }
 }
