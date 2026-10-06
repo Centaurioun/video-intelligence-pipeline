@@ -1,0 +1,17 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
+  "base_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
+  "create_thread_status": "ACCEPTED_PENDING_WORKTREE_SETUP",
+  "client_thread_id": "client-new-thread:ec472cd5-8c33-4c63-9a73-548b93a2df84",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "completion_transport": "Git branch and terminal receipt; no chat wait"
+}

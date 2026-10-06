@@ -811,21 +811,25 @@
     "changed_product_paths": [
       "src/vip_fvs/real_plan.py",
       "tests/vip_fvs/unit/test_real_plan.py"
-    ]
+    ],
+    "receipt_completion_dispatch": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-receipt-completion-dispatch-20261006-g01.json",
+    "candidate_review_dispatch": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-candidate-review-dispatch-20261006-g01.json"
   },
   "pending_lineage_successor_gates": {
     "receipt_completion": {
       "task_packet": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01.json",
       "worker_mode": "PEER_THREAD",
       "branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
-      "status": "PREPARED"
+      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+      "client_thread_id": "client-new-thread:0ef8abe5-30ce-4efb-a5cf-261f953ee2dc"
     },
     "candidate_review": {
       "task_packet": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01.json",
       "worker_mode": "PEER_THREAD",
       "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
       "branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
-      "status": "PREPARED"
+      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+      "client_thread_id": "client-new-thread:ec472cd5-8c33-4c63-9a73-548b93a2df84"
     }
   }
 }
