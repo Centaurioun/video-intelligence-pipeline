@@ -1,0 +1,20 @@
+{
+  "schema_version": "area-dispatch-authorization.v1",
+  "area": "C",
+  "task_id": "H3-C04",
+  "action": "PRODUCT_WRITER_DISPATCH_RELEASED",
+  "overlay_candidate_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+  "overlay_candidate_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+  "review": {
+    "disposition": "APPROVE",
+    "receipt_commit": "27ec1fca2b33679970c9293f5ef75bb2545b396c"
+  },
+  "verification": {
+    "disposition": "VERIFIED_PASS",
+    "receipt_commit": "5db83903295cbd437975c4a4e8ea6d75d21bff9a"
+  },
+  "remote_confirmation": "Both receipt commits fetched from their predetermined independent gate branches; each receipt names the same exact overlay candidate SHA/tree.",
+  "candidate_identity_rule": "Task 6 and C04 product candidate identities remain independent of gate/support receipt commits.",
+  "product_writer_packet": ".orchestration/area-control/C/ledger/c04-journal-implementation-0088-packet.json",
+  "dispatch_scope": "Only the frozen H3-C04 write domain and generation-0088 receipt; writer must not modify canonical authority or C05."
+}

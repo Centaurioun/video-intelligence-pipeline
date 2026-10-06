@@ -1,0 +1,100 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C04-JOURNAL-IMPLEMENTATION",
+  "worker_generation": "areaC-v3-20261006-0088",
+  "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
+  "task_id": "H3-C04",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "BUILD",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "base": {
+    "sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+    "branch": "implementation/h3-c04-areaC-v3-0085",
+    "authority_overlay_path": ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+    "canonical_main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "accepted_C03": "59c23f3dfd5922994c19919c809a2aab9485334b"
+  },
+  "gate_release": {
+    "review_disposition": "APPROVE",
+    "review_receipt_commit": "27ec1fca2b33679970c9293f5ef75bb2545b396c",
+    "verification_disposition": "VERIFIED_PASS",
+    "verification_receipt_commit": "5db83903295cbd437975c4a4e8ea6d75d21bff9a",
+    "both_bound_to_candidate": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002"
+  },
+  "candidate_branch": "implementation/c04-journal-areaC-v3-0088",
+  "worktree": "/Users/yusuf/.codex/worktrees/c04-journal-0088/video-intelligence-pipeline",
+  "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-IMPLEMENTATION/areaC-v3-20261006-0088.json",
+  "write_domain": [
+    "src/vip_fvs/multi_source_recovery.py",
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/integration/test_multi_source_recovery.py",
+    ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0088-implementation-progress.json",
+    ".orchestration/worker-receipts/C/C04-JOURNAL-IMPLEMENTATION/areaC-v3-20261006-0088.json"
+  ],
+  "required_behavior": [
+    "Create closed-schema MultiSourceRunJournal and operation records derived from exact previous/current manifest digests, generation_id, space_id, and H3-C03 deterministic operation plan.",
+    "Derive stable operation IDs from canonical action+locator+old/new digest/revision inputs. Persist canonical bytes atomically using temp write, fsync, and os.replace; partial JSON is never current state.",
+    "Implement start/resume orchestration that validates exact manifest pair and generation/space identity before reuse; mismatches refuse rather than attach to old journal.",
+    "Completed operation IDs are never intentionally rerun. If crash follows side effect and precedes COMPLETE write, replay pending operation and rely on accepted idempotent add/change/remove semantics.",
+    "Before each writer resume retain existing SQLite-authoritative vector-tail reconciliation rules; do not duplicate or weaken them in the journal layer.",
+    "Persist failures and deferred operations explicitly; no queue, daemon, database, scheduler, or background worker."
+  ],
+  "tdd": [
+    "Before implementation, create meaningful failing tests for deterministic IDs/canonical bytes, stale manifest/generation/space refusal, crash-before-action, crash-after-side-effect-before-complete replay, completed-operation non-rerun, corrupt/partial journal fail-closed, SQLite-authoritative tail recovery order, and explicit failed/deferred resume.",
+    "Capture true behavioral RED on pre-implementation code; environment/collection failures are not RED. Implement smallest change and show focused GREEN."
+  ],
+  "required_tests": [
+    "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_recovery.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_storage.py",
+    "git diff --check"
+  ],
+  "forbidden_scope": "No edits to experiments/persistent_local_index/storage.py or indexer.py unless focused test demonstrates a real predecessor defect; stop and report evidence before any such expansion. No Atlas/main/core/plan/registry/other area edits, no protected/archive/provider activity, no source-media mutation, no C05, no destructive Git, no force push.",
+  "terminal_contract": {
+    "statuses": [
+      "BUILD_GREEN",
+      "PARKED",
+      "BLOCKED",
+      "DIRTY_BY_CONTRACT_DELTA"
+    ],
+    "fields": [
+      "TASK",
+      "STATUS",
+      "BASE_SHA",
+      "HEAD_SHA",
+      "CHANGED_PATHS",
+      "FOCUSED_TESTS",
+      "CANDIDATE_GENERATION",
+      "CONTRACT_DELTAS",
+      "PROBLEMS",
+      "DURABLE_HANDOFF",
+      "UNLOCKS",
+      "PUSH_STATUS"
+    ],
+    "must_include": [
+      "worker_mode PEER_THREAD",
+      "requested/observed model separately",
+      "exact candidate SHA/tree",
+      "TDD RED/GREEN evidence",
+      "full required suite results",
+      "non-force push proof"
+    ]
+  },
+  "required_deps": {
+    "c03_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "c03_B": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "A_and_B_distinct": true,
+    "frozen_core_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+    "contracts": {
+      "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    },
+    "contract_deltas": []
+  },
+  "review_before_candidate_convergence": "On BUILD_GREEN, an independent peer feature review and an independent peer exact verification must bind to the exact integrated candidate. Do not merge to canonical main."
+}

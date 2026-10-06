@@ -26,8 +26,7 @@
     }
   ],
   "active_tasks": [
-    "C04-LAUNCH-OVERLAY-INDEPENDENT-REVIEW/areaC-v3-20261006-0086",
-    "C04-LAUNCH-OVERLAY-EXACT-VERIFICATION/areaC-v3-20261006-0087"
+    "C04-JOURNAL-IMPLEMENTATION/areaC-v3-20261006-0088"
   ],
   "dependency_waits": [
     {
@@ -39,6 +38,8 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c04-overlay-gate-release-0088.json",
+    ".orchestration/area-control/C/ledger/c04-journal-implementation-0088-packet.json",
     ".orchestration/area-control/C/ledger/c04-overlay-review-disposition-0086.json",
     ".orchestration/area-control/C/ledger/c04-overlay-verification-0087-packet.json",
     ".orchestration/area-control/C/ledger/c04-overlay-review-0086-packet.json",
@@ -687,7 +688,7 @@
     "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
     "status": "RUNNING",
     "C03": "ACCEPTED and canonically adopted; exact A/B identities preserved",
-    "C04": "generation 0085 overlay candidate has independent APPROVE at exact SHA 8c3e7826; exact verification pending; product writer remains locked",
+    "C04": "overlay candidate 8c3e7826 passed independent review APPROVE and exact verification VERIFIED_PASS; writer dispatched under gate-release record 0088",
     "C05": "locked behind accepted C04 and canonical adopted B05 authority; current main reports H3-B05 READY",
     "open_owner_boundary_ids": [
       "C-OWNER-C03-SUCCESSOR-AUTHORITY-01"
