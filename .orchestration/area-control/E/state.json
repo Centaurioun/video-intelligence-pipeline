@@ -1237,7 +1237,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "G04_PREWRITER_GATES_PREPARED",
+    "status": "G04_PREWRITER_GATES_DISPATCHED_GIT_RECONCILIATION_PENDING",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1259,8 +1259,8 @@
       "g02_exact_verification": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G04",
       "g03_review": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G04",
       "g03_exact_verification": "PENDING_GIT_RECONCILIATION_SUPERSEDED_BY_G04",
-      "g04_review": "PREPARED",
-      "g04_exact_verification": "PREPARED"
+      "g04_review": "DISPATCHED",
+      "g04_exact_verification": "DISPATCHED"
     },
     "product_writer_dispatched": false,
     "canonical_main_modified": false,
@@ -1321,6 +1321,26 @@
         "branch": "verification/h3-e05-prewriter-package-20261007-g03",
         "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G03/g03.json",
         "client_thread_id": "client-new-thread:350c9b8c-fc59-4b9a-9bc3-80ea07ac97b6",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium"
+      },
+      {
+        "task_packet_id": "H3-E05-PREWRITER-REVIEW-20261007-G04",
+        "worker_mode": "PEER_THREAD",
+        "branch": "review/h3-e05-prewriter-package-20261007-g04",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G04/g04.json",
+        "client_thread_id": "client-new-thread:c3d3dc6b-d025-49cd-a1fe-122780558cd1",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium"
+      },
+      {
+        "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G04",
+        "worker_mode": "PEER_THREAD",
+        "branch": "verification/h3-e05-prewriter-package-20261007-g04",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G04/g04.json",
+        "client_thread_id": "client-new-thread:fdb4cd8d-e0e4-4969-90ba-a9ff7e3b82c5",
         "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium"
