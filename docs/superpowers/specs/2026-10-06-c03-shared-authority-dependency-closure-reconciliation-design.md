@@ -1,7 +1,7 @@
 # H3-C03 Shared-Authority Dependency-Closure Reconciliation Design
 
 **Date:** 2026-10-06  
-**Status:** WRITTEN SPEC FOR OWNER REVIEW  
+**Status:** AMENDED AFTER IMPLEMENTATION-PLANNING DISCOVERY; OWNER RE-REVIEW REQUIRED  
 **Task:** `H3-C03-SHARED-AUTHORITY-DEPENDENCY-CLOSURE-RECONCILIATION`
 
 ## 1. Purpose
@@ -152,11 +152,13 @@ But the accepted C02 execution tree depends on inherited C01/B01/B02/B03/B04 pro
 
 Therefore the materialization source cannot be “final commit diff only.”
 
-### 3.4 Shared contract authority is inconsistent with the accepted closure
+### 3.4 Registered seams versus materialized implementation blobs
 
-Known registered seams in the accepted closure fall into three categories:
+The contract registry is an authority registry, not a requirement that every checkout file equal the registry's current fingerprint.
 
-#### Already registry-consistent
+The accepted dependency closure contains three classes of registry-backed paths:
+
+#### Already registry-consistent with the materialized target
 
 - `vip_fvs_retrieval_adapter` → `348bf997...`
 - `vip_fvs_local_semantic` → `a00fd258...`
@@ -164,19 +166,33 @@ Known registered seams in the accepted closure fall into three categories:
 - `vip_fvs_real_source_service` → `f90ec143...`
 - `persistent_index_storage` → `c95c180d...`
 
-#### Requires a normal producer-output authority transition
+#### Materialized implementation delta; registry authority remains historical
 
 `vip_fvs_source_adapter`:
 
-- registry current: `02971473c5fee65e3018ea2ef06f731dc2ba6be5`
-- verified H3-C01 candidate blob: `2d8798d97834b27c87965b98cde2fa52408f370f`
+- registry authority remains `02971473c5fee65e3018ea2ef06f731dc2ba6be5`;
+- accepted H3-C01 implementation blob materialized into DCM1 is `2d8798d97834b27c87965b98cde2fa52408f370f`.
+
+`persistent_index_search`:
+
+- registry authority remains `f44443703acd5fa2be30b99460bd4dfaf8e2c9d2`;
+- accepted H3-B03 implementation blob materialized into DCM1 is `c6159ddd1ddecd79948c7a8d858b52bf2e505c87`.
+
+Neither H3-C01 nor H3-B03 currently declares the corresponding new blob as a produced contract, and H3-C03 does not consume either contract ID.
+
+Therefore this reconciliation MUST NOT manufacture retroactive produced-contract authority for those seams merely because their accepted implementation blobs are present in the composed base.
+
+If a future task needs either new blob as an authoritative consumed contract, that requires a separate producer/consumer contract reconciliation.
 
 #### Requires the ordered indexer transition ledger to advance
 
 `persistent_index_indexer`:
 
-- current ledger/registry tip: `8400a3fb...` from H3-B02
-- accepted H3-C02 candidate blob: `875122c7...`
+- current ledger/registry tip: `8400a3fb...` from H3-B02;
+- accepted H3-C02 candidate blob: `875122c7...`;
+- H3-C03 directly consumes this contract and directly reads/writes `indexer.py`.
+
+Therefore C03 cannot truthfully retain the old `8400a3fb...` consumed binding while executing against the `875122c7...` materialized implementation.
 
 ## 4. Selected architecture
 
@@ -265,6 +281,44 @@ Known example:
 - H3-C02 is a verified descendant and carries `875122c7...`;
 - therefore the accepted closure target for `indexer.py` is `875122c7...`.
 
+### 5.4 Frozen DCM1 v1 materialization write set
+
+Planning discovery resolved the accepted owner for every changed dependency-closure path.
+
+The exact C03-DCM1 v1 write set is:
+
+| Path | Accepted owner | Target blob | Action |
+|---|---|---|---|
+| `experiments/persistent_local_index/indexer.py` | H3-C02 | `875122c70f9b35bd6fae2a68d734f602bb7aeb84` | REPLACE |
+| `experiments/persistent_local_index/search.py` | H3-B03 | `c6159ddd1ddecd79948c7a8d858b52bf2e505c87` | REPLACE |
+| `experiments/persistent_local_index/tests/test_indexer.py` | H3-C02 | `63112f37840b8593db64b7fef69d2e3d173b78dd` | REPLACE |
+| `experiments/persistent_local_index/tests/test_model_space.py` | H3-B01 | `4a2700d1a9e323bea928a96bd9b884e8f3e72dd8` | REPLACE |
+| `experiments/persistent_local_index/tests/test_search.py` | H3-B03 | `637b65d320681d2f1ed59f3f9d7e7d8da26d4d96` | REPLACE |
+| `experiments/persistent_local_index/tests/test_search_materialization.py` | H3-B03 | `a1b49b42e54837bee6918f90445defac26eb49ec` | REPLACE |
+| `experiments/persistent_local_index/tests/test_source_lifecycle.py` | H3-B02 | `c5fc4cca11514b1fef239f195542b692d4cc9ea8` | REPLACE |
+| `experiments/persistent_local_index/tests/test_storage.py` | H3-B01 | `c15d54d605c9ad6bdcca29f8c34c230003378bba` | REPLACE |
+| `src/vip_fvs/local_semantic.py` | H3-B04 | `a00fd25861358a022f1fcfc97eae434f5bd62bc8` | REPLACE |
+| `src/vip_fvs/multi_source_index.py` | H3-C02 | `53779f9b45fdf7034666a5d28c0fae996180e865` | ADD |
+| `src/vip_fvs/retrieval_adapter.py` | H3-B04 | `348bf9979e5c2e0a77e338e7cb5ff84910db2ad6` | REPLACE |
+| `src/vip_fvs/semantic_index.py` | H3-B04 | `e81fd15ee243b59b02bace14131c9d6b39b66701` | ADD |
+| `src/vip_fvs/source_adapter.py` | H3-C01 | `2d8798d97834b27c87965b98cde2fa52408f370f` | REPLACE |
+| `tests/vip_fvs/integration/test_multi_source_indexing.py` | H3-C02 | `4b95a441665d06e71c343eef95d91c01e7900f65` | ADD |
+| `tests/vip_fvs/unit/test_local_semantic.py` | H3-B04 | `8224b06fa1bac42d8e75f9db56703c368ddfc1ba` | REPLACE |
+| `tests/vip_fvs/unit/test_retrieval_adapter.py` | H3-B04 | `229c8410e0c620c28e5706326b544b5558c59ced` | REPLACE |
+| `tests/vip_fvs/unit/test_semantic_index.py` | H3-B04 | `b100b89964cde75a68a1b4eec8834e58acda39b7` | ADD |
+| `tests/vip_fvs/unit/test_source_adapter.py` | H3-C01 | `e3f608c1d7c313c4dbc4924fb02760682d4d60b1` | REPLACE |
+
+Summary:
+
+- 18 changed paths;
+- 14 REPLACE;
+- 4 ADD;
+- 0 DELETE.
+
+The closure audit also records unchanged owned paths, but they are not writable by DCM1.
+
+If any target blob, accepted owner, or current integration source blob differs at execution time, the frozen DCM1 v1 packet is stale and must be reconciled rather than recomputed opportunistically.
+
 ### 5.4 No semantic reconstruction
 
 The closure audit does not recreate files, normalize code, resolve conflicts manually, or infer equivalent implementations.
@@ -328,39 +382,21 @@ Cross-reference every materialized product path against the current contract reg
 For each registered seam, classify:
 
 - `REGISTRY_ALREADY_MATCHES_TARGET`
+- `MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY`
 - `VERIFIED_PRODUCER_TRANSITION_REQUIRED`
 - `UNAUTHORIZED_CONTRACT_DELTA`
 
-Any unrecognized registered mismatch blocks adoption.
+A materialized implementation blob does not automatically become the current contract authority.
 
-### 7.2 vip_fvs_source_adapter transition
+For this reconciliation:
 
-Known transition:
+- `vip_fvs_source_adapter` → `MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY`;
+- `persistent_index_search` → `MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY`;
+- `persistent_index_indexer` → `VERIFIED_PRODUCER_TRANSITION_REQUIRED`.
 
-`02971473c5fee65e3018ea2ef06f731dc2ba6be5`
-→
-`2d8798d97834b27c87965b98cde2fa52408f370f`
+If H3-C03 consumed contracts expand to include source-adapter or search, or if implementation tooling requires their target blobs to become registry tips, stop with `PLAN_RECONCILIATION_REQUIRED`.
 
-Producer authority is H3-C01:
-
-- candidate `c52b1b8089b2f903cab08ceb673913bab736d5d0`
-- exact source-adapter blob `2d8798d...`
-- verified state already exists.
-
-The shared-authority transition must:
-
-1. preserve C01's historical consumed fingerprint evidence;
-2. record the exact verified C01 candidate as producer of the new source-adapter registry tip;
-3. add/update the H3-C01 produced-contract authority for `vip_fvs_source_adapter`;
-4. update registry source provenance to the exact immutable candidate, not a branch;
-5. run a consumer-impact audit before activation;
-6. never rewrite the historical C01 verification receipt.
-
-If the consumer-impact audit finds an active frozen consumer that cannot tolerate the new current tip, stop with:
-
-`SOURCE_ADAPTER_CONSUMER_RECONCILIATION_REQUIRED`.
-
-### 7.3 persistent_index_indexer transition
+### 7.2 persistent_index_indexer transition
 
 Known transition:
 
@@ -734,8 +770,8 @@ This design is ready for implementation planning only when the owner approves th
 4. overlap resolution is ancestry-based and fail-closed;
 5. no dependency orchestration history is materialized;
 6. C03-DCM1 is independently reviewed and exact-verified;
-7. `vip_fvs_source_adapter` transition is explicit and producer-bound;
-8. `persistent_index_indexer` advances through a versioned append-only ledger successor;
+7. materialized `vip_fvs_source_adapter` and `persistent_index_search` blobs do not silently acquire new registry authority;
+8. `persistent_index_indexer` alone advances through the versioned append-only ledger successor required by C03;
 9. legacy ledger v1 and E02 materialized-base behavior remain valid;
 10. C03 v1.0.3 is scope-identical except required authority bindings;
 11. exact launch preflight must pass before C03 implementation;
