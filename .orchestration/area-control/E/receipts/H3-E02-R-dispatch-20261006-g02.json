@@ -1,0 +1,38 @@
+{
+  "schema_version": "peer-worker-dispatch-receipt-v2",
+  "receipt_id": "H3-E02-R-dispatch-20261006-G02",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E02-R-20261006-g02.json",
+  "task_packet_id": "H3-E02-R-20261006-G02",
+  "dispatch_status": "ACCEPTED_ROUTING_CORRECTION_SENT",
+  "continuation_of": "H3-E02-R-20261006-G01",
+  "candidate": {
+    "branch": "implementation/h3-e02-r-20261006-g02",
+    "worktree": "/private/tmp/h3-e02-r-20261006-g02",
+    "base_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "base_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E02-R/g02.json"
+  },
+  "creation_compatibility": {
+    "mode": "PROJECTLESS_TOP_LEVEL_THREAD_EXPLICIT_LOCAL_WORKTREE",
+    "initial_prompt": "BOOTSTRAP_ONLY",
+    "initial_model_override": "OMITTED",
+    "corrective_followup_accepted": true
+  },
+  "peer_thread_identity": {
+    "thread_id": "01a10ec2-3f37-7890-b37d-32d7a83f17c0",
+    "host_id": "local",
+    "role": "OPTIONAL_ACCELERATION_METADATA"
+  },
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "completion_transport": "Git candidate branch and unique terminal receipt; no chat wait/listing dependency",
+  "old_pre_v2_worktree": "DIAGNOSTIC_ONLY; untouched"
+}
