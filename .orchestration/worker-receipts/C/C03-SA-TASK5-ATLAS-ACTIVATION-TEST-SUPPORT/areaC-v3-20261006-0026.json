@@ -1,0 +1,84 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0026",
+  "status": "DONE",
+  "result": "TEST_SUPPORT_COMPLETE",
+  "worker_mode": {
+    "requested": "PEER_THREAD",
+    "actual": "PEER_THREAD",
+    "evidence": "This work ran in the separately created Codex peer thread; no sub-agent execution is claimed."
+  },
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "source_product_candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "modified_or_replaced": false
+  },
+  "test_support_candidate": {
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+    "candidate_sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "candidate_tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+    "changed_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "exclusive_receipt_path": ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT/areaC-v3-20261006-0026.json"
+  },
+  "tests": {
+    "pre_change_red": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py::test_c03_v102_is_current_scoped_contract_activation",
+      "result": "EXPECTED_FAILURE",
+      "observed": "The old assertion expected v1.0.2 as the active H3-C03 prompt; exact B points to v1.0.3."
+    },
+    "focused_post_change": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py::test_c03_v102_snapshot_is_preserved_and_v103_is_current_activation",
+      "result": "PASS",
+      "summary": "1 passed in 0.11s"
+    },
+    "combined_suite": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "worktree": "/private/tmp/c03-task5-test-support-20261006-g26",
+      "support_overlay": {
+        "commit": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "paths": [
+          "tests/scripts/test_remaining_work_contracts.py",
+          "tests/scripts/test_contract_transition_ledger_schema.py"
+        ],
+        "committed_or_pushed": false
+      },
+      "result": "PASS",
+      "summary": "223 passed in 134.21s"
+    },
+    "canonical_atlas_verifier": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS",
+      "output": "ATLAS-VERIFY status=PASS"
+    },
+    "diff_check": {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  },
+  "test_assertions_added": [
+    "v1.0.2 frozen core and metadata hashes, original indexer fingerprint, and core Git blob identity",
+    "v1.0.3 active Atlas/index binding, exact core metadata digest, READY state, and persistent_index_indexer fingerprint 875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "B01/B02/C02 transition ledger prefix, B02 ordinal-2 edge, C02 ordinal-3 edge and exact tip fingerprint",
+    "H3-C04 and H3-C05 remain PLANNED in the Atlas and prompt index"
+  ],
+  "push_proof": {
+    "candidate_push": "non-force push succeeded; origin/repair/c03-task5-atlas-activation-test-areaC-v3-0026 equaled 09259fc83bf7ead39d2b666912d1bf25824f5c72 before receipt commit",
+    "receipt_push": "Receipt commit will be non-force pushed to the same branch; fresh-fetch equality is the final completion check."
+  },
+  "open_problem_ids": [],
+  "blocker": null,
+  "created_at": "2026-10-06T06:18:32Z"
+}
