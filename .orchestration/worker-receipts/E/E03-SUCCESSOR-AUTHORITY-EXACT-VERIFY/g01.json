@@ -1,0 +1,88 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-20261006-g01",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "role": "EXACT_VERIFICATION",
+  "status": "DONE",
+  "terminal_result": "VERIFICATION=VERIFIED_PASS",
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED_BY_HARNESS",
+    "observed_reasoning": "NOT_EXPOSED_BY_HARNESS"
+  },
+  "subject": {
+    "authority_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260",
+    "authority_candidate_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "verification_branch": "verification/e03-successor-authority-20261006-g01",
+    "base_sha": "83f916605ae0af39ca53854cc39f641bd7b9260",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "fresh_fetch": {
+    "command": "git fetch --prune origin",
+    "canonical_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "controller_area_e_sha": "91024c4f4a2fdf6e1ca04a21fa2c6802ccd4120d",
+    "reconciliation_ref": "refs/heads/planning/e03-successor-fingerprint-authority-reconciliation-20261006",
+    "reconciliation_ref_sha": "e353b43f030784f947421bcb26603e7ea91e1f54"
+  },
+  "checks": {
+    "candidate_commit_and_tree_exact": "PASS",
+    "overlay_git_blob_exact": "PASS",
+    "overlay_json_schema_task_and_base": "PASS",
+    "dependency_heads": {
+      "H3-E01": {
+        "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+        "tree": "63688e31fb063509ad23c64551dee519e2997b14",
+        "result": "PASS"
+      },
+      "H3-E02": {
+        "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+        "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+        "result": "PASS"
+      }
+    },
+    "overlay_dependency_heads_exact": "PASS",
+    "overlay_branch_not_launched": "PASS",
+    "open_problem_ids_empty": "PASS",
+    "overlay_contract_deltas_empty": "PASS",
+    "reconciled_gate3_refinement_delta": {
+      "status": "RESOLVED_BY_EXACT_E01_DEPENDENCY_AND_ACCEPTED_E02_LINEAGE",
+      "result": "PASS"
+    },
+    "task_local_successor_fingerprints": {
+      "vip_fvs_review_bundle": {
+        "candidate_blob": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+        "result": "PASS"
+      },
+      "vip_fvs_human_decision": {
+        "candidate_blob": "ab57eede1c435d8d209f3a6160338876152199e0",
+        "result": "PASS"
+      }
+    },
+    "frozen_h3_e03_core_blob": "1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+    "historical_overlay_blob": "7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+    "frozen_consumed_contracts_match_current_registry": "PASS",
+    "prior_e02_goal_terminal_receipt_preserved": "PASS",
+    "e03_controller_state_gated_and_verifier_dispatched": "PASS",
+    "candidate_diff_limited_to_authority_package_and_overlay": "PASS",
+    "canonical_main_unchanged": "PASS",
+    "global_contract_registry_unchanged": "PASS",
+    "frozen_core_unchanged": "PASS",
+    "historical_overlay_unchanged": "PASS",
+    "accepted_e02_r_candidate_unchanged": "PASS",
+    "protected_archive_media_untouched": "PASS",
+    "providers_models_untouched": "PASS",
+    "production_render_export_untouched": "PASS",
+    "gate_status_unchanged": "PASS",
+    "h3_e03_not_launched": "PASS"
+  },
+  "changed_paths": [],
+  "problems": [],
+  "durable_handoff": {
+    "receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g01.json",
+    "authority_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "push_status": "PENDING"
+}
