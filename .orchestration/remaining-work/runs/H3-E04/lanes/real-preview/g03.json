@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-worker-lane-state-v1",
+  "task_id": "H3-E04-REAL-PREVIEW-20261006-g03",
+  "worker_mode": "PEER_THREAD",
+  "status": "NEEDS_CONTEXT",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g03",
+  "base_sha": "a7b62d433fc0bf1c710bbfa3639667c96fb89ccd",
+  "base_tree": "d40e83c81c12715a14c5779f313bc0f1830704f2",
+  "resumed_checkpoint_sha": "5fb6860287f4dc562e5c8e54a8fa03cf72d76ed2",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g03.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g03.json"
+  ],
+  "authority": {
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "accepted_H3_E03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "dependency_contract_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "blocker": {
+    "id": "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001",
+    "status": "NEEDS_CONTEXT",
+    "detail": "The reconciled successor contract requires deterministic aggregate placement/mapping digests, an exact source revision/digest set, and aggregate source/tool/config identities bound into authorization and artifact evidence. The resumed implementation's authorization and PreviewArtifact expose singular source revision/hash, placement digest, mapping digest, source PTS interval, and singular ffmpeg argv. This generation did not extend those public records or the single-input rendering pipeline, and no behavioral RED or GREEN was run for multi-placement composition. Implementing only a concatenation command without first binding its ordered input set, per-input measured PTS, and output evidence would leave authorization semantics ambiguous."
+  },
+  "context_gathered": {
+    "overlay": "Retrieved and read exact recorded overlay blob 878cb1f94db3e405ec6ae085799f269884ef7d7c from refs/heads/controller/area/E.",
+    "E03_acceptance": "Read exact accepted receipt via refs/heads/controller/area/E; accepted sha 9258dfcbb033e63d5658da49532879a28f3bec91, contract fingerprint rebound to dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3.",
+    "g02": "Confirmed single-placement revision-2 generated preview had passed and multi-placement had been refused closed.",
+    "implementation_inspection": "Current PreviewAuthorization and PreviewArtifact contain singular source/placement/mapping fields; render_preview probes and renders one source interval and its output verification is based on that one interval."
+  },
+  "verification": {
+    "multi_placement_behavioral_red": "NOT_RUN",
+    "multi_placement_behavioral_green": "NOT_RUN",
+    "required_tests": "NOT_RUN",
+    "git_diff_check": "NOT_RUN"
+  },
+  "prohibitions_observed": [
+    "No protected/archive media accessed",
+    "No provider/cloud calls or model downloads",
+    "No production rendering/export/publication/distribution or Gate promotion",
+    "No files outside packet write paths changed"
+  ],
+  "durable_handoff": "Define an aggregate authorization/artifact record carrying deterministically ordered source revision IDs and SHA-256 digests, per-placement/mapping digests, each measured source PTS interval/timebase/stream, and pinned composition argv/config. Then implement and test fail-closed contiguous video-only composition using generated fixtures."
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E04-REAL-PREVIEW-20261006-g03",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "terminal_status": "NEEDS_CONTEXT",
+  "TASK": "H3-E04 generated real-tool multi-placement preview",
+  "STATUS": "NEEDS_CONTEXT",
+  "BASE_SHA": "a7b62d433fc0bf1c710bbfa3639667c96fb89ccd",
+  "BASE_TREE": "d40e83c81c12715a14c5779f313bc0f1830704f2",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g03.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g03.json"
+  ],
+  "FOCUSED_TESTS": {
+    "behavioral_red": "NOT RUN",
+    "generated_real_tool_integration": "NOT RUN",
+    "local_semantic_synthetic": "NOT RUN",
+    "local_preview_unit": "NOT RUN",
+    "git_diff_check": "NOT RUN"
+  },
+  "CANDIDATE_GENERATION": "g03 durable context handoff only; no product implementation candidate",
+  "CONTRACT_DELTAS": [
+    "Overlay successor binds vip_fvs_real_plan to accepted H3-E03 fingerprint dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3; no wider authority adopted."
+  ],
+  "PROBLEMS": [
+    {
+      "id": "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001",
+      "status": "NEEDS_CONTEXT",
+      "detail": "Aggregate source, placement, mapping, and composition identity are not currently represented by the singular PreviewAuthorization and PreviewArtifact fields. No multi-placement behavior change was made or verified."
+    }
+  ],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g03.json",
+  "UNLOCKS": "Aggregate authorization/artifact schema and ordered source-native composition design are required before the multi-placement implementation can be safely authorized.",
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH"
+}
