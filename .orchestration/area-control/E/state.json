@@ -97,9 +97,10 @@
     ".orchestration/area-control/E/receipts/H3-E03-integrated-review-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E03-integrated-verify-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E03-integrated-verification-reconciliation-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E03-acceptance-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E03-acceptance-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-successor-authority-proposal-20261006-g01.json"
   ],
-  "updated_at": "2026-10-06T07:21:06+03:00",
+  "updated_at": "2026-10-06T07:24:28+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
@@ -193,5 +194,13 @@
     "candidate_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
     "candidate_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
     "area_disposition": "ACCEPTED; E04 FRONTIER REQUIRES FRESH CONTRACT/DEPENDENCY RECONCILIATION"
+  },
+  "authority_frontier": {
+    "task_id": "H3-E04",
+    "status": "SUCCESSOR_FINGERPRINT_RECONCILIATION_PENDING_INDEPENDENT_GATES",
+    "accepted_predecessor_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "old_consumed_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+    "proposed_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+    "proposal_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c"
   }
 }

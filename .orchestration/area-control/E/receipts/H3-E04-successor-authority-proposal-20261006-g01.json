@@ -1,0 +1,45 @@
+{
+  "schema_version": "area-controller-consumer-fingerprint-proposal-v1",
+  "task_id": "H3-E04",
+  "proposal_status": "PENDING_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION",
+  "authority_boundary": "Task-local proposal on controller/area/E only; do not modify canonical main, Atlas, global contract registry, or frozen H3-E04 core.",
+  "current_frozen_core": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "core_sha256": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852"
+  },
+  "accepted_predecessor": {
+    "task_id": "H3-E03",
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761"
+  },
+  "fingerprint_delta": {
+    "contract_id": "vip_fvs_real_plan",
+    "frozen_h3_e04_core_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+    "accepted_h3_e03_output_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "preserved": {
+    "frozen_core": true,
+    "all_other_consumed_contracts": true,
+    "canonical_main": true,
+    "global_contract_registry": true,
+    "existing_task_core": true,
+    "H3_E04_SCOPE": "generated/synthetic non-production preview only"
+  },
+  "candidate_overlay_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-001.json",
+  "adopted_task_overlay_path_if_both_gates_pass": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+  "owner_authorization_basis": "The current owner-authorized E Area continuation permits H3-E03 then dependency-safe H3-E04/H3-E05; this proposal only rebinds one consumed contract to the exact accepted H3-E03 output and does not change product scope.",
+  "prohibited_actions": [
+    "No canonical main, Atlas, or global registry mutation",
+    "No rewriting frozen core",
+    "No protected/archive media",
+    "No provider/cloud/model download",
+    "No production render/export or Gate promotion"
+  ],
+  "prepared_at": "2026-10-06T04:24:28Z",
+  "candidate_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+  "review_packet": ".orchestration/area-control/E/tasks/H3-E04-AUTHORITY-REVIEW-20261006-g01.json",
+  "verification_packet": ".orchestration/area-control/E/tasks/H3-E04-AUTHORITY-EXACT-VERIFY-20261006-g01.json"
+}
