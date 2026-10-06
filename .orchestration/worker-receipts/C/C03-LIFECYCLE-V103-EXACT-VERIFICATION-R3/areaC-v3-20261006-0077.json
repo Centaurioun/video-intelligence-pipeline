@@ -79,5 +79,5 @@
     "repair_red": "Not used as a substitute for the original feature RED"
   },
   "DURABLE_HANDOFF": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-R3/areaC-v3-20261006-0077.json",
-  "PUSH_STATUS": "PENDING"
+  "PUSH_STATUS": "PASS_NON_FORCE_FAST_FORWARD"
 }
