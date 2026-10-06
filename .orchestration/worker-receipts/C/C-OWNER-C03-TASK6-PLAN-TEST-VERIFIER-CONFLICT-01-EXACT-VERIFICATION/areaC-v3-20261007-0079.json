@@ -4,6 +4,7 @@
   "status": "VERIFIED_FAIL",
   "verification_generation": "areaC-v3-20261007-0079",
   "verification_branch": "verify/c03-task6-plan-test-verifier-conflict-exact-20261007-0079",
+  "receipt_commit_pre_push": "1405f4991c3f964b577156b92aac4c7f6fb3fabd",
   "support_candidate": {
     "base_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
     "head_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
@@ -95,6 +96,7 @@
     "verdict_basis": "Current canonical verifier rejects the authenticated C03 materialized base because current origin/main differs from the activation controller SHA recorded in its reconciliation evidence. Scoped regression tests pass when executed against the exact recorded activation context.",
     "open_blocker": "Reconcile the authenticated materialized-base controller binding with current canonical-main state; no candidate source or test change is authorized by this verification task.",
     "unlocks": [],
-    "push_status": "PENDING"
+    "push_status": "PUSHED_NON_FORCE_TO_ORIGIN",
+    "remote_branch": "origin/verify/c03-task6-plan-test-verifier-conflict-exact-20261007-0079"
   }
 }
