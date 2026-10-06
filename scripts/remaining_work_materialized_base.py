@@ -33,8 +33,10 @@ def is_materialized_base_candidate(
     *,
     overlay_ref: str | None = None,
 ) -> bool:
-    """Identify records carrying a pinned marker for the one historical E02 exception."""
+    """Identify pinned historical E02 or exact C03 profile markers for validation."""
     if task_id == C03_TASK_ID and overlay_ref == C03_OVERLAY:
+        return True
+    if task_id == C03_TASK_ID and _has_exact_c03_profile_marker(overlay):
         return True
     if task_id == TASK_ID and overlay_ref == EXPECTED_OVERLAY:
         return True
@@ -48,6 +50,23 @@ def is_materialized_base_candidate(
         isinstance(refs, dict)
         and (refs.get("path") == RECONCILIATION_REF or refs.get("sha256") == RECONCILIATION_SHA256),
     ))
+
+
+def _has_exact_c03_profile_marker(overlay: dict) -> bool:
+    """Recognize only the exact C03 profile identity before deeper authentication."""
+    refs = overlay.get("dependency_materialization_reconciliation_ref")
+    digest = refs.get("sha256") if isinstance(refs, dict) else None
+    return (
+        overlay.get("task_id") == C03_TASK_ID
+        and overlay.get("version") == "h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0"
+        and overlay.get("base_sha") == C03_DCM1
+        and overlay.get("dependency_heads") == C03_DEPENDENCIES
+        and isinstance(refs, dict)
+        and refs.get("path") == C03_RECORD
+        and isinstance(digest, str)
+        and len(digest) == 64
+        and all(char in "0123456789abcdef" for char in digest)
+    )
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:

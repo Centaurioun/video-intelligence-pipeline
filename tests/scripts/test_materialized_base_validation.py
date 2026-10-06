@@ -319,6 +319,52 @@ def test_c03_profile_authenticates_exact_projection_and_generated_head(tmp_path)
     ) == "materialized_base_reconciliation_evidence_mismatch"
 
 
+def test_c03_exact_profile_is_candidate_without_overlay_ref():
+    module = load_module()
+    overlay = {
+        "task_id": "H3-C03",
+        "version": "h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0",
+        "base_sha": module.C03_DCM1,
+        "dependency_heads": module.C03_DEPENDENCIES,
+        "dependency_materialization_reconciliation_ref": {
+            "path": module.C03_RECORD,
+            "sha256": "a" * 64,
+        },
+    }
+    assert module.is_materialized_base_candidate("H3-C03", overlay) is True
+
+
+@pytest.mark.parametrize("field,value", [
+    ("task_id", "H3-C04"),
+    ("version", "h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.1"),
+    ("base_sha", "0" * 40),
+    ("dependency_heads", {"H3-C02": "0" * 40, "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"}),
+    ("dependency_materialization_reconciliation_ref", {"path": "untrusted.json", "sha256": "a" * 64}),
+])
+def test_c03_malformed_or_near_miss_profile_is_not_candidate(field, value):
+    module = load_module()
+    overlay = {
+        "task_id": "H3-C03",
+        "version": "h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0",
+        "base_sha": module.C03_DCM1,
+        "dependency_heads": module.C03_DEPENDENCIES,
+        "dependency_materialization_reconciliation_ref": {
+            "path": module.C03_RECORD,
+            "sha256": "a" * 64,
+        },
+    }
+    overlay[field] = value
+    assert module.is_materialized_base_candidate("H3-C03", overlay) is False
+
+
+def test_c03_exact_overlay_ref_still_selects_deep_authentication_for_malformed_profile():
+    module = load_module()
+    overlay = {"task_id": "H3-C03"}
+    assert module.is_materialized_base_candidate(
+        "H3-C03", overlay, overlay_ref=module.C03_OVERLAY
+    ) is True
+
+
 @pytest.mark.parametrize("field", ["path", "sha256"])
 def test_wrong_historical_reconciliation_refuses(tmp_path, field):
     module, _record_path, _record, overlay, node = fixture(tmp_path)
