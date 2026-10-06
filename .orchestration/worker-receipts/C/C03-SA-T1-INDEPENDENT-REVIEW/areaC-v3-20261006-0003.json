@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-task-terminal-receipt.v2",
+  "task_packet_id": "C03-SA-T1-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0003",
+  "status": "DONE",
+  "disposition": "APPROVE",
+  "reviewer_model": "gpt-6-luna",
+  "reviewer_reasoning": "medium",
+  "candidate": {
+    "branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+    "sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "base_sha": "d8d00b284815736a9218716fc58f02a6b8482120",
+    "base_tree": "51393856d68565c6c1a0f6ec4f94e2879505d212"
+  },
+  "review": {
+    "approved_spec_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "approved_spec_blob": "2518fb8a5785ddfe7cc529c40f02796886f08409",
+    "approved_plan_blob": "66a831fd4afb1923fdec99f9b005fea6ec5aa7fe",
+    "four_json_artifacts_parse": "PASS",
+    "manifest": {
+      "path_count": 18,
+      "unique_path_count": 18,
+      "replace_count": 14,
+      "add_count": 4,
+      "delete_count": 0,
+      "orchestration_paths": 0,
+      "all_owner_candidate_blobs_match": true,
+      "all_frozen_integration_source_blobs_match": true,
+      "declared_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+      "canonical_digest_recomputed": true
+    },
+    "authority": {
+      "accepted_candidate_trees_match": true,
+      "owner_decision_blob_matches": true,
+      "integration_ref_matches_frozen_sha": true,
+      "main_ref_matches_frozen_sha": true,
+      "only_persistent_index_indexer_transition_required": true,
+      "source_adapter_and_search_keep_historical_registry_authority": true,
+      "successor_enumeration_snapshot_scope_not_added": true,
+      "controller_ref_note": "The frozen observation b95ae5d76b708508a5b941b0408b8f320dff5750 remains an ancestor of the freshly fetched controller/area/C tip ea5a3971080a5616cd36a22861c437e2a9f8ca7c; the owner-decision blob is unchanged, and the tip advance adds dispatch packets/state only."
+    },
+    "git_diff_check": "PASS"
+  },
+  "findings": [],
+  "receipt_branch": "planning/c03-sa-t1-review-20261006-areaC-v3-0001",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0003.json"
+}
