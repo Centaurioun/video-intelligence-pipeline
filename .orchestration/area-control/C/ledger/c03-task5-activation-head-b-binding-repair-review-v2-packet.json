@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-gate-packet.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0042",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {"family": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
+  "candidate": {"branch": "activation/c03-shared-authority-head-b-areaC-v3-0035", "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2", "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528", "parent": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4"},
+  "review_questions": [
+    "Does the exact candidate add the required top-level manifest_sha256 while preserving execution_base_sha, nested manifest binding, dependency_heads, DCM1 identity, all 18 target blobs, canonical-main pin, accepted A identity, and C02/B02 identities?",
+    "Are the reconciliation record digest and overlay reconciliation-ref SHA recomputed consistently?",
+    "Are changes limited to the exact reconciliation record and C03 overlay, with accepted A/B/C and historical receipt versions unchanged?",
+    "Does this remain activation-head B only, with no product behavior, C03 launch, or C04/C05 unlock?",
+    "Is the repair within the approved Task 4 B write domain and separate from the Task 3 recognition fix?"
+  ],
+  "write_domain": [".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW/areaC-v3-20261006-0042.json"],
+  "forbidden": "Read-only review of exact candidate. Write only the assigned receipt on review/c03-activation-head-b-binding-repair-areaC-v3-0042. No source, test, schema, plan, authority, or candidate changes.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW/areaC-v3-20261006-0042.json",
+  "terminal_branch": "review/c03-activation-head-b-binding-repair-areaC-v3-0042",
+  "terminal_statuses": ["APPROVE", "REQUEST_CHANGES", "NEEDS_CONTEXT", "BLOCKED"],
+  "completion_transport": "Commit immutable receipt and non-force push; no chat dependency."
+}

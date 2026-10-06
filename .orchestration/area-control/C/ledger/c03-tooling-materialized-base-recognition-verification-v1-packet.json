@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-gate-packet.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0045",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {"family": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
+  "candidate": {"branch": "repair/c03-materialized-base-recognition-areaC-v3-0036", "sha": "6689bc4828288750d1232f5a504ce35139a1d462", "tree": "2dbf953aff81ff38964e07ccef635be7701a45b9", "base_sha": "fc781ca969606a374ec306a1ec753026c4f60450", "base_tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83"},
+  "required_checks": [
+    "Fresh-fetch and verify exact candidate/base SHA/tree, parent, changed paths, and preserved accepted identities.",
+    "Run all five combined regression files: test_remaining_work_contracts.py, test_contract_transition_ledger_schema.py, test_materialized_base_validation.py, test_preflight_remaining_work_launch.py, and test_verify_remaining_work_atlas.py using available compatible project Python and the already accepted support evidence where needed.",
+    "Run canonical scripts/verify-remaining-work-atlas.py --require-prompt-metadata on exact candidate.",
+    "Confirm C03 exact profile recognition without overlay_ref, negative near misses, E02 behavior/tests, and no verifier source edit.",
+    "Run git diff --check and Gitleaks on exact range. Run workspace verifier; record inherited findings without changing verifier, allowlist, or reference-pack."
+  ],
+  "write_domain": [".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-EXACT-VERIFICATION/areaC-v3-20261006-0045.json"],
+  "forbidden": "Read-only exact verification. Write only assigned receipt on verify/c03-tooling-materialized-base-recognition-areaC-v3-0045.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-EXACT-VERIFICATION/areaC-v3-20261006-0045.json",
+  "terminal_branch": "verify/c03-tooling-materialized-base-recognition-areaC-v3-0045",
+  "terminal_statuses": ["VERIFIED_PASS", "VERIFIED_FAIL", "NEEDS_CONTEXT", "BLOCKED"],
+  "completion_transport": "Commit immutable receipt and non-force push; no chat dependency."
+}

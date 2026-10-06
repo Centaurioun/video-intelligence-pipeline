@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-gate-packet.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0043",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {"family": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
+  "candidate": {"branch": "activation/c03-shared-authority-head-b-areaC-v3-0035", "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2", "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528", "parent": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4"},
+  "test_support": {"task4_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e", "task5_sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72", "rule": "Overlay only accepted support paths into a disposable exact-candidate workspace; do not substitute support SHAs for the product candidate."},
+  "required_checks": [
+    "Fresh-fetch exact candidate SHA/tree, parent/base, changed paths, and immutable predecessor identities.",
+    "Run tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py with accepted support overlays only in a disposable workspace.",
+    "Run scripts/verify-remaining-work-atlas.py --require-prompt-metadata on the exact B candidate.",
+    "Validate top-level manifest_sha256, preserved execution_base_sha, all dependency/manifest/DCM1/A/18-blob bindings and record/overlay digest chain.",
+    "Confirm C04/C05 locked and no C03 launch state; run git diff --check and Gitleaks for exact candidate range; run workspace verifier and classify inherited findings without changing it."
+  ],
+  "write_domain": [".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION/areaC-v3-20261006-0043.json"],
+  "forbidden": "Read-only exact verification. Write only assigned receipt on verify/c03-activation-head-b-binding-repair-areaC-v3-0043. No candidate, product, test, schema, plan, authority, or other paths.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION/areaC-v3-20261006-0043.json",
+  "terminal_branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0043",
+  "terminal_statuses": ["VERIFIED_PASS", "VERIFIED_FAIL", "NEEDS_CONTEXT", "BLOCKED"],
+  "completion_transport": "Commit immutable receipt and non-force push; no chat dependency."
+}

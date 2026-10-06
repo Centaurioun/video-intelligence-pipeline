@@ -1,0 +1,21 @@
+{
+  "schema_version": "area-gate-packet.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0044",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {"family": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
+  "candidate": {"branch": "repair/c03-materialized-base-recognition-areaC-v3-0036", "sha": "6689bc4828288750d1232f5a504ce35139a1d462", "tree": "2dbf953aff81ff38964e07ccef635be7701a45b9", "base_sha": "fc781ca969606a374ec306a1ec753026c4f60450", "base_tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83"},
+  "review_scope": [
+    "Review only scripts/remaining_work_materialized_base.py and tests/scripts/test_materialized_base_validation.py plus immutable candidate receipt.",
+    "Confirm omitted-overlay_ref recognition is constrained to the exact C03 profile and does not bypass validate_materialized_base.",
+    "Confirm malformed/near-miss C03 profiles remain rejected, exact overlay_ref recognition remains intact, and H3-E02 semantics/tests are preserved.",
+    "Confirm canonical verifier source, all other paths, accepted T1/A/B/C, authority, and C04/C05 state are unchanged."
+  ],
+  "write_domain": [".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-REVIEW/areaC-v3-20261006-0044.json"],
+  "forbidden": "Read-only independent review. Write only assigned receipt on review/c03-tooling-materialized-base-recognition-areaC-v3-0044.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-REVIEW/areaC-v3-20261006-0044.json",
+  "terminal_branch": "review/c03-tooling-materialized-base-recognition-areaC-v3-0044",
+  "terminal_statuses": ["APPROVE", "REQUEST_CHANGES", "NEEDS_CONTEXT", "BLOCKED"],
+  "completion_transport": "Commit immutable receipt and non-force push; no chat dependency."
+}
