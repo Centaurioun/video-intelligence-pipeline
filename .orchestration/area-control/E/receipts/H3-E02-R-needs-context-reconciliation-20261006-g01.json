@@ -1,0 +1,31 @@
+{
+  "schema_version": "peer-worker-needs-context-reconciliation-v1",
+  "receipt_id": "H3-E02-R-needs-context-reconciliation-20261006-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E02-R-20261006-G01",
+  "terminal_status": "NEEDS_CONTEXT",
+  "worker_receipt": "implementation/h3-e02-r-20261006-g01:.orchestration/worker-receipts/E/H3-E02-R/g01.json",
+  "candidate_branch": "implementation/h3-e02-r-20261006-g01",
+  "candidate_branch_tip": "50b80632427b7df01026655e08d192acb62ced9e",
+  "base_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+  "base_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+  "candidate_delta": {
+    "product_changes": false,
+    "changed_paths": [".orchestration/worker-receipts/E/H3-E02-R/g01.json"],
+    "worktree_clean": true,
+    "writer_quiescence": "TERMINAL_RECEIPT_COMMITTED_AND_PUSHED; no product writer remains active"
+  },
+  "reported_missing_context": [
+    "Exact v2 contract, execution packet, write-domain amendment, and frozen core/overlay were referenced in another authorized commit but not by local relative paths.",
+    "TDD skill was not found by relative path in the candidate checkout."
+  ],
+  "resolution": {
+    "exact_reconciliation_commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "source_artifact_blob_ids": "Recorded in immutable continuation packet H3-E02-R-20261006-G02.",
+    "absolute_tdd_skill_path_and_sha256": "/Users/yusuf/Repos/video-intelligence-pipeline/.agents/skills/test-driven-development/SKILL.md;64b03fce4aee5a97a93160cea8111f3ba13a17b7c001db4bd5836d67fd10705d",
+    "continuation": "New peer generation g02, exact same authorized MAT1 base SHA/tree, new predetermined candidate branch and receipt path."
+  },
+  "disposition": "BOUNDED_CONTEXT_REMEDIATION; no authority or write-domain change"
+}
