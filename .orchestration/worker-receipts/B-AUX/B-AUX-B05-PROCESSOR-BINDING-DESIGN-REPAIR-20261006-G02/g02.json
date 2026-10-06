@@ -121,7 +121,7 @@
     "git_diff_check": "PASS",
     "tests": "NOT_RUN: documentation/schema proposal only; no implementation or tests authorized",
     "write_domain": "PASS: only the four packet-assigned paths",
-    "remote_head_confirmation": "PENDING_FINAL_RECEIPT_PUSH"
+    "remote_head_confirmation": "PASS: after receipt commit push, git ls-remote returned 1239547a53fe7b819f3f484d81935c6403e0de2d for the exact branch; it matched local HEAD at observation."
   },
   "push": {
     "status": "PUSHED_NON_FORCE",
