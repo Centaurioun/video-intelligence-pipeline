@@ -1,0 +1,66 @@
+{
+  "PUSH_STATUS": "PENDING",
+  "STATUS": "DONE",
+  "TASK": "H3-E03-INTEGRATED-REVIEW-20261006-g01",
+  "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+  "durable_handoff": ".orchestration/worker-receipts/E/H3-E03-INTEGRATED-REVIEW/g01.json",
+  "findings": [],
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/gate3/test_fvs_synthetic.py",
+      "result": "PASS",
+      "summary": "45 passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "limitations": [
+    "Editorial lane chronological TDD RED: NOT_OBSERVED; controller efficacy reconciliation records the expected-red-on-base check and candidate pass.",
+    "Observed runtime routing is unavailable in this peer-thread harness; reported as NOT_OBSERVED."
+  ],
+  "observed_routing": "NOT_OBSERVED",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "review_checks": {
+    "deterministic_identity_and_digests": "PASS; deterministic placement/mapping and plan digest checks present",
+    "edge_case_coverage": "PASS for required focused suite; editorial chronological TDD RED is NOT_OBSERVED per controller reconciliation",
+    "overlap_and_revisions": "PASS; Gate-3 placement-set validation rejects same-track overlap; immediate-prior lineage and exact decision revision enforced",
+    "provenance_and_measured_binding": "PASS; both assembly paths reuse bundle/decision pin and byte-bound authoritative refinement checks",
+    "sealed_v1_v2_compatibility": "PASS; legacy v1 readback retained; generalized path uses canonical sealed v2 readback",
+    "timebase_and_half_open_intervals": "PASS; exact timebase compatibility, source PTS integer bounds, and half-open contracts enforced"
+  },
+  "review_disposition": "REVIEW=APPROVE",
+  "scope_review": {
+    "authorized_paths": "PASS",
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-E03/lanes/editorial-assembly/g01.json",
+      ".orchestration/remaining-work/runs/H3-E03/lanes/real-plan-assembly/g01.json",
+      ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json",
+      ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json",
+      "src/vip_fvs/editorial_plan.py",
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_editorial_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ],
+    "dependencies": "PASS; exact H3-E01, E02-MAT1, and H3-E02-R heads match packet",
+    "export_eligible_default_false": "PASS; constructor paths do not fabricate policy authority and tests assert false",
+    "frozen_core_and_overlay": "PASS; packet-pinned object IDs verified",
+    "protected_media_provider_cloud_model_download_production_render_export_gate_promotion_canonical_main": "NO_CHANGES_OBSERVED"
+  },
+  "subject_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "subject_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "worker_mode": "PEER_THREAD",
+  "workspace_verifier": {
+    "command": "scripts/verify-workspace.sh",
+    "failures": [
+      "local branch is not main (expected for this isolated review branch)",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+    ],
+    "result": "FAILED_WITH_TWO_UNRELATED_WORKSPACE_QUALIFICATIONS",
+    "tracked_file_secret_scan": "PASS; high-confidence scan found no tracked-file matches",
+    "unauthorized_source_paths": "0"
+  }
+}
