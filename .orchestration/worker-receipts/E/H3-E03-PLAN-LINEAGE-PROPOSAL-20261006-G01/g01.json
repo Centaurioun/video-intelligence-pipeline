@@ -1,0 +1,43 @@
+{
+  "schema_version": "area-controller-peer-task-terminal-receipt-v1",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e"
+  },
+  "candidate": {
+    "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+    "tree": "988bb06840c3817545df786a2bb2165d26b83503",
+    "changed_paths": [
+      "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json"
+    ]
+  },
+  "proposal": {
+    "path": "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json",
+    "disposition": "PROPOSED_FOR_OWNER_DECISION",
+    "limits": [
+      "No contract adoption or E03 writer authorized.",
+      "No E04 implementation/rendering authorized; E04 remains a separate consumer obligation.",
+      "No accepted candidate, frozen core, overlay, shared controller authority, or product code/tests/schemas were edited."
+    ]
+  },
+  "checks": {
+    "python3 -m json.tool docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json": "PASS",
+    "git diff --check": "PASS"
+  },
+  "synchronization": {
+    "fetch_before_push": "BLOCKED: timeout 30s git fetch --prune origin exited 124 while SSH connected to git@github.com; cached origin/main remained at requested base SHA.",
+    "push": "BLOCKED: timeout 35s git push --no-force origin HEAD:refs/heads/proposal/h3-e03-plan-lineage-provenance-20261006-g01 did not complete; SSH git-receive-pack remained connected without response. No remote branch SHA was observed.",
+    "final_remote_compare": "BLOCKED: remote query did not complete; local candidate and receipt commits are not confirmed pushed."
+  },
+  "terminal_status": "BLOCKED",
+  "blocker": "Required non-force push and remote equality verification could not complete because SSH operations to GitHub timed out or stalled. Candidate and terminal receipt are committed locally; remote durability is unverified."
+}
