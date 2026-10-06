@@ -1,0 +1,56 @@
+{
+  "schema_version": "b-aux-design-repair-receipt-v1",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "task_id": "B-AUX-B05-V2-DESIGN-REPAIR-003",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "status": "DONE_DESIGN_REPAIR",
+  "base": {
+    "sha": "d6983bc14c36f937fb591f75b22a5da9b29cd86d",
+    "tree": "d7edb5ee33a97595cf4e612c41931af69d4d2159"
+  },
+  "repaired_spec_candidate": {
+    "path": "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "spec_only_commit": "4e11b13b92e814b099ecd98b975d977bfd73df68",
+    "spec_only_tree": "1ac753fec6a8b3eed6145b5ff9384a2b1f3bd35f",
+    "meaning": "Spec-only repair commit directly based on the exact task base; its tree contains only the specification repair relative to the base. The receipt is added in the next commit."
+  },
+  "changed_paths": [
+    "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-repair-receipt-003.json"
+  ],
+  "review_finding": {
+    "id": "B05-V2-DR-005",
+    "severity": "IMPORTANT",
+    "disposition": "RESOLVED_IN_SPEC",
+    "resolution": "Section 4.2 now gives each runtime_compatibility version field an explicit required nullable exact-version string type. It gives package_identity, exact_version, distribution_build_identity, implementation_digest, and incomplete_reason one presence-conditional type declaration: all five are null for ABSENT; PRESENT requires nonempty package/version/build strings and a lowercase 64-hex implementation digest; incomplete_reason is null exactly for CLOSURE_COMPLETE and otherwise a nonempty explanatory string. Section 4.1 was made consistent with those same state branches, and the conflicting broad non-null wildcard row was removed."
+  },
+  "checks": {
+    "exact_base_sha_tree_match": "PASS",
+    "spec_only_commit_parent": "PASS: exact task base d6983bc14c36f937fb591f75b22a5da9b29cd86d",
+    "spec_only_commit_changed_paths": "PASS: specification only",
+    "git_diff_check": "PASS",
+    "runtime_compatibility_paths_nullable_type_unique": "PASS",
+    "all_five_component_paths_presence_conditional_type_unique": "PASS",
+    "absent_component_null_rules_complete": "PASS: package, version, build, implementation digest, incomplete reason",
+    "present_component_required_type_rules_complete": "PASS: package/version/build nonempty strings, implementation digest lowercase 64-hex",
+    "incomplete_reason_state_rules_complete": "PASS: null iff PRESENT and CLOSURE_COMPLETE; otherwise nonempty; ABSENT is null",
+    "conflicting_nonnull_wildcards_removed": "PASS",
+    "tests": "NOT_RUN_DESIGN_ONLY"
+  },
+  "scope_and_authority": {
+    "candidate_224_identity_or_admission": "NOT_COMPUTED_OR_PERFORMED",
+    "canonical_h3_b05_or_t5_dispatch": "NOT_PERFORMED; B-AUX remains NOT_OWNED",
+    "t4_execution": "NOT_PERFORMED",
+    "implementation_or_tests": "NOT_PERFORMED",
+    "authority_or_main_mutation": "NOT_PERFORMED",
+    "push": "NOT_ATTEMPTED"
+  }
+}
