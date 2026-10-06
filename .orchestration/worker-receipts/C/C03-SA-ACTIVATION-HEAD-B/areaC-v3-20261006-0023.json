@@ -1,0 +1,85 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B",
+  "worker_generation": "areaC-v3-20261006-0023",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "status": "NEEDS_CONTEXT",
+  "status_reason": "The candidate activation and all structural gates are complete, but the required five-file combined suite reports 222 passed and one stale assertion that still requires H3-C03 v1.0.2 to remain current. B intentionally binds the approved frozen v1.0.3 core. The regression assertion needs reconciliation before this candidate can be treated as VERIFIED_PASS; no test files or paths outside the assigned write domain were changed.",
+  "base": {
+    "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+  },
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "terminal_branch_head": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4"
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+    ".orchestration/remaining-work/prompts/index.json",
+    ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+  ],
+  "checks": {
+    "fresh_authority": {
+      "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "origin_controller_area_b_aux": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+      "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+      "result": "MATCH"
+    },
+    "predecessors": {
+      "execution_base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "execution_base_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+      "accepted_terminal_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+      "H3_B02_candidate_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "H3_B02_corrected_tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+      "H3_B02_indexer_blob": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "result": "MATCH"
+    },
+    "reconciliation_and_overlay": "PASS exact record hash binding, corrected dependency tree, target blob map, and no imported dependency control-plane state",
+    "canonical_atlas_verifier": "PASS --require-prompt-metadata",
+    "frozen_core_semantic_comparison": "PASS; only v1.0.2 to v1.0.3 version/hash and approved indexer fingerprint differ",
+    "five_file_combined_regression_suite": {
+      "workspace": "disposable worktree at exact candidate B; accepted Task4 test-support files overlaid there only",
+      "python": "Gate 0 Python 3.11.9",
+      "jsonschema_target": "/private/tmp/c03-task4-test-support-20261006-g15-prereqs",
+      "result": "1 failed, 222 passed in 123.12s",
+      "failure": "tests/scripts/test_verify_remaining_work_atlas.py::test_c03_v102_is_current_scoped_contract_activation; expects the Atlas current core ref to remain v1.0.2, but B binds v1.0.3"
+    },
+    "candidate_scope": "PASS; exact four approved paths from A to B; C03 READY only on B; C04 and C05 remain PLANNED; no launch-pack/controller-state edits",
+    "git_diff_check": "PASS A..B",
+    "effective_gitleaks": "PASS; one candidate commit and approximately 6458 bytes scanned; no findings",
+    "workspace_verifier": {
+      "result": "FAIL with inherited findings; verifier and allowlist/reference-pack were not modified",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity is INPUT_NOT_AVAILABLE",
+        "src/vip_fvs/multi_source_index.py exists outside source allowlist",
+        "src/vip_fvs/semantic_index.py exists outside source allowlist"
+      ]
+    }
+  },
+  "contract_deltas": [],
+  "problems": [
+    "H3-C03-REGRESSION-TEST-V102-CURRENT-BINDING"
+  ],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json",
+  "unlocks": [],
+  "push_status": {
+    "mode": "NON_FORCE",
+    "command": "git push origin HEAD:refs/heads/activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "candidate_result": "PUSHED_AND_FRESH_FETCH_VERIFIED",
+    "observed_remote_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "observed_remote_tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B/areaC-v3-20261006-0023.json"
+}
