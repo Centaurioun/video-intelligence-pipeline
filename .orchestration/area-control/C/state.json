@@ -55,6 +55,8 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/verification-task6-0058-dispatch.json",
+    ".orchestration/area-control/C/ledger/review-task6-0057-dispatch.json",
     ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0056.json",
     ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-verification-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-review-v1-packet.json",
@@ -317,7 +319,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T09:28:24Z",
+  "updated_at": "2026-10-06T09:30:49Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",

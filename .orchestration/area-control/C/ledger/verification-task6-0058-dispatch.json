@@ -1,0 +1,25 @@
+{
+  "schema_version": "area-peer-dispatch-v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0058",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "candidate_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+  "terminal_branch_head": "89050bd5e7d474a88ae15b8555bd500d6ad1417a",
+  "terminal_branch": "verify/c03-launch-pack-c-areaC-v3-0058",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION/areaC-v3-20261006-0058.json",
+  "dispatch_status": "ACCEPTED_CLIENT_THREAD_ID_UNRESOLVED; Git completion transport; no chat wait",
+  "dispatch_result": {
+    "client_thread_id": "client-new-thread:ef5e7642-b3d6-4739-8e10-5eefc8ef6045",
+    "host_id": "local",
+    "target": "project-bound top-level peer thread at exact terminal candidate head",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "created_at": "2026-10-06T09:30:49Z"
+}
