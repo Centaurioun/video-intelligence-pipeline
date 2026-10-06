@@ -1,0 +1,57 @@
+{
+  "schema_version": "h3-e04-preview-auth-v2-verification-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02",
+  "verification": "VERIFIED_PASS",
+  "packet_resolution": {
+    "requested_path": ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02.json",
+    "requested_path_status": "NOT_PRESENT_IN_CANDIDATE_TREE",
+    "matching_packet_commit": "d9c7483f10e6ee29c264f329f00f9ca9872cef76",
+    "matching_packet_task_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02"
+  },
+  "candidate": {
+    "branch": "verification/h3-e04-preview-auth-v2-20261006-g02",
+    "sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "tree": "13146aec830e9698a7b2ad68563fb43688e573ff"
+  },
+  "subject": {
+    "branch": "execution/h3-e04-preview-auth-v2-20261006-g02",
+    "implementation_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "implementation_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+    "terminal_branch_head": "fce640a79e1716211cec5d536ae66fa3ffd0ba91",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json",
+    "terminal_receipt_parent": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "receipt_integrity": "PASS; JSON parses and SHA/tree/branch/status/changed paths bind to observed refs"
+  },
+  "ancestry_and_scope": {
+    "launch_base_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "launch_base_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+    "implementation_parent": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "implementation_descends_from_launch_base": true,
+    "product_changed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/unit/test_local_preview.py"
+    ],
+    "terminal_receipt_changed_paths": [
+      ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json"
+    ],
+    "write_domain": "PASS; candidate product edits are only within the packet's src and unit-test paths; terminal receipt is its separately declared receipt path"
+  },
+  "checks": {
+    "v1_digest_preimage_compatibility": "PASS; focused suite test_v1_authorization_digest_preimage_remains_byte_compatible",
+    "v2_boolean_integer_rejection": "PASS; regression parametrizes all five output integer fields and requires ValueError",
+    "strict_integer_validation": "PASS; type(value) is int guards output_bytes, output_video_stream_count, output_timebase_num, output_timebase_den, and output_duration_ticks",
+    "production_export_boundary": "PASS; diff only adds v2 measured-output type guards and unit regressions; no eligibility or authorization changes",
+    "render_phase_boundary": "PASS; render_preview implementation is unchanged; no rendering or ffmpeg work performed",
+    "diff_check": "PASS; git diff --check from launch base to implementation candidate"
+  },
+  "focused_test": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+    "result": "PASS; 13 passed in 0.18s"
+  },
+  "push_status": {
+    "implementation_branch_remote": "PASS; origin/execution/h3-e04-preview-auth-v2-20261006-g02 points to fce640a79e1716211cec5d536ae66fa3ffd0ba91",
+    "verification_branch": "pending terminal receipt commit",
+    "verification_branch_remote": "pending non-force push"
+  },
+  "completion_boundary": "DATA_MODEL_AND_UNIT_TEST_ONLY; H3-E04 render deliverable is not complete or accepted"
+}

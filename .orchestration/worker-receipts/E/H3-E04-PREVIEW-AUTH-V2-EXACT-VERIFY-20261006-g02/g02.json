@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02",
+  "task_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY",
+  "area": "E",
+  "candidate_generation": "g02",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "status": "DONE",
+  "result": "VERIFICATION=VERIFIED_PASS",
+  "candidate": {
+    "branch": "verification/h3-e04-preview-auth-v2-20261006-g02",
+    "sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "tree": "13146aec830e9698a7b2ad68563fb43688e573ff"
+  },
+  "subject": {
+    "branch": "execution/h3-e04-preview-auth-v2-20261006-g02",
+    "implementation_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "implementation_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+    "terminal_branch_head": "fce640a79e1716211cec5d536ae66fa3ffd0ba91",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json"
+  },
+  "verification_artifact": ".orchestration/remaining-work/runs/H3-E04/verification/preview-auth-v2-g02.json",
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+      "result": "PASS; 13 passed"
+    },
+    {
+      "command": "git diff --check 25584e3030548e569e13bc3a6dfec7c264bdb54e..e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+      "result": "PASS"
+    }
+  ],
+  "scope_checks": {
+    "candidate_and_receipt_binding": "PASS",
+    "candidate_path_boundary": "PASS",
+    "v1_digest_compatibility": "PASS",
+    "five_v2_integer_fields_reject_bool": "PASS",
+    "render_and_production_boundary": "PASS"
+  },
+  "push_status": {
+    "implementation_branch": "REMOTE_CONFIRMED_AT_fce640a79e1716211cec5d536ae66fa3ffd0ba91",
+    "verification_branch": "NON_FORCE_PUSH_PENDING"
+  },
+  "phase_scope": "AUTHORIZATION_AND_ARTIFACT_DATA_MODEL_ONLY; H3-E04_RENDER_NOT_COMPLETE_OR_ACCEPTED",
+  "problems": [
+    "Delegation-specified packet filename was absent; matching g02 verification packet was located and followed at its recorded commit."
+  ],
+  "terminal_receipt_commit": "this immutable terminal receipt is committed together with the verification memo"
+}
