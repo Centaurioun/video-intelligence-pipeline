@@ -28,7 +28,7 @@
     {
       "node_id": "C03 Task6 launch-pack C",
       "kind": "HARD_VERIFY_DEPENDENCY",
-      "required_state": "C03 candidate 3bd2e767cf4edf67a7dda834eaa72391c9c6777e review 0072 REQUEST_CHANGES due actual B02 removal result handling and TDD gap; exact verify 0073 is NEEDS_CONTEXT, not a pass. Bounded TDD repair 0074 is active on separate branch. C03 unaccepted; C04/C05 locked."
+      "required_state": "Task 6 launch-pack C accepted for C03 dispatch readiness only, immutable candidate fbd3ae9691441c1de832a8c923084d8127b5d52e. C03 implementation candidate 3bd2e767cf4edf67a7dda834eaa72391c9c6777e is under bounded review-driven repair 0074 after review REQUEST_CHANGES and verifier NEEDS_CONTEXT. C03 remains unaccepted; C04/C05 locked."
     },
     {
       "node_id": "C05 B05 coordinator source availability",
@@ -43,12 +43,12 @@
     {
       "node_id": "C03 accepted predecessor code and frozen indexer contract reconciliation",
       "kind": "EXTERNAL_AUTHORITY",
-      "required_state": "C03 candidate 3bd2e767cf4edf67a7dda834eaa72391c9c6777e review 0072 REQUEST_CHANGES due actual B02 removal result handling and TDD gap; exact verify 0073 is NEEDS_CONTEXT, not a pass. Bounded TDD repair 0074 is active on separate branch. C03 unaccepted; C04/C05 locked."
+      "required_state": "Task 6 prerequisite is accepted. Current C03 implementation candidate 3bd2e767cf4edf67a7dda834eaa72391c9c6777e awaits completion of bounded removal-disposition/TDD repair 0074, then fresh independent review and exact verification with complete immutable context. No C03 acceptance; C04/C05 locked."
     },
     {
       "node_id": "C03 Task6 launch-pack C final acceptance",
       "kind": "HARD_VERIFY_DEPENDENCY",
-      "required_state": "Candidate C from exact B, packet/workspace preflight PASS, independent Luna Medium review APPROVE and exact verifier VERIFIED_PASS. No C03 dispatch; C04/C05 remain locked."
+      "required_state": "Accepted for C03 dispatch readiness on 2026-10-06: Task 6 product candidate fbd3ae9691441c1de832a8c923084d8127b5d52e remains unchanged; support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046 is accepted tooling/test support only. C03 lifecycle implementation work dispatched after this acceptance; current candidate 3bd2e767cf4edf67a7dda834eaa72391c9c6777e remains unaccepted under repair 0074. C04/C05 stay locked until full C03 acceptance."
     }
   ],
   "open_outbound_request_ids": [],
@@ -370,7 +370,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T11:43:00Z",
+  "updated_at": "2026-10-06T11:44:00Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
