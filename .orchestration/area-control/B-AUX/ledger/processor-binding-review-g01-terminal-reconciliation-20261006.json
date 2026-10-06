@@ -1,0 +1,50 @@
+{
+  "schema_version": "b-aux-peer-terminal-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "terminal_status": "DONE",
+  "review_branch": "review/baux-processor-binding-design-20261006-g01",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "base_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+  "review_artifact_sha": "67c72848ce75da70c90b46b6ae0813e7ad5bd977",
+  "review_artifact_tree": "e179ae019099e52f770ebdb14a874976317ba477",
+  "terminal_branch_tip": "a5e6b2846c80c567f6e10c865b91feb6f4f9cc58",
+  "terminal_branch_tree": "abf79beab7cdeeef92e1cfb3cf7025618f1a2782",
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G01/g01.json"
+  ],
+  "checks": {
+    "base_is_ancestor": true,
+    "git_diff_check": "PASS",
+    "receipt_json_parse": "PASS",
+    "changed_paths_within_packet_write_domain": true,
+    "high_confidence_secret_scan": "PASS"
+  },
+  "findings": [
+    {
+      "id": "PB-01",
+      "severity": "P1",
+      "disposition": "REQUIRES_BOUNDED_REPAIR"
+    },
+    {
+      "id": "PB-02",
+      "severity": "P1",
+      "disposition": "REQUIRES_BOUNDED_REPAIR"
+    },
+    {
+      "id": "PB-03",
+      "severity": "P2",
+      "disposition": "REQUIRES_BOUNDED_REPAIR"
+    }
+  ],
+  "review_verdict": "REVIEW=NEEDS_CHANGES",
+  "T1_processor_gate": "STILL_VERIFIED",
+  "future_identity_binding": "INCOMPLETE",
+  "candidate_224_identity_computed": false,
+  "candidate_admission_made": false,
+  "disposition": "REPAIR_AUTHORIZED_AS_NON_AUTHORITATIVE_DESIGN_SUCCESSOR_ONLY; NO CONTRACT OR OWNER AUTHORITY ADOPTED",
+  "reconciled_at": "2026-10-06T20:53:00+03:00"
+}
