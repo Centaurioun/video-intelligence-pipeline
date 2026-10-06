@@ -1,0 +1,40 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R2",
+  "worker_generation": "areaC-v3-20261006-0052",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": {
+    "model_id": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "disposition": "NEEDS_CONTEXT",
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+    "sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+    "terminal_branch_head": "c08d4913a312c5f52dbd122d6ec4054e80c3550e"
+  },
+  "verification_receipt": {
+    "branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0052",
+    "head": "66a8a70d34d72bf335ac4dd8df41e17473b6e3d1",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R2/areaC-v3-20261006-0052.json",
+    "receipt_blob": "f6d583865b6484334c8c1f2f9c74dd5958d53925"
+  },
+  "verified_evidence": {
+    "focused_test": "34 passed",
+    "canonical_atlas_verifier": "PASS with --require-prompt-metadata",
+    "diff_check": "PASS for 6689bc4828288750d1232f5a504ce35139a1d462..2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "gitleaks": "PASS for exact candidate range",
+    "combined_five_file_suite": "228 passed, 4 failed in required disposable support-overlay context"
+  },
+  "context_mismatch": {
+    "candidate_ledger": "Historical v1 ledger with exactly two edges at candidate 2836bb45.",
+    "accepted_task4_product": "Task4 A candidate b2476d4 contains the later v2 ledger with three edges and H3-C03 v1.0.3 core.",
+    "support_overlay_expectation": "Accepted Task4 support tests assert the three-edge ledger and v1.0.3 activation artifacts.",
+    "classification": "The four failing assertions depend on Task4 A artifacts absent from the exact earlier T3 candidate. The verifier cannot satisfy its packet's combined-suite PASS requirement using only the two authorized test-support overlays. This is unresolved verification-context/packet authority, not evidence of a T3 code defect or a pass."
+  },
+  "acceptance_effect": "NONE; tooling candidate 2836bb45 is not accepted without APPROVE and VERIFIED_PASS.",
+  "next_action": "Reconcile exact Task3 verification scope against approved plan and accepted Task4 state. Any new exact verifier generation must receive a corrected, bounded packet and remain a PEER_THREAD. Continue independent Task5 B verification and T3 review. Do not dispatch Task6 until both current dependency gates pass.",
+  "created_at": "2026-10-06T11:38:21+03:00"
+}

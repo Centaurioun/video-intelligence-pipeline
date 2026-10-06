@@ -1,0 +1,16 @@
+{
+  "schema_version": "area-peer-dispatch-v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3",
+  "worker_generation": "areaC-v3-20261006-0053",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate_sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+  "candidate_tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+  "terminal_branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0053",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3/areaC-v3-20261006-0053.json",
+  "completion_transport": "Git terminal receipt; no chat wait.",
+  "dispatch_authority": "Fresh bounded context-recovery packet after generation 0052 returned NEEDS_CONTEXT. Candidate and accepted Task4 A remain unchanged.",
+  "created_at": "2026-10-06T08:38:21Z"
+}

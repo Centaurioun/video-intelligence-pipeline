@@ -1,0 +1,61 @@
+{
+  "schema_version": "area-frontier-reconciliation-v1",
+  "area": "C",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority_refs": {
+    "refs/heads/main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "refs/heads/controller/area/C": "42d065b17b91e33932f9a5aab37cc0bacedd348b",
+    "refs/heads/implementation/area-controller-v1-rollout-20261005": "68315403d288f124892f03b6552fef7f1dd3f54e"
+  },
+  "tooling_repair_candidate": {
+    "sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+    "writer_terminal_head": "c08d4913a312c5f52dbd122d6ec4054e80c3550e",
+    "review": {
+      "generation": "areaC-v3-20261006-0051",
+      "status": "APPROVE",
+      "remote_terminal_head": "2a387126cad1cdf37ac8da1f412de82f532c42c9",
+      "receipt_blob": "830717eabec5e07535f1c899cf0b78bf5434e638"
+    },
+    "verification_r2": {
+      "generation": "areaC-v3-20261006-0052",
+      "status": "NEEDS_CONTEXT",
+      "remote_terminal_head": "66a8a70d34d72bf335ac4dd8df41e17473b6e3d1",
+      "receipt_blob": "f6d583865b6484334c8c1f2f9c74dd5958d53925",
+      "reason": "The exact earlier T3 candidate tree has two historical ledger edges and no v1.0.3 core, while accepted Task4 support tests assert the later A state. The packet did not authorize a product-state overlay, so its exact candidate combined suite returned 228 passed and 4 context-dependent failures."
+    },
+    "verification_r3": {
+      "generation": "areaC-v3-20261006-0053",
+      "status": "DISPATCH_PREPARED",
+      "branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0053",
+      "packet": ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-deep-auth-verification-v3-packet.json",
+      "receipt": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3/areaC-v3-20261006-0053.json",
+      "context": "Focused tests run on exact candidate; full approved five-file suite runs in a disposable composite context based on unchanged accepted A, with only exact candidate product blobs and accepted support-test blobs overlaid and hash-checked. No composite commit or candidate mutation."
+    }
+  },
+  "task5_binding_repair_verification": {
+    "generation": "areaC-v3-20261006-0050",
+    "candidate_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0050",
+    "remote_terminal_branch": "ABSENT_AT_CHECKPOINT",
+    "receipt": "ABSENT_AT_CHECKPOINT",
+    "status": "ACTIVE; exact overlay hash command recovery sent"
+  },
+  "task4_product": {
+    "accepted_support_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "unchanged_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "A_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "support_candidate_is_not_A": true
+  },
+  "execution_frontier": {
+    "area_status": "RUNNING",
+    "active_tasks": [
+      "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R3/areaC-v3-20261006-0050",
+      "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3/areaC-v3-20261006-0053"
+    ],
+    "task6": "LOCKED pending Task5 B and tooling repair APPROVE + VERIFIED_PASS",
+    "next_action": "Dispatch 0053 as a top-level gpt-6-luna/medium peer after checkpointing this exact packet; continue 0050. Do not dispatch Task6 until both gating pairs pass."
+  },
+  "created_at": "2026-10-06T08:40:20Z"
+}

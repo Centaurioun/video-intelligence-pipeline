@@ -1,0 +1,74 @@
+{
+  "schema_version": "area-gate-packet.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3",
+  "worker_generation": "areaC-v3-20261006-0053",
+  "requested_model": {
+    "family": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+    "sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+    "base_sha": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "base_tree": "2dbf953aff81ff38964e07ccef635be7701a45b9",
+    "terminal_branch_head": "c08d4913a312c5f52dbd122d6ec4054e80c3550e",
+    "terminal_receipt_blob": "e572c3a7ecb633c81098bdc93a138e05a0fdb2ff",
+    "product_changed_paths": [
+      "scripts/remaining_work_materialized_base.py",
+      "tests/scripts/test_materialized_base_validation.py"
+    ]
+  },
+  "prior_verification_disposition": {
+    "generation": "areaC-v3-20261006-0052",
+    "status": "NEEDS_CONTEXT",
+    "receipt_head": "66a8a70d34d72bf335ac4dd8df41e17473b6e3d1",
+    "reason": "Task4/Task5 test-support assertions require the accepted Task4 A ledger and v1.0.3 core, absent from the exact earlier T3 candidate tree."
+  },
+  "verification_context": {
+    "purpose": "Run the unchanged approved Task3 five-file regression suite with current accepted Task4 state and exact T3 candidate source/test blobs, without mutating any candidate or accepted product commit.",
+    "immutable_task4_product": {
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+    },
+    "candidate_file_overlay": "In a disposable workspace based on exact accepted Task4 A, overlay only the two exact product paths from candidate 2836bb45. Verify each resulting file blob equals the blob at candidate SHA 2836bb45. Do not commit the composite workspace or treat it as a replacement candidate.",
+    "accepted_test_support_overlays": [
+      {
+        "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+        "paths": [
+          "tests/scripts/test_remaining_work_contracts.py",
+          "tests/scripts/test_contract_transition_ledger_schema.py"
+        ]
+      },
+      {
+        "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+        "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+        "paths": [
+          "tests/scripts/test_verify_remaining_work_atlas.py"
+        ]
+      }
+    ],
+    "disposable_only": true,
+    "candidate_and_task4_product_mutation": "FORBIDDEN"
+  },
+  "required_checks": [
+    "Fresh-fetch and verify exact candidate SHA/tree/base, exact two changed paths, writer terminal receipt blob, accepted Task4 product identity, and accepted Task4/Task5 test-support SHAs/trees.",
+    "Run the focused tests/scripts/test_materialized_base_validation.py directly against an unmodified checkout at exact candidate 2836bb45; require PASS.",
+    "Build the disposable verification context exactly as specified above. Record resulting blob identities for all two candidate product paths and three accepted test-support paths; do not commit or push this context.",
+    "Run the approved exact five-file suite in the disposable combined verification context: tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py.",
+    "Run scripts/verify-remaining-work-atlas.py --require-prompt-metadata in the disposable combined verification context.",
+    "Verify omitted-ref exact C03 profile passes deep authentication, tampered omitted-ref profile fails closed, malformed explicit-ref profile remains fail-closed, H3-E02 behavior remains unchanged, and the combined ledger contains the exact preserved v1 prefix plus authorized C02 edge 3.",
+    "Run git diff --check and effective Gitleaks over exact candidate range; run scripts/verify-workspace.sh and record all inherited findings without changing the verifier, allowlist, reference-pack, candidate, or accepted Task4 product.",
+    "Write only the unique terminal receipt, commit it after checks, non-force push the assigned receipt branch, and confirm its remote ref and receipt blob. Return VERIFIED_PASS only if all required candidate checks pass; otherwise return VERIFIED_FAIL, NEEDS_CONTEXT, or BLOCKED with evidence."
+  ],
+  "terminal_branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0053",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3/areaC-v3-20261006-0053.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3/areaC-v3-20261006-0053.json"
+  ],
+  "forbidden": "No candidate/product/test-support modification, no accepted A replacement, no canonical Atlas/controller/main mutation, no C04/C05, no launch pack, no force push, no workspace commit, and no receipt modification after terminal commit.",
+  "created_at": "2026-10-06T08:38:21Z"
+}
