@@ -1,0 +1,44 @@
+{
+  "schema_version": "h3-e02-r-provisional-freeze-v1",
+  "receipt_id": "H3-E02-R-provisional-candidate-freeze-20261006-g05",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_id": "H3-E02-R",
+  "status": "PROVISIONAL_PENDING_INDEPENDENT_GATES",
+  "candidate": {
+    "branch": "implementation/h3-e02-r-20261006-g05",
+    "product_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "product_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "terminal_receipt_commit": "962bd5521f13e10b4717954c9851cfe7f1bfeb07",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E02-R/g05.json",
+    "writer_status": "DONE"
+  },
+  "write_domain": {
+    "exact_product_test_path_count": 7,
+    "changed_paths": [
+      "schemas/vip_fvs/review_bundle.v2.json",
+      "src/gate3/editorial.py",
+      "src/vip_fvs/human_decision.py",
+      "src/vip_fvs/review_bundle.py",
+      "tests/vip_fvs/integration/test_editorial_resume.py",
+      "tests/vip_fvs/unit/test_human_decision.py",
+      "tests/vip_fvs/unit/test_review_bundle.py"
+    ],
+    "scope_guard": "PASS"
+  },
+  "writer_reported_verification": {
+    "focused_suite": "56 passed in 0.22s",
+    "git_diff_check": "PASS",
+    "v1_schema_blob": "040d19f2770795e19cc2d2452a4101e07245ac12",
+    "measured_successor_fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+    "independent_confirmation": "PENDING"
+  },
+  "required_gates": {
+    "independent_review": "PENDING",
+    "exact_verification": "PENDING",
+    "historical_v1_compatibility": "PENDING"
+  },
+  "e03_writer_authorized": false,
+  "b_minimal_plus_e02_vnext": "SEPARATE_AUTHORITY_STREAM"
+}

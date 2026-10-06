@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-peer-exact-verification-task-v1",
+  "task_packet_id": "H3-E02-R-EXACT-VERIFY-20261006-G01",
+  "task_id": "H3-E02-R-EXACT-VERIFY",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "candidate": {
+    "branch": "implementation/h3-e02-r-20261006-g05",
+    "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "base_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "base_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "terminal_writer_receipt": "implementation/h3-e02-r-20261006-g05:.orchestration/worker-receipts/E/H3-E02-R/g05.json"
+  },
+  "verification_branch": "verification/h3-e02-r-g05-20261006-g01",
+  "verification_worktree": "/private/tmp/h3-e02-r-verify-20261006-g01",
+  "unique_terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E02-R-EXACT-VERIFY/g01.json",
+  "authority": {
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "reconciliation_commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "current_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "mat1_dependency": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed"
+  },
+  "exact_checks": [
+    "Fresh-fetch and verify candidate SHA/tree and exact seven product/test changed paths; product commit is e18984fb747b1afba81bbd9eedf6c934aa47d240, receipt-only descendant does not replace that product candidate identity.",
+    "Run exactly: PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py",
+    "Verify git diff --check 08f90528..e18984fb.",
+    "Verify historical v1 schema blob is byte-identical 040d19f2770795e19cc2d2452a4101e07245ac12 and tests establish v1 read/round-trip/digest/sealed compatibility without v1 republishing.",
+    "Validate the v2 JSON schema with Draft 2020-12 and verify closed five-field envelope and required closed request identity/request fields.",
+    "Inspect candidate code/tests for named-byte or resolved measurement artifact revalidation, request digest and cross-binding, exact canonical timebases, dependency digest, human-only decisions, and lineage fail-closed behavior.",
+    "Independently compute successor fingerprint with git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/review_bundle.py and compare to worker receipt value a9864ca780cf0fb1022a4af66dffdd05fb0fba67."
+  ],
+  "allowed_changes": [".orchestration/worker-receipts/E/H3-E02-R-EXACT-VERIFY/g01.json"],
+  "prohibited": [
+    "Do not modify product, test, or schema code.",
+    "No protected/archive media, provider/cloud, model download/change, production render/export, or Gate promotion.",
+    "No force push, canonical-main integration, or shared Atlas/controller mutation."
+  ],
+  "terminal": {
+    "status": "DONE",
+    "verification_result": "VERIFIED_PASS|VERIFIED_FAIL",
+    "historical_v1_compatibility": "VERIFIED|FAILED",
+    "commit_and_non_force_push_evidence_branch": true,
+    "record_exact_candidate_sha_tree_and_actual_successor_fingerprint": true
+  }
+}
