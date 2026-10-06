@@ -1,0 +1,62 @@
+{
+  "schema_version": "area-controller-peer-verification-receipt-v1",
+  "task_packet_id": "E02-MAT1-EXACT-VERIFY-20261006-G02",
+  "task_id": "E02-MAT1",
+  "role": "exact_candidate_verifier",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "terminal_status": "DONE",
+  "verification_result": "VERIFIED_PASS",
+  "candidate": {
+    "branch": "implementation/e02-mat1-20261006-g01",
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "environment": {
+    "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "python": "3.14.7",
+    "pytest": "8.3.3",
+    "numpy": "2.5.3",
+    "candidate_imports": "PASS",
+    "installation_or_download": "NONE"
+  },
+  "evidence": {
+    "fresh_fetch": "PASS",
+    "integration_root": {
+      "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+    },
+    "pinned_e01_source": {
+      "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+      "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+    },
+    "map_source": {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/materialization-blob-map.json",
+      "path_count": 7
+    },
+    "changed_path_set_and_blob_equality": "PASS: exact seven paths; all candidate blobs equal the required blobs from pinned H3-E01 fe8bb575866522939d93a535ff1dab132bd25c4f; root blobs equal the map",
+    "changed_paths": [
+      "src/gate3/functional_prototype.py",
+      "src/gate3/refinement.py",
+      "src/gate3/refinement_request.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ],
+    "exact_test_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "test_result": "PASS: 159 passed in 0.35s",
+    "git_diff_check": "PASS: git diff --check 2cd6095587a957575f02c2b996e881ee26c6285a 08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "import_check": "PASS: gate3.functional_prototype, gate3.refinement, gate3.refinement_request, vip_fvs.refinement_adapter",
+    "candidate_branch_ref_observation": "Fresh-fetched origin/implementation/e02-mat1-20261006-g01 resolved to 24daa8eb80d65048dea4d6b965c141af53d921db, newer than the packet's immutable candidate. Verification was performed against exact packet candidate 08f90528a04aa0188ac6df6c66f2989abd8ea0ed and tree 287e65f7c10e42f560b5f61ea39731c12daaeb33."
+  }
+}
