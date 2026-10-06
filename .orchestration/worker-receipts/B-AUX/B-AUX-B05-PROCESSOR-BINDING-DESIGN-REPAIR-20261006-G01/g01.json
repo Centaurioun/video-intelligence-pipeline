@@ -84,8 +84,8 @@
   "no_product_test_or_approved_schema_edits": true,
   "no_historical_proposal_schema_or_checklist_edits": true,
   "no_coordination_ref_mutation": true,
-  "terminal_status": "NEEDS_CONTEXT",
-  "push_status": "PENDING_NON_FORCE_PUSH; SSH SIGNING AGENT REFUSED; HTTPS PUSH STALLED BEFORE REMOTE UPDATE",
+  "terminal_status": "DONE",
+  "push_status": "NON_FORCE_PUSH_SUCCEEDED: exact candidate branch updated through receipt-bearing commit d10fd3b1; HTTPS credential helper used after configured SSH signer refusal",
   "verification": {
     "schema_json_parse": "PASS: python3 -m json.tool",
     "whitespace_check": "PASS: git diff --cached --check",
