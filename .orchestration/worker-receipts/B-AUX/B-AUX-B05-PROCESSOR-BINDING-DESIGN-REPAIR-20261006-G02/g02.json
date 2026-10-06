@@ -2,8 +2,14 @@
   "schema_version": "b-aux-peer-worker-receipt-v1",
   "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G02",
   "worker_mode": "PEER_THREAD",
-  "requested_routing": {"model": "gpt-6-luna", "reasoning": "medium"},
-  "observed_routing": {"model": "NOT_OBSERVED", "reasoning": "NOT_OBSERVED"},
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
   "terminal_status": "DONE",
   "base": {
     "sha": "51eadb4f5dfb25f66394e09cba39832faa357b15",
@@ -26,20 +32,62 @@
     "checklist": "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g02.md"
   },
   "authority_refs": [
-    {"ref": "task packet and B-AUX coordination HEAD", "sha": "1115921628c8e1e069cda0a961ff95b17e73adb2"},
-    {"ref": "exact v2 proposal memo/schema/checklist", "sha": "1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2"},
-    {"ref": "G02 independent processor-binding review memo and receipt", "sha": "6d0868e11a2a614c07e7980374ea74b963a763cf"},
-    {"ref": "G02 independent review receipt terminal artifact", "sha": "b669e7a457dd6713c28c6f4b20f3eb737919ce69"},
-    {"ref": "original v1 proposal/schema/Gen3 coverage map", "sha": "4af4c90d47eac0531191c11c76516c2590d70e37"},
-    {"ref": "processor repair G01 terminal reconciliation", "sha": "5dd2f0f80359b030c6a37fc8098e9ff6c8d2ff04"},
-    {"ref": "Manifest-v2 frozen schema", "sha": "a0d0977cefaa5e027510edc3bdf3dc9a23f871eb"},
-    {"ref": "G03 subject mapping proposal", "sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa"},
-    {"ref": "G04 amended identity owner packet", "sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3"},
-    {"ref": "G04 identity packet review", "sha": "9bbfd7baef4c17b4d0191b08bff4b18645a097fd"},
-    {"ref": "Gen3 processor evidence anchor", "sha": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d"},
-    {"ref": "T3 schema and record interface cited by G03/G04", "sha": "2ed1f1446987142a3fec6690f5ecc6a60cee6825"},
-    {"ref": "approved benchmark source refs cited by G04", "sha": "cab6a51e9018330012c77d495ddcc9b0955a9e8f; 1a110f8f6a628c7ab3a54f31eea02472be5ca53f"},
-    {"ref": "T4/T5 preflight refs cited by G04", "sha": "05a565be5165db5b24495c5155bbc96800f29f99; 197dd9d3bafb22da1d8e72dcf89293136fb62c36"}
+    {
+      "ref": "task packet and B-AUX coordination HEAD",
+      "sha": "1115921628c8e1e069cda0a961ff95b17e73adb2"
+    },
+    {
+      "ref": "exact v2 proposal memo/schema/checklist",
+      "sha": "1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2"
+    },
+    {
+      "ref": "G02 independent processor-binding review memo and receipt",
+      "sha": "6d0868e11a2a614c07e7980374ea74b963a763cf"
+    },
+    {
+      "ref": "G02 independent review receipt terminal artifact",
+      "sha": "b669e7a457dd6713c28c6f4b20f3eb737919ce69"
+    },
+    {
+      "ref": "original v1 proposal/schema/Gen3 coverage map",
+      "sha": "4af4c90d47eac0531191c11c76516c2590d70e37"
+    },
+    {
+      "ref": "processor repair G01 terminal reconciliation",
+      "sha": "5dd2f0f80359b030c6a37fc8098e9ff6c8d2ff04"
+    },
+    {
+      "ref": "Manifest-v2 frozen schema",
+      "sha": "a0d0977cefaa5e027510edc3bdf3dc9a23f871eb"
+    },
+    {
+      "ref": "G03 subject mapping proposal",
+      "sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa"
+    },
+    {
+      "ref": "G04 amended identity owner packet",
+      "sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3"
+    },
+    {
+      "ref": "G04 identity packet review",
+      "sha": "9bbfd7baef4c17b4d0191b08bff4b18645a097fd"
+    },
+    {
+      "ref": "Gen3 processor evidence anchor",
+      "sha": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d"
+    },
+    {
+      "ref": "T3 schema and record interface cited by G03/G04",
+      "sha": "2ed1f1446987142a3fec6690f5ecc6a60cee6825"
+    },
+    {
+      "ref": "approved benchmark source refs cited by G04",
+      "sha": "cab6a51e9018330012c77d495ddcc9b0955a9e8f; 1a110f8f6a628c7ab3a54f31eea02472be5ca53f"
+    },
+    {
+      "ref": "T4/T5 preflight refs cited by G04",
+      "sha": "05a565be5165db5b24495c5155bbc96800f29f99; 197dd9d3bafb22da1d8e72dcf89293136fb62c36"
+    }
   ],
   "finding_dispositions": {
     "PB-01a": "ADDRESSED: enabled rescaling structurally requires a number; disabled requires explicit NOT_APPLICABLE; strict finite-number rejection is stated as a required parser invariant before schema validation/canonicalization.",
@@ -72,14 +120,15 @@
     "schema_meta_validation": "NOT_RUN: Python jsonschema module unavailable",
     "git_diff_check": "PASS",
     "tests": "NOT_RUN: documentation/schema proposal only; no implementation or tests authorized",
-    "write_domain": "PASS: only the four packet-assigned paths"
+    "write_domain": "PASS: only the four packet-assigned paths",
+    "remote_head_confirmation": "PENDING_FINAL_RECEIPT_PUSH"
   },
   "push": {
-    "status": "PENDING_NON_FORCE_PUSH",
+    "status": "PUSHED_NON_FORCE",
     "remote": "origin",
-    "method": "planned non-force push; if SSH authentication/signing fails, use only command-scoped HTTPS gh credential helper and command-scoped commit.gpgsign=false after signer failure",
-    "remote_head_sha": null,
-    "remote_head_tree": null
+    "method": "git push --set-upstream origin planning/baux-processor-binding-design-repair-20261006-g02 (SSH succeeded; non-force)",
+    "remote_head_sha": "3a84d583eaa66b5ed461042533e43e6341aeb3c9",
+    "remote_head_tree": "f8f1b6b276ee7501288a0230f46a72032cf26bda"
   },
   "created_at": "2026-10-06T21:30:00+03:00"
 }
