@@ -1,0 +1,43 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C04-LAUNCH-OVERLAY-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0087",
+  "task_id": "H3-C04-LAUNCH-OVERLAY",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model_identity": "NOT_EXPOSED",
+  "terminal_status": "DONE",
+  "disposition": "VERIFIED_PASS",
+  "candidate": {
+    "sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+    "branch": "implementation/h3-c04-areaC-v3-0085",
+    "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "remote_branch_tip_at_verification": "3da826d54a37e41426a8b82ccbb50a6484e99809",
+    "remote_branch_tip_descends_from_candidate": true
+  },
+  "changed_paths_or_read_only_finding_scope": {
+    "candidate_changed_paths": [
+      ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+      ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0085-overlay-repair-progress.json"
+    ],
+    "worker_product_changes": [],
+    "worker_write_scope": ".orchestration/worker-receipts/C/C04-LAUNCH-OVERLAY-EXACT-VERIFICATION/areaC-v3-20261006-0087.json"
+  },
+  "checks": [
+    {"name": "fresh_fetch_and_candidate_identity", "result": "PASS", "evidence": "git fetch --all --prune; git show -s --format='%H%n%T%n%P%n%D' 8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002; exact SHA/tree matched packet; remote product branch tip 3da826d54a37e41426a8b82ccbb50a6484e99809 contains candidate"},
+    {"name": "overlay_json_and_structure", "result": "PASS", "evidence": "Python json.loads plus assertions for schema_version=remaining-work-launch-overlay.v1, task_id=H3-C04, version=h3-c04-overlay-post-canonical-adoption-v2.0.0 and expected structured fields"},
+    {"name": "canonical_main_c03_core_and_plan_identity", "result": "PASS", "evidence": "origin/main=edde2579e8eb3ccd8954685b267e379afd6a159f with tree 8d5531678fbbb2ce269605457b5f752e7429d1fb; C03=59c23f3dfd5922994c19919c809a2aab9485334b and tree da796ef5a1c1e345439fb5b560ca08415cc40810; approved plan ref resolves to 1a53c0c03fc717df3d0057c1615cf6f1d1159787; frozen-core SHA-256 matches packet"},
+    {"name": "direct_contract_fingerprints_and_deltas", "result": "PASS", "evidence": "git hash-object returned persistent_index_terminal=3a799fdc1c928a7b04a8f55c05ad098a80878bcd, persistent_index_storage=c95c180dc44abc59590249880d3162cc8aab7b56, resource_policy_v5=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9; overlay/core/packet agree; contract deltas empty"},
+    {"name": "A_B_distinct_and_c03_provenance", "result": "PASS", "evidence": "A=b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe; B=9296c5fd13ad3e09d020bc2d94d435959b70cdf2; distinct; accepted C03 is distinct from canonical adoption and is not an ancestor of current main"},
+    {"name": "writer_dispatch_false_and_gates_pending", "result": "PASS", "evidence": "c04_product_execution_authorized=true; product_writer_dispatch_authorized=false; writer_dispatch_ready=false; independent_overlay_review=PENDING_APPROVE; exact_candidate_verification=PENDING_VERIFIED_PASS"},
+    {"name": "exact_path_scope_and_diff_check", "result": "PASS", "evidence": "git diff-tree --no-commit-id --name-only -r candidate listed exactly the overlay and 0085 progress record; git diff --check edde2579e8eb3ccd8954685b267e379afd6a159f candidate exited 0"},
+    {"name": "prior_generation_0084_immutable", "result": "PASS", "evidence": "candidate records candidate f9bd62db7aa5645f8daa79f2894dadd933a3e387 and terminal faae9ee520313f138db227dffc980885ee9ccfde; prior terminal parent is prior candidate; prior candidate and terminal remain on implementation/h3-c04-areaC-v3-0084; prior overlay/progress objects retained; candidate path scope excludes 0084"}
+  ],
+  "push_proof": {
+    "required": "non-force fast-forward push of terminal receipt on assigned verification branch",
+    "branch": "verify/c04-launch-overlay-areaC-v3-0087",
+    "commit": "PENDING"
+  }
+}
