@@ -11,7 +11,7 @@
   },
   "fresh_authority": {
     "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
-    "B_AUX_coordination": "dae67e10bbd3cee371befabfe75975c5746d371e",
+    "B_AUX_coordination": "2ef562b59631fc58de0cf7f29baf5c82fd33fe06",
     "C_coordination_before_terminal_commit": "babb08b51233a5bc10bd3be04f279966d7593797"
   },
   "completed": {
@@ -32,5 +32,15 @@
     "SEAM-C-B-AUX-H3B05-C05-001"
   ],
   "next_resume_condition": "Resume C scheduling when fresh Git evidence provides an accepted/adopted H3-B05 source candidate, or B-AUX replies with the exact responsible owner and route. Then freshly reconcile exact accepted C04/B05 identities, C05 contracts, and the CLI seam before any C05 dispatch.",
-  "created_at": "2026-10-06T20:51:00+03:00"
+  "created_at": "2026-10-06T20:52:00+03:00",
+  "B_AUX_request_observation": {
+    "request_id": "REQ-20261006-C-BAUX-0004",
+    "observed_on_ref": "refs/heads/controller/area/B-AUX@2ef562b59631fc58de0cf7f29baf5c82fd33fe06",
+    "response_present": false,
+    "current_B_AUX_tasks": [
+      "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G03",
+      "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G01"
+    ],
+    "H3_B05_main_evidence": "still absent; H3-B05 is READY without candidate/verification on origin/main edde2579e8eb3ccd8954685b267e379afd6a159f"
+  }
 }
