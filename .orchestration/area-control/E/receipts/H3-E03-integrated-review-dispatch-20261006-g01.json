@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-controller-peer-dispatch-v1",
+  "task_id": "H3-E03-INTEGRATED-REVIEW-20261006-g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED_BY_HARNESS",
+  "observed_reasoning": "NOT_EXPOSED_BY_HARNESS",
+  "thread_id": "01a10f6c-2986-7450-b159-33ba47b89b67",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "creation_path": "project-bound create_thread rejected invalid arguments; created projectless bootstrap-only peer then immediately routed task using send_message_to_thread with gpt-6-luna/medium.",
+  "subject_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "subject_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "candidate_branch": "review/h3-e03-integrated-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-INTEGRATED-REVIEW/g01.json",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E03-INTEGRATED-REVIEW-20261006-g01.json",
+  "status": "DISPATCHED",
+  "dispatched_at": "2026-10-06T04:15:40Z"
+}
