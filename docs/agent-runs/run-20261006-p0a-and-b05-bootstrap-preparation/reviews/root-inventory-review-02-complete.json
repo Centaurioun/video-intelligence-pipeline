@@ -1,0 +1,169 @@
+{
+  "schema_version": "p0a-root-inventory-completeness-review.v1",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "lane_id": "VERIFY-P0A-COMPLETE-INVENTORY-20261006",
+  "status": "NEEDS_WORK",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "head_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-p0a-complete-inventory-independent-review/review.json"
+  ],
+  "bootstrap_disposition": {
+    "unique_canonical_authority_ref": "origin/main",
+    "exact_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "conclusion": "Canonical main is the unique current canonical authority root, but it is not a complete safe execution bootstrap until it reconciles already accepted A06/A07/B05 controller adoptions. Do not bootstrap H3-B05 execution from this state yet.",
+    "reason": "Current canonical Atlas has H3-A06=PLANNED, H3-A07=PLANNED, H3-B05=READY with no candidate, while exact accepted historical adoption receipts bind verified product candidates A06=1d53b3ece46c93bb02dac64298087b55febd30cb, A07=92dc9ebb08c584a9e1c02b6a8185cc9f91b88204, B05=31c195f1437815b351a5a555927c9edf7a2fc4f1 on origin/integration/h3-a07-verified-adoption-20261005. That branch also carries C03=DIRTY_BY_CONTRACT_DELTA and predates canonical C03 adoption; selecting it would regress current C03 authority. Therefore neither tip is a complete self-contained root, and no third root reconciles both histories. Preserve main as canonical authority and require a separately authorized controller reconciliation before execution."
+  },
+  "evidence": {
+    "canonical_main": {
+      "ref": "origin/main",
+      "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "merge_commit": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "adoption_commit": "edd1d9055ce4088c87acf371bf2bec7af2af4b93",
+      "adoption_commit_subject": "adopt verified H3-C03 authority on isolated branch",
+      "canonical_adoption_is_ancestor": true,
+      "atlas_current_states": {
+        "H3-A06": "PLANNED; no candidate",
+        "H3-A07": "PLANNED; no candidate",
+        "H3-B05": "READY; no candidate; no verification ref",
+        "H3-C03": "VERIFIED; exact candidate 59c23f3dfd5922994c19919c809a2aab9485334b; tree da796ef5a1c1e345439fb5b560ca08415cc40810",
+        "H3-C04": "PLANNED; no candidate",
+        "H3-E05": "PLANNED; no candidate"
+      },
+      "controller_state": ".orchestration/remaining-work/controller-state.json says RECONCILED_NEXT_PACK_GENERATED_UNDISPATCHED, launch pack batch-006 generated not dispatched, next_chunk EXECUTION_BATCH_006; current Atlas progress lists H3-B05 READY."
+    },
+    "a06_historical_adoption": {
+      "ref": "origin/integration/h3-a07-verified-adoption-20261005",
+      "receipt": ".orchestration/remaining-work/runs/H3-A06/controller-adoption-verified-20261005.json",
+      "status": "VERIFIED_ADOPTED",
+      "controller_base_sha": "8c80fe356a94e20eb7a7fbb1b6e19643029a9284",
+      "candidate_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+      "candidate_tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+      "verification_head": "801689a4abd4a4768671b0ea421e6a9c7b4dc573",
+      "verification_status": "VERIFIED_PASS",
+      "product_merge_into_controller": false
+    },
+    "a07_historical_adoption": {
+      "ref": "origin/integration/h3-a07-verified-adoption-20261005",
+      "receipt": ".orchestration/remaining-work/runs/H3-A07/controller-adoption-verified-20261005.json",
+      "status": "ADOPTED_VERIFIED",
+      "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+      "candidate_tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+      "verification_head": "8650322b64ad5cd9ef12a54d8969c7f4af2de036",
+      "verification_status": "VERIFIED_PASS",
+      "historical_failed_candidate": "90af719c6c7de590331ebe7e62e924d8580b34c8; VERIFIED_FAIL/IMPORTANT-FG02-FIXTURE-INDEPENDENCE, preserved",
+      "integration_branch_tip_at_fetch": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "integration_branch_atlas_state": "A06 VERIFIED, A07 VERIFIED; C03 DIRTY_BY_CONTRACT_DELTA; C04 PLANNED; E05 PLANNED"
+    },
+    "b05_historical_adoption": {
+      "ref": "origin/integration/h3-a07-verified-adoption-20261005",
+      "receipt": ".orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json",
+      "receipt_commit": "b36d25136e18204e94381a4fe0bd57d7321b7729",
+      "status": "ADOPTION_VERIFIED",
+      "candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+      "candidate_tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4",
+      "verification_head": "d09721a373d350680b7419e7e0f7deed63274ea8",
+      "verification_status": "VERIFIED_PASS",
+      "atlas_transition": "VERIFY_READY -> VERIFIED; primary 001 problem closed; CLI fingerprint updated; receipt validates progress 49% -> 52%",
+      "preflight_receipt": ".orchestration/remaining-work/runs/H3-B05/primary-adoption-preflight/preflight.json records the prior b9e81b72142754d253ea845201eab243fbea46a7 NEEDS_REPAIR and conditional repaired candidate promotion; the later exact adoption receipt above resolves that historical condition."
+    },
+    "c03_canonical_adoption": {
+      "canonical_receipt": ".orchestration/remaining-work/runs/H3-C03/canonical-adoption-evidence-20261006.json on origin/main",
+      "status": "C03_ACCEPTED_CANDIDATE_MATERIALIZED_ON_ISOLATED_CANONICAL_ADOPTION_BRANCH; canonical transition records C03 VERIFIED",
+      "exact_product_candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+      "exact_product_candidate_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+      "canonical_adoption_commit": "edd1d9055ce4088c87acf371bf2bec7af2af4b93",
+      "merge_commit_on_main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "receipt_canonical_base": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "receipt_says_canonical_main_mutated": false,
+      "classification": "C03 accepted product candidate plus canonical controller adoption in the PR #53 commit/merge; this is later than and incompatible with using the old A07 integration tree wholesale."
+    },
+    "c04_area_acceptance": {
+      "ref": "origin/controller/area/C@6f99273782bc800f29940a4dad445a44db1b9947",
+      "receipt": ".orchestration/area-control/C/ledger/c04-journal-acceptance-20261006.json",
+      "status": "ACCEPTED_EXACT_CANDIDATE",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "candidate_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+      "exact_verification": "VERIFIED_PASS; gate head f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd",
+      "canonical_main_integrated": false,
+      "atlas_effect": "No Atlas/controller adoption; C04 remains PLANNED on current main."
+    },
+    "e05_area_acceptance": {
+      "ref": "origin/controller/area/E@87b43ff32c019b4bf592f31326e7db2907b3b36e",
+      "receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
+      "status": "ACCEPTED_VERIFIED",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "exact_verification": "VERIFIED_PASS; gate head b348e074b234a0506352e7e62e5dd050c96c2fd7",
+      "atlas_mutated": false,
+      "canonical_main_at_proposal": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "classification": "Accepted area evidence only; no Atlas adoption. The controller-area E terminal reconciliation also records unresolved G06 quiescence; G14 acceptance is nevertheless exact and should not be confused with authority promotion."
+    },
+    "competing_refs_and_disposition": [
+      {
+        "ref": "origin/integration/h3-a07-verified-adoption-20261005",
+        "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+        "disposition": "Historical controller root, not current canonical authority: contains accepted A06/A07/B05 adoptions but has C03 DIRTY_BY_CONTRACT_DELTA and lacks subsequent canonical C03 adoption; not a safe replacement bootstrap root."
+      },
+      {
+        "refs": [
+          "authority/main",
+          "verify/main",
+          "fresh/main",
+          "pushcheck/main",
+          "https-review/main"
+        ],
+        "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+        "disposition": "Stale main mirrors on other configured remotes at pre-PR-53 base; ancestry is behind current origin/main and they lack canonical C03 adoption."
+      },
+      {
+        "ref": "origin/controller/area/C",
+        "sha": "6f99273782bc800f29940a4dad445a44db1b9947",
+        "disposition": "Area-scoped C authority and C04 acceptance; not root authority and not canonical main ancestry."
+      },
+      {
+        "ref": "origin/controller/area/E",
+        "sha": "87b43ff32c019b4bf592f31326e7db2907b3b36e",
+        "disposition": "Area-scoped E authority and E05 G14 acceptance; not root authority and not canonical main ancestry."
+      },
+      {
+        "refs": [
+          "origin/controller/area/B-AUX",
+          "origin/controller/gate1/portfolio-v1",
+          "origin/controller/gate2/portfolio-v1"
+        ],
+        "disposition": "Area/gate-scoped refs; none is the Remaining-Work root controller."
+      },
+      {
+        "refs": [
+          "origin/state/remaining-work-*",
+          "origin/execution/remaining-work-*",
+          "origin/planning/remaining-work-*",
+          "origin/codex/remaining-work-*"
+        ],
+        "disposition": "Historical checkpoint, execution, planning, or reconciliation refs; no current root authority declaration found."
+      }
+    ],
+    "fresh_remote_query": {
+      "command": "git ls-remote --heads origin",
+      "result": "Confirmed current origin/main=edde2579e8eb3ccd8954685b267e379afd6a159f, origin/integration/h3-a07-verified-adoption-20261005=2cd6095587a957575f02c2b996e881ee26c6285a, controller/area/C=6f99273782bc800f29940a4dad445a44db1b9947, controller/area/E=87b43ff32c019b4bf592f31326e7db2907b3b36e. No ref named as a Remaining-Work root controller surfaced; state/execution/planning/codex refs are historical/process artifacts."
+    }
+  },
+  "scope_and_gap": "Independent read-only inventory. Current canonical main is the only canonical root, but its Atlas/controller state is incomplete against durable accepted A06/A07/B05 adoption receipts still on the integration history; current accepted C04 and E05 area candidates are also not Atlas-adopted. P0A bootstrap completeness therefore NEEDS_WORK. This review does not authorize promoting these records, creating refs, reconciling shared controller files, or executing H3-B05.",
+  "verification_commands": [
+    "git fetch --prune origin",
+    "git rev-parse main origin/main origin/integration/h3-a07-verified-adoption-20261005 origin/controller/area/C origin/controller/area/E",
+    "git log --oneline --decorate --max-count=15 origin/main",
+    "git log --oneline --decorate --max-count=15 origin/integration/h3-a07-verified-adoption-20261005",
+    "git ls-tree -r --name-only <ref> | rg 'H3-A06|H3-A07|H3-B05|C03|C04|E05|adoption|receipt'",
+    "git show <ref>:<receipt-path>",
+    "git show origin/main:.orchestration/remaining-work/atlas/atlas.json | jq -r '.nodes[]|select(.id==\"H3-A06\" or .id==\"H3-A07\" or .id==\"H3-B05\" or .id==\"H3-C03\" or .id==\"H3-C04\" or .id==\"H3-E05\")|[.id,.state,(.candidate_generation.sha // \"null\")]|@tsv'",
+    "git for-each-ref --format='%(refname:short) %(objectname)' refs/remotes/origin | rg -i 'remaining-work|controller|checkpoint|reconcil'",
+    "git ls-remote --heads origin"
+  ],
+  "open_problems": [
+    "Controller reconciliation needed to preserve/reconcile exact accepted A06/A07/B05 adoptions into a successor to current canonical main without reviving stale C03 state.",
+    "C04 and E05 area acceptances are not canonical Atlas adoptions; keep product evidence separate from controller authority."
+  ],
+  "blocker": "No write authority for shared controller or Atlas paths in this review lane; no user authorization to reconcile or execute H3-B05."
+}

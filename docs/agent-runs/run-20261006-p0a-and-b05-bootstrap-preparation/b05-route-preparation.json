@@ -1,0 +1,38 @@
+{
+  "schema_version": "h3-b05-route-preparation.v1",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "canonical_base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "status": "ROUTE_PREPARED_WAITING_FOR_BAUX_VERSIONED_HANDOFF",
+  "current_owner_route": "Remaining-Work shared-authority controller domain; B-AUX is not the canonical H3-B05 owner.",
+  "evidence": {
+    "baux_response_ref": "refs/heads/controller/area/B-AUX@94626d7bc79194230703adcd9e806fe29bf8a4b2:.orchestration/area-control/B-AUX/outbox/RESP-20261006-C-BAUX-0004.json",
+    "baux_response_id": "RESP-20261006-C-BAUX-0004",
+    "disposition": "NOT_OWNED",
+    "owner_decision_adoption_ref": ".orchestration/area-control/B-AUX/receipts/b05-owner-decision-adoption-20261006.json",
+    "owner_decision_status": "ADOPTED_OPERATIONAL_AUTHORITY; VERSIONED_PACKAGE_IN_PROGRESS",
+    "baux_state": ".orchestration/area-control/B-AUX/state.json",
+    "baux_active_task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+    "required_handoff_state": "Frozen coherent versioned identity and processor-binding package, independent review APPROVE, exact verification VERIFIED_PASS, and durable handoff to the Remaining-Work controller.",
+    "canonical_h3_b05": "main@edde2579e8eb3ccd8954685b267e379afd6a159f has H3-B05=READY with no candidate/verification reference.",
+    "canonical_h3_b05_core": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+    "exclusive_write_path": "src/vip_fvs/cli.py",
+    "canonical_h3_c05": "H3-C05=PLANNED; hard dependency on H3-C04 and H3-B05.",
+    "area_c_state": "controller/area/C@6f99273782bc800f29940a4dad445a44db1b9947 remains WAITING_EXTERNAL_DEPENDENCY and has not reconciled response 0004."
+  },
+  "launch_gate": [
+    "Fresh-fetch current main and the B-AUX handoff ref; confirm the versioned package is remotely durable.",
+    "Validate handoff identity, processor authority, schemas/verifier, exact paths, and consumed contract fingerprints against current main.",
+    "Require independent review APPROVE and exact verification VERIFIED_PASS on the same immutable handoff candidate tree/SHA.",
+    "Require an established Remaining-Work authority root and create a launch overlay from the actual authority base.",
+    "Retain exclusive ownership of src/vip_fvs/cli.py; reconcile Area C so C05 stays serialized behind accepted H3-B05 and is requalified afterward.",
+    "Only then execute the owner-authorized bounded local-synthetic T4/T5 packet."
+  ],
+  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION; B-AUX package handoff and P0A authority reconciliation are not complete.",
+  "prohibited": [
+    "No model download/acquisition.",
+    "No provider/cloud calls or network retrieval of missing evidence.",
+    "No protected/archive media.",
+    "No production deployment/export or Gate promotion.",
+    "No C05 or F02 product execution."
+  ]
+}
