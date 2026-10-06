@@ -1,0 +1,35 @@
+{
+  "TASK": "H3-E04-G13-PREWRITER-REVIEW-20261006-G01",
+  "STATUS": "NEEDS_WORK",
+  "REVIEWED_PACKET_ID": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g13",
+  "REVIEWED_PACKET_BLOB": "5633ac17a79c7dc79eb39fdd9a2b772abcf9e701",
+  "CANDIDATE_BRANCH": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "CANDIDATE_HEAD": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "CANDIDATE_TREE": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "FINDINGS": [
+    {
+      "ID": "G13-WRITE-DOMAIN-001",
+      "SEVERITY": "BLOCKING",
+      "SUMMARY": "The task write domain authorizes mutation of the prior g12 terminal receipt but does not authorize the g13 terminal receipt required by the candidate and terminal contracts.",
+      "EVIDENCE": [
+        "The frozen g13 task packet allowed_paths includes .orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12/g12.json.",
+        "The same packet provenance identifies that g12 receipt as STATUS NEEDS_CONTEXT and terminal; its bytes must remain historical evidence.",
+        "The packet candidate.terminal_receipt_path requires .orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g13/g13.json, but this path is absent from write_domain.allowed_paths.",
+        "The terminal contract requires a committed candidate and terminal receipt, so the worker has no authorized path to satisfy that contract."
+      ],
+      "REQUIRED_RESOLUTION": "Reissue the g13 task packet with the g13 terminal receipt path explicitly allowed and the g12 terminal receipt path removed from allowed_paths. Keep the g12 NEEDS_CONTEXT receipt immutable."
+    }
+  ],
+  "CHECKS": {
+    "BASE_SHA_TREE": "PASS: packet pins match the integration branch commit and tree.",
+    "ACCEPTED_E03_V3": "PASS: accepted SHA/tree/source blob match the pinned dependency; integration head contains source blob d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df.",
+    "OVERLAY_AND_CORE_BLOBS": "PASS: pinned overlay blob d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd and core blob 257cbdf41407c1df461afc92cdd2c3d2dd3cae34 resolve to those exact objects.",
+    "G12_NEEDS_CONTEXT_PRESERVED": "PASS: prior terminal receipt records NEEDS_CONTEXT and states implementation was not started; g13 correctly treats it as prior evidence, not success.",
+    "BEHAVIOR_TEST_COVERAGE": "PASS: packet names the two-placement generated-plan target, unit/synthetic regressions, and full generated real-tool integration suite.",
+    "FRESH_EXACT_BASE_TDD_RED": "PASS: packet requires rerunning the frozen two-placement target before edits on the exact g13 base.",
+    "SCOPE_PROHIBITIONS": "PASS: protected/archive media, provider/cloud, model changes/downloads, production/export, Gate promotion, canonical-main integration, shared Atlas mutation, and upstream E03/schema changes are prohibited.",
+    "WRITE_DOMAIN": "FAIL: see G13-WRITE-DOMAIN-001."
+  },
+  "PRODUCT_FILES_EDITED": false,
+  "DURABLE_HANDOFF": "This receipt is the complete review disposition; no product writer should launch from the current packet."
+}
