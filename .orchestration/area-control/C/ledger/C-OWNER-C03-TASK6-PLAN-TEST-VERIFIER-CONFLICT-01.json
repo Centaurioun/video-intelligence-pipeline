@@ -1,0 +1,71 @@
+{
+  "schema_version": "area-owner-action-packet.v1",
+  "area": "C",
+  "owner_action_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01",
+  "status": "OWNER_ACTION_REQUIRED",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "fresh_authority": {
+    "approved_plan_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "controller_ref": "refs/heads/controller/area/C"
+  },
+  "blocked_candidate": {
+    "branch": "launch/c03-shared-authority-head-c-areaC-v3-0056",
+    "content_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "terminal_head": "89050bd5e7d474a88ae15b8555bd500d6ad1417a",
+    "terminal_receipt_blob": "cfbb498eb952c376495ef88a9283217cef7868d9",
+    "state": "GENERATED_NOT_DISPATCHED; not accepted"
+  },
+  "independent_gates": {
+    "review": {
+      "result": "APPROVE",
+      "branch": "review/c03-launch-pack-c-areaC-v3-0057",
+      "head": "3d75de95d7befb01608d1425a3a3196de39dc6c5",
+      "receipt_blob": "76f2a8bc4b1c7228dba5592018d15df1535d99bf",
+      "boundary": "Artifact/provenance only; not dispatch readiness"
+    },
+    "verification": {
+      "result": "VERIFIED_FAIL",
+      "branch": "verify/c03-launch-pack-c-areaC-v3-0058",
+      "head": "262bf603a6a54f98820b6e53ebc5fd3843ebb51d",
+      "receipt_blob": "40ba11702e599caf5050e5e3655e1512e3369c02"
+    }
+  },
+  "exact_conflict": {
+    "approved_plan_requirement": {
+      "path": "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+      "lines": "589-590",
+      "rule": "launch_base_sha is exact Execution Base A; launch-pack generated_at_head is exact Activation Head B"
+    },
+    "accepted_test_support_requirement": {
+      "commit": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "path": "tests/scripts/test_verify_remaining_work_atlas.py",
+      "test": "test_controller_bootstrap_state_is_self_locating",
+      "assertion": "state.launch_base_sha == pack.generated_at_head"
+    },
+    "canonical_verifier_failure": {
+      "path": "scripts/verify-remaining-work-atlas.py",
+      "line": 826,
+      "issue": "Materialized-base classification calls is_materialized_base_candidate(task_id, embedded_overlay) without overlay_ref; exact overlay_ref is used only by subsequent validation. The A/B materialized overlay is consequently reported as an ordinary launch overlay mismatch."
+    }
+  },
+  "impact": {
+    "required_suite": "222 passed, 1 failed",
+    "atlas_verifier": "FAIL launch overlay base/generation mismatch",
+    "task6_acceptance": "NOT_GRANTED",
+    "C03_dispatch": "NOT_AUTHORIZED",
+    "C04_C05": "REMAIN_LOCKED",
+    "independent_C_work_remaining": "NONE; Task4 A and Task5 B are accepted; tooling support is accepted; Task6 candidate/gates are terminal; downstream nodes depend on resolving this conflict."
+  },
+  "preservation": {
+    "candidate_branch_preserved": true,
+    "writer_and_gate_receipts_immutable": true,
+    "Task4_product_candidate_b247_unchanged": true,
+    "Task4_support_candidate_1c372_is_not_product": true,
+    "historical_terminal_receipt_immutability_deviation_preserved": true,
+    "canonical_authority_mutated": false
+  },
+  "owner_decision_requested": "Confirm the approved plan's A/B distinction governs, and authorize a new bounded support task for only tests/scripts/test_verify_remaining_work_atlas.py and scripts/verify-remaining-work-atlas.py to (1) assert the documented A-versus-B provenance and (2) pass exact overlay_ref into materialized-base classification; then require fresh independent review and exact verification before rerunning Task6 gates. Alternatively, specify a different authoritative contract/plan resolution. No support change has been made.",
+  "recommended_resolution": "Keep launch_base_sha bound to accepted A and generated_at_head bound to accepted B; repair the stale test assertion and the missing overlay_ref classification input under a separate exact packet.",
+  "created_at": "2026-10-06T09:36:29Z"
+}

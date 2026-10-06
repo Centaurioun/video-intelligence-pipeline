@@ -1,0 +1,17 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW",
+  "generation": "areaC-v3-20261006-0057",
+  "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "disposition": "APPROVE",
+  "branch": "review/c03-launch-pack-c-areaC-v3-0057",
+  "terminal_head": "3d75de95d7befb01608d1425a3a3196de39dc6c5",
+  "receipt_blob": "76f2a8bc4b1c7228dba5592018d15df1535d99bf",
+  "review_boundary": "Approval covers the exact generated, undispatched launch-pack artifact and provenance only. It explicitly does not assert dispatch readiness or authorize dispatch because the suite/verifier gates fail.",
+  "findings": [
+    "The accepted support test asserts launch_base_sha equals generated_at_head, while the approved plan specifies A for launch_base_sha and B for generated_at_head.",
+    "The Atlas verifier candidate-classification call omits overlay_ref, causing the exact C03 materialized overlay to be classified as an ordinary overlay."
+  ],
+  "created_at": "2026-10-06T09:36:29Z"
+}

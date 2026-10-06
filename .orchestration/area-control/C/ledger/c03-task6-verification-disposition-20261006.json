@@ -1,0 +1,26 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION",
+  "generation": "areaC-v3-20261006-0058",
+  "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "disposition": "VERIFIED_FAIL",
+  "branch": "verify/c03-launch-pack-c-areaC-v3-0058",
+  "terminal_head": "262bf603a6a54f98820b6e53ebc5fd3843ebb51d",
+  "receipt_blob": "40ba11702e599caf5050e5e3655e1512e3369c02",
+  "receipt_changed_paths": [
+    ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION/areaC-v3-20261006-0058.json"
+  ],
+  "check_results": {
+    "five_file_suite": "222 passed, 1 failed: launch_base_sha A differs from manifest generated_at_head B per approved plan, but accepted test support asserts equality.",
+    "canonical_atlas_verifier": "FAIL: launch overlay base/generation mismatch for H3-C03.",
+    "packet_preflight": "PASS",
+    "workspace_preflight": "FAIL branch_mismatch in verifier's disposable workspace.",
+    "diff_check": "PASS",
+    "gitleaks": "PASS",
+    "workspace_verifier": "Inherited findings match parent; no candidate paths caused them."
+  },
+  "candidate_accepted": false,
+  "C03_dispatched": false,
+  "created_at": "2026-10-06T09:36:29Z"
+}
