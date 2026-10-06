@@ -7,7 +7,141 @@ and preserves the evidence/source/policy identities required by that model.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+import hashlib
+import json
 from typing import Any
+
+
+@dataclass(frozen=True)
+class EditorialSelection:
+    """One sealed review and its current human decision for plan assembly."""
+    bundle: Any
+    decision: Any
+    track: str = "V1"
+
+
+@dataclass(frozen=True)
+class EditorialPlanArtifacts:
+    plan: Any
+    placements: tuple[Any, ...]
+    mappings: tuple[Any, ...]
+    projected_decisions: tuple[Any, ...]
+    plan_digest: str
+    placement_digests: tuple[str, ...]
+    mapping_digests: tuple[str, ...]
+
+
+def _canonical_digest(value: Any) -> str:
+    raw = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def build_editorial_plan(*, plan_id: str, plan_revision: int,
+                         selections: Sequence[EditorialSelection],
+                         prior_revision: Any | None = None,
+                         policy_decision_ref: str | None = None) -> EditorialPlanArtifacts:
+    """Assemble one or more exact accepted selections into a deterministic plan.
+
+    Placement is sequential in input order in one source-timebase timeline. The function
+    reuses the real-source bridge's sealed-bundle, byte-bound refinement and decision
+    validators, while keeping its legacy one-selection API unchanged.
+    """
+    if not isinstance(plan_id, str) or not plan_id.strip() or isinstance(plan_revision, bool) or not isinstance(plan_revision, int) or plan_revision < 1:
+        raise ValueError("plan identity is invalid")
+    if not isinstance(selections, Sequence) or isinstance(selections, (str, bytes)) or not selections:
+        raise ValueError("at least one editorial selection is required")
+    if policy_decision_ref is not None:
+        raise ValueError("Task 5 cannot fabricate policy authority")
+
+    from gate3.placement import TimelinePlacement
+    from gate3.rational import TimeBase
+    from gate3.timeline import TimelineDomain
+    from gate3.plan import EditPlanRevision, new_revision
+    from .real_plan import (SourceTimelineMapping, _construct_real_plan,
+                            _load_authoritative_refinement, _validate_pins,
+                            to_gate3_editorial_decision)
+
+    normalized = []
+    timebase = None
+    for selection in selections:
+        if not isinstance(selection, EditorialSelection):
+            raise TypeError("selections must contain EditorialSelection records")
+        if not isinstance(selection.track, str) or not selection.track.strip():
+            raise ValueError("selection track must be non-empty")
+        bp = _validate_pins(selection.bundle, selection.decision)
+        projected = to_gate3_editorial_decision(selection.decision)
+        if projected.decision_class != "ACCEPT" or projected.decided_on_revision != plan_revision:
+            raise ValueError("each decision must be ACCEPT for the exact plan revision")
+        full_ref = _load_authoritative_refinement(bp["refinement"], bp["source"])
+        if full_ref.get("source_content_digest") != bp["source"]["source_sha256"]:
+            raise ValueError("authoritative refinement source digest mismatch")
+        summary = bp["refinement"]
+        if summary["evidence_class"] != "MEASURED" or summary["status"] != "MEASURED":
+            raise ValueError("binding-eligible MEASURED refinement is required")
+        current_tb = (summary["timebase"]["num"], summary["timebase"]["den"])
+        if timebase is None:
+            timebase = current_tb
+        elif current_tb != timebase:
+            raise ValueError("selections require one compatible timeline timebase")
+        ref = {**full_ref, "source_pts_interval": dict(summary["source_pts_interval"]),
+               "timebase": dict(summary["timebase"]),
+               "selected_stream_index": summary["selected_stream_index"],
+               "evidence_artifact_ref": summary["evidence_artifact_ref"],
+               "evidence_digest": summary["evidence_digest"]}
+        interval = ref["source_pts_interval"]
+        if interval.get("time_domain") != "source_pts" or interval.get("endpoint_semantics") != "half_open":
+            raise ValueError("source authority must be integer source PTS with half-open endpoints")
+        start, end = interval["start"], interval["end"]
+        if isinstance(start, bool) or not isinstance(start, int) or isinstance(end, bool) or not isinstance(end, int) or end <= start:
+            raise ValueError("invalid measured source interval")
+        normalized.append((selection, bp, ref, projected, start, end))
+
+    domain = TimelineDomain(plan_id + "-timeline", TimeBase(*timebase))
+    cursor = 0
+    placements, mappings, decisions = [], [], []
+    refinements, projected_decisions, evidence_pins = {}, {}, {}
+    source_ids = []
+    for index, (selection, bp, ref, projected, start, end) in enumerate(normalized):
+        rid = ref["refinement_id"]
+        identity = _canonical_digest({"plan_id": plan_id, "revision": plan_revision,
+                                      "selection_index": index,
+                                      "bundle": selection.bundle.record_digest, "refinement": rid,
+                                      "decision": selection.decision.record_digest})
+        mapping = SourceTimelineMapping("mapping-" + identity[:24], rid, timebase[0], timebase[1],
+                                        start, end, domain, -start, 1, 1)
+        placement = TimelinePlacement("placement-" + identity[:24], plan_id, plan_revision, rid,
+                                      projected.decision_id, selection.track, index, cursor,
+                                      cursor + (end - start), mapping.mapping_id, domain)
+        cursor += end - start
+        placements.append(placement); mappings.append(mapping); decisions.append(projected)
+        refinements[rid] = ref; projected_decisions[rid] = projected
+        evidence_pins[rid] = ref["evidence_digest"]
+        if ref["source_revision_id"] not in source_ids:
+            source_ids.append(ref["source_revision_id"])
+
+    if plan_revision == 1:
+        if prior_revision is not None:
+            raise ValueError("PLAN_REVISION_1_CANNOT_HAVE_PRIOR_REVISION")
+        plan = _construct_real_plan(plan_id=plan_id, plan_revision=plan_revision,
+                                    placement=placements[0], refinement_id=next(iter(refinements)),
+                                    refinement=next(iter(refinements.values())), projected=decisions[0],
+                                    source_revision_ids=source_ids,
+                                    evidence_digest=next(iter(evidence_pins.values())))
+        if len(placements) > 1:
+            plan = EditPlanRevision(plan_id, plan_revision, placements, refinements,
+                                    projected_decisions, source_ids, plan_scope="REAL",
+                                    pinned_evidence_digests=evidence_pins)
+    else:
+        if not isinstance(prior_revision, EditPlanRevision) or prior_revision.plan_revision != plan_revision - 1 or prior_revision.plan_id != plan_id or prior_revision.plan_scope != "REAL":
+            raise ValueError("an immediate prior REAL revision with the same plan_id is required")
+        plan = new_revision(prior_revision, placements=placements, pinned_refinements=refinements,
+                            pinned_decisions=projected_decisions, source_revision_ids=source_ids,
+                            pinned_evidence_digests=evidence_pins)
+    p_digests = tuple(_canonical_digest(p.to_record()) for p in placements)
+    m_digests = tuple(m.record_digest for m in mappings)
+    return EditorialPlanArtifacts(plan, tuple(placements), tuple(mappings), tuple(decisions),
+                                  plan.digest, p_digests, m_digests)
 
 
 def editorial_decision(
@@ -130,6 +264,9 @@ create_edit_plan = build_edit_plan
 
 
 __all__ = [
+    "EditorialPlanArtifacts",
+    "EditorialSelection",
+    "build_editorial_plan",
     "build_edit_plan",
     "create_edit_plan",
     "create_editorial_decision",

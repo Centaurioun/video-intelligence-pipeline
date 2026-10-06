@@ -1,0 +1,22 @@
+{
+  "task_id": "H3-E03-EDITORIAL-ASSEMBLY-20261006-g01",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "candidate_branch": "execution/h3-e03-editorial-assembly-20261006-g01",
+  "changed_paths": [
+    "src/vip_fvs/editorial_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan.py",
+    ".orchestration/remaining-work/runs/H3-E03/lanes/editorial-assembly/g01.json",
+    ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json"
+  ],
+  "contract_deltas": [],
+  "problems": [
+    {
+      "id": "ENV-PYTHONPATH-PERSISTENT-LOCAL-INDEX",
+      "status": "WORKAROUND_VERIFIED",
+      "detail": "The mandated PYTHONPATH=src:. command cannot collect because persistent_local_index is under experiments/. Adding experiments/ to PYTHONPATH resolves collection without environment mutation."
+    }
+  ],
+  "durable_handoff": ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json"
+}

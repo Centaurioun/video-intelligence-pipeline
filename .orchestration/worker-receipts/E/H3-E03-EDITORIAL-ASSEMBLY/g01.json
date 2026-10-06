@@ -1,0 +1,45 @@
+{
+  "task": "H3-E03-EDITORIAL-ASSEMBLY-20261006-g01",
+  "status": "DONE",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+  "head_sha": null,
+  "head_tree": null,
+  "changed_paths": [
+    "src/vip_fvs/editorial_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan.py",
+    ".orchestration/remaining-work/runs/H3-E03/lanes/editorial-assembly/g01.json",
+    ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json"
+  ],
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py",
+      "result": "COLLECTION_FAILED",
+      "evidence": "ModuleNotFoundError: persistent_local_index; project package is located under experiments/."
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py",
+      "result": "PASS",
+      "summary": "5 passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "contract_deltas": [],
+  "problems": [
+    {
+      "id": "ENV-PYTHONPATH-PERSISTENT-LOCAL-INDEX",
+      "status": "WORKAROUND_VERIFIED",
+      "detail": "No shared environment mutation was performed; adding the existing experiments/ source directory to PYTHONPATH fixed test collection."
+    }
+  ],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-E03/lanes/editorial-assembly/g01.json",
+  "unlocks": [],
+  "push_status": "PENDING"
+}

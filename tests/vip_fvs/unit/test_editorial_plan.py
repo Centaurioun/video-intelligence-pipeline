@@ -86,3 +86,38 @@ def test_source_digest_pin_rejects_substitution(monkeypatch):
             refinement={"refinement_id": "r", "evidence_digest": "e", "source_content_digest": "actual"},
             decision=decision, placements=[], source_revision_ids=["src"], pinned_source_digest="other",
         )
+
+
+def test_build_editorial_plan_supports_multiple_accepted_selections(monkeypatch):
+    from tests.vip_fvs.unit.test_real_plan import _accept, _bundle
+    from vip_fvs.editorial_plan import EditorialSelection, build_editorial_plan
+
+    first = _bundle()
+    # Fixture artifacts are measured local synthetic evidence. The bridge revalidates
+    # these pins without invoking a provider or opening protected media.
+    a = _accept(first)
+    b = a
+    plan = build_editorial_plan(
+        plan_id="multi", plan_revision=1,
+        selections=[EditorialSelection(first, a), EditorialSelection(first, b)],
+    )
+    assert len(plan.plan.placements) == 2
+    assert list(plan.plan.source_revision_ids) == ["rev-1"]
+    assert [p.order_index for p in plan.plan.placements] == [0, 1]
+    assert [(p.timeline_start_ticks, p.timeline_end_ticks) for p in plan.plan.placements] == [(0, 40), (40, 80)]
+    assert len(plan.mappings) == len(plan.placement_digests) == 2
+    assert plan.plan.export_eligible is False
+    assert build_editorial_plan(
+        plan_id="multi", plan_revision=1,
+        selections=[EditorialSelection(first, a), EditorialSelection(first, b)],
+    ).plan_digest == plan.plan_digest
+
+
+def test_build_editorial_plan_requires_decision_for_exact_revision():
+    from tests.vip_fvs.unit.test_real_plan import _accept, _bundle
+    from vip_fvs.editorial_plan import EditorialSelection, build_editorial_plan
+    bundle = _bundle()
+    decision = _accept(bundle, target_plan_revision=2)
+    with pytest.raises(ValueError, match="exact plan revision"):
+        build_editorial_plan(plan_id="multi", plan_revision=1,
+                             selections=[EditorialSelection(bundle, decision)])
