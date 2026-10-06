@@ -1,0 +1,133 @@
+{
+  "schema_version": "b-aux-b05-evidence-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "fresh_authority": {
+    "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "area_B_AUX_before_this_checkpoint": "a5807bd020ee138594fa8af1ae9ddc1fe0a7d13f",
+    "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "runtime_branch_head": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "adopted_runtime_pin": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "area_C": "2e983ad16ff32904bc6e1cb06fec1d857db65bfd",
+    "area_E": "781e5339d2cfdc1f5888923af331101c19224a69"
+  },
+  "manifest_v2": {
+    "accepted_f4r": {
+      "candidate_sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+      "tree": "20dbdccd98ea3828044c570f9691e83ef57af05f",
+      "review": "REVIEW=APPROVE",
+      "review_receipt_commit": "df5234565d0a47495cf493c9837d1247043ef38c",
+      "verification": "VERIFICATION=VERIFIED_PASS",
+      "verification_receipt_commit": "1ccdee9b505408c7c26331899f794852a357f72a",
+      "scope": "Manifest-v2 publication integrity only; not candidate-224 admission."
+    },
+    "candidate_224_t5": "LOCKED_PENDING_IDENTITY_AND_SEPARATE_AUTHORIZATION",
+    "identity_impact_preflight": "Task-5-only plan amendment recommended after identity approval; current plan remains unchanged; no T5 dispatch authorization."
+  },
+  "source_trust_license": {
+    "owner_policy": {
+      "decision": "H3-B05-LOCAL-SYNTHETIC-MODEL-TRUST-LICENSE-2026-10-05",
+      "status": "APPROVED_BOUNDED_PROJECT_EVIDENCE_POLICY",
+      "trust_model": "B+D",
+      "purpose": "LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+      "already_present_bytes_only": true,
+      "download_authority": false,
+      "protected_media": false,
+      "deployment": false,
+      "redistribution": false,
+      "candidate_224_trust_or_license_disposition": "NOT_APPROVED_OR_FINALIZED"
+    },
+    "t2_t3_integrated_candidate": {
+      "sha": "2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+      "tree": "2deb5431f5408a4b5d8c70377db94d983c59b61e",
+      "exact_verification": "VERIFIED_PASS",
+      "verification_receipt_commit": "18d1aa24f234806995c89122d7c94fbea69cd727",
+      "candidate_identity": "NOT_OBSERVED_NULL",
+      "t2": "PENDING_CANDIDATE_EVIDENCE",
+      "t3_owner_disposition": "PENDING",
+      "source_trust_pass": false,
+      "license_use_pass": false,
+      "final_admission": false,
+      "open_problems": [
+        "B05-INTERFACE-IDENTITY-CROSSRECORD-CHECK",
+        "P-H3-B05-CANDIDATE-IDENTITY-CONSTRUCTION-UNSPECIFIED"
+      ]
+    },
+    "trust_license_t4": {
+      "identity_architecture": "ARCHITECTURE_GAP_REQUIRES_APPROVAL",
+      "equality_only_matrix_cases": 19,
+      "identity_construction_blocked_cases": 9,
+      "t4_split_permitted": false,
+      "implementation_or_tests_performed_by_preflight": false
+    }
+  },
+  "processor_binding": {
+    "branch": "refs/remotes/origin/codex/h3-b05-224-processor-binding-certification-gen3-20261005",
+    "commit": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+    "tree": "f7685d25ddb620ef6868f178e55316c81af62600",
+    "receipt_blob": "03cbe13ca1ab26c32322a439b015c9a30d791477",
+    "execution_record_blob": "d4e94f7ebdf886c11a14a9652a1adfc877a383c6",
+    "frozen_config_blob": "b7ca842b17ff5270265d9f2a072c0c766f815813",
+    "exact_call_contract_blob": "935cdda5c76e2192e202c16d430d89816a8749a0",
+    "harness_blob": "3a8dd61a86caf54a5a5701ae9142e630891204eb",
+    "harness_sha256": "904dd9ae5a7e4139cdbd958ad665b1570f0c4d95e3455ba9453b2b4d3ec04511",
+    "certification": "B05_224_PROCESSOR_BINDING_CERTIFIED",
+    "observed": {
+      "configured_image_processor": "SiglipImageProcessor",
+      "runtime_image_processor": "SiglipImageProcessorPil",
+      "model_load_events": 1,
+      "model_process_invocations": 1,
+      "repeat_evaluations": 2,
+      "repeatability": "PASS; max absolute difference=0.0 <= 1e-6",
+      "network_attempts": 0,
+      "downloads": false,
+      "protected_media": false
+    },
+    "t1_processor_evidence": "CERTIFIED",
+    "candidate_identity_processor_binding_contract": "NOT_APPROVED; no closed/versioned processor_binding_digest formula; complete behavior implementation digest closure remains unresolved. Gen3 evidence is not authority for that formula."
+  },
+  "candidate_identity": {
+    "historical_candidate_admission_record": {
+      "branch": "refs/remotes/origin/codex/h3-b05-224-benchmark-candidate-admission-20261005",
+      "commit": "fe1960b7646e6ed4dfd155eb540fecb244d87169",
+      "status": "B05_224_BENCHMARK_CANDIDATE_NOT_ADMITTED",
+      "decision": "NOT_ADMITTED",
+      "candidate_identity_sha256": null,
+      "historical_blockers": [
+        "SCHEMA_VERSION_REQUIRED",
+        "SOURCE_TRUST_UNRESOLVED",
+        "LICENSE_USE_UNRESOLVED",
+        "PROCESSOR_BINDING_INCOMPLETE"
+      ],
+      "supersession_note": "Later Gen3 certified processor evidence; it does not change the historical admission record or establish final admission."
+    },
+    "canonical_identity_contract": "NOT_APPROVED",
+    "identity_sha256": "NOT_COMPUTED",
+    "candidate_224_admission": "NOT_MADE; NOT_ADMITTED",
+    "required_but_unsettled_identity_inputs": [
+      "exact trust-root record content digest",
+      "exact license-disposition record content digest",
+      "exact purpose LOCAL_SYNTHETIC_BENCHMARK_CANDIDATE_ADMISSION",
+      "closed processor-binding digest"
+    ],
+    "prior_g01_design_review": {
+      "candidate_sha": "62783824236a2d4945eee30909861fc45c108df9",
+      "tree": "72d77b175c8ce90ae47cdadaad4920b0bff42660",
+      "review": "REVIEW=APPROVE",
+      "review_commit": "6ebc3f2744a6d2f6592b37d43626a6a13fdb6cb7",
+      "disposition": "Memo accuracy approved; architecture itself not approved. Memo recommended a separate record-binding aggregate but did not establish that proposal as authority."
+    }
+  },
+  "current_frontier": {
+    "main_h3_b05": "READY; candidate_generation null; verification_ref null; no adopted B05 candidate evidence",
+    "c05": "PLANNED; depends on C04 and H3-B05; C-area still has C04 review and exact verification active",
+    "b_minimal_e02": "Read-only reconciliation r3 records P0A authority ref absent and both blockers open; no E02 writer"
+  },
+  "disposition": {
+    "candidate_identity_or_admission_computed": false,
+    "t5_dispatch_authorized": false,
+    "f4r_repeated": false,
+    "architecture_boundary": "Existing approved policy does not define the composite candidate identity or processor_binding_digest. Binding final trust/license record digests and exact purpose into an identity whose records back-reference identity requires an approved non-circular contract. The prior G01 memo/review keeps that choice proposed; G02 is preparing a concrete reviewed design proposal."
+  },
+  "observed_at": "2026-10-06T20:20:35+03:00"
+}
