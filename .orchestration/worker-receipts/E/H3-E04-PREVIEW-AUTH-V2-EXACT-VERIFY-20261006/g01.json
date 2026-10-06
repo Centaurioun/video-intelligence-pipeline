@@ -5,7 +5,10 @@
   "area": "E",
   "candidate_generation": "g01",
   "worker_mode": "PEER_THREAD",
-  "requested_routing": {"model": "gpt-6-luna", "reasoning": "medium"},
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
   "observed_routing": "NOT_EXPOSED_BY_HARNESS",
   "status": "DONE",
   "result": "VERIFICATION=VERIFIED_PASS",
@@ -27,12 +30,16 @@
       "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
       "result": "PASS; 8 passed"
     },
-    {"command": "git diff --check", "result": "PASS"}
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
   ],
   "push_status": {
     "implementation_branch": "REMOTE_CONFIRMED_AT_f1f89136de2198a3dd450e0c72d5ef16dd3a668a",
-    "verification_branch": "NON_FORCE_PUSH_PENDING"
+    "verification_branch": "NON_FORCE_PUSH_SUCCEEDED"
   },
   "phase_scope": "AUTHORIZATION_AND_ARTIFACT_DATA_MODEL_ONLY; H3-E04_RENDER_NOT_COMPLETE_OR_ACCEPTED",
-  "problems": []
+  "problems": [],
+  "terminal_receipt_commit": "final receipt commit includes this push status; remote branch verified after commit"
 }
