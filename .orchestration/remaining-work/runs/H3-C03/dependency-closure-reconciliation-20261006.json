@@ -1,0 +1,84 @@
+{
+  "schema_version": "remaining-work-c03-dependency-closure-reconciliation.v1",
+  "task_id": "H3-C03",
+  "status": "RECONCILED",
+  "original_integration_root_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "canonical_main_at_activation": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "task1_manifest": {
+    "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+    "sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "unique_paths": 18,
+    "action_counts": {
+      "REPLACE": 14,
+      "ADD": 4,
+      "DELETE": 0
+    }
+  },
+  "dcm1_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "dcm1_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+  "tooling_candidate": {
+    "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+    "terminal_branch_head": "d24c3618ec9923965e086a60f0a3e44d2810765d"
+  },
+  "execution_base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "execution_base_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+  "accepted_predecessor_terminal_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+  "target_blobs": {
+    "experiments/persistent_local_index/indexer.py": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "experiments/persistent_local_index/search.py": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+    "experiments/persistent_local_index/tests/test_indexer.py": "63112f37840b8593db64b7fef69d2e3d173b78dd",
+    "experiments/persistent_local_index/tests/test_model_space.py": "4a2700d1a9e323bea928a96bd9b884e8f3e72dd8",
+    "experiments/persistent_local_index/tests/test_search.py": "637b65d320681d2f1ed59f3f9d7e7d8da26d4d96",
+    "experiments/persistent_local_index/tests/test_search_materialization.py": "a1b49b42e54837bee6918f90445defac26eb49ec",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py": "c5fc4cca11514b1fef239f195542b692d4cc9ea8",
+    "experiments/persistent_local_index/tests/test_storage.py": "c15d54d605c9ad6bdcca29f8c34c230003378bba",
+    "src/vip_fvs/local_semantic.py": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+    "src/vip_fvs/multi_source_index.py": "53779f9b45fdf7034666a5d28c0fae996180e865",
+    "src/vip_fvs/retrieval_adapter.py": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "src/vip_fvs/semantic_index.py": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+    "src/vip_fvs/source_adapter.py": "2d8798d97834b27c87965b98cde2fa52408f370f",
+    "tests/vip_fvs/integration/test_multi_source_indexing.py": "4b95a441665d06e71c343eef95d91c01e7900f65",
+    "tests/vip_fvs/unit/test_local_semantic.py": "8224b06fa1bac42d8e75f9db56703c368ddfc1ba",
+    "tests/vip_fvs/unit/test_retrieval_adapter.py": "229c8410e0c620c28e5706326b544b5558c59ced",
+    "tests/vip_fvs/unit/test_semantic_index.py": "b100b89964cde75a68a1b4eec8834e58acda39b7",
+    "tests/vip_fvs/unit/test_source_adapter.py": "e3f608c1d7c313c4dbc4924fb02760682d4d60b1"
+  },
+  "dependency_heads": {
+    "H3-C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"
+  },
+  "dependency_trees": {
+    "H3-C02": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+    "H3-B02": "bf65b439798ab9484b77135406fdbf36256f98aa"
+  },
+  "dependency_control_plane_state": {
+    "imported": false,
+    "imported_paths": [],
+    "note": "Only exact accepted product/test target blobs are projected; dependency orchestration and controller history are excluded."
+  },
+  "indexer_contract_transition": {
+    "contract_id": "persistent_index_indexer",
+    "previous_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+    "current_fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "producer": "H3-C02",
+    "target_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "ledger_transition": "v2 appends the exact H3-C02 third edge while preserving the v1 prefix"
+  },
+  "historical_registry_dispositions": {
+    "vip_fvs_source_adapter": {
+      "materialized_blob": "2d8798d97834b27c87965b98cde2fa52408f370f",
+      "registry_fingerprint_retained": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
+      "promotion": "NOT_PROMOTED"
+    },
+    "persistent_index_search": {
+      "materialized_blob": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+      "registry_fingerprint_retained": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+      "promotion": "NOT_PROMOTED"
+    }
+  },
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json"
+}

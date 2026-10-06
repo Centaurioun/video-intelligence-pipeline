@@ -1570,7 +1570,7 @@
       "title": "Complete incremental add/change/remove and last-location reconciliation across multi-source runs",
       "parent_id": "H2-C2",
       "weight": 4,
-      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1589,7 +1589,7 @@
         },
         {
           "id": "persistent_index_indexer",
-          "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40"
+          "fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
         },
         {
           "id": "persistent_index_storage",
@@ -1612,9 +1612,9 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
-      "prompt_core_sha256": "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c",
-      "overlay_ref": null,
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+      "prompt_core_sha256": "ecf688848892e4072f9f17324a6aa379c6c0a3fc8bf9947af87e49b462aa115a",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [

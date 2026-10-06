@@ -1,0 +1,28 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-C03",
+  "version": "h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0",
+  "base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "dependency_heads": {
+    "H3-C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"
+  },
+  "branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
+  "worktree": null,
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "dependency_materialization_reconciliation_ref": {
+    "path": ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json",
+    "sha256": "c8ba21790ba8e4af514388fe144760a2a720874a1b5114a0f18f00ad921f1c34"
+  }
+}
