@@ -50,8 +50,10 @@
   },
   "push_status": {
     "implementation_branch_remote": "PASS; origin/execution/h3-e04-preview-auth-v2-20261006-g02 points to fce640a79e1716211cec5d536ae66fa3ffd0ba91",
-    "verification_branch": "pending terminal receipt commit",
-    "verification_branch_remote": "pending non-force push"
+    "verification_branch": "NON_FORCE_PUSH_SUCCEEDED",
+    "verification_branch_head": "bb821af427c280ff032025e9a69f9542b3e6e54d",
+    "verification_branch_remote": "PASS; local and origin verification branch heads match at bb821af427c280ff032025e9a69f9542b3e6e54d",
+    "worktree": "CLEAN"
   },
   "completion_boundary": "DATA_MODEL_AND_UNIT_TEST_ONLY; H3-E04 render deliverable is not complete or accepted"
 }
