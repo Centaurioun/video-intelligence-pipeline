@@ -6,7 +6,7 @@
   "worker_mode": "PEER_THREAD",
   "requested_model_id": "gpt-6-luna",
   "requested_reasoning": "medium",
-  "dispatch_status": "PREPARED_NOT_SENT",
+  "dispatch_status": "DISPATCHED_TO_PEER",
   "task_packet_path": ".orchestration/area-control/C/ledger/c03-task6-support-verify-v1-packet.json",
   "candidate_sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
   "candidate_tree": "f03e8e11ec437bf2e3223423e8c0aea02b24fe81",
@@ -14,5 +14,13 @@
   "worker_branch": "verify/c03-task6-plan-test-verifier-repair-areaC-v3-0061",
   "worker_worktree": "/private/tmp/c03-task6-plan-test-verifier-verify-areaC-v3-0061",
   "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-EXACT-VERIFICATION/areaC-v3-20261006-0061.json",
-  "created_at": "2026-10-06T10:00:21Z"
+  "created_at": "2026-10-06T10:00:21Z",
+  "thread_id": "01a110a9-e4f2-7420-9514-f51168f06804",
+  "host_id": "local",
+  "projectless_top_level": true,
+  "initial_create_thread_model_override": "OMITTED; bootstrap-only prompt",
+  "routing_correction": "ACCEPTED; corrective follow-up explicitly set gpt-6-luna / medium before substantive work",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "dispatched_at": "2026-10-06T10:02:39Z"
 }
