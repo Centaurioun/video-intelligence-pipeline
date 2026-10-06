@@ -22,7 +22,8 @@
     }
   ],
   "active_tasks": [
-    "C03-VERIFIER-SCOPE-AUTHORITY-REVIEW/areaC-v3-20261006-0001"
+    "C03-VERIFIER-SCOPE-AUTHORITY-REVIEW/areaC-v3-20261006-0001",
+    "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR/areaC-v3-20261006-0035"
   ],
   "dependency_waits": [
     {
@@ -54,6 +55,7 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-verifier-scope-owner-audit-dispatch-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task6-owner-decision-packet-20261006.json",
