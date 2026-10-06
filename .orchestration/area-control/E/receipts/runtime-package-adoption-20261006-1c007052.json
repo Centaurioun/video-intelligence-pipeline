@@ -1,0 +1,17 @@
+{
+  "schema_version": "area-runtime-package-adoption-v1",
+  "receipt_id": "runtime-package-adoption-20261006-1c007052",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "runtime_package_tree": "aaed3403921f315f1ce5ac1850d311fafea7d39f",
+  "exact_package_verified_as_ancestor_of_fetched_branch_tip": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "files_read_at_exact_pinned_sha": [
+    "docs/orchestration/PEER_WORKER_LIFECYCLE_V2.md",
+    "docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md"
+  ],
+  "area_goal_read": ".orchestration/area-control/goals/E-GOAL.md",
+  "operational_state_runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "operational_state_only": true
+}
