@@ -1,0 +1,67 @@
+{
+  "schema_version": "area-controller-peer-worker-receipt-v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-VERIFIER-QC-WRITER-20261007-G05",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "base": {
+    "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-verifier-qc-20261007-g05",
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g05.json",
+      "src/vip_fvs/real_preview_qc.py",
+      "tests/vip_fvs/unit/test_real_preview_qc.py"
+    ]
+  },
+  "implementation": {
+    "summary": "TechnicalQC now emits MEASURED evidence, marks each check independently, requires a bound expected output duration, and rejects non-integer or boolean stream counts. Visual suitability and audio observation remain NOT_OBSERVED; production/export eligibility remain false.",
+    "contract_deltas": [],
+    "problems": [],
+    "unlocks": []
+  },
+  "tdd": {
+    "behavioral_red_on_exact_base": [
+      "technical QC evidence_class missing",
+      "QC passed with expected output duration unbound",
+      "QC treated boolean stream count true as one stream"
+    ],
+    "green": true
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "result": "55 passed",
+    "diff_check": "PASS"
+  },
+  "environment_recovery": {
+    "missing_at_start": [
+      ".venv-gate0/bin/python",
+      "pytest",
+      "numpy",
+      "Pillow",
+      "experiments package path on default PYTHONPATH"
+    ],
+    "action": "Created ignored goal-local .venv-gate0, installed locked pytest 8.3.3 plus routine import prerequisites numpy 2.5.3 and Pillow 12.3.0 from available package cache, and used PYTHONPATH=src:experiments:.",
+    "environment_committed": false
+  },
+  "push_status": "NON_FORCE_PUSHED",
+  "durable_handoff": {
+    "state_path": ".orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g05.json",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G05/g05.json"
+  }
+}
