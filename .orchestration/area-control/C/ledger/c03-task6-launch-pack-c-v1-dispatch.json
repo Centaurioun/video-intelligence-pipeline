@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C",
+  "worker_generation": "areaC-v3-20261006-0033",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "thread_identity": {
+    "thread_id": "01a11005-0a54-7f43-be2b-352d64fa6b70",
+    "client_thread_id": null,
+    "host_id": "local",
+    "identity_role": "observational metadata; Git is completion transport"
+  },
+  "packet_path": ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-v1-packet.json",
+  "candidate_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+  "candidate_tree": "0ec7840356641d458640c55ae1841736059be07f",
+  "candidate_branch": "launch/c03-shared-authority-head-c-areaC-v3-0033",
+  "worktree": "/private/tmp/c03-launch-pack-head-c-20261006-g33",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0033.json",
+  "dispatch_accepted": true,
+  "dispatch_transport": "Projectless top-level create_thread with explicit local worktree; model and reasoning requested at creation. No chat wait.",
+  "dispatched_at": "2026-10-06 07:02:27 UTC"
+}
