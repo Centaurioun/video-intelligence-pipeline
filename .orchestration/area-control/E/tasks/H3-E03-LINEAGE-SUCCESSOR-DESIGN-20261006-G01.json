@@ -1,0 +1,69 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "role": "versioned_architecture_design_and_authority_draft",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e"
+  },
+  "accepted_dependency": {
+    "task_id": "H3-E03",
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-acceptance-20261006-g01.json"
+  },
+  "architecture_basis": {
+    "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "proposal_candidate_sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+    "proposal_terminal_head": "0e39619182eb66c0340694414a241c29787a3446",
+    "proposal_path": "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json",
+    "owner_authorization": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json"
+  },
+  "read_ref_instructions": "Fresh-fetch and inspect the exact proposal branch, accepted E03 branch, and refs/heads/controller/area/E for the named proposal, accepted candidate, owner authorization receipt, current E04 g11 terminal receipt, and frozen E03/E04 contracts. Do not modify any fetched authority ref.",
+  "write_domain": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json"
+  ],
+  "required_design": [
+    "Define a separately named/versioned provenance-bearing RealPlanArtifacts envelope whose canonical record_digest covers an ordered per-placement lineage collection.",
+    "Bind placement_id, order_index, refinement_id, decision_id, ReviewBundle.record_digest, ReviewBundle.dependency_digest, and HumanDecisionArtifact.record_digest for every placement; derive values from validated typed inputs, never caller digest claims.",
+    "Specify exact cardinality/order/uniqueness/rebinding behavior and fail-closed refusal for substituted, reordered, duplicated, omitted, extra, unknown-version, or digest-mismatching lineage.",
+    "Keep v1 and accepted v2 readers and digest rules unchanged; never synthesize lineage from projections; lineage rebind must refuse v1/v2 as unavailable.",
+    "Do not change Gate-3 EditPlanRevision/plan_digest semantics or mutate ReviewBundle/HumanDecisionArtifact formats.",
+    "Resolve minimally breaking builder/API versioning, artifact dataclass representation, canonical serialization/readback validation, and E04 consumer interaction.",
+    "Freeze a task core, overlay, and contract identity with exact dependency SHA/tree, exclusive product write paths, consumed fingerprints, tests, and prohibited scope.",
+    "E04 remains generated/synthetic and non-production; no preview/render execution, protected/archive media, provider/cloud, model changes/downloads, export, Gate promotion, canonical-main integration, or shared Atlas changes."
+  ],
+  "default_product_write_domain": [
+    "src/vip_fvs/real_plan.py",
+    "tests/vip_fvs/unit/test_real_plan.py",
+    ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/"
+  ],
+  "required_test_contract": [
+    "one- and multi-placement exact lineage build and round-trip save/load",
+    "record_digest covers canonical ordered lineage",
+    "mutations of each digest/identity/order/cardinality and artifact digest fail closed",
+    "alternate sealed records with matching projected fields but different exact record/dependency digests fail rebind",
+    "v1/v2 compatibility fixtures remain readable without synthesized lineage and rebind refuses lineage-unavailable artifacts",
+    "focused real_plan unit tests plus relevant ReviewBundle and HumanDecision compatibility tests; git diff --check"
+  ],
+  "phase_boundary": "Design/core/overlay/identity draft only. Do not write implementation code, tests, implementation plan, change schemas/registry/shared canonical contracts, or dispatch an implementation writer.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json",
+  "candidate_branch": "design/h3-e03-lineage-successor-20261006-g01",
+  "completion": "Commit all allowed files and terminal receipt, non-force push candidate branch, return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. No chat dependency.",
+  "prohibitions": [
+    "Do not edit accepted H3-E03 candidate/core/overlay or current H3-E04 authority.",
+    "Do not mutate Remaining-Work Atlas/controller authority.",
+    "Do not edit files outside the exact write domain.",
+    "No protected/archive media, provider/cloud, model download/change, production render/export, Gate promotion, canonical-main integration, or destructive Git."
+  ]
+}
