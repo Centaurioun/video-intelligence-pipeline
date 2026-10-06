@@ -1,0 +1,53 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-REPAIR-20261006-G02",
+  "task_type": "BOUNDED_DESIGN_REPAIR",
+  "worker_mode": "PEER_THREAD",
+  "base_sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
+  "base_tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449",
+  "candidate_branch": "design/h3-e03-lineage-successor-20261006-g02",
+  "worktree": "/private/tmp/h3-e03-lineage-successor-design-20261006-g02",
+  "accepted_dependency": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "real_plan_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "source_reconciliation_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-design-g01-gates-reconciliation-20261006.json",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REPAIR-20261006-G02/g02.json",
+  "read_scope": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    "accepted E03 source at 9258dfc",
+    "scripts/render-remaining-work-launch-pack.py",
+    "scripts/preflight-remaining-work-launch.py",
+    "scripts/verify-remaining-work-atlas.py",
+    "E03 g01 gate reconciliation receipt"
+  ],
+  "write_domain": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REPAIR-20261006-G02/g02.json"
+  ],
+  "required_changes": [
+    "Specify exact v3 selection order_index behavior: array order is authoritative; if RealPlanSelection.order_index is None use its sequence position, otherwise require the supplied value equals that position and reject mismatch before plan/artifact creation or rebind. Do not silently sort or normalize a mismatching explicit value.",
+    "Add focused test requirement proving explicit nonsequential order_index is rejected and ordered rebind does not sort.",
+    "Add the sibling core.md required by this repository's frozen-core hash convention. Set prompt_core.sha256 to SHA-256 of exact raw UTF-8 core.md bytes, matching the existing render/preflight/verify convention; do not use a self-referential canonical JSON digest.",
+    "Make the design overlay/identity clearly distinguish design package base main@9f95 from successor product launch base accepted E03@9258, or another named exact verified descendant that preserves source blob dbeb2e9. Bind base SHA/tree/contract fingerprint and require the later implementation plan/task packet to use that exact base. Keep implementation unauthorized in design overlay.",
+    "Record the existing g01 terminal-receipt mutations only by reference; do not amend or rewrite any completed receipt. New g02 terminal receipt must be unique, truthful, committed, non-force pushed, and immutable after terminal commit."
+  ],
+  "prohibitions": [
+    "Do not write implementation code/tests or implementation plan.",
+    "Do not modify accepted E03 SHA 9258, E04 candidate/core, Gate-3 plan, ReviewBundle/HumanDecision formats, schema/registry/canonical contracts, Atlas/controller authority, or another area's ref.",
+    "No protected/archive media, provider/cloud, model changes/downloads, preview/render/export/Gate promotion, or canonical-main integration."
+  ],
+  "terminal_contract": "Commit durable work and terminal receipt to this branch; non-force push; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Do not edit terminal receipt after terminal commit.",
+  "status": "PREPARED_FOR_PEER_CREATE"
+}

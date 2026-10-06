@@ -1,0 +1,47 @@
+{
+  "schema_version": "area-controller-design-gate-reconciliation-v1",
+  "receipt_id": "E03-lineage-successor-design-g01-gates-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "candidate": {
+    "branch": "design/h3-e03-lineage-successor-20261006-g01",
+    "sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
+    "tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449"
+  },
+  "review": {
+    "task_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01",
+    "branch": "review/h3-e03-lineage-successor-20261006-g01",
+    "head": "6a2c51dbdfe418a759f4c500d08297b376e3136a",
+    "tree": "eeb11fe8c26bf9e4a7e97d50fec6219e876707ef",
+    "receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01/g01.json",
+    "verdict": "NEEDS_WORK",
+    "findings": [
+      "Freeze v3 order_index rule for explicit caller values and add test.",
+      "Bind the product launch source to accepted E03 or exact verified descendant.",
+      "Design worker terminal receipt was modified after DONE."
+    ]
+  },
+  "exact_verification": {
+    "task_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G01",
+    "branch": "verification/h3-e03-lineage-successor-20261006-g01",
+    "head": "f2434bc082bc4bc7502323249c6830853331348c",
+    "tree": "beae4d0349177999da2def13d2837776efd87af2",
+    "receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G01/g01.json",
+    "reported_verdict": "VERIFIED_FAIL",
+    "controller_disposition": "NOT_ADOPTED_AS_DECISIVE_ON_TWO_SUPPLEMENTAL_METHOD CLAIMS; candidate remains unaccepted pending corrected independent verification.",
+    "findings": [
+      "The exact verifier's canonical prompt_core-minus-sha256 digest calculation is not the repository core hash convention. Current scripts bind prompt_core.sha256 to raw UTF-8 bytes of sibling core.md; H3-E03 and H3-E04 mainline examples match that convention. This proposal has no sibling core.md, so the field is presently unsubstantiated and the package should include/bind it or remove the incompatible digest claim under reviewed authority.",
+      "Verifier supplemental claim that 9258dfc is not an ancestor of E04 base 3895e60 conflicts with controller reproduction: git merge-base --is-ancestor 9258dfc 3895e60 returned exit 0 and merge-base was 9258dfc. It also matched real_plan.py blob dbeb2e9. Treat that verifier subclaim as erroneous; product launch must still explicitly bind its exact source base.",
+      "Verifier's initial exact candidate/path/source assertions otherwise pass; worker receipt records both findings but was itself later amended after DONE, weakening append-only receipt conformance."
+    ]
+  },
+  "root_cause_evidence": {
+    "order_index": "At accepted E03, RealPlanSelection.order_index permits any non-negative explicit integer; build_real_edit_plan_from_selections uses the supplied value or array index. The v3 design currently demands index equality without specifying reject/normalize semantics.",
+    "hash_convention": "scripts/render-remaining-work-launch-pack.py hashes core.md raw UTF-8 bytes; scripts/preflight-remaining-work-launch.py checks raw core file bytes and metadata. H3-E03 and H3-E04 core.json prompt_core.sha256 equal their sibling core.md SHA-256 values.",
+    "launch_base": "Main base 9f95b25 has real_plan.py blob 117d78e; accepted E03 9258dfc has blob dbeb2e9. The design overlay is design-only and may use main as its design base, but the future product launch must explicitly use accepted E03 or a verified descendant containing the accepted blob.",
+    "receipt_lifecycle": "Design and gate peer receipts were edited in later commits after recording terminal status; keep all future terminal receipt paths immutable and record later reconciliation in the controller area ref."
+  },
+  "disposition": "DESIGN_REPAIR_REQUIRED; NO_PRODUCT_WRITER_DISPATCH; ACCEPTED_E03_9258_REMAINS_UNCHANGED; E04_REMAINS_BLOCKED",
+  "observed_at_utc": "2026-10-06T09:26:52.267112+00:00"
+}
