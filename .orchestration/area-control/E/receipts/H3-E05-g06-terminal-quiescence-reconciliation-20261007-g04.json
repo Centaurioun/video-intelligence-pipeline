@@ -1,0 +1,47 @@
+{
+  "schema_version": "area-e-peer-quiescence-reconciliation.v1",
+  "receipt_id": "H3-E05-G06-TERMINAL-QUIESCENCE-RECONCILIATION-20261007-G04",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "reconciled_at_utc": "2026-10-06T15:32:44.603437+00:00",
+  "prior_disposition": {
+    "receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-g09-terminal-reconciliation-20261007-g03.json",
+    "disposition": "QUIESCENCE_NOT_ESTABLISHED"
+  },
+  "authoritative_terminal_evidence": {
+    "worker_task": "H3-E05 G06 integrated repair",
+    "source": "Current user reports the actual Codex worker conversation is visibly terminal with NEEDS_CONTEXT and provides its terminal response facts.",
+    "terminal_status": "NEEDS_CONTEXT",
+    "facts": [
+      "assigned packet missing from checkout",
+      "local G06 candidate branch pointed to canonical main instead of authorized G05 base",
+      "no matching remote execution branch",
+      "no changes made",
+      "no candidate created",
+      "no terminal receipt created"
+    ],
+    "disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT"
+  },
+  "fresh_git_reconciliation": {
+    "controller_branch": "controller/area/E",
+    "controller_head": "93347ffb4a91756c9a60a317eec16a864512c76b",
+    "g06_local_branch": "execution/h3-e05-integrated-repair-20261007-g06",
+    "g06_local_branch_head": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "g06_local_branch_tree": "45205440b31209afbf3498b793e6a6c7075c7a4e",
+    "g06_branch_is_authorized_base": false,
+    "g06_remote_execution_ref": "ABSENT_ON_FRESH_FETCH",
+    "g06_worktree": "ABSENT_FROM_LOCAL_GIT_WORKTREE_INVENTORY",
+    "g06_product_candidate": "NONE",
+    "g06_product_changes": "NONE",
+    "g05_base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "g05_base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "g09_candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "g09_candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "g09_candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "g09_changed_paths_vs_g05_base": []
+  },
+  "disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+  "preservation": "All prior G06 task, dispatch, failure, correction, and adjudication receipts remain unchanged and are referenced as historical evidence.",
+  "next_action": "Re-run independent G09 prewriter review and exact verification, each from fresh controller base 93347ff while inspecting exact G05 candidate 76e3649. Do not dispatch product writer unless results are APPROVE and VERIFIED_PASS."
+}
