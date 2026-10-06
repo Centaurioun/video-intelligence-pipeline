@@ -1,0 +1,79 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "E02-MAT1-AUTHORITY-REVIEW-20261006-G03",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "role": "independent_review_adjudicator",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "packet_source": {
+    "ref": "refs/heads/controller/area/E",
+    "path": ".orchestration/area-control/E/tasks/E02-MAT1-authority-review-20261006-g03.json",
+    "instruction": "Read from the exact E coordination ref. Do not infer the packet from the subject branch."
+  },
+  "worktree_base": {
+    "sha": "d0f8aac9e47e0dc5268dda977a21bedaab18716c",
+    "tree": "96aa74ecdc14f9e7e392ee6179f777427803f58a"
+  },
+  "review_subject": {
+    "ref": "refs/heads/planning/e02-launch-authority-reconciliation-20261006",
+    "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "tree": "90eaa3f2761402c3c406bda58574bac9fc959945"
+  },
+  "intended_project_comparison_base": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "candidate_branch": "review/e02-mat1-authority-20261006-g03",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-AUTHORITY-REVIEW-20261006/20261006-g03.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/E02-MAT1-AUTHORITY-REVIEW-20261006/20261006-g03.json"
+  ],
+  "review_scope": [
+    "independently adjudicate g02 finding E02-MAT1-AUTHORITY-001 using the actual intended integration comparison base",
+    "verify subject ancestry and exact changed-path set relative to the integration base",
+    "inspect the subject commit delta and package authority boundaries; do not compare whole trees from unrelated operational refs as an integration diff",
+    "adjudicate the reported git diff --check whitespace findings and whether they block MAT1 execution",
+    "verify unchanged seven-path/E01 guards, v1 schema immutability, v2 path authority, MAT1 and E02-R gates, and E03 lock"
+  ],
+  "prior_review_evidence": {
+    "candidate_branch": "review/e02-mat1-authority-20261006-g02",
+    "candidate_sha": "d0f8aac9e47e0dc5268dda977a21bedaab18716c",
+    "candidate_tree": "96aa74ecdc14f9e7e392ee6179f777427803f58a",
+    "receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-AUTHORITY-REVIEW-20261006/20261006-g02.json",
+    "prior_disposition": "REQUEST_CHANGES",
+    "prior_critical_finding": "Reported 27 shared authority/runtime deletions by comparing the E review worktree base a408e... to the planning subject; adjudicate against intended exact integration base.",
+    "prior_whitespace_finding": "git diff --check reported trailing spaces in Markdown hard-break lines in four package documents."
+  },
+  "controller_preflight_evidence": {
+    "integration_to_subject_diff": "15 added files, zero deleted files",
+    "subject_parent": "a09bec4bd21862d0aabad313915d80985a7561d0",
+    "subject_commit_changed_paths": [
+      "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/execution-ledger.md"
+    ],
+    "integration_is_subject_ancestor": true,
+    "git_diff_check": "FAIL on trailing whitespace in four Markdown files; reviewer must classify materiality independently"
+  },
+  "disposition": "APPROVE or REQUEST_CHANGES",
+  "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+  "allowed_actions": [
+    "read current project/package refs",
+    "write only exact terminal receipt path",
+    "commit and non-force push this review evidence branch and terminal receipt"
+  ],
+  "forbidden_actions": [
+    "product/test/schema changes",
+    "changes to shared Atlas/controller/project authority",
+    "touch old pre-v2 E02 worktree or branch",
+    "force push",
+    "provider/cloud call, model download/change, protected/archive media execution, production render/export, Gate promotion",
+    "wait for chat or same-thread recovery"
+  ],
+  "receipt_requirements": [
+    "actual mode PEER_THREAD, requested Luna/Medium, observed NOT_EXPOSED if unavailable",
+    "exact subject and candidate SHA/tree",
+    "findings and disposition",
+    "terminal status DONE, NEEDS_CONTEXT, BLOCKED, or FAILED"
+  ]
+}
