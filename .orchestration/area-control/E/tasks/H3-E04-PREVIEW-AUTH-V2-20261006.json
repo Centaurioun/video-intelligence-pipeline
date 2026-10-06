@@ -1,0 +1,98 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-20261006",
+  "task_id": "H3-E04",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "task_phase": "AUTHORIZATION_AND_ARTIFACT_DATA_MODEL_ONLY; H3-E04_NOT_COMPLETE",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "authority": {
+    "frozen_core_ref": "refs/heads/main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "task_overlay_ref": "refs/heads/controller/area/E@1ddcccb6",
+    "task_overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+    "task_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "accepted_H3_E03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "architecture_review_branch": "analysis/h3-e04-multiplacement-architecture-20261006-g01",
+    "architecture_review_head": "5a4a76b230d26c061d4882a6b7133a7c7b29d4c1",
+    "architecture_review_path": ".orchestration/remaining-work/runs/H3-E04/architecture-reconsideration/g01.json",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
+  },
+  "base": {
+    "sha": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+    "tree": "4c5e9650456b385e209ce52114cb7ac37832781e"
+  },
+  "candidate": {
+    "branch": "execution/h3-e04-preview-auth-v2-20261006-g01",
+    "worktree": "/private/tmp/h3-e04-preview-auth-v2-20261006-g01",
+    "starting_sha": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+    "starting_tree": "4c5e9650456b385e209ce52114cb7ac37832781e"
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      ".orchestration/remaining-work/runs/H3-E04/lanes/preview-auth-v2-g01.json",
+      ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006/g01.json"
+    ],
+    "read_only_paths": [
+      ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+      ".orchestration/remaining-work/runs/H3-E04/architecture-reconsideration/g01.json",
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      "tests/vip_fvs/integration/test_local_semantic_synthetic.py"
+    ],
+    "forbidden_paths": [
+      "all other source/test files including real render entrypoints",
+      "AGENTS.md",
+      "canonical main, Atlas, global contract registry, frozen core, overlay, and other area refs",
+      "protected/archive media"
+    ]
+  },
+  "phase_goal": "Implement and unit-test only the explicit versioned aggregate records and canonical digests needed before render composition. Do not implement multi-placement rendering or claim H3-E04 complete.",
+  "required_design": {
+    "singleton_compatibility": "Preserve existing v1 singleton PreviewAuthorization digest preimage and PreviewArtifact fields byte-for-byte. Keep render_preview unchanged.",
+    "canonical_json": "UTF-8 JSON, sort object keys, compact separators, ensure_ascii=false, allow_nan=false; SHA-256 lowercase hex. Array order is significant and never sorted by canonical serialization.",
+    "placement_set": "Domain vip_fvs.preview-placement-set.v1; plan digest plus ordered entries {order_index, placement_digest, mapping_digest}.",
+    "source_set": "Domain vip_fvs.preview-source-set.v1; ordered unique entries {source_revision_id, source_sha256, byte_count} with valid digest/size checks.",
+    "composition": "Domain vip_fvs.preview-composition.v1; plan digest, common timeline domain/time_base, explicit audio_policy VIDEO_ONLY_DROP_AUDIO_V1, and ordered per-placement links to source identity, selected stream, source timebase, measured half-open source PTS, timeline ticks, placement and mapping digests.",
+    "authorization_v2": "Explicit schema_version v2 aggregate envelope, placement_set_digest/source_set_digest/composition_digest, ordered per-placement bundle record/dependency and human decision digests, tool/config pins, bounded timeout/max output, canonical absolute output root, NON_PRODUCTION_PREVIEW scope, and false production/export flags.",
+    "artifact_v2": "Explicit v2 record fields for ordered per-input identities and measured source evidence, all aggregate/auth digests, exact tools/config/argv digests, and output SHA/bytes plus independently measured stream/timebase/duration placeholders only as a type contract; do not assert render occurred."
+  },
+  "tdd": "Add unit tests first proving aggregate digest preimages, ordering sensitivity, invalid pins rejected, and v1 singleton digest compatibility unchanged. Observe behavioral RED before implementation, then GREEN.",
+  "tests": [
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+    "git diff --check"
+  ],
+  "resource_policy": {
+    "resource_class": "LIGHTWEIGHT_CPU_TEST",
+    "lease_count": 1,
+    "fixture_policy": "Unit-level values only; no ffmpeg invocation, media reads, downloads, or environment installation."
+  },
+  "prohibitions": [
+    "No renderer or ffmpeg implementation in this phase",
+    "No protected/archive media",
+    "No provider/cloud calls or model downloads",
+    "No production render/export/publication or Gate promotion",
+    "No source mutation, rewrite, replacement, deletion, or cleanup",
+    "No canonical-main integration, force push, or shared-authority edits",
+    "No system-wide tool installation"
+  ],
+  "terminal_contract": {
+    "allowed_status": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "commit_durable_progress": true,
+    "non_force_push_candidate_branch": true,
+    "unique_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006/g01.json",
+    "receipt_immutable_after_terminal_commit": true,
+    "do_not_wait_for_parent_chat": true
+  }
+}

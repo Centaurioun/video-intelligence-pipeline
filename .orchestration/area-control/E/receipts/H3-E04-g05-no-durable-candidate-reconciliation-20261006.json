@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-controller-peer-terminal-reconciliation-v1",
+  "receipt_id": "H3-E04-g05-no-durable-candidate-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g05",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g05",
+  "base_sha": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+  "observed_remote_head": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+  "observed_remote_tree": "4c5e9650456b385e209ce52114cb7ac37832781e",
+  "terminal_receipt_present": false,
+  "worktree": "/private/tmp/h3-e04-real-preview-20261006-g05",
+  "worktree_head": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+  "worktree_clean": true,
+  "changed_paths": [],
+  "writer_quiescence": "WORKTREE_CLEAN; NO_LOCAL_DIFF; NO_ACTIVE_PROCESS_EVIDENCE; ONE_NONBLOCKING_THREAD_STATUS_SNAPSHOT_REPORTED_COMPLETED. CHAT STATUS USED ONLY TO ESTABLISH QUIESCENCE, NEVER AS PRODUCT COMPLETION EVIDENCE.",
+  "worker_outcome": "NO_IMPLEMENTATION; NO_TESTS; NO_DURABLE_WORKER_RECEIPT; NO_PRODUCT_CANDIDATE",
+  "disposition": "PRESERVE_AS_NO_CANDIDATE_CHECKPOINT; WRITER_QUIESCENT; DO_NOT_PROMOTE_OR_REVIEW; RETRY_WITH_NARROWER_AUTHORIZATION-DATA-MODEL STAGE BEFORE RENDER-COMPOSITION STAGE",
+  "architecture_reconsideration": ".orchestration/area-control/E/receipts/H3-E04-architecture-reconsideration-reconciliation-20261006-g01.json",
+  "created_at": "2026-10-06T08:54:00+03:00"
+}
