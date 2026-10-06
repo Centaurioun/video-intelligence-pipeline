@@ -1,0 +1,53 @@
+{
+  "schema_version": "area-controller-peer-terminal-receipt-v2",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-PREWRITER-REVIEW-20261007-G01",
+  "task_type": "PREWRITER_REVIEW",
+  "status": "DONE",
+  "finding": {
+    "verdict": "NEEDS_WORK",
+    "summary": "The launch overlay does not pin the accepted H3-E03 commit tree, although the review packet requires exact accepted E03 and E04 SHAs/trees/blobs.",
+    "evidence": {
+      "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g01.json",
+      "overlay_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "overlay_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "overlay_e03_tree": null,
+      "git_observed_e03_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "required_change": "Add the exact accepted H3-E03 tree to the frozen launch overlay and reconcile dependent packet fingerprints before implementation dispatch."
+    }
+  },
+  "review": {
+    "assignment_base_sha": "d9a3498211565e83f1fbd5a966ab85afab57d234",
+    "assignment_base_tree": "83b5a5d84a4bba678ef485908db53e0b1b570f23",
+    "candidate_sha": "ec3077d5a3ebaddcf6286dda38e51a7dc819a50b",
+    "candidate_tree": "1450c03cab1b8c4273f6d4ad7c4519d1b55244ce",
+    "candidate_branch": "controller/area/E",
+    "review_branch": "review/h3-e05-prewriter-package-20261007-g01",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "checks": {
+      "frozen_core_sha256_matches": true,
+      "frozen_core_git_blob_matches": true,
+      "launch_overlay_sha256_matches_packets": true,
+      "accepted_e04_sha_and_tree_match_git": true,
+      "accepted_e03_sha_and_source_blob_match_git": true,
+      "all_six_consumed_contract_fingerprints_match_accepted_e04_tree": true,
+      "implementation_write_domains_disjoint": true,
+      "focused_tdd_red_is_explicitly_bound_to_exact_e04_base": true,
+      "receipt_writer_fails_closed_if_required_verifier_or_qc_interfaces_are_absent": true,
+      "gate3_scope_not_widened": true,
+      "candidate_branch_and_receipt_namespace_unique": true
+    },
+    "scope": "Read-only review of the frozen H3-E05 core, launch overlay, and the two implementation packets named by the assignment. No source, test, packet, Atlas, or shared-authority edits."
+  },
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G01/g01.json"
+  ],
+  "durable_handoff": {
+    "candidate_sha": "ec3077d5a3ebaddcf6286dda38e51a7dc819a50b",
+    "finding_id": "H3-E05-PREWRITER-REVIEW-20261007-G01-E03-TREE-PIN",
+    "disposition": "NEEDS_WORK",
+    "unlocks": []
+  },
+  "push_status": "PENDING"
+}
