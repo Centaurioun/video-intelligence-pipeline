@@ -1,0 +1,18 @@
+{
+  "schema_version": "area-controller-peer-dispatch-v2",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "dispatch_primitive": "mcp__codex_app__create_thread",
+  "creation_path": "project-bound call returned generic invalid-arguments error; used the previously successful projectless peer bootstrap followed by send_message_to_thread; isolated Git worktree provisioned from exact candidate",
+  "thread_id": "01a110a6-482f-7631-bb78-f4a60c2c6b4b",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "subject_sha": "51cd81f640a78adfa11811180ecbc3a7045e08ec",
+  "subject_tree": "eb6fff152fc97bdfe8a37d349fadcc7ffc9fe58b",
+  "candidate_branch": "verification/h3-e03-lineage-provenance-plan-20261006-g01",
+  "candidate_worktree": "/private/tmp/h3-e03-lineage-plan-verify-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G01/g01.json",
+  "status": "DISPATCHED"
+}
