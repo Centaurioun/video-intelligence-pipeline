@@ -1267,8 +1267,8 @@
       "verifier_qc_g05_writer": "DONE_GIT_RECONCILED",
       "verifier_qc_g05_review": "NEEDS_WORK",
       "verifier_qc_g05_exact_verification": "DISPATCHED",
-      "integrated_repair_g06_review": "DISPATCHED",
-      "integrated_repair_g06_exact_verification": "DISPATCHED"
+      "integrated_repair_g06_review": "APPROVE_RECONCILED",
+      "integrated_repair_g06_exact_verification": "PENDING_GIT_RECONCILIATION"
     },
     "product_writer_dispatched": false,
     "canonical_main_modified": false,
@@ -1413,7 +1413,8 @@
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g05.json",
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-history-reconciliation-20261007-g02-g03.json",
       ".orchestration/area-control/E/receipts/H3-E05-receipt-writer-g05-terminal-reconciliation.json",
-      ".orchestration/area-control/E/receipts/H3-E05-verifier-qc-writer-g05-terminal-reconciliation.json"
+      ".orchestration/area-control/E/receipts/H3-E05-verifier-qc-writer-g05-terminal-reconciliation.json",
+      ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-review-g06-reconciliation.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-prewriter-gates-acceptance-20261007-g05.json",
     "product_writers_dispatched": true,
@@ -1441,7 +1442,7 @@
         "status": "DISPATCHED"
       }
     ],
-    "frontier": "E05 verifier/QC and canonical receipt lanes active on disjoint paths",
+    "frontier": "G06 exact-verification gate pending; product writer remains locked",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
