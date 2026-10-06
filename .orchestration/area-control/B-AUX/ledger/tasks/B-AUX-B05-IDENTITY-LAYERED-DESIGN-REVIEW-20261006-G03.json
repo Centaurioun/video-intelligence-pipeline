@@ -1,0 +1,61 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G03",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "INDEPENDENT_GATING_DESIGN_REVIEW",
+  "base_sha": "35251d767c92c29608301870142ec9d15e10b0e1",
+  "base_tree": "170c2e4cdc6f49fb6aa2d95fd830e8872af27409",
+  "candidate_subject_sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa",
+  "candidate_subject_tree": "a11baa773a79ab225d2483e4eac3c3825f0fca11",
+  "candidate_branch": "review/baux-identity-layered-design-20261006-g03",
+  "candidate_worktree": "/private/tmp/baux-identity-layered-design-review-20261006-g03",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-review-g03.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G03/g03.json"
+  ],
+  "read_scope": [
+    "Exact G03 candidate memo at e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa and terminal receipt at 35251d767c92c29608301870142ec9d15e10b0e1",
+    "G02 proposal and independent review exact refs listed in G03 memo",
+    "Integrated T3 v1 schema and license-disposition record at 2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+    "T1/benchmark authority, existing candidate-identity review/checklist, processor Gen3 evidence, approved trust/license policy and B-AUX reconciliations cited in the G03 memo"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Independently review the exact G03 non-authoritative candidate and determine whether it resolves G02 findings without introducing a new inconsistency, accurately describes the current T3 v1 schema, proposes a closed non-circular record graph that preserves exact license-record content-digest semantics, and supplies a complete owner decision packet while preserving all authority boundaries.",
+  "review_requirements": [
+    "Verify exact T3 field placement and whether proposed T3 v2 split is represented as a new version rather than reinterpretation of v1.",
+    "Audit each object and digest edge for recursion, missing equality/reference checks, immutability, corrections, revocation/supersession, and purpose consistency.",
+    "Check whether final identity, four independent gates, and separate exact-purpose owner attestation bind the same identity and purpose without hashing gate outcomes or owner attestation.",
+    "Evaluate the core G03 claim that hashing exact full license evidence/disposition record bytes plus a later final-ID-bound owner attestation preserves the required exact license disposition digest; state whether owner interpretation remains necessary.",
+    "Check explicit G01/G02/G03 differences and disposition of each G02 P1/P2.",
+    "Check purpose-in-identity against existing identity review recommendation and label the conflict as unresolved owner/design choice if not authority-settled.",
+    "Check separate processor_binding_digest incompleteness, single-weight fail-closed boundary, F4R scope, no candidate identity/admission, no T5 execution authority, and versioned T1/T2/T3/T4/T5 implications.",
+    "Return severity-ranked actionable findings and exactly one review disposition: APPROVE, APPROVE_WITH_AMENDMENTS, or NEEDS_CHANGES; approval must not imply adoption or owner approval."
+  ],
+  "forbidden": [
+    "No edits to candidate memo or product/test/schema/implementation files.",
+    "No candidate-224 identity or digest computation, admission, T4/T5 dispatch, model execution/download, provider/cloud call, external evidence retrieval, or protected media.",
+    "No owner-authority, canonical-main, Atlas, contract-registry, or other area coordination-ref mutation."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G03/g03.json",
+  "terminal_status_enum": [
+    "DONE",
+    "NEEDS_CONTEXT",
+    "BLOCKED",
+    "FAILED"
+  ],
+  "required_receipt_fields": [
+    "worker_mode=PEER_THREAD",
+    "requested model/reasoning and observed separately or NOT_OBSERVED",
+    "exact base SHA/tree and subject candidate SHA/tree and review terminal SHA/tree",
+    "changed paths and memo path",
+    "consumed authority refs",
+    "severity-ranked findings and disposition",
+    "G02 finding closure status and G03 owner boundary",
+    "no digest/admission computation and forbidden-action attestations",
+    "terminal status and non-force push status"
+  ],
+  "created_at": "2026-10-06T20:46:00+03:00"
+}

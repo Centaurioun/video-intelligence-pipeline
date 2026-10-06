@@ -1,0 +1,32 @@
+{
+  "schema_version": "b-aux-peer-terminal-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REPAIR-20261006-G03",
+  "worker_mode": "PEER_THREAD",
+  "terminal_status": "DONE",
+  "candidate_branch": "planning/baux-identity-layered-design-20261006-g03",
+  "base_sha": "2ac23ec04bf56bbd921d8e490eb246a4d4739874",
+  "base_tree": "3bb0ee7ad16bf1461e485e7a8b2a05cfa82e51d1",
+  "candidate_sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa",
+  "candidate_tree": "a11baa773a79ab225d2483e4eac3c3825f0fca11",
+  "terminal_branch_tip": "35251d767c92c29608301870142ec9d15e10b0e1",
+  "terminal_branch_tree": "170c2e4cdc6f49fb6aa2d95fd830e8872af27409",
+  "remote_tip_confirmed": true,
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g03.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REPAIR-20261006-G03/g03.json"
+  ],
+  "checks": {
+    "base_is_ancestor": true,
+    "changed_paths_within_packet_write_domain": true,
+    "git_diff_check": "PASS",
+    "receipt_json_parse": "PASS",
+    "candidate_224_identity_computed": false,
+    "admission_made": false,
+    "independent_review": "PENDING"
+  },
+  "disposition": "CANDIDATE_ACCEPTED_FOR_GATING_INDEPENDENT_REVIEW_ONLY; NOT_ADOPTED; OWNER_AUTHORITY_REQUIRED",
+  "receipt_ref": "refs/heads/planning/baux-identity-layered-design-20261006-g03:.orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REPAIR-20261006-G03/g03.json",
+  "reconciled_at": "2026-10-06T20:46:00+03:00"
+}
