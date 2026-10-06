@@ -1,0 +1,49 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-20261006",
+  "task_id": "H3-E04",
+  "area": "E",
+  "candidate_generation": "g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "gpt-6-luna", "reasoning": "medium"},
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "status": "DONE",
+  "phase_scope": "AUTHORIZATION_AND_ARTIFACT_DATA_MODEL_ONLY; H3-E04_NOT_COMPLETE",
+  "base": {
+    "sha": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+    "tree": "4c5e9650456b385e209ce52114cb7ac37832781e"
+  },
+  "candidate": {
+    "branch": "execution/h3-e04-preview-auth-v2-20261006-g01",
+    "worktree": "/private/tmp/h3-e04-preview-auth-v2-20261006-g01",
+    "implementation_head_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "implementation_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e"
+  },
+  "changed_paths": [
+    "src/vip_fvs/local_preview.py",
+    "tests/vip_fvs/unit/test_local_preview.py",
+    ".orchestration/remaining-work/runs/H3-E04/lanes/preview-auth-v2-g01.json",
+    ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006/g01.json"
+  ],
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+      "result": "PASS; 8 passed"
+    },
+    {"command": "git diff --check", "result": "PASS"}
+  ],
+  "tdd_red": "Initial exact focused pytest command failed at collection because aggregate data-model imports did not exist.",
+  "contract_deltas": [
+    "Added canonical ordered placement-set, unique source-set, and contiguous video-only composition digest APIs.",
+    "Added explicit PreviewAuthorization schema v2 aggregate envelope while preserving the v1 digest preimage byte-for-byte.",
+    "Added explicit PreviewArtifact schema v2 type contract and canonical artifact manifest digest; did not assert a rendered artifact exists."
+  ],
+  "problems": [],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-E04/lanes/preview-auth-v2-g01.json",
+  "unlocks": "Next H3-E04 phase may consume these authorization/artifact aggregate types and implement rendering under its own exact scope. This receipt does not claim H3-E04 completion.",
+  "push_status": {
+    "implementation_checkpoint": "NON_FORCE_PUSH_SUCCEEDED",
+    "implementation_head_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "receipt_commit_push": "PERFORMED_AFTER_RECEIPT_COMMIT; verify remote branch points to terminal receipt commit"
+  }
+}
