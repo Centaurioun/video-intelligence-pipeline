@@ -1,0 +1,21 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0010",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "dispatch_accepted": true,
+  "thread_id": "01a10f3a-164a-75c1-86aa-b5f7df174577",
+  "host_id": "local",
+  "packet_path": ".orchestration/area-control/C/ledger/c03-tooling-v2-packet.json",
+  "candidate_branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+  "candidate_base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "candidate_base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+  "worktree": "/private/tmp/c03-tooling-20261006-g02",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+  "completion_transport": "Git candidate branch and immutable terminal receipt; do not wait for chat",
+  "dispatched_at": "2026-10-06T03:24:00Z"
+}
