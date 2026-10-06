@@ -1,0 +1,30 @@
+{
+  "schema_version": "area-e-peer-dispatch-receipt-v1",
+  "receipt_id": "H3-E04-multiplacement-preview-dispatch-20261006-g09",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g09",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "Luna", "model_identifier": "gpt-6-luna", "reasoning": "Medium"},
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "peer_lifecycle": "PEER_WORKER_LIFECYCLE_V2",
+  "creation": {
+    "primitive": "mcp__codex_app__create_thread",
+    "target": "PROJECTLESS_TOP_LEVEL_LOCAL",
+    "routing_set_at_creation": true,
+    "initial_prompt_substantive": true,
+    "projectless_compatibility_rationale": "Earlier projectless peer returned a durable NEEDS_CONTEXT receipt because its task snapshot lacked operational files. This task explicitly instructs Git fetch/show of the exact controller E SHA before editing.",
+    "thread_id": "01a11000-1fb1-7793-bff6-34f348a6ba66",
+    "thread_id_role": "OPTIONAL_ACCELERATION_METADATA"
+  },
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g09",
+    "worktree": "/private/tmp/h3-e04-multiplacement-preview-20261006-g09",
+    "base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g09/g09.json"
+  },
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g09.json",
+  "controller_context_commit": "d510ef0a24cb1e8735a43db3014aa6bb975f395e",
+  "completion_transport": "REMOTE_CANDIDATE_BRANCH_AND_TERMINAL_RECEIPT_ONLY; DO NOT WAIT FOR CHAT",
+  "created_at": "2026-10-06T10:50:00+03:00"
+}
