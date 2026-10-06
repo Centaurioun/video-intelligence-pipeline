@@ -1,0 +1,35 @@
+{
+  "schema_version": "e03-successor-authority-exact-verification-packet-v1",
+  "task_id": "E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY",
+  "target": {
+    "reconciliation_ref": "refs/heads/planning/e03-successor-fingerprint-authority-reconciliation-20261006",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_creation_commit": "2e81b681cec6acb9bccc8da7432c216f171f5b40",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "routing": {
+    "mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "role": "read-only exact verifier"
+  },
+  "required_checks": [
+    "fresh-fetch canonical main and require 9f95b25f93cf6e5011b966209d882bc0fb2e60e6 unless newer authority is explicitly reconciled before adoption",
+    "fresh-fetch controller/area/E and prove completed prior Goal remains terminal before NEW Goal transition",
+    "fresh-fetch overlay path and require exact Git blob bfa76df687e8a48289504540b35d63bf01e507c0",
+    "require frozen H3-E03 core blob 1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+    "require historical overlay-successor-001 blob 7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+    "require H3-E01 exact dependency SHA fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "require H3-E02-R exact candidate SHA e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "require E02-R review_bundle blob a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+    "require E02-R human_decision blob ab57eede1c435d8d209f3a6160338876152199e0",
+    "parse overlay JSON and require task_id H3-E03, schema remaining-work-launch-overlay.v1, base_sha=e18984fb..., dependency_heads exact, branch=NOT_LAUNCHED, open_problem_ids=[], contract_deltas=[]",
+    "require reconciled_contract_deltas contain gate3_refinement resolution plus exact review_bundle and human_decision task-local successor fingerprints",
+    "require unchanged H3-E03 consumed-contract fingerprints still match frozen core/current registry",
+    "require no mutation to canonical main, global registry, frozen core, historical overlay, accepted E02-R product candidate, protected/archive media, providers/models, production render/export, or Gate status"
+  ],
+  "pass_result": "VERIFICATION=VERIFIED_PASS",
+  "fail_result": "VERIFICATION=FAILED",
+  "failure_policy": "Any mismatch blocks E03 launch and requires bounded reconciliation; do not reinterpret or widen authority.",
+  "project_bound_thread_fallback": "If project-bound create_thread is rejected with invalid arguments, bootstrap projectless only and immediately corrective-route the created thread to gpt-6-luna/medium."
+}
