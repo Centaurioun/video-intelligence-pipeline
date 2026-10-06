@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0044",
+  "status": "REQUEST_CHANGES",
+  "actual_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "base": {
+    "sha": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "tree": "2dbf953aff81ff38964e07ccef635be7701a45b9"
+  },
+  "candidate_reviewed": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0036",
+    "product_commit_sha": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "tree": "2dbf953aff81ff38964e07ccef635be7701a45b9",
+    "changed_paths": [
+      "scripts/remaining_work_materialized_base.py",
+      "tests/scripts/test_materialized_base_validation.py"
+    ],
+    "immutable_candidate_receipt": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION/areaC-v3-20261006-0036.json"
+  },
+  "findings": [
+    {
+      "id": "C03-REVIEW-01",
+      "severity": "BLOCKING",
+      "summary": "The newly recognized exact C03 profile without overlay_ref is not routed to C03 deep authentication by validate_materialized_base.",
+      "evidence": "At scripts/remaining_work_materialized_base.py:92-94, the C03 deep validator is selected only when overlay_ref == C03_OVERLAY. A profile satisfying _has_exact_c03_profile_marker with overlay_ref omitted passes is_materialized_base_candidate, then falls through to the legacy path and returns materialized_base_metadata_on_nonmaterialized_task at the task_id != TASK_ID guard. The added test checks recognition only and does not exercise validate_materialized_base for the omitted-overlay_ref case.",
+      "required_change": "Route an exact C03 profile marker to _validate_c03_profile while retaining the exact overlay_ref path for malformed-profile deep authentication; add a validator test proving omitted-overlay_ref recognition still performs full C03 authentication and fails closed on tampering."
+    }
+  ],
+  "invariant_checks": {
+    "exact_c03_profile_predicate": "PASS; requires task_id, exact version, DCM1 base, exact dependencies, exact reconciliation path, and lowercase 64-character SHA-256 marker",
+    "omitted_overlay_ref_deep_authentication": "FAIL; candidate recognition does not dispatch to C03 validator",
+    "malformed_near_miss_recognition": "PASS by source and added parametrized tests; explicit overlay_ref remains selected for deep authentication",
+    "e02_preservation": "PASS by two-path diff review; E02 implementation unchanged and candidate receipt reports E02 regressions passed (not independently rerun here)",
+    "exact_changed_paths": "PASS; candidate diff from assigned base changes only scripts/remaining_work_materialized_base.py and tests/scripts/test_materialized_base_validation.py",
+    "canonical_verifier_and_other_state": "UNCHANGED in candidate diff by changed-path inspection"
+  },
+  "verification": {
+    "candidate_diff_check": "PASS",
+    "focused_tests": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. python3 -m pytest -q tests/scripts/test_materialized_base_validation.py",
+      "result": "NOT_RUN; pytest is unavailable in the worktree runtime (No module named pytest). The python alias is also unavailable."
+    }
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-REVIEW/areaC-v3-20261006-0044.json"
+}
