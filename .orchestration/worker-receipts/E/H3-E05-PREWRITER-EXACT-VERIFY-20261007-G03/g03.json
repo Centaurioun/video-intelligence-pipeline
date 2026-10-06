@@ -1,0 +1,119 @@
+{
+  "schema_version": "area-controller-exact-verification-receipt-v1",
+  "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G03",
+  "target_task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G03",
+  "status": "VERIFIED_PASS",
+  "terminal_status": "DONE",
+  "verifier": {
+    "mode": "PEER_THREAD",
+    "branch": "verification/h3-e05-prewriter-package-20261007-g03",
+    "base_sha": "9926f24349f14fbac3d232d30bc0fea0ec0ba431",
+    "base_tree": "4e4bafe10a51d5068df65f5eca5ea56b91a7406b",
+    "packet_generation_snapshot": "2e898e0090d0ad28683c8bec65c82f10a3e9811f"
+  },
+  "packet": {
+    "path": ".orchestration/area-control/E/tasks/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G03.json",
+    "git_blob": "5be2ff5124da8a6585baf21f0a1b5389507003cc",
+    "verified_exact_blob": true
+  },
+  "overlay_and_core": {
+    "frozen_core_json_path": ".orchestration/remaining-work/prompts/H3-E05/core.json",
+    "frozen_core_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "frozen_core_markdown_path": ".orchestration/remaining-work/prompts/H3-E05/core.md",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g02.json",
+    "overlay_sha256": "47160eece971e4ee683258e29a48531d7b509ac87679cd698509518c8538917b",
+    "core_and_overlay_hashes_match_authority": true,
+    "overlay_supersedes_g01_for_accepted_e03_tree_omission": true
+  },
+  "accepted_dependencies": {
+    "H3-E03": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "source_path": "src/vip_fvs/real_plan.py",
+      "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "api": "vip_fvs.real_plan.rebind_real_plan_selections",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+      "accepted_commit_is_e04_ancestor": true,
+      "overlay_sha_tree_source_blob_match": true
+    },
+    "H3-E04": {
+      "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+      "accepted_candidate_and_tree_match": true
+    }
+  },
+  "consumed_contracts": {
+    "all_six_match_frozen_core_overlay_and_accepted_e04_tree": true,
+    "fingerprints": {
+      "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+      "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+      "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "vip_fvs_preview_verifier": "da5145cc94ccc7186978151113680b210d1a0e67",
+      "vip_fvs_preview_qc": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+      "vip_fvs_preview_receipt": "846a5a9c065e50bf7a823bc795d3f180c260c260"
+    }
+  },
+  "writer_packet_checks": {
+    "verifier_qc_packet": {
+      "path": ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G03.json",
+      "git_blob": "b1854d07e77dda535691238857fa04ab9fade69f",
+      "task_packet_id": "H3-E05-VERIFIER-QC-WRITER-20261007-G03",
+      "branch": "execution/h3-e05-verifier-qc-20261007-g03",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G03/g03.json",
+      "overlay_sha256_matches": true,
+      "tdd_required_and_focused_test_paths_match_core": true
+    },
+    "receipt_packet": {
+      "path": ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G03.json",
+      "git_blob": "c45bf5b53e2592d9999fb51767bc6be389e00c63",
+      "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G03",
+      "branch": "execution/h3-e05-receipt-20261007-g03",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G03/g03.json",
+      "overlay_sha256_matches": true,
+      "tdd_required_and_focused_test_paths_match_core": true
+    },
+    "both_g03_terminal_namespaces_match_packet_ids": true,
+    "writer_terminal_receipt_namespaces_are_unique": true,
+    "writer_candidate_branches_are_unique": true,
+    "allowed_write_paths_are_disjoint": true,
+    "write_domains_stay_within_frozen_core_and_g03_packets": true,
+    "prior_findings_corrected": {
+      "g01_accepted_e03_tree_omission": true,
+      "g02_terminal_receipt_namespace_mismatch": true
+    }
+  },
+  "scope_and_tdd": {
+    "frozen_core_focused_test_commands_present": true,
+    "focused_test_paths": [
+      "tests/vip_fvs/unit/test_real_preview_qc.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ],
+    "behavioral_red_then_green_required": true,
+    "shared_gate3_change_requires_focused_regression_and_separate_authority": true,
+    "no_gate3_or_atlas_shared_authority_scope_expansion": true,
+    "no_protected_media_provider_calls_model_downloads_production_export_or_gate_promotion": true
+  },
+  "verification_method": [
+    "Compared exact packet, frozen-core SHA256, overlay SHA256, acceptance records, commit/tree/source identities, and Git blob fingerprints.",
+    "Checked all six consumed contract fingerprints against the accepted E04 candidate tree and the frozen core/overlay.",
+    "Parsed both G03 writer packets and checked IDs, branches, terminal receipt namespaces, test scope, TDD requirements, and pairwise write-path disjointness.",
+    "Inspected G02 predecessor packet and G03 supersession reason to confirm the E03 tree and receipt namespace corrections."
+  ],
+  "pre_push_checks": {
+    "git_diff_check": "PENDING_RECEIPT_ONLY",
+    "secret_audit": "PASS_HIGH_CONFIDENCE_TRACKED_FILE_SCAN_NO_MATCHES",
+    "workspace_verifier": {
+      "result": "FAIL_WITH_TWO_BASELINE_FINDINGS",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ],
+      "task_content_checks_unaffected": true
+    },
+    "product_tests_run": false,
+    "reason_product_tests_not_run": "This is exact prewriter packet verification; frozen focused test commands and TDD path requirements were checked for scope sufficiency, not executed against product code."
+  },
+  "push_status": "READY_FOR_NON_FORCE_PUSH"
+}
