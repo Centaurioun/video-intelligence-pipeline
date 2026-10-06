@@ -1,0 +1,41 @@
+{
+  "schema_version": "b-aux-peer-dispatch-receipt-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "dispatches": [
+    {
+      "task_packet_id": "B-AUX-B05-V2-DESIGN-REPAIR-005",
+      "worker_mode": "PEER_THREAD",
+      "thread_id": "01a112dc-d4b7-7b72-b1ac-8cb7fd961816",
+      "host_id": "local",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "candidate_base_sha": "7000575193d34b3733d0db3dcbc5a3a1a0e95549",
+      "candidate_terminal_sha": "670cca979156cf5399d5d56491bb9d5aecb9546e",
+      "candidate_terminal_tree": "cdd3d9a0eb6db6833d95fc0c4f34b30bef921464",
+      "candidate_worktree": "/private/tmp/baux-b05-v2-design-repair-005",
+      "task_packet_ref": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-DESIGN-REPAIR-005.json",
+      "dispatch_status": "TERMINAL_COMPLETED"
+    },
+    {
+      "task_packet_id": "B-AUX-B05-V2-DESIGN-REVIEW-006",
+      "worker_mode": "PEER_THREAD",
+      "projectless_top_level_create_thread": "SUCCEEDED",
+      "thread_id": "01a112df-d3ae-7552-9853-eda79b768fb4",
+      "host_id": "local",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "candidate_base_sha": "670cca979156cf5399d5d56491bb9d5aecb9546e",
+      "candidate_base_tree": "cdd3d9a0eb6db6833d95fc0c4f34b30bef921464",
+      "candidate_branch": "review/baux-b05-v2-design-review-006",
+      "candidate_worktree": "/private/tmp/baux-b05-v2-design-review-006",
+      "task_packet_ref": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-DESIGN-REVIEW-006.json",
+      "dispatch_status": "DISPATCHED"
+    }
+  ],
+  "created_at": "2026-10-07T03:18:00+03:00"
+}
