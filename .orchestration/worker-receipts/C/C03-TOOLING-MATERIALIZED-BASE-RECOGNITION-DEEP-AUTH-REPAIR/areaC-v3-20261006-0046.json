@@ -1,0 +1,89 @@
+{
+  "schema_version": "area-worker-receipt.v1",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0046",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "DONE",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "base": {
+    "sha": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "tree": "2dbf953aff81ff38964e07ccef635be7701a45b9"
+  },
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+    "sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "tree": "134a465cb45276da68eb9dd5347d924bab0a219f"
+  },
+  "changed_paths": [
+    "scripts/remaining_work_materialized_base.py",
+    "tests/scripts/test_materialized_base_validation.py",
+    ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR/areaC-v3-20261006-0046.json"
+  ],
+  "implementation": {
+    "summary": "Route an exact C03 profile marker through _validate_c03_profile when overlay_ref is omitted, while retaining exact-ref deep authentication.",
+    "tdd": {
+      "red": {
+        "command": "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py::test_c03_exact_profile_authenticates_when_overlay_ref_is_omitted",
+        "result": "EXPECTED_RED",
+        "evidence": "Valid exact profile returned materialized_base_metadata_on_nonmaterialized_task instead of None. The first fixture attempt hit the configured 1Password signer error; rerun with disposable-fixture Git config disabled reached the expected behavioral failure."
+      },
+      "green": {
+        "command": "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py",
+        "result": "PASS: 34 passed"
+      },
+      "tamper_case": "Omitted-overlay_ref profile with a 64-character altered reconciliation digest returns materialized_base_manifest_binding_mismatch."
+    }
+  },
+  "checks": [
+    {
+      "name": "focused_materialized_base_tests",
+      "result": "PASS",
+      "evidence": "34 passed"
+    },
+    {
+      "name": "required_five_file_suite",
+      "result": "PASS",
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "evidence": "232 passed in 70.86s. An initial collection attempt without PYTHONPATH failed imports; the corrected invocation passed."
+    },
+    {
+      "name": "canonical_atlas_verifier",
+      "result": "PASS",
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "evidence": "ATLAS-VERIFY status=PASS"
+    },
+    {
+      "name": "diff_check",
+      "result": "PASS",
+      "command": "git diff 6689bc4828288750d1232f5a504ce35139a1d462..HEAD --check"
+    },
+    {
+      "name": "gitleaks",
+      "result": "PASS",
+      "command": "gitleaks git . --log-opts='6689bc4828288750d1232f5a504ce35139a1d462..2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4' --redact",
+      "evidence": "1 commit scanned; no leaks found."
+    },
+    {
+      "name": "workspace_verifier",
+      "result": "BASELINE_FAILURES",
+      "command": "bash scripts/verify-workspace.sh",
+      "evidence": "Exit 1. Baseline findings: local branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE; two pre-existing unauthorized source findings for src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py. Tracked-file high-confidence secret scan passed. No verifier, allowlist, reference-pack, or unrelated path was changed."
+    },
+    {
+      "name": "explicit_ref_and_e02_regressions",
+      "result": "PASS",
+      "evidence": "Existing exact-ref malformed C03 deep-authentication and H3-E02 behavior tests passed within the 34-test focused suite and 232-test required suite."
+    }
+  ],
+  "remote_durability": {
+    "push": "PASS: ordinary non-force HTTPS push created assigned branch at candidate SHA 2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4; pre-push HTTPS fetch confirmed branch absent.",
+    "receipt_push": "PENDING",
+    "fresh_fetch_verification": "PENDING"
+  }
+}
