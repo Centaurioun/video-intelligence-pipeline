@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-e-peer-dispatch-receipt.v1",
+  "receipt_id": "H3-E05-G10-POSTCANDIDATE-EXACT-VERIFY-20261007-G11-DISPATCH",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-G10-POSTCANDIDATE-EXACT-VERIFY-20261007-G11",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-G10-POSTCANDIDATE-EXACT-VERIFY-20261007-G11.json",
+  "task_packet_sha256": "6e0cc319dc815fc335cdd826698249dc6d812600fb693fb4b63211ce57b77b05",
+  "candidate_branch": "verification/h3-e05-g10-postcandidate-20261007-g11",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G10-POSTCANDIDATE-EXACT-VERIFY-20261007-G11/g11.json",
+  "worker_mode_dispatched": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning_effort": "medium",
+  "thread_handle": "client-new-thread:1e2e3dba-ae33-4c2d-b815-f98b4efd9094",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "dispatch_accepted": true,
+  "completion_transport": "Git candidate evidence branch and unique terminal receipt; no chat wait",
+  "created_at_utc": "2026-10-06T16:13:03.952564+00:00"
+}
