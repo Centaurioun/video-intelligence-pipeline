@@ -1,0 +1,61 @@
+{
+  "schema_version": "c04-post-adoption-overlay-progress.v1",
+  "task_id": "H3-C04-LAUNCH-OVERLAY",
+  "task_packet_id": "C04-POST-ADOPTION-LAUNCH-OVERLAY-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0085",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "decision": "DIRECT_CONSUMED_CONTRACTS_MATCH_FROZEN_CORE",
+  "product_execution_authorized": true,
+  "product_writer_dispatch_authorized": false,
+  "writer_gate_readiness": {
+    "independent_overlay_review": "PENDING_APPROVE",
+    "exact_candidate_verification": "PENDING_VERIFIED_PASS",
+    "dispatch_ready": false
+  },
+  "product_or_test_work_started": false,
+  "fresh_authority": {
+    "canonical_main": {
+      "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb"
+    },
+    "accepted_C03": {
+      "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+      "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810"
+    },
+    "approved_plan": {
+      "ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+      "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+    }
+  },
+  "contract_comparison": {
+    "frozen_core_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+    "frozen_contract_count": 3,
+    "direct_consumed_fingerprints_match": true,
+    "contract_deltas": [],
+    "C03_only_locator_contract_excluded_from_direct_C04_delta": true
+  },
+  "c03_provenance": {
+    "accepted_candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "execution_base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "activation_head_B_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "A_and_B_distinct": true
+  },
+  "resource_lease": {
+    "LIGHTWEIGHT_CPU_TEST": 4,
+    "basis": "fresh planned four dependency-safe H4 lanes"
+  },
+  "prior_generation_0084": {
+    "candidate_sha": "f9bd62db7aa5645f8daa79f2894dadd933a3e387",
+    "terminal_head": "faae9ee520313f138db227dffc980885ee9ccfde",
+    "immutable": true
+  },
+  "evidence_note": "Packet audit ledger path was absent in checkout; root cause corroborated from canonical core/readiness and immutable 0084 candidate plus terminal receipt.",
+  "checks": {
+    "initial_branch_and_tree": "PASS exact clean requested base after fresh fetch",
+    "approved_plan_ref_sha": "PASS fresh fetched exact SHA",
+    "core_and_direct_consumed_contracts": "PASS exact equality",
+    "C03_A_B_distinct": "PASS",
+    "old_overlay_candidate_and_receipt": "PASS preserved and read-only"
+  }
+}
