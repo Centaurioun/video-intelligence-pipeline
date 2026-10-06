@@ -1,0 +1,79 @@
+{
+  "schema_version": "area-task-acceptance.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0010",
+  "disposition_mode": "CONTROLLER_INLINE",
+  "acceptance": "ACCEPTED_FOR_TASK4_EXECUTION_BASE_A_ONLY",
+  "product_candidate": {
+    "branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+    "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+    "terminal_branch_head": "d24c3618ec9923965e086a60f0a3e44d2810765d",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+    "terminal_receipt_blob": "d95b0b65a2f8571e92fff05d5be3f09823946036",
+    "terminal_status": "DONE",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "gating_review": {
+    "branch": "review/c03-tooling-20261006-areaC-v3-0011",
+    "commit": "481f77412605042574847bab0b07372ad86718e6",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-INDEPENDENT-REVIEW/areaC-v3-20261006-0011.json",
+    "receipt_blob": "dd0db170ef1cec0f9f043cff5595793d864e8161",
+    "status": "DONE",
+    "disposition": "APPROVE",
+    "worker_mode": "PEER_THREAD",
+    "findings": [],
+    "remote_path_scope": "Exactly the unique review receipt path; non-force push command completed and fresh fetch matched commit/blob."
+  },
+  "exact_verification": {
+    "branch": "verify/c03-tooling-20261006-areaC-v3-0012",
+    "commit": "b7cd0fda93cc52dfe1d574c815f4a91b6912a950",
+    "tree": "e67cde838883433dcf9a102f5c78b833ceaafb91",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-EXACT-VERIFICATION/areaC-v3-20261006-0012.json",
+    "receipt_blob": "368a1d9ba5bbd898715d7b3f8d6bd7a620dea804",
+    "status": "DONE",
+    "verification_result": "VERIFIED_PASS",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED",
+    "remote_path_scope": "Exactly the unique verification receipt path; worker reports non-force push and fresh fetch matched commit/tree/blob.",
+    "tests": {
+      "combined": "223 passed in 126.96s",
+      "focused_ledger": "73 passed in 64.94s",
+      "focused_materialized_base_and_preflight": "85 passed in 42.83s",
+      "git_diff_check": "PASS",
+      "effective_gitleaks": "PASS; 3 commits and about 43,960 bytes scanned; no findings"
+    }
+  },
+  "workspace_verifier": {
+    "exit_status": 1,
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match",
+      "src/vip_fvs/multi_source_index.py exists outside authorized paths",
+      "src/vip_fvs/semantic_index.py exists outside authorized paths"
+    ],
+    "assessment": "The candidate does not touch these paths. Branch identity is expected for the assigned evidence worktree. Reference-pack integrity is unavailable. The two source files are present at the candidate base and unchanged. These are recorded, not silently treated as verifier success; source-allowlist and reference-pack changes are forbidden in Task 3."
+  },
+  "fresh_authority_at_acceptance": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin_controller_area_C_before_acceptance": "f81ac700d02b2e07fcc5eacc87277e75e19352b8",
+    "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "product_candidate_branch_head": "d24c3618ec9923965e086a60f0a3e44d2810765d",
+    "review_branch_head": "481f77412605042574847bab0b07372ad86718e6",
+    "verification_branch_head": "b7cd0fda93cc52dfe1d574c815f4a91b6912a950"
+  },
+  "scope_boundary": "This acceptance advances only the approved Task 3 tooling support. It does not accept C03 product behavior, authorize C03 launch, alter the remaining-work Atlas/controller, or unlock C04/C05. The DCM1 source-allowlist and reference-pack findings remain visible for Task A transition reconciliation.",
+  "next_action": "Fresh-reconcile current authority, accepted Task 1/DM1/Task 3 identities, plan contracts, write domain and conflicts before preparing or dispatching Task 4 execution-base A.",
+  "observed_at": "2026-10-06T04:10:09Z"
+}
