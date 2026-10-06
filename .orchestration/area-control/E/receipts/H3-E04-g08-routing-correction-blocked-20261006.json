@@ -1,0 +1,18 @@
+{
+  "schema_version": "area-e-peer-routing-reconciliation-v1",
+  "receipt_id": "H3-E04-g08-routing-correction-blocked-20261006",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g08",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "Luna", "reasoning": "Medium"},
+  "observed_routing": "NOT_EXPOSED",
+  "initial_dispatch": "PROJECT_BOUND_BOOTSTRAP_ONLY_WITHOUT_ROUTING_OVERRIDE",
+  "create_thread_result": "clientThreadId_ONLY",
+  "followup_routing_correction": "UNAVAILABLE_WITHOUT_REAL_THREAD_ID",
+  "status": "PEER_ROUTING_CORRECTION_BLOCKED",
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g08",
+  "remote_branch_head": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "substantive_work_authorized": false,
+  "action": "LEFT_INERT; no chat polling, no follow-up by clientThreadId, no candidate/worktree reuse as an active writer",
+  "next_action": "Try a new peer/top-level task with requested Luna Medium set at creation time; use exact Git-backed packet/evidence retrieval from controller/area/E.",
+  "created_at": "2026-10-06T10:40:00+03:00"
+}
