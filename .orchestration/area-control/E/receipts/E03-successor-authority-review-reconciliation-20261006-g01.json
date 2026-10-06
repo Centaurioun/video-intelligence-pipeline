@@ -1,0 +1,43 @@
+{
+  "schema_version": "e03-successor-authority-gate-reconciliation-v1",
+  "receipt_id": "E03-successor-authority-review-reconciliation-20261006-g01",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "CONTROLLER_INLINE",
+  "controller_generation": "E-main-20261005T232713+0300",
+  "gate": "INDEPENDENT_AUTHORITY_REVIEW",
+  "disposition": "PASS_GATE_ONLY_NOT_ADOPTION",
+  "result": "REVIEW=APPROVE",
+  "subject": {
+    "authority_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "authority_candidate_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "worker": {
+    "worker_mode": "PEER_THREAD",
+    "task_id": "E03-SUCCESSOR-AUTHORITY-REVIEW-20261006-g01",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_OBSERVED",
+    "observed_reasoning": "NOT_OBSERVED",
+    "dispatch_receipt": ".orchestration/area-control/E/receipts/E03-successor-authority-review-dispatch-20261006-g01.json",
+    "worker_terminal_receipt": "origin/review/e03-successor-authority-20261006-g01@2879f7b42eba98c2e4c7edf3cb29fff984a47599:.orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json",
+    "receipt_commit": "2879f7b42eba98c2e4c7edf3cb29fff984a47599",
+    "receipt_tree": "2f8b9c53f7ecbc1717bf531f4f5fe31b0c5d0a46",
+    "parent_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "changed_paths": [
+      ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json"
+    ],
+    "worker_receipt_mode_field": "OMITTED; mode remains externally bound by controller dispatch receipt and create_thread tool evidence"
+  },
+  "checks": {
+    "terminal_done": true,
+    "result_matches_required": true,
+    "subject_exact": true,
+    "branch_only_adds_own_receipt": true,
+    "independent_exact_verification": "PENDING"
+  },
+  "adoption_allowed": false,
+  "H3_E03_writer_dispatch_allowed": false,
+  "next_action": "Reconcile exact verification receipt at a bounded Git checkpoint; adopt only if it is VERIFIED_PASS."
+}
