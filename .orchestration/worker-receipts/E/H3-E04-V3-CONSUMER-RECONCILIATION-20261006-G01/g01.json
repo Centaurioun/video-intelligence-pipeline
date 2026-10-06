@@ -1,0 +1,105 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "terminal_status": "DONE",
+  "TASK": "Receipt-only read-only E04 consumer reconciliation against accepted E03 v3 and g11 exact terminal checkpoint",
+  "STATUS": "DONE",
+  "BASE_SHA": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+  "BASE_TREE": "1e9c26a061586480de6fba5b943075fb48864ee0",
+  "HEAD_SHA": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+  "HEAD_TREE": "1e9c26a061586480de6fba5b943075fb48864ee0",
+  "BRANCH": "reconciliation/h3-e04-v3-consumer-20261006-g01",
+  "CANDIDATE_GENERATION": "g01 terminal reconciliation receipt",
+  "CHANGED_PATHS": [
+    ".orchestration/worker-receipts/E/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01/g01.json"
+  ],
+  "EVIDENCE": {
+    "exact_g11_terminal_checkpoint": {
+      "branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
+      "sha": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+      "tree": "1e9c26a061586480de6fba5b943075fb48864ee0",
+      "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+      "receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json",
+      "problem_id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001"
+    },
+    "accepted_e03_v3": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "real_plan_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "sealed_schema": "vip_fvs.real_plan.v3"
+    },
+    "source_fingerprint_reconciliation": {
+      "frozen_core_input": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "prior_overlay_transition": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+      "exact_g11_base_real_plan_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+      "accepted_e03_v3_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "successor_consumed_contract_fingerprint": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "basis": "The consumed contract is the exact Git blob of src/vip_fvs/real_plan.py. The frozen core pins the older producer blob; the prior overlay correctly advanced it to the then-current E03 source blob dbeb2e9. Accepted E03 v3 changes that source to d1ac6091, which is the fingerprint E04 must now consume."
+    }
+  },
+  "RECONCILIATION": {
+    "g11_gap_exact": "YES. At g11, RealPlanArtifacts and the sealed plan readback carried ordered placements, mappings, refinements, and projected EditorialDecision records, but did not retain ReviewBundle.record_digest, ReviewBundle.dependency_digest, or HumanDecisionArtifact.record_digest. The projected decisions omitted those producer-record pins. Thus the v2 record could not demonstrate that authorization lineage belonged to the selections used to build that plan.",
+    "e03_v3_binds_required_identities_and_digests": "YES. v3 stores an ordered lineage entry per placement with placement_id, order_index, refinement_id, decision_id, review_bundle_record_digest, review_bundle_dependency_digest, and human_decision_record_digest. save_real_plan includes that ordered lineage in the canonical v3 envelope before computing RealPlanArtifacts.record_digest. load_real_plan verifies canonical envelope bytes and record_digest, validates the v3 lineage entries and cardinality, then checks their ordered cross-links to the loaded plan placements, mappings, projected decisions, and pinned decisions.",
+    "exact_ordered_selection_rebind": "YES. rebind_real_plan_selections(artifacts, selections) requires a verified v3 artifact, ordered list/tuple, matching cardinality, and order indices aligned to sequence positions; it recomputes each selection lineage from sealed bundle and decision objects and requires exact tuple equality with the artifact lineage. It returns the validated ordered selections. E04 can call this read-only producer API from its consumer adapter and derive authorization pins from the returned selections and verified v3 artifacts.",
+    "integrity_scope": "The record digests bind canonical records and detect mismatch; they are integrity/linkage evidence, not a digital signature or independent signer attestation.",
+    "existing_core_and_consumer_authority_suffice": "YES, for consuming accepted v3 lineage in E04: no E03, Gate-3, schema, registry, or frozen-core edit is needed. The successor overlay/task packet must advance the consumed contract fingerprint to the accepted v3 source blob and explicitly permit calling rebind_real_plan_selections. The old g11 overlay's prohibition on reading/using upstream changes and its old consumed fingerprint cannot simply be carried forward unchanged.",
+    "exact_write_domain_for_successor_product_task": [
+      "src/gate3/render_adapter.py",
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      ".orchestration/remaining-work/runs/H3-E04/"
+    ],
+    "consumer_api_focus": "Implement ordered v3 selection rebind and fail-closed multi-placement linkage in src/vip_fvs/local_preview.py; do not modify src/vip_fvs/real_plan.py. Use the existing run/lane and terminal receipt paths under .orchestration/remaining-work/runs/H3-E04/ and the worker-receipts tree as the task authority permits. Tests must cover missing/extra/reordered/mismatched selection lineage and exact ordered authorization digests.",
+    "frozen_core_tests": [
+      "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "Run tests/vip_fvs/integration/test_local_preview_real_tools_generated.py under FFMPEG_HEAVY lease",
+      "git diff --check"
+    ],
+    "g11_regression_and_authorization_checks": "Re-run tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported (the recorded g11 RED target) after implementation, plus tests/vip_fvs/unit/test_local_preview.py and tests/vip_fvs/integration/test_local_semantic_synthetic.py. Also retain and rerun the frozen preview/output authorization checks: scope is NON_PRODUCTION_PREVIEW only; exact v2 plan/placement/source/tool and ordered review-bundle record/dependency/human-decision pins; no production/export grant; immutable input sources verified before/after; exact source-native measured integer PTS intervals and compatible timeline timebase; no semantic timestamps or seconds×nominal-FPS conversion; generated/synthetic fixtures only; output remains independently probed under existing bounded/private-staging/atomic publication rules.",
+    "media_boundary": "Only generated/synthetic fixture media. No archive/protected media, provider/cloud activity, model changes/downloads, production render/export, or Gate promotion. Preserve source-native PTS/timebase evidence and existing fail-closed gaps/overlaps/audio/stream-layout rules."
+  },
+  "FOCUSED_TESTS": {
+    "reconciliation_method": "Read-only Git object inspection of the task packet, exact g11 checkpoint and terminal receipt, exact frozen E04 core/overlay, E03 accepted-v3 source blob, and real_plan.py implementation; no product tests or media operations run.",
+    "git_diff_check": "PASS",
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "result": "COMPLETED_WITH_TWO_QUALIFICATIONS",
+      "qualifications": [
+        "local branch is not main (expected isolated reconciliation branch)",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ],
+      "high_confidence_tracked_file_secret_scan": "PASS; no tracked-file matches"
+    }
+  },
+  "CONTRACT_DELTAS": [
+    {
+      "contract_id": "vip_fvs_real_plan",
+      "previous_frozen_core_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "prior_overlay_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+      "accepted_e03_v3_fingerprint": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "status": "SUCCESSOR_OVERLAY_AND_TASK_PACKET_MUST_REBIND_TO_ACCEPTED_E03_V3"
+    }
+  ],
+  "PROBLEMS": [
+    {
+      "id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+      "status": "RESOLVED_FOR_FOLLOW_ON_E04_CONSUMER_TASK",
+      "resolution": "The accepted E03 v3 producer now seals exact ordered source-record lineage and exposes a rebind API. A consumer-only E04 implementation is authorized by the frozen E04 core write domain; no producer/schema/core changes are needed. The follow-on task must pin the exact d1ac6091... source blob and state the rebind rule explicitly."
+    }
+  ],
+  "DURABLE_HANDOFF": {
+    "accepted_e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "accepted_real_plan_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "reconciliation_receipt": ".orchestration/worker-receipts/E/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01/g01.json",
+    "controller_input": "Version successor E04 overlay/task packet to consume vip_fvs_real_plan fingerprint d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df; expose the read-only v3 rebind API as mandatory consumer behavior; keep consumer-only write scope; cover exact lineage order/digest mismatch regressions and rerun g11 RED target plus frozen authorization suites on generated fixtures."
+  },
+  "UNLOCKS": "Controller may prepare a successor E04 product packet. This reconciliation does not launch or implement it.",
+  "PUSH_STATUS": "Receipt-only terminal commit and non-force push pending.",
+  "CANDIDATE_SHA": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+  "CANDIDATE_TREE": "1e9c26a061586480de6fba5b943075fb48864ee0"
+}
