@@ -1,0 +1,52 @@
+{
+  "acceptance_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-ACCEPTANCE-20261006-G02",
+  "area": "E",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
+  "status": "ACCEPTED_BY_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION",
+  "accepted_successor": {
+    "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "launch_base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "remote_branch_head": "37d7c6258928bb38674ac7a158bb77372f408427"
+  },
+  "preserved_prior_accepted_e03_v2": {
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "status": "PRESERVED_UNCHANGED; successor is versioned separately"
+  },
+  "authority": {
+    "owner_authorization": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "design_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "plan_sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+    "plan_acceptance": ".orchestration/area-control/E/receipts/H3-E03-implementation-plan-acceptance-20261006-g02.json"
+  },
+  "gates": {
+    "completion_receipt": {
+      "path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01/g01.json",
+      "remote_branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
+      "remote_head": "222ae9bba8cbb5b2de35ce3cadad9ceacc359330",
+      "status": "DONE"
+    },
+    "review": {
+      "path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
+      "remote_branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
+      "remote_head": "010d3cc25b36e8fbb913a16b52816df18cf233b0",
+      "verdict": "APPROVE"
+    },
+    "exact_verification": {
+      "path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02/g02.json",
+      "remote_branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g02",
+      "remote_head": "2dc373f21988beb41f777da650f4a0c7c4555c37",
+      "verdict": "VERIFIED_PASS",
+      "source_and_test_blobs_bound_to_candidate": true
+    },
+    "g01_exact_verification": {
+      "path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G01/g01.json",
+      "reported": "VERIFIED_PASS",
+      "disposition": "NOT_ADOPTED; exact test-source provenance absent; see g01 reconciliation"
+    }
+  },
+  "consumer_dependency_disposition": "E03 v3 is now the accepted E03 output. H3-E04-MULTIPLACEMENT-PROVENANCE-001 and its prior 9258dfc dependency/fingerprints must be reconciled and superseded before any E04 writer.",
+  "scope": "No schemas/shared contracts/registry/Atlas/controller-outside-E/Gate-3 plan semantics changed; E04 remains generated/synthetic non-production; E05 remains locked."
+}

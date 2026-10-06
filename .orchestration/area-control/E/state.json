@@ -576,18 +576,18 @@
     "verification_receipt": ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-EXACT-VERIFY/g01.json"
   },
   "active_candidate": {
-    "task_id": "H3-E03",
-    "branch": "execution/h3-e03-integrated-20261006-g01",
-    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
-    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
+    "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
     "status": "ACCEPTED_BY_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION"
   },
   "accepted_h3_task": {
-    "task_id": "H3-E03",
-    "candidate_branch": "execution/h3-e03-integrated-20261006-g01",
-    "candidate_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
-    "candidate_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
-    "area_disposition": "ACCEPTED; E04 FRONTIER REQUIRES FRESH CONTRACT/DEPENDENCY RECONCILIATION"
+    "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
+    "candidate_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "area_disposition": "ACCEPTED; E04 MUST BE RECONCILED AGAINST EXACT V3 DEPENDENCY BEFORE NEW WRITER"
   },
   "authority_frontier": {
     "task_id": "H3-E04",
@@ -725,9 +725,11 @@
   "latest_e04_provenance_problem": {
     "problem_id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
     "classification": "INPUT_CONTRACT_PROVENANCE_GAP",
-    "status": "UPSTREAM_AUTHORITY_PROPOSAL_REQUIRED",
+    "status": "UPSTREAM_SUCCESSOR_ACCEPTED; E04 RECONCILIATION REQUIRED",
     "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
-    "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json"
+    "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json",
+    "accepted_predecessor_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "next_action": "PEER_READ_ONLY_CONSUMER_RECONCILIATION_BEFORE_NEW_OVERLAY_OR_WRITER"
   },
   "latest_e04_g10_checkpoint_reconciliation_correction": ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reference-correction-20261006.json",
   "latest_e04_g10_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json",
@@ -796,7 +798,7 @@
   "latest_lineage_successor_execution": {
     "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02",
     "worker_mode": "PEER_THREAD",
-    "worker_status": "DONE_RECONCILED_CANDIDATE_DURABLE; STANDARD_TERMINAL_RECEIPT_MISSING",
+    "worker_status": "DONE; ACCEPTED_AFTER_APPROVE_AND_VERIFIED_PASS",
     "launch_base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
     "launch_base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
     "candidate_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
@@ -822,7 +824,8 @@
       "receipt_remote_branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
       "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-receipt-completion-reconciliation-20261006-g01.json",
       "push_field_note": "worker receipt records PENDING; fresh remote ref proves receipt commit pushed"
-    }
+    },
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json"
   },
   "pending_lineage_successor_gates": {
     "receipt_completion": {
@@ -850,13 +853,15 @@
       "worker_mode": "PEER_THREAD",
       "branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g01",
       "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
-      "status": "G02_CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+      "status": "G02_VERIFIED_PASS_RECONCILED",
       "client_thread_id": "client-new-thread:3430ecb3-26e0-49af-aea0-1ad66977dc9f",
       "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-exact-verification-dispatch-20261006-g01.json",
       "g02_task_packet": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02.json",
       "g02_branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g02",
       "g02_client_thread_id": "client-new-thread:79ad963a-a900-46e6-9a5b-7deefe449397",
-      "g02_dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-exact-verification-dispatch-20261006-g02.json"
+      "g02_dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-exact-verification-dispatch-20261006-g02.json",
+      "verification_head": "2dc373f21988beb41f777da650f4a0c7c4555c37",
+      "verification_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02/g02.json"
     }
   },
   "latest_lineage_successor_exact_verification_g01": {
@@ -864,5 +869,20 @@
     "reported_verdict": "VERIFIED_PASS",
     "reconciled_disposition": "VERIFIED_FAIL_NOT_ADOPTED_WITH_METHOD_DISCREPANCY",
     "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-exact-verify-g01-reconciliation-20261006.json"
+  },
+  "preserved_accepted_e03_v2": {
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "status": "PRESERVED_UNCHANGED"
+  },
+  "accepted_e03_successor": {
+    "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
+    "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "status": "ACCEPTED_BY_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION",
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    "review_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
+    "verification_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02/g02.json"
   }
 }
