@@ -9,8 +9,8 @@
   "requested_reasoning": "Medium",
   "base": {
     "branch": "controller/area/E",
-    "sha": "aa399c545ff067aaff2e5dbbe48580cf70506f7b",
-    "tree": "c76eb10d45e737e4c198214197fa4c205fde0e29"
+    "sha": "913417f2bea2c76cfd51df8bc29d2ab8e67c9337",
+    "tree": "067342153db2d09c968928d786d91e9cdd0023d8"
   },
   "candidate_branch": "review/h3-e05-g10-postcandidate-20261007-g11",
   "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G10-POSTCANDIDATE-REVIEW-20261007-G11/g11.json",
