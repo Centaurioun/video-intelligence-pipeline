@@ -1,0 +1,45 @@
+{
+  "schema_version": "area-e-owner-action-packet-v1",
+  "receipt_id": "OWNER-ACTION-E03-LINEAGE-SUCCESSOR-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "project_authority": {
+    "main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "coordination_ref": "refs/heads/controller/area/E"
+  },
+  "preserved_accepted_e03": {
+    "candidate_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "review_and_verification": "PRESERVED; not rerun"
+  },
+  "e02": {
+    "ordinary_outputs": "MAT1 and E02-R remain accepted with independent review and exact verification",
+    "prior_terminal_receipt": ".orchestration/area-control/E/receipts/E02-reconciled-launch-continuation-terminal-20261006.json",
+    "legacy_pre_v2_worktree": "PEER_WORKTREE_OWNERSHIP_AMBIGUOUS; left untouched"
+  },
+  "load_bearing_e04_dependency_gap": {
+    "e04_core": ".orchestration/remaining-work/prompts/H3-E04/core.json@257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "accepted_e03_plan_contract": "RealPlanArtifacts v2 does not bind ordered ReviewBundle.record_digest, ReviewBundle.dependency_digest, or HumanDecisionArtifact.record_digest",
+    "e04_evidence": "execution/h3-e04-multiplacement-preview-20261006-g11@22d1bdebb0565e0afc20ce102fc0b088ae87f3dc; terminal NEEDS_CONTEXT; required behavioral RED observed; implementation stopped fail-closed",
+    "e04_safe_writer_dispatchable": false,
+    "e05": "LOCKED by HARD_BUILD_DEPENDENCY on H3-E04"
+  },
+  "proposed_remedy": {
+    "proposal": "proposal/h3-e03-plan-lineage-provenance-20261006-g01@0e39619182eb66c0340694414a241c29787a3446",
+    "review": "APPROVE, limited to immutable proposal JSON",
+    "exact_verification_g02": "PEER_EXECUTION_UNOBSERVED; no Git candidate/terminal receipt observed at fresh checkpoint",
+    "required_successor_scope": "Versioned H3-E03 successor: bind ordered per-placement bundle record/dependency digests and decision record digest into canonical RealPlanArtifacts record_digest; provide exact fail-closed E03 rebind; preserve v1/v2 compatibility and mark legacy lineage unavailable; no Gate-3 plan digest changes absent separate authority."
+  },
+  "minimum_owner_decision": {
+    "question": "Authorize or decline creation of the versioned H3-E03 lineage-provenance successor described above, including its exact core/overlay, write paths, compatibility rules, focused tests, and independent gates?",
+    "options": [
+      "AUTHORIZE_VERSIONED_E03_SUCCESSOR",
+      "DECLINE_VERSIONED_E03_SUCCESSOR"
+    ],
+    "authorization_effect_if_yes": "Only permits preparing/binding the successor packet and its specified E03 work; does not authorize canonical-main integration, protected media, providers/cloud, model changes, production render/export, or Gate promotion."
+  },
+  "area_status": "OWNER_ACTION_REQUIRED",
+  "independent_frontier_exhausted": true,
+  "created_at": "2026-10-06T11:34:21+03:00"
+}
