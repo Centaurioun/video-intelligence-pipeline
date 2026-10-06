@@ -2,10 +2,10 @@
   "schema_version": "goal-problem.v1",
   "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
   "problem_id": "C04-E01-E02-BOUNDARY-COMPAT-001",
-  "status": "OPEN_FOR_INDEPENDENT_GATE_ADJUDICATION",
+  "status": "OPEN_OWNER_AUTHORIZED_TRANSITIONS_APPLIED_GATE_BLOCKER_REMAINS",
   "classification": "LEGACY_TEST_FIXTURE_CONTRACT_MISMATCH",
   "observed_at": "2026-10-07",
-  "exact_candidate_frozen": false,
+  "exact_candidate_frozen": true,
   "summary": "Six accepted E01 real-source temporal-authority tests fail when the exact E02-R ReviewBundle v2 implementation is materialized with the combined source-service lineage. E02-R exact tests and downstream E03/E04/E05 suites pass. No product behavior was changed to mask the failure.",
   "evidence": {
     "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py --tb=short",
@@ -33,7 +33,7 @@
     "E04_dependency_test_blob_materialized": "57ccf43960e98e8b6f2639dcab8fc071feab3897",
     "E01_adversarial_test_blob_materialized": "6352733334ed671b992c1812968928800db8e8cf"
   },
-  "disposition": "No product behavior changed. Candidate frozen so independent gates can determine whether this legacy mocked fixture failure is material to exact canonical adoption.",
+  "disposition": "Both E01/MAT1 transitions are owner-authorized and present in the frozen candidate. Independent review returned REQUEST_CHANGES and exact verification reproduced 6 E01 legacy fixture failures. No further contract transition is authorized; no product/test changes made. Preserve candidate and receipts; canonical main remains untouched.",
   "root_cause_evidence": {
     "mocked_record_keys": [
       "end_ticks",
@@ -56,5 +56,17 @@
       "C2_named_byte_binding"
     ],
     "source": "read-only wrapper around gate3.refinement.is_binding_eligible on the failing accepted E01 test fixture"
+  },
+  "independent_gate_receipts": {
+    "review": {
+      "path": "gates/adoption-review-g01.json",
+      "result": "REQUEST_CHANGES",
+      "commit": "71a89a695af47dbeb8309525c79b13b39f930368"
+    },
+    "exact_verification": {
+      "path": "gates/exact-verification-g01.json",
+      "result": "VERIFIED_PASS_WITH_SEPARATE_E01_LEGACY_FAILURE",
+      "commit": "7cbd1b036055e4a371c85a5ebef2610dae404550"
+    }
   }
 }
