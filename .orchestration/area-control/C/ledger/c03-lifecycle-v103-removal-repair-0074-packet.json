@@ -1,0 +1,63 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-LIFECYCLE-V103-REMOVAL-DISPOSITION-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0074",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "task_id": "H3-C03",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "REPAIR",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_plan": {
+    "ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+  },
+  "base_candidate": {
+    "sha": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+    "tree": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+    "branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
+    "writer_terminal_head": "ab519b9ebab8fe43e6256430d5455bada6434ca6",
+    "writer_receipt_blob": "a39a770135113008a1b8cb8045a66161fc299980"
+  },
+  "review_findings": {
+    "review_status": "REQUEST_CHANGES",
+    "review_receipt_blob": "7bc85d34afafd65f6b16652f8ef30c9fddc3d6df",
+    "finding": "H3-B02 remove_source_location returns LocationRemovalResult(removed=False, ...) for an absent exact path, but C03 adapter ignores result and records REMOVED unconditionally.",
+    "test_finding": "Existing idempotence test only compares results with constant callbacks and does not cover actual B02 absent-path outcome.",
+    "tdd_finding": "Initial chronological RED is NOT_OBSERVED. Preserve this historical deviation in all evidence; do not claim it is repaired by this bounded defect fix."
+  },
+  "verification_context": {
+    "prior_result": "NEEDS_CONTEXT",
+    "receipt_blob": "e28d8e64761f22653bd7a3ce5427829214ee850a",
+    "reason": "candidate-only worktree lacked writer receipt and current plan/overlay acceptance context; no VERIFIED_PASS result exists for candidate 3bd"
+  },
+  "checkpoint": {
+    "sha": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+    "tree": "fb211f865e6adad03a8741ec7ccdbbb026d43b23"
+  },
+  "worker_branch": "repair/c03-lifecycle-v103-removal-disposition-areaC-v3-0074",
+  "worker_worktree": "/private/tmp/c03-lifecycle-v103-removal-repair-areaC-v3-0074",
+  "write_domain": [
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0074-progress.json"
+  ],
+  "task": "Use systematic debugging and TDD to repair the exact result-accuracy defect only. Root-cause evidence: accepted H3-B02 remove_source_location in experiments/persistent_local_index/indexer.py returns LocationRemovalResult with removed=False when the locator is absent; current reconcile adapter discards that result and appends REMOVED. First add a focused integration regression using the real synthetic persistent index harness: index old locator, reconcile old\u2192empty twice, require first disposition REMOVED and second ALREADY_ABSENT (or another accurate explicit non-removal status). Run it before source changes and preserve exact expected failure as RED. Then implement minimal handling of LocationRemovalResult.removed. Keep callback compatibility for tests where successful void callbacks return None. Re-run the regression and the exact two-file focused suite. Improve the existing idempotence oracle only as needed so it checks actual B02 callback outcomes/side effects. Do not modify indexer.py or storage.py. Preserve initial feature TDD chronology deviation as NOT_OBSERVED; do not rewrite prior receipt/progress. Commit candidate and unique terminal receipt; non-force push.",
+  "required_tests": [
+    "TDD RED must fail because candidate 3bd records REMOVED after the real B02 API returns removed=False, not because of import/setup errors.",
+    "TDD GREEN and full required focused suite: PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "git diff --check"
+  ],
+  "forbidden_scope": "No changes outside write_domain; no C04/C05; no canonical main/Atlas/controller state/launch-pack mutation; no edits to H3-B02 indexer/storage; no rewriting prior 0070/0071/0072/0073 receipts or progress; do not claim initial chronological RED recovered; no force push.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-REMOVAL-DISPOSITION-REPAIR/areaC-v3-20261006-0074.json",
+  "terminal_statuses": [
+    "BUILD_GREEN",
+    "BLOCKED",
+    "FAILED",
+    "NEEDS_CONTEXT"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": "c03-gate-disposition.v1",
+  "task": "C03-LIFECYCLE-V103-INDEPENDENT-REVIEW/areaC-v3-20261006-0072",
+  "status": "REQUEST_CHANGES",
+  "candidate_sha": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+  "candidate_tree": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW/areaC-v3-20261006-0072.json",
+  "receipt_blob": "7bc85d34afafd65f6b16652f8ef30c9fddc3d6df",
+  "branch": "review/c03-lifecycle-v103-areaC-v3-0072",
+  "terminal_head": "634262e3f0a9134e41f0ccd949861ce1e384ffc4",
+  "findings": [
+    "chronological initial behavior RED NOT_OBSERVED",
+    "B02 removed=False ignored and mislabeled REMOVED",
+    "current idempotence test does not verify actual API outcome"
+  ],
+  "historical_receipt_versions": [
+    {
+      "blob": "63e399d04cfec086137bd1f3822d14b67ad3fb9a",
+      "commit": "dea3a2ad627cf3e39d001c136e0624b8280f44bf"
+    },
+    {
+      "blob": "7bc85d34afafd65f6b16652f8ef30c9fddc3d6df",
+      "commit": "634262e3f0a9134e41f0ccd949861ce1e384ffc4"
+    }
+  ],
+  "immutability": "Receipt evolved in two commits; both object versions preserved in branch history and recorded here."
+}

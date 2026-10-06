@@ -1,0 +1,23 @@
+{
+  "schema_version": "c03-gate-disposition.v1",
+  "task": "C03-LIFECYCLE-V103-EXACT-VERIFICATION/areaC-v3-20261006-0073",
+  "status": "NEEDS_CONTEXT",
+  "candidate_sha": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+  "candidate_tree": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION/areaC-v3-20261006-0073.json",
+  "receipt_blob": "e28d8e64761f22653bd7a3ce5427829214ee850a",
+  "branch": "verify/c03-lifecycle-v103-areaC-v3-0073",
+  "terminal_head": "c003b7c55bb565a434f10b7372fef3c42d0e30d7",
+  "checks": "37 focused tests passed; exact candidate/tree and diff-check PASS; not VERIFIED_PASS because accepted writer receipt and authority context were missing in candidate-only worktree; no unlocks.",
+  "historical_receipt_versions": [
+    {
+      "blob": "170363e8871ac684414bc785ba17c3a3d19a46e3",
+      "commit": "50b9b4d36829d0cebaaa941f0de0a82083a51636"
+    },
+    {
+      "blob": "e28d8e64761f22653bd7a3ce5427829214ee850a",
+      "commit": "c003b7c55bb565a434f10b7372fef3c42d0e30d7"
+    }
+  ],
+  "immutability": "Receipt evolved in two commits; both object versions preserved in branch history and recorded here."
+}
