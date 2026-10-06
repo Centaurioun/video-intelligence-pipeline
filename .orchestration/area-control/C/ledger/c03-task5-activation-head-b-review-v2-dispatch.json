@@ -1,28 +1,29 @@
 {
   "schema_version": "area-worker-dispatch.v1",
   "area": "C",
-  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW-R2",
-  "worker_generation": "areaC-v3-20261006-0027",
-  "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
   "requested_reasoning": "Medium",
   "observed_model": "NOT_EXPOSED",
   "observed_reasoning": "NOT_EXPOSED",
-  "thread_identity": {
-    "thread_id": "NOT_YET_RESOLVED",
-    "client_thread_id": "client-new-thread:b13b3967-e3dc-49eb-a917-cf321b48c13f",
-    "host_id": "local",
-    "identity_role": "optional acceleration metadata; Git receipt is completion transport"
-  },
-  "packet_path": ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-review-v2-packet.json",
   "candidate_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
   "candidate_tree": "0ec7840356641d458640c55ae1841736059be07f",
   "candidate_branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
-  "starting_state_branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
-  "gate_branch": "review/c03-activation-head-b-areaC-v3-0027",
-  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW/areaC-v3-20261006-0027.json",
+  "test_support_candidate_sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+  "test_support_candidate_tree": "799956485b0b443dde0e5a9da02182da0b75e789",
   "dispatch_accepted": true,
   "completion_transport": "Immutable Git receipt; no chat wait.",
-  "dispatched_at": "2026-10-06T06:20:15Z"
+  "dispatched_at": "2026-10-06T06:31:54Z",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW-R3",
+  "worker_generation": "areaC-v3-20261006-0030",
+  "worker_mode": "PEER_THREAD",
+  "thread_identity": {
+    "thread_id": "NOT_YET_RESOLVED",
+    "client_thread_id": "client-new-thread:06d1656b-e899-4e81-9738-401ab5d43a91",
+    "host_id": "local",
+    "identity_role": "optional acceleration metadata; Git is completion transport"
+  },
+  "gate_branch": "review/c03-activation-head-b-areaC-v3-0030",
+  "packet_path": ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-review-v3-packet.json",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW/areaC-v3-20261006-0030.json"
 }
