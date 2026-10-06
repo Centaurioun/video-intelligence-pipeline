@@ -1,0 +1,34 @@
+{
+  "schema_version": "b-aux-peer-terminal-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "terminal_status": "DONE",
+  "candidate_branch": "planning/baux-processor-binding-design-repair-20261006-g01",
+  "base_sha": "4af4c90d47eac0531191c11c76516c2590d70e37",
+  "base_tree": "33e1708637f73385292b9c8c49691985bc658646",
+  "subject_candidate_sha": "1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2",
+  "subject_candidate_tree": "d46ae7c407d688072aba9ffdbfeadb33ba2dd4fc",
+  "terminal_branch_tip": "51eadb4f5dfb25f66394e09cba39832faa357b15",
+  "terminal_branch_tree": "b7f52563458c4723f1edf22ac3f47176e1528d99",
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design-repair-baux-20261006-g01.md",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.v2-baux-20261006-g01.json",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g01.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G01/g01.json"
+  ],
+  "checks": {
+    "base_is_ancestor": true,
+    "changed_paths_within_write_domain": true,
+    "git_diff_check": "PASS",
+    "schema_json_parse": "PASS",
+    "receipt_json_parse": "PASS",
+    "candidate_digest_computed": false,
+    "admission_made": false,
+    "independent_review": "PENDING"
+  },
+  "disposition": "CANDIDATE_ACCEPTED_FOR_GATING_INDEPENDENT_REVIEW_ONLY; NOT_ADOPTED; OWNER_AUTHORITY_REQUIRED",
+  "receipt_ref": "refs/heads/planning/baux-processor-binding-design-repair-20261006-g01:.orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G01/g01.json",
+  "reconciled_at": "2026-10-06T21:06:00+03:00"
+}

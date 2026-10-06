@@ -1,0 +1,62 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G02",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "INDEPENDENT_GATING_DESIGN_REVIEW_AFTER_REPAIR",
+  "base_sha": "51eadb4f5dfb25f66394e09cba39832faa357b15",
+  "base_tree": "b7f52563458c4723f1edf22ac3f47176e1528d99",
+  "candidate_subject_sha": "1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2",
+  "candidate_subject_tree": "d46ae7c407d688072aba9ffdbfeadb33ba2dd4fc",
+  "candidate_branch": "review/baux-processor-binding-design-20261006-g02",
+  "candidate_worktree": "/private/tmp/baux-processor-binding-design-review-20261006-g02",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006-g02.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G02/g02.json"
+  ],
+  "read_scope": [
+    "Exact repair candidate memo/schema/checklist at commit 1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2 and terminal branch tip 51eadb4f5dfb25f66394e09cba39832faa357b15",
+    "Original v1 proposal/schema/checklist and Gen3 coverage map at 4af4c90d47eac0531191c11c76516c2590d70e37",
+    "Prior processor-binding review and findings PB-01/PB-02/PB-03 at review branch tip a5e6b2846c80c567f6e10c865b91feb6f4f9cc58",
+    "Processor-binding reconciliation, T1 benchmark authority, Manifest-v2 and SemanticSpace sources cited in repair memo",
+    "Exact G03/G04 identity proposal and G04 review-pending state; mapping must remain provisional"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Independently review the exact processor-binding v2 successor proposal and determine whether it adequately resolves PB-01/PB-02/PB-03 as a non-authoritative design, with closed schema constraints, auditable implementation closure/fallback, exact Manifest-v2/SemanticSpace/T1 cross-checks, and no overstated Gen3 or G03 authority.",
+  "review_requirements": [
+    "Verify schema JSON validity and consistency with prose; check conditional inapplicability rules for all nullable/effective arguments, closed enums and explicit absent/unused states.",
+    "Check strict parse order and duplicate-key/non-finite rejection claims; do not infer canonical_json provides them.",
+    "Check component closure definitions cover execution-linked loaded Python/native/runtime artifacts and NumPy/conversion paths without claiming current Gen3 evidence establishes missing closure.",
+    "Check exact-version fallback is fail-closed and correctly labeled proposal; no one-run compatibility inference.",
+    "Check exact `runtime_processor_tokenizer_implementation` mapping and equality against processor_digest, image_preprocessing_digest, T1/Gen3 and SemanticSpace are distinct and not aliased.",
+    "Check G03 mapping references correct subject-level field and stays provisional until G03/G04 review/authority; flag stale or unsupported assumptions.",
+    "Confirm T1 PROCESSOR_BINDING STILL_VERIFIED remains separate from future candidate identity binding INCOMPLETE; no identity/digest/admission/T4/T5 or implementation authority.",
+    "Return disposition APPROVE, APPROVE_WITH_AMENDMENTS, or NEEDS_CHANGES with severity-ranked findings; do not treat approval as owner adoption."
+  ],
+  "forbidden": [
+    "No edits to repair candidate, product/test/approved schema or any authority files; only unique review memo and receipt.",
+    "No candidate-224 identity or processor-binding digest computation/admission, T4/T5 dispatch, model execution/download, provider/cloud/external-evidence/protected-media activity.",
+    "No canonical main, Atlas, contract registry, or area coordination-ref mutation."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G02/g02.json",
+  "terminal_status_enum": [
+    "DONE",
+    "NEEDS_CONTEXT",
+    "BLOCKED",
+    "FAILED"
+  ],
+  "required_receipt_fields": [
+    "worker_mode=PEER_THREAD",
+    "requested and observed routing separately",
+    "exact review base and subject candidate SHA/tree plus terminal SHA/tree",
+    "changed paths and memo path",
+    "authority refs",
+    "PB-01/PB-02/PB-03 findings/disposition",
+    "T1 vs future identity distinction",
+    "no digest/admission and forbidden-action attestations",
+    "terminal status and non-force push status"
+  ],
+  "created_at": "2026-10-06T21:06:00+03:00"
+}
