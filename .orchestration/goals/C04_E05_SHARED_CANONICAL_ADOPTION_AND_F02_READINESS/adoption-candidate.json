@@ -1,7 +1,7 @@
 {
   "schema_version": "shared-canonical-adoption-candidate.v3",
   "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
-  "status": "FROZEN_PENDING_INDEPENDENT_GATES",
+  "status": "FROZEN_PENDING_INDEPENDENT_GATES_G02",
   "base": {
     "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
     "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb"
@@ -93,8 +93,8 @@
     "H3-F02": "READY; derived by Atlas dependencies"
   },
   "problem_ref": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/problems/C04-E01-E02-BOUNDARY-COMPAT-001.json",
-  "review_gate": "PENDING_FRESH_INDEPENDENT_REVIEW",
-  "exact_verification_gate": "PENDING_FRESH_EXACT_VERIFICATION",
+  "review_gate": "PENDING_FRESH_INDEPENDENT_REVIEW_G02",
+  "exact_verification_gate": "PENDING_FRESH_EXACT_VERIFICATION_G02",
   "reconciliation_checks": {
     "atlas_verifier": "PASS",
     "C04_exact": "PASS; 63 passed",
@@ -103,11 +103,11 @@
     "E04_exact": "PASS; 28 passed",
     "E05_exact": "PASS; 59 passed",
     "transition_ledger_schema": "PASS; 13 passed",
-    "E01_MAT1_compatibility": "FAIL; 6 failed, 136 passed"
+    "E01_MAT1_compatibility": "PASS; 142 passed (successor test fixtures, production blobs unchanged)"
   },
   "candidate": {
-    "sha": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11",
-    "tree": "7031d7f065055b0fcfa5bed4ec46851810a8421c"
+    "sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa"
   },
   "changed_paths": [
     ".orchestration/area-control/E/receipts/E02-MAT1-freeze-20261006.json",
@@ -181,6 +181,15 @@
   "known_discrepancy": {
     "problem_id": "C04-E01-E02-BOUNDARY-COMPAT-001",
     "classification": "LEGACY_E01_TEST_FIXTURE_DOES_NOT_SATISFY_E02_V2_BYTE_AUTHORITY_CONTRACT",
-    "disposition": "Preserved for independent-gate adjudication; old mocked record lacks validation_results/C2_named_byte_binding. No product code or accepted tests were changed to suppress this evidence."
+    "disposition": "Prior frozen candidate discrepancy remains historical; this candidate uses a versioned test-fixture successor to satisfy current E02-R byte-authority revalidation without changing product blobs or adding contract transitions."
+  },
+  "compatibility_test_successor": {
+    "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "accepted_predecessor_blob": "2410e3779af50f69c02d2471150fd4a4225c53c6",
+    "candidate_blob": "41fbfb1c5e5e79222bd2fed200f4990a6eeb73d5",
+    "scope": "test fixtures only; positive preparation-path guards now use generated local bytes and the accepted adapter to create C2_named_byte_binding records; negative-boundary mocks remain synthetic",
+    "product_blobs_changed": false,
+    "contract_transitions_added": [],
+    "supersedes_candidate": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11"
   }
 }

@@ -1,0 +1,15 @@
+{
+  "schema_version": "goal-lane-state.v1",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "candidate_sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
+  "candidate_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "effective_model_identity": "NOT_EXPOSED_BY_RUNTIME",
+  "status": "ACTIVE",
+  "scope": "Read-only against frozen exact candidate; only unique gate receipt path may be written.",
+  "lane_id": "exact-g02",
+  "write_path": "gates/exact-verification-g02.json",
+  "task": "Exact verification of candidate hashes, all C04/E01/E02/E03/E04/E05 suites, Atlas, registry, ledger, prompt metadata, diff check, and secret scan."
+}

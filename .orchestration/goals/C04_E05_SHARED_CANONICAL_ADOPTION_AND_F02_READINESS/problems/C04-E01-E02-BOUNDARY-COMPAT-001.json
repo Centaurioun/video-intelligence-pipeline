@@ -2,7 +2,7 @@
   "schema_version": "goal-problem.v1",
   "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
   "problem_id": "C04-E01-E02-BOUNDARY-COMPAT-001",
-  "status": "OPEN_OWNER_AUTHORIZED_TRANSITIONS_APPLIED_GATE_BLOCKER_REMAINS",
+  "status": "RESOLVED_IN_SUCCESSOR_CANDIDATE_PENDING_G02",
   "classification": "LEGACY_TEST_FIXTURE_CONTRACT_MISMATCH",
   "observed_at": "2026-10-07",
   "exact_candidate_frozen": true,
@@ -68,5 +68,15 @@
       "result": "VERIFIED_PASS_WITH_SEPARATE_E01_LEGACY_FAILURE",
       "commit": "7cbd1b036055e4a371c85a5ebef2610dae404550"
     }
-  }
+  },
+  "resolution": {
+    "candidate_sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
+    "candidate_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "kind": "TEST_FIXTURE_SUCCESSOR_ONLY",
+    "evidence": "The prior six E01 failures were test-only legacy mocks missing validation_results/C2_named_byte_binding. Updated positive-path fixtures now invoke the exact accepted adapter against generated local bytes. All 142 E01 temporal-authority tests pass; six dependent suites and Atlas also pass.",
+    "production_blobs_changed": false,
+    "contract_transitions_added": [],
+    "prior_failure_and_gate_receipts_preserved": true
+  },
+  "next_disposition": "Await fresh independent review and exact verification against the exact candidate SHA/tree; no canonical-main mutation."
 }
