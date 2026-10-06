@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-controller-peer-dispatch-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-20261006-g02",
+  "worker_mode": "PEER_THREAD",
+  "thread_identity": "client-new-thread:2f1f7b9a-2a7f-4f27-bb1f-1d41feb9e442",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "dispatch_status": "ACCEPTED_SETUP_PENDING",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "candidate_branch": "execution/h3-e04-preview-auth-v2-20261006-g02",
+  "launch_base_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+  "launch_base_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-20261006-g02.json",
+  "task_packet_blob": "b66bb0b1fc0c77141a9ec73671fe3e262484a412",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "created_at": "2026-10-06T09:20:00+03:00",
+  "completion_transport": "REMOTE_CANDIDATE_BRANCH_AND_TERMINAL_GIT_RECEIPT; CHAT_IDENTITY_NOT_REQUIRED"
+}
