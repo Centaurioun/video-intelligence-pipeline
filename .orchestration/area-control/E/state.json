@@ -30,17 +30,6 @@
       "status": "DISPATCH_ACCEPTED_GIT_RECONCILIATION_PENDING",
       "thread_id": "client-new-thread:2f1f7b9a-2a7f-4f27-bb1f-1d41feb9e442",
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA"
-    },
-    {
-      "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g06",
-      "branch": "execution/h3-e04-real-preview-20261006-g06",
-      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW-20261006-g06/g06.json",
-      "worker_mode": "PEER_THREAD",
-      "status": "DISPATCH_ACCEPTED_GIT_RECONCILIATION_PENDING",
-      "thread_id": "client-new-thread:a4c88cae-f7ae-4e34-b67a-b78dc43c9782",
-      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
-      "launch_base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
-      "launch_base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff"
     }
   ],
   "dependency_waits": [],
@@ -168,9 +157,12 @@
     ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g03/g03.json",
     ".orchestration/remaining-work/runs/H3-E04/reviews/preview-auth-v2-g02-review-g03.json",
     ".orchestration/area-control/E/tasks/H3-E04-REAL-PREVIEW-20261006-g06.json",
-    ".orchestration/area-control/E/receipts/H3-E04-real-preview-dispatch-20261006-g06.json"
+    ".orchestration/area-control/E/receipts/H3-E04-real-preview-dispatch-20261006-g06.json",
+    ".orchestration/area-control/E/receipts/H3-E04-g06-needs-context-reconciliation-20261006.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW-20261006-g06/g06.json",
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview-g06.json"
   ],
-  "updated_at": "2026-10-06T09:42:00+03:00",
+  "updated_at": "2026-10-06T09:50:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -308,7 +300,7 @@
   },
   "authority_frontier": {
     "task_id": "H3-E04",
-    "status": "E04 G06 GENERATED/SYNTHETIC REAL PREVIEW IMPLEMENTATION DISPATCHED; E05 HARD-LOCKED",
+    "status": "E04 G06 NEEDS_CONTEXT; NO PRODUCT DIFF; BOUNDED REMEDIATION IN PROGRESS",
     "accepted_predecessor_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
     "old_consumed_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
     "proposed_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
@@ -327,13 +319,18 @@
   },
   "latest_e04_worker_generation": {
     "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g06",
-    "worker_status": "IN_FLIGHT_GIT_RECEIPT_PENDING",
+    "worker_status": "NEEDS_CONTEXT_RECONCILED_BOUNDED_REMEDIATION",
     "candidate_branch": "execution/h3-e04-real-preview-20261006-g06",
     "launch_base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
     "launch_base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
     "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E04-real-preview-dispatch-20261006-g06.json",
     "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW-20261006-g06/g06.json",
-    "architecture_basis": ".orchestration/area-control/E/receipts/H3-E04-architecture-reconsideration-reconciliation-20261006-g01.json"
+    "architecture_basis": ".orchestration/area-control/E/receipts/H3-E04-architecture-reconsideration-reconciliation-20261006-g01.json",
+    "candidate_head": "91a9b369453a5ce1438f37c896c7c0f83d3f6084",
+    "candidate_tree": "046f5b15d5cf9d8196da599657e6a0193bff4fea",
+    "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-g06-needs-context-reconciliation-20261006.json",
+    "product_changes": false,
+    "classification": "BOUNDED_REMEDIATION_WITHIN_EXISTING_FROZEN_CORE"
   },
   "latest_e04_phase_candidate": {
     "phase": "AUTHORIZATION_AND_ARTIFACT_DATA_MODEL_ONLY",
@@ -378,5 +375,5 @@
     "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-ARCHITECTURE-REVIEW/g01.json",
     "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-architecture-reconsideration-reconciliation-20261006-g01.json"
   },
-  "next_e04_task_packet": ".orchestration/area-control/E/tasks/H3-E04-REAL-PREVIEW-20261006-g06.json"
+  "next_e04_task_packet": "PENDING_READONLY_REAL_PLAN_INPUT_MAP"
 }

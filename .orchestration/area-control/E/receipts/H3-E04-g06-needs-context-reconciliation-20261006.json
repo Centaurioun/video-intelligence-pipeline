@@ -1,0 +1,42 @@
+{
+  "schema_version": "area-e-worker-reconciliation-v1",
+  "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g06",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "worker_status": "NEEDS_CONTEXT",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g06",
+  "launch_base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "launch_base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+  "branch_head": "91a9b369453a5ce1438f37c896c7c0f83d3f6084",
+  "branch_tree": "046f5b15d5cf9d8196da599657e6a0193bff4fea",
+  "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW-20261006-g06/g06.json",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview-g06.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW-20261006-g06/g06.json"
+  ],
+  "product_changes": false,
+  "worker_tests": {
+    "baseline_unit_and_semantic": "15 passed",
+    "baseline_generated_real_tools": "1 passed",
+    "multi_placement_red": "NOT_RUN",
+    "multi_placement_green": "NOT_RUN",
+    "diff_check": "PASS"
+  },
+  "push_status_field_in_terminal_receipt": "NON_FORCE_PUSH_PENDING",
+  "remote_push_observed": "PASS; origin branch confirmed at 91a9b369453a5ce1438f37c896c7c0f83d3f6084",
+  "blocker": "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001",
+  "classification": "BOUNDED_REMEDIATION_WITHIN_EXISTING_FROZEN_CORE",
+  "root_cause_analysis": {
+    "confirmed": "No implementation changes were made because the multi-placement task packet did not supply a sufficiently concrete current-plan fixture path/constructor mapping to establish a behavioral RED promptly.",
+    "evidence": "Worker lane states renderer remains singleton-only, v2 authorization retains singular compatibility fields, and no multi-placement RED was created. Architecture reconsideration already defines allowed ordered aggregate preimages and exact fail-closed semantics; no owner/shared-contract change is required.",
+    "remediation": "Map actual RealPlanArtifacts nested data and existing generated synthetic fixture helpers; dispatch the smallest staged peer task that first establishes the two-placement behavioral RED on exact source-native PTS fixtures."
+  },
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview-g06.json",
+  "created_at": "2026-10-06T09:50:00+03:00"
+}
