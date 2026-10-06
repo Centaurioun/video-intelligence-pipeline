@@ -409,7 +409,7 @@
     ".orchestration/area-control/E/receipts/AREA-WAITING-EXTERNAL-DEPENDENCY-H3-E05-G06-20261006.json",
     ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json"
   ],
-  "updated_at": "2026-10-06T13:25:21+00:00",
+  "updated_at": "2026-10-06T13:33:04+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -1239,7 +1239,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "G07_PREWRITER_GATES_PREPARATION",
+    "status": "G07_PREWRITER_GATES_DISPATCHED",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1252,7 +1252,9 @@
       ".orchestration/area-control/E/tasks/H3-E05-PREWRITER-REVIEW-20261007-G01.json",
       ".orchestration/area-control/E/tasks/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G01.json",
       ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G01.json",
-      ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G01.json"
+      ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G01.json",
+      ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G07.json",
+      ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G07.json"
     ],
     "gates": {
       "g01_review": "NEEDS_WORK",
@@ -1272,8 +1274,8 @@
       "integrated_repair_g06_review": "APPROVE_RECONCILED",
       "integrated_repair_g06_exact_verification": "VERIFIED_PASS_RECONCILED",
       "integrated_repair_g06_writer": "PEER_THREAD_DISPATCH_BLOCKED_MISBASED_BRANCH_NO_WORKTREE",
-      "integrated_repair_g07_review": "PREPARING",
-      "integrated_repair_g07_exact_verification": "PREPARING"
+      "integrated_repair_g07_review": "DISPATCHED",
+      "integrated_repair_g07_exact_verification": "DISPATCHED"
     },
     "product_writer_dispatched": true,
     "canonical_main_modified": false,
@@ -1463,7 +1465,7 @@
         "disposition_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json"
       }
     ],
-    "frontier": "G07 packet preparation after G06 exact-base dispatch failure; accepted E03/E04 remain unchanged",
+    "frontier": "G07 prewriter review and exact verification dispatched on precreated exact-base branches",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",

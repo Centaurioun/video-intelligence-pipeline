@@ -1,0 +1,74 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G07",
+  "task_type": "PREWRITER_EXACT_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "base": {
+    "sha": "e9b3c2da85db03141df2a5bd81ce087b4a835687",
+    "tree": "8a346e4165290068c95b69dfb76feea7f7cc4163",
+    "branch": "controller/area/E"
+  },
+  "read_only_scope": [
+    ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G07.json",
+    ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g07.json",
+    ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json",
+    ".orchestration/area-control/E/receipts/E02-reconciled-launch-continuation-terminal-20261006.json",
+    ".orchestration/area-control/E/receipts/E03-successor-authority-gates-reconciliation-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/E03-successor-overlay-adoption-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+    ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json"
+  ],
+  "candidate": {
+    "branch": "verification/h3-e05-integrated-repair-20261007-g07",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G07/g07.json",
+    "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "subject": {
+    "writer_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G07.json",
+    "writer_task_sha256": "6b3f393de8149b50e8d3dc43a368979dbdd21c6c6085070fe7a3171e584b20a6",
+    "overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g07.json",
+    "overlay_sha256": "1ec68fdfbdc4ba44013f4546391e92ac789d70547726ca11c4979130fb006f98",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "frozen_core_git_blob": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+    "frozen_core_json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "candidate_branch_precreated_at_exact_base": true
+  },
+  "objective": "Independently exact-verify VERIFIED_PASS/VERIFIED_FAIL the exact H3-E05 G07 integrated repair packet and overlay before product execution. Verify the exclusive frozen E05 domain, exact G05 accepted candidate base, all E03/E04 accepted dependencies, E02 terminal/adoption history preservation, unique generation paths, tests/TDD/environment recovery, and the corrected preexisting-exact-branch setup. The task must say to use branch execution/h3-e05-integrated-repair-20261007-g07 that already exists at the exact base and MUST stop if branch HEAD/tree differ; no branch creation from project default is permitted. Read-only; commit and non-force push only this gate receipt. No chat wait.",
+  "required_checks": [
+    "exact G07 task and overlay hashes",
+    "base candidate and G05 terminal receipt exact",
+    "E03 v2 and accepted lineage successor identities preserved without rewriting",
+    "E04 g17 acceptance and consumer reconciliation exact",
+    "exclusive allowlist and unique G07 branch/receipt paths",
+    "exact-base branch exists before peer setup; no onMissing default-branch creation",
+    "focused tests/TDD and recovered runtime command accurate",
+    "protected boundaries and Gate-3 semantics unchanged"
+  ],
+  "forbidden": [
+    "No product source/test edits",
+    "No task/overlay edits",
+    "No Atlas/shared authority changes",
+    "No other-area edits",
+    "No provider/cloud/model/protected/archive/production operations",
+    "No canonical-main integration"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_commit_non_force_push_required": true
+  }
+}
