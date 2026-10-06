@@ -1,0 +1,98 @@
+{
+  "schema_version": "shared-canonical-adoption-exact-verification.v1",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "lane_id": "exact-g02",
+  "verification_branch": "verification/c04-e05-canonical-adoption-20261007-g02",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "candidate": {
+    "sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "exact_sha_tree_verified": true,
+    "frozen_by_commit": "0561c580056e2982e54d43f395de1e044b84d49b"
+  },
+  "status": "VERIFIED_PASS",
+  "candidate_scope": {
+    "candidate_or_product_files_modified_by_verification": false,
+    "canonical_main_mutated": false,
+    "only_receipt_path_written": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/gates/exact-verification-g02.json"
+  },
+  "frozen_identity_and_lineage": {
+    "canonical_base": {
+      "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb"
+    },
+    "freeze_receipt_candidate_match": true,
+    "owner_packet_candidate_match": true,
+    "accepted_roots": {
+      "H3-C04": {"candidate": "5d482a1016b97d663c57ad31d8bac21c19c8c799", "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"},
+      "H3-E05": {"candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "tree": "890816e1cd1913fed7f745bf798957c7873d816f"}
+    },
+    "accepted_dependency_candidates": {
+      "H3-E01": {"candidate": "fe8bb575866522939d93a535ff1dab132bd25c4f", "tree": "63688e31fb063509ad23c64551dee519e2997b14"},
+      "E02-MAT1": {"candidate": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed", "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"},
+      "H3-E02-R": {"candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240", "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"},
+      "H3-E03": {"candidate": "50065fd071c17b3d014c5e0990055511716dd374", "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b"},
+      "H3-E04": {"candidate": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286", "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd"}
+    },
+    "E01_MAT1_authorized_transitions": {
+      "gate3_refinement": {"old": "a27f0081a94900ad3abc37f09e04d26345428062", "new": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044"},
+      "vip_fvs_refinement_adapter": {"old": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3", "new": "e9b83ef1550ad4e57e1ce07479c58be675178fb6"}
+    },
+    "E02_MAT1_required_blob_checks": {
+      "src/gate3/refinement.py": {"expected": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044", "observed": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044", "match": true},
+      "src/gate3/refinement_request.py": {"expected": "b2512a0b04427815f0b96a3ecb5cc2ac5192dd43", "observed": "b2512a0b04427815f0b96a3ecb5cc2ac5192dd43", "match": true},
+      "src/vip_fvs/refinement_adapter.py": {"expected": "e9b83ef1550ad4e57e1ce07479c58be675178fb6", "observed": "e9b83ef1550ad4e57e1ce07479c58be675178fb6", "match": true},
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py": {
+        "accepted_predecessor": "2410e3779af50f69c02d2471150fd4a4225c53c6",
+        "candidate_successor": "41fbfb1c5e5e79222bd2fed200f4990a6eeb73d5",
+        "match_to_predecessor": false,
+        "disposition": "authorized test-fixture successor recorded in v6 owner packet and freeze receipt; successor suite passes"
+      }
+    }
+  },
+  "atlas": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "result": "PASS",
+    "registry_validation": "PASS; Atlas mirror agrees with contract-registry provenance",
+    "transition_ledger_validation": "PASS; opted-in contract-transition-ledger validates",
+    "prompt_metadata_validation": "PASS; required prompt metadata accepted",
+    "node_identities": {
+      "H3-C04": {"state": "VERIFIED", "candidate": "5d482a1016b97d663c57ad31d8bac21c19c8c799"},
+      "H3-E01": {"state": "VERIFIED", "candidate": "fe8bb575866522939d93a535ff1dab132bd25c4f"},
+      "H3-E02": {"state": "VERIFIED", "candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240"},
+      "H3-E03": {"state": "VERIFIED", "candidate": "50065fd071c17b3d014c5e0990055511716dd374"},
+      "H3-E04": {"state": "VERIFIED", "candidate": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"},
+      "H3-E05": {"state": "VERIFIED", "candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905"},
+      "H3-F01": {"state": "VERIFIED", "candidate": "cf8567cbbba321e79059b5e029e58c326dee9d01"},
+      "H3-F02": {"state": "READY", "candidate": null, "readiness_basis": "Atlas-derived from HARD_BUILD_DEPENDENCY states H3-F01=VERIFIED, H3-C04=VERIFIED, H3-E05=VERIFIED"}
+    }
+  },
+  "focused_candidate_tests": [
+    {"id": "C04", "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_recovery.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_storage.py", "exit_code": 0, "result": "PASS; 63 passed in 3.36s"},
+    {"id": "E01-MAT1 adversarial and temporal authority", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py --tb=short", "exit_code": 0, "result": "PASS; 142 passed in 0.37s"},
+    {"id": "E02-R", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py", "exit_code": 0, "result": "PASS; 56 passed in 0.42s"},
+    {"id": "E03", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/unit/test_real_plan_revision_binding.py", "exit_code": 0, "result": "PASS; 117 passed in 0.65s"},
+    {"id": "E04", "command": "FFMPEG_HEAVY=2 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py tests/vip_fvs/integration/test_local_preview_real_tools_generated.py", "exit_code": 0, "result": "PASS; 28 passed in 1.77s"},
+    {"id": "E05", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py", "exit_code": 0, "result": "PASS; 59 passed in 0.60s"},
+    {"id": "contract_transition_ledger_schema", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_contract_transition_ledger_schema.py", "exit_code": 0, "result": "PASS; 13 passed in 0.49s"}
+  ],
+  "integrity_checks": {
+    "candidate_range_diff_check": {"command": "git diff --check edde2579e8eb3ccd8954685b267e379afd6a159f..8240a7a493043a8a4b41cd265c5574d90f169cbc", "result": "PASS; no output"},
+    "candidate_range_secret_scan": {"command": "gitleaks git --log-opts='edde2579e8eb3ccd8954685b267e379afd6a159f..8240a7a493043a8a4b41cd265c5574d90f169cbc' --redact", "exit_code": 0, "result": "PASS; 8 commits scanned; no leaks found"},
+    "workspace_verifier": {
+      "this_gate": "NOT_RUN",
+      "separately_recorded_freeze_findings": "INHERITED_FINDINGS; non-main branch, reference-pack/source-map integrity, prototype .env.local, four source-auth paths"
+    }
+  },
+  "environment": {
+    "checkout": "/Users/yusuf/.codex/worktrees/c04-e05-adoption-exact-g02/video-intelligence-pipeline",
+    "focused_test_python": ["/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python", "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python"],
+    "ffmpeg_heavy_lease": 2,
+    "fixture_scope": "generated or synthetic only for assigned suites",
+    "requested_model": "GPT-6 Luna",
+    "requested_reasoning": "medium",
+    "observed_routing": "not exposed by runtime"
+  },
+  "h3_f02_execution": "OUT_OF_SCOPE; readiness only",
+  "receipt_path": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/gates/exact-verification-g02.json"
+}
