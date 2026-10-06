@@ -1,0 +1,34 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g06",
+  "worker_mode": "PEER_THREAD",
+  "status": "NEEDS_CONTEXT",
+  "base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+  "head_sha": "0202c3608b1a0542250f7a39c31b15e18524d788",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g06",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview-g06.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW-20261006-g06/g06.json"
+  ],
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "verification": {
+    "baseline_unit_and_semantic": "PASS: 15 passed",
+    "baseline_generated_real_tools": "PASS: 1 passed",
+    "multi_placement_behavioral_red": "NOT_RUN",
+    "multi_placement_behavioral_green": "NOT_RUN",
+    "git_diff_check": "PASS"
+  },
+  "problem_ids": [
+    "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001"
+  ],
+  "blocker": "The current renderer supports only a singleton plan. Aggregate authorization fields exist, but the source/placement/mapping evidence validation and composition path are not implemented. No multi-placement behavioral RED was established. See .orchestration/remaining-work/runs/H3-E04/lanes/real-preview-g06.json.",
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview-g06.json",
+  "push_status": "NON_FORCE_PUSH_PENDING"
+}
