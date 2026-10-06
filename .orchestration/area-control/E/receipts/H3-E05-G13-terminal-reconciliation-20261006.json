@@ -1,0 +1,34 @@
+{
+  "schema_version": "area-e-peer-terminal-reconciliation.v1",
+  "receipt_id": "H3-E05-G13-TERMINAL-RECONCILIATION-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G13",
+  "reconciled_at_utc": "2026-10-06T18:34:12Z",
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g13",
+    "authorized_base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "authorized_base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "remote_head": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "ahead": 0,
+    "behind": 0,
+    "changed_paths": [],
+    "product_candidate": null
+  },
+  "runtime_handle_evidence": {
+    "source": "User-provided authoritative evidence of the original G13 worker conversation",
+    "terminal_status": "NEEDS_CONTEXT",
+    "checkout_clean": true,
+    "head": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "branch_show_current": "",
+    "checkout_disposition": "DETACHED_HEAD",
+    "product_edits": false,
+    "product_candidate": false,
+    "terminal_receipt_created": false
+  },
+  "writer_disposition": "G13_TERMINAL_NEEDS_CONTEXT_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+  "historical_evidence_rewritten": false,
+  "authorization": "G13 is terminal. Do not redispatch it. G14 is separately authorized from the same exact base."
+}

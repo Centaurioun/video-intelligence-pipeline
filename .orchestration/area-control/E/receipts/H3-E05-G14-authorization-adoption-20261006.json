@@ -1,0 +1,45 @@
+{
+  "schema_version": "area-e-owner-authorization-adoption-v1",
+  "receipt_id": "H3-E05-G14-AUTHORIZATION-ADOPTION-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "coordination_ref": "refs/heads/controller/area/E",
+  "project_authority_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "authorization": {
+    "authorized_by": "user",
+    "generation": "G14",
+    "exact_base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "exact_base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "exclusive_product_test_write_domain": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "maximum_generations": 1,
+    "g13_disposition": "G13_TERMINAL_NEEDS_CONTEXT_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT"
+  },
+  "preserved_history": {
+    "g12_product_sha": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+    "g12_product_tree": "066c21c669e3df4b69e04ae49ba6a9ab931061e4",
+    "g12_terminal_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "g13_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G13-terminal-reconciliation-20261006.json",
+    "g13_historical_receipts_rewritten": false
+  },
+  "acceptance_gates": {
+    "independent_review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "both_bind_same_candidate_sha_tree": true
+  },
+  "protected_prohibitions": [
+    "No protected/archive media",
+    "No provider/cloud calls",
+    "No model changes/downloads",
+    "No production render/export",
+    "No Gate promotion",
+    "No canonical-main integration",
+    "No shared Atlas mutation",
+    "No force push",
+    "No destructive Git"
+  ],
+  "adopted_at_utc": "2026-10-06T18:34:12Z"
+}

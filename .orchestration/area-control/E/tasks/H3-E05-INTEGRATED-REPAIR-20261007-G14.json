@@ -1,0 +1,104 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
+  "task_id": "H3-E05",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "base": {
+    "sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "branch": "execution/h3-e05-integrated-repair-20261007-g12"
+  },
+  "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json",
+  "lane_record_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+  "write_domain": [
+    "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  ],
+  "durable_evidence_paths": [
+    ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+    ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
+  ],
+  "authority": {
+    "authorization_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-authorization-adoption-20261006.json",
+    "g13_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G13-terminal-reconciliation-20261006.json",
+    "g12_product_sha": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+    "g12_product_tree": "066c21c669e3df4b69e04ae49ba6a9ab931061e4",
+    "g12_terminal_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "frozen_overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "frozen_overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "accepted_dependencies": {
+      "E03": "50065fd071c17b3d014c5e0990055511716dd374",
+      "E04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+    }
+  },
+  "pre_dispatch_worktree_gate": {
+    "required": true,
+    "evidence_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+    "must_be_registered_isolated_worktree": true,
+    "must_be_branch_attached": true,
+    "required_branch": "execution/h3-e05-integrated-repair-20261007-g14",
+    "required_head_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "required_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "required_clean": true,
+    "detached_checkout_allowed": false,
+    "product_writer_dispatch_allowed_only_after_receipt": true
+  },
+  "objective": "Retry only the approved test fixture correction. In the two existing SUCCEEDED/PASS tests, update the actual referenced verifier and technical-QC artifact bytes to contain status=PASS and attempt_id=attempt:a matching the receipt, then compute their digests from those updated bytes. Change no production code or other product/test path.",
+  "red_evidence": {
+    "source": ".orchestration/area-control/E/receipts/H3-E05-G12-terminal-reconciliation-20261007-G01.json",
+    "exact_base_focused_result": "57 passed, 2 failed",
+    "failing_tests": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py::test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py::test_succeeded_receipt_revalidates_output_and_root"
+    ]
+  },
+  "required_verification": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "expected": "59 passed",
+    "also_require": [
+      "git diff --check passes",
+      "the only product/test delta from exact base is tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "src/vip_fvs/real_preview_receipt.py is byte-identical to exact base",
+      "missing and mismatched attempt_id fail-closed coverage remains"
+    ]
+  },
+  "candidate_contract": {
+    "commit_minimal_test_correction": true,
+    "freeze_product_candidate_sha_tree_before_terminal_bookkeeping": true,
+    "non_force_push_candidate_branch": true,
+    "then_commit_and_push_unique_terminal_receipt": true,
+    "distinguish_product_candidate_from_terminal_head": true,
+    "no_wait_for_chat_dependency": true,
+    "terminal_statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"]
+  },
+  "independent_postcandidate_gates": {
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "fresh_independent_luna_medium_peers": true,
+    "same_product_candidate_sha_tree": true,
+    "must_independently_run_exact_focused_suite": true
+  },
+  "protected_prohibitions": [
+    "No protected/archive media",
+    "No provider/cloud calls",
+    "No model changes or downloads",
+    "No production render/export",
+    "No Gate promotion",
+    "No canonical-main integration",
+    "No shared Atlas mutation",
+    "No force push",
+    "No destructive Git"
+  ],
+  "created_at_utc": "2026-10-06T18:34:12Z"
+}
