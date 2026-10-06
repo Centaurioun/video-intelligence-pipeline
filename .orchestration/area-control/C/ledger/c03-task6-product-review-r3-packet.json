@@ -4,7 +4,7 @@
   "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW-R3",
   "worker_generation": "areaC-v3-20261006-0067",
   "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
-  "status": "READY_TO_DISPATCH",
+  "status": "DISPATCHED_TO_PEER",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -54,7 +54,7 @@
     "NEEDS_CONTEXT",
     "BLOCKED"
   ],
-  "thread_id": "01a110c9-46a6-7c03-8d34-45c92561a4ae",
+  "thread_id": "01a110d1-78f6-7491-a799-cc02b3b12e35",
   "host_id": "local",
   "observed_model": "NOT_OBSERVED",
   "observed_reasoning": "NOT_OBSERVED",
