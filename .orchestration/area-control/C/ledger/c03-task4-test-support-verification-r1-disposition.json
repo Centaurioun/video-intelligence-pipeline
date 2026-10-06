@@ -1,0 +1,16 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "gate": "C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION",
+  "failed_generation": "areaC-v3-20261006-0017",
+  "failed_receipt_path": ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION/areaC-v3-20261006-0017.json",
+  "failed_receipt_blob": "d81bf823e06ecd717afff8111010aadb54fe55aa",
+  "candidate_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+  "candidate_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+  "disposition": "FAILED_ENVIRONMENT_COLLECTION; NOT_VERIFIED_PASS",
+  "finding": "Exact verification correctly refused VERIFIED_PASS because the shared Gate 0 interpreter lacked jsonschema. Candidate invariants, supplementary tests (223 passed in regular .venv), Atlas verifier, and diff check passed; gate remains unsatisfied.",
+  "bounded_remediation": "Dispatch a fresh Luna Medium exact-verification peer against the identical immutable candidate. Use the existing isolated task-local jsonschema==4.26.0 target recorded by writer receipt at /private/tmp/c03-task4-test-support-20261006-g15-prereqs, append it to PYTHONPATH, and run the exact five-file suite with the Gate 0 interpreter. Do not mutate shared .venv-gate0.",
+  "candidate_mutated": false,
+  "support_acceptance": "NOT_GRANTED",
+  "created_at": "2026-10-06T05:36:00Z"
+}

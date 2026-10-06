@@ -1,0 +1,70 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0018",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "source_candidate": {
+    "branch": "repair/c03-task4-test-support-areaC-v3-0015",
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "base_sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "terminal_branch_head": "51ea4fe6b2bc7d51c4a78b2a2a7fe4a3863af83d",
+    "terminal_receipt_blob": "327c8c3b75017c425ba4f3184498bf3292322acb",
+    "changed_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ]
+  },
+  "product_candidate": {
+    "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "mutated": false
+  },
+  "candidate": {
+    "base_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "base_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "branch": "verify/c03-task4-test-support-areaC-v3-0018",
+    "worktree": "/private/tmp/c03-test-support-verification-20261006-g18",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION/areaC-v3-20261006-0018.json"
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION/areaC-v3-20261006-0018.json"
+    ],
+    "read_only": [
+      "exact support candidate commit/tree",
+      "exact product candidate SHA/tree",
+      "approved Task 4 plan",
+      "prior failed verifier receipt and task-local environment recovery evidence"
+    ],
+    "forbidden": "No source/test/product/Atlas/controller changes."
+  },
+  "task": "Repeat exact verification against the immutable candidate after recovering the environment without changing shared environments. Confirm exact base/SHA/tree/paths and all invariants. Run `PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py`. This reuses the read-only isolated target reported by the writer (`jsonschema==4.26.0`); verify it exists and do not modify it or shared .venv-gate0. Also run canonical Atlas verifier with --require-prompt-metadata and `git diff --check` over exact base to candidate. Preserve the previous failed receipt as evidence. Return VERIFIED_PASS only if the exact five-file suite and all other checks pass.",
+  "required_result": "VERIFIED_PASS",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_fields": [
+      "PEER_THREAD actual mode",
+      "requested/observed routing",
+      "exact source SHA/tree",
+      "changed paths",
+      "commands/results and env target",
+      "non-force push proof"
+    ],
+    "completion_transport": "Immutable terminal receipt on verification branch; no chat dependency."
+  },
+  "prior_failed_generation": "areaC-v3-20261006-0017",
+  "created_at": "2026-10-06T05:36:00Z"
+}
