@@ -158,5 +158,25 @@
     "No protected/archive media.",
     "No production deployment/export or Gate promotion.",
     "No C05 or F02 product execution."
-  ]
+  ],
+  "latest_canonical_main_observation": {
+    "observed_from": "origin/main",
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "previous_owner_selected_base": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "newly_adopted_state": {
+      "H3-C04": "VERIFIED",
+      "H3-E05": "VERIFIED",
+      "H3-C03": "VERIFIED"
+    },
+    "still_current_state": {
+      "H3-A06": "PLANNED",
+      "H3-A07": "PLANNED",
+      "H3-B05": "READY"
+    },
+    "change": "Canonical main advanced through PR #54 for C04/E05 adoption after the prior root compatibility reconciliation. Preserve these canonical states from the new base; do not describe them as promoted by this P0A work.",
+    "effect": "No successor root candidate or authority ref exists. The prior compatibility evidence is bound to the previous canonical snapshot and must be refreshed before any candidate can be frozen or reviewed.",
+    "authority_ref_observation": "ABSENT",
+    "observed_at": "2026-10-07T01:40:04+03:00"
+  }
 }
