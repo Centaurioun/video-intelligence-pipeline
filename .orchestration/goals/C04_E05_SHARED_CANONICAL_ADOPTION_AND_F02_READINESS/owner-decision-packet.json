@@ -1,7 +1,7 @@
 {
   "schema_version": "shared-canonical-adoption-owner-decision.v1",
   "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
-  "status": "OWNER_DECISION_REQUIRED_NO_ADOPTION_CANDIDATE_FROZEN",
+  "status": "CANDIDATE_REJECTED_E05_LINEAGE_MATERIALIZATION_RECONCILIATION_REQUIRED",
   "canonical_authority": {
     "ref": "refs/heads/main",
     "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
@@ -304,13 +304,15 @@
       "review": {
         "disposition": "APPROVE",
         "head": "47c5233d8876f02f398bd8cd17cccf3c3968f9b5",
-        "branch": "review/h3-e05-g14-fixture-candidate-20261006"
+        "branch": "review/h3-e05-g14-fixture-candidate-20261006",
+        "adoption_gate_result": "REQUEST_CHANGES: accepted E05 deliverable surface not materialized on canonical base"
       },
       "exact_verification": {
         "disposition": "VERIFIED_PASS",
         "head": "b348e074b234a0506352e7e62e5dd050c96c2fd7",
         "branch": "verification/h3-e05-g14-fixture-candidate-20261006",
-        "focused_suite": "59 passed"
+        "focused_suite": "59 passed",
+        "adoption_gate_result": "FAIL: required test tests/vip_fvs/unit/test_real_preview_qc.py absent from combined candidate; accepted upstream suite did not collect on canonical materialization"
       },
       "terminal_bookkeeping_head": "1d2f70513765fe72ed8cc521485cae9ef5a2ba76",
       "preserved_lineage": {
@@ -395,11 +397,44 @@
     "reason": "This preserves the explicit instruction not to promote superseded G09/G10/G12/G13 source evidence while avoiding an unannounced consumed-contract transition."
   },
   "gates": {
-    "combined_adoption_review": "NOT_DISPATCHED",
-    "combined_exact_verification": "NOT_DISPATCHED",
-    "candidate_sha": null,
-    "candidate_tree": null
+    "combined_adoption_review": {
+      "disposition": "REQUEST_CHANGES",
+      "review_lane": "/root/adoption_review",
+      "candidate_sha": "62f0c9a3b70f0cbe753356fba19174a3862599ae",
+      "candidate_tree": "41916e336b7299b1b55420758602436ef63a927c",
+      "finding_id": "E05_ACCEPTED_LINEAGE_NOT_MATERIALIZED",
+      "finding": "G14 declares only tests/vip_fvs/unit/test_real_preview_receipt.py, while E05 runtime/product deltas required by the frozen core and inherited from E02/E03/E04/G12 are absent from canonical main and the candidate. Reconcile the accepted E05 deliverable surface before marking E05 VERIFIED or unlocking F02."
+    },
+    "combined_exact_verification": {
+      "disposition": "FAIL",
+      "verification_lane": "/root/exact_verification",
+      "candidate_sha": "62f0c9a3b70f0cbe753356fba19174a3862599ae",
+      "candidate_tree": "41916e336b7299b1b55420758602436ef63a927c",
+      "checks": {
+        "base_sha_tree": "PASS",
+        "accepted_materialized_blobs": "PASS",
+        "C04_suite": "PASS; 63 passed",
+        "E05_suite": "FAIL; exit 4, no tests ran; tests/vip_fvs/unit/test_real_preview_qc.py missing",
+        "atlas_verifier": "PASS",
+        "diff_check": "PASS",
+        "gitleaks": "PASS; one commit scanned, no leaks",
+        "contract_registry_and_transition_ledger": "PASS; unchanged from base",
+        "F02_derived_state": "NOT_ACCEPTED; candidate says READY, but E05 lineage blocker invalidates the dependency claim"
+      }
+    },
+    "candidate_sha": "62f0c9a3b70f0cbe753356fba19174a3862599ae",
+    "candidate_tree": "41916e336b7299b1b55420758602436ef63a927c",
+    "candidate_branch": "codex/c04-e05-canonical-adoption",
+    "candidate_remote_ref": "origin/codex/c04-e05-canonical-adoption",
+    "candidate_is_accepted": false
   },
   "canonical_main_mutated": false,
-  "created_at": "2026-10-06"
+  "created_at": "2026-10-06",
+  "terminal_disposition": {
+    "canonical_main_mutated": false,
+    "h3_f02_ready_for_execution": false,
+    "reason": "The combined candidate fails both independent adoption gates for E05 lineage/materialization. Atlas READY is mechanically reproducible but semantically unsupported until E05 exact deliverable/path and consumed-contract treatment are reconciled.",
+    "required_resolution": "Reconcile the exact accepted E05 product surface and predecessor acceptance/state against canonical main, including the preview-receipt fingerprint mismatch and missing focused-suite paths. Preserve prior failed/superseded evidence; do not infer authority from the G14 terminal branch head.",
+    "scope_boundary": "No E05 implementation was rerun; no canonical-main mutation occurred."
+  }
 }
