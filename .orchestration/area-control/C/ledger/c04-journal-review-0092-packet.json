@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
+  "task_id": "H3-C04",
+  "task_packet_id": "C04-JOURNAL-INDEPENDENT-REVIEW-R2",
+  "worker_generation": "areaC-v3-20261006-0092",
+  "gate_kind": "FEATURE_LEVEL_INDEPENDENT_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "branch": "implementation/c04-journal-areaC-v3-0088",
+    "base_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "base_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f"
+  },
+  "write_scope_note": "Review only the immutable product candidate. Write only the unique review receipt on your assigned review branch.",
+  "prior_review": {
+    "disposition": "REQUEST_CHANGES",
+    "receipt_commit": "fda193fbb67d2d2773335592bf37e5ed9c5bea70",
+    "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-INDEPENDENT-REVIEW/areaC-v3-20261006-0089.json",
+    "finding": "C04-REVIEW-001: candidate lacked traceable evidence for the claimed exact focused-suite result."
+  },
+  "candidate_bound_verification": {
+    "disposition": "VERIFIED_PASS",
+    "receipt_commit": "f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd",
+    "remote_branch": "verify/c04-journal-areaC-v3-0090",
+    "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json",
+    "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "candidate_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "evidence": "The exact required three-file suite passed: 63 passed in 3.35s on exact candidate SHA. Receipt also binds py_compile, git diff --check, and nonempty Gitleaks PASS."
+  },
+  "overlay_gates": {
+    "review": "APPROVE",
+    "review_receipt_commit": "27ec1fca2b33679970c9293f5ef75bb2545b396c",
+    "verification": "VERIFIED_PASS",
+    "verification_receipt_commit": "5db83903295cbd437975c4a4e8ea6d75d21bff9a",
+    "overlay_candidate": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002"
+  },
+  "review_scope": "Freshly review the unchanged candidate and prior review finding. Fresh-fetch and validate candidate/tree/base/path scope. Inspect implementation against frozen core and exact C03 APIs. Read the immutable exact-verification receipt at the referenced commit and confirm it binds the exact candidate and exact 63-test command result; use it to determine whether C04-REVIEW-001 is resolved. Do not edit candidate or prior receipt. Return APPROVE only if functional review passes and the evidence finding is resolved; otherwise REQUEST_CHANGES/NEEDS_CONTEXT with precise evidence.",
+  "candidate_branch": "review/c04-journal-areaC-v3-0092",
+  "worktree": "/Users/yusuf/.codex/worktrees/c04-product-review-0092/video-intelligence-pipeline",
+  "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-INDEPENDENT-REVIEW/areaC-v3-20261006-0092.json",
+  "forbidden_scope": "No candidate, product, test, Atlas, core, overlay, or prior-receipt modifications; no canonical integration or force-push.",
+  "terminal_receipt_requirements": [
+    "candidate SHA/tree/base",
+    "APPROVE or REQUEST_CHANGES/NEEDS_CONTEXT and evidence",
+    "worker_mode PEER_THREAD",
+    "requested Luna/gpt-6-luna Medium and observed mode separately or NOT_EXPOSED",
+    "fresh-fetch and non-force push proof"
+  ],
+  "status": "READY_TO_DISPATCH"
+}

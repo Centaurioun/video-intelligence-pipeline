@@ -1,0 +1,24 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task": "H3-C04 product candidate review generation 0089",
+  "worker_mode": "CONTROLLER_INLINE",
+  "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+  "candidate_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+  "review_branch_head": "fda193fbb67d2d2773335592bf37e5ed9c5bea70",
+  "review_receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-INDEPENDENT-REVIEW/areaC-v3-20261006-0089.json",
+  "review_disposition": "REQUEST_CHANGES",
+  "finding": "C04-REVIEW-001: required focused-suite claim lacked traceable candidate evidence in the candidate tree; reviewer could not run tests in its worktree because pytest environment was unavailable.",
+  "independent_verification": {
+    "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "candidate_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "disposition": "VERIFIED_PASS",
+    "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json",
+    "receipt_commit": "f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd",
+    "branch": "verify/c04-journal-areaC-v3-0090",
+    "remote_tip_freshly_confirmed": "f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd",
+    "suite": "63 passed in 3.35s on the exact candidate SHA; exact command, compile, diff, and nonempty Gitleaks results are in the receipt"
+  },
+  "disposition": "REVIEW_GATE_FAILED_REMEDIATION_REQUIRED",
+  "next_action": "Fresh independent review of unchanged candidate, with verifier receipt above available as durable candidate-bound test evidence; prior receipt remains unchanged."
+}
