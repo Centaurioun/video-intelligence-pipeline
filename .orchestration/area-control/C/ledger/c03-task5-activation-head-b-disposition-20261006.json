@@ -1,0 +1,28 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B",
+  "disposition": "NOT_ACCEPTED_OWNER_ACTION_REQUIRED",
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "exact_verification": {
+    "branch": "verify/c03-activation-head-b-areaC-v3-0025",
+    "head": "d4a0af7e592583c4014ca8eb0cc9d657dac9075f",
+    "result": "VERIFIED_FAIL",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0025.json"
+  },
+  "independent_review": {
+    "branch": "review/c03-activation-head-b-areaC-v3-0024",
+    "head": "75c0922a00ac467fe21b166f5aeb618804f11cfa",
+    "result": "REQUEST_CHANGES",
+    "receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW/areaC-v3-20261006-0024.json"
+  },
+  "required_suite": "222 passed, 1 failed; failure is the stale v1.0.2 current-activation assertion in tests/scripts/test_verify_remaining_work_atlas.py",
+  "other_checks": "Canonical Atlas verifier, v1.0.2/v1.0.3 semantic comparison, reconciliation/dependency/blob/path/lock checks, diff-check, and Gitleaks passed. Workspace verifier inherited findings are recorded in the exact-verification receipt.",
+  "owner_action_packet": ".orchestration/area-control/C/ledger/c03-task5-test-authority-owner-action-20261006.json",
+  "task6_unlock": "NOT_AUTHORIZED; Task5 acceptance gates are incomplete.",
+  "created_at": "2026-10-06T06:07:48Z"
+}

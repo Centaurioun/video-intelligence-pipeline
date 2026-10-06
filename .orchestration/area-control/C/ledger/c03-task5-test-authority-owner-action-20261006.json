@@ -1,0 +1,70 @@
+{
+  "schema_version": "area-owner-action-packet.v1",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "request_id": "C-OWNER-C03-TASK5-TEST-AUTHORITY-01",
+  "status": "OWNER_ACTION_REQUIRED",
+  "blocker_id": "H3-C03-TEST-SUITE-AUTHORITY-AT-B",
+  "question": "Authorize one separate PEER_THREAD Luna Medium test-support task to modify only tests/scripts/test_verify_remaining_work_atlas.py so the regression suite accurately validates the authorized Task5 activation from current v1.0.2 state to v1.0.3, while preserving the historical v1.0.2 snapshot, exact historical B01/B02 prefix, B02 edge 2, authorized C02 edge 3/tip 875122c70f9b35bd6fae2a68d734f602bb7aeb84, and all C04/C05 lock assertions?",
+  "recommended_option": "A",
+  "options": [
+    {
+      "id": "A",
+      "decision": "Authorize exactly one Luna Medium peer test-support task with the single write path tests/scripts/test_verify_remaining_work_atlas.py; no product, schema, script, Atlas, controller, launch-pack, C04, or C05 changes."
+    },
+    {
+      "id": "B",
+      "decision": "Do not authorize this test edit; keep Task5 activation-head B unaccepted and retain the current owner-action boundary."
+    }
+  ],
+  "evidence": {
+    "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "canonical_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration_root": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "task4_product_candidate": {
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+    },
+    "accepted_task4_test_support": {
+      "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+      "write_paths": [
+        "tests/scripts/test_remaining_work_contracts.py",
+        "tests/scripts/test_contract_transition_ledger_schema.py"
+      ]
+    },
+    "task5_candidate": {
+      "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+      "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+      "tree": "0ec7840356641d458640c55ae1841736059be07f"
+    },
+    "required_suite_result": {
+      "passed": 222,
+      "failed": 1,
+      "failing_test": "tests/scripts/test_verify_remaining_work_atlas.py::test_c03_v102_is_current_scoped_contract_activation",
+      "failure": "Assertion requires Atlas prompt_core_ref to remain H3-C03 v1.0.2; exact B intentionally activates the authorized v1.0.3 core."
+    },
+    "exact_verification": {
+      "result": "VERIFIED_FAIL",
+      "branch": "verify/c03-activation-head-b-areaC-v3-0025",
+      "head": "d4a0af7e592583c4014ca8eb0cc9d657dac9075f"
+    },
+    "independent_review": {
+      "result": "REQUEST_CHANGES",
+      "branch": "review/c03-activation-head-b-areaC-v3-0024",
+      "head": "75c0922a00ac467fe21b166f5aeb618804f11cfa",
+      "finding": "Reviewer cited unanswered owner request from immutable outbox. A matching durable response on controller/area/C selects A and resolves that request; this does not alter the exact-suite failure or grant acceptance."
+    },
+    "owner_scope_response_blob": "3c541859a295ee29befa95028f2ba4ba3e9676cf",
+    "owner_scope_request_blob": "5ed1cebfb99d85a22184158c535cee443be53978"
+  },
+  "scope_guardrails": [
+    "The Task5 product candidate remains immutable and is not replaced by a test-support SHA.",
+    "The existing Task4 test-support authorization remains limited to its two named files; it does not authorize the failing third path.",
+    "Any authorized test task must preserve the exact v1 snapshot and byte-for-byte historical B01/B02 prefix, B02 transition edge 2, and C02 current edge 3/tip identity.",
+    "Do not modify product code, schemas, scripts, plan/spec files, Atlas/controller authority, activation/launch authority, C04, or C05.",
+    "Preserve both historical terminal-receipt versions and the recorded immutability deviation.",
+    "Task6 launch-pack C remains locked until Task5 has a passing required suite and fresh independent APPROVE plus VERIFIED_PASS gates."
+  ],
+  "created_at": "2026-10-06T06:07:48Z"
+}
