@@ -1,0 +1,45 @@
+{
+  "schema_version": "area-e-writer-scope-checkpoint-v1",
+  "receipt_id": "H3-E05-G09-SCOPE-CHECKPOINT-20261007-G02",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
+  "observed_at_utc": "2026-10-06T15:51:35Z",
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "remote_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "remote_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "worktree_head": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "worktree_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "worktree": "/Users/yusuf/.codex/worktrees/222b/video-intelligence-pipeline"
+  },
+  "worktree_state": {
+    "status": "DIRTY_UNCOMMITTED",
+    "staged_paths": [],
+    "changed_paths": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ],
+    "authorized_changed_paths": [
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ],
+    "out_of_scope_paths": [
+      "src/vip_fvs/cli.py"
+    ],
+    "candidate_commit_or_remote_progress": false
+  },
+  "finding": {
+    "id": "G09_WRITE_DOMAIN_PATH_OUTSIDE_ALLOWLIST",
+    "disposition": "DO_NOT_WIDEN_PACKET_OR_ACCEPT_OUT_OF_SCOPE_CHANGE; PRESERVE WORKTREE; RECONCILE AT NEXT GIT CHECKPOINT",
+    "evidence": "Current diff continues to change cli.py to pass args.attempt_id into TechnicalQC.evaluate; task write allowlist excludes cli.py. No controller edits made to peer worktree."
+  },
+  "writer_disposition": "Writer remains sole assigned owner; ownership/quiescence not established. No duplicate writer or gate worker dispatched. Candidate remains unaccepted.",
+  "protected_boundaries": "No protected/archive media, provider/cloud, model changes/downloads, production render/export, Gate promotion, canonical-main integration, shared Atlas mutation, or authority widening."
+}
