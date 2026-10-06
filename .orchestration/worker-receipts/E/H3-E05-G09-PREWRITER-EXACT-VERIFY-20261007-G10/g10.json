@@ -1,0 +1,70 @@
+{
+  "schema_version": "area-worker-exact-verification-v1",
+  "task_packet_id": "H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10",
+  "task_id": "H3-E05",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_routing": {
+    "execution_mode": "peer thread",
+    "model": "GPT-6 Luna",
+    "reasoning": "Medium"
+  },
+  "terminal_status": "DONE",
+  "result": "VERIFIED_PASS",
+  "subject": {
+    "writer_task_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    "writer_task_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "candidate_base_relation": "exact G05 base; empty candidate delta; no product edits",
+    "fresh_fetch": true,
+    "changed_paths": []
+  },
+  "evidence_branch_base": {
+    "branch": "controller/area/E",
+    "sha": "4cb0cd00f8f20fb9a5eddd3df22733e2df4509e8",
+    "tree": "12cb482fbfe631bbef4fe4e8e2c9693fcc3fe421"
+  },
+  "dependency_pins": {
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "frozen_core_git_blob": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+    "frozen_core_json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "accepted_e04": {
+      "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+      "disposition": "ACCEPTED_BY_INDEPENDENT_REVIEW_EXACT_VERIFICATION_AND_CONSUMER_RECONCILIATION"
+    },
+    "accepted_e03": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+      "disposition": "ACCEPTED_BY_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION"
+    }
+  },
+  "current_gate_evidence": {
+    "g06_reconciliation_path": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "g06_reconciliation_sha256": "ddd1884c910b76f430ac2a993d88b5cc3f2eb4f5b42792aa763e802312a78af9",
+    "disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "stale_g01_pointer": "Superseded by exact G04 reconciliation; prior G09 NEEDS_CONTEXT is historical and was not treated as a passing gate."
+  },
+  "verification": {
+    "task_overlay_g04_hashes_match": true,
+    "candidate_sha_and_tree_match_fresh_remote": true,
+    "candidate_is_exact_g05_base": true,
+    "candidate_delta_empty": true,
+    "accepted_e03_e04_dependencies_match": true,
+    "g04_terminal_quiescence_gate_pass": true,
+    "dispatch_readiness": "PASS",
+    "product_code_or_tests_executed": false,
+    "product_edits_made": false,
+    "write_domain_unchanged_except_this_receipt": true
+  }
+}
