@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-e-peer-dispatch-reconciliation.v1",
+  "receipt_id": "H3-E05-g07-prewriter-dispatch-reconciliation",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_packets": [
+    "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G07",
+    "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G07"
+  ],
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "client_thread_ids": [
+    "client-new-thread:56e47385-ef00-4e6b-9c4f-782cbd7b8001",
+    "client-new-thread:2c47e583-c789-4746-b063-dfe1a8c095c6"
+  ],
+  "observations": {
+    "remote_gate_branches": "ABSENT_AT_MULTIPLE_FRESH_FETCH_CHECKPOINTS",
+    "local_gate_worktrees": "ABSENT_AT_MULTIPLE_GIT_WORKTREE_INVENTORY_CHECKPOINTS",
+    "precreated_local_gate_refs": "UNCHANGED_AT_DISPATCH_BASE",
+    "thread_inventory": "One diagnostic inventory returned no entry for either clientThreadId or G07 prewriter task.",
+    "product_writes": "NONE_OBSERVED"
+  },
+  "cause_assessment": "Project-target create_thread accepted the task but did not materialize either worktree/branch. Unlike G06, no misbased local branch was created; exact base was precreated locally and onMissing was omitted. The unresolved client IDs and absence of Git worktrees/receipts leave execution unobserved.",
+  "disposition": "PEER_THREAD_HANDLE_MISSING_NO_GIT_EXECUTION; G07 prewriter gate packets preserved as evidence. No gate outcome is inferred.",
+  "recovery": "Retry the same read-only gate scopes as new G08 peers using projectless top-level threads and explicit `git worktree add` from the precreated exact-base branches. Product writer remains locked until G06 execution is terminal/quiescent and G08 gates pass.",
+  "no_duplicate_writer": true
+}
