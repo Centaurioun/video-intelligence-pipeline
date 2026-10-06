@@ -1,0 +1,28 @@
+{
+  "schema_version": "peer-worker-dispatch-receipt-v2",
+  "receipt_id": "H3-E02-R-review-dispatch-20261006-G01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E02-R-REVIEW-20261006-g01.json",
+  "task_packet_id": "H3-E02-R-CANDIDATE-REVIEW-20261006-G01",
+  "dispatch_status": "ACCEPTED_ROUTING_CORRECTION_SENT",
+  "candidate": {
+    "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "branch": "implementation/h3-e02-r-20261006-g05"
+  },
+  "evidence_branch": "review/h3-e02-r-g05-20261006-g01",
+  "worktree": "/private/tmp/h3-e02-r-review-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E02-R-CANDIDATE-REVIEW/g01.json",
+  "peer_thread_identity": "01a10eef-5f2d-7071-85d8-6ce65b2e4d79",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "initial_creation": "PROJECTLESS_TOP_LEVEL_BOOTSTRAP_ONLY; MODEL_OVERRIDE_OMITTED",
+  "corrective_routing_followup_accepted": true
+}
