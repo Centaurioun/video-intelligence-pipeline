@@ -1,0 +1,115 @@
+{
+  "schema_version": "canonical-c03-adoption-receipt.v1",
+  "status": "CANONICAL_C03_ADOPTION_COMPLETE",
+  "transport": "PROTECTED_PR_MERGE_TRANSPORT",
+  "goal_id": "C03_CANONICAL_MAIN_ADOPTION",
+  "canonical_transition": {
+    "old_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "new_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "new_main_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "candidate_sha": "3c397ab214aae7cb0ea7811212561b83c330bd7e",
+    "candidate_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "parents_in_order": [
+      "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "3c397ab214aae7cb0ea7811212561b83c330bd7e"
+    ],
+    "candidate_tree_equals_merge_tree": true,
+    "git_diff_candidate_to_main_empty": true,
+    "changed_path_count_from_old_main": 55,
+    "no_unrelated_path_entered_main": true
+  },
+  "pull_request": {
+    "number": 53,
+    "url": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/53",
+    "state": "MERGED",
+    "merge_method": "merge",
+    "base_ref": "main",
+    "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "head_ref": "codex/c03-canonical-adoption",
+    "head_sha": "3c397ab214aae7cb0ea7811212561b83c330bd7e",
+    "merge_commit_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "head_locked_by_match_sha": true
+  },
+  "durable_gates": {
+    "adoption_review": {
+      "result": "APPROVE",
+      "branch": "codex/c03-adoption-review-3c397ab",
+      "head": "c013ff94c0ddfc84103efb7b4951d40a0073c860",
+      "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/independent-review-A.json",
+      "blob": "4db985c49135aba162d4a56bb7610065e2a3d237"
+    },
+    "adoption_exact_verification": {
+      "result": "VERIFIED_PASS",
+      "branch": "codex/c03-adoption-verification-3c397ab",
+      "head": "7833f5aeb5f6713a0e106ed439e8a3d9eb3819f7",
+      "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/exact-verification-B.json",
+      "blob": "a693251c2fcfb2ca0894540908287380194536dd"
+    },
+    "c04_overlay_review": {
+      "result": "APPROVE",
+      "branch": "codex/c04-overlay-review-3c397ab",
+      "head": "d5d6cff3ee91c61e37b20391afd93f23093f2461",
+      "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/c04-overlay-review.json",
+      "blob": "cc0c16245a42d6fbf9153f33340627f99bb5360b"
+    },
+    "c04_overlay_exact_verification": {
+      "result": "VERIFIED_PASS",
+      "branch": "codex/c04-overlay-verification-3c397ab",
+      "head": "f8312698c1d7ca36a5ebaba6be16a0ede4ce0517",
+      "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/c04-overlay-verification.json",
+      "blob": "de29780341fbdb69771089b313a37fe14f10badd"
+    },
+    "durability_certification": {
+      "result": "READY_FOR_OWNER_CANONICAL_MERGE_DECISION",
+      "branch": "codex/c03-adoption-gate-certification",
+      "head": "d45d68e61a821f9e42ed4a61c82445f832569918",
+      "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/canonical-adoption-gate-durability-certification.json",
+      "blob": "49aaec375eef170b75cd3698068b6a341b7d906c"
+    }
+  },
+  "c04_overlay_identity": {
+    "path": ".orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json",
+    "git_blob": "5ef96e4666ab896c98366440b099a129e04ff184",
+    "sha256": "c970952e9b353800930850b2f1b7d09cd80ef8454c90c4c0811999857b26f86e",
+    "accepted_c03_candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b"
+  },
+  "post_merge_verification": {
+    "fresh_fetch_origin_main_matches_merge_sha": true,
+    "exact_parent_order_verified": true,
+    "merge_tree_matches_candidate_tree": true,
+    "candidate_to_main_diff_empty": true,
+    "changed_path_count_55": true,
+    "atlas_verifier": "PASS: scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "transition_ledger_v2_schema": "PASS",
+    "ordered_transition_ledger_validator": "PASS",
+    "H3_C03": {
+      "state": "VERIFIED",
+      "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b"
+    },
+    "H3_C04": {
+      "state": "PLANNED",
+      "launch_disposition": "NOT_LAUNCHED_WAITING_FOR_CANONICAL_ADOPTION_ACCEPTANCE",
+      "product_execution_authorized": false
+    },
+    "H3_C05": {
+      "state": "PLANNED_LOCKED",
+      "prerequisites": [
+        "accepted H3-C04",
+        "fresh B05 source/consumer authority reconciliation"
+      ]
+    },
+    "c04_or_c05_product_execution_performed": false
+  },
+  "supplementary_workspace_verifier": {
+    "status": "NOT_PASS",
+    "command": "scripts/verify-workspace.sh --require-pushed (isolated clean checkout at candidate tree)",
+    "passing_checks_include": "high-confidence tracked-file secret scan",
+    "failures": [
+      "reference-pack source/map integrity unavailable in the isolated clone",
+      "prototype .env.local ignore-rule check failed",
+      "fixed source-authorization admin ref execution/execution-portfolio-20260924-v1/bootstrap was absent or unresolvable"
+    ],
+    "note": "No candidate change was made to address these unrelated baseline/environment checks; requested canonical Atlas, ordered-ledger, schema, state, tree, parent, and content-delta checks passed."
+  },
+  "canonical_main_bookkeeping_commit_added": false
+}
