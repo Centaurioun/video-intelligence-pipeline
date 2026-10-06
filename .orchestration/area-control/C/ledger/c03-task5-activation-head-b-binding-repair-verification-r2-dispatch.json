@@ -1,0 +1,35 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R2",
+  "worker_generation": "areaC-v3-20261006-0047",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "project_bound_attempt": "NOT_ATTEMPTED; documented v2 projectless route used",
+  "dispatch_method": "PROJECTLESS_TOP_LEVEL_BOOTSTRAP_ONLY_THEN_ROUTING_CORRECTION",
+  "bootstrap_only_initial_prompt": true,
+  "thread_id": "01a1104b-ce65-7253-a247-4d8d9f3159f3",
+  "host_id": "local",
+  "routing_correction": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium",
+    "accepted": true
+  },
+  "packet_path": ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-verification-r2-packet.json",
+  "packet_commit": "beb1e9b2752d080b076900df637453e430dfca6f",
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528"
+  },
+  "terminal_branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0047",
+  "worktree": "/private/tmp/c03-brepair-verification-20261006-g47",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R2/areaC-v3-20261006-0047.json",
+  "dispatch_accepted": true,
+  "created_at": "2026-10-06T12:02:00+03:00",
+  "completion_transport": "Git terminal receipt; do not wait on chat."
+}
