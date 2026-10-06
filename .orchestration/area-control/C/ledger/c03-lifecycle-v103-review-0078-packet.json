@@ -1,0 +1,67 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-R3",
+  "worker_generation": "areaC-v3-20261006-0078",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "task_id": "H3-C03",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "INDEPENDENT_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "candidate_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "candidate_branch": "repair/c03-lifecycle-v103-removal-disposition-areaC-v3-0074",
+    "candidate_parent": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+    "candidate_terminal_head": "2c54144fabab0ac048af17fc112770c870cadc22",
+    "terminal_tree": "0a32bf92cc3ede6a7680c3b37a60206195935a18",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-REMOVAL-DISPOSITION-REPAIR/areaC-v3-20261006-0074.json",
+    "terminal_receipt_blob": "68a5f3b36bf44de514774114dcd86a6744588597",
+    "base_sha": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+    "base_tree": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+    "execution_base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "execution_base_A_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "accepted_task6_C": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "task6_acceptance_path": ".orchestration/area-control/C/ledger/c03-task6-acceptance-20261006.json",
+    "approved_plan_ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "approved_plan_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "task6_test_support_candidate": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "dependency_heads": {
+      "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "H3-C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1"
+    }
+  },
+  "worker_branch": "review/c03-lifecycle-v103-authority-areaC-v3-0078",
+  "worker_worktree": "/private/tmp/c03-lifecycle-v103-authority-review-areaC-v3-0078",
+  "exclusive_write_paths": [
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-R3/areaC-v3-20261006-0078.json"
+  ],
+  "read_scope": [
+    "AGENTS.md",
+    ".orchestration/area-control/goals/C-GOAL.md",
+    "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+    ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+    ".orchestration/area-control/C/ledger/c03-task6-plan-test-verifier-conflict-authorization-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-task6-acceptance-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-implementation-0071-packet.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-implementation-0071-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-removal-repair-0074-packet.json",
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-REMOVAL-DISPOSITION-REPAIR/areaC-v3-20261006-0074.json",
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0074-progress.json",
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py"
+  ],
+  "forbidden_scope": "No candidate edits, prior receipt rewrites, Atlas edits, canonical-main merge, C04/C05 dispatch, or changes to another area. Commit/push only unique receipt path on this gate branch.",
+  "task": "Reassess the exact candidate 59c23f3dfd5922994c19919c809a2aab9485334b/tree da796ef5a1c1e345439fb5b560ca08415cc40810 read-only. Review technical correctness as in the 0075 packet and consider the complete authority hierarchy: C-GOAL v1 asks Area C to advance C03->C04->C05 to the maximum currently authorized verified state; the user directed the current Goal to continue, authorized routine continuation within the already-approved C03 plan, and stated C03 dispatch may occur only after actual Task6 acceptance. Task6 is now accepted for C03 dispatch readiness; the user authorization record says C03 dispatch requires actual Task6 acceptance. The exact approved C03 plan itself says C03 product implementation is not part of that plan and requires fresh reconciliation before dispatch. 0071 is a durable post-Task6 C03 bounded implementation dispatch packet on exact A and v1.0.3 scope. Decide whether these sources plus the explicit user authorizations establish valid authority for the C03 implementation candidate, or whether an unresolved owner decision remains; do not infer broader scope or waive the original TDD chronology deviation. Return APPROVE only if candidate and authority are both clear; otherwise NEEDS_CONTEXT with minimal missing authority.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-R3/areaC-v3-20261006-0078.json",
+  "terminal_statuses": [
+    "APPROVE",
+    "REQUEST_CHANGES",
+    "NEEDS_CONTEXT"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "task": "C03-LIFECYCLE-V103-EXACT-VERIFICATION-R2/areaC-v3-20261006-0076",
+  "status": "VERIFIED_FAIL",
+  "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-R2/areaC-v3-20261006-0076.json",
+  "branch": "verify/c03-lifecycle-v103-removal-areaC-v3-0076",
+  "terminal_head": "97e0f30d17de039d1d826f240d45b1554eada0cf",
+  "finding": "Exact candidate identity/scope, 38 focused tests, packet preflight, Atlas, and diff check passed. Only workspace preflight failed because packet passed the verifier lane branch instead of the overlay-authorized BUILD branch. Fresh exact verification 0077 corrects that independent preflight context; no candidate mutation.",
+  "receipt_blob": "3506c647bc70964ead12234750ca428c33175f5b"
+}
