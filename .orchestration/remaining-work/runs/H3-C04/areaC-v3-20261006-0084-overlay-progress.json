@@ -1,0 +1,68 @@
+{
+  "schema_version": "c04-post-adoption-overlay-progress.v1",
+  "task_id": "H3-C04-LAUNCH-OVERLAY",
+  "task_packet_id": "C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING",
+  "worker_generation": "areaC-v3-20261006-0084",
+  "worker_mode": "PEER_THREAD",
+  "status": "NEEDS_CONTEXT",
+  "decision": "DIRTY_BY_CONTRACT_DELTA",
+  "launch_authorized": false,
+  "product_or_test_work_started": false,
+  "fresh_authority": {
+    "canonical_main": {
+      "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb"
+    },
+    "accepted_C03": {
+      "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+      "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810"
+    },
+    "approved_plan": {
+      "ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+      "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+    },
+    "coordination_ref": {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "3158240aa2d7c10698f441d014519924876aa269"
+    }
+  },
+  "contract_comparison": {
+    "frozen_core_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+    "frozen_contract_count": 3,
+    "current_atlas_contract_count": 4,
+    "added_contract": {
+      "id": "locator_source_observation_semantics_v1",
+      "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+    },
+    "existing_frozen_fingerprints_match": true,
+    "disposition": "DIRTY_BY_CONTRACT_DELTA"
+  },
+  "open_problems": {
+    "controller_state_refs": [],
+    "H3_C04_atlas_problem_ids": []
+  },
+  "resource_lease": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "policy": "ADAPTIVE_READY_WORK"
+  },
+  "model": {
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "resolved_family": "LUNA",
+    "runtime_observed_identity": "NOT_EXPOSED"
+  },
+  "packet_correction": {
+    "incorrect_field": "approved_plan",
+    "incorrect_packet_value": "refs/heads/main@edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "correct_value": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "packet_bytes_preserved": true
+  },
+  "checks": {
+    "old_overlay_hash_unchanged": "PASS sha256=c970952e9b353800930850b2f1b7d09cd80ef8454c90c4c0811999857b26f86e",
+    "canonical_and_C03_identities": "PASS",
+    "frozen_core_hash": "PASS sha256=09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+    "consumed_contract_fingerprints": "DIRTY_BY_CONTRACT_DELTA: current Atlas adds locator_source_observation_semantics_v1=8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+    "json_shape": "PASS",
+    "git_diff_check": "PASS git diff --cached --check"
+  }
+}
