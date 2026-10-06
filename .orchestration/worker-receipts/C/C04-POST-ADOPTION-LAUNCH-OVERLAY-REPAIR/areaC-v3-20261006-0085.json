@@ -1,0 +1,62 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "TASK": "H3-C04-LAUNCH-OVERLAY",
+  "TASK_PACKET_ID": "C04-POST-ADOPTION-LAUNCH-OVERLAY-REPAIR",
+  "WORKER_GENERATION": "areaC-v3-20261006-0085",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "observed_model_identity": "NOT_EXPOSED",
+  "STATUS": "DONE",
+  "BASE_SHA": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "BASE_TREE": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+  "CANDIDATE_GENERATION": {
+    "sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+    "branch": "implementation/h3-c04-areaC-v3-0085",
+    "worktree": "/Users/yusuf/.codex/worktrees/c04-post-adoption-area-c/video-intelligence-pipeline"
+  },
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+    ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0085-overlay-repair-progress.json",
+    ".orchestration/worker-receipts/C/C04-POST-ADOPTION-LAUNCH-OVERLAY-REPAIR/areaC-v3-20261006-0085.json"
+  ],
+  "FOCUSED_TESTS": "NOT_RUN_BY_SCOPE; overlay authoring only; required JSON, identity, immutability, scope, and diff checks recorded below.",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "checks": {
+    "new_overlay_json_parse_and_fields": "PASS",
+    "old_overlay_and_0084_candidate_receipt_immutability": "PASS; prior overlay byte hash c970952e9b353800930850b2f1b7d09cd80ef8454c90c4c0811999857b26f86e; prior candidate/receipt read by immutable commit identities",
+    "canonical_main_C03_plan_core_identities": "PASS fresh fetched exact identities",
+    "direct_consumed_contract_equality_and_empty_delta": "PASS exact three frozen core values; empty delta",
+    "C03_A_B_distinct_identity_assertions": "PASS",
+    "git_diff_check": "PASS",
+    "exact_write_domain": "PASS; exactly the three packet-authorized paths",
+    "candidate_fresh_fetch_before_push": "PASS; origin/main remained exact base and candidate branch was absent"
+  },
+  "DURABLE_HANDOFF": {
+    "overlay": ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+    "progress": ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0085-overlay-repair-progress.json",
+    "receipt": ".orchestration/worker-receipts/C/C04-POST-ADOPTION-LAUNCH-OVERLAY-REPAIR/areaC-v3-20261006-0085.json",
+    "next_action": "Independent peer review APPROVE and exact peer verification VERIFIED_PASS on this immutable repaired overlay before product writer dispatch."
+  },
+  "UNLOCKS": [],
+  "PUSH_STATUS": {
+    "candidate_commit": "PUSHED_NON_FORCE",
+    "candidate_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "remote_branch": "refs/heads/implementation/h3-c04-areaC-v3-0085",
+    "remote_sha_after_candidate_push": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "terminal_receipt_commit": "PENDING; will be included in a subsequent non-force fast-forward push after fresh fetch"
+  },
+  "launch_disposition": "PRODUCT_EXECUTION_AUTHORIZED_WRITER_GATED_PENDING_INDEPENDENT_REVIEW_AND_VERIFICATION",
+  "product_execution_authorized": true,
+  "product_writer_dispatch_authorized": false,
+  "c03_provenance": {
+    "accepted_candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "execution_base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "activation_head_B_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "A_and_B_are_distinct": true
+  },
+  "packet_audit_ledger_note": "Cited ledger file absent at packet path in this checkout; corroborating canonical core/readiness and immutable generation-0084 artifacts were used."
+}
