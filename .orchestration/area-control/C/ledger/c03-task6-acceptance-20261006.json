@@ -1,0 +1,66 @@
+{
+  "schema_version": "c03-task6-acceptance.v1",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "accepted_at": "2026-10-06T11:05:00Z",
+  "approved_plan": {
+    "ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+  },
+  "fresh_authority": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a"
+  },
+  "product_candidate": {
+    "branch": "launch/c03-shared-authority-head-c-areaC-v3-0056",
+    "sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "state": "ACCEPTED; GENERATED_NOT_DISPATCHED; UNCHANGED"
+  },
+  "support_candidate": {
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+    "sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+    "disposition": "TEST_AND_TOOLING_SUPPORT_ACCEPTED_ONLY; does not replace product SHA"
+  },
+  "gates": {
+    "independent_review": {
+      "status": "APPROVE",
+      "generation": "areaC-v3-20261006-0067",
+      "branch": "review/c03-task6-product-areaC-v3-0067",
+      "head": "ec90d0c3020065f952d7f055695ac884751af751",
+      "receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW-R2/areaC-v3-0067.json",
+      "receipt_blob": "678e60768cd84a886a05541a83d8983b6cf3dcf1"
+    },
+    "fresh_exact_verification": {
+      "status": "VERIFIED_PASS",
+      "generation": "areaC-v3-20261006-0068",
+      "branch": "verify/c03-task6-product-areaC-v3-0068",
+      "head": "be89d7bcd370186449c02889b556ca54c46f86ee",
+      "receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION-R2/areaC-v3-20261006-0068.json",
+      "receipt_blob": "dba63e9a57b3b5cccb9d1194043d7c3e0ed3f9ff",
+      "five_file_suite": "225 passed",
+      "atlas": "PASS --require-prompt-metadata",
+      "identity_and_locks": "PASS"
+    },
+    "final_plan_preflight_verification": {
+      "status": "VERIFIED_PASS",
+      "generation": "areaC-v3-20261006-0069",
+      "branch": "verify/c03-task6-final-plan-preflight-areaC-v3-0069",
+      "head": "6814cf239ffe3bc9bdba9f71a5d5ff2fc25cf20c",
+      "receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C-FINAL-PLAN-EXACT-VERIFICATION/areaC-v3-20261006-0069.json",
+      "receipt_blob": "3b8c67bfa123fc413ac5c59a32e5ba246d6d9999",
+      "five_file_suite": "225 passed",
+      "atlas": "PASS --require-prompt-metadata",
+      "packet_preflight": "PASS; exact overlay; materialized base authenticated; base A exact",
+      "workspace_preflight": "PASS; authenticated projection; workspace HEAD exact A",
+      "A_and_B": "distinct exact identities PASS",
+      "dispatch_and_descendants": "C03 dispatch false; C04/C05 PLANNED"
+    }
+  },
+  "historical_preflight_disposition": "Original candidate preflight report remains immutable and says BLOCKED because it predates accepted support repairs. Fresh 0069 re-executed the five-file suite, Atlas verifier, packet preflight, and workspace preflight on unchanged C under accepted supports; all passed and supersede that historical result for acceptance.",
+  "acceptance": "TASK6_ACCEPTED_FOR_C03_DISPATCH_READINESS_ONLY",
+  "dispatch_authorized_by_acceptance": false,
+  "actual_dispatch_performed": false,
+  "next_step": "Fresh-reconcile current approved plan and C goal frontier; only then prepare authorized C03 dispatch from exact execution-base A. Keep C04/C05 locked until full accepted C03."
+}
