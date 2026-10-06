@@ -1,0 +1,72 @@
+{
+  "TASK": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11",
+  "STATUS": "NEEDS_CONTEXT",
+  "BASE_SHA": "3895e60f388c05db093b8dbd9ac4ef6ce58fe63b",
+  "BASE_TREE": "7b3fa1b6be62467be85fa2773403437f33ec4257",
+  "HEAD_SHA": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+  "HEAD_TREE": "ebdaf28b65b452b443fc04bcfe88d0a893154fb3",
+  "BRANCH": "execution/h3-e04-multiplacement-preview-20261006-g11",
+  "CANDIDATE_GENERATION": "g11 terminal checkpoint",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g11.json",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json"
+  ],
+  "FOCUSED_TESTS": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+      "result": "EXPECTED TDD RED, observed before implementation: 1 failed in 0.20s; PreviewRefusal: UNSUPPORTED_PLAN_LAYOUT: only one contiguous video placement is supported."
+    },
+    {
+      "command": "python3 -m json.tool .orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g11.json",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "result": "NOT RUN: exact accepted-plan-to-sealed-lineage linkage cannot be proven within the authorized write domain; implementation halted fail-closed after the required behavioral RED."
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      "result": "NOT RUN: exact accepted-plan-to-sealed-lineage linkage cannot be proven within the authorized write domain; implementation halted fail-closed after the required behavioral RED."
+    }
+  ],
+  "REQUESTED_ROUTING": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "OBSERVED_ROUTING": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "evidence": "Peer worker dispatch metadata requested MODEL=Luna and REASONING=Medium."
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    {
+      "id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+      "classification": "INPUT_CONTRACT_PROVENANCE_GAP",
+      "requested": "Accept ordered exact RealPlanSelection lineage only when every sealed bundle and decision is cross-validated against the accepted RealPlanArtifacts, then recompute ordered v2 lineage pins.",
+      "observed": "RealPlanArtifacts and sealed plan readback retain the plan, placements, mappings, refinements, and projected EditorialDecision records. They do not retain or bind ReviewBundle.record_digest, ReviewBundle.dependency_digest, or HumanDecisionArtifact.record_digest. The projected decision includes decision id, principal, refinement, target revision, ACCEPT class, rationale, and accepted interval but omits the full decision-record digest and bundle pins. Thus caller-supplied selections can match the projection/refinement while carrying different exact sealed lineage records; authorization pins would not be provably those accepted by the plan.",
+      "evidence": [
+        "src/vip_fvs/real_plan.py::_validate_pins validates bundle/decision linkage at plan construction only.",
+        "src/vip_fvs/real_plan.py::to_gate3_editorial_decision projects a subset of HumanDecisionArtifact fields.",
+        "src/vip_fvs/real_plan.py::build_real_edit_plan_from_selections stores projected decisions/refinements and returns RealPlanArtifacts without original bundle/decision records.",
+        "src/vip_fvs/real_plan.py::load_real_plan reconstructs only plan-contained artifacts."
+      ],
+      "required_context": "A producer-side accepted-plan contract or trusted attestation must bind each ordered ReviewBundle record digest, dependency digest, and HumanDecisionArtifact record digest to the exact plan placement/refinement/projected decision. This requires upstream contract work outside the g11 write domain."
+    }
+  ],
+  "DURABLE_HANDOFF": {
+    "candidate_commit": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+    "candidate_tree": "ebdaf28b65b452b443fc04bcfe88d0a893154fb3",
+    "lane_record": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g11.json",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json"
+  },
+  "UNLOCKS": "After upstream accepted-plan lineage binding is available, a bounded continuation may consume exact lineage records, add fail-closed cardinality/order/linkage regressions, implement multi-placement preview in local_preview.py, and run the packet's focused suites.",
+  "PUSH_STATUS": "Candidate commit non-force pushed to origin before terminal receipt; terminal receipt will be separately committed and non-force pushed on the same branch."
+}
