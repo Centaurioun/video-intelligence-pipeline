@@ -1,0 +1,71 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
+  "version": "h3-e03-lineage-provenance-successor-overlay-v1.0.0",
+  "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "base_tree": "45205440b31209afbf3498b793e6a6c7075c7a4e",
+  "worktree": null,
+  "dependency_heads": {
+    "accepted_H3-E03": "9258dfcbb033e63d5658da49532879a28f3bec91"
+  },
+  "dependency_trees": {
+    "accepted_H3-E03": "346564f5bdf145d5d40fa3ef1c51e2bed2140761"
+  },
+  "proposal_candidate_sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+  "proposal_terminal_head": "0e39619182eb66c0340694414a241c29787a3446",
+  "owner_authorization_receipt": "E03-lineage-successor-owner-authorization-20261006",
+  "E04_g11_receipt_commit": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+  "core_path": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+  "contract_identity_path": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+  "exclusive_product_write_paths": [
+    "src/vip_fvs/real_plan.py",
+    "tests/vip_fvs/unit/test_real_plan.py",
+    ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/"
+  ],
+  "design_task_write_paths": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json"
+  ],
+  "consumed_contracts": [
+    {
+      "id": "vip_fvs_real_plan_accepted_v2",
+      "fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+    },
+    {
+      "id": "vip_fvs_review_bundle",
+      "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+    },
+    {
+      "id": "vip_fvs_human_decision",
+      "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+    },
+    {
+      "id": "gate3_plan",
+      "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f"
+    },
+    {
+      "id": "canonical_contracts",
+      "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+    },
+    {
+      "id": "e04_frozen_core",
+      "fingerprint": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34"
+    }
+  ],
+  "implementation_authorized": false,
+  "implementation_plan_authorized": false,
+  "dispatch_writer_authorized": false,
+  "scope_boundary": "Design/core/overlay/identity draft only. A future separately dispatched task must consume the frozen core and exact accepted E03 dependency. No Gate-3 plan digest changes; v1/v2 remain readable and lineage unavailable.",
+  "prohibited_scope": [
+    "changing v1/v2 schemas/readers/digest preimages or synthesizing lineage",
+    "changing Gate-3 EditPlanRevision/plan_digest semantics",
+    "changing ReviewBundle or HumanDecisionArtifact formats",
+    "schema/registry/shared canonical contract/Atlas/controller changes",
+    "E04 implementation, preview/render execution, or promotion",
+    "protected/archive media, provider/cloud, model change/download, export, canonical-main integration",
+    "any write outside the exact product write domain"
+  ]
+}

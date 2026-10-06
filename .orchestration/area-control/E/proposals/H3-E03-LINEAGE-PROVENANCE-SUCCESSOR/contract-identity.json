@@ -1,0 +1,115 @@
+{
+  "schema_version": "area-successor-contract-identity-v1",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
+  "version": "v1.0.0",
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e"
+  },
+  "accepted_dependency": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-acceptance-20261006-g01.json"
+  },
+  "proposal": {
+    "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "candidate_sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+    "terminal_head": "0e39619182eb66c0340694414a241c29787a3446",
+    "path": "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json"
+  },
+  "owner_authorization": {
+    "ref": "refs/heads/controller/area/E",
+    "path": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "receipt_id": "E03-lineage-successor-owner-authorization-20261006"
+  },
+  "e04_g11": {
+    "receipt_commit": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+    "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+    "candidate_tree": "ebdaf28b65b452b443fc04bcfe88d0a893154fb3",
+    "status": "NEEDS_CONTEXT",
+    "problem_id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+    "path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json"
+  },
+  "frozen_contracts": [
+    {
+      "id": "vip_fvs_real_plan_v1_v2",
+      "ref": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "path": "src/vip_fvs/real_plan.py",
+      "fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+    },
+    {
+      "id": "vip_fvs_review_bundle",
+      "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "path": "src/vip_fvs/review_bundle.py",
+      "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+    },
+    {
+      "id": "vip_fvs_human_decision",
+      "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "path": "src/vip_fvs/human_decision.py",
+      "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+    },
+    {
+      "id": "gate3_plan",
+      "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "path": "src/gate3/plan.py",
+      "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f"
+    },
+    {
+      "id": "gate3_placement",
+      "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "path": "src/gate3/placement.py",
+      "fingerprint": "edd5a90243a1b05a768e3f7f901ea5a9091fe154"
+    },
+    {
+      "id": "canonical_contracts",
+      "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "path": "docs/architecture/CANONICAL_CONTRACTS.md",
+      "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+    },
+    {
+      "id": "e04_core",
+      "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "path": ".orchestration/remaining-work/prompts/H3-E04/core.json",
+      "fingerprint": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34"
+    }
+  ],
+  "digest_contract": {
+    "new_format": "vip_fvs.real_plan.v3",
+    "record_digest": "SHA-256 of canonical UTF-8 JSON with sorted object keys, compact separators, allow_nan=false, omitting only record_digest",
+    "lineage_order": "exact placement array order",
+    "gate3_plan_digest": "unchanged existing EditPlanRevision digest semantics"
+  },
+  "write_domain": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json"
+  ],
+  "prohibited_scope": [
+    "implementation code/tests or implementation plan",
+    "schema/registry/shared canonical contracts/Atlas/controller authority",
+    "accepted E03 or E04 authority artifacts",
+    "preview/render execution, protected/archive media, provider/cloud, model change/download, export, Gate promotion, canonical-main integration"
+  ],
+  "accepted_h3_e03_frozen_artifacts": [
+    {
+      "path": ".orchestration/remaining-work/prompts/H3-E03/core.json",
+      "blob": "1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+      "ref": "9258dfcbb033e63d5658da49532879a28f3bec91"
+    },
+    {
+      "path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
+      "blob": "7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+      "ref": "9258dfcbb033e63d5658da49532879a28f3bec91"
+    }
+  ],
+  "proposal_pin_reconciliation": {
+    "proposal_path": "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json",
+    "observation": "Proposal records accepted E03 core blob correctly but names overlay blob bfa76df687e8a48289504540b35d63bf01e507c0, which is not present at accepted E03 SHA. Accepted SHA overlay-successor-001 is 7a737e235ce2836d58636bec19ebfbf200bb8f5a. Proposal also names E04 overlay blob 878cb1f94db3e405ec6ae085799f269884ef7d7c; no E04 overlay exists at main/base SHA. This design uses the accepted E03 core and overlay-successor-001 by exact accepted SHA, and main/base E04 core only. No coordination-ref overlay is treated as project authority.",
+    "authority_effect": "Proposal remains architecture evidence only. The separately named owner authorization receipt is the authorization source."
+  }
+}
