@@ -1,0 +1,25 @@
+{
+  "schema_version": "remaining-work-p0a-owner-root-reconciliation.v1",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "decision_source": "/Users/yusuf/.codex/attachments/b1764a34-b07b-4407-81b8-1ec52ca9678e/Pasted text.txt",
+  "decision_source_sha256": "7497a802b52b84fc0e425f34acbf30b3c11bc131ecc97b8cef28a1aa97d75a07",
+  "selected_bootstrap_base": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "historical_a07_root_disposition": "DO_NOT_SELECT_WHOLESALE; predates canonical C03 adoption and contains stale C03 authority.",
+  "historical_adoption_rules": {
+    "H3-A06": "Carry as current VERIFIED only after fresh independent compatibility passes; otherwise preserve historical accepted evidence without current VERIFIED claim.",
+    "H3-A07": "Carry as current VERIFIED only after fresh independent compatibility passes; preserve failed A07 candidate and failure evidence.",
+    "H3-B05": "HISTORICAL_ACCEPTED_BUT_SUPERSEDED_FOR_CURRENT_B05_AUTHORITY; preserve old receipt; current successor awaits B-AUX v2 handoff.",
+    "H3-C03": "Preserve exact current canonical VERIFIED authority and candidate 59c23f3dfd5922994c19919c809a2aab9485334b.",
+    "H3-C04_E05": "Do not promote absent independent shared canonical-adoption process."
+  },
+  "candidate_constraints": [
+    "derive from exact selected main SHA",
+    "no product code",
+    "no canonical-main mutation",
+    "no authority ref until independent root review APPROVE and exact verification VERIFIED_PASS",
+    "current B05 awaits B-AUX v2 handoff"
+  ]
+}

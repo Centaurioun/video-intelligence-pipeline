@@ -18,15 +18,15 @@
     "exclusive_write_path": "src/vip_fvs/cli.py",
     "canonical_h3_c05": "H3-C05=PLANNED; hard dependency on H3-C04 and H3-B05.",
     "area_c_state": "controller/area/C@6f99273782bc800f29940a4dad445a44db1b9947 remains WAITING_EXTERNAL_DEPENDENCY and has not reconciled response 0004.",
-    "baux_current_ref_sha": "1a4d2ce93db9ad9b68476ae9cc8cf764f2d6e461",
+    "baux_current_ref_sha": "915f0c453ef8ef02eb3e749e1b3eb3ed04ae57ee",
     "baux_current_state_observation": {
-      "active_task": "B-AUX-B05-V2-DESIGN-REVIEW-001",
-      "task_packet_path": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-DESIGN-REVIEW-001.json",
-      "task_packet_status": "DISPATCHED",
-      "exact_review_base": "1d464ae8bd9640e06ba48bfd1116834a17c43341",
-      "scope": "Design review only; approval does not establish owner adoption, exact verification, or handoff readiness.",
       "area_status": "RUNNING",
-      "hard_dependency_still_open": "Freeze coherent versioned identity and processor-binding package; independently review APPROVE and exact verification VERIFIED_PASS before declaring READY_FOR_REMAINING_WORK_H3_B05_HANDOFF."
+      "active_task": "B-AUX-B05-V2-DESIGN-REVIEW-003",
+      "task_packet_status": "DISPATCHED",
+      "candidate_sha": "d6983bc14c36f937fb591f75b22a5da9b29cd86d",
+      "candidate_tree": "d7edb5ee33a97595cf4e612c41931af69d4d2159",
+      "required_dependency_still_open": "APPROVE plus exact verification VERIFIED_PASS on same package; durable handoff not declared.",
+      "handoff_status": "NOT_READY"
     },
     "latest_design_review": {
       "candidate_sha": "1d464ae8bd9640e06ba48bfd1116834a17c43341",
@@ -59,7 +59,7 @@
     "Retain exclusive ownership of src/vip_fvs/cli.py; reconcile Area C so C05 stays serialized behind accepted H3-B05 and is requalified afterward.",
     "Only then execute the owner-authorized bounded local-synthetic T4/T5 packet."
   ],
-  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION; P0A root selection is unresolved and the latest B-AUX design review returned NEEDS_REVISION.",
+  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION. P0A current-main successor root cannot pass A06/A07 compatibility gates. B-AUX candidate d6983bc14c36f937fb591f75b22a5da9b29cd86d is under design review 003 and is not an accepted handoff.",
   "prohibited": [
     "No model download/acquisition.",
     "No provider/cloud calls or network retrieval of missing evidence.",

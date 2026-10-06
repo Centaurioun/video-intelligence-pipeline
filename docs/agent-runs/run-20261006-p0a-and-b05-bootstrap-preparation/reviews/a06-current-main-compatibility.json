@@ -1,0 +1,63 @@
+{
+  "schema_version": "remaining-work-current-main-compatibility.v1",
+  "lane_id": "VERIFY-P0A-A06-COMPAT-20261006-01",
+  "portfolio_id": "REMAINING-WORK",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "branch": "execution/p0a-a06-compat-20261006",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "fetched_origin_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "candidate": {
+    "sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+    "historical_verification": "VERIFIED_PASS",
+    "historical_adoption": "VERIFIED_ADOPTED"
+  },
+  "historical_evidence": {
+    "adoption_ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "adoption_sha": "4af4c90d47eac0531191c11c76516c2590d70e37",
+    "adoption_receipt": ".orchestration/remaining-work/runs/H3-A06/controller-adoption-verified-20261005.json",
+    "verification_ref": "refs/heads/verification/h3-a06-tasks9-10-exact-20261005",
+    "verification_sha": "801689a4abd4a4768671b0ea421e6a9c7b4dc573",
+    "verification_receipt": ".orchestration/remaining-work/runs/H3-A06/verification/exact-candidate-tasks9-10-20261005.json",
+    "receipt_assertions": [
+      "candidate SHA/tree equal the requested identities",
+      "verification status VERIFIED_PASS; controller status VERIFIED_ADOPTED",
+      "candidate promotion admissible true; problems empty",
+      "verification reports focused 7 passed and regression 316 passed"
+    ]
+  },
+  "current_consumed_contracts": [
+    {"id": "canonical_contracts", "historical_fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b", "current_fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b", "match": true},
+    {"id": "gate0_rev18_plan_v7", "historical_fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6", "current_fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6", "match": true},
+    {"id": "gate0_projection_successor_spec", "historical_fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744", "current_fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744", "match": true, "current_source": "preserved planning/g0-v7-task9-successor-spec-plan-v1 ref"},
+    {"id": "gate0_projection_successor_plan", "historical_fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39", "current_fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39", "match": true, "current_source": "preserved planning/g0-v7-task9-successor-spec-plan-v1 ref"},
+    {"id": "gate0_task4_successor_amendment", "historical_fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96", "current_fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96", "match": true, "current_source": "atlas registry known-local-lineage GIT_BLOB_LOCAL_ONLY; object resolves as blob"}
+  ],
+  "checks": [
+    {"command": "git fetch --prune origin", "result": "PASS; origin/main resolved to exact base SHA"},
+    {"command": "git show -s --format='%H %T %P %s' 1d53b3ece46c93bb02dac64298087b55febd30cb", "result": "PASS; requested candidate SHA and tree verified"},
+    {"command": "git show refs/heads/integration/h3-a07-verified-adoption-20261005:.orchestration/remaining-work/runs/H3-A06/controller-adoption-verified-20261005.json", "result": "PASS; exact candidate/tree, VERIFIED_ADOPTED, consumed fingerprints and empty Problems verified"},
+    {"command": "git show refs/heads/integration/h3-a07-verified-adoption-20261005:.orchestration/remaining-work/runs/H3-A06/verification/exact-candidate-tasks9-10-20261005.json", "result": "PASS; VERIFIED_PASS, exact candidate/tree and test results verified"},
+    {"command": "git diff --name-status 805dfc07c5813a44d2ae211622f59edc3bf3f704 1d53b3ece46c93bb02dac64298087b55febd30cb", "result": "PASS; historical A06 delta consists of task9/task10 run ledgers, evidence-seal/interface-manifest test modifications and A06 adversarial test"},
+    {"command": "git show HEAD:docs/architecture/CANONICAL_CONTRACTS.md | git hash-object --stdin; git show HEAD:docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md | git hash-object --stdin; git show planning/g0-v7-task9-successor-spec-plan-v1:<spec-and-plan-paths> | git hash-object --stdin", "result": "PASS; current content hashes match all four published Git blob fingerprints; task4 amendment resolves to the published local-only blob identity"},
+    {"command": "git cat-file -e HEAD:<A06 candidate test and lane paths>", "result": "FAIL as compatibility evidence: A06 adversarial test, evidence DAG interface manifest, evidence seal regression and A06 lane ledgers are absent from current main"}
+  ],
+  "current_authority": {
+    "specification": "docs/implementation-spec-v1.1.md with docs/implementation-spec-v1.1.1-erratum.md",
+    "current_model": "bounded Gate-0 T00-T11 synthetic implementation",
+    "evidence": "v1.1 defines a distinct sampled-visual retrieval diagnostic and says implementation was not yet approved; v1.1.1 narrowly overlays discovery authorization/policy decision contracts; current implementation receipt records T00-T11 implementation",
+    "historical_a06_authority": "Gate-0 Rev18 v7 Task 9-10 projection/evidence-seal successor chain"
+  },
+  "conclusion": "INCOMPATIBLE",
+  "confidence": "HIGH",
+  "rationale": "Historical A06 acceptance is well evidenced and its five recorded consumed-contract fingerprints remain unchanged in the current Atlas. However, current main's operative Gate-0 authority and implementation are the distinct v1.1/v1.1.1 T00-T11 chain; the accepted A06 candidate's task-specific tests and ledgers are absent from the current tree, and the old Rev18 projection successor inputs are preserved only as historical references. Therefore historical VERIFIED status cannot be represented as current compatible VERIFIED state in a successor Remaining-Work root without a fresh reconciliation/rebase against the current authority and artifacts.",
+  "limitations": [
+    "No implementation or broad test suite was rerun; this was a contract/tree compatibility determination.",
+    "The task4 amendment is local-only lineage evidence represented by its exact blob hash, not a current canonical file path.",
+    "Current Atlas still retains H3-A06 with the old consumed fingerprints and PLANNED state; this memo does not mutate controller state."
+  ],
+  "open_findings": [
+    "Successor-root owner must decide whether H3-A06 is historical-closed or requires a new packet under the current v1.1.1 authority.",
+    "Any reactivation must bind to current source/tests and current authority rather than importing the old candidate VERIFIED state."
+  ]
+}

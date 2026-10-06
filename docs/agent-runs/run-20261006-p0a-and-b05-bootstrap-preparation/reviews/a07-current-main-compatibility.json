@@ -1,0 +1,102 @@
+{
+  "schema_version": "remaining-work-h3-a07-current-main-compatibility.v1",
+  "lane_id": "VERIFY-P0A-A07-COMPAT-20261006-01",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "current_main": {
+    "local_and_fresh_origin_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "fetch": "git fetch --prune origin completed before inspection"
+  },
+  "candidate": {
+    "sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+    "historical_verification": "VERIFIED_PASS",
+    "historical_adoption": "ADOPTED_VERIFIED",
+    "historical_adoption_ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "candidate_is_ancestor_of_current_main": false
+  },
+  "historical_evidence": {
+    "adoption_receipt": ".orchestration/remaining-work/runs/H3-A07/controller-adoption-verified-20261005.json at refs/heads/integration/h3-a07-verified-adoption-20261005; binds exact candidate SHA/tree, verification status, and historical contract fingerprints",
+    "exact_verification": ".orchestration/remaining-work/runs/H3-A07/gen3-final-exact-verification/verification.json at refs/heads/integration/h3-a07-verified-adoption-20261005; VERIFIED_PASS, candidate and tree exact, 1561 gate0 unit tests passed, 0 important/critical findings",
+    "failed_candidate": {
+      "sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+      "verification_ref": "refs/heads/verification/h3-a07-exact-candidate-feature-20261005:.orchestration/remaining-work/runs/H3-A07/exact-candidate-feature-verification/verification-receipt.md",
+      "finding": "VERIFIED_FAIL; IMPORTANT-FG02-FIXTURE-INDEPENDENCE",
+      "later_resolution": "Gen-3 exact verification documents independent expected identity and RED efficacy; adoption receipt records the failure lineage and does not erase it."
+    },
+    "preservation_refs": [
+      "refs/heads/verification/h3-a07-exact-candidate-feature-20261005",
+      "refs/heads/execution/h3-a07-task11-false-green-20261005",
+      "refs/heads/execution/h3-a07-task12-verification-20261005",
+      "refs/heads/diagnostic/h3-a07-fg02-fixture-literal-root-cause-20261005",
+      "refs/heads/repair/h3-a07-fg02-fixture-independence-20261005",
+      "refs/heads/repair/h3-a07-fg02-fixture-independence-gen3-20261005",
+      "refs/heads/integration/h3-a07-verified-adoption-20261005"
+    ],
+    "current_main_retention": "A07 run evidence directory is absent from current main; evidence remains inspectable on the listed historical refs. Successor root must cite/preserve the failed 90af719c evidence and repair lineage, not summarize A07 as an uninterrupted pass."
+  },
+  "current_consumed_contracts": {
+    "atlas_h3_a07": {
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": ["H3-A06:HARD_BUILD_DEPENDENCY"],
+      "fingerprints": {
+        "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+        "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+        "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+        "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+      },
+      "matches_historical_candidate_consumed_fingerprints": true,
+      "current_dependency_a06_state": "PLANNED",
+      "historical_a06_dependency": "A07 adoption cites accepted A06 product base 1d53b3ece46c93bb02dac64298087b55febd30cb; current main has no H3-A06 adoption receipt and atlas leaves A06 PLANNED."
+    },
+    "source_status": {
+      "canonical_contracts": "same blob fingerprint on current main",
+      "gate0_rev18_plan_v7": "not resolved to a current-main source path by the current registry; historic fingerprint is retained as frozen provenance",
+      "projection_successor_spec_and_plan": "registry explicitly identifies preserved planning branch sources; current-main source files absent",
+      "task4_successor_amendment": "registry explicitly identifies local-only known-lineage source; current-main source file absent"
+    }
+  },
+  "compatibility_checks": [
+    {
+      "command": "git fetch --prune origin; git rev-parse origin/main",
+      "result": "origin/main=edde2579e8eb3ccd8954685b267e379afd6a159f"
+    },
+    {
+      "command": "git show -s --format='%H%n%T' 92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+      "result": "candidate SHA/tree exactly match assigned historical identity"
+    },
+    {
+      "command": "read adoption receipt and gen3-final-exact-verification.json from refs/heads/integration/h3-a07-verified-adoption-20261005",
+      "result": "exact candidate/tree bindings and ADOPTED_VERIFIED / VERIFIED_PASS confirmed"
+    },
+    {
+      "command": "read failed receipt from refs/heads/verification/h3-a07-exact-candidate-feature-20261005 and inspect adoption lineage",
+      "result": "earlier candidate 90af719c failed for IMPORTANT-FG02-FIXTURE-INDEPENDENCE; failed history and gen-3 resolution are explicit"
+    },
+    {
+      "command": "git merge-base --is-ancestor 92dc9ebb08c584a9e1c02b6a8185cc9f91b88204 HEAD",
+      "result": "exit 1; historical candidate is not an ancestor of current main"
+    },
+    {
+      "command": "git diff --name-status 92dc9ebb08c584a9e1c02b6a8185cc9f91b88204..HEAD -- src/gate0/feasibility tests/gate0/unit scripts/verify-gate0.py schemas docs/implementation-spec-v1.1.md docs/implementation-spec-v1.1.1-erratum.md docs/architecture/CANONICAL_CONTRACTS.md",
+      "result": "current main removes the candidate's Gate-0 feasibility implementation and unit-test surface, including tests/gate0/unit/test_evidence_projection.py and its supporting modules/fixtures; broad old Gate-0 test surface also removed"
+    },
+    {
+      "command": "test -e .orchestration/remaining-work/runs/H3-A07 (current main)",
+      "result": "absent; historical receipts remain on evidence refs listed above"
+    }
+  ],
+  "conclusion": "INCOMPATIBLE",
+  "confidence": "high",
+  "rationale": "Historical acceptance is evidenced and valid for its original candidate/base/contracts. It cannot be represented as current-main VERIFIED compatibility: current main is not descended from the candidate, has removed the product/test paths that constituted its A07 change, and records A06/A07 as PLANNED with no accepted dependency in the active Atlas. The historical receipts also are not retained in the current-main tree. A successor may preserve the historical result only as historical evidence, with explicit failure lineage; current VERIFIED status requires fresh authority/reconciliation for the new main/contracts and dependency state.",
+  "open_findings": [
+    "Current main's H3-A06 dependency is PLANNED despite the historical A07 adoption's accepted A06 base.",
+    "Current main omits historical A07 success and failure receipts; successor root must provide durable references or preserve them in an authorized evidence surface.",
+    "Gate-0 source/test deletion makes direct product compatibility unavailable; no implementation was rerun because the authorization was for compatibility adjudication only."
+  ],
+  "limitations": [
+    "No implementation or test suite was rerun; static tree/path and receipt comparison is sufficient to establish incompatibility.",
+    "This finding does not invalidate historical VERIFIED_PASS or ADOPTED_VERIFIED; it limits carrying that state forward as current-main verification."
+  ]
+}

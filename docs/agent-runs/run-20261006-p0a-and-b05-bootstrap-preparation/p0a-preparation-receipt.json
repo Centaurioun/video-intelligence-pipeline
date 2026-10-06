@@ -3,13 +3,13 @@
   "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
   "run_id": "run-20261006-p0a-and-b05-bootstrap-preparation",
   "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
-  "status": "P0A_ROOT_INVENTORY_NEEDS_OWNER_RECONCILIATION",
+  "status": "OWNER_BASE_SELECTED_A06_A07_INCOMPATIBLE_WITH_CURRENT_MAIN",
   "authority_ref": {
     "name": "refs/heads/controller/remaining-work/authoritative",
     "fresh_remote_query": "git ls-remote --heads origin refs/heads/controller/remaining-work/authoritative",
     "observed": "ABSENT",
     "created": false,
-    "reason_not_created": "P0A-ROOT-INVENTORY-COMPLETENESS lacks independent PASS evidence; the complete independent review found no complete self-contained root that reconciles both current C03 adoption and accepted A06/A07/B05 adoption records."
+    "reason_not_created": "Owner selected current main at exact base edde2579e8eb3ccd8954685b267e379afd6a159f, but fresh independent compatibility checks returned INCOMPATIBLE for both A06 and A07. The owner\u2019s root-gate requirements cannot be met by marking either historical candidate current VERIFIED; no successor candidate was created and no authority ref was created."
   },
   "root_inventory": {
     "canonical_authority_snapshot": {
@@ -26,7 +26,7 @@
         "H3-C05": "PLANNED; hard dependencies H3-C04 and H3-B05",
         "H3-E05": "PLANNED"
       },
-      "disposition": "Only current canonical main, but incomplete as a single bootstrap root relative to separately accepted historical A06/A07/B05 controller adoptions."
+      "disposition": "Owner selected current canonical main as the successor-root base. Fresh A06 and A07 compatibility audits each returned INCOMPATIBLE for current Gate-0 v1.1/v1.1.1 authority, so their historical acceptances remain evidence only and cannot be carried as current VERIFIED. The historical A07 integration remains unsuitable wholesale because it predates current C03."
     },
     "historical_a07_integration": {
       "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
@@ -94,7 +94,7 @@
         "decision": "main is the only canonical authority root, but it is not a complete bootstrap root; the A07 integration branch is incompatible with later C03 canonical adoption. No coherent complete root identified."
       }
     ],
-    "required_next_action": "Owner-directed reconciliation of the accepted A06/A07/B05 adoption evidence with current main/C03 authority, then a fresh independent root review. Do not synthesize or select a replacement root in this Goal.",
+    "required_next_action": "Owner disposition is needed for the new compatibility boundary: current H3-A06/A07 remain PLANNED on main despite historical accepted receipts, and the historical work is not compatible with current authority. Preserve prior acceptances as historical evidence; do not create the successor root or authority ref until the root-gate expectations for this outcome are amended or an authorized current successor path is specified.",
     "fresh_remote_ref_query": {
       "path": "origin-ref-inventory-20261006.txt",
       "line_count": 162,
@@ -140,16 +140,17 @@
     "gate_promoted": false
   },
   "open_problem_ids": [
-    "P0A-ROOT-INVENTORY-COMPLETENESS",
     "H3-B05-VERSIONED-IDENTITY-PROCESSOR-HANDOFF-PENDING",
-    "H3-B05-V2-DESIGN-NEEDS-REVISION-AND-REMOTE-DURABILITY"
+    "H3-B05-V2-DESIGN-NEEDS-REVISION-AND-REMOTE-DURABILITY",
+    "P0A-A06-CURRENT-MAIN-COMPATIBILITY",
+    "P0A-A07-CURRENT-MAIN-COMPATIBILITY"
   ],
   "execution_sync": {
     "canonical_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
     "execution_branch": "execution/remaining-work-authority-bootstrap-20261006-p0a-b05-preparation",
     "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
     "status": "PUSHED_EXECUTION_BRANCH",
-    "last_pushed_sha": "3960336880e69b367e6e8f9d424def19888ca954",
+    "last_pushed_sha": "de5a9224c0ac9eec1446061bd8d93114d436a7c3",
     "push_mode": "ordinary_non_force_git_push",
     "pushed_ref": "refs/heads/execution/remaining-work-authority-bootstrap-20261006-p0a-b05-preparation",
     "push_result": "CREATED_REMOTE_BRANCH"
@@ -183,5 +184,59 @@
     "review_commit": "6eb337534c5b5914ad63a78a65a0696bb8815fcb",
     "review_commit_remote_durability": "NOT_OBSERVED; refs/heads/codex/baux-b05-v2-design-review-001 absent on fresh origin query",
     "review_receipt": "reviews/b05-versioned-package-design-review-001-receipt.json"
+  },
+  "owner_decision_reconciliation": {
+    "path": "owner-root-reconciliation-decision.json",
+    "attachment_sha256": "7497a802b52b84fc0e425f34acbf30b3c11bc131ecc97b8cef28a1aa97d75a07",
+    "selected_base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "root_selection_resolved": true,
+    "compatibility_outcome": "A06=INCOMPATIBLE; A07=INCOMPATIBLE",
+    "successor_root_candidate_created": false,
+    "reason": "Fresh audits find that the historical candidate paths/tests and Rev18 authority are absent/superseded by current main\u2019s Gate-0 v1.1/v1.1.1 T00-T11 authority. Carrying the old states as current VERIFIED would violate the owner\u2019s independent compatibility gates."
+  },
+  "compatibility_reviews": [
+    {
+      "lane_id": "VERIFY-P0A-A06-COMPAT-20261006-01",
+      "status": "INCOMPATIBLE",
+      "candidate_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+      "candidate_tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+      "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "commit": "cd148f05ddd6635b6bf445b8d3ded6c142938378",
+      "path": "reviews/a06-current-main-compatibility.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "effective_model": "NOT_OBSERVED",
+      "effective_reasoning": "NOT_OBSERVED"
+    },
+    {
+      "lane_id": "VERIFY-P0A-A07-COMPAT-20261006-01",
+      "status": "INCOMPATIBLE",
+      "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+      "candidate_tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+      "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "commit": "62c5f8f54c09ebc7b92de44429c7469c41604bfb",
+      "path": "reviews/a07-current-main-compatibility.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "effective_model": "NOT_OBSERVED",
+      "effective_reasoning": "NOT_OBSERVED"
+    },
+    {
+      "lane_id": "ENABLE-P0A-ATLAS-ROOT-MAP-20261006-01",
+      "status": "PASS_PATH_MAP",
+      "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "commit": "c2feea290f719eb147170ad6e6eeb1a2c57af29f",
+      "path": "reviews/atlas-successor-root-write-map.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "effective_model": "NOT_OBSERVED",
+      "effective_reasoning": "NOT_OBSERVED"
+    }
+  ],
+  "root_candidate": {
+    "created": false,
+    "candidate_sha": null,
+    "candidate_tree": null,
+    "reason": "Compatibility gates failed for both historical A06 and A07 accepted candidates under current main authority; user-required root review/verification could not truthfully approve a candidate carrying those states as current VERIFIED."
   }
 }

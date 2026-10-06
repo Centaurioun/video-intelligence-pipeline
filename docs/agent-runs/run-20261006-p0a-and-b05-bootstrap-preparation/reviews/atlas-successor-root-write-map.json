@@ -1,0 +1,102 @@
+{
+  "schema_version": "remaining-work-atlas-successor-root-write-map.v1",
+  "portfolio_id": "REMAINING-WORK",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "lane_id": "ENABLE-P0A-ATLAS-ROOT-MAP-20261006-01",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "branch": "execution/p0a-atlas-map-20261006",
+  "scope": "read_only_structure_path_audit",
+  "authoritative_sources": {
+    "atlas_schema": "schemas/orchestration/remaining-work-atlas.schema.json",
+    "atlas_verifier": "scripts/verify-remaining-work-atlas.py",
+    "controller_state": ".orchestration/remaining-work/controller-state.json",
+    "controller_state_schema": "no dedicated schema found in schemas/orchestration; version is checked by consumers rather than a discovered standalone JSON Schema",
+    "progress": ".orchestration/remaining-work/atlas/progress.json",
+    "progress_schema": "no dedicated schema found in schemas/orchestration; arithmetic appears frozen/documented rather than derived by the atlas verifier",
+    "c03_adoption_evidence": ".orchestration/remaining-work/runs/H3-C03/canonical-adoption-evidence-20261006.json",
+    "c04_readiness_evidence": ".orchestration/remaining-work/runs/H3-C04/c03-adoption-overlay-readiness-20261006.json",
+    "contract_transition_schemas": [
+      "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json",
+      "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json"
+    ]
+  },
+  "node_write_map": {
+    "H3-A06": {
+      "current_state": "PLANNED",
+      "required_future_fields": ["state", "candidate_generation", "verification_ref"],
+      "compatibility_gate": "Do not move to VERIFIED until exact candidate and current compatibility/verification gates are recorded; retain historical provenance in referenced receipt(s), not by inventing Atlas-only provenance fields.",
+      "authority_note": "Node is marked implementation_authorization_required with owner authorization ref and sha256. Existing candidate schema permits only sha/tree/prompt_core_version/overlay_version/contract_fingerprints; execution_base fields currently present on C03 are outside declared schema and are a schema/evidence ambiguity."
+    },
+    "H3-A07": {
+      "current_state": "PLANNED",
+      "required_future_fields": ["state", "candidate_generation", "verification_ref"],
+      "compatibility_gate": "Requires the A06 hard-build dependency to be satisfied and its own exact compatibility/verification gate; preserve historical provenance in referenced evidence.",
+      "authority_note": "Node is marked implementation_authorization_required with owner authorization ref and sha256. Do not infer readiness from historical artifacts."
+    },
+    "H3-B05": {
+      "current_state": "READY",
+      "current_candidate_generation": null,
+      "recommendation": "Preserve prior historical evidence outside current accepted candidate status; maintain non-accepted/waiting disposition until the B-AUX v2 handoff and any required source/consumer authority reconciliation are present and verified.",
+      "historical_evidence_handling": "Reference durable historical run/handoff artifacts without substituting them for current candidate_generation or setting VERIFIED."
+    },
+    "H3-C03": {
+      "current_state": "VERIFIED",
+      "preserve_exactly": true,
+      "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+      "candidate_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C03/canonical-adoption-evidence-20261006.json#exact_verification"
+    },
+    "H3-C04": {
+      "current_state": "PLANNED",
+      "preserve_unpromoted": true,
+      "evidence_ref": ".orchestration/remaining-work/runs/H3-C04/c03-adoption-overlay-readiness-20261006.json",
+      "disposition": "NOT_LAUNCHED_WAITING_FOR_CANONICAL_ADOPTION_ACCEPTANCE"
+    },
+    "H3-E05": {
+      "current_state": "PLANNED",
+      "preserve_unpromoted": true,
+      "candidate_generation": null
+    }
+  },
+  "progress_arithmetic": {
+    "observed_h3_state_weight_totals": {
+      "VERIFIED": 41.0,
+      "READY": 10.0,
+      "PLANNED": 39.0,
+      "VERIFY_READY": 7.0,
+      "DIRTY_BY_CONTRACT_DELTA": 3.0
+    },
+    "progress_file_values": {
+      "build_green_weight": 48.0,
+      "verified_weight": 41.0,
+      "ready_weight": 10.0,
+      "planned_or_blocked_weight": 49.0,
+      "build_progress_percent": 48.0,
+      "verification_progress_percent": 41.0
+    },
+    "interpretation": "build_green_weight appears to include VERIFIED weight (41) plus non-verified BUILD_GREEN-equivalent work (7). planned_or_blocked_weight is the remainder 100 - build_green 48 - ready 10 +? The observed states show PLANNED 39 plus DIRTY 3 plus VERIFY_READY 7 = 49; thus that field groups planned/blocked and VERIFY_READY weight. Recompute all progress fields from the complete node set if any state/weight changes; update frozen_at and note. No dedicated derivation verifier/schema was located."
+  },
+  "verifier_constraints": [
+    "Atlas root schema_version, active_finish_line, baseline_total_weight=100, and required node fields are fixed by the schema.",
+    "Atlas node additional properties are forbidden by schema, while verifier also validates duplicate IDs, state/candidate consistency, dependency references/readiness, contract registry consistency, exclusive write-domain overlap, and prompt metadata/authorization.",
+    "VERIFIED is a candidate state and requires a valid candidate_generation; candidate_generation has no provenance/adoption fields in its schema.",
+    "Do not add ad hoc Atlas fields for provenance. Put provenance and adoption history in durable evidence JSON and point verification_ref to it.",
+    "C03 evidence distinguishes accepted candidate, exact verification, canonical transition, and canonical_main_mutated=false; C04 evidence explicitly says not launched and product execution unauthorized."
+  ],
+  "ambiguities_and_gaps": [
+    "No standalone schemas were found for controller-state.json or progress.json; their shapes are consumed by scripts and handoff docs.",
+    "Current atlas.json includes implementation_authorization_required and implementation_authorization_ref fields although the published Atlas JSON Schema node definition sets additionalProperties=false; the runtime verifier passes this Atlas, demonstrating schema/runtime drift.",
+    "The verifier's candidate shape rejects extension fields in the schema conceptually, yet current H3-C03 candidate_generation contains execution_base_A_sha, activation_head_B_sha, and activation_head_B_tree. A minimal successor should avoid spreading this pattern and use verification_ref evidence instead.",
+    "B-AUX v2 handoff artifact was not present under .orchestration/remaining-work/runs/H3-B05 on this base; its exact expected path/schema cannot be confirmed from this snapshot.",
+    "Progress arithmetic is not enforced by the Atlas verifier; explicit derivation evidence exists as a sibling artifact but the controller link currently points at it."
+  ],
+  "checks": {
+    "base_sha_observed": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "atlas_verifier_command": "PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py",
+    "atlas_verifier_result": "PASS",
+    "initial_help_without_src_path": "ModuleNotFoundError: No module named 'gate0'; setting PYTHONPATH=src resolves repository package import",
+    "memo_json_parse": "PASS (python3 -m json.tool)",
+    "git_diff_check": "PASS (git diff --check after staging)"
+  },
+  "recommendation": "Successor-root minimal write should touch atlas.json, progress.json, controller-state.json, derivation-evidence.json, and one adoption/compatibility receipt only where needed. Preserve C03 fields exactly. For A06/A07, only set VERIFIED after compatibility gates, set candidate_generation to exact sha/tree/core/overlay/contracts supported by schema, and set verification_ref to a durable receipt explicitly documenting historical provenance and compatibility disposition. Keep B05 non-accepted/waiting until B-AUX v2 evidence is supplied. Keep C04 and E05 PLANNED. Run atlas verifier plus deterministic progress reconciliation and structural JSON/schema checks before accepting the successor root."
+}
