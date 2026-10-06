@@ -61,5 +61,5 @@
     }
   ],
   "TERMINAL_STATUS": "DONE",
-  "PUSH_STATUS": "PENDING"
+  "PUSH_STATUS": "NON_FORCE_PUSHED to origin/verification/h3-e03-lineage-successor-20261006-g01; terminal receipt commit 168f970f was pushed successfully."
 }
