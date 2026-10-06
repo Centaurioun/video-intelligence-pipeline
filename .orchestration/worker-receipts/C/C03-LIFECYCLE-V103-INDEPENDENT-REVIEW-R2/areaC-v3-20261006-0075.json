@@ -42,11 +42,12 @@
   "REVIEW_BRANCH": "review/c03-lifecycle-v103-removal-areaC-v3-0075",
   "REVIEW_HEAD": "59c23f3dfd5922994c19919c809a2aab9485334b",
   "WRITE_SCOPE": "unique terminal review receipt only",
-  "PUSH_STATUS": "PENDING_AFTER_FETCH",
+  "PUSH_STATUS": "PASS_NON_FORCE_FAST_FORWARD",
   "PRE_PUSH_CHECKS": {
     "receipt_json": "PASS",
     "git_diff_check": "PASS",
     "high_confidence_secret_scan": "PASS_NO_TRACKED_MATCHES",
     "workspace_verifier": "FAIL_BASELINE: local branch is not main; reference-pack source/map integrity INPUT_NOT_AVAILABLE; 3 unauthorized historical source files (multi_source_index.py, multi_source_lifecycle.py, semantic_index.py)"
-  }
+  },
+  "DURABLE_HANDOFF_COMMIT": "787e0c7b"
 }
