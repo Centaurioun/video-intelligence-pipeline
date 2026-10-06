@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-dependency-refresh.v1",
+  "area": "C",
+  "checked_at": "2026-10-06T17:07:26Z",
+  "canonical_main": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "H3_B05": {
+    "atlas_state": "READY",
+    "adopted_candidate_evidence_on_main": false,
+    "status": "NOT_SATISFIED_FOR_H3_C05_LAUNCH"
+  },
+  "H3_C05": {
+    "atlas_state": "PLANNED",
+    "hard_dependencies": [
+      "H3-C04",
+      "H3-B05"
+    ],
+    "status": "LOCKED"
+  },
+  "consumed_contract_fingerprints_match_frozen_C05_core": true,
+  "fingerprints": {
+    "coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+    "cli": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+    "retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+  },
+  "next_reconciliation": "After accepted C04, refresh exact C04 head, inspect C04/C05 seam deltas including real_source_service.py/lifecycle/recovery, and require adopted B05 consumer/source authority. Mark C05 DIRTY_BY_CONTRACT_DELTA if frozen consumed semantics change.",
+  "evidence_source": "Read-only dependency mapping against fetched origin/main; no files changed by helper. C05 remains outside current dispatch frontier."
+}
