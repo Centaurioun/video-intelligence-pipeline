@@ -1,0 +1,51 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E03-REAL-PLAN-ASSEMBLY-20261006-g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "terminal_status": "DONE",
+  "TASK": "H3-E03 real-plan multi-selection assembly and sealed readback",
+  "STATUS": "DONE",
+  "BASE_SHA": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "HEAD_SHA": "afee3b49c01ff0a76fd322a9a90d939a5646db30",
+  "HEAD_TREE": "0c618ec523418b2719b3ec1b592e162e25a3966e",
+  "CHANGED_PATHS": [
+    "src/vip_fvs/real_plan.py",
+    "tests/vip_fvs/unit/test_real_plan.py",
+    ".orchestration/remaining-work/runs/H3-E03/lanes/real-plan-assembly/g01.json",
+    ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json"
+  ],
+  "FOCUSED_TESTS": {
+    "required_exact_command": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py",
+      "result": "BLOCKED_AT_COLLECTION",
+      "evidence": "ModuleNotFoundError: No module named 'persistent_local_index'; this repository source package resides under experiments/."
+    },
+    "recovered_command": {
+      "command": "PYTHONPATH=src:.:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py",
+      "result": "PASS",
+      "summary": "10 passed"
+    },
+    "git_diff_check": "PASS",
+    "tdd_red": "Observed 7 passed and 2 expected failures for missing RealPlanSelection/builder with the repository source root included."
+  },
+  "CANDIDATE_GENERATION": "g01",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    {
+      "id": "ENV-REAL-PLAN-PYTHONPATH-001",
+      "status": "RECOVERED_FOR_VERIFICATION",
+      "evidence": "The mandated command's PYTHONPATH omits experiments/, so test collection cannot import persistent_local_index. The shared environment was not modified; adding the existing experiments/ source root yielded a clean focused run."
+    }
+  ],
+  "DURABLE_HANDOFF": {
+    "implementation_commit": "afee3b49c01ff0a76fd322a9a90d939a5646db30",
+    "implementation_tree": "0c618ec523418b2719b3ec1b592e162e25a3966e",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-REAL-PLAN-ASSEMBLY/g01.json",
+    "summary": "Added deterministic multi-selection REAL plan assembly with per-selection ACCEPT/measured/source pins, exact revision targeting, Gate-3 same-track overlap enforcement, immediate-prior lineage, fresh decisions for successor selections, and sealed v2 readback. Kept the single-selection builder and sealed v1 readback path. export_eligible remains false."
+  },
+  "UNLOCKS": [],
+  "PUSH_STATUS": "IMPLEMENTATION_COMMIT_PUSHED; RECEIPT_COMMIT_PUSH_PENDING_AT_RECEIPT_CREATION"
+}
