@@ -1,0 +1,45 @@
+{
+  "schema_version": "h3-e04-worker-lane.v1",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11",
+  "status": "NEEDS_CONTEXT",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "evidence": "This peer worker was dispatched with MODEL=Luna and REASONING=Medium."
+  },
+  "base": {
+    "sha": "3895e60f388c05db093b8dbd9ac4ef6ce58fe63b",
+    "tree": "7b3fa1b6be62467be85fa2773403437f33ec4257"
+  },
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
+  "candidate_generation": "g11 terminal checkpoint",
+  "problem_ids": ["H3-E04-MULTIPLACEMENT-PROVENANCE-001"],
+  "requested_routing": "Implement bounded ordered RealPlanSelection lineage cross-validation, preserving sealed provenance.",
+  "observed_routing": "NEEDS_CONTEXT: the accepted plan does not bind the exact ReviewBundle record/dependency digests or HumanDecisionArtifact record digest required to safely validate authorization pins.",
+  "evidence": {
+    "real_plan_selection_validation": "src/vip_fvs/real_plan.py::_validate_pins checks bundle and decision pins before plan construction.",
+    "plan_projection": "to_gate3_editorial_decision retains decision_id, principal, refinement, revision, ACCEPT class, rationale, and accepted interval; it does not retain the HumanDecisionArtifact record digest or bundle digests.",
+    "plan_artifact_boundary": "build_real_edit_plan_from_selections returns RealPlanArtifacts with the plan, placements, mappings, and projected decisions only. load_real_plan reconstructs the same plan-only artifacts.",
+    "risk": "A supplied RealPlanSelection could match the projected plan while carrying distinct exact sealed bundle/decision records; v2 authorization arrays would then be pinned to records not proven by the accepted plan."
+  },
+  "tdd": {
+    "first_red_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+    "first_red_result": "FAILED (1 failed in 0.20s): vip_fvs.local_preview.PreviewRefusal: UNSUPPORTED_PLAN_LAYOUT: only one contiguous video placement is supported",
+    "test_added": "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+    "implementation": "Not attempted because exact accepted-plan-to-sealed-lineage linkage cannot be proven within the packet write domain."
+  },
+  "changed_paths": [
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g11.json",
+    ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json"
+  ],
+  "product_changes": false,
+  "required_context": "An upstream accepted-plan contract or trusted producer attestation must bind each ordered ReviewBundle record digest, dependency digest, and full HumanDecisionArtifact record digest to the exact placements/refinements/projected decisions. Such an upstream change is outside this worker write domain and prohibited for g11.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json"
+}

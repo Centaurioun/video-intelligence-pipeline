@@ -10,6 +10,7 @@ import subprocess
 import pytest
 
 from tests.vip_fvs.unit.test_review_bundle import payload
+from tests.vip_fvs.unit.test_real_plan import _accept, _bundle
 from vip_fvs.human_decision import create_human_decision
 from vip_fvs.real_plan import RealPlanSelection, build_real_edit_plan, build_real_edit_plan_from_selections
 from vip_fvs.review_bundle import ReviewBundle
@@ -47,6 +48,33 @@ def _authorization(artifacts, source: Path, output_root: Path) -> PreviewAuthori
         ffmpeg_tool_digest=ffmpeg["sha256"],
         tool_config_digest=tool_configuration_digest(probe, ffmpeg),
         expires_at="2099-01-01T00:00:00Z",
+    )
+
+
+def test_two_placement_generated_plan_preview_is_supported(tmp_path: Path):
+    """A generated, sealed two-placement successor reaches the preview renderer."""
+    first, second = _bundle("-generated-multi-a"), _bundle("-generated-multi-b", "rev-generated-multi-b")
+    prior = build_real_edit_plan_from_selections(
+        [RealPlanSelection(first, _accept(first, decision_id="generated-multi-prior"))],
+        plan_id="generated-multi-plan", plan_revision=1,
+    )
+    selections = [
+        RealPlanSelection(first, _accept(first, decision_id="generated-multi-a", target_plan_revision=2),
+                          timeline_start_ticks=0),
+        RealPlanSelection(second, _accept(second, decision_id="generated-multi-b", target_plan_revision=2),
+                          timeline_start_ticks=40),
+    ]
+    artifacts = build_real_edit_plan_from_selections(
+        selections, plan_id="generated-multi-plan", plan_revision=2, prior_revision=prior.plan,
+    )
+    source = Path(first.payload["source"]["probe_artifact_ref"]).with_name("vip-fvs-v3-plan-fixture-generated-multi-a.mp4")
+    authorization = _authorization(artifacts, source, tmp_path / "generated-multi-output")
+    LocalPreviewAdapter().render_plan_preview(
+        artifacts, authorization=authorization,
+        source_paths={"rev-1": source, "rev-generated-multi-b": Path(second.payload["source"]["probe_artifact_ref"]).with_name(
+            "vip-fvs-v3-plan-fixture-generated-multi-b.mp4")},
+        output_root=authorization.output_root, ffprobe_executable=FFPROBE,
+        ffmpeg_executable=FFMPEG, producer_attempt_id="generated-multi-plan-producer",
     )
 
 
