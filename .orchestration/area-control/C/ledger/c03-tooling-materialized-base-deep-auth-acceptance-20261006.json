@@ -1,0 +1,51 @@
+{
+  "schema_version": "area-gate-acceptance.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH",
+  "disposition": "ACCEPTED_AS_VERIFIED_TASK6_SUPPORT_ONLY",
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+    "sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+    "parent": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "terminal_branch_head": "c08d4913a312c5f52dbd122d6ec4054e80c3550e",
+    "terminal_receipt_blob": "e572c3a7ecb633c81098bdc93a138e05a0fdb2ff",
+    "changed_paths": [
+      "scripts/remaining_work_materialized_base.py",
+      "tests/scripts/test_materialized_base_validation.py"
+    ]
+  },
+  "independent_review": {
+    "generation": "areaC-v3-20261006-0051",
+    "branch": "review/c03-tooling-materialized-base-deep-auth-areaC-v3-0051",
+    "head": "2a387126cad1cdf37ac8da1f412de82f532c42c9",
+    "receipt_blob": "830717eabec5e07535f1c899cf0b78bf5434e638",
+    "result": "APPROVE"
+  },
+  "exact_verification": {
+    "generation": "areaC-v3-20261006-0055",
+    "branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0055",
+    "head": "4046b65d82fc07b85ce2587a35f2e3c485c3bc23",
+    "receipt_blob": "e00767acd66ad6378059cd84fcbbebf2e0ce8c7a",
+    "result": "VERIFIED_PASS",
+    "candidate_sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "combined_five_file_suite": "223 passed",
+    "atlas_verifier": "PASS --require-prompt-metadata",
+    "diff_check": "PASS",
+    "gitleaks": "PASS",
+    "workspace_verifier": "FAIL_INHERITED_FINDINGS_PRESERVED; as recorded in immutable receipt"
+  },
+  "scope": "Separate tooling support evidence for Task6 candidate preflight only. It is not a replacement for any product candidate and authorizes no C03 dispatch.",
+  "task5_disposable_context": {
+    "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "candidate_accepted_separately": true,
+    "used_only_as_verification_context": true
+  },
+  "prior_verification_generation": {
+    "generation": "areaC-v3-20261006-0053",
+    "status": "NEEDS_CONTEXT",
+    "receipt_blob": "971d1d4e9e6955ba1d802ae69489c6d3c0237ee2",
+    "root_cause": "Accepted Task4 A activates v1.0.2; combined suite expects v1.0.3, which was supplied as disposable context by exact Task5 B candidate."
+  },
+  "created_at": "2026-10-06T08:57:15Z"
+}

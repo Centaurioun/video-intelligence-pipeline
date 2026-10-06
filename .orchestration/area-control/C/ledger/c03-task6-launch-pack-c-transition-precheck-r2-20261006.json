@@ -1,0 +1,69 @@
+{
+  "schema_version": "area-transition-precheck.v1",
+  "area": "C",
+  "transition": "TASK5_B_TO_TASK6_LAUNCH_PACK_C",
+  "status": "READY_FOR_TASK6_DISPATCH",
+  "generation": "areaC-v3-20261006-0056",
+  "fresh_fetch_at": "2026-10-06T08:57:15Z",
+  "project_authority": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "B_AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "planning": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "runtime_package": "68315403d288f124892f03b6552fef7f1dd3f54e"
+  },
+  "accepted_predecessors": {
+    "execution_base_A": {
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+      "terminal_branch_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3"
+    },
+    "activation_head_B": {
+      "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+      "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+      "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+      "terminal_branch_head": "84aadd813231ad27cea9d25f4766707efa49407f",
+      "independent_review": "APPROVE at d17550e736944df23daf9791c2f10661a3a0a0f6 receipt blob 5462fe52e11dc160f7247462a62ea79083ea5228",
+      "exact_verification": "VERIFIED_PASS at 4700524445e047880831ae35f91a558684dd72e6 receipt blob bb783e716ed8a3a7d7c0dcd56f78db8e4e54ac82"
+    },
+    "tooling_deep_auth_support": {
+      "sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+      "tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+      "review": "APPROVE at 2a387126cad1cdf37ac8da1f412de82f532c42c9 receipt blob 830717eabec5e07535f1c899cf0b78bf5434e638",
+      "verification": "VERIFIED_PASS at 4046b65d82fc07b85ce2587a35f2e3c485c3bc23 receipt blob e00767acd66ad6378059cd84fcbbebf2e0ce8c7a",
+      "scope": "preflight support only; not a replacement for B"
+    }
+  },
+  "fresh_dependencies": {
+    "H3_B02": {"state": "VERIFIED", "sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc", "tree": "bf65b439798ab9484b77135406fdbf36256f98aa"},
+    "H3_C02": {"state": "VERIFIED", "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1", "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5"},
+    "persistent_index_indexer": {"current_integration_registry_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40", "accepted_transition_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"},
+    "DCM1": {"sha": "da993f1f009486d9b092fa6325db965882cc2e09", "tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e"}
+  },
+  "activation_scope": {
+    "H3_C03": "READY only on exact accepted B",
+    "H3_C04": "PLANNED",
+    "H3_C05": "PLANNED",
+    "owner_decision": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01=A; successor enumeration/snapshot remains excluded"
+  },
+  "launch_selection": {
+    "batch": "batch-009",
+    "selected": ["H3-C03"],
+    "excluded": ["H3-E02", "all other non-C03 tasks"],
+    "generated_at_head": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "state": "GENERATED_NOT_DISPATCHED",
+    "reason": "Approved C03 plan requires excluding every other READY task from this batch."
+  },
+  "prior_blocked_generation": {
+    "generation": "areaC-v3-20261006-0034",
+    "candidate_head": "3f52d4bafb8e6413203fee62a286a41a099f4f61",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "disposition": "PRESERVED_BLOCKED_NOT_REUSABLE"
+  },
+  "boundaries": {
+    "C03_dispatch": "NOT_AUTHORIZED",
+    "C04_C05": "REMAIN_LOCKED",
+    "canonical_main_integration_Atlas_controller_and_B_AUX_mutated": false
+  },
+  "created_at": "2026-10-06T08:57:15Z"
+}
