@@ -1,0 +1,117 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-DCM1-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0006",
+  "status": "DONE",
+  "disposition": "APPROVE",
+  "result": "APPROVE",
+  "findings": [
+    {
+      "severity": "BOUNDARY_CONCERN",
+      "finding": "The two new source files src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py are in the frozen manifest and match their declared owner blobs, so they are within this exact materialization task. scripts/verify-workspace.sh nevertheless reports both as UNAUTHORIZED under its current source allowlist. This does not invalidate exact-byte materialization approval, but it remains a material acceptance concern before treating these paths as authorized for use or treating this candidate as support for C03 launch. No authority change or verifier expansion is implied by this receipt."
+    },
+    {
+      "severity": "BOUNDARY_CONCERN",
+      "finding": "Reference-pack source/map integrity remains INPUT_NOT_AVAILABLE in the workspace verifier. This is outside the frozen 18-path product task and provides no positive integrity evidence; it remains unresolved for any later acceptance that depends on reference-pack integrity."
+    }
+  ],
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "branch": "review/c03-dcm1-20261006-areaC-v3-0006",
+  "base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+  "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+  "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+  "candidate_branch": "integration/c03-dcm1-20261006-areaC-v3-0001",
+  "candidate_terminal_head": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+  "candidate_push_mode": "NON_FORCE",
+  "candidate_push_verified_remote_sha": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+  "reviewed_candidate_paths": 18,
+  "checks": {
+    "remote_heads": {
+      "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "origin_candidate_branch": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+      "result": "PASS"
+    },
+    "candidate_identity": "PASS exact candidate SHA and tree match packet",
+    "manifest": {
+      "source_commit": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+      "source_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+      "raw_file_sha256": "f2588f819491b79530f76b4f4ee1682bb72901d866363fdab9b4f1d55bb79d14",
+      "declared_self_excluded_canonical_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+      "result": "PASS canonical digest confirmed per frozen Task1 packet note"
+    },
+    "materialization": {
+      "unique_paths": 18,
+      "REPLACE": 14,
+      "ADD": 4,
+      "DELETE": 0,
+      "candidate_diff_path_set_equals_manifest": true,
+      "candidate_target_blobs_match": "18/18",
+      "owner_candidate_target_blobs_match": "18/18",
+      "current_integration_source_or_absence_matches_manifest": "18/18",
+      "additional_tracked_product_paths": 0,
+      "authority_files_altered": false,
+      "result": "PASS"
+    },
+    "worker_receipt": {
+      "status": "DONE",
+      "worker_mode": "PEER_THREAD",
+      "candidate_sha_tree_match": true,
+      "manifest_sha256_match": true,
+      "candidate_push_mode": "NON_FORCE",
+      "declared_target_blob_map_count": 18,
+      "declared_test_results_validated": true,
+      "worker_zero_commit_zero_byte_gitleaks_scan": "INEFFECTIVE_NOT_COUNTED"
+    },
+    "required_tests_rerun": [
+      {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_space.py experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_search.py experiments/persistent_local_index/tests/test_search_materialization.py",
+        "exit_status": 0,
+        "result": "160 passed in 6.04s"
+      },
+      {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/integration/test_multi_source_indexing.py",
+        "exit_status": 0,
+        "result": "48 passed in 0.21s"
+      },
+      {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/vip_fvs experiments/persistent_local_index",
+        "exit_status": 0,
+        "result": "passed"
+      },
+      {
+        "command": "git diff --check 2cd6095587a957575f02c2b996e881ee26c6285a da993f1f009486d9b092fa6325db965882cc2e09",
+        "exit_status": 0,
+        "result": "passed"
+      }
+    ],
+    "effective_gitleaks_evidence": {
+      "source": "origin/controller/area/C:.orchestration/area-control/C/ledger/c03-dcm1-gitleaks-supplement-20261006.json",
+      "candidate_range": "2cd6095587a957575f02c2b996e881ee26c6285a..da993f1f009486d9b092fa6325db965882cc2e09",
+      "commits_scanned": 1,
+      "bytes_scanned_approx": 100372,
+      "exit_status": 0,
+      "findings": [],
+      "result": "PASS effective supplementary scan; worker's 0-commit/0-byte scan was not counted"
+    },
+    "workspace_verifier": {
+      "exit_status": 1,
+      "findings": [
+        "local branch is not main (expected for this review lane)",
+        "reference-pack source/map integrity INPUT_NOT_AVAILABLE",
+        "src/vip_fvs/multi_source_index.py outside verifier source allowlist (manifest ADD; within exact task paths)",
+        "src/vip_fvs/semantic_index.py outside verifier source allowlist (manifest ADD; within exact task paths)"
+      ],
+      "materialization_scope_result": "candidate task boundary satisfied; authorization remains a separate unresolved acceptance concern as stated above"
+    }
+  },
+  "push_mode": "NON_FORCE",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-DCM1-INDEPENDENT-REVIEW/areaC-v3-20261006-0006.json"
+}
