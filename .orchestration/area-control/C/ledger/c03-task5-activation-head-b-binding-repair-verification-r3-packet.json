@@ -1,0 +1,102 @@
+{
+  "schema_version": "area-gate-packet.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R3",
+  "worker_generation": "areaC-v3-20261006-0050",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {
+    "family": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "parent": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4"
+  },
+  "exact_scope": "Read-only independent re-verification of the exact unchanged Task5 activation-head B binding-repair candidate. Do not alter candidate, accepted A, test-support candidates, product code, schemas, plans, Atlas/controller authority, or any other area.",
+  "predecessors": {
+    "accepted_A": {
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+    },
+    "C02": {
+      "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5"
+    },
+    "B02": {
+      "sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "tree": "bf65b439798ab9484b77135406fdbf36256f98aa"
+    },
+    "indexer_contract": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "DCM1": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "accepted_test_support": {
+      "Task4": {
+        "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+        "paths": [
+          "tests/scripts/test_remaining_work_contracts.py",
+          "tests/scripts/test_contract_transition_ledger_schema.py"
+        ]
+      },
+      "Task5": {
+        "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+        "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+        "paths": [
+          "tests/scripts/test_verify_remaining_work_atlas.py"
+        ]
+      }
+    }
+  },
+  "prior_gate_evidence": {
+    "review": {
+      "generation": "areaC-v3-20261006-0042",
+      "disposition": "APPROVE",
+      "receipt_blob": "5462fe52e11dc160f7247462a62ea79083ea5228"
+    },
+    "prior_exact_verification": {
+      "generation": "areaC-v3-20261006-0043",
+      "result": "VERIFIED_FAIL",
+      "receipt_branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0043",
+      "receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION/areaC-v3-20261006-0043.json",
+      "observed": "Every listed candidate check passed except workspace_verifier=FAIL_INHERITED_FINDINGS_PRESERVED; that check records only the already documented branch/reference-pack/source-authorization baseline findings. The terminal status therefore needs independent adjudication against the packet criteria."
+    },
+    "accepted_precedent": {
+      "candidate": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+      "receipt": ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-acceptance-20261006.json",
+      "workspace_verifier": "FAIL_INHERITED_FINDINGS_ONLY; exact four inherited findings were classified, and overall result was VERIFIED_PASS under the Task5 packet."
+    }
+  },
+  "required_checks": [
+    "Fresh-fetch and prove the exact candidate SHA/tree, parent, changed paths, terminal branch tip, immutable A/C02/B02/contract/DCM1 identities, and accepted support identities.",
+    "In a disposable exact-candidate worktree, overlay only the two accepted Task4 test files and the one accepted Task5 test file; keep support commits out of product-candidate identity.",
+    "Run exactly tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py using the authorized existing Python environment and process-local signer isolation if fixture commits require it.",
+    "Run scripts/verify-remaining-work-atlas.py --require-prompt-metadata against the exact candidate; validate top-level manifest_sha256, preserved execution_base_sha, dependencies, DCM1/A/18-blob bindings, record/overlay digest chain, C04/C05 locked, and no launch/dispatch state.",
+    "Run exact-range git diff --check and Gitleaks. Run scripts/verify-workspace.sh and report its exact findings without changing verifier, allowlist, reference-pack, or unrelated source.",
+    "Adjudicate status only from the task packet: workspace verifier findings explicitly classified as inherited and identical in kind to the already accepted Task5 predecessor are not by themselves candidate failures; VERIFIED_PASS still requires every candidate identity, scope, test, Atlas, binding, secret, and diff check to pass. Any additional or candidate-caused failure requires VERIFIED_FAIL with exact evidence."
+  ],
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R3/areaC-v3-20261006-0050.json"
+  ],
+  "forbidden": "Write only the unique terminal verification receipt in the assigned verifier branch. No candidate/source/test/schema/plan/authority/controller/product changes. Do not rewrite the prior receipt. Do not use support candidate SHA as the B product candidate.",
+  "candidate_worktree": "/private/tmp/c03-brepair-verification-20261006-g50",
+  "terminal_branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0050",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R3/areaC-v3-20261006-0050.json",
+  "terminal_statuses": [
+    "VERIFIED_PASS",
+    "VERIFIED_FAIL",
+    "NEEDS_CONTEXT",
+    "BLOCKED"
+  ],
+  "completion_transport": "Commit and non-force push terminal receipt; Git evidence is authoritative, no chat wait.",
+  "authority_snapshot": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "B_AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "runtime_package": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "controller_area_C_before_dispatch": "7dc1eeed78118940d8572964fc2ed6d053df5e99"
+  },
+  "created_at": "2026-10-06T08:29:02Z",
+  "routing_attempt": "Create top-level projectless thread with explicit model=gpt-6-luna and thinking=medium; do not proceed if creation rejects routing or routing is otherwise unconfirmed."
+}
