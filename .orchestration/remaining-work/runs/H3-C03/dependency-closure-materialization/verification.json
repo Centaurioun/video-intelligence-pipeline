@@ -1,0 +1,59 @@
+{
+  "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "checks": [
+    {
+      "command": "git diff --name-status 2cd6095587a957575f02c2b996e881ee26c6285a...da993f1f009486d9b092fa6325db965882cc2e09",
+      "exit_status": 0,
+      "result": "exactly 18 manifest paths, 14 modified and 4 added, no deletes"
+    },
+    {
+      "command": "verify candidate blobs against manifest target_blob for every path",
+      "exit_status": 0,
+      "result": "18 of 18 match"
+    },
+    {
+      "command": "git diff --check 2cd6095587a957575f02c2b996e881ee26c6285a...da993f1f009486d9b092fa6325db965882cc2e09",
+      "exit_status": 0,
+      "result": "passed"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_space.py experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_search.py experiments/persistent_local_index/tests/test_search_materialization.py",
+      "exit_status": 0,
+      "result": "160 passed in 5.88s; shared project interpreter reused by absolute path"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/integration/test_multi_source_indexing.py",
+      "exit_status": 0,
+      "result": "48 passed in 0.18s; shared project interpreter reused by absolute path"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/vip_fvs experiments/persistent_local_index",
+      "exit_status": 0,
+      "result": "passed; shared project interpreter reused by absolute path"
+    },
+    {
+      "command": "scripts/verify-workspace.sh",
+      "exit_status": 1,
+      "result": "three findings: expected integration branch is not main; reference-pack source/map integrity INPUT_NOT_AVAILABLE; new manifest ADD paths src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py are outside verifier source allowlist"
+    },
+    {
+      "command": "gitleaks git --pre-commit --redact=100 (isolated temporary index with exact base-to-candidate staged diff)",
+      "exit_status": 0,
+      "result": "0 commits scanned, ~0 bytes scanned, no leaks found; no match values exposed"
+    }
+  ],
+  "created_at": "2026-10-06T02:37:12+00:00",
+  "initial_local_interpreter_attempts": {
+    "exit_statuses": [
+      127,
+      127,
+      127
+    ],
+    "python_path": ".venv-gate0/bin/python",
+    "resolution": "reran successfully using existing project-root interpreter; no install or shared environment mutation"
+  },
+  "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+  "schema_version": "c03-dcm1-verification.v1",
+  "status": "DONE",
+  "task_packet_id": "C03-DCM1"
+}
