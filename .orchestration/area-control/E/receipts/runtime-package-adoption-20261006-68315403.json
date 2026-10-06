@@ -1,0 +1,37 @@
+{
+  "schema_version": "area-e-runtime-package-adoption-v1",
+  "receipt_id": "runtime-package-adoption-20261006-68315403",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "previous_recorded_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "adopted_current_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "basis": {
+    "fresh_fetch": true,
+    "current_remote_head": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "prior_goal_terminal_proof": ".orchestration/area-control/E/receipts/E02-reconciled-launch-continuation-terminal-20261006.json",
+    "new_goal_start_proof": ".orchestration/area-control/E/receipts/E03-successor-authority-new-goal-start-20261006.json",
+    "read_files": [
+      "docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md",
+      "docs/orchestration/PEER_WORKER_LIFECYCLE_V2.md",
+      ".orchestration/area-control/BOOTSTRAP.md",
+      ".orchestration/area-control/roles/implementer.toml",
+      ".orchestration/area-control/roles/reviewer.toml",
+      ".orchestration/area-control/roles/verifier.toml"
+    ],
+    "delta_summary": "The current runtime adds the project-bound invalid-arguments recovery rule and the detailed projectless bootstrap/routing-correction lifecycle. Existing Luna High controller and Luna Medium peer model policy is unchanged."
+  },
+  "operational_effect": {
+    "state_runtime_package_sha_updated": true,
+    "area_coordination_ref": "refs/heads/controller/area/E",
+    "controller_generation_preserved": "E-main-20261005T232713+0300",
+    "writer_claim_preserved": true,
+    "active_goal_preserved": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+    "active_g09_packet_or_branch_changed": false,
+    "project_authority_changed": false,
+    "canonical_main_changed": false,
+    "global_contract_registry_changed": false
+  },
+  "created_at": "2026-10-06T11:05:00+03:00"
+}
