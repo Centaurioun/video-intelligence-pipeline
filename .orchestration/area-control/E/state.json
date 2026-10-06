@@ -29,7 +29,7 @@
     {
       "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCHED",
+      "status": "PEER_EXECUTION_UNOBSERVED",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "clientThreadId": "client-new-thread:be75b8bd-4245-4da6-a1a6-41ccd767583e",
@@ -188,7 +188,8 @@
     ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json",
     ".orchestration/area-control/E/receipts/E02-peer-v2-resume-reconciliation-20261006.json",
     ".orchestration/area-control/E/tasks/H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-dispatch-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-git-checkpoint-20261006-g01.json"
   ],
   "updated_at": "2026-10-06T10:27:49.127876+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",

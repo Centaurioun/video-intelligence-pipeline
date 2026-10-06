@@ -1,0 +1,24 @@
+{
+  "schema_version": "area-controller-peer-git-checkpoint-v1",
+  "receipt_id": "H3-E03-plan-lineage-proposal-git-checkpoint-20261006-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01",
+  "candidate_branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+  "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "expected_terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01/g01.json",
+  "checkpoint": {
+    "transport": "authenticated HTTPS Git fetch; no chat APIs used",
+    "candidate_branch_observation": "ABSENT_AT_FIRST_BOUNDED_CHECKPOINT",
+    "terminal_receipt_observation": "ABSENT_WITH_BRANCH",
+    "lifecycle_state": "PEER_EXECUTION_UNOBSERVED",
+    "disposition": "KEEP_SINGLE_PEER_WRITER; NO_DUPLICATE; CONTINUE_OTHER_SAFE_AREA_WORK"
+  },
+  "other_frontier": {
+    "e05_core_sha": "main:9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "e05_hard_dependency": "H3-E04",
+    "e05_status": "LOCKED_UNTIL_ACCEPTED_E04"
+  },
+  "area_status": "RUNNING"
+}
