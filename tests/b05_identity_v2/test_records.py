@@ -121,7 +121,7 @@ def test_admitted_requires_all_gates_and_approved_attestation():
     assert api_module.aggregate_admission(fr,gates,attestation).status=="ADMITTED"
 
 
-@pytest.mark.parametrize("mutation",["empty","missing","duplicate","wrong_identity","forged_digest"])
+@pytest.mark.parametrize("mutation",["empty","missing","duplicate","wrong_identity","forged_digest","malformed","errors"])
 def test_aggregation_revalidates_gate_set_contents_and_edges(mutation):
     fr,_,_=final_fixture(); api_module=api(); valid=api_module.validate_gate_set(_gates(fr),fr)
     schema=json.loads((ROOT/"schemas/b05-identity-processor-v2/owner-attestation.v2.json").read_text())
@@ -132,6 +132,8 @@ def test_aggregation_revalidates_gate_set_contents_and_edges(mutation):
     elif mutation=="wrong_identity":
         changed=[dict(g) for g in valid.results]; changed[0]["candidate_identity_sha256"]="f"*64
         forged=api_module.GateSetResult("VALID",tuple(changed),dict(valid.digests))
+    elif mutation=="malformed": forged=api_module.GateSetResult("VALID",("not-a-gate-record",)+valid.results[1:],dict(valid.digests))
+    elif mutation=="errors": forged=api_module.GateSetResult("VALID",valid.results,dict(valid.digests),("VALIDATION_ERROR",))
     else: forged=api_module.GateSetResult("VALID",valid.results,{k:"0"*64 for k in valid.digests})
     assert api_module.aggregate_admission(fr,forged,attestation).status=="NOT_ADMITTED"
 

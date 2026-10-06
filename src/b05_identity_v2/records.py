@@ -103,6 +103,8 @@ def validate_gate_set(gates: Sequence[Mapping[str, object]], final_identity: Fin
         return GateSetResult("INVALID",tuple(gates),{},("GATE_COUNT_INVALID",))
     by_id: dict[str,Mapping[str,object]]={}
     for gate in gates:
+        if not isinstance(gate,Mapping):
+            return GateSetResult("INVALID",tuple(gates),{},("GATE_RECORD_TYPE_INVALID",))
         gate_id=gate.get("gate_id")
         if gate_id not in _GATE_KEYS or gate_id in by_id:
             return GateSetResult("INVALID",tuple(gates),{},("GATE_ID_INVALID_OR_DUPLICATE",))
@@ -123,10 +125,15 @@ def aggregate_admission(final_identity: FinalIdentity, gates: GateSetResult, att
     approved=validate_owner_attestation(attestation,final_identity,final_identity.license_disposition_record_sha256)
     # GateSetResult is a convenience dataclass, not an unforgeable trust token.
     # Re-validate its complete contents and independently recompute every edge.
-    fresh=validate_gate_set(gates.results,final_identity) if isinstance(gates,GateSetResult) else GateSetResult("INVALID",(),{},("GATE_SET_TYPE_INVALID",))
-    gate_set_valid=(gates.status=="VALID" and fresh.status=="VALID"
-        and dict(gates.digests)==dict(fresh.digests)
-        and set(gates.digests)==set(_GATE_KEYS))
+    try:
+        fresh=validate_gate_set(gates.results,final_identity) if isinstance(gates,GateSetResult) else GateSetResult("INVALID",(),{},("GATE_SET_TYPE_INVALID",))
+        gate_set_valid=(isinstance(gates,GateSetResult) and gates.status=="VALID" and not gates.errors
+            and fresh.status=="VALID" and isinstance(gates.digests,Mapping)
+            and dict(gates.digests)==dict(fresh.digests)
+            and set(gates.digests)==set(_GATE_KEYS))
+    except (AttributeError, TypeError, ValueError):
+        fresh=GateSetResult("INVALID",(),{},("GATE_SET_MALFORMED",))
+        gate_set_valid=False
     admitted=gate_set_valid and all(g.get("status")=="PASS" for g in fresh.results) and approved
     digests=dict(fresh.digests) if fresh.status=="VALID" else {}
     return AggregationResult("ADMITTED" if admitted else "NOT_ADMITTED",final_identity.candidate_identity_sha256,str(final_identity.record["purpose"]),digests,record_digest("owner_attestation",dict(attestation)) if approved else None)

@@ -209,7 +209,7 @@
       ]
     },
     {
-      "requirement": "aggregation independently revalidates exactly four identity-bound gate records and their digest map, including forged GateSetResult instances",
+      "requirement": "aggregation independently revalidates exactly four identity-bound gate records and their digest map; forged, incomplete, duplicate, mismatched, errored, or malformed GateSetResult instances fail closed",
       "module": "test_records.py",
       "tests": [
         "test_aggregation_revalidates_gate_set_contents_and_edges"
