@@ -1,0 +1,43 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G03",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "BOUNDED_SUCCESSOR_DESIGN_REPAIR_AFTER_INDEPENDENT_REVIEW",
+  "base_sha": "6d37339082bed58369157c7fc7e105e6989c2e40",
+  "base_tree": "94b211509e4d329f733d53cd5746a34e4299c832",
+  "review_sha": "ac25979c9251f555d7d18a38ad58f79b7c5c7771",
+  "review_tree": "f1fe5baf21250445fdc733b0de91bf02ae088cad",
+  "candidate_branch": "planning/baux-processor-binding-design-repair-20261006-g03",
+  "candidate_worktree": "/private/tmp/baux-processor-binding-design-repair-20261006-g03",
+  "write_domain": [
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design-repair-baux-20261006-g03.md",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.v4-baux-20261006-g03.json",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g03.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G03/g03.json"
+  ],
+  "read_scope": [
+    "Exact G02 v3 proposal/schema/checklist and terminal receipt at candidate terminal 6d37339082bed58369157c7fc7e105e6989c2e40",
+    "Exact independent review memo/receipt at review terminal ac25979c9251f555d7d18a38ad58f79b7c5c7771 and reconciled findings in this packet",
+    "Original v1 and G01/G02 processor-binding review/repair evidence",
+    "G03/G04 identity owner packet and review, T1/Gen3 evidence, Manifest-v2 and SemanticSpace authorities referenced by v3"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Produce a non-authoritative successor proposal that resolves exact G03 review findings PB-RECEIPT-01, PB-RECEIPT-02, and PB-02-RESAMPLE-GATE without changing approved authority or product code. Preserve T1 PROCESSOR_BINDING=STILL_VERIFIED separately from future identity binding=INCOMPLETE and preserve PB-03 as provisional.",
+  "repair_requirements": [
+    "Remove trailing whitespace in successor memo/checklist. Independently run git diff --check over base..candidate and report exact result; do not claim PASS from a narrower range.",
+    "Correct or supersede receipt provenance so exact proposal subject SHA/tree and each observed remote tip/tree are accurately distinguished. Do not claim a receipt commit can attest its own final SHA. Parent will independently verify and record the final remote terminal SHA/tree after push.",
+    "Make unresolved resampling executable: while resample_vocabulary_status is UNRESOLVED_BLOCKED_PENDING_OWNER_AUTHORITY, the schema must reject do_resize=true regardless of resample value. Do not invent or whitelist resampling values. Preserve a clearly non-authoritative future path only if compatible with available authority.",
+    "Keep PB-01a strict parse requirements, PB-01b closure and exact-version fallback fail-closed, PB-01c deterministic single Manifest component mapping and null handling, PB-02 padding semantics, and PB-03 provisional placement intact.",
+    "Retain owner decision boundaries, no implementation/tests authority, no digest/admission, no T4/T5 dispatch, and no model/provider/external/protected-media activity."
+  ],
+  "forbidden": [
+    "No edits to v1/v2/v3 historical proposal, approved schema, product/test code, canonical authority, Atlas, contract registry, or B-AUX coordination state.",
+    "No candidate identity or processor digest computation/admission, T4/T5 dispatch, model execution/download, provider/cloud/external-evidence/protected-media activity."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G03/g03.json",
+  "terminal_status_enum": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+  "created_at": "2026-10-06T22:25:00+03:00"
+}
