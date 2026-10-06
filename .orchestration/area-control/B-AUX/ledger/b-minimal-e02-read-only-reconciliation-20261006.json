@@ -1,0 +1,40 @@
+{
+  "schema_version": "b-aux-bminimal-read-only-reconciliation-v1",
+  "task": "B-MINIMAL-PLUS-E02-VNEXT-READ-ONLY-RECONCILIATION",
+  "worker_mode": "CONTROLLER_INLINE",
+  "status": "BLOCKERS_REMAIN_OPEN",
+  "observed_at": "2026-10-06T19:42:46+03:00",
+  "fresh_refs": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "p0a_execution": "c0e46c8cc8cdef9ba1cd441c622966e271cc28df",
+    "area_c": "3158240aa2d7c10698f441d014519924876aa269",
+    "area_e": "eb11a63aa7fbd4dd7c54c9bf74736b0a71076f4c"
+  },
+  "p0a": {
+    "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+    "remote_ref_status": "ABSENT_ON_FRESH_LS_REMOTE",
+    "candidate_root": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "candidate_root_disposition": "PROPOSED_ONLY_NOT_CERTIFIED_UNIQUE",
+    "expected_old_disposition": "NO_APPROVED_NORMAL_GITHUB_PUSH_BINDS_THE_PREVIOUSLY_RECORDED_EXPECTED_OLD_SHA_WITHOUT_FORCE_WITH_LEASE_OR_SERVER_SIDE_EXACT_OLD_GUARD",
+    "open_problems": ["P0A-REMOTE-EXPECTED-OLD", "P0A-ROOT-INVENTORY-COMPLETENESS"],
+    "bootstrap_performed": false,
+    "p0b_p1_authorized": false
+  },
+  "area_ownership": {
+    "C": {
+      "status": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+      "generation": "c-main-20261005-2323z",
+      "active_tasks": [],
+      "waits": ["H3-C04", "H3-C05"]
+    },
+    "E": {
+      "status": "OWNER_ACTION_REQUIRED",
+      "generation": "E-main-20261005T232713+0300",
+      "active_or_recorded_tasks": "Current state contains active task records; product scope includes B-Minimal+ E02 and remains owned by E.",
+      "new_b_aux_writer_permitted": false
+    }
+  },
+  "disposition": "Do not launch a B-Minimal+ E02-vNext writer. P0A expected-old and accepted-root uniqueness remain unresolved, the authoritative ref is absent, and current C/E ownership is claimed. This independent read-only substream does not delay B05 identity reconciliation.",
+  "authority_mutated": false
+}
