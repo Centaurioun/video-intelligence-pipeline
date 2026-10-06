@@ -220,6 +220,184 @@ def test_multi_selection_plan_pins_each_source_and_is_deterministic(monkeypatch)
     assert built.plan.export_eligible is False
 
 
+def test_lineage_successor_rejects_nonsequential_explicit_order_before_build(monkeypatch):
+    from vip_fvs.real_plan import RealPlanSelection, build_real_edit_plan_from_selections
+
+    first = _bundle("-order-first", "rev-order-first")
+    second = _bundle("-order-second", "rev-order-second")
+    selections = [
+        RealPlanSelection(first, _accept(first, decision_id="decision-order-first"), order_index=1),
+        RealPlanSelection(second, _accept(second, decision_id="decision-order-second"), order_index=0),
+    ]
+    with pytest.raises(ValueError, match="order_index"):
+        build_real_edit_plan_from_selections(selections, plan_id="plan-order", plan_revision=1)
+
+
+def test_v3_lineage_build_roundtrip_and_rebind_preserve_order(monkeypatch, tmp_path: Path):
+    from vip_fvs.real_plan import (RealPlanSelection, build_real_edit_plan_from_selections,
+                                   build_real_edit_plan_from_selections_with_lineage,
+                                   load_real_plan, rebind_real_plan_selections, save_real_plan)
+
+    first = _bundle("-v3-first", "rev-v3-first")
+    second = _bundle("-v3-second", "rev-v3-second")
+    selections = (
+        RealPlanSelection(first, _accept(first, decision_id="decision-v3-first"), timeline_start_ticks=0),
+        RealPlanSelection(second, _accept(second, decision_id="decision-v3-second"), timeline_start_ticks=40),
+    )
+    artifacts = build_real_edit_plan_from_selections_with_lineage(selections, plan_id="plan-v3", plan_revision=1)
+    legacy_multi = build_real_edit_plan_from_selections(selections, plan_id="plan-v3", plan_revision=1)
+    assert [item.order_index for item in artifacts.lineage] == [0, 1]
+    assert [item.review_bundle_record_digest for item in artifacts.lineage] == [first.record_digest, second.record_digest]
+    assert artifacts.plan_digest == legacy_multi.plan_digest
+    explicit = (RealPlanSelection(first, selections[0].decision, timeline_start_ticks=0, order_index=0),
+                RealPlanSelection(second, selections[1].decision, timeline_start_ticks=40, order_index=1))
+    assert build_real_edit_plan_from_selections(explicit, plan_id="plan-v3", plan_revision=1).plan_digest == artifacts.plan_digest
+    path = save_real_plan(artifacts, tmp_path / "v3.json")
+    assert json.loads(path.read_text())["schema_version"] == "vip_fvs.real_plan.v3"
+    loaded = load_real_plan(path)
+    assert loaded.lineage == artifacts.lineage
+    assert loaded.plan_digest == artifacts.plan_digest
+    record = json.loads(path.read_text())
+    digest_before = record["record_digest"]
+    record["lineage"][0]["review_bundle_record_digest"] = "f" * 64
+    preimage = {key: value for key, value in record.items() if key != "record_digest"}
+    assert hashlib.sha256(json.dumps(preimage, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest() != digest_before
+    assert rebind_real_plan_selections(loaded, selections) == selections
+
+
+def test_v3_single_selection_builder_is_opt_in(monkeypatch, tmp_path: Path):
+    from vip_fvs.real_plan import (build_real_edit_plan_with_lineage, load_real_plan,
+                                   save_real_plan)
+
+    bundle = _bundle("-v3-single", "rev-v3-single")
+    artifacts = build_real_edit_plan_with_lineage(bundle, _accept(bundle, decision_id="decision-v3-single"),
+        plan_id="plan-v3-single", plan_revision=1)
+    assert len(artifacts.lineage) == 1
+    path = save_real_plan(artifacts, tmp_path / "single-v3.json")
+    assert json.loads(path.read_text())["schema_version"] == "vip_fvs.real_plan.v3"
+    assert load_real_plan(path).lineage == artifacts.lineage
+
+
+def test_v3_rebind_rejects_explicit_order_and_alternate_sealed_source(monkeypatch, tmp_path: Path):
+    from vip_fvs.real_plan import (RealPlanSelection, build_real_edit_plan_from_selections_with_lineage,
+                                   rebind_real_plan_selections, save_real_plan, load_real_plan)
+
+    first = _bundle("-v3-rebind-first", "rev-v3-rebind-first")
+    second = _bundle("-v3-rebind-second", "rev-v3-rebind-second")
+    selections = [RealPlanSelection(first, _accept(first, decision_id="decision-v3-r1"), timeline_start_ticks=0),
+                  RealPlanSelection(second, _accept(second, decision_id="decision-v3-r2"), timeline_start_ticks=40)]
+    artifacts = build_real_edit_plan_from_selections_with_lineage(selections, plan_id="plan-v3-r", plan_revision=1)
+    artifacts = load_real_plan(save_real_plan(artifacts, tmp_path / "v3-r.json"))
+    with pytest.raises(ValueError, match="cardinality"):
+        rebind_real_plan_selections(artifacts, selections[:1])
+    with pytest.raises(ValueError, match="invalid"):
+        rebind_real_plan_selections(artifacts, [object(), selections[1]])
+    reordered = [RealPlanSelection(first, selections[0].decision, timeline_start_ticks=0, order_index=1), selections[1]]
+    with pytest.raises(ValueError, match="order_index"):
+        rebind_real_plan_selections(artifacts, reordered)
+    alternate = _bundle("-v3-rebind-first-alternate", "rev-v3-rebind-first")
+    substituted = [RealPlanSelection(alternate, _accept(alternate, decision_id="decision-v3-r1"), timeline_start_ticks=0), selections[1]]
+    with pytest.raises(ValueError, match="source lineage"):
+        rebind_real_plan_selections(artifacts, substituted)
+
+
+def test_legacy_real_plan_has_no_lineage_and_cannot_rebind(monkeypatch, tmp_path: Path):
+    from vip_fvs.real_plan import (RealPlanSelection, build_real_edit_plan_from_selections,
+                                   load_real_plan, rebind_real_plan_selections, save_real_plan)
+
+    bundle = _bundle("-legacy-no-lineage", "rev-legacy-no-lineage")
+    selection = RealPlanSelection(bundle, _accept(bundle, decision_id="decision-legacy-no-lineage"))
+    legacy = build_real_edit_plan_from_selections([selection], plan_id="plan-legacy", plan_revision=1)
+    loaded = load_real_plan(save_real_plan(legacy, tmp_path / "legacy.json"))
+    assert loaded.lineage == ()
+    with pytest.raises(ValueError, match="verified v3"):
+        rebind_real_plan_selections(loaded, [selection])
+
+
+@pytest.mark.parametrize("field", [
+    "placement_id", "order_index", "refinement_id", "decision_id",
+    "review_bundle_record_digest", "review_bundle_dependency_digest", "human_decision_record_digest",
+])
+def test_v3_lineage_mutation_fails_rebind(monkeypatch, tmp_path: Path, field):
+    from hashlib import sha256
+    from vip_fvs.real_plan import (RealPlanSelection, build_real_edit_plan_from_selections_with_lineage,
+                                   load_real_plan, rebind_real_plan_selections, save_real_plan)
+
+    bundle = _bundle(f"-v3-mutate-{field}", f"rev-v3-mutate-{field}")
+    selection = RealPlanSelection(bundle, _accept(bundle, decision_id=f"decision-v3-mutate-{field}"))
+    artifacts = build_real_edit_plan_from_selections_with_lineage([selection], plan_id="plan-v3-mutate", plan_revision=1)
+    path = save_real_plan(artifacts, tmp_path / f"{field}.json")
+    record = json.loads(path.read_text())
+    record["lineage"][0][field] = (1 if field == "order_index" else
+        ("f" * 64 if field.endswith("digest") else "mutated-identity"))
+    preimage = {key: value for key, value in record.items() if key != "record_digest"}
+    record["record_digest"] = sha256(json.dumps(preimage, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+    path.write_text(json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n")
+    if field.endswith("digest"):
+        loaded = load_real_plan(path)
+        with pytest.raises(ValueError):
+            rebind_real_plan_selections(loaded, [selection])
+    else:
+        with pytest.raises(ValueError):
+            load_real_plan(path)
+
+
+@pytest.mark.parametrize("mutation", ["unknown_lineage_key", "bad_digest", "duplicate", "omitted", "extra",
+                                       "reordered", "unknown_version", "bad_record_digest",
+                                       "unknown_envelope_key",
+                                       "placement_omitted", "mapping_omitted", "decision_omitted",
+                                       "placement_digest_omitted", "mapping_digest_omitted"])
+def test_v3_loader_rejects_malformed_lineage_envelope(monkeypatch, tmp_path: Path, mutation):
+    from hashlib import sha256
+    from vip_fvs.real_plan import (RealPlanSelection, build_real_edit_plan_from_selections_with_lineage,
+                                   load_real_plan, save_real_plan)
+
+    first = _bundle(f"-v3-load-{mutation}-1", f"rev-v3-load-{mutation}-1")
+    second = _bundle(f"-v3-load-{mutation}-2", f"rev-v3-load-{mutation}-2")
+    selections = [RealPlanSelection(first, _accept(first, decision_id=f"decision-v3-load-{mutation}-1"), timeline_start_ticks=0),
+                  RealPlanSelection(second, _accept(second, decision_id=f"decision-v3-load-{mutation}-2"), timeline_start_ticks=40)]
+    artifacts = build_real_edit_plan_from_selections_with_lineage(selections, plan_id=f"plan-v3-load-{mutation}", plan_revision=1)
+    path = save_real_plan(artifacts, tmp_path / f"{mutation}.json")
+    record = json.loads(path.read_text())
+    if mutation == "unknown_lineage_key":
+        record["lineage"][0]["unknown"] = True
+    elif mutation == "bad_digest":
+        record["lineage"][0]["review_bundle_record_digest"] = "A" * 64
+    elif mutation == "duplicate":
+        record["lineage"][1] = dict(record["lineage"][0])
+    elif mutation == "omitted":
+        record["lineage"].pop()
+    elif mutation == "extra":
+        record["lineage"].append(dict(record["lineage"][-1]))
+    elif mutation == "reordered":
+        record["lineage"].reverse()
+    elif mutation == "unknown_version":
+        record["schema_version"] = "vip_fvs.real_plan.v4"
+    elif mutation == "unknown_envelope_key":
+        record["extra"] = True
+    elif mutation == "placement_omitted":
+        record["placements"].pop()
+    elif mutation == "mapping_omitted":
+        record["mappings"].pop()
+    elif mutation == "decision_omitted":
+        record["projected_decisions"].pop()
+    elif mutation == "placement_digest_omitted":
+        record["placement_digests"].pop()
+    elif mutation == "mapping_digest_omitted":
+        record["mapping_digests"].pop()
+    if mutation == "bad_record_digest":
+        record["record_digest"] = "f" * 64
+    else:
+        preimage = {key: value for key, value in record.items() if key != "record_digest"}
+        record["record_digest"] = sha256(json.dumps(preimage, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+    path.write_text(json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n")
+    with pytest.raises(ValueError):
+        load_real_plan(path)
+
+
 def test_multi_selection_refuses_same_track_overlap(monkeypatch):
     from vip_fvs.real_plan import RealPlanSelection, build_real_edit_plan_from_selections
 
