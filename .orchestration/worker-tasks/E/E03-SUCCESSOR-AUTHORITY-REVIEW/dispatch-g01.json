@@ -1,0 +1,16 @@
+{
+  "schema_version": "area-peer-routing-receipt-v1",
+  "task_packet_id": "E03-SUCCESSOR-AUTHORITY-REVIEW-g01",
+  "worker_mode": "PEER_THREAD",
+  "projectless_bootstrap": "ACCEPTED_WITHOUT_MODEL_OR_REASONING_OVERRIDE",
+  "thread_id": "01a10f9d-7c31-78c3-9e75-2e0b7fbef9c2",
+  "thread_id_role": "OPTIONAL_OBSERVATIONAL_METADATA",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED",
+  "corrective_routing_followup": "ACCEPTED",
+  "substantive_work_state": "INERT_UNTIL_START",
+  "candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+  "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json"
+}
