@@ -1,0 +1,37 @@
+{
+  "schema_version": "h3-e04-worker-lane.v1",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12",
+  "status": "NEEDS_CONTEXT",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "base": {
+    "sha": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+    "tree": "1e9c26a061586480de6fba5b943075fb48864ee0"
+  },
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g12",
+  "candidate_generation": "g12 terminal checkpoint",
+  "accepted_dependency": {
+    "e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "real_plan_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+  },
+  "problem_ids": ["H3-E04-MULTIPLACEMENT-PROVENANCE-001"],
+  "observed_blocker": "The accepted E03 v3 rebind API is not present in the exact g11 launch base, while the g12 exclusive write domain forbids updating src/vip_fvs/real_plan.py and its prohibitions forbid upstream E03 changes. The task requires invoking vip_fvs.real_plan.rebind_real_plan_selections before authorization construction, but no permitted dependency-integration or runtime-loading mechanism is specified. Implementing against the v2 module would fail closed provenance requirements; copying or recreating the v3 API in the E04 consumer would violate the contract.",
+  "evidence": {
+    "base_binding": "Exact task packet g11 SHA/tree match; HEAD was 22d1bdebb0565e0afc20ce102fc0b088ae87f3dc / 1e9c26a061586480de6fba5b943075fb48864ee0.",
+    "overlay_adoption": "Proposal and adopted overlay blob both d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd; adoption receipt records REVIEW=APPROVE and exact verification=VERIFIED_PASS.",
+    "g11_red": "Required two-placement generated-plan test was rerun on the exact g12 base and failed as expected with UNSUPPORTED_PLAN_LAYOUT.",
+    "e03_api_presence": "Accepted E03 v3 source blob d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df defines rebind_real_plan_selections; exact g11 base src/vip_fvs/real_plan.py is the prior v2 module and has no lineage/rebind API.",
+    "dependency_relationship": "E03 v3 accepted candidate is 50065fd071c17b3d014c5e0990055511716dd374 with tree a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b; its parent chain does not include the exact E04 g11 base (merge-base is E03 v2 9258dfcbb033e63d5658da49532879a28f3bec91)."
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g12.json",
+    ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12/g12.json"
+  ],
+  "product_changes": false,
+  "required_context": "Reconcile the task contract to provide the accepted E03 v3 module to g12 while preserving the required exact g11 launch SHA/tree and exclusive write domain, or authorize an explicit bounded dependency-integration mechanism. No product code was changed pending this consumed-contract contradiction."
+}
