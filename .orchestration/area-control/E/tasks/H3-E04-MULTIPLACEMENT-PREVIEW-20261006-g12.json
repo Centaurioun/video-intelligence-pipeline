@@ -1,0 +1,126 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E04-MULTIPLACEMENT-PREVIEW",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12",
+  "task_type": "SYNTHETIC_NON_PRODUCTION_PREVIEW_IMPLEMENTATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "authority": {
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "frozen_core_md_blob": "1eb8c71cf85498bfa9d92f719213ef330e0b8f9a1",
+    "overlay_successor_proposal": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-002.json",
+    "overlay_successor_proposal_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "overlay_version": "h3-e04-overlay-after-e03-lineage-provenance-successor-002-v1.0.0",
+    "overlay_shared_adoption_required_before_writer": true,
+    "accepted_e03_v2_preserved": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "accepted_e03_v3_candidate": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "accepted_e03_v3_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "accepted_e03_v3_acceptance": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json"
+  },
+  "base": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
+    "sha": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+    "tree": "1e9c26a061586480de6fba5b943075fb48864ee0",
+    "candidate_generation": "g11 terminal checkpoint"
+  },
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g12",
+    "worktree": "create from exact g11 terminal head",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12/g12.json",
+    "lane_record_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g12.json"
+  },
+  "dependency_reconciliation": {
+    "problem_id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+    "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json",
+    "consumed_contract_id": "vip_fvs_real_plan",
+    "previous_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+    "new_fingerprint": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+  },
+  "objective": "Implement the frozen H3-E04 multi-placement local NON_PRODUCTION_PREVIEW consumer using accepted E03 v3 lineage. Call read-only rebind_real_plan_selections(verified_v3_artifacts, exact_ordered_real_plan_selections) before authorization construction. Derive exact ordered ReviewBundle.record_digest, ReviewBundle.dependency_digest and HumanDecisionArtifact.record_digest pins from the revalidated sealed records; never trust caller digests/projections alone. Preserve the existing single-placement path and all frozen preview/output safety requirements.",
+  "implementation_contract": {
+    "lineage_rebind_api": "vip_fvs.real_plan.rebind_real_plan_selections(artifacts, selections)",
+    "source_api_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "order": "Preserve exact canonical placement order. Do not sort/reconstruct inputs. Fail closed on missing, extra, duplicate, reordered, malformed, unlinked or digest-mismatching records.",
+    "authorization": "Multi-placement requires exact v2 PreviewAuthorization pins for ordered placement/source sets and exact ordered review-bundle record/dependency and human-decision record digests. Preserve v1 preimage/single-placement behavior byte-for-byte.",
+    "temporal": "Use exact source-native measured integer PTS and compatible timeline timebase; no semantic/model timestamps and no seconds x nominal-FPS conversion.",
+    "render_scope": "Generated/synthetic fixture tests only; NON_PRODUCTION_PREVIEW only; output probed independently, bounded/private staging/atomic no-overwrite; sources immutable and hash-checked before/after; pinned ffmpeg/ffprobe and argv/config."
+  },
+  "required_behavior": [
+    "Re-run g11 two-placement generated-plan target; it must now pass against E03 v3 ordered lineage.",
+    "Reject missing/extra/duplicate/reordered selections and any mismatched placement/refinement/decision/source lineage.",
+    "Reject alternate sealed records with matching projected fields but different exact record/dependency/decision digests.",
+    "Verify ordered v2 authorization pins are derived from revalidated exact sealed records.",
+    "Retain single-placement compatibility, all frozen refusal cases and source/output/tool integrity checks."
+  ],
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/gate3/render_adapter.py",
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      ".orchestration/remaining-work/runs/H3-E04/",
+      ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12/g12.json"
+    ],
+    "forbidden_paths": [
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/review_bundle.py",
+      "src/vip_fvs/human_decision.py",
+      "schemas/**",
+      "frozen E04 core/overlay",
+      "Atlas/shared contract registry",
+      "other area refs",
+      "canonical main",
+      "protected/archive media",
+      "production/export artifacts"
+    ]
+  },
+  "tests": [
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "git diff --check"
+  ],
+  "tdd": {
+    "required": true,
+    "preimplementation_red": "g11 receipt records this exact two-placement generated-plan target failing with UNSUPPORTED_PLAN_LAYOUT before implementation; re-confirm RED on this exact g12 base before editing.",
+    "resource_lease": "FFMPEG_HEAVY=2 for generated real-tool integration; otherwise LIGHTWEIGHT_CPU_TEST."
+  },
+  "pre_writer_gates": {
+    "overlay_and_task_review": "APPROVE",
+    "overlay_and_task_exact_verification": "VERIFIED_PASS",
+    "adoption_receipt_required": true
+  },
+  "post_writer_gates": {
+    "independent_review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "consumer_fingerprint_reconciliation_required": true
+  },
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "commit_candidate": true,
+    "non_force_push_candidate": true,
+    "commit_non_force_push_unique_terminal_receipt": true,
+    "receipt_immutable_after_terminal_commit": true,
+    "completion_transport": "Git candidate branch and terminal receipt only; no waiting for chat"
+  },
+  "prohibitions": [
+    "No protected/archive media, provider/cloud calls, model changes/downloads, production render/export, Gate promotion, canonical-main integration, shared Atlas mutation, or changes to Gate-3 plan_digest/EditPlanRevision semantics.",
+    "No upstream E03/schema/shared contract changes; do not widen the frozen E04 core.",
+    "Never use v1/v2 E03 records to synthesize lineage."
+  ],
+  "status": "PREPARED_NOT_DISPATCHED_PENDING_OVERLAY_REVIEW_VERIFICATION_AND_ADOPTION"
+}

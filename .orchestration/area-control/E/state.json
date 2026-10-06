@@ -738,7 +738,9 @@
     "worker_branch_head": "938a820289083424b327a5b343938d53c12d2ec3",
     "accepted_e03_v3_sha": "50065fd071c17b3d5658da49532879a28f3bec91",
     "accepted_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
-    "new_consumed_contract_fingerprint": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+    "new_consumed_contract_fingerprint": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "successor_overlay_proposal": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-002.json",
+    "successor_task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12.json"
   },
   "latest_e04_g10_checkpoint_reconciliation_correction": ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reference-correction-20261006.json",
   "latest_e04_g10_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json",
@@ -893,5 +895,14 @@
     "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
     "review_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
     "verification_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02/g02.json"
+  },
+  "prepared_e04_successor": {
+    "overlay_proposal": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-002.json",
+    "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12.json",
+    "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12",
+    "accepted_e03_dependency": "50065fd071c17b3d014c5e0990055511716dd374",
+    "candidate_base": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+    "status": "PREPARED_PENDING_INDEPENDENT_OVERLAY_TASK_GATES_AND_ADOPTION"
   }
 }
