@@ -1237,7 +1237,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "G05_PREWRITER_GATES_DISPATCHED_GIT_RECONCILIATION_PENDING",
+    "status": "PREWRITER_GATES_ACCEPTED_WRITERS_UNLOCKED",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1262,7 +1262,7 @@
       "g04_review": "NEEDS_WORK",
       "g04_exact_verification": "VERIFIED_FAIL",
       "g05_review": "APPROVE_RECONCILED",
-      "g05_exact_verification": "DISPATCHED"
+      "g05_exact_verification": "VERIFIED_PASS_RECONCILED"
     },
     "product_writer_dispatched": false,
     "canonical_main_modified": false,
@@ -1386,6 +1386,8 @@
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g04.json",
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g05.json",
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-history-reconciliation-20261007-g02-g03.json"
-    ]
+    ],
+    "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-prewriter-gates-acceptance-20261007-g05.json",
+    "product_writers_dispatched": false
   }
 }
