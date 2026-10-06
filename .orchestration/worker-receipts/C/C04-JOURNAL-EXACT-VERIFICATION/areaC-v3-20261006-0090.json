@@ -1,0 +1,106 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C04-JOURNAL-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0090",
+  "task_id": "H3-C04",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model_identity": "NOT_EXPOSED",
+  "terminal_status": "DONE",
+  "disposition": "VERIFIED_PASS",
+  "candidate": {
+    "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "branch": "implementation/c04-journal-areaC-v3-0088",
+    "base_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "base_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+    "remote_branch_tip_after_fresh_fetch": "7ce0d9604aaa1a9c27494519093af1451209075d",
+    "remote_branch_tip_descends_from_candidate": true
+  },
+  "candidate_changed_paths": [
+    "src/vip_fvs/multi_source_recovery.py",
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/integration/test_multi_source_recovery.py"
+  ],
+  "write_scope": {
+    "only_written_path": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json",
+    "candidate_or_other_product_paths_modified": false,
+    "post_candidate_remote_commits": [
+      "97e1a294e106a71cbdaec40bdd8f4f610700d7c1",
+      "7ce0d9604aaa1a9c27494519093af1451209075d"
+    ],
+    "post_candidate_remote_commits_are_receipt_only": true
+  },
+  "checks": [
+    {
+      "name": "fresh_fetch_candidate_identity_and_scope",
+      "result": "PASS",
+      "evidence": "git fetch --prune origin; pinned HEAD SHA/tree matched exactly; candidate parent is 8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002; exact base-to-candidate name-status is A src/vip_fvs/multi_source_recovery.py, M src/vip_fvs/real_source_service.py, A tests/vip_fvs/integration/test_multi_source_recovery.py. All paths are authorized by H3-C04 core. Fetched implementation branch is ahead only by two receipt commits and descends from candidate."
+    },
+    {
+      "name": "exact_three_file_pytest_suite",
+      "result": "PASS",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_recovery.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_storage.py",
+      "observed": "63 passed in 3.35s on exact candidate SHA 5d482a1016b97d663c57ad31d8bac21c19c8c799"
+    },
+    {
+      "name": "py_compile",
+      "result": "PASS",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m py_compile src/vip_fvs/multi_source_recovery.py src/vip_fvs/real_source_service.py tests/vip_fvs/integration/test_multi_source_recovery.py"
+    },
+    {
+      "name": "git_diff_check",
+      "result": "PASS",
+      "command": "git diff --check 8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002 5d482a1016b97d663c57ad31d8bac21c19c8c799"
+    },
+    {
+      "name": "effective_gitleaks_candidate_range",
+      "result": "PASS",
+      "command": "gitleaks git --log-opts='8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002..5d482a1016b97d663c57ad31d8bac21c19c8c799' --redact=100",
+      "observed": "1 commit scanned; approximately 20,686 bytes scanned; no leaks found. Scan was nonempty."
+    },
+    {
+      "name": "progress_and_implementation_receipt_json",
+      "result": "PASS",
+      "evidence": "Parsed the progress and terminal receipt from freshly fetched implementation branch. Candidate SHA/tree/base, requested routing, observed routing NOT_EXPOSED, implementation scope, and 63-pass test record match the pinned candidate. Their reported product paths equal the exact base-to-candidate changed path set."
+    },
+    {
+      "name": "h3_c04_requirements_and_overlay_release",
+      "result": "PASS",
+      "evidence": "Frozen core acceptance points are covered by the candidate's eight focused recovery tests and the full exact suite. Implementation progress records deterministic IDs/bytes, exact manifest/generation/space mismatch refusal, before-action and after-side-effect crash replay, completed-operation non-rerun, corrupt journal fail-closed, SQLite-authoritative tail recovery ordering, and explicit failed/deferred resumability. Core scope records no storage/indexer edits and no contract deltas. Packet overlay-review receipt 27ec1fca2b33679970c9293f5ef75bb2545b396c is APPROVE; exact overlay-verification receipt 5db83903295cbd437975c4a4e8ea6d75d21bff9a is VERIFIED_PASS at base/overlay 8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002."
+    },
+    {
+      "name": "workspace_verifier",
+      "result": "FAIL_WITH_INHERITED_BASELINE_AND_STALE_MAP_FINDINGS",
+      "command": "scripts/verify-workspace.sh",
+      "observed": "Exit 1. Failures: local branch is not main; reference-pack source/map integrity check failed; prototype .env.local is absent or not ignored; source-authority map rejects pre-existing src/vip_fvs/multi_source_index.py, src/vip_fvs/multi_source_lifecycle.py, src/vip_fvs/semantic_index.py and the core-authorized candidate path src/vip_fvs/multi_source_recovery.py. High-confidence tracked-file secret scan passed. No verifier or map files were changed."
+    }
+  ],
+  "candidate_range_changed_paths": [
+    "src/vip_fvs/multi_source_recovery.py",
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/integration/test_multi_source_recovery.py"
+  ],
+  "contract_deltas": [],
+  "problems": [
+    {
+      "id": "C04-WORKSPACE-VERIFIER-INHERITED-FINDINGS",
+      "class": "INHERITED_VERIFIER_AND_STALE_SOURCE_MAP",
+      "disposition": "RECORDED_NO_SCOPE_EXPANSION",
+      "details": [
+        "Workspace verifier's branch, reference-pack, and absent local prototype .env.local failures are outside the product candidate range.",
+        "Historical source-authority map rejects three pre-existing multi-source files and the H3-C04 core-authorized recovery module.",
+        "High-confidence tracked-file secret scan passed; verifier and source-authority map were not edited."
+      ]
+    }
+  ],
+  "push_proof": {
+    "required": "Commit receipt and non-force push on assigned branch; verify remote ref after push.",
+    "branch": "verify/c04-journal-areaC-v3-0090",
+    "candidate_commit_was_not_modified": true,
+    "receipt_commit": "TO_BE_FILLED_AFTER_COMMIT",
+    "command": "TO_BE_FILLED_AFTER_PUSH",
+    "result": "TO_BE_FILLED_AFTER_PUSH"
+  }
+}
