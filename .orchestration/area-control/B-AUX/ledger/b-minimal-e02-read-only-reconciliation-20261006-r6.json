@@ -1,0 +1,70 @@
+{
+  "schema_version": "b-minimal-plus-e02-read-only-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "reconciliation": "B-MINIMAL-PLUS-E02-VNEXT",
+  "mode": "READ_ONLY",
+  "fresh_refs": {
+    "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "area_C": "6f99273782bc800f29940a4dad445a44db1b9947",
+    "area_E": "781e5339d2cfdc1f5888923af331101c19224a69",
+    "p0a_branch": "c0e46c8cc8cdef9ba1cd441c622966e271cc28df",
+    "manifest_reconciliation": "8e800d4f6c7b93c5652134b74799ec0bd87685ca",
+    "runtime_package_adopted": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "runtime_package_fresh_head": "68315403d288f124892f03b6552fef7f1dd3f54"
+  },
+  "canonical_main": {
+    "controller_state": {
+      "stage": "RECONCILED_NEXT_PACK_GENERATED_UNDISPATCHED",
+      "prompts_dispatched": false,
+      "current_launch_pack_dispatched": false
+    },
+    "H3_E02": {
+      "state": "READY",
+      "candidate_generation": null,
+      "verification_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json"
+    },
+    "H3_B05": {
+      "state": "READY",
+      "candidate_generation": null,
+      "verification_ref": null
+    },
+    "H3_C05": {
+      "state": "PLANNED",
+      "dependencies": ["H3-C04", "H3-B05"]
+    }
+  },
+  "area_C": {
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "active_tasks": [],
+    "open_seam_ids": ["SEAM-C-B-AUX-H3B05-C05-001"],
+    "c05": "LOCKED_PENDING_H3_B05_ACCEPTANCE_AND_OWNERSHIP_AUTHORITY",
+    "baux_response": ".orchestration/area-control/B-AUX/outbox/RESP-20261006-C-BAUX-0004.json"
+  },
+  "area_E": {
+    "status": "RUNNING",
+    "e02_active_tasks": [],
+    "e05_g13": "DISPATCHED_NO_GIT_DELTA_OBSERVED; writer quiescence NOT_ADJUDICATED; assigned path tests/vip_fvs/unit/test_real_preview_receipt.py; no E02 task"
+  },
+  "p0a": {
+    "candidate_sha": "e0c64e3682468ae562bb9313ba59815fdfb75f7a",
+    "candidate_tree": "66f74c076a125d32d7f5ab90e9520bfc95b88c79",
+    "authoritative_ref": "refs/heads/controller/remaining-work/authoritative",
+    "remote_ref_status": "ABSENT_ON_FRESH_LS_REMOTE",
+    "accepted_root_under_review": {
+      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "uniqueness_disposition": "Available inventory/dispositions remain insufficient proof of uniqueness per independent review."
+    },
+    "open_problems": ["P0A-REMOTE-EXPECTED-OLD", "P0A-ROOT-INVENTORY-COMPLETENESS"],
+    "p0b_p1_or_authority_ref_creation": "NOT_AUTHORIZED; NOT_ATTEMPTED"
+  },
+  "disposition": {
+    "e02_writer": "NOT_DISPATCHED",
+    "successor_launch_authority": "NOT_PREPARED; P0A blockers remain objectively open",
+    "baux_write_domain": "DEFERRED_SEAM_PENDING_P0A_AND_CURRENT_C_E_OWNERSHIP_RECONCILIATION",
+    "does_not_delay_b05_identity_reconciliation": true
+  },
+  "observed_at": "2026-10-06T21:40:00+03:00"
+}
