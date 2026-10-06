@@ -1,0 +1,46 @@
+{
+  "schema_version": "area-worker-lane-state-v1",
+  "task_id": "H3-E04-REAL-PREVIEW-20261006-g04",
+  "worker_mode": "PEER_THREAD",
+  "status": "NEEDS_CONTEXT",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g04",
+  "base_sha": "3607fc08af7c9ecfc37c5e07a659e816d3c2a6d6",
+  "base_tree": "4849b70d7115a3502d86440e1f8b55693b2604df",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g04.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g04.json"
+  ],
+  "authority": {
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "accepted_H3_E03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "dependency_contract_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "verification": {
+    "base_sha_and_tree": "MATCH",
+    "preimplementation_multi_placement_behavioral_red": "NOT_RUN",
+    "required_generated_real_tools_integration": "PASS: 1 passed; existing lifecycle covers singleton only",
+    "local_semantic_synthetic": "NOT_RUN",
+    "local_preview_unit": "NOT_RUN",
+    "git_diff_check": "PASS"
+  },
+  "blocker": {
+    "id": "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001",
+    "status": "NEEDS_CONTEXT",
+    "detail": "No source or implementation changes were made. The required multi-placement authorization, aggregate source and tool/configuration pins, composition renderer, and per-input evidence/artifact model remain unimplemented. A behavioral RED for the generated multi-placement composition case was not established. The current public authorization and PreviewArtifact are singular, and the current renderer composes no placements. Existing generated real-tools integration confirms only the singleton lifecycle."
+  },
+  "context_gathered": {
+    "task_packet": "Read from /private/tmp/area-controller-e-20261005/.orchestration/area-control/E/tasks/H3-E04-REAL-PREVIEW-20261006-g04.json",
+    "overlay": "Read-only fetch from origin/controller/area/E confirmed accepted H3-E03 SHA and contract fingerprint; launch overlay reports resolved model as NOT_OBSERVED.",
+    "implementation": "src/vip_fvs/local_preview.py exposes singular source/placement/mapping pins and one-input render_preview; render_plan_preview rejects more than one placement or mapping.",
+    "plan_model": "src/vip_fvs/real_plan.py carries ordered placements and mappings; builder requires unique refinement ids and common timebase.",
+    "runtime": "Pinned venv pytest command available; local ffmpeg 9.0.2 and ffprobe 9.0.2 available."
+  },
+  "prohibitions_observed": [
+    "No protected/archive media accessed",
+    "No provider/cloud calls or model downloads",
+    "No production rendering/export/publication/distribution or Gate promotion",
+    "No files outside packet write paths changed"
+  ],
+  "durable_handoff": "Implement canonical ordered aggregate placement/mapping digests and ordered unique source revision/SHA pins; extend authorization and PreviewArtifact with per-input measured source PTS/timebase/stream and pinned composition tool/config/argv; add generated multi-placement RED before implementation; implement contiguous video-only composition with fail-closed checks; run all three packet commands and git diff --check."
+}

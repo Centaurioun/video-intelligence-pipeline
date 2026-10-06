@@ -1,0 +1,25 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E04-REAL-PREVIEW-20261006-g04",
+  "status": "NEEDS_CONTEXT",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g04",
+  "base_sha": "3607fc08af7c9ecfc37c5e07a659e816d3c2a6d6",
+  "base_tree": "4849b70d7115a3502d86440e1f8b55693b2604df",
+  "head_sha": "PENDING_COMMIT",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g04.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g04.json"
+  ],
+  "focused_tests": {
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py": "PASS: 1 passed",
+    "tests/vip_fvs/integration/test_local_semantic_synthetic.py": "NOT_RUN",
+    "tests/vip_fvs/unit/test_local_preview.py": "NOT_RUN",
+    "git diff --check": "PASS"
+  },
+  "candidate_generation": "g04",
+  "contract_deltas": [],
+  "problems": ["E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001"],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g04.json",
+  "unlocks": [],
+  "push_status": "PENDING"
+}
