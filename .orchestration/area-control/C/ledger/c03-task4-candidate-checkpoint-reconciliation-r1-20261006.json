@@ -43,5 +43,21 @@
     "combined_regression": "reported 220 passed / 3 failed; exact failing identifiers and assertions await terminal receipt",
     "expected_terminal_status": "NEEDS_CONTEXT if the three failures require changes outside the assigned write domain"
   },
+  "controller_checkpoint_pre_push_checks": {
+    "json_parse": "PASS for state and reconciliation ledger",
+    "git_diff_check": "PASS",
+    "workspace_verifier": {
+      "exit_code": 17,
+      "findings": [
+        "local branch is not main (expected for this coordination ref)",
+        "reference-pack source/map integrity is INPUT_NOT_AVAILABLE",
+        "existing operational file .orchestration/area-control/C/ledger/c03-dcm1-environment-recovery-20261006.json triggered the workspace verifier secret-match check"
+      ]
+    },
+    "effective_gitleaks": {
+      "command_scope": "controller commit range c5623ca1db11857c0c014d0b848f2cc36bb0e6db..a8740f37",
+      "result": "PASS; 1 commit, approximately 2885 bytes scanned, no leaks found"
+    }
+  },
   "next_action": "Reconcile the exact immutable terminal receipt from Git. If NEEDS_CONTEXT, inspect its exact test evidence and the approved execution package before authorizing any follow-up scope. Do not create a duplicate writer while this peer remains active."
 }
