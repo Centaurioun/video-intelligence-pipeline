@@ -1263,30 +1263,63 @@ def test_c03_v101_preparation_preserves_v100_and_stays_dirty():
     assert new_json.read_bytes() == new_json_bytes
 
 
-def test_c03_v102_is_current_scoped_contract_activation():
+def test_c03_v102_snapshot_is_preserved_and_v103_is_current_activation():
     remaining = ROOT / ".orchestration" / "remaining-work"
     atlas = json.loads((remaining / "atlas" / "atlas.json").read_text())
     node = next(item for item in atlas["nodes"] if item["id"] == "H3-C03")
     index = json.loads((remaining / "prompts" / "index.json").read_text())
     entry = next(item for item in index["entries"] if item["task_id"] == "H3-C03")
 
-    core_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md"
-    metadata_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json"
+    snapshot_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md"
+    snapshot_metadata_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json"
+    snapshot_path = ROOT / snapshot_ref
+    snapshot_metadata_path = ROOT / snapshot_metadata_ref
+    snapshot_digest = hashlib.sha256(snapshot_path.read_bytes()).hexdigest()
+    snapshot_metadata = json.loads(snapshot_metadata_path.read_text())
+
+    # v1.0.2 remains a frozen historical snapshot with the original contract binding.
+    assert snapshot_digest == "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c"
+    assert subprocess.check_output(["git", "hash-object", str(snapshot_path)], text=True).strip() == "0c4f8c78ec58ec2f23edef9800c4b2ec4e9e14b6"
+    assert hashlib.sha256(snapshot_metadata_path.read_bytes()).hexdigest() == "e1e581ae5619bc15368e42baca60314dc26f3590e1070718e662c70403bc3d67"
+    assert snapshot_metadata["prompt_core"]["version"] == "h3-c03-core-v1.0.2"
+    assert snapshot_metadata["prompt_core"]["sha256"] == snapshot_digest
+    assert next(c["fingerprint"] for c in snapshot_metadata["prompt_core"]["consumed_contracts"] if c["id"] == "persistent_index_indexer") == "8400a3fb52945a539995b041f72f1c1370f64d40"
+
+    core_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md"
+    metadata_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json"
     core_path = ROOT / core_ref
     digest = hashlib.sha256(core_path.read_bytes()).hexdigest()
     metadata = json.loads((ROOT / metadata_ref).read_text())
+    new_fingerprint = "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
 
-    assert metadata["prompt_core"]["version"] == "h3-c03-core-v1.0.2"
+    assert metadata["task_id"] == "H3-C03"
+    assert metadata["prompt_core"]["version"] == "h3-c03-core-v1.0.3"
     assert metadata["prompt_core"]["sha256"] == digest
+    assert next(c["fingerprint"] for c in metadata["prompt_core"]["consumed_contracts"] if c["id"] == "persistent_index_indexer") == new_fingerprint
     assert node["prompt_core_ref"] == core_ref
     assert node["prompt_core_sha256"] == digest
-    assert node["state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert node["state"] == "READY"
     assert node["candidate_generation"] is None
-    assert entry["version"] == "h3-c03-core-v1.0.2"
+    assert next(c["fingerprint"] for c in node["consumed_contracts"] if c["id"] == "persistent_index_indexer") == new_fingerprint
+    assert entry["version"] == "h3-c03-core-v1.0.3"
     assert entry["core_ref"] == core_ref
     assert entry["metadata_ref"] == metadata_ref
     assert entry["sha256"] == digest
-    assert entry["atlas_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert entry["atlas_state"] == "READY"
+
+    # Keep the accepted transition prefix and C02 tip exact; later tasks remain locked.
+    ledger = json.loads((remaining / "atlas" / "contract-transition-ledger.json").read_text())
+    assert [edge["producer_task_id"] for edge in ledger["edges"]] == ["H3-B01", "H3-B02", "H3-C02"]
+    assert [edge["ordinal"] for edge in ledger["edges"]] == [1, 2, 3]
+    assert ledger["edges"][1]["edge_id"] == "persistent_index_indexer:2"
+    assert ledger["edges"][2]["predecessor_fingerprint"] == "8400a3fb52945a539995b041f72f1c1370f64d40"
+    assert ledger["edges"][2]["result_fingerprint"] == new_fingerprint
+    assert ledger["edges"][-1]["source_blob_sha"] == new_fingerprint
+    for task_id in ("H3-C04", "H3-C05"):
+        later_node = next(item for item in atlas["nodes"] if item["id"] == task_id)
+        later_entry = next(item for item in index["entries"] if item["task_id"] == task_id)
+        assert later_node["state"] == "PLANNED"
+        assert later_entry["atlas_state"] == "PLANNED"
 
 
 def test_prompt_metadata_blocks_required_authority_without_owner_reference(tmp_path):
