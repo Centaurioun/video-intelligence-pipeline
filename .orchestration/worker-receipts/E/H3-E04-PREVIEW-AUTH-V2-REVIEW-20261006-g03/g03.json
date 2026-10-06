@@ -1,0 +1,18 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g03",
+  "status": "DONE",
+  "result": "REVIEW=APPROVE",
+  "base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "head_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "branch": "review/h3-e04-preview-auth-v2-review-20261006-g03",
+  "candidate_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "evidence_path": ".orchestration/remaining-work/runs/H3-E04/reviews/preview-auth-v2-g02-review-g03.json",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/reviews/preview-auth-v2-g02-review-g03.json",
+    ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g03/g03.json"
+  ],
+  "open_problems": [],
+  "blocker": "Focused pytest was not executable because pytest is absent from python3 environment; static review passed and this is recorded in the review artifact.",
+  "immutable_after_terminal_commit": true
+}

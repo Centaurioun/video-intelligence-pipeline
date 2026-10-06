@@ -1,0 +1,51 @@
+{
+  "schema_version": "h3-feature-review-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g03",
+  "status": "DONE",
+  "review": "APPROVE",
+  "subject": {
+    "branch": "execution/h3-e04-preview-auth-v2-20261006-g02",
+    "sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "tree": "13146aec830e9698a7b2ad68563fb43688e573ff"
+  },
+  "findings": [],
+  "checks": [
+    {
+      "scope": "phase_write_domain",
+      "result": "PASS",
+      "evidence": "Candidate changes are limited to src/vip_fvs/local_preview.py and tests/vip_fvs/unit/test_local_preview.py, the phase implementation and unit-test paths."
+    },
+    {
+      "scope": "v2_integer_fields_reject_bool",
+      "result": "PASS",
+      "evidence": "src/vip_fvs/local_preview.py:407-410 applies type(value) is int to output_bytes, output_video_stream_count, output_timebase_num, output_timebase_den, and output_duration_ticks. Since bool is not exactly int, all five fields reject bool."
+    },
+    {
+      "scope": "regression_test_coverage_and_predecessor_failure",
+      "result": "PASS_STATIC_REVIEW",
+      "evidence": "tests/vip_fvs/unit/test_local_preview.py:174-196 parameterizes all five fields, creates an otherwise-valid v2 artifact, and uses dataclasses.replace with True and a cleared record_digest; each case expects ValueError. Against the predecessor, bool passed the existing positivity/presence checks; True compares equal to 1 for the stream-count constraint, and is positive for min(), so the new cases would expose the prior acceptance."
+    },
+    {
+      "scope": "v1_digest_and_render_preview_compatibility",
+      "result": "PASS_STATIC_REVIEW",
+      "evidence": "The patch adds validation only in PreviewArtifact.__post_init__'s v2 branch; v1 digest preimage logic and render_preview are unchanged. tests/vip_fvs/unit/test_local_preview.py:test_v1_authorization_digest_preimage_remains_byte_compatible explicitly checks the singleton v1 digest preimage."
+    },
+    {
+      "scope": "scope_boundary",
+      "result": "PASS",
+      "evidence": "The two-file patch does not change schemas, authorization logic, provider behavior, protected-media behavior, production/export eligibility logic, or renderer invocation behavior."
+    },
+    {
+      "scope": "focused_test_execution",
+      "result": "NOT_RUN_ENVIRONMENT",
+      "evidence": "python -m pytest -q tests/vip_fvs/unit/test_local_preview.py could not start because python is not on PATH; python3 -m pytest reported No module named pytest. No dependency was installed."
+    },
+    {
+      "scope": "diff_hygiene",
+      "result": "PASS",
+      "evidence": "git diff --check e008ad4b^ e008ad4b completed with no output."
+    }
+  ],
+  "reviewed_at": "2026-10-06",
+  "reviewer_lane": "review/h3-e04-preview-auth-v2-review-20261006-g03"
+}
