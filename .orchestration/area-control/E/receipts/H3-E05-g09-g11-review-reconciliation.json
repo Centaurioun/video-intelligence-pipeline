@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-e-prewriter-review-reconciliation.v1",
+  "receipt_id": "H3-E05-G09-PREWRITER-REVIEW-G11-RECONCILIATION",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "reconciled_at_utc": "2026-10-06T15:40:58.508091+00:00",
+  "branch": "review/h3-e05-g09-prewriter-20261007-g11",
+  "head": "9550dc22cba1c7ba82eec5338017371c11af7f2a",
+  "tree": "aed91fdd290c9484c87c025e19f759017b7c6448",
+  "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-REVIEW-20261007-G11/g11.json",
+  "terminal_receipt_blob": "0d559e41a9c8c40d7b22b3675ade3d3cf40ff2bb",
+  "terminal_status": "DONE",
+  "disposition": "NEEDS_WORK remains non-passing. Dispatch a fresh independent reviewer with this operational receipt pinned explicitly to controller/area/E and current exact SHA/tree.",
+  "worker_mode_evidence": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "GPT-6 Luna",
+  "observed_reasoning": "Medium",
+  "finding": "Review G11 verified the candidate, G06 receipt, exact verification receipt and all dependencies, but reported the controller G10 gate reconciliation absent from the pinned exact-verification branch tree.",
+  "controller_reconciliation": "The G10 reconciliation is an operational receipt on controller/area/E at f9324f96038752dcebdde6aa5e6036716d38e07e, path .orchestration/area-control/E/receipts/H3-E05-g09-g10-gates-reconciliation.json, SHA256 50be3405d472c4c63f61a5cc94f7cc04f855054e6e473f648f8abc4001f9970f. It is present in the G11 review branch tree as well; the evidence mismatch is ref selection, not missing G10 receipt from controller authority.",
+  "writer_dispatch": "PROHIBITED_UNTIL_A_FRESH_REVIEW_RETURNS_APPROVE"
+}

@@ -1,0 +1,65 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "H3-E05-G09-PREWRITER-REVIEW-20261007-G12",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "role": "prewriter_review",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "base": {
+    "branch": "controller/area/E",
+    "sha": "f9324f96038752dcebdde6aa5e6036716d38e07e",
+    "tree": "a1cacbd789fe37e78be2f5247832e04c842cfb8e"
+  },
+  "candidate_branch": "review/h3-e05-g09-prewriter-20261007-g12",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-REVIEW-20261007-G12/g12.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-REVIEW-20261007-G12/g12.json"
+  ],
+  "subject": {
+    "writer_task_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    "writer_task_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "candidate_relation": "exact G05 base; empty candidate delta"
+  },
+  "gate_evidence": {
+    "g06_reconciliation_ref": "refs/heads/controller/area/E@f9324f96038752dcebdde6aa5e6036716d38e07e:.orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "g06_reconciliation_sha256": "ddd1884c910b76f430ac2a993d88b5cc3f2eb4f5b42792aa763e802312a78af9",
+    "g10_exact_verification_ref": "refs/heads/verification/h3-e05-g09-prewriter-20261007-g10@da1dd767c1ec6ffc98cce67609df152ed3b23a70:.orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json",
+    "g10_result": "VERIFIED_PASS",
+    "g10_reconciliation_ref": "refs/heads/controller/area/E@f9324f96038752dcebdde6aa5e6036716d38e07e:.orchestration/area-control/E/receipts/H3-E05-g09-g10-gates-reconciliation.json",
+    "g10_reconciliation_sha256": "50be3405d472c4c63f61a5cc94f7cc04f855054e6e473f648f8abc4001f9970f",
+    "prior_g11_review": "NEEDS_WORK because the controller reconciliation was not resolved from the exact controller ref; it is explicitly pinned above for this fresh review."
+  },
+  "required_checks": [
+    "Fresh-fetch and verify all exact refs above; inspect current controller receipt from controller/area/E SHA f9324f96038752dcebdde6aa5e6036716d38e07e, not from verifier branch tree.",
+    "Verify exact G09 packet/overlay hashes, candidate SHA/tree and empty delta from exact G05 base.",
+    "Verify G04 establishes G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT.",
+    "Verify exact G10 verifier terminal receipt and controller reconciliation both exist and reconcile to VERIFIED_PASS.",
+    "Verify accepted E03/E04 pins and bounded write domain.",
+    "Return APPROVE only if the complete current G09 prewriter gate set permits exactly one G09 writer dispatch; else NEEDS_WORK with exact facts."
+  ],
+  "required_result": "APPROVE|NEEDS_WORK",
+  "allowed_actions": [
+    "read exact refs",
+    "write unique terminal receipt",
+    "commit and non-force push evidence branch"
+  ],
+  "forbidden_actions": [
+    "product/test/schema edits",
+    "modify G09 candidate/task/overlay",
+    "dispatch writer",
+    "protected/archive media",
+    "provider/cloud/model calls or downloads",
+    "production render/export",
+    "Gate promotion",
+    "canonical-main/shared Atlas mutation",
+    "force push",
+    "wait for chat"
+  ],
+  "lifecycle": "Commit receipt and non-force push; terminal_status DONE; no chat wait."
+}
