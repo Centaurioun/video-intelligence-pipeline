@@ -1,0 +1,51 @@
+{
+  "TASK": "H3-E05-G14-INDEPENDENT-REVIEW-20261006",
+  "STATUS": "COMPLETE",
+  "DISPOSITION": "APPROVE",
+  "REQUESTED_ROUTING": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "CANDIDATE": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "base_is_ancestor": true,
+    "review_branch": "review/h3-e05-g14-fixture-candidate-20261006"
+  },
+  "SCOPE": {
+    "changed_paths": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "src/vip_fvs/real_preview_receipt.py_byte_identical_to_base": true,
+    "candidate_diff_check": "PASS"
+  },
+  "FIXTURE_REVIEW": {
+    "verifier_artifact_bytes_utf8": "{\"status\":\"PASS\",\"attempt_id\":\"attempt:a\"}\\n",
+    "technical_qc_artifact_bytes_utf8": "{\"status\":\"PASS\",\"attempt_id\":\"attempt:a\"}\\n",
+    "sha256_each": "51d372da3664fcb77eba57674a8859af2475e71799248794a07d8e6828f85c68",
+    "byte_count_each": 43,
+    "digest_binding": "The focused fixture computes SHA-256 over each referenced artifact file's actual bytes and writes that digest into the matching receipt evidence record. The receipt validator independently hashes each file and compares it with the bound digest before parsing the JSON bytes.",
+    "attempt_binding": "Both artifact JSON objects contain status=PASS and attempt_id=attempt:a, matching the receipt attempt_id. The unchanged validator reparses both referenced files and rejects absent, blank, or unequal artifact attempt_id values and non-PASS status."
+  },
+  "FAIL_CLOSED_EVIDENCE": [
+    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py::test_succeeded_receipt_rejects_missing_artifact_attempt_id covers missing attempt_id in both verifier and technical_qc referenced artifacts.",
+    "tests/vip_fvs/unit/test_real_preview_receipt.py::test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests covers receipt evidence attempt mismatch and digest mismatch.",
+    "src/vip_fvs/real_preview_receipt.py checks parsed referenced artifact status and attempt_id against the receipt after validating artifact SHA-256; unequal referenced artifact attempt_id fails with attempt/status mismatch."
+  ],
+  "VERIFICATION": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+      "result": "PASS: 59 passed in 0.46s"
+    },
+    {
+      "command": "git diff --check c54bffa73d5975fcd641bb7b67b9a3bd742c298c e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "result": "PASS"
+    }
+  ],
+  "FINDINGS": [],
+  "REVIEW_RECEIPT_PATH": ".orchestration/worker-receipts/E/H3-E05-G14-INDEPENDENT-REVIEW-20261006/g14.json"
+}
