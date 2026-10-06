@@ -1,0 +1,87 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "TASK": "H3-C04-LAUNCH-OVERLAY",
+  "TASK_PACKET_ID": "C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING",
+  "WORKER_GENERATION": "areaC-v3-20261006-0084",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "observed_model_identity": "NOT_EXPOSED",
+  "STATUS": "NEEDS_CONTEXT",
+  "BASE_SHA": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "BASE_TREE": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+  "HEAD_SHA": "f9bd62db7aa5645f8daa79f2894dadd933a3e387",
+  "CANDIDATE_GENERATION": {
+    "sha": "f9bd62db7aa5645f8daa79f2894dadd933a3e387",
+    "tree": "6b043bb8423ba6c662162e1948ea3531b64cd984",
+    "branch": "implementation/h3-c04-areaC-v3-0084",
+    "worktree": "/Users/yusuf/.codex/worktrees/c04-post-adoption-area-c/video-intelligence-pipeline"
+  },
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v1.json",
+    ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0084-overlay-progress.json",
+    ".orchestration/worker-receipts/C/C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING/areaC-v3-20261006-0084.json"
+  ],
+  "FOCUSED_TESTS": "NOT_RUN_BY_SCOPE; overlay-authoring task only; no C04 product or test work started.",
+  "CONTRACT_DELTAS": [
+    {
+      "disposition": "DIRTY_BY_CONTRACT_DELTA",
+      "contract_id": "locator_source_observation_semantics_v1",
+      "frozen_core": "NOT_PRESENT",
+      "current_fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "source": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md"
+    }
+  ],
+  "PROBLEMS": [],
+  "checks": {
+    "JSON_parse_and_shape": "PASS",
+    "old_overlay_byte_for_byte": "PASS; sha256=c970952e9b353800930850b2f1b7d09cd80ef8454c90c4c0811999857b26f86e",
+    "canonical_main_and_accepted_C03_identities": "PASS; main=edde2579e8eb3ccd8954685b267e379afd6a159f; C03=59c23f3dfd5922994c19919c809a2aab9485334b",
+    "frozen_core_sha256": "PASS; 09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+    "consumed_contract_fingerprints": "DIRTY_BY_CONTRACT_DELTA; 3 frozen fingerprints match and current Atlas has one additional consumed contract",
+    "git_diff_check": "PASS; git diff --cached --check",
+    "secret_audit": "PASS; workspace verifier reported no high-confidence tracked-file secret matches",
+    "workspace_verifier": {
+      "status": "FAIL",
+      "failures": [
+        "local branch is not main (the assigned branch is required by this task)",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored",
+        "legacy source allowlist classifies existing src/vip_fvs/multi_source_index.py, multi_source_lifecycle.py, and semantic_index.py as unauthorized"
+      ],
+      "scope_relation": "Repository-wide findings outside the three authorized paths; no product/source files changed."
+    },
+    "product_or_test_work_started": false
+  },
+  "DURABLE_HANDOFF": {
+    "overlay": ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v1.json",
+    "progress": ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0084-overlay-progress.json",
+    "next_action": "Reconcile the current Atlas consumed-contract set with the frozen H3-C04 core before any product/test writer; after a clean reconciled candidate, require independent peer review APPROVE and exact peer verification VERIFIED_PASS before dispatch."
+  },
+  "UNLOCKS": [],
+  "PUSH_STATUS": {
+    "candidate_commit": "PUSHED_NON_FORCE",
+    "candidate_sha": "f9bd62db7aa5645f8daa79f2894dadd933a3e387",
+    "remote_branch": "refs/heads/implementation/h3-c04-areaC-v3-0084",
+    "remote_sha_after_push": "f9bd62db7aa5645f8daa79f2894dadd933a3e387",
+    "terminal_receipt_commit": "pending; will be included in a subsequent non-force fast-forward push after fresh fetch"
+  },
+  "packet_correction": {
+    "approved_plan_ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "approved_plan_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "packet_incorrectly_named_canonical_main_as_approved_plan": true,
+    "packet_bytes_preserved": true
+  },
+  "c03_provenance": {
+    "accepted_candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "accepted_candidate_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "canonical_adoption_commit": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "execution_base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "activation_head_B_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "A_and_B_are_distinct": true,
+    "candidate_and_adoption_commit_are_distinct": true
+  },
+  "launch_disposition": "NOT_LAUNCHED_DIRTY_BY_CONTRACT_DELTA",
+  "effective_product_execution_authorized": false
+}
