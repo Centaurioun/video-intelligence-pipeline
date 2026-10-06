@@ -265,16 +265,20 @@
       "model": "NOT_OBSERVED",
       "reasoning": "NOT_OBSERVED"
     },
-    "implementation_commit": "65262b0aa0e75504747e90f35be7af56cad7840b",
-    "implementation_tree": "55f028aad92f0a150916c65325ff9953392af3d0",
+    "implementation_commit": "6a3f94062f501c5a44475c76f6d4a9a482bbc43c",
+    "implementation_tree": "54c896e865da0365706233866ecb924f13ecca34",
     "tdd": {
-      "red": "Observed: nine new adversarial cases failed against the reviewed implementation (3 semantic binding, 5 forged/incomplete aggregation, 1 UTC timestamp case).",
-      "green": "Observed: all nine focused adversarial cases passed after repair."
+      "red": "Observed: nine initial adversarial cases failed against the reviewed implementation; expanded malformed/error GateSetResult checks were added before the final fail-closed hardening.",
+      "green": "Observed: focused records/schema suite passed 54 tests; final full v2 suite passed 92 tests."
     },
     "verification": [
       {
+        "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/b05_identity_v2/test_records.py tests/b05_identity_v2/test_schema_validation.py",
+        "result": "PASS: 54 passed"
+      },
+      {
         "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/b05_identity_v2",
-        "result": "PASS: 90 passed"
+        "result": "PASS: 92 passed"
       },
       {
         "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/gate0/unit/test_canonical_json.py tests/gate0/unit/test_identity.py",
@@ -293,15 +297,15 @@
         "result": "PASS: 76 mapped unique test names exist"
       },
       {
-        "command": "JSON parse of 15 schemas and updated matrix",
-        "result": "PASS: 16 artifacts parsed"
+        "command": "JSON parse of all v2 schemas and test matrix",
+        "result": "PASS"
       },
       {
         "command": "git diff --check",
-        "result": "PASS before implementation commit"
+        "result": "PASS before implementation commits"
       }
     ],
-    "v1_compatibility": "PASS: tests/b05_identity_v2/test_records.py::test_v1_source_artifacts_unchanged executed as part of the 90-test v2 suite; legacy canonical and identity suites passed (19 tests).",
+    "v1_compatibility": "PASS: tests/b05_identity_v2/test_records.py::test_v1_source_artifacts_unchanged executed as part of the 92-test v2 suite; legacy canonical and identity suites passed (19 tests).",
     "changed_paths": [
       "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-test-matrix.json",
       "schemas/b05-identity-processor-v2/admission-aggregation.v2.json",
@@ -320,6 +324,7 @@
       "v1_changes": "NONE",
       "canonical_main_or_Atlas_controller_mutation": "NOT_RUN",
       "push": "NOT_RUN"
-    }
+    },
+    "prior_repair_commit": "65262b0aa0e75504747e90f35be7af56cad7840b"
   }
 }
