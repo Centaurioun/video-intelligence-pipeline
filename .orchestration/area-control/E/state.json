@@ -736,11 +736,12 @@
     "worker_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
     "worker_receipt": ".orchestration/worker-receipts/E/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01/g01.json",
     "worker_branch_head": "938a820289083424b327a5b343938d53c12d2ec3",
-    "accepted_e03_v3_sha": "50065fd071c17b3d5658da49532879a28f3bec91",
+    "accepted_e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
     "accepted_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
     "new_consumed_contract_fingerprint": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
     "successor_overlay_proposal": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-002.json",
-    "successor_task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12.json"
+    "successor_task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12.json",
+    "accepted_e03_v3_pin_correction": ".orchestration/area-control/E/receipts/H3-E04-v3-accepted-dependency-pin-correction-20261006-g01.json"
   },
   "latest_e04_g10_checkpoint_reconciliation_correction": ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reference-correction-20261006.json",
   "latest_e04_g10_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json",
@@ -903,7 +904,7 @@
     "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12",
     "accepted_e03_dependency": "50065fd071c17b3d014c5e0990055511716dd374",
     "candidate_base": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
-    "status": "PREWRITER_GATES_ACTIVE",
+    "status": "G01_NEEDS_WORK_CORRECTED; G02_GATES_PREPARED",
     "review_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01.json",
     "verification_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G01.json",
     "review_dispatch": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-review-dispatch-20261006-g01.json",
@@ -911,6 +912,10 @@
     "review_client_thread_id": "client-new-thread:fcd4a748-3bfe-4b46-b6c0-da0912b415f7",
     "verification_dispatch": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-verification-dispatch-20261006-g01.json",
     "verification_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
-    "verification_client_thread_id": "client-new-thread:91c67de6-b9e4-47a5-a4e0-5384d1f8b4d6"
+    "verification_client_thread_id": "client-new-thread:91c67de6-b9e4-47a5-a4e0-5384d1f8b4d6",
+    "review_g01_status": "NEEDS_WORK",
+    "review_g01_receipt": ".orchestration/worker-receipts/E/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01/g01.json",
+    "review_g02_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G02.json",
+    "verification_g02_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G02.json"
   }
 }
