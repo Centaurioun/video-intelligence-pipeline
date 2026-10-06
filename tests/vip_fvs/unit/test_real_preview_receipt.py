@@ -85,8 +85,8 @@ def test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests(
     verifier = tmp_path / "verifier.json"
     qc = tmp_path / "technical-qc.json"
     output = tmp_path / "preview.mp4"
-    verifier.write_bytes(b'{"status":"PASS"}\n')
-    qc.write_bytes(b'{"status":"PASS"}\n')
+    verifier.write_bytes(b'{"status":"PASS","attempt_id":"attempt:a"}\n')
+    qc.write_bytes(b'{"status":"PASS","attempt_id":"attempt:a"}\n')
     output.write_bytes(b"preview")
     record = valid_record()
     record["status"] = "SUCCEEDED"
@@ -109,7 +109,7 @@ def test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests(
 
 def test_succeeded_receipt_revalidates_output_and_root(tmp_path: Path):
     verifier = tmp_path / "verifier.json"; qc = tmp_path / "technical-qc.json"; output = tmp_path / "preview.mp4"
-    verifier.write_bytes(b'{"status":"PASS"}\n'); qc.write_bytes(b'{"status":"PASS"}\n'); output.write_bytes(b"preview")
+    verifier.write_bytes(b'{"status":"PASS","attempt_id":"attempt:a"}\n'); qc.write_bytes(b'{"status":"PASS","attempt_id":"attempt:a"}\n'); output.write_bytes(b"preview")
     import hashlib
     record = valid_record(); record["status"] = "SUCCEEDED"
     record["preview"].update({"output_ref": str(output), "output_sha256": hashlib.sha256(b"preview").hexdigest(), "output_byte_count": 7})
