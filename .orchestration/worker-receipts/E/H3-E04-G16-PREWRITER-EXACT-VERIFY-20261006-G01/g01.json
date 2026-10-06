@@ -1,0 +1,49 @@
+{
+  "task_packet_id": "H3-E04-G16-PREWRITER-EXACT-VERIFY-20261006-G01",
+  "target_task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g16",
+  "status": "VERIFIED_FAIL",
+  "task_type": "INDEPENDENT_EXACT_G16_AUTHORITY_PACKET_VERIFICATION",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "candidate_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "candidate_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "verification_branch": "verification/h3-e04-g16-prewriter-20261006-g01",
+  "checks": {
+    "fresh_fetch_candidate_branch_at_pinned_head": true,
+    "target_packet_blob": "0abf6092ba7f8c19b41b4bd0ccba461f3a24379d",
+    "target_packet_worktree_blob_matches": true,
+    "candidate_tree_matches_pin": true,
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "accepted_e03_is_candidate_ancestor": true,
+    "candidate_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "candidate_real_plan_blob_matches_accepted_e03": true,
+    "rebind_real_plan_selections_api_present_in_accepted_e03_source": true,
+    "dependency_materialization_exact_verifier_head": "2091e7e2f9ee5e414ffde999754d03d37053a337",
+    "dependency_materialization_exact_verifier_status": "VERIFIED_PASS",
+    "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "overlay_adoption_receipt_confirms_same_blob_and_adopted_status": true,
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "exact_authorized_write_paths_are_four_code_test_paths_plus_exact_g16_lane_and_receipt_paths": true,
+    "no_directory_wildcards_or_historical_g16_receipt_lane_paths_authorized": true,
+    "g16_lane_and_receipt_paths_currently_unoccupied": true,
+    "exact_base_red_requirement_binds_candidate_sha_and_tree": true,
+    "prohibitions_explicit": true,
+    "product_tests_or_edits_performed": false
+  },
+  "findings": [
+    {
+      "severity": "BLOCKING_AUTHORITY_RECORD_INCONSISTENCY",
+      "path": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json",
+      "field": "accepted_e03_v3_sha",
+      "recorded": "50065fd071c17b3d5658da49532879a28f3bec91",
+      "required": "50065fd071c17b3d014c5e0990055511716dd374",
+      "details": "The reconciliation receipt's accepted_e03_v3_sha differs from the g16 packet pin and the accepted E03 acceptance receipt. Its tree and source blob match the pin, and the separate dependency-materialization exact verifier records the required SHA, but the immutable reconciliation authority record is internally inconsistent. Resolve with a successor reconciliation receipt or other append-only controller disposition before writer dispatch."
+    }
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-G16-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
+  "scope": "Exact authority and immutable-input verification only. No product edits, product tests, media, rendering, providers, model changes, Gate promotion, or canonical-main integration.",
+  "push_status": "PENDING_NON_FORCE_PUSH"
+}
