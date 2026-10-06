@@ -1,0 +1,59 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R2",
+  "worker_generation": "areaC-v3-20261006-0052",
+  "status": "NEEDS_CONTEXT",
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+    "sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+    "base_sha": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "terminal_branch_head": "c08d4913a312c5f52dbd122d6ec4054e80c3550e",
+    "terminal_receipt_blob": "e572c3a7ecb633c81098bdc93a138e05a0fdb2ff"
+  },
+  "verification": {
+    "focused_test": {
+      "command": "env GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py",
+      "result": "PASS",
+      "summary": "34 passed"
+    },
+    "combined_five_file_suite": {
+      "workspace": "/private/tmp/c03-deepauth-combined-0052",
+      "overlay": [
+        "tests/scripts/test_remaining_work_contracts.py from 1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "tests/scripts/test_contract_transition_ledger_schema.py from 1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "tests/scripts/test_verify_remaining_work_atlas.py from 09259fc83bf7ead39d2b666912d1bf25824f5c72"
+      ],
+      "command": "env GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null PYTHONPATH=scripts:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "NEEDS_CONTEXT",
+      "summary": "228 passed, 4 failed",
+      "failures": [
+        "test_exact_c03_v2_edge_three_validates_and_wrong_evidence_fails: candidate ledger has no third edge",
+        "test_concrete_b01_b02_history: candidate ledger has no third edge",
+        "test_valid_v3_ledger_with_v1_registry_refuses_with_tip_mismatch: candidate ledger has no third edge",
+        "test_c03_v102_snapshot_is_preserved_and_v103_is_current_activation: v1.0.3/core.md absent in candidate workspace"
+      ],
+      "context": "The Task4 accepted test overlay requires later Task4/A atlas state (the third transition edge and H3-C03 v1.0.3 prompt) absent from exact T3 candidate 2836bb45. Candidate contains its historical two-edge ledger; Task4/A commit b2476d4 contains the later three-edge ledger. The four failures therefore cannot be attributed to this T3 candidate, but the immutable packet requires the combined suite to pass and forbids widening the overlay."
+    },
+    "atlas_verifier": "PASS: scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "diff_check": "PASS: git diff --check 6689bc4828288750d1232f5a504ce35139a1d462 2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "gitleaks": "PASS: exact candidate range; no leaks found",
+    "workspace_verifier": {
+      "result": "FAIL",
+      "summary": "exit 1 with 3 documented inherited lane/workspace findings: local branch is not main; src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py are outside the current source allowlist",
+      "baseline_reference": ".orchestration/area-control/C/ledger/c03-tooling-r1-disposition-20261006.json"
+    },
+    "identity_checks": "PASS: candidate SHA/tree matched packet; predecessor branch head and receipt blob, both accepted test-support commits, and all packet authority commit IDs resolve locally after successful fetch --prune",
+    "remote_verification_branch": "ABSENT after successful fetch --prune; push not completed"
+  },
+  "environment_recovery": {
+    "initial_test_invocation": "Fixture Git commit failed because inherited 1Password signing agent returned an error; not a behavioral test failure.",
+    "corrected_test_invocation": "Reran focused and combined pytest commands with process-local GIT_CONFIG_NOSYSTEM=1 and GIT_CONFIG_GLOBAL=/dev/null; no global Git config changed.",
+    "initial_fetch": "SSH fetch failed because configured keys could not sign through the agent (Permission denied publickey).",
+    "corrected_fetch": "git -c url.https://github.com/.insteadOf=git@github.com: fetch --prune origin succeeded."
+  },
+  "product_candidate_modified": false,
+  "receipt_only_write_domain": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R2/areaC-v3-20261006-0052.json",
+  "acceptance_effect": "NONE: the required suite cannot be evaluated to the packet pass condition against the exact T3 candidate with only the authorized Task4 and Task5 test-support overlays. Controller/context resolution is required; no candidate acceptance is asserted."
+}
