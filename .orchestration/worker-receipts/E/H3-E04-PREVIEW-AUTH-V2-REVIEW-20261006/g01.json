@@ -1,0 +1,20 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g01",
+  "status": "DONE",
+  "candidate_branch": "review/h3-e04-preview-auth-v2-review-20261006-g01",
+  "base_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+  "base_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+  "subject_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+  "subject_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+  "head_sha": "PENDING",
+  "head_tree": "PENDING",
+  "review": "CHANGES_REQUIRED",
+  "findings": ["P2: src/vip_fvs/local_preview.py:405-409 accepts bool values in v2 measured output integer fields, including True as one video stream; strict field type checks are missing."],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-E04/reviews/preview-auth-v2-g01.json",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/reviews/preview-auth-v2-g01.json",
+    ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006/g01.json"
+  ],
+  "push_status": "PENDING_NON_FORCE_PUSH"
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": "h3-e04-preview-auth-v2-review-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006",
+  "candidate_generation": "g01",
+  "subject": {
+    "branch": "execution/h3-e04-preview-auth-v2-20261006-g01",
+    "sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e"
+  },
+  "review": "CHANGES_REQUIRED",
+  "findings": [
+    {
+      "severity": "P2",
+      "path": "src/vip_fvs/local_preview.py",
+      "lines": "405-409",
+      "finding": "PreviewArtifact v2 does not reject booleans for output_bytes, output_video_stream_count, output_timebase_num, output_timebase_den, or output_duration_ticks. True passes positivity checks, and True == 1 passes the one-video-stream check. This allows malformed typed measurement fields into a digest-valid v2 manifest despite the packet's strict numeric constraint. Explicitly reject bool and require integer types for these fields before applying range/count checks."
+    }
+  ],
+  "scope_checks": {
+    "subject_sha_and_tree_match_packet": true,
+    "changed_paths_within_phase_write_domain": true,
+    "renderer_behavior_unchanged": true,
+    "provider_archive_or_canonical_authority_changes": false,
+    "v1_authorization_preimage_unchanged_by_inspection": true,
+    "production_export_authority_granted": false
+  },
+  "tests": {
+    "review_only": true,
+    "candidate_tests_run": false,
+    "candidate_reported_red_green": "Lane artifact reports RED collection before implementation and GREEN 8 passed after implementation; not independently rerun in this review."
+  }
+}
