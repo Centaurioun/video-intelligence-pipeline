@@ -21,7 +21,36 @@
       "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9"
     }
   ],
-  "active_tasks": [],
+  "active_tasks": [
+    {
+      "task_id": "H3-E04-AUTHORITY-REVIEW-20261006-g01",
+      "role": "INDEPENDENT_TASK_LOCAL_AUTHORITY_REVIEW",
+      "status": "DISPATCHED",
+      "worker_mode": "PEER_THREAD",
+      "candidate_branch": "review/h3-e04-successor-authority-20261006-g01",
+      "task_packet": ".orchestration/area-control/E/tasks/H3-E04-AUTHORITY-REVIEW-20261006-g01.json",
+      "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-REVIEW/g01.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "subject_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+      "thread_id": "01a10f76-b03f-7a51-9969-ea3e9b44e245",
+      "observed_routing": "NOT_EXPOSED_BY_HARNESS"
+    },
+    {
+      "task_id": "H3-E04-AUTHORITY-EXACT-VERIFY-20261006-g01",
+      "role": "EXACT_OVERLAY_CANDIDATE_VERIFICATION",
+      "status": "DISPATCHED",
+      "worker_mode": "PEER_THREAD",
+      "candidate_branch": "verification/h3-e04-successor-authority-20261006-g01",
+      "task_packet": ".orchestration/area-control/E/tasks/H3-E04-AUTHORITY-EXACT-VERIFY-20261006-g01.json",
+      "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-EXACT-VERIFY/g01.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "subject_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+      "thread_id": "01a10f76-b44b-7341-8ebc-905e4e3530b0",
+      "observed_routing": "NOT_EXPOSED_BY_HARNESS"
+    }
+  ],
   "dependency_waits": [],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
@@ -98,9 +127,11 @@
     ".orchestration/area-control/E/receipts/H3-E03-integrated-verify-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E03-integrated-verification-reconciliation-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E03-acceptance-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E04-successor-authority-proposal-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E04-successor-authority-proposal-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-authority-review-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-authority-verify-dispatch-20261006-g01.json"
   ],
-  "updated_at": "2026-10-06T07:24:28+03:00",
+  "updated_at": "2026-10-06T07:26:59+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
