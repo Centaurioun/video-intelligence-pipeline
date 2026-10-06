@@ -177,7 +177,7 @@
     {
       "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+      "status": "WRITER_ACTIVE_OUT_OF_SCOPE_PATH_OBSERVED",
       "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
       "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
       "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
@@ -189,7 +189,12 @@
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
-      "observed_routing": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE"
+      "observed_routing": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
+      "latest_checkpoint": ".orchestration/area-control/E/receipts/H3-E05-g09-scope-checkpoint-20261007-g01.json",
+      "out_of_scope_paths_observed": [
+        "src/vip_fvs/cli.py"
+      ],
+      "writer_quiescence": "NOT_ESTABLISHED"
     }
   ],
   "dependency_waits": [],
@@ -459,9 +464,10 @@
     ".orchestration/area-control/E/receipts/h3-e05-g09-prewriter-review-20261007-g12-dispatch.json",
     ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-acceptance-20261007-g01.json",
     ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-REVIEW-20261007-G12/g12.json",
-    ".orchestration/area-control/E/receipts/H3-E05-g09-product-writer-dispatch-20261007-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E05-g09-product-writer-dispatch-20261007-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g09-scope-checkpoint-20261007-g01.json"
   ],
-  "updated_at": "2026-10-06T16:00:00Z",
+  "updated_at": "2026-10-06T15:49:32Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -1550,7 +1556,7 @@
         "disposition_correction": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json"
       }
     ],
-    "frontier": "Exactly one G09 product writer dispatched after G06 terminal quiescence plus fresh G12 APPROVE and G10 VERIFIED_PASS; reconcile through candidate branch and terminal Git receipt without waiting for chat. Postcandidate independent review and exact verification remain mandatory.",
+    "frontier": "G09 writer is active in its exact branch worktree. A bounded Git checkpoint found two allowed dirty paths and src/vip_fvs/cli.py outside the packet allowlist; preserve the worktree, do not widen scope or dispatch a duplicate writer, and reconcile at the next Git checkpoint. After a compliant immutable candidate is pushed, require fresh independent review and exact verification.",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
@@ -1710,7 +1716,7 @@
     "prepared_g09": {
       "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+      "status": "WRITER_ACTIVE_OUT_OF_SCOPE_PATH_OBSERVED",
       "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
       "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
       "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
@@ -1742,7 +1748,13 @@
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
-      "observed_routing": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE"
+      "observed_routing": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
+      "latest_scope_checkpoint": ".orchestration/area-control/E/receipts/H3-E05-g09-scope-checkpoint-20261007-g01.json",
+      "out_of_scope_paths_observed": [
+        "src/vip_fvs/cli.py"
+      ],
+      "candidate_remote_sha_at_checkpoint": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "writer_quiescence": "NOT_ESTABLISHED; worktree dirty; no terminal receipt"
     },
     "g06_quiescence_adjudication_g02": {
       "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02.json",
