@@ -1,0 +1,96 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY-g01",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "role": "FRESH_INDEPENDENT_EXACT_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "terminal_result": "VERIFICATION=FAILED",
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED_BY_HARNESS",
+    "observed_reasoning": "NOT_EXPOSED_BY_HARNESS"
+  },
+  "subject": {
+    "candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "candidate_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "base_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "verification_branch": "verification/e03-successor-authority-exact-20261006-g01",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "fresh_fetch": {
+    "command": "git fetch origin --prune",
+    "canonical_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "controller_area_e_sha": "5ded7290a2266abe1f46f60686d02df4fe6ee85e",
+    "controller_area_e_tree": "83c78db9b574cd212d8678199c11cbb3ea153a2a",
+    "reconciliation_ref": "refs/heads/planning/e03-successor-fingerprint-authority-reconciliation-20261006",
+    "reconciliation_ref_sha": "e353b43f030784f947421bcb26603e7ea91e1f54"
+  },
+  "checks": {
+    "canonical_main_exact_current_sha": "PASS:9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "prior_goal_terminal_and_no_active_at_transition": "PASS:E02_RECONCILED_LAUNCH_AND_AREA_CONTINUATION; terminal receipt preserved; E03 start receipt records active_tasks=[] and old_goal_terminal_proven=true",
+    "current_E_state_no_active_task_prerequisite": "FAIL:current controller/area/E state has active_tasks=[H3-E04-REAL-PREVIEW-20261006-g02, status IN_FLIGHT, branch execution/h3-e04-real-preview-20261006-g02]",
+    "candidate_sha_and_tree_exact": "PASS:83f916605ae0af39ca53854cc39f641bd7b9260c; tree c2b9563f39a3226aa98286e4031554def9994eac",
+    "overlay_git_blob_exact": "PASS:bfa76df687e8a48289504540b35d63bf01e507c0",
+    "frozen_h3_e03_core_blob": "PASS:1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+    "historical_overlay_blob": "PASS:7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+    "H3_E01_dependency": "PASS:SHA fe8bb575866522939d93a535ff1dab132bd25c4f; tree 63688e31fb063509ad23c64551dee519e2997b14",
+    "H3_E02_R_accepted_dependency": "PASS:SHA e18984fb747b1afba81bbd9eedf6c934aa47d240; tree 21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "E02_R_successor_blobs": {
+      "review_bundle": "PASS:a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+      "human_decision": "PASS:ab57eede1c435d8d209f3a6160338876152199e0"
+    },
+    "unchanged_consumed_contract_guards": {
+      "canonical_contracts": "PASS:c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "gate3_plan": "PASS:b2d92277e8d433d738055787fd8fa73a3e86092f",
+      "vip_fvs_editorial_plan": "PASS:5471eebcbf817d5f0bf0bde28355356154ea74f1",
+      "vip_fvs_real_plan": "PASS:117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+    },
+    "frozen_core_predecessor_contracts_unchanged": {
+      "review_bundle_old": "PASS:7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "human_decision_old": "PASS:91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+    },
+    "overlay_json_schema_task_base_dependencies_and_launch_state": "PASS:JSON parsed; task_id H3-E03; schema remaining-work-launch-overlay.v1; base_sha e18984fb747b1afba81bbd9eedf6c934aa47d240; H3-E01/H3-E02 dependency heads exact; branch NOT_LAUNCHED; open_problem_ids=[]; contract_deltas=[]",
+    "overlay_reconciled_contract_deltas": "PASS:gate3_refinement resolved by exact E01 dependency and accepted E02 lineage; review_bundle and human_decision rebound to exact accepted E02-R successor blobs",
+    "candidate_diff_scope": "PASS:9 added paths only: successor overlay plus reconciliation/authorization/spec/plan evidence; no protected-path modifications",
+    "canonical_main_unchanged": "PASS:immutable candidate comparison does not modify main; main remains at required SHA",
+    "global_contract_registry_unchanged": "PASS:registry blob ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8 unchanged between main and candidate",
+    "frozen_core_unchanged": "PASS",
+    "historical_overlay_unchanged": "PASS",
+    "accepted_E02_R_product_candidate_unchanged": "PASS:review_bundle and human_decision exact accepted blobs present; candidate diff does not touch product paths",
+    "protected_archive_media_untouched": "PASS:candidate diff contains no media paths",
+    "providers_and_models_untouched": "PASS:candidate diff contains no provider/model paths",
+    "production_render_export_untouched": "PASS:candidate diff contains no render/export paths",
+    "gate_status_unchanged": "PASS:candidate diff contains no controller/Gate state paths",
+    "H3_E03_not_launched": "PASS:overlay branch field is NOT_LAUNCHED"
+  },
+  "findings": [
+    {
+      "severity": "BLOCKING",
+      "check": "current_E_state_no_active_task_prerequisite",
+      "evidence": {
+        "coordination_ref": "refs/heads/controller/area/E",
+        "fresh_sha": "5ded7290a2266abe1f46f60686d02df4fe6ee85e",
+        "state_blob": "085985d374569d1228e0234120397cd1c266782e",
+        "active_task_id": "H3-E04-REAL-PREVIEW-20261006-g02",
+        "active_task_status": "IN_FLIGHT",
+        "active_task_branch": "execution/h3-e04-real-preview-20261006-g02"
+      },
+      "effect": "Current E-state is not idle. Exact-verification pass is blocked under the corrective instruction requiring a current no-active-task state; no authority reinterpretation or H3-E03 launch is authorized."
+    }
+  ],
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g01.json"
+  ],
+  "durable_handoff": {
+    "receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g01.json",
+    "candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "candidate_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "push_status": {
+    "status": "PENDING_COMMIT_AND_NON_FORCE_PUSH"
+  }
+}
