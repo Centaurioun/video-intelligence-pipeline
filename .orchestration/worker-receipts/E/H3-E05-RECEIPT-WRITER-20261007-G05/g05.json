@@ -52,10 +52,15 @@
     "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G05/g05.json"
   },
   "UNLOCKS": [],
-  "REQUESTED_ROUTING": {"model": "Luna", "reasoning": "Medium", "model_id": "gpt-6-luna", "reasoning_effort": "medium"},
+  "REQUESTED_ROUTING": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
   "OBSERVED_ROUTING": "NOT_OBSERVED",
   "PUSH_STATUS": {
     "candidate_commit": "PUSHED_NON_FORCE",
-    "terminal_receipt_commit": "PENDING"
+    "terminal_receipt_commit": "PUSHED_NON_FORCE"
   }
 }
