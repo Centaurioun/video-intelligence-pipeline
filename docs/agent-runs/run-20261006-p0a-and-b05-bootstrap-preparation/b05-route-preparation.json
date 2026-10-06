@@ -18,9 +18,9 @@
     "exclusive_write_path": "src/vip_fvs/cli.py",
     "canonical_h3_c05": "H3-C05=PLANNED; hard dependency on H3-C04 and H3-B05.",
     "area_c_state": "controller/area/C@6f99273782bc800f29940a4dad445a44db1b9947 remains WAITING_EXTERNAL_DEPENDENCY and has not reconciled response 0004.",
-    "baux_current_ref_sha": "10380e30537976cbcaefcfca00cd1d22806011bc",
+    "baux_current_ref_sha": "09abe941d411dbc3fb54addac8defbf6064af4ab",
     "baux_current_state_observation": {
-      "last_confirmed_baux_ref_sha": "10380e30537976cbcaefcfca00cd1d22806011bc",
+      "last_confirmed_baux_ref_sha": "09abe941d411dbc3fb54addac8defbf6064af4ab",
       "last_confirmed_coordination_state": "B-AUX-B05-V2-DESIGN-VERIFY-001 dispatched; controller working tree subsequently recorded repair 006 dispatch",
       "verification_001": {
         "candidate_sha": "670cca979156cf5399d5d56491bb9d5aecb9546e",
@@ -38,11 +38,13 @@
         "spec_only_sha": "7357e6b2b6cd798d65be78ba7c33ca54bf36f2d1",
         "finding_resolution": "T5 plan reference corrected to e94e1125630836ada8ef219305da47f9e6ba8b27; path and authority language retained.",
         "checks": "Worker reports all cited T1-T5 artifact paths resolve at pinned commits except old pin; corrected pin resolves; JSON and diff checks passed; tests not run (design only).",
-        "durability": "Worker candidate exists locally; not yet confirmed in a fresh remote B-AUX coordination fetch.",
+        "durability": "Candidate commit exists in clean local isolated worktree; worker thread completed, but exact handoff remains unrecorded in the current remote B-AUX task packet.",
         "fresh_review": "REQUIRED_AFTER_REPAIR; not observed yet"
       },
       "handoff_status": "NOT_READY",
-      "product_execution": "NOT_PERFORMED"
+      "product_execution": "NOT_PERFORMED",
+      "coordination_active_task": "B-AUX-B05-V2-DESIGN-REPAIR-006; remote task packet still DISPATCHED with no terminal record at inspected ref",
+      "coordination_reconciliation_needed": "Update repair 006 packet/state with terminal candidate SHA/tree, then dispatch independent review and exact verification against the repaired immutable candidate."
     },
     "latest_design_review": {
       "reviewed_candidate_sha": "670cca979156cf5399d5d56491bb9d5aecb9546e",
@@ -63,7 +65,7 @@
     "Retain exclusive ownership of src/vip_fvs/cli.py; reconcile Area C so C05 stays serialized behind accepted H3-B05 and is requalified afterward.",
     "Only then execute the owner-authorized bounded local-synthetic T4/T5 packet."
   ],
-  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION. P0A current-main successor root remains gated by A06/A07 incompatibility. B-AUX review 006 approved design candidate 670cca979156cf5399d5d56491bb9d5aecb9546e, but exact verification 001 returned VERIFIED_FAIL on a T5 plan pin mismatch. Repair 006 corrected that immutable reference and produced candidate 389cf89e9b283ba48994cc61c9e88d45155b8be6/tree c1b0e8d7678944b106c69b78822be8b5ed00fbc0. The repaired candidate still needs fresh independent review and exact verification and remote durable reconciliation; it is not a READY handoff. H3-B05 remains unlaunched.",
+  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION. P0A current-main successor root remains gated by A06/A07 incompatibility. Exact verification 001 failed on candidate 670cca979156cf5399d5d56491bb9d5aecb9546e; repair 006 corrected the T5 immutable plan reference and produced local candidate 389cf89e9b283ba48994cc61c9e88d45155b8be6/tree c1b0e8d7678944b106c69b78822be8b5ed00fbc0. At latest observed remote B-AUX ref 09abe941d411dbc3fb54addac8defbf6064af4ab the task packet still says DISPATCHED and lacks terminal handoff. The repaired candidate still needs durable coordination reconciliation, fresh independent review, and exact verification. Handoff remains NOT_READY.",
   "prohibited": [
     "No model download/acquisition.",
     "No provider/cloud calls or network retrieval of missing evidence.",
