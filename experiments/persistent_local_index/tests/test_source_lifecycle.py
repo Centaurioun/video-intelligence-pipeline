@@ -12,6 +12,7 @@ The lifecycle rules under test come from the approved design sections 7 and 8:
 """
 from __future__ import annotations
 
+import os
 import shutil
 from dataclasses import replace
 from pathlib import Path
@@ -33,6 +34,7 @@ from persistent_local_index.storage import (
 )
 
 from conftest import (  # noqa: E402
+    deterministic_vector,
     make_image_embedder,
     make_spec,
     requires_ffmpeg,
@@ -449,6 +451,77 @@ def test_embedder_failure_rolls_back_without_partial_source(
     conn.close()
 
 
+def test_source_change_during_embedding_is_rejected_without_commit(
+    index_root: Path, tmp_path: Path
+):
+    video = synth_video(tmp_path / "media" / "a.mp4", seconds=10.0)
+    original_sha = sha256_file(video)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    embed = make_image_embedder()
+
+    def mutate_then_embed(paths):
+        video.write_bytes(video.read_bytes() + b"changed during indexing")
+        return embed(paths)
+
+    result = index_one_source(video, generation, spec, mutate_then_embed)
+
+    assert result.disposition == "FAILED"
+    assert result.source_sha256 == original_sha
+    conn = connect_db(generation)
+    assert read_committed_counts(conn) == (0, 0)
+    assert conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == 0
+    assert _obj(conn, original_sha)[0] != "COMPLETE"
+    assert _loc(conn, video) is None
+    conn.close()
+
+
+def test_transient_source_change_during_sampling_is_rejected_without_commit(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import persistent_local_index.indexer as indexer
+
+    video = synth_video(tmp_path / "media" / "a.mp4", seconds=10.0)
+    original_bytes = video.read_bytes()
+    original_sha = sha256_file(video)
+    original_stat = video.stat()
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    real_sample = indexer.sample_one_pass
+    restored_stat = None
+
+    def transient_mutation_during_sampling(path, interval, output_dir):
+        nonlocal restored_stat
+        frames = real_sample(path, interval, output_dir)
+        # Change then restore the exact bytes and mtime before sample_one_pass
+        # returns, matching a transient in-place mutation during sampling.
+        video.write_bytes(original_bytes + b"transient mutation")
+        video.write_bytes(original_bytes)
+        os.utime(video, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+        restored_stat = video.stat()
+        return frames
+
+    monkeypatch.setattr(indexer, "sample_one_pass", transient_mutation_during_sampling)
+    assert sha256_file(video) == original_sha
+    result = index_one_source(video, generation, spec, make_image_embedder())
+
+    assert restored_stat is not None
+    assert restored_stat.st_size == original_stat.st_size
+    assert restored_stat.st_mtime_ns == original_stat.st_mtime_ns
+    assert (restored_stat.st_dev, restored_stat.st_ino) == (
+        original_stat.st_dev, original_stat.st_ino
+    )
+    assert restored_stat.st_ctime_ns != original_stat.st_ctime_ns
+    assert result.disposition == "FAILED"
+    assert result.source_sha256 == original_sha
+    conn = connect_db(generation)
+    assert read_committed_counts(conn) == (0, 0)
+    assert conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == 0
+    assert _obj(conn, original_sha)[0] != "COMPLETE"
+    assert _loc(conn, video) is None
+    conn.close()
+
+
 def test_resume_after_failure_indexes_the_source_successfully(
     index_root: Path, tmp_path: Path
 ):
@@ -513,3 +586,194 @@ def test_index_inputs_manifest_mirror_matches_sqlite(index_root: Path, tmp_path:
     rows, _ = read_committed_counts(conn)
     conn.close()
     assert load_manifest(generation.manifest)["committed_rows"] == rows
+
+
+# --- explicit location removal (H3-B02) -----------------------------------
+
+
+def _remove_location_api():
+    """Resolve the frozen H3-B02 API at call time for behavioral RED tests."""
+    from persistent_local_index import indexer
+
+    return indexer.remove_source_location
+
+
+def test_remove_nonlast_duplicate_location_keeps_object_and_samples_active(
+    index_root: Path, tmp_path: Path
+):
+    original = synth_video(tmp_path / "media" / "a.mp4", seconds=5.0)
+    alias = tmp_path / "media" / "alias.mp4"
+    shutil.copy2(original, alias)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    indexed = index_one_source(original, generation, spec, make_image_embedder())
+    index_one_source(alias, generation, spec, make_image_embedder())
+
+    result = _remove_location_api()(index_root, spec, original)
+
+    assert result.source_path == original
+    assert result.removed is True
+    assert result.source_sha256 == indexed.source_sha256
+    assert result.object_superseded is False
+    conn = connect_db(generation)
+    assert _loc(conn, original) is None
+    assert _loc(conn, alias) == indexed.source_sha256
+    assert _obj(conn, indexed.source_sha256)[0] == "COMPLETE"
+    assert _obj(conn, indexed.source_sha256)[3] == 1
+    active = conn.execute(
+        "SELECT active FROM samples WHERE source_sha256=?", (indexed.source_sha256,)
+    ).fetchall()
+    assert active and all(row[0] == 1 for row in active)
+    conn.close()
+
+
+def test_remove_last_location_supersedes_object_and_deactivates_samples(
+    index_root: Path, tmp_path: Path
+):
+    source = synth_video(tmp_path / "media" / "only.mp4", seconds=5.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    indexed = index_one_source(source, generation, spec, make_image_embedder())
+
+    result = _remove_location_api()(index_root, spec, source)
+
+    assert result.source_path == source
+    assert result.removed is True
+    assert result.source_sha256 == indexed.source_sha256
+    assert result.object_superseded is True
+    conn = connect_db(generation)
+    assert _loc(conn, source) is None
+    assert _obj(conn, indexed.source_sha256)[0] == "SUPERSEDED"
+    assert _obj(conn, indexed.source_sha256)[3] == 0
+    active = conn.execute(
+        "SELECT active FROM samples WHERE source_sha256=?", (indexed.source_sha256,)
+    ).fetchall()
+    assert active and all(row[0] == 0 for row in active)
+    conn.close()
+
+
+def test_remove_unknown_location_is_idempotent_and_preserves_counts(
+    index_root: Path, tmp_path: Path
+):
+    source = synth_video(tmp_path / "media" / "present.mp4", seconds=5.0)
+    unknown = tmp_path / "media" / "unknown.mp4"
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    indexed = index_one_source(source, generation, spec, make_image_embedder())
+    before_manifest = load_manifest(generation.manifest)
+    before_manifest_bytes = generation.manifest.read_bytes()
+    before_vector_bytes = generation.vectors.read_bytes()
+    conn = connect_db(generation)
+    before_counts = read_committed_counts(conn)
+    before_objects = [tuple(row) for row in conn.execute(
+        "SELECT * FROM source_objects ORDER BY source_sha256"
+    ).fetchall()]
+    before_locations = [tuple(row) for row in conn.execute(
+        "SELECT * FROM source_locations ORDER BY path"
+    ).fetchall()]
+    before_samples = [tuple(row) for row in conn.execute(
+        "SELECT * FROM samples ORDER BY row_id"
+    ).fetchall()]
+    conn.close()
+    before_generation_id = before_manifest["generation_id"]
+
+    first = _remove_location_api()(index_root, spec, unknown)
+    second = _remove_location_api()(index_root, spec, unknown)
+
+    assert first.source_path == unknown and first.removed is False
+    assert first.source_sha256 is None and first.object_superseded is False
+    assert second == first
+    assert generation.vectors.read_bytes() == before_vector_bytes
+    assert load_manifest(generation.manifest) == before_manifest
+    assert generation.manifest.read_bytes() == before_manifest_bytes
+    conn = connect_db(generation)
+    assert read_committed_counts(conn) == before_counts
+    assert [tuple(row) for row in conn.execute(
+        "SELECT * FROM source_objects ORDER BY source_sha256"
+    ).fetchall()] == before_objects
+    assert [tuple(row) for row in conn.execute(
+        "SELECT * FROM source_locations ORDER BY path"
+    ).fetchall()] == before_locations
+    assert [tuple(row) for row in conn.execute(
+        "SELECT * FROM samples ORDER BY row_id"
+    ).fetchall()] == before_samples
+    assert _loc(conn, source) == indexed.source_sha256
+    assert _obj(conn, indexed.source_sha256)[0] == "COMPLETE"
+    conn.close()
+    assert load_manifest(generation.manifest)["generation_id"] == before_generation_id
+
+
+def test_removed_last_location_is_not_searchable_but_nonlast_alias_remains_searchable(
+    index_root: Path, tmp_path: Path
+):
+    from persistent_local_index.search import query_generation
+
+    original = synth_video(tmp_path / "media" / "original.mp4", seconds=5.0)
+    alias = tmp_path / "media" / "alias.mp4"
+    shutil.copy2(original, alias)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    embedder = make_image_embedder()
+    indexed = index_one_source(original, generation, spec, embedder)
+    index_one_source(alias, generation, spec, embedder)
+    query = deterministic_vector(embedder.digests[0][0]).reshape(1, 768)
+
+    _remove_location_api()(index_root, spec, original)
+    hits_with_alias = query_generation(
+        index_root, spec, ["source-vector"], lambda _: query, top_k=indexed.row_end
+    )["source-vector"]
+    assert hits_with_alias
+    assert all(hit.source_sha256 == indexed.source_sha256 for hit in hits_with_alias)
+
+    _remove_location_api()(index_root, spec, alias)
+    hits_without_locations = query_generation(
+        index_root, spec, ["source-vector"], lambda _: query, top_k=indexed.row_end
+    )["source-vector"]
+    assert all(hit.source_sha256 != indexed.source_sha256 for hit in hits_without_locations)
+
+
+def test_remove_location_under_writer_lock_rejects_concurrent_writer(
+    index_root: Path, tmp_path: Path
+):
+    from persistent_local_index.storage import WriterLock
+
+    source = synth_video(tmp_path / "media" / "locked.mp4", seconds=5.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    indexed = index_one_source(source, generation, spec, make_image_embedder())
+
+    with WriterLock(generation.lock):
+        with pytest.raises(RuntimeError, match="CONCURRENT_WRITER"):
+            _remove_location_api()(index_root, spec, source)
+
+    conn = connect_db(generation)
+    assert _loc(conn, source) == indexed.source_sha256
+    assert _obj(conn, indexed.source_sha256)[3] == 1
+    conn.close()
+
+
+def test_remove_location_preserves_vector_prefix_and_manifest_generation(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import persistent_local_index.indexer as indexer
+
+    source = synth_video(tmp_path / "media" / "removable.mp4", seconds=5.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    indexed = index_one_source(source, generation, spec, make_image_embedder())
+    vector_prefix = generation.vectors.read_bytes()
+    manifest_before = load_manifest(generation.manifest)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("removal must not decode, sample, or embed media")
+
+    monkeypatch.setattr(indexer, "sample_one_pass", forbidden)
+    monkeypatch.setattr(indexer, "probe_stream", forbidden)
+    result = _remove_location_api()(index_root, spec, source)
+
+    assert result.source_sha256 == indexed.source_sha256
+    assert generation.vectors.read_bytes() == vector_prefix
+    manifest_after = load_manifest(generation.manifest)
+    assert manifest_after["generation_id"] == manifest_before["generation_id"]
+    assert manifest_after["space_id"] == manifest_before["space_id"]
+    assert manifest_after["committed_rows"] == manifest_before["committed_rows"]
