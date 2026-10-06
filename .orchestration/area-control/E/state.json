@@ -1237,7 +1237,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "G02_PREWRITER_GATES_PENDING",
+    "status": "G02_PREWRITER_GATES_DISPATCHED_GIT_RECONCILIATION_PENDING",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1254,9 +1254,9 @@
     ],
     "gates": {
       "g01_review": "NEEDS_WORK",
-      "g01_exact_verification": "PENDING",
-      "g02_review": "PREPARED",
-      "g02_exact_verification": "PREPARED"
+      "g01_exact_verification": "PENDING_GIT_RECONCILIATION",
+      "g02_review": "DISPATCHED",
+      "g02_exact_verification": "DISPATCHED"
     },
     "product_writer_dispatched": false,
     "canonical_main_modified": false,
@@ -1277,6 +1277,26 @@
         "branch": "verification/h3-e05-prewriter-package-20261007-g01",
         "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G01/g01.json",
         "client_thread_id": "client-new-thread:26ccdd88-54e0-4072-9e0a-ffccb167f41a",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium"
+      },
+      {
+        "task_packet_id": "H3-E05-PREWRITER-REVIEW-20261007-G02",
+        "worker_mode": "PEER_THREAD",
+        "branch": "review/h3-e05-prewriter-package-20261007-g02",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G02/g02.json",
+        "client_thread_id": "client-new-thread:843c4a2f-4a32-4d5e-acdd-ae60df265307",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium"
+      },
+      {
+        "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G02",
+        "worker_mode": "PEER_THREAD",
+        "branch": "verification/h3-e05-prewriter-package-20261007-g02",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G02/g02.json",
+        "client_thread_id": "client-new-thread:76611ac1-5d21-444b-b77e-068acfeb0c82",
         "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium"

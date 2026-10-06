@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-peer-dispatch-receipt.v1",
+  "area": "E",
+  "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G02",
+  "worker_mode": "CONTROLLER_INLINE",
+  "dispatch_worker_mode": "PEER_THREAD",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "base_sha": "61e2a146ddb9394780a20f35300fb367d334c0d5",
+  "candidate_branch": "verification/h3-e05-prewriter-package-20261007-g02",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G02/g02.json",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED_BY_CREATE_THREAD",
+  "observed_reasoning": "NOT_EXPOSED_BY_CREATE_THREAD",
+  "client_thread_id": "client-new-thread:76611ac1-5d21-444b-b77e-068acfeb0c82",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+  "completion_transport": "REMOTE_BRANCH_AND_UNIQUE_TERMINAL_RECEIPT",
+  "prompt_constraints": [
+    "No waiting for chat",
+    "Git receipt only"
+  ]
+}
