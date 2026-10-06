@@ -1,0 +1,37 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-DESIGN-VERIFY-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-DESIGN-VERIFY-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "01a112e3-127e-7803-ba95-b9e00f9eb67c",
+    "host_id": "local",
+    "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_ISOLATED_VERIFIER_WORKTREE",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "exact_candidate": {
+    "sha": "670cca979156cf5399d5d56491bb9d5aecb9546e",
+    "tree": "cdd3d9a0eb6db6833d95fc0c4f34b30bef921464",
+    "branch": "verification/baux-b05-v2-design-exact-001",
+    "worktree": "/private/tmp/baux-b05-v2-design-exact-001"
+  },
+  "review_approval": {
+    "disposition": "APPROVE",
+    "review_commit": "4d1c44b101ad60a70a78dd7182e59b823735a1c9"
+  },
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-exact-verification-001.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-verification-receipt-001.json"
+  ],
+  "write_mode": "EXCLUSIVE_VERIFICATION_WORKTREE_NO_CANDIDATE_EDITS",
+  "required_terminal_disposition": "VERIFIED_PASS or VERIFIED_FAIL; no tests or candidate identity/admission execution",
+  "created_at": "2026-10-07T03:30:00+03:00"
+}

@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-DESIGN-REVIEW-006",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-DESIGN-REVIEW-006",
   "worker_mode": "PEER_THREAD",
@@ -29,5 +29,15 @@
   ],
   "write_mode": "EXCLUSIVE_REVIEW_WORKTREE_NO_CANDIDATE_EDITS",
   "required_disposition": "APPROVE or NEEDS_REVISION with path-level provenance evidence; no candidate execution",
-  "created_at": "2026-10-07T03:10:00+03:00"
+  "created_at": "2026-10-07T03:10:00+03:00",
+  "terminal": {
+    "disposition": "APPROVE",
+    "review_commit": "4d1c44b101ad60a70a78dd7182e59b823735a1c9",
+    "review_memo": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-independent-review-006.md",
+    "review_receipt": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-review-receipt-006.json",
+    "candidate_sha": "670cca979156cf5399d5d56491bb9d5aecb9546e",
+    "candidate_tree": "cdd3d9a0eb6db6833d95fc0c4f34b30bef921464",
+    "identity_or_admission": "NOT_PERFORMED",
+    "t4_t5_execution": "NOT_PERFORMED"
+  }
 }
