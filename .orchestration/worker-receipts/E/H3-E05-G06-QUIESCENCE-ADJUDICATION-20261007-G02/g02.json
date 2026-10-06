@@ -1,0 +1,50 @@
+{
+  "schema_version": "area-e-peer-terminal-receipt.v1",
+  "receipt_id": "H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02",
+  "area": "E",
+  "task_packet_id": "H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "status": "DONE",
+  "quiescence_disposition": "QUIESCENCE_NOT_ESTABLISHED",
+  "base": {
+    "branch": "controller/area/E",
+    "sha": "b2bbb35d3e82d1043c96f5f8a89cda0603869f81",
+    "tree": "a8e121eafdfe2b1bccdc59f50d1dc83aea0dae14",
+    "fresh_fetch_controller_head": "f47055be20495ac70c02c7b6dac9194876419778"
+  },
+  "evidence_hashes": {
+    "adjudication_task_sha256": "08e0c2dbec4172a87e7900232354e6a0f07ea2619377b1e0f5e74840b5b8b3f1",
+    "inventory_checkpoint_path": ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-git-inventory.json",
+    "inventory_checkpoint_sha256": "f076370857009c8d9390d7ae019500c3e5fe93ab41415464c08e964387a14a8e",
+    "g06_launch_task_sha256": "52f47e14ff443b9b50b3486f53f0c2d2a18ef5887a31424f6e3239bafbf886d8",
+    "g06_launch_overlay_sha256": "4d7a5395d9fdbb9cfa1e1cca6fff3099b04b0e4b5b2dd99c98d4afff88954cc2",
+    "g06_dispatch_receipt_sha256": "134172e342b1b586c2bc2027e49fac176d00be27b3ad5c51a2f54354544ad561"
+  },
+  "observations": {
+    "inventory_captured_at": "2026-10-06T13:59:25Z",
+    "g06_local_execution_branch": "execution/h3-e05-integrated-repair-20261007-g06",
+    "g06_local_branch_head": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "g06_local_branch_tree": "45205440b31209afbf3498b793e6a6c7075c7a4e",
+    "g06_local_branch_matches_required_base": false,
+    "g06_branch_reflog": "Only entry is branch creation from refs/heads/main at 2026-10-06 16:20:33 +0300; no later branch update.",
+    "g06_linked_writer_worktree": "ABSENT; current complete worktree list has no worktree attached to the G06 execution branch.",
+    "g06_remote_execution_ref": "ABSENT on fresh authenticated HTTPS ls-remote for refs/heads/execution/h3-e05-integrated-repair-20261007-g06.",
+    "g06_terminal_receipt": "ABSENT from G06 local branch tree and fresh controller snapshot; G06 remote execution ref is absent.",
+    "prior_thread_inventory": "One diagnostic inventory reported no matching H3-E05/G06 thread; clientThreadId was unresolved and optional metadata. No new app/chat query was made.",
+    "controller_inventory_checkpoint_hash": "f076370857009c8d9390d7ae019500c3e5fe93ab41415464c08e964387a14a8e"
+  },
+  "adjudication": {
+    "finding": "The durable Git facts establish no current linked G06 writer worktree and no remote G06 execution ref or terminal receipt. The remaining local G06 branch is the unchanged invalid branch created from main; it is preserved as instructed and records no later branch update. These Git facts support absence of active Git worktree/ref ownership, but do not independently establish that the accepted peer worker handle is missing.",
+    "reason_quiescence_not_established": "The original one-time diagnostic inventory found no matching task thread, but the clientThreadId remains unresolved and the inventory is not authoritative handle-missing evidence. Under the later correction and PEER_WORKER_LIFECYCLE_V2, an accepted peer with unresolved handle and no durable terminal receipt remains PEER_EXECUTION_UNOBSERVED. A new chat query and any duplicate writer dispatch were prohibited.",
+    "missing_evidence": [
+      "Authoritative evidence that the accepted G06 worker handle is missing or terminal."
+    ],
+    "writer_dispatch_guard": "Keep G06 treated as PEER_EXECUTION_UNOBSERVED; do not dispatch a duplicate product writer until authoritative handle-missing evidence and no remaining writer ownership are established, or a durable G06 terminal receipt is found."
+  },
+  "transport": {
+    "commit_and_non_force_push_required": true,
+    "only_unique_terminal_receipt_written": true
+  }
+}
