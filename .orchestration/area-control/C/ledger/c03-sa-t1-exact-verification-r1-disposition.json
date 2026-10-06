@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-peer-task-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0004",
+  "worker_mode": "PEER_THREAD",
+  "thread_id": "01a10eeb-5af9-7550-8b2f-e1d50e3cd39d",
+  "terminal_chat_disposition": "BLOCKED_NEEDS_CONTEXT",
+  "authoritative_git_state": {
+    "assigned_branch": "planning/c03-sa-t1-verify-20261006-areaC-v3-0001",
+    "assigned_worktree": "/private/tmp/c03-sa-t1-verify-20261006-g01",
+    "worktree_head": "d8d00b284815736a9218716fc58f02a6b8482120",
+    "worktree_tree": "51393856d68565c6c1a0f6ec4f94e2879505d212",
+    "worktree_status": "CLEAN",
+    "remote_candidate_branch": "ABSENT",
+    "terminal_receipt": "ABSENT",
+    "matching_process_rows": 0
+  },
+  "root_cause": "TASK_PACKET_NOT_PRESENT_IN_ASSIGNED_WORKTREE_BASE",
+  "evidence": "The peer attempted to read `.orchestration/area-control/C/ledger/c03-sa-t1-exact-verification-packet.json` from its worktree based at d8d00b284815736a9218716fc58f02a6b8482120. That packet was added later at controller commit 550dbad3 and thus was absent from the assigned worktree. The peer made no edits and pushed no candidate/receipt.",
+  "action": "Close generation 0004 without acceptance. Redispatch as generation 0006 on a new branch/worktree based on current C operational HEAD 70a14979c67da4d54d63f263da1eaa6e2a44609d, which contains the immutable packet.",
+  "created_at": "2026-10-06T05:33:00+03:00"
+}
