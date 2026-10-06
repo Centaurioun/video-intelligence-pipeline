@@ -1,0 +1,74 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "E02-MAT1-EXACT-VERIFY-20261006-G02",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "role": "exact_candidate_verifier",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "packet_source": {
+    "ref": "refs/heads/controller/area/E",
+    "path": ".orchestration/area-control/E/tasks/E02-MAT1-exact-verify-20261006-g02.json"
+  },
+  "worktree_base": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+  },
+  "candidate": {
+    "branch": "implementation/e02-mat1-20261006-g01",
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "base_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "pinned_dependency": {
+    "task": "H3-E01",
+    "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14",
+    "source_ref": "refs/heads/integration/h3-a07-verified-adoption-20261005"
+  },
+  "prior_receipt_issue": {
+    "receipt_ref": "refs/heads/verification/e02-mat1-candidate-20261006-g01",
+    "receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-VERIFY/g01.json",
+    "receipt_candidate_sha": "ab865fbf34a2afc0ac6ef5e99ebdf90a4123d50a",
+    "issue": "prior verifier cited alternate E01 ref SHA e405552f5e773f403da951efa2eaa81a30304857 / tree ac234e97d9d0be3ec7dfd496e7fd56a842215156 instead of pinned fe8... / 63688...; candidate blobs independently equal the correct pinned map, but exact verifier receipt provenance must be corrected"
+  },
+  "evidence_branch": "verification/e02-mat1-candidate-20261006-g02",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-VERIFY/g02.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/E02-MAT1-VERIFY/g02.json"
+  ],
+  "verify_scope": [
+    "fresh-fetch and confirm exact integration root 2cd609... and exact H3-E01 dependency fe8... / 63688...",
+    "verify the materialization map from reviewed subject 35957... has exactly seven paths, correct root/source blob IDs, and candidate 08f... equals all seven required E01 blobs",
+    "do not substitute any alternate E01 verification ref or commit for the pinned dependency",
+    "rerun exact focused test command on candidate code 08f...",
+    "verify diff-check and record exact test results, environment, candidate identity, terminal state"
+  ],
+  "test_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+  "existing_environment": {
+    "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "python": "3.14.7",
+    "pytest": "8.3.3",
+    "numpy": "2.5.3",
+    "project_imports_with_PYTHONPATH": "PASS",
+    "mutation_or_install": "NOT_AUTHORIZED"
+  },
+  "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+  "verification_result": "VERIFIED_PASS|VERIFIED_FAIL|BLOCKED_NOT_DONE",
+  "forbidden_actions": [
+    "edit product/test/schema code",
+    "change candidate branch",
+    "use e405... as dependency authority",
+    "touch old pre-v2 ordinary E02 worktree/branch",
+    "edit shared authority",
+    "install/download dependencies",
+    "force-push",
+    "provider/cloud",
+    "model download/change/run",
+    "protected/archive media",
+    "production render/export",
+    "Gate promotion",
+    "wait for chat or same-thread recovery"
+  ]
+}
