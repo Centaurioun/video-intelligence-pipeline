@@ -1,0 +1,20 @@
+{
+  "reconciliation_id": "H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-G01-RECONCILIATION-20261006",
+  "worker_mode": "CONTROLLER_INLINE",
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G01",
+  "worker_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G01/g01.json",
+  "worker_receipt_branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g01",
+  "worker_receipt_head": "3666b47597eab61989bfc1dbf7d76a897e6de2b6",
+  "reported_verdict": "VERIFIED_PASS",
+  "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "verification_branch_receipt_commit": "d2969d0a89f2fe88e4c37277009b3018bfdcdd65",
+  "verification_branch_parent": "87d72467fa801b9db320c142ecbd67ded781d432",
+  "candidate_is_ancestor_of_verification_branch": false,
+  "source_blob_in_verification_branch": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+  "candidate_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+  "test_blob_in_verification_branch": "6343e0b5012dee7d1be551d9403e18bfa59378eb",
+  "candidate_test_blob": "a05cf6c780cbadfbe121d80a212bd578a15c9b9a",
+  "finding": "Receipt reports relative-path test commands but its own clean verification branch is based on controller/E head and carries neither exact candidate source nor candidate test blobs. The receipt does not durably identify a separate exact-candidate test worktree or source blobs used at execution time. Therefore the focused test results are not bound to the exact candidate SHA/tree.",
+  "disposition": "VERIFIED_FAIL_NOT_ADOPTED_WITH_METHOD_DISCREPANCY; preserve worker receipt as historical evidence; exact E03 acceptance remains blocked pending a new exact-bound verification generation"
+}

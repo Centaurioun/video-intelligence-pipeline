@@ -1,0 +1,62 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02",
+  "task_type": "INDEPENDENT_EXACT_CANDIDATE_VERIFICATION_REPAIR",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "exclusive_writer": true,
+  "exact_worktree_start": {
+    "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "expected_branch_head": "37d7c6258928bb38674ac7a158bb77372f408427",
+    "expected_head_tree": "8dfce806562e47e6bfe067d9dd3cebbc3ca17643",
+    "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b"
+  },
+  "subject": {
+    "candidate_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "launch_base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "launch_base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "candidate_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "candidate_test_blob": "a05cf6c780cbadfbe121d80a212bd578a15c9b9a"
+  },
+  "authority": {
+    "owner_authorization": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "accepted_design_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "accepted_plan_sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+    "plan_acceptance": ".orchestration/area-control/E/receipts/H3-E03-implementation-plan-acceptance-20261006-g02.json"
+  },
+  "prerequisite_receipts": {
+    "completion_branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
+    "completion_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01/g01.json",
+    "review_branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
+    "review_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
+    "review_verdict": "APPROVE"
+  },
+  "verification_rules": [
+    "Fresh-fetch exact source branch and verify its head descends from candidate SHA.",
+    "Before running tests, compare the checked-out worktree HEAD and tree and the two tracked file blobs against the exact candidate; at minimum source file blob must be d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df and test file blob a05cf6c780cbadfbe121d80a212bd578a15c9b9a. Abort as BLOCKED if local checkout cannot be proven to contain these exact candidate blobs.",
+    "Run the four focused pytest modules serially, with test cwd being this exact-source worktree; record cwd, HEAD, tree, source/test blobs immediately before and after test commands. Use the authorized venv or routine recovery only if needed.",
+    "Verify immutable receipts, owner/design/plan authority, all exact path and digest/compatibility constraints, git diff --check, and candidate branch still exact/descendant.",
+    "Write only unique terminal receipt path; do not alter product or candidate refs."
+  ],
+  "commands": [
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py",
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py",
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_human_decision.py",
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+    "git diff --check 9258dfcbb033e63d5658da49532879a28f3bec91 50065fd071c17b3d014c5e0990055511716dd374"
+  ],
+  "terminal_contract": "VERIFIED_PASS only when all runs are evidenced from exact candidate code blobs and independent receipts are exact. Otherwise VERIFIED_FAIL or BLOCKED with evidence. Commit and non-force push unique terminal receipt; no chat dependency.",
+  "candidate_branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g02",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02/g02.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02/g02.json"
+  ],
+  "prohibitions": [
+    "no product edits",
+    "no protected/archive media, provider/cloud, model downloads/changes, preview/render/export, Gate promotion, canonical-main integration"
+  ]
+}
