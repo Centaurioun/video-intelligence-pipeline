@@ -62,5 +62,8 @@
     "product code/tests, implementation plan",
     "shared schema/registry/Atlas/other area refs, protected/archive/provider/model/render/export/Gate/main actions"
   ],
-  "terminal_contract": "Write terminal JSON receipt once, commit once, non-force push, never amend; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Requested and observed routing must be distinct; never depend on chat reply."
+  "terminal_contract": "Write terminal JSON receipt once, commit once, non-force push, never amend; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Requested and observed routing must be distinct; never depend on chat reply.",
+  "thread_id": "01a11095-ee03-7df3-9621-7be31e7de470",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING"
 }

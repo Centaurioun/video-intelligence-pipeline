@@ -29,24 +29,34 @@
     {
       "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G02",
       "worker_mode": "PEER_THREAD",
-      "status": "PREPARED_FOR_PEER_CREATE",
+      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
       "candidate_branch": "review/h3-e03-lineage-successor-design-20261006-g02",
       "base_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
       "base_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
       "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G02/g02.json",
       "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G02.json",
-      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-review-20261006-g02"
+      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-review-20261006-g02",
+      "thread_id": "01a11095-ee03-7df3-9621-7be31e7de470",
+      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_routing": "NOT_EXPOSED_BY_HARNESS"
     },
     {
       "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02",
       "worker_mode": "PEER_THREAD",
-      "status": "PREPARED_FOR_PEER_CREATE",
+      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
       "candidate_branch": "verification/h3-e03-lineage-successor-design-20261006-g02",
       "base_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
       "base_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
       "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02/g02.json",
       "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02.json",
-      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-verification-20261006-g02"
+      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-verification-20261006-g02",
+      "thread_id": "01a11095-e816-7b63-a74f-e212567ec31c",
+      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_routing": "NOT_EXPOSED_BY_HARNESS"
     }
   ],
   "dependency_waits": [],
@@ -233,7 +243,7 @@
     ".orchestration/area-control/E/receipts/h3-e03-lineage-successor-design-consistency-repair-20261006-g03-dispatch.json",
     ".orchestration/area-control/E/receipts/E03-lineage-successor-design-g03-reconciliation-20261006.json"
   ],
-  "updated_at": "2026-10-06T09:39:39.265442+00:00",
+  "updated_at": "2026-10-06T09:40:38.725790+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
