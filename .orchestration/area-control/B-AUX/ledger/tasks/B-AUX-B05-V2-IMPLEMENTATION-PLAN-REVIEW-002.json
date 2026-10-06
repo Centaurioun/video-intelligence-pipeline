@@ -1,0 +1,17 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-002",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DONE",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-IMPLEMENTATION-PLAN-REVIEW-002",
+  "worker_mode": "PEER_THREAD",
+  "worker": {"mode": "PEER_THREAD", "thread_id": "NOT_OBSERVED", "client_thread_id": "client-new-thread:adff25e5-bde3-494e-b856-de1d167181b1", "host_id": "local", "requested_family": "Luna", "requested_model": "gpt-6-luna", "requested_reasoning": "medium", "effective_model": "NOT_OBSERVED", "effective_reasoning": "NOT_OBSERVED"},
+  "exact_candidate": {"sha": "25e0cb4f67da6130a465b39966e177311a3646b2", "tree": "4839ec8e3160b7d75730b7ca4fd59eee4f430903", "branch": "planning/baux-b05-v2-implementation-plan-repair-001", "worktree": "/private/tmp/baux-b05-v2-implementation-plan-review-002"},
+  "write_domain": ["docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-independent-review-002.md", "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-review-receipt-002.json"],
+  "write_mode": "EXCLUSIVE_REVIEW_WORKTREE_NO_PLAN_EDITS",
+  "created_at": "2026-10-07T08:00:00+03:00",
+  "scope": "Independently review the exact repaired plan against its spec, owner decision, runtime policy, repository planning guidance, and prior review findings. Review whether the plan is executable, complete, authority-bounded, and resolves all findings. Do not implement or edit candidate plan.",
+  "terminal": {"disposition": "NEEDS_REVISION", "review_commit": "510912c2f12f10b4a2f61e52c45f7a3a3eeb3841", "review_tree": "e5487d3d7f9d864fbf9446f119525a97dd076e6b", "review_receipt": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-review-receipt-002.json", "findings": ["B05-PLAN-REV-004"], "candidate_sha": "25e0cb4f67da6130a465b39966e177311a3646b2"}
+}

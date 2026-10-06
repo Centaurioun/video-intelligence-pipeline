@@ -1,0 +1,13 @@
+{
+  "schema": "baux-peer-dispatch-receipt.v1",
+  "sequence": 33,
+  "task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "candidate": {"sha": "25e0cb4f67da6130a465b39966e177311a3646b2", "tree": "4839ec8e3160b7d75730b7ca4fd59eee4f430903"},
+  "dispatch": {"task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-PLAN-REPAIR-002.json", "thread_id": "NOT_OBSERVED", "client_thread_id": "client-new-thread:4462868c-9084-4624-9b13-99c896143fdb", "purpose": "Bounded plan repair for exact review and verification findings"},
+  "findings": ["B05-PLAN-REV-004", "B05-PLAN-VERIFY-001"]
+}

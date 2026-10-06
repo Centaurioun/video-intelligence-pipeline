@@ -1,0 +1,17 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-REPAIR-002",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-IMPLEMENTATION-PLAN-REPAIR-002",
+  "worker_mode": "PEER_THREAD",
+  "worker": {"thread_id": "NOT_OBSERVED", "client_thread_id": "client-new-thread:4462868c-9084-4624-9b13-99c896143fdb", "host_id": "local", "requested_family": "Luna", "requested_model": "gpt-6-luna", "requested_reasoning": "medium", "effective_model": "NOT_OBSERVED", "effective_reasoning": "NOT_OBSERVED"},
+  "exact_candidate": {"sha": "25e0cb4f67da6130a465b39966e177311a3646b2", "tree": "4839ec8e3160b7d75730b7ca4fd59eee4f430903", "branch": "planning/baux-b05-v2-implementation-plan-repair-002", "worktree": "/private/tmp/baux-b05-v2-implementation-plan-repair-002"},
+  "write_domain": ["docs/superpowers/plans/2026-10-07-h3-b05-identity-processor-binding-v2-implementation-plan.md", "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-repair-receipt-002.json"],
+  "write_mode": "EXCLUSIVE_PLAN_AND_REPAIR_RECEIPT_ONLY",
+  "created_at": "2026-10-07T08:30:00+03:00",
+  "scope": "Resolve only review finding B05-PLAN-REV-004 and verifier finding B05-PLAN-VERIFY-001. Add selected_component_id and inventory component ID semantics with exactly-one deterministic selection and tests for match/unknown/duplicate/equal fields under distinct IDs. Remove REFUSED from T5PreflightResult; pre-identity failure must be PreIdentityRefusal only, post-identity failure identity-bound NOT_ADMITTED. Preserve ManifestVerifierResultV2 as NOT_OBSERVED until owner API freeze. No implementation, tests, identity/admission computation, canonical T5 dispatch/execution, or push.",
+  "terminal": null
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-VERIFY-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DONE",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-IMPLEMENTATION-PLAN-VERIFY-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {"mode": "PEER_THREAD", "thread_id": "NOT_OBSERVED", "client_thread_id": "client-new-thread:4e40669d-44ae-4ae6-9407-33e235b1b155", "host_id": "local", "requested_family": "Luna", "requested_model": "gpt-6-luna", "requested_reasoning": "medium", "effective_model": "NOT_OBSERVED", "effective_reasoning": "NOT_OBSERVED"},
+  "exact_candidate": {"sha": "25e0cb4f67da6130a465b39966e177311a3646b2", "tree": "4839ec8e3160b7d75730b7ca4fd59eee4f430903", "branch": "planning/baux-b05-v2-implementation-plan-repair-001", "worktree": "/private/tmp/baux-b05-v2-implementation-plan-verify-001"},
+  "write_domain": ["docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-exact-verification-001.md", "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-verification-receipt-001.json"],
+  "write_mode": "EXCLUSIVE_VERIFICATION_WORKTREE_NO_CANDIDATE_EDITS",
+  "created_at": "2026-10-07T08:00:00+03:00",
+  "scope": "Exactly verify the repaired plan candidate SHA/tree, changed-path boundary, receipt consistency, immutable citations and plan/test/dependency references. Check no product implementation or prohibited T4/T5 execution was introduced. Record VERIFIED_PASS or precise fail/needs-work disposition; do not edit candidate.",
+  "terminal": {"disposition": "NEEDS_REPAIR", "verifier_commit": "7de885c18f778dc1fc38d235c63549d852b0a412", "verifier_tree": "33e4abfe45a6f3dad77dc6cc7b2b48a8ff9f16d4", "verification_receipt": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-verification-receipt-001.json", "findings": ["B05-PLAN-VERIFY-001"], "candidate_sha": "25e0cb4f67da6130a465b39966e177311a3646b2"}
+}
