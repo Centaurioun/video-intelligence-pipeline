@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-controller-plan-gates-reconciliation-v1",
+  "receipt_id": "H3-E03-plan-review-gates-reconciliation-20261006-g02",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "CONTROLLER_INLINE",
+  "plan_candidate": {
+    "branch": "planning/h3-e03-lineage-successor-implementation-plan-20261006-g02",
+    "sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+    "tree": "39be67c16936272ca6067b1f9471416d14ac6cd4",
+    "plan_blob": "4fd966981c347d1c183787a213838b4ada73b429"
+  },
+  "accepted_design": {
+    "candidate_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "core_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
+    "core_markdown_sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
+    "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f",
+    "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c"
+  },
+  "owner_authorization_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+  "prior_review_finding": "AUTH-SEQUENCE-001",
+  "gates": {
+    "independent_plan_review": {
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "verdict": "APPROVE",
+      "branch": "review/h3-e03-lineage-provenance-plan-20261006-g02",
+      "receipt_head": "611b6bd0b9a7ec3b60c1818e055c595d6e89117c",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G02/g02.json"
+    },
+    "exact_plan_verification": {
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "verdict": "VERIFIED_PASS",
+      "branch": "verification/h3-e03-lineage-provenance-plan-20261006-g02",
+      "receipt_head": "2dc4cf7ba00b6d33d7abd548db4dd45518047c9f",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G02/g02.json"
+    }
+  },
+  "both_gates_bind_same_candidate": true,
+  "reviewer_findings": [],
+  "product_writer_gate": "OPEN_FOR_EXACT_PACKET_DISPATCH",
+  "product_tests_run_by_planning_or_gate_workers": false,
+  "canonical_main_mutated": false,
+  "atlas_or_shared_authority_mutated": false
+}
