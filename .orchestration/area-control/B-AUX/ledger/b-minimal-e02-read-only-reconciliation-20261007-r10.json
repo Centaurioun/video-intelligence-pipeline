@@ -1,0 +1,88 @@
+{
+  "schema_version": "b-minimal-plus-e02-read-only-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "reconciliation": "B-MINIMAL-PLUS-E02-VNEXT",
+  "mode": "READ_ONLY",
+  "fresh_refs": {
+    "main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "area_C": "6f99273782bc800f29940a4dad445a44db1b9947",
+    "area_E": "87b43ff32c019b4bf592f31326e7db2907b3b36e",
+    "area_B_AUX_before_receipt": "f833ee6f3ea14c425c5d960ae4b0f358acd512c8",
+    "p0a_branch": "a83f14b7c09a6dea6fb99560dbc5d17cbeab4e2b",
+    "p0a_authoritative_ref": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "runtime_package_adopted": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
+  },
+  "current_main": {
+    "H3-B05": {
+      "state": "READY",
+      "candidate_generation": null
+    },
+    "H3-C05": {
+      "state": "PLANNED",
+      "dependencies": [
+        "H3-C04",
+        "H3-B05"
+      ]
+    },
+    "H3-E02": {
+      "state": "VERIFIED",
+      "candidate_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240"
+    }
+  },
+  "area_C": {
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "writer_ownership": "CLAIMED",
+    "active_tasks": 0,
+    "open_seam_ids": [
+      "SEAM-C-B-AUX-H3B05-C05-001"
+    ],
+    "disposition": "B-AUX response remains NOT_OWNED for canonical H3-B05; no C-owned change dispatched"
+  },
+  "area_E": {
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "writer_ownership": "CLAIMED",
+    "active_task_records": 21,
+    "dependency_waits": [
+      "H3-E05-SHARED-ATLAS-ADOPTION"
+    ],
+    "e02_own_stream": "E02-R ACCEPTED_VERIFIED_CONSUMER_RECONCILED",
+    "e02_vnext": "separate stream; no writer authorized or dispatched due claimed E ownership and shared paths"
+  },
+  "p0a": {
+    "candidate_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "tree": "82929257317d7327b5f60420b0c29364a8627dd7",
+    "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+    "remote_authority_ref_status": "PRESENT_AT_EXACT_CANDIDATE",
+    "gates": {
+      "root_inventory_completeness": "PASS",
+      "a06_a07_compatibility": "PASS",
+      "remote_expected_old": "PASS",
+      "root_architecture_review": "APPROVE",
+      "exact_root_verification": "VERIFIED_PASS"
+    },
+    "scope": "authority root bootstrapped; canonical main not mutated"
+  },
+  "b05_handoff": {
+    "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "controller_acceptance": "B-AUX proposal recorded; Remaining-Work consumption pending",
+    "remote_candidate_durability": "NOT_ESTABLISHED; candidate branch not pushed under reviewed implementation-plan boundary",
+    "p0a_authority_requirement": "P0A bootstrap receipt requires remote durability before current-root reconciliation"
+  },
+  "disposition": {
+    "e02_vnext_writer": "NOT_DISPATCHED",
+    "canonical_h3_b05_t5": "NOT_DISPATCHED_BY_B_AUX; owned by Remaining-Work controller",
+    "p0a_blockers": "resolved in current P0A successor root",
+    "b05_handoff": "verified locally; remote durability/source-authorization boundary remains open"
+  },
+  "observed_at": "2026-10-07T02:03:52+03:00",
+  "evidence_paths": [
+    ".orchestration/area-control/B-AUX/ledger/b-minimal-e02-read-only-reconciliation-20261007-r8.json",
+    "docs/agent-runs/run-20261007-p0a-current-main-successor/root-reconciliation.json",
+    "docs/agent-runs/run-20261007-p0a-current-main-successor/authority-bootstrap-receipt.json",
+    ".orchestration/area-control/C/state.json",
+    ".orchestration/area-control/E/state.json"
+  ]
+}

@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-EXACT-VERIFICATION-001",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-EXACT-VERIFICATION-001",
   "worker_mode": "PEER_THREAD",
@@ -28,5 +28,14 @@
   "review_approval": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-final-review-002/outputs/b05-v2-final-review.json",
   "write_mode": "READ_ONLY_CANDIDATE; RECEIPT_ONLY_IN_PROJECTLESS_OUTPUT_DIRECTORY",
   "scope": "Independent exact-candidate verification of plan scope, tests, schemas, vectors, receipt hashes, v1 preservation and hard boundaries.",
-  "terminal": null
+  "terminal": {
+    "status": "VERIFIED_PASS",
+    "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "code_checkpoint_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
+    "verification_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-exact-verification-001/outputs/b05-v2-exact-verification.json",
+    "tests": "112 passed",
+    "worktree_clean": true
+  }
 }

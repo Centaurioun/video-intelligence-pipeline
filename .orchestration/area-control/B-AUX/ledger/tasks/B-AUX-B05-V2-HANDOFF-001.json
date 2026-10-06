@@ -1,0 +1,28 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-HANDOFF-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "OWNER_ACTION_REQUIRED",
+  "worker_mode": "CONTROLLER_INLINE",
+  "exact_candidate": {
+    "sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "code_checkpoint_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
+    "branch": "baux/b05-v2-implementation-001",
+    "remote_status": "NOT_PUBLISHED"
+  },
+  "review": "APPROVE",
+  "exact_verification": "VERIFIED_PASS",
+  "implementation_receipt": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-implementation-receipt.json",
+  "handoff_proposal": ".orchestration/area-control/B-AUX/proposals/b05-v2-handoff-proposal-20261007.json",
+  "read_only_dependency_reconciliation": ".orchestration/area-control/B-AUX/ledger/b-minimal-e02-read-only-reconciliation-20261007-r10.json",
+  "blocker": {
+    "id": "B05-V2-REMOTE-DURABLE-HANDOFF",
+    "status": "OPEN",
+    "cause": "worker plan forbids push; P0A authoritative root receipt requires remote durability before acceptance; workspace verifier does not recognize the 8 source files as authorized under global source authorization inventory",
+    "secret_scan": "PASS"
+  },
+  "required_owner_decision": "Authorize post-verification remote publication and resolve the source-authorization gate, or authorize local-only handoff/reconciliation despite the P0A remote-durability requirement."
+}

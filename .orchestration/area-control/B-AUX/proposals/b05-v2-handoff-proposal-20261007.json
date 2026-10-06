@@ -1,0 +1,56 @@
+{
+  "schema_version": "baux-b05-versioned-handoff-proposal-v1",
+  "proposal_id": "B-AUX-B05-V2-HANDOFF-20261007",
+  "status": "VERIFIED_PACKAGE_PENDING_REMOTE_DURABILITY_AND_REMAINING_WORK_ACCEPTANCE",
+  "area": "B-AUX",
+  "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+  "authority_root_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+  "package": {
+    "branch": "baux/b05-v2-implementation-001",
+    "candidate_commit": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "code_checkpoint_commit": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
+    "implementation_receipt": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-implementation-receipt.json",
+    "local_worktree": "/private/tmp/baux-b05-v2-implementation-001",
+    "remote_branch_status": "NOT_PUBLISHED"
+  },
+  "independent_gates": {
+    "review": {
+      "disposition": "APPROVE",
+      "receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-final-review-002/outputs/b05-v2-final-review.json",
+      "thread_id": "01a1136f-cbbf-7f91-b0e0-e2635e94742d",
+      "worker_mode": "PEER_THREAD"
+    },
+    "exact_verification": {
+      "disposition": "VERIFIED_PASS",
+      "receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-exact-verification-001/outputs/b05-v2-exact-verification.json",
+      "thread_id": "01a11371-bfc0-7ca2-91f3-8d6e7f9cd7dd",
+      "worker_mode": "PEER_THREAD"
+    }
+  },
+  "verification_summary": {
+    "assigned_tests": "112 passed",
+    "schema_count": "15 valid closed Draft 2020-12 schemas",
+    "artifact_hash_coverage": "32/32 changed non-receipt paths match pinned code checkpoint blobs",
+    "v1_preservation": "PASS",
+    "candidate_224_identity_or_admission": "NOT_RUN",
+    "T4_T5": "refusal/preflight support only; no execution or dispatch"
+  },
+  "durability_gate": {
+    "implementation_plan": "worker packet prohibited candidate-branch push; controller has not published the implementation candidate",
+    "p0a_authority_receipt": "requires remotely durable B05 package before reconciliation/acceptance",
+    "workspace_verifier_command": "bash scripts/verify-workspace.sh",
+    "workspace_verifier_status": "FAIL: non-main branch; reference-pack integrity input unavailable; 8 src/b05_identity_v2 paths absent from current source-authorization inventory",
+    "secret_scan": "PASS: no high-confidence tracked-file matches",
+    "candidate_push": "NOT_PERFORMED"
+  },
+  "authority_disposition": {
+    "canonical_main_mutation": "NOT_AUTHORIZED; NOT_PERFORMED",
+    "atlas_mutation": "NOT_PERFORMED",
+    "canonical_h3_b05_t5": "NOT_DISPATCHED_BY_B_AUX",
+    "remaining_work_controller_acceptance": "PENDING"
+  },
+  "required_owner_decision": "Authorize or decline post-verification remote publication of the exact B-AUX implementation candidate despite the reviewed worker plan no-push boundary, and resolve the workspace source-authorization gate for the eight source files (or authorize local-only handoff/reconciliation without remote candidate durability).",
+  "requested_next_step": "After owner direction, publish only through an authorized non-force execution branch if allowed; then update the authoritative-root handoff by exact path/SHA and let the Remaining-Work controller own any H3-B05/T5 launch."
+}
