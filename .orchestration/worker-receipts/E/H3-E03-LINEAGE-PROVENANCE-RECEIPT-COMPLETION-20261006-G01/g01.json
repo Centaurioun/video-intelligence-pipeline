@@ -1,0 +1,77 @@
+{
+  "task": "H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01",
+  "status": "DONE",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_RUNTIME",
+  "base_sha": "37d7c6258928bb38674ac7a158bb77372f408427",
+  "base_tree": "8dfce806562e47e6bfe067d9dd3cebbc3ca17643",
+  "candidate": {
+    "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "candidate_branch_head_observed": "37d7c6258928bb38674ac7a158bb77372f408427",
+    "candidate_branch_head_descends_from_candidate": true,
+    "candidate_paths": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ]
+  },
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01/g01.json"
+  ],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/g02.json",
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py",
+      "result": "PASS",
+      "summary": "36 passed; serial rerun"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py",
+      "result": "PASS",
+      "summary": "21 passed; serial rerun"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_human_decision.py",
+      "result": "PASS",
+      "summary": "31 passed; serial rerun"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+      "result": "PASS",
+      "summary": "29 passed; serial rerun"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    },
+    {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "BASELINE_LIMITATIONS",
+      "limitations": [
+        "local branch is not main (candidate branch required by task)",
+        "reference-pack source/map integrity reports INPUT_NOT_AVAILABLE"
+      ],
+      "other_reported_checks": "PASS",
+      "high_confidence_secret_scan": "PASS: no tracked-file matches"
+    }
+  ],
+  "problems": [
+    "Tests required PYTHONPATH=src:experiments:. because PYTHONPATH=src:. omitted experiments/ needed by persistent_local_index imports.",
+    "Test modules were rerun serially because parallel runs race on shared synthetic fixture paths.",
+    "Independent code review and exact verification remain controller-owned follow-up gates; no E03 acceptance claimed."
+  ],
+  "candidate_push": {
+    "remote_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "pushed_commit_at_first_push": "29a3d1ed5db25a14cd1a2d2a394aee9f7baf3177",
+    "observed_remote_head_at_receipt_start": "37d7c6258928bb38674ac7a158bb77372f408427",
+    "state": "NON_FORCE_PUSH_SUCCEEDED"
+  },
+  "receipt_push": {
+    "remote_branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
+    "command": "git push origin HEAD:refs/heads/completion/h3-e03-lineage-provenance-receipt-20261006-g01",
+    "state": "PENDING"
+  }
+}
