@@ -67,5 +67,12 @@
     "E04 implementation, preview/render execution, or promotion",
     "protected/archive media, provider/cloud, model change/download, export, canonical-main integration",
     "any write outside the exact product write domain"
-  ]
+  ],
+  "area_source_audit": {
+    "controller_ref": "refs/remotes/origin/controller/area/E",
+    "commit": "a472017f554e6d3403cfd74bb396bbdce19cf558",
+    "receipt_path": ".orchestration/area-control/E/receipts/E03-lineage-design-source-audit-20261006.json",
+    "read_only": true
+  },
+  "e04_consumer_reconciliation_required": "Bind v3 envelope record_digest separately from plan_digest and establish the exact accepted E03 v3 dependency/new E04 base before E04 product work."
 }

@@ -3,7 +3,7 @@
   "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
   "prompt_core": {
     "version": "h3-e03-lineage-provenance-successor-core-v1.0.0",
-    "sha256": "1c609dd84ca8e2c918a2c1b8e55ff7955c8eaf02dc73304820962f6cd35762ca",
+    "sha256": "864520d1969e1302004e38613d02bf910e497f915f5b2c57a455431286a3bf95",
     "goal": "Add a separately versioned, digest-bound per-placement source-record lineage envelope and fail-closed rebind API to RealPlanArtifacts while preserving v1/v2 reads and all Gate-3 plan digest semantics.",
     "dependencies": [
       {
@@ -38,7 +38,8 @@
       "tests/vip_fvs/unit/test_real_plan.py",
       "accepted E03 receipt and candidate",
       "proposal.json and owner authorization receipt",
-      "E04 g11 terminal receipt and frozen E04 core"
+      "E04 g11 terminal receipt and frozen E04 core",
+      "Area E read-only compatibility audit receipt at controller commit a472017f554e6d3403cfd74bb396bbdce19cf558"
     ],
     "write_domain": [
       "src/vip_fvs/real_plan.py",

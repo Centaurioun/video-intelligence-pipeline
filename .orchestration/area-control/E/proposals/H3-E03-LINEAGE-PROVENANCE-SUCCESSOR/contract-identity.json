@@ -130,5 +130,16 @@
     "path": "schemas/vip_fvs/real_plan.json",
     "status": "NOT_PRESENT_AT_BASE_SHA",
     "disposition": "No new or existing JSON schema is claimed as governing; format contract is frozen by this versioned design and serializer/readback contract."
+  },
+  "area_source_audit": {
+    "controller_ref": "refs/remotes/origin/controller/area/E",
+    "commit": "a472017f554e6d3403cfd74bb396bbdce19cf558",
+    "receipt_path": ".orchestration/area-control/E/receipts/E03-lineage-design-source-audit-20261006.json",
+    "receipt_git_blob_sha1": "0291d8d89c484535afc37339ac4e6d634f2ad5f9",
+    "findings_consumed": [
+      "plan_digest is distinct from v3 envelope record_digest",
+      "main E04 consumer is older single-selection snapshot",
+      "no current governing real_plan JSON schema at base"
+    ]
   }
 }
