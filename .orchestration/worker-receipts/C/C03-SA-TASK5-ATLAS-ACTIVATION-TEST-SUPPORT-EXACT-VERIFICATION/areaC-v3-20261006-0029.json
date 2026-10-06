@@ -1,0 +1,78 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0029",
+  "status": "DONE",
+  "result": "VERIFIED_PASS",
+  "verification_result": "VERIFIED_PASS",
+  "worker_mode": {
+    "requested": "PEER_THREAD",
+    "actual": "PEER_THREAD",
+    "evidence": "This work ran in the separately created Codex peer thread; no sub-agent execution is claimed."
+  },
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "source_product_candidate": {
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "modified_or_replaced": false
+  },
+  "test_support_candidate": {
+    "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+    "candidate_sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "candidate_tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+    "parent_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "changed_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "support_receipt_durable_on_branch": true
+  },
+  "disposable_overlay": {
+    "path": "/private/tmp/c03-task5-test-support-20261006-g29",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "overlaid_support_commit": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "overlaid_prior_support_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ],
+    "overlaid_candidate_path": "tests/scripts/test_verify_remaining_work_atlas.py",
+    "committed_or_pushed": false
+  },
+  "checks": {
+    "candidate_identity_and_scope": {
+      "result": "PASS",
+      "evidence": "Fetched refs; exact candidate and tree matched packet; parent is product B; diff contains exactly tests/scripts/test_verify_remaining_work_atlas.py; prior writer receipt exists on the support branch."
+    },
+    "combined_suite": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "PASS",
+      "summary": "223 passed in 136.85s"
+    },
+    "canonical_atlas_verifier": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS",
+      "output": "ATLAS-VERIFY status=PASS"
+    },
+    "diff_check": {
+      "command": "git diff --check 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4 09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "result": "PASS"
+    },
+    "historical_and_lock_invariants": {
+      "result": "PASS",
+      "evidence": "Combined suite passed. Updated test assertions preserve the B01/B02 historical snapshots and consumption, the B01/B02/C02 ledger prefix and exact C02 tip, and keep H3-C04/H3-C05 PLANNED."
+    },
+    "workspace_verifier_and_secret_audit": {
+      "command": "scripts/verify-workspace.sh",
+      "secret_audit": "PASS: high-confidence secret scan has no tracked-file matches; no tracked credential environment file is present.",
+      "workspace_verifier": "FAIL with three findings unrelated to the packet checks: local branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE; source authorization reports src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py as unauthorized."
+    }
+  },
+  "open_problem_ids": [],
+  "blocker": null,
+  "created_at": "2026-10-06T06:22:46Z"
+}
