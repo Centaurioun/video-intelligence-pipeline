@@ -1,0 +1,40 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g10",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "terminal_status": "NEEDS_CONTEXT",
+  "TASK": "Bounded multi-placement generated-media preview support in the E04 local preview adapter",
+  "STATUS": "NEEDS_CONTEXT",
+  "BASE_SHA": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "BASE_TREE": "13146aec830e9698a7b2ad68563fb43688e573ff",
+  "CONTROLLER_E_SHA": "3e13ee28b62263e8c919ccb0a3b97a354a4437d5",
+  "HEAD_SHA_BEFORE_RECEIPT": "79b2035b",
+  "CANDIDATE_BRANCH": "execution/h3-e04-multiplacement-preview-20261006-g10",
+  "CANDIDATE_GENERATION": "g10",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g10.json",
+    ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g10/g10.json"
+  ],
+  "FOCUSED_TESTS": {
+    "two_placement_behavioral_red": "EXPECTED_FAILURE: 1 failed; PreviewRefusal: UNSUPPORTED_PLAN_LAYOUT: only one contiguous video placement is supported; test edit reverted after provenance-gap confirmation",
+    "implementation_suites": "NOT_RUN: stopped before implementation because required v2 review-bundle/human-decision provenance is absent from the accepted plan artifacts and upstream changes are forbidden",
+    "git_diff_check": "PASS",
+    "workspace_verifier": "FAIL_WITH_2_BASELINE_FAILURES: ordinary verifier requires branch main; reference-pack check returned INPUT_NOT_AVAILABLE. Remaining checks passed, including unauthorized-count=0, source authorization and private repository visibility.",
+    "high_confidence_secret_scan": "PASS: no matches in committed candidate paths"
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    "H3-E04-MULTIPLACEMENT-PROVENANCE-001"
+  ],
+  "SUMMARY": "The required multi-placement preview authorization cannot recompute ordered review-bundle record/dependency digests or original HumanDecisionArtifact digests from RealPlanArtifacts. real_plan.py validates those pins while building the plan, then retains only projected EditorialDecision records and full refinement evidence. The task forbids upstream producer changes and the adapter receives no sealed bundle/decision references to reload. No product changes were retained.",
+  "DURABLE_HANDOFF": {
+    "state_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g10.json",
+    "required_resolution": "Authorize a bounded RealPlanArtifacts lineage extension or identify an existing artifact-reference mechanism for reloading exact sealed per-placement ReviewBundle and HumanDecisionArtifact records."
+  },
+  "UNLOCKS": [],
+  "PUSH_STATUS": "CANDIDATE_CHECKPOINT_PUSHED; TERMINAL_RECEIPT_PUSH_PENDING"
+}
