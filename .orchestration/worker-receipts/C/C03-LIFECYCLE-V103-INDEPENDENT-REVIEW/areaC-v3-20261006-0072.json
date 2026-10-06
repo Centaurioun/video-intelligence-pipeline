@@ -4,8 +4,8 @@
   "STATUS": "REQUEST_CHANGES",
   "BASE_SHA": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
   "BASE_TREE": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
-  "HEAD_SHA": "",
-  "HEAD_TREE": "",
+  "HEAD_SHA": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+  "HEAD_TREE": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
   "CHANGED_PATHS": [
     ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW/areaC-v3-20261006-0072.json"
   ],
@@ -37,7 +37,7 @@
   ],
   "DURABLE_HANDOFF": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW/areaC-v3-20261006-0072.json",
   "UNLOCKS": [],
-  "PUSH_STATUS": "PENDING_NON_FORCE_FAST_FORWARD",
+  "PUSH_STATUS": "PASS_NON_FORCE_FAST_FORWARD",
   "WORKER_MODE": "PEER_THREAD",
   "REQUESTED_ROUTING": {
     "MODEL": "Luna",
@@ -47,5 +47,6 @@
     "commit": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
     "tree": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
     "observed_exact_match": true
-  }
+  },
+  "REVIEW_RECEIPT_COMMIT": "dea3a2ad627cf3e39d001c136e0624b8280f44bf"
 }
