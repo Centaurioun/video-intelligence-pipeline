@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0038",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {"family": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
+  "observed_model": {"model_id": "NOT_EXPOSED_TO_CONTROLLER", "reasoning": "NOT_EXPOSED_TO_CONTROLLER"},
+  "client_thread_id": "client-new-thread:c18ab238-cb8b-4cbe-83a3-21ab539accfe",
+  "thread_setup_status": "QUEUED_CLIENT_THREAD_PENDING_WORKTREE_SETUP",
+  "packet_path": ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-verification-v1-packet.json",
+  "packet_ref": "refs/heads/controller/area/C",
+  "packet_sha": "67c711610c8b36c5db7aad653fef0d20ca1f5992",
+  "candidate": {"sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2", "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528"},
+  "candidate_branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0038",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION/areaC-v3-20261006-0038.json",
+  "status": "DISPATCHED_RECEIPT_PENDING",
+  "created_at": "2026-10-06T10:51:59+03:00"
+}

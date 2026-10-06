@@ -52,6 +52,8 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-verification-v1-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-review-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-verification-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-binding-repair-review-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-recognition-v2-dispatch.json",
