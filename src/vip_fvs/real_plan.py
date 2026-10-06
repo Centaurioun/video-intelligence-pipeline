@@ -28,10 +28,15 @@ from .review_bundle import ReviewBundle
 
 _SCHEMA_VERSION = "vip_fvs.real_plan.v1"
 _SCHEMA_VERSION_MULTI = "vip_fvs.real_plan.v2"
+_SCHEMA_VERSION_LINEAGE = "vip_fvs.real_plan.v3"
 _RECORD_FIELDS = {"schema_version", "plan", "placement", "mapping", "projected_decision",
                   "plan_digest", "placement_digest", "mapping_digest", "record_digest"}
 _MULTI_RECORD_FIELDS = {"schema_version", "plan", "placements", "mappings", "projected_decisions",
                         "plan_digest", "placement_digests", "mapping_digests", "record_digest"}
+_LINEAGE_RECORD_FIELDS = _MULTI_RECORD_FIELDS | {"lineage"}
+_LINEAGE_FIELDS = {"placement_id", "order_index", "refinement_id", "decision_id",
+                   "review_bundle_record_digest", "review_bundle_dependency_digest",
+                   "human_decision_record_digest"}
 
 
 def _canonical(value: Any) -> bytes:
@@ -120,6 +125,42 @@ class RealPlanArtifacts:
     placements: tuple[TimelinePlacement, ...] = ()
     mappings: tuple[SourceTimelineMapping, ...] = ()
     projected_decisions: tuple[EditorialDecision, ...] = ()
+    lineage: tuple["RealPlanLineage", ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.lineage, tuple):
+            raise TypeError("lineage must be an immutable tuple")
+        if any(not isinstance(item, RealPlanLineage) for item in self.lineage):
+            raise TypeError("lineage must contain RealPlanLineage records")
+
+
+@dataclass(frozen=True)
+class RealPlanLineage:
+    placement_id: str
+    order_index: int
+    refinement_id: str
+    decision_id: str
+    review_bundle_record_digest: str
+    review_bundle_dependency_digest: str
+    human_decision_record_digest: str
+
+    def __post_init__(self) -> None:
+        for name in ("placement_id", "refinement_id", "decision_id"):
+            if not isinstance(getattr(self, name), str) or not getattr(self, name).strip():
+                raise ValueError(f"{name} must be non-empty")
+        _int(self.order_index, "order_index")
+        if self.order_index < 0:
+            raise ValueError("order_index must be non-negative")
+        for name in ("review_bundle_record_digest", "review_bundle_dependency_digest",
+                     "human_decision_record_digest"):
+            if not isinstance(getattr(self, name), str) or re.fullmatch(r"[0-9a-f]{64}", getattr(self, name)) is None:
+                raise ValueError(f"{name} must be a lowercase SHA-256 digest")
+
+    def to_record(self) -> dict[str, Any]:
+        return {name: getattr(self, name) for name in (
+            "placement_id", "order_index", "refinement_id", "decision_id",
+            "review_bundle_record_digest", "review_bundle_dependency_digest",
+            "human_decision_record_digest")}
 
 
 @dataclass(frozen=True)
@@ -163,6 +204,14 @@ def _validate_pins(bundle: ReviewBundle, decision: HumanDecisionArtifact) -> dic
     if accepted is not None and accepted != bp["refinement"]["refinement_id"]:
         raise ValueError("accepted_sub_interval_ref must equal the reviewed refinement_id")
     return bp
+
+
+def _validate_selection_order(selections: list[RealPlanSelection] | tuple[RealPlanSelection, ...]) -> None:
+    for index, selection in enumerate(selections):
+        if not isinstance(selection, RealPlanSelection):
+            raise TypeError("selections must contain only RealPlanSelection")
+        if selection.order_index is not None and selection.order_index != index:
+            raise ValueError("selection order_index must equal its sequence position")
 
 
 def to_gate3_editorial_decision(decision: HumanDecisionArtifact) -> EditorialDecision:
@@ -344,6 +393,7 @@ def build_real_edit_plan_from_selections(selections: list[RealPlanSelection] | t
     evidence_digests: dict[str, str] = {}
     source_revision_ids: list[str] = []
     common_timebase: tuple[int, int] | None = None
+    _validate_selection_order(selections)
     for index, selection in enumerate(selections):
         if not isinstance(selection, RealPlanSelection):
             raise TypeError("selections must contain only RealPlanSelection")
@@ -404,9 +454,115 @@ def build_real_edit_plan_from_selections(selections: list[RealPlanSelection] | t
                              tuple(projected_decisions))
 
 
+def _lineage_for_selection(selection: RealPlanSelection, placement: TimelinePlacement, index: int) -> RealPlanLineage:
+    bp = _validate_pins(selection.bundle, selection.decision)
+    return RealPlanLineage(placement.placement_id, index, bp["refinement"]["refinement_id"],
+        selection.decision.payload["decision_id"], selection.bundle.record_digest,
+        selection.bundle.dependency_digest, selection.decision.record_digest)
+
+
+def build_real_edit_plan_with_lineage(bundle: ReviewBundle, decision: HumanDecisionArtifact, *, plan_id: str,
+                                      plan_revision: int, pinned_evidence_digests: Mapping[str, str] | None = None,
+                                      policy_decision_ref: str | None = None,
+                                      prior_revision: EditPlanRevision | None = None) -> RealPlanArtifacts:
+    selection = RealPlanSelection(bundle, decision)
+    bp = _validate_pins(bundle, decision)
+    if pinned_evidence_digests is not None and dict(pinned_evidence_digests) != {
+            bp["refinement"]["refinement_id"]: bp["refinement"]["evidence_digest"]}:
+        raise ValueError("evidence pin mismatch")
+    if policy_decision_ref is not None:
+        raise ValueError("Task 5 cannot fabricate policy authority")
+    return build_real_edit_plan_from_selections_with_lineage([selection], plan_id=plan_id,
+        plan_revision=plan_revision, prior_revision=prior_revision)
+
+
+def build_real_edit_plan_from_selections_with_lineage(
+        selections: list[RealPlanSelection] | tuple[RealPlanSelection, ...], *, plan_id: str,
+        plan_revision: int, prior_revision: EditPlanRevision | None = None) -> RealPlanArtifacts:
+    built = build_real_edit_plan_from_selections(selections, plan_id=plan_id,
+        plan_revision=plan_revision, prior_revision=prior_revision)
+    lineage = tuple(_lineage_for_selection(item, placement, index)
+                    for index, (item, placement) in enumerate(zip(selections, built.placements)))
+    result = RealPlanArtifacts(built.plan, built.placement, built.mapping, built.projected_decision,
+        built.plan_digest, built.placement_digest, built.mapping_digest, built.placements,
+        built.mappings, built.projected_decisions, lineage)
+    _validate_lineage_artifacts(result)
+    return result
+
+
+def _validate_lineage_artifacts(artifacts: RealPlanArtifacts) -> None:
+    n = len(artifacts.placements)
+    if not n or len(artifacts.mappings) != n or len(artifacts.projected_decisions) != n or len(artifacts.lineage) != n:
+        raise ValueError("v3 lineage cardinality mismatch")
+    if artifacts.plan.digest != artifacts.plan_digest:
+        raise ValueError("plan digest mismatch")
+    if (tuple(artifacts.plan.placements) != tuple(artifacts.placements) or
+            artifacts.placement_digest != _digest(artifacts.placements[0].to_record()) or
+            artifacts.mapping_digest != artifacts.mappings[0].record_digest):
+        raise ValueError("v3 primary digest or plan link mismatch")
+    pids: set[str] = set(); rids: set[str] = set(); dids: set[str] = set()
+    for i, (lineage, placement, mapping, decision) in enumerate(zip(
+            artifacts.lineage, artifacts.placements, artifacts.mappings, artifacts.projected_decisions)):
+        if not isinstance(lineage, RealPlanLineage) or lineage.order_index != i or placement.order_index != i:
+            raise ValueError("v3 lineage order mismatch")
+        pinned_decision = artifacts.plan.pinned_decisions.get(lineage.refinement_id)
+        if (lineage.placement_id != placement.placement_id or lineage.refinement_id != placement.source_interval_ref or
+                lineage.refinement_id != mapping.source_refinement_id or lineage.decision_id != decision.decision_id or
+                lineage.decision_id != placement.editorial_decision_ref or mapping.mapping_id != placement.mapping_artifact_ref or
+                placement.plan_id != artifacts.plan.plan_id or placement.plan_revision != artifacts.plan.plan_revision or
+                decision.decided_on_refinement != lineage.refinement_id or decision.decided_on_revision != artifacts.plan.plan_revision or
+                pinned_decision is None or pinned_decision.decision_id != lineage.decision_id):
+            raise ValueError("v3 lineage cross-link mismatch")
+        if artifacts.plan.pinned_decisions.get(lineage.refinement_id) != decision:
+            raise ValueError("v3 projected decision link mismatch")
+        if lineage.placement_id in pids or lineage.refinement_id in rids or lineage.decision_id in dids:
+            raise ValueError("v3 lineage identities must be unique")
+        pids.add(lineage.placement_id); rids.add(lineage.refinement_id); dids.add(lineage.decision_id)
+    if (artifacts.placement != artifacts.placements[0] or artifacts.mapping != artifacts.mappings[0] or
+            artifacts.projected_decision != artifacts.projected_decisions[0]):
+        raise ValueError("v3 primary selection mismatch")
+
+
+def rebind_real_plan_selections(artifacts: RealPlanArtifacts,
+                                selections: list[RealPlanSelection] | tuple[RealPlanSelection, ...]
+                                ) -> tuple[RealPlanSelection, ...]:
+    if not isinstance(artifacts, RealPlanArtifacts) or not artifacts.lineage:
+        raise ValueError("rebind requires a verified v3 real plan")
+    if not isinstance(selections, (list, tuple)):
+        raise ValueError("selections must be an ordered list or tuple")
+    try:
+        _validate_selection_order(selections)
+    except TypeError as exc:
+        raise ValueError("rebind selections are invalid") from exc
+    except ValueError as exc:
+        raise ValueError(str(exc)) from exc
+    _validate_lineage_artifacts(artifacts)
+    if len(selections) != len(artifacts.lineage):
+        raise ValueError("rebind selection cardinality mismatch")
+    expected: list[RealPlanLineage] = []
+    for index, (selection, placement) in enumerate(zip(selections, artifacts.placements)):
+        expected.append(_lineage_for_selection(selection, placement, index))
+    if tuple(expected) != artifacts.lineage:
+        raise ValueError("rebind source lineage mismatch")
+    return tuple(selections)
+
+
 def save_real_plan(artifacts: RealPlanArtifacts, path: str | os.PathLike[str]) -> Path:
     if not isinstance(artifacts, RealPlanArtifacts): raise TypeError("artifacts required")
-    if artifacts.placements:
+    if artifacts.lineage:
+        _validate_lineage_artifacts(artifacts)
+        placements = artifacts.placements
+        mappings = artifacts.mappings
+        decisions = artifacts.projected_decisions
+        placement_digests = [_digest(p.to_record()) for p in placements]
+        record = {"schema_version": _SCHEMA_VERSION_LINEAGE, "plan": artifacts.plan.to_record(),
+                  "placements": [p.to_record() for p in placements],
+                  "mappings": [m.to_record() for m in mappings],
+                  "projected_decisions": [d.to_record() for d in decisions],
+                  "plan_digest": artifacts.plan_digest, "placement_digests": placement_digests,
+                  "mapping_digests": [m.record_digest for m in mappings],
+                  "lineage": [lineage.to_record() for lineage in artifacts.lineage]}
+    elif artifacts.placements:
         placements = artifacts.placements
         mappings = artifacts.mappings
         decisions = artifacts.projected_decisions
@@ -426,7 +582,8 @@ def save_real_plan(artifacts: RealPlanArtifacts, path: str | os.PathLike[str]) -
     target = Path(path); target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         existing = load_real_plan(target)
-        if existing.plan_digest == artifacts.plan_digest and existing.placement_digest == artifacts.placement_digest and existing.mapping_digest == artifacts.mapping_digest:
+        if (existing.plan_digest == artifacts.plan_digest and existing.placement_digest == artifacts.placement_digest and
+                existing.mapping_digest == artifacts.mapping_digest and existing.lineage == artifacts.lineage):
             return target
         raise ValueError("sealed real plan differs")
     fd, tmp = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
@@ -436,7 +593,8 @@ def save_real_plan(artifacts: RealPlanArtifacts, path: str | os.PathLike[str]) -
         os.link(tmp, target)
     except FileExistsError:
         existing = load_real_plan(target)
-        if existing.plan_digest == artifacts.plan_digest and existing.placement_digest == artifacts.placement_digest and existing.mapping_digest == artifacts.mapping_digest:
+        if (existing.plan_digest == artifacts.plan_digest and existing.placement_digest == artifacts.placement_digest and
+                existing.mapping_digest == artifacts.mapping_digest and existing.lineage == artifacts.lineage):
             return target
         raise ValueError("sealed real plan differs")
     finally:
@@ -537,14 +695,38 @@ def load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts:
         record = json.loads(raw[:-1].decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid real plan JSON") from exc
-    if not isinstance(record, dict) or set(record) not in (_RECORD_FIELDS, _MULTI_RECORD_FIELDS):
+    if not isinstance(record, dict) or set(record) not in (_RECORD_FIELDS, _MULTI_RECORD_FIELDS, _LINEAGE_RECORD_FIELDS):
         raise ValueError("real plan envelope keys mismatch")
-    if record.get("schema_version") not in (_SCHEMA_VERSION, _SCHEMA_VERSION_MULTI):
+    if record.get("schema_version") not in (_SCHEMA_VERSION, _SCHEMA_VERSION_MULTI, _SCHEMA_VERSION_LINEAGE):
         raise ValueError("unexpected real plan schema version")
+    expected_fields = {_SCHEMA_VERSION: _RECORD_FIELDS, _SCHEMA_VERSION_MULTI: _MULTI_RECORD_FIELDS,
+                       _SCHEMA_VERSION_LINEAGE: _LINEAGE_RECORD_FIELDS}[record["schema_version"]]
+    if set(record) != expected_fields:
+        raise ValueError("real plan envelope keys mismatch")
     if not raw.endswith(b"\n") or _canonical(record) + b"\n" != raw:
         raise ValueError("real plan is not canonical sealed JSON")
     supplied = record.pop("record_digest", None)
     if supplied != _digest(record): raise ValueError("real plan record digest mismatch")
+    if record.get("schema_version") == _SCHEMA_VERSION_LINEAGE:
+        raw_lineage = record.get("lineage")
+        if not isinstance(raw_lineage, list) or not raw_lineage:
+            raise ValueError("v3 lineage cardinality mismatch")
+        lineage = []
+        for item in raw_lineage:
+            if not isinstance(item, dict) or set(item) != _LINEAGE_FIELDS:
+                raise ValueError("v3 lineage keys mismatch")
+            lineage.append(RealPlanLineage(**item))
+        multi_record = {key: value for key, value in record.items() if key != "lineage"}
+        multi_record["schema_version"] = _SCHEMA_VERSION_MULTI
+        try:
+            loaded = _load_multi_record(multi_record)
+            result = RealPlanArtifacts(loaded.plan, loaded.placement, loaded.mapping, loaded.projected_decision,
+                loaded.plan_digest, loaded.placement_digest, loaded.mapping_digest, loaded.placements,
+                loaded.mappings, loaded.projected_decisions, tuple(lineage))
+            _validate_lineage_artifacts(result)
+        except (KeyError, TypeError, AttributeError) as exc:
+            raise ValueError("invalid v3 real plan record") from exc
+        return result
     if record.get("schema_version") == _SCHEMA_VERSION_MULTI:
         return _load_multi_record(record)
     # D-REALPLAN-1 (raw lineage first): classify the sealed plan's raw lineage
@@ -611,5 +793,6 @@ def load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts:
     return RealPlanArtifacts(plan, placement, mapping, projected, record["plan_digest"], record["placement_digest"], record["mapping_digest"])
 
 
-__all__ = ["SourceTimelineMapping", "RealPlanArtifacts", "RealPlanSelection", "to_gate3_editorial_decision",
-           "build_real_edit_plan", "build_real_edit_plan_from_selections", "save_real_plan", "load_real_plan"]
+__all__ = ["SourceTimelineMapping", "RealPlanArtifacts", "RealPlanLineage", "RealPlanSelection", "to_gate3_editorial_decision",
+           "build_real_edit_plan", "build_real_edit_plan_from_selections", "build_real_edit_plan_with_lineage",
+           "build_real_edit_plan_from_selections_with_lineage", "rebind_real_plan_selections", "save_real_plan", "load_real_plan"]
