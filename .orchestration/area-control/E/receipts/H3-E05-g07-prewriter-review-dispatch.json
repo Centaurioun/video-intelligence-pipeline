@@ -20,5 +20,13 @@
   "base_tree": "8a346e4165290068c95b69dfb76feea7f7cc4163",
   "thread_creation_guard": "Target this already existing local branch with onMissing omitted; worker must verify its starting HEAD/tree and stop if mismatch. Never let the project default create the branch.",
   "completion_transport": "remote branch terminal receipt; no chat wait",
-  "status": "DISPATCH_READY"
+  "status": "DISPATCHED_SETUP_PENDING_GIT_CHECKPOINT",
+  "create_thread_accepted": true,
+  "client_thread_id": "client-new-thread:56e47385-ef00-4e6b-9c4f-782cbd7b8001",
+  "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "candidate_branch_precreation": {
+    "local_ref_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "local_ref_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "remote_candidate_expected_at_dispatch": false
+  }
 }
