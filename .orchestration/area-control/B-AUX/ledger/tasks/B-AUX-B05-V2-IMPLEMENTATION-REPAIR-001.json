@@ -1,0 +1,38 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-REPAIR-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-IMPLEMENTATION-REPAIR-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "01a11363-6db6-72d3-ae01-4f5d31ef40bb",
+    "host_id": "local",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_CONTINUING_EXACT_IMPLEMENTATION_BRANCH",
+  "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-implementation-repair-001/outputs",
+  "base": {
+    "sha": "10f0c4a5cfb2413a4502e77a381d03e22d85bc79",
+    "tree": "960fb6077447cc91a93dfdf6a4474b8f201f6871",
+    "branch": "baux/b05-v2-implementation-001",
+    "worktree": "/private/tmp/baux-b05-v2-implementation-001"
+  },
+  "review_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-implementation-review-001/outputs/b05-v2-independent-review.json",
+  "write_domain": [
+    "src/b05_identity_v2/",
+    "schemas/b05-identity-processor-v2/",
+    "tests/b05_identity_v2/",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-test-matrix.json",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-implementation-receipt.json"
+  ],
+  "write_mode": "EXCLUSIVE_REPAIR_WORKTREE_PATHS; TDD_REQUIRED",
+  "scope": "Repair exactly review findings R1-R3, add adversarial tests, update matrix and receipt.",
+  "terminal": null
+}

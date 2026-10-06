@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-REVIEW-001",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-IMPLEMENTATION-REVIEW-001",
   "worker_mode": "PEER_THREAD",
@@ -26,5 +26,16 @@
   },
   "write_mode": "READ_ONLY_CANDIDATE; RECEIPT_ONLY_IN_PROJECTLESS_OUTPUT_DIRECTORY",
   "scope": "Independent gating review of exact implementation against accepted design and owner authority. Audit identity and processor contracts, canonicalization, schemas, vectors, tests, T4/T5 refusal, v1 preservation, and hard boundaries.",
-  "terminal": null
+  "terminal": {
+    "status": "COMPLETED_IDLE",
+    "disposition": "NEEDS_WORK",
+    "candidate_sha": "10f0c4a5cfb2413a4502e77a381d03e22d85bc79",
+    "candidate_tree": "960fb6077447cc91a93dfdf6a4474b8f201f6871",
+    "review_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-implementation-review-001/outputs/b05-v2-independent-review.json",
+    "findings": [
+      "B05V2-R1 HIGH: aggregate_admission trusts caller-constructible empty VALID gate set",
+      "B05V2-R2 HIGH: semantic-space fields are not all cross-checked with subject fields",
+      "B05V2-R3 MEDIUM: _utc timestamps accept non-UTC offsets"
+    ]
+  }
 }
