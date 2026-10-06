@@ -112,7 +112,7 @@
   "rulings": [
     {
       "what": "Use inventory entries with exactly relative_path, byte_size, and sha256 for the authenticated component inventory digest.",
-      "why": "The controlling design §4.2 defines these three fields and the formula SHA256(UTF8(domain) || LF || canonical_json(inventory)); the plan's shared ArtifactInventoryEntry role field conflicts with that exact payload.",
+      "why": "The controlling design \u00a74.2 defines these three fields and the formula SHA256(UTF8(domain) || LF || canonical_json(inventory)); the plan's shared ArtifactInventoryEntry role field conflicts with that exact payload.",
       "cost_if_wrong": "A downstream consumer expecting role in this component inventory must reconcile its contract before integration."
     },
     {
@@ -248,5 +248,78 @@
     "canonical_main_integration": "NOT_RUN",
     "push": "NOT_RUN"
   },
-  "implementation_claim": "Local synthetic contract/schema/parser/digest/processor-check and refusal/preflight support package only; not canonical H3-B05/T4/T5 execution readiness."
+  "implementation_claim": "Local synthetic contract/schema/parser/digest/processor-check and refusal/preflight support package only; not canonical H3-B05/T4/T5 execution readiness.",
+  "repair": {
+    "task_id": "B-AUX-B05-V2-IMPLEMENTATION-REPAIR-001",
+    "review_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-implementation-review-001/outputs/b05-v2-independent-review.json",
+    "findings_resolved": [
+      "B05V2-R1",
+      "B05V2-R2",
+      "B05V2-R3"
+    ],
+    "requested_routing": {
+      "model": "Luna",
+      "reasoning": "Medium"
+    },
+    "actual_routing": {
+      "model": "NOT_OBSERVED",
+      "reasoning": "NOT_OBSERVED"
+    },
+    "implementation_commit": "65262b0aa0e75504747e90f35be7af56cad7840b",
+    "implementation_tree": "55f028aad92f0a150916c65325ff9953392af3d0",
+    "tdd": {
+      "red": "Observed: nine new adversarial cases failed against the reviewed implementation (3 semantic binding, 5 forged/incomplete aggregation, 1 UTC timestamp case).",
+      "green": "Observed: all nine focused adversarial cases passed after repair."
+    },
+    "verification": [
+      {
+        "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/b05_identity_v2",
+        "result": "PASS: 90 passed"
+      },
+      {
+        "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/gate0/unit/test_canonical_json.py tests/gate0/unit/test_identity.py",
+        "result": "PASS: 19 passed"
+      },
+      {
+        "command": "goal-venv/bin/python -m compileall -q src/b05_identity_v2 tests/b05_identity_v2",
+        "result": "PASS"
+      },
+      {
+        "command": "Draft202012Validator.check_schema and recursive closure/local-ref audit across all 15 v2 schemas",
+        "result": "PASS"
+      },
+      {
+        "command": "test matrix AST audit",
+        "result": "PASS: 76 mapped unique test names exist"
+      },
+      {
+        "command": "JSON parse of 15 schemas and updated matrix",
+        "result": "PASS: 16 artifacts parsed"
+      },
+      {
+        "command": "git diff --check",
+        "result": "PASS before implementation commit"
+      }
+    ],
+    "v1_compatibility": "PASS: tests/b05_identity_v2/test_records.py::test_v1_source_artifacts_unchanged executed as part of the 90-test v2 suite; legacy canonical and identity suites passed (19 tests).",
+    "changed_paths": [
+      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-test-matrix.json",
+      "schemas/b05-identity-processor-v2/admission-aggregation.v2.json",
+      "schemas/b05-identity-processor-v2/admission-gate-result.v2.json",
+      "schemas/b05-identity-processor-v2/owner-attestation.v2.json",
+      "schemas/b05-identity-processor-v2/source-trust-root.v2.json",
+      "src/b05_identity_v2/records.py",
+      "tests/b05_identity_v2/test_records.py",
+      "tests/b05_identity_v2/test_schema_validation.py"
+    ],
+    "non_claims": {
+      "candidate_224_identity_or_admission": "NOT_RUN",
+      "T4_or_T5_or_canonical_H3_B05_dispatch": "NOT_RUN; T5 remains fail-closed",
+      "provider_model_or_network_operation": "NOT_RUN",
+      "protected_or_archive_media_access": "NOT_RUN",
+      "v1_changes": "NONE",
+      "canonical_main_or_Atlas_controller_mutation": "NOT_RUN",
+      "push": "NOT_RUN"
+    }
+  }
 }
