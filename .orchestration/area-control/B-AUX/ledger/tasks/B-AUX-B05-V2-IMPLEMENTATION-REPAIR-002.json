@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-REPAIR-002",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-IMPLEMENTATION-REPAIR-002",
   "worker_mode": "PEER_THREAD",
@@ -33,5 +33,13 @@
   ],
   "write_mode": "EXCLUSIVE_REPAIR_WORKTREE_PATHS; TDD_REQUIRED",
   "scope": "Repair R2 processor digest semantic equality and receipt final candidate/provenance/hash accuracy; no scope expansion.",
-  "terminal": null
+  "terminal": {
+    "status": "COMPLETED_IDLE",
+    "code_candidate_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "code_candidate_tree": "867094588987fea390856dbd5234db01a800be39",
+    "receipt_commit": "3910a629950d2cf1d889886d91a74f4a89068f61",
+    "receipt_commit_tree": "ea12a401add7593df0e08a811013ff3e80ab7fa8",
+    "tests": "112 passed (B05 v2 plus Gate-0 compatibility)",
+    "push": "NOT_RUN"
+  }
 }
