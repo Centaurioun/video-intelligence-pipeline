@@ -1,0 +1,60 @@
+{
+  "schema_version": "b-aux-peer-worker-terminal-receipt-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-AMENDMENT-20261006-G04",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "terminal_status": "DONE",
+  "design_disposition": "Amended the G03 owner decision packet with the purpose/space_id identity-placement conflict, the earlier review recommendation as non-authoritative, and explicit owner alternatives and effects. No contract option was selected or adopted.",
+  "base": {
+    "sha": "35251d767c92c29608301870142ec9d15e10b0e1",
+    "tree": "170c2e4cdc6f49fb6aa2d95fd830e8872af27409"
+  },
+  "subject_candidate": {
+    "sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3",
+    "tree": "f54461666e86df35f467521a2efffab307c955a7",
+    "branch": "planning/baux-identity-layered-design-20261006-g04",
+    "memo_path": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g03.md"
+  },
+  "terminal": {
+    "sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3",
+    "tree": "f54461666e86df35f467521a2efffab307c955a7",
+    "definition": "Memo-bearing proposal candidate; the unique receipt is committed as its successor because a commit cannot contain its own SHA/tree."
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g03.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-AMENDMENT-20261006-G04/g04.json"
+  ],
+  "review_finding_disposition": {
+    "PURPOSE_AND_SPACE_ID_CONFLICT_NOT_EXPLICIT_IN_OWNER_PACKET": "RESOLVED_BY_AMENDMENT: G03 direct/transitive purpose placement and transitive space_id placement are stated; earlier review recommendation and T5 preflight are identified as non-authoritative; owner matrix covers inclusion/exclusion, adjacent checks, reuse/equality, trust/license binding, and T5 effects. No choice made.",
+    "prior_review_disposition": "APPROVE_WITH_AMENDMENTS; this memo fulfills the required owner-packet amendment. The review does not adopt a contract.",
+    "G02_P1_embedded_T3_owner_disposition_cycle": "RETAINED_AS_RESOLVED_IN_PROPOSED_VERSIONED_DESIGN; split requires owner approval; exact-record digest semantics remain an owner decision.",
+    "G02_P2_G01_to_G02_delta": "RETAINED_AS_RESOLVED.",
+    "G02_P2_trailing_whitespace": "RETAINED_AS_RESOLVED; G04 diff check passes."
+  },
+  "owner_boundary": "Preserved. No consumed approved authority chooses purpose or space_id placement or adopts the G03 split/formula/dependent contract or plan changes. The earlier independent architecture review and T5 identity-impact preflight are recommendations only. No authority source was interpreted as binding on this design choice; the corrected user routing explicitly required presenting alternatives without choosing. T5 remains locked.",
+  "forbidden_action_attestations": {
+    "product_test_schema_edits": false,
+    "implementation_planning_or_task_plan_mutation": false,
+    "owner_authority_mutation": false,
+    "candidate_224_identity_or_digest_computed": false,
+    "candidate_admission_made": false,
+    "t4_or_t5_dispatched": false,
+    "model_execution_or_download": false,
+    "provider_or_cloud_call": false,
+    "external_evidence_retrieval": false,
+    "protected_media_access": false,
+    "canonical_main_atlas_contract_registry_or_area_coordination_mutation": false,
+    "reviewer_memo_edited": false
+  },
+  "verification": {
+    "memo_diff_check": "PASS",
+    "workspace_verifier": "FAIL with two known workspace-level conditions: assigned branch is not main; reference-pack source/map integrity returned INPUT_NOT_AVAILABLE. High-confidence tracked-file secret scan passed.",
+    "secret_audit": "PASS via workspace verifier high-confidence tracked-file scan; no tracked credential environment file.",
+    "tests": "NOT_RUN; documentation-only amendment."
+  },
+  "push_status": "PUSHED_NON_FORCE; GitHub CLI HTTPS credential route used after SSH agent refused signing. Memo-bearing subject and final receipt commits were pushed without force and final remote branch head equality was verified.",
+  "receipt_commit_self_reference": "Not embedded; terminal SHA/tree identify the exact memo-bearing candidate, and this receipt commit is its successor."
+}
