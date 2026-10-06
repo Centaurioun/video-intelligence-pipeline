@@ -69,6 +69,11 @@
     "canonical_main_atlas_contract_registry_or_area_coordination_mutation": false
   },
   "commit_signing": "Local signing bypassed command-scoped with git -c commit.gpgsign=false because configured SSH signer operations were reported refused by controller. No persistent Git config was changed.",
-  "push_status": "PENDING_NON_FORCE_PUSH",
+  "push_status": "PUSHED_NON_FORCE; branch advanced from the exact base and local/remote heads were verified equal after push.",
+  "pushed_receipt_revision": {
+    "sha": "c8f3acf6",
+    "full_sha": "c8f3acf6e64d49ce0128841338006b0f1a5787c6",
+    "tree": "5e39f22e75795861a7a13deb09ec5a356ed2c9f4"
+  },
   "remote_review_branch": "origin/review/baux-identity-layered-design-20261006-g04"
 }
