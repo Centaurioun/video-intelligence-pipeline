@@ -1,0 +1,40 @@
+{
+  "schema_version": "area-candidate-checkpoint.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0035",
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "parent": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "terminal_branch_head_observed": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2"
+  },
+  "remote_observation": {
+    "origin_branch_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "fresh_fetch": true,
+    "terminal_receipt": "PENDING_AT_CHECKPOINT"
+  },
+  "controller_verified": {
+    "changed_paths": [
+      ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+    ],
+    "only_missing_top_level_field_added": "manifest_sha256",
+    "existing_execution_base_sha_preserved": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "candidate_is_not_accepted": true
+  },
+  "worker_reported_unreceipted_checks": {
+    "five_file_suite": "223 passed",
+    "canonical_atlas_verifier": "PASS --require-prompt-metadata",
+    "gitleaks": "PASS",
+    "workspace_verifier": "FAIL with three inherited findings; not changed",
+    "note": "These remain worker commentary until recorded and confirmed in its immutable terminal receipt."
+  },
+  "acceptance_gates": {
+    "independent_review": "DISPATCHED areaC-v3-20261006-0037; result pending",
+    "exact_verification": "DISPATCHED areaC-v3-20261006-0038; result pending"
+  },
+  "created_at": "2026-10-06T10:54:22+03:00"
+}
