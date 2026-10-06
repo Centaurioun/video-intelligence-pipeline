@@ -2159,5 +2159,20 @@
   "latest_g13_writer_git_checkpoint_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G13-writer-git-checkpoint-reconciliation-20261006.json",
   "latest_g13_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G13-terminal-reconciliation-20261006.json",
   "latest_g14_authorization_adoption": ".orchestration/area-control/E/receipts/H3-E05-G14-authorization-adoption-20261006.json",
-  "latest_g14_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G14.json"
+  "latest_g14_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G14.json",
+  "prepared_g14": {
+    "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
+    "worker_mode": "PEER_THREAD",
+    "status": "PREDISPATCH_WORKTREE_ATTACHED_VERIFIED",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
+    "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G14.json",
+    "predispatch_attachment_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-predispatch-worktree-attachment-20261006.json",
+    "predispatch_worktree": "/Users/yusuf/.codex/worktrees/h3-e05-g14-pre-dispatch/video-intelligence-pipeline",
+    "product_writer_dispatched": false,
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_routing": "NOT_EXPOSED"
+  }
 }
