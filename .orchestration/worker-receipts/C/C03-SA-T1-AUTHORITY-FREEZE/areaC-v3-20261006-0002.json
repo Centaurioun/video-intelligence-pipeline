@@ -1,0 +1,47 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-T1-AUTHORITY-FREEZE",
+  "worker_generation": "areaC-v3-20261006-0002",
+  "status": "DONE",
+  "branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+  "base_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+  "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+  "candidate_paths": [
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/authority-map.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/contract-impact-audit.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/historical-authority-disposition.json"
+  ],
+  "manifest": {
+    "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "actions": {
+      "REPLACE": 14,
+      "ADD": 4,
+      "DELETE": 0
+    },
+    "unique_paths": 18
+  },
+  "authority_comparisons": {
+    "integration_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "area_c_observed_sha": "b95ae5d76b708508a5b941b0408b8f320dff5750",
+    "owner_decision": "A",
+    "owner_decision_durable": true,
+    "accepted_atlas_candidates": "6_OF_6_VERIFIED_EXACT_SHA_AND_TREE"
+  },
+  "contract_impact": {
+    "vip_fvs_source_adapter": "MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY",
+    "persistent_index_search": "MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY",
+    "persistent_index_indexer": "VERIFIED_PRODUCER_TRANSITION_REQUIRED"
+  },
+  "validation": {
+    "deterministic_read_only_validator": "PASS",
+    "python_json_tool_all_four_artifacts": "PASS",
+    "git_diff_check": "PASS",
+    "product_regression_suites": "NOT_REQUIRED_BY_PACKET"
+  },
+  "candidate_push": "CONFIRMED_NON_FORCE",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0002.json"
+}
