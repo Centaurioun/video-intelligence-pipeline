@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-e-terminal-state-receipt.v1",
+  "receipt_id": "AREA-WAITING-EXTERNAL-DEPENDENCY-H3-E05-G06-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "area_terminal_state": "WAITING_EXTERNAL_DEPENDENCY",
+  "dependency": {
+    "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G06",
+    "worker_mode": "PEER_THREAD",
+    "peer_dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-writer-dispatch.json",
+    "create_thread_accepted": true,
+    "client_thread_id": "client-new-thread:df3f2764-4f15-496b-a31e-6f6f9a1cc7bb",
+    "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g06",
+    "candidate_remote_ref": "ABSENT_AT_CHECKPOINT",
+    "candidate_worktree": "NOT_PRESENT_IN_LOCAL_GIT_WORKTREE_INVENTORY_AT_CHECKPOINT",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G06/g06.json",
+    "required_reentry_state": "candidate commit and terminal receipt are durably pushed; then independently review and exact-verify the immutable candidate"
+  },
+  "last_observed_heads": {
+    "controller_area_E": "dfc7e5ee35ba199d156e28262e2fd5eacd27b5e0",
+    "origin_controller_area_E": "dfc7e5ee35ba199d156e28262e2fd5eacd27b5e0",
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "prior_git_checkpoints": "Multiple fresh fetches after accepted peer dispatch; no candidate remote ref or candidate worktree appeared. No chat wait or repeated thread-list polling used.",
+  "independent_area_frontier": {
+    "accepted_e03": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "e02_readiness_and_reconciliation": "completed per existing E operational receipts",
+    "other_independent_executable_e_tasks": "none observed in current durable state"
+  },
+  "gates_already_accepted": {
+    "g06_prewriter_review": "APPROVE",
+    "g06_prestart_exact_verification": "VERIFIED_PASS",
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json"
+  },
+  "scope_safeguards": [
+    "No duplicate writer on the same E05 scope",
+    "No product implementation before the dispatched peer publishes its candidate",
+    "No protected/archive media, provider/cloud/model calls, production render/export, Gate promotion, canonical-main integration or shared Atlas authority mutation"
+  ],
+  "resume_rule": "Resume this same Area Goal from the exact E05 G06 candidate/terminal receipt once available; retain the accepted E03/E04 identities and all prior reconciliation evidence."
+}
