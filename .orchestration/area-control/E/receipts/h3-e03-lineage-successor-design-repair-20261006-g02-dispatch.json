@@ -2,7 +2,7 @@
   "schema_version": "area-controller-peer-dispatch-v2",
   "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-REPAIR-20261006-G02",
   "worker_mode": "PEER_THREAD",
-  "status": "PREPARED_FOR_PEER_CREATE",
+  "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
   "requested_model": "gpt-6-luna",
   "requested_reasoning": "medium",
   "candidate_branch": "design/h3-e03-lineage-successor-20261006-g02",
@@ -11,5 +11,7 @@
   "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REPAIR-20261006-G02/g02.json",
   "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REPAIR-20261006-G02.json",
   "source_reconciliation_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-design-g01-gates-reconciliation-20261006.json",
-  "created_at": "2026-10-06T09:26:52.267112+00:00"
+  "created_at": "2026-10-06T09:27:43.813959+00:00",
+  "thread_id": "01a1108a-280e-7fd1-bb82-6a109a3d6375",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA"
 }

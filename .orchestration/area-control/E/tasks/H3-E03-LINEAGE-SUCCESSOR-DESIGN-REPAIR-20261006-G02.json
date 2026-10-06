@@ -49,5 +49,7 @@
     "No protected/archive media, provider/cloud, model changes/downloads, preview/render/export/Gate promotion, or canonical-main integration."
   ],
   "terminal_contract": "Commit durable work and terminal receipt to this branch; non-force push; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Do not edit terminal receipt after terminal commit.",
-  "status": "PREPARED_FOR_PEER_CREATE"
+  "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+  "thread_id": "01a1108a-280e-7fd1-bb82-6a109a3d6375",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA"
 }
