@@ -1,0 +1,23 @@
+{
+  "schema_version": "c03-shared-authority-execution-package-receipt-v1",
+  "status": "READY_FOR_C_MAIN_RECONCILIATION_GOAL",
+  "approved_spec_blob": "2518fb8a5785ddfe7cc529c40f02796886f08409",
+  "approved_plan_blob": "66a831fd4afb1923fdec99f9b005fea6ec5aa7fe",
+  "plan_self_review_blob": "21f0692bd834e737c4b9410557d59db935bcc6ce",
+  "runtime_head": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "owner_decision": "A",
+  "current_area_c_head": "232cbccac7e5f3cd84aa47f37bb05bfc6f1753ff",
+  "current_integration_head": "2cd6095587a957575f02c2b996e881ee26c6285a",
+  "current_main_head": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "target_terminal_status": "READY_FOR_C03_EXECUTION",
+  "topology": [
+    "D:C03-DCM1",
+    "T:tooling",
+    "A:execution-base",
+    "B:activation-head",
+    "C:launch-pack-head"
+  ],
+  "c03_product_implementation_in_this_goal": false,
+  "c04_c05_locked": true,
+  "peer_dispatch_compatibility_required": true
+}
