@@ -14,8 +14,15 @@
   "candidate_base_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
   "candidate_base_tree": "2db622e766837a15009f7d381590e0494c9b62ca",
   "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0002.json",
-  "dispatch_status": "PREPARED_NOT_DISPATCHED",
-  "project_bound_attempt": null,
+  "dispatch_status": "ACCEPTED",
+  "project_bound_attempt": {
+    "result": "ACCEPTED",
+    "thread_id": "01a10ee5-67f1-7fc2-8a34-235c7c0ed67a",
+    "host_id": "local",
+    "model_requested": "gpt-6-luna",
+    "reasoning_requested": "medium",
+    "target": "project-bound local thread for Video Intelligence Pipeline; worker restricted to exact prepared external worktree"
+  },
   "peer_thread_id": null,
   "completion_transport": "Fetch candidate branch and immutable terminal receipt from Git at bounded reconciliation checkpoints; never wait for chat.",
   "prior_generation_disposition": "ledger/c03-sa-t1-authority-freeze-r1-disposition-20261006.json",
