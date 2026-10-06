@@ -99,8 +99,8 @@
     "required": "Commit receipt and non-force push on assigned branch; verify remote ref after push.",
     "branch": "verify/c04-journal-areaC-v3-0090",
     "candidate_commit_was_not_modified": true,
-    "receipt_commit": "TO_BE_FILLED_AFTER_COMMIT",
-    "command": "TO_BE_FILLED_AFTER_PUSH",
-    "result": "TO_BE_FILLED_AFTER_PUSH"
+    "receipt_commit": "d6f1ab619317da3d1e8db9b3a342e4d3f12c7473",
+    "command": "git push --set-upstream origin verify/c04-journal-areaC-v3-0090",
+    "result": "PASS: new remote branch created without force; git ls-remote confirmed refs/heads/verify/c04-journal-areaC-v3-0090 at d6f1ab619317da3d1e8db9b3a342e4d3f12c7473. Final receipt update will be a fast-forward on this branch."
   }
 }
