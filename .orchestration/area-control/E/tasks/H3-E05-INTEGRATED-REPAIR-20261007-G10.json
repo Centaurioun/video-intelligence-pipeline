@@ -1,0 +1,106 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G10",
+  "task_type": "BOUNDED_REMEDIATION_AFTER_G09_SCOPE_NONCONFORMANCE",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "authority": {
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "frozen_core_git_blob": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+    "frozen_core_json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e04_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "g06_quiescence_receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json"
+  },
+  "supersedes_candidate_generation": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
+  "prior_candidate": {
+    "product_sha": "af26da6bab07620c567d5e592c2eba3caad9cec1",
+    "tree": "d9d02af64c6a7fe07f6c07b6df0b52bad629d463",
+    "terminal_head": "b7397c1933a05a1637fcf79dfcd0a633c6457ac2",
+    "disposition": "DONE_SCOPE_NONCONFORMANT; PRESERVE AS IMMUTABLE HISTORY"
+  },
+  "base": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g05",
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g10",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G10/g10.json",
+    "lane_record_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g10.json"
+  },
+  "objective": "Repair the G09 candidate under exactly the same E05 authority and strict write domain. Preserve the technical behavior and required evidence, but implement it without any out-of-scope path. Inspection confirms the G09 cli.py change only passed args.attempt_id into TechnicalQC.evaluate; verify_preview already receives that same attempt_id and TechnicalQC.evaluate(verification) binds from verification.attempt_id by default. Do not change cli.py. Use G09 as read-only source for candidate code; reconstruct only authorized edits on the exact G05 base.",
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/real_preview_verifier.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "tests/vip_fvs/unit/test_real_preview_qc.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g10.json",
+      ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G10/g10.json"
+    ],
+    "forbidden_paths": [
+      "src/vip_fvs/cli.py",
+      "all paths outside allowlist",
+      "src/gate3/**",
+      "schemas/**",
+      "AGENTS.md",
+      "frozen core/overlay",
+      "Atlas/shared contract registry",
+      "other area refs",
+      "canonical main"
+    ]
+  },
+  "tdd": {
+    "required": true,
+    "first_red": "On the exact base, install only the focused authorized G10 falsifier(s) or apply the exact allowed test-file change from G09, then demonstrate the new same-attempt behavior fails before source edits. Keep cli.py at its exact base blob.",
+    "green": "Run the exact focused suite listed below against the final G10 candidate; record command, exit, counts, environment, diff-check and workspace verifier/secret scan."
+  },
+  "tests": [
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "git diff --check"
+  ],
+  "source_inputs": {
+    "read_only_candidate": "origin/execution/h3-e05-integrated-repair-20261007-g09@af26da6bab07620c567d5e592c2eba3caad9cec1",
+    "terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g09-terminal-reconciliation-20261007-g01.json",
+    "candidate_freeze": ".orchestration/area-control/E/receipts/H3-E05-g09-candidate-freeze-20261007-g01.json",
+    "writer_receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G09/g09.json"
+  },
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "candidate_commit_required": true,
+    "non_force_push_required": true,
+    "terminal_receipt_commit_non_force_push_required": true,
+    "receipt_immutable": true,
+    "no_chat_dependency": true
+  },
+  "prohibitions": [
+    "no protected/archive media",
+    "no provider/cloud calls",
+    "no model/checkpoint downloads or changes",
+    "no production render/export/publication",
+    "no Gate promotion",
+    "no canonical-main integration",
+    "no Atlas/shared authority mutation",
+    "no writes outside allowlist",
+    "do not include or change src/vip_fvs/cli.py"
+  ]
+}
