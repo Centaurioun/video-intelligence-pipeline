@@ -1,0 +1,39 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-IMPLEMENTATION-PLAN-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "01a112ff-fd40-7650-8ec5-f1cbecc74c1d",
+    "host_id": "local",
+    "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_ISOLATED_CANDIDATE_WORKTREE",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "exact_base": {
+    "sha": "bf04ee5f461085adadbcc32b54aa5f40d6e64dc5",
+    "tree": "cf35ec85853dd70d3094c52af9c6a0e29b37247c",
+    "branch": "planning/baux-b05-v2-implementation-plan-001",
+    "worktree": "/private/tmp/baux-b05-v2-implementation-plan-001"
+  },
+  "design_gates": {
+    "review_disposition": "APPROVE",
+    "review_commit": "083fc35961f8c8f8233de44e36bd0d86266c0fe8",
+    "exact_verification": "VERIFIED_PASS",
+    "verification_commit": "2a9b7bcfc7e04a35a03eca775bccbb3d9e8552fc"
+  },
+  "write_domain": [
+    "docs/superpowers/plans/2026-10-07-h3-b05-identity-processor-binding-v2-implementation-plan.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-writer-receipt.json"
+  ],
+  "write_mode": "EXCLUSIVE_PLAN_CANDIDATE_WORKTREE",
+  "required_terminal_handoff": ["plan SHA/tree", "file/path scope", "source refs", "review focus and commands", "unresolved decisions", "checks and routing"],
+  "created_at": "2026-10-07T06:10:00+03:00"
+}

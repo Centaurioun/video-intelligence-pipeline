@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-DESIGN-VERIFY-003",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-DESIGN-VERIFY-003",
   "worker_mode": "PEER_THREAD",
@@ -11,5 +11,12 @@
   "exact_candidate": {"sha": "bf04ee5f461085adadbcc32b54aa5f40d6e64dc5", "tree": "cf35ec85853dd70d3094c52af9c6a0e29b37247c", "worktree": "/private/tmp/baux-b05-v2-design-exact-003"},
   "write_domain": ["docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-exact-verification-003.md", "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-verification-receipt-003.json"],
   "write_mode": "EXCLUSIVE_VERIFICATION_WORKTREE_NO_CANDIDATE_EDITS",
-  "created_at": "2026-10-07T05:41:00+03:00"
+  "created_at": "2026-10-07T05:41:00+03:00",
+  "terminal": {
+    "disposition": "VERIFIED_PASS",
+    "verifier_commit": "2a9b7bcfc7e04a35a03eca775bccbb3d9e8552fc",
+    "verification_receipt": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-verification-receipt-003.json",
+    "candidate_sha": "bf04ee5f461085adadbcc32b54aa5f40d6e64dc5",
+    "candidate_tree": "cf35ec85853dd70d3094c52af9c6a0e29b37247c"
+  }
 }
