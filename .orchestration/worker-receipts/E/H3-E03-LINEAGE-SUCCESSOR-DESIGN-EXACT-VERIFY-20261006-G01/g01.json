@@ -1,0 +1,65 @@
+{
+  "TASK": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G01",
+  "VERDICT": "VERIFIED_FAIL",
+  "STATUS": "DONE",
+  "REQUESTED_ROUTING": {
+    "model": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium",
+    "reasoning_effort": "medium"
+  },
+  "OBSERVED_ROUTING": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "evidence": "Peer-thread dispatch metadata specified MODEL=Luna and REASONING=Medium."
+  },
+  "CANDIDATE": {
+    "branch": "design/h3-e03-lineage-successor-20261006-g01",
+    "verifier_branch": "verification/h3-e03-lineage-successor-20261006-g01",
+    "sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
+    "tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449",
+    "base": "origin/main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "CHECKS": [
+    {
+      "check": "exact candidate identity and ancestry",
+      "result": "PASS",
+      "evidence": "HEAD and tree equal packet SHA/tree; candidate is on the named design branch refs; origin/main is an ancestor."
+    },
+    {
+      "check": "changed path allowlist and forbidden scope",
+      "result": "PASS",
+      "evidence": "Exactly the five expected design artifacts/receipt paths differ from origin/main; no implementation, tests, shared schema/authority, or product changes."
+    },
+    {
+      "check": "accepted dependency, source fingerprints, authorization, and E04 evidence",
+      "result": "PASS",
+      "evidence": "Accepted E03 core and overlay blobs match exact SHA 9258dfcbb033e63d5658da49532879a28f3bec91. All eight frozen-contract git blob fingerprints match their declared refs. Owner authorization receipt resolves on refs/remotes/origin/controller/area/E. E04 g11 receipt and main E04 core match the pinned commit/base evidence."
+    },
+    {
+      "check": "JSON parsing and core prompt digest",
+      "result": "FAIL",
+      "evidence": "All candidate JSON artifacts parse. Recomputed SHA-256 over canonical UTF-8 JSON of core.prompt_core with only its self-referential sha256 field omitted (sorted keys, compact separators, allow_nan=false) is e2e9f4d2b0aae8b29c835e387a4b88ee3fe11140a92e5ad144e3bdb77f5cad88; declared digest is 864520d1969e1302004e38613d02bf910e497f915f5b2c57a455431286a3bf95. The frozen prompt core digest does not bind its content under this canonical recomputation."
+    },
+    {
+      "check": "core/overlay/identity and design boundary alignment",
+      "result": "PASS_WITH_DIGEST_EXCEPTION",
+      "evidence": "Overlay dependency SHA/tree, owner authorization identity, E04 receipt commit, core and contract-identity paths, consumed contract list, and implementation authorization boundaries align. Spec preserves v1/v2 reads and digest rules, keeps Gate-3 plan_digest separate from v3 record_digest, requires ordered per-placement lineage and fail-closed rebind, and requires E04 rescoping. Future focused test assertions in core align with those design invariants."
+    },
+    {
+      "check": "git diff --check",
+      "result": "PASS",
+      "evidence": "No whitespace errors in frozen candidate diff."
+    }
+  ],
+  "FINDINGS": [
+    {
+      "id": "CORE-PROMPT-DIGEST-MISMATCH",
+      "severity": "BLOCKING",
+      "path": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+      "detail": "The embedded prompt_core.sha256 fails canonical recomputation. Frozen candidate verification cannot pass while the exact prompt core digest disagrees. Candidate was not edited."
+    }
+  ],
+  "TERMINAL_STATUS": "DONE",
+  "PUSH_STATUS": "PENDING"
+}
