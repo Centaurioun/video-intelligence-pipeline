@@ -132,7 +132,7 @@
     "branch": "review/baux-processor-binding-design-20261006-g03",
     "method": "git -c credential.helper='!gh auth git-credential' push <remote> review/baux-processor-binding-design-20261006-g03",
     "first_pushed_review_commit": "a6384061",
-    "final_remote_head_confirmation": "Will be verified against local HEAD after pushing this receipt update; exact final SHA is in terminal handoff."
+    "final_remote_head_confirmation": "Review commit and receipt update were pushed non-force; exact-ref remote SHA matched local HEAD at final post-push observation (terminal SHA/tree in handoff)."
   },
   "created_at": "2026-10-06T22:20:00+03:00"
 }
