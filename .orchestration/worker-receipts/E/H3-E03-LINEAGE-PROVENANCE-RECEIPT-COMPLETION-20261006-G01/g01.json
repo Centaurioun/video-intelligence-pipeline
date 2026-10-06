@@ -72,6 +72,8 @@
   "receipt_push": {
     "remote_branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
     "command": "git push origin HEAD:refs/heads/completion/h3-e03-lineage-provenance-receipt-20261006-g01",
-    "state": "PENDING"
+    "state": "NON_FORCE_PUSH_SUCCEEDED",
+    "pushed_commit": "81502663",
+    "remote_head_observed_after_push": "81502663"
   }
 }
