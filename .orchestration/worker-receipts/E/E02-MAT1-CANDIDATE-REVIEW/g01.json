@@ -36,42 +36,66 @@
     "evidence": [
       {
         "file": "src/gate3/refinement_request.py",
-        "lines": [16, 76],
+        "lines": [
+          16,
+          76
+        ],
         "finding": "Frozen request envelope requires a lowercase SHA-256 digest, exact integer PTS endpoints, a non-empty half-open interval, and a valid optional rational timebase."
       },
       {
         "file": "src/vip_fvs/refinement_adapter.py",
-        "lines": [38, 50],
+        "lines": [
+          38,
+          50
+        ],
         "finding": "Named source hashing refuses a final-component symlink and non-regular files."
       },
       {
         "file": "src/vip_fvs/refinement_adapter.py",
-        "lines": [162, 251],
+        "lines": [
+          162,
+          251
+        ],
         "finding": "Adapter checks expected digest, measured stream and timebase, requests the exact source PTS interval, rechecks source digest, and refuses a refinement that is not binding-eligible MEASURED evidence."
       },
       {
         "file": "src/gate3/refinement.py",
-        "lines": [161, 226],
+        "lines": [
+          161,
+          226
+        ],
         "finding": "Binding requires a well-formed request identity whose digest and source-native interval match the record."
       },
       {
         "file": "src/gate3/refinement.py",
-        "lines": [377, 449],
+        "lines": [
+          377,
+          449
+        ],
         "finding": "Authoritative binding remeasures or verifies named bytes and enforces exact stream, PTS enumeration, timebase, measured DTS/reorder evidence, tail, and request constraints."
       },
       {
         "file": "tests/vip_fvs/adversarial/test_temporal_authority.py",
-        "lines": [1, 792],
+        "lines": [
+          1,
+          792
+        ],
         "finding": "Adversarial coverage exercises malformed or mismatched request identity, request digest binding, locator mismatch, invalid timebases, deterministic identity, and source identity separation."
       },
       {
         "file": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
-        "lines": [1, 1440],
+        "lines": [
+          1,
+          1440
+        ],
         "finding": "Reviewed test changes for request-envelope validation and source-native authority paths."
       },
       {
         "file": "tests/vip_fvs/unit/test_refinement_adapter.py",
-        "lines": [1, 99],
+        "lines": [
+          1,
+          99
+        ],
         "finding": "Reviewed adapter regression coverage for request-driven refinement and fail-closed refusals."
       }
     ],
@@ -84,7 +108,9 @@
   "evidence_branch": "review/e02-mat1-candidate-20261006-g01",
   "receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-CANDIDATE-REVIEW/g01.json",
   "push": {
+    "remote": "origin",
+    "ref": "refs/heads/review/e02-mat1-candidate-20261006-g01",
     "mode": "non-force",
-    "status": "PENDING"
+    "status": "PUSHED"
   }
 }
