@@ -1,0 +1,15 @@
+{
+  "reconciliation_id": "H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-RECONCILIATION-20261006-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "worker_task": "H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01",
+  "receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01/g01.json",
+  "receipt_commit": "81502663724a2827bf7b032a22e2a9257d5a5176",
+  "receipt_remote_branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
+  "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "source_candidate_branch_head": "37d7c6258928bb38674ac7a158bb77372f408427",
+  "candidate_remote_head_still_exact": "37d7c6258928bb38674ac7a158bb77372f408427",
+  "receipt_push_observation": "RECEIPT_SAYS_PENDING_AT_COMMIT; FRESH_FETCH_SHOWS_REMOTE_COMPLETION_BRANCH_AT_RECEIPT_COMMIT_81502663724a2827bf7b032a22e2a9257d5a5176",
+  "scope_check": "receipt-only commit; no product candidate changes",
+  "disposition": "WORKER_TASK_DONE; TERMINAL_RECEIPT_DURABLE_AND_PUSHED; exact verifier must bind the receipt commit/ref evidence and note receipt internal push field was pending before its own push"
+}
