@@ -1,0 +1,73 @@
+{
+  "schema_version": "h3-e02-r-terminal-receipt-v1",
+  "task_packet_id": "H3-E02-R-20261006-G05",
+  "task_id": "H3-E02-R",
+  "worker_generation": "g05",
+  "terminal_status": "DONE",
+  "base": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+  },
+  "candidate": {
+    "branch": "implementation/h3-e02-r-20261006-g05",
+    "worktree": "/private/tmp/h3-e02-r-20261006-g05",
+    "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"
+  },
+  "changed_paths": [
+    "schemas/vip_fvs/review_bundle.v2.json",
+    "src/gate3/editorial.py",
+    "src/vip_fvs/human_decision.py",
+    "src/vip_fvs/review_bundle.py",
+    "tests/vip_fvs/integration/test_editorial_resume.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/unit/test_review_bundle.py"
+  ],
+  "successor_contract_fingerprint": {
+    "contract_id": "vip_fvs_review_bundle",
+    "path": "src/vip_fvs/review_bundle.py",
+    "kind": "GIT_BLOB",
+    "sha": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+    "measurement": "git rev-parse e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/review_bundle.py"
+  },
+  "implementation": {
+    "review_bundle_v2": "Five-field closed envelope, closed request_identity/request schema, request-bound dependency digest, artifact-derived identity, E01 named-byte/measurement-artifact revalidation, canonical 1/timescale checks; v1 read/digest/round-trip retained and v1 republishing refused.",
+    "human_decision": "Human-only ACCEPT/REJECT/MODIFY, planless REJECT/MODIFY, append-only no-clobber publication, one-head resume resolution, fork/cycle/dangling/cross-lineage rejection, REJECT terminality and MODIFY new-review requirement.",
+    "publisher_integration": "Resolved in the in-scope bundle layer from the exact persisted E01 artifact named by evidence_artifact_ref; publisher and excluded paths unchanged.",
+    "excluded_surfaces_changed": []
+  },
+  "verification": {
+    "focused_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py",
+    "focused_result": "PASS: 56 passed in 0.22s on candidate e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "git_diff_check": "PASS",
+    "write_domain_guard": "PASS: seven changed product/test paths are within packet write domain; receipt is the only additional path.",
+    "historical_v1_schema_guard": "PASS: schemas/vip_fvs/review_bundle.json Git blob remains 040d19f2770795e19cc2d2452a4101e07245ac12.",
+    "v2_schema_guard": "PASS: Draft 2020-12 schema validates; exact five-field top-level envelope is closed.",
+    "authority_blob_guards": "PASS: all packet required-read Git blob IDs and TDD skill SHA verified.",
+    "workspace_verifier": {
+      "result": "FAIL_WITH_TWO_REPORTED_CHECKS",
+      "command": "bash scripts/verify-workspace.sh",
+      "failures": [
+        "local branch is not main (expected for the isolated task branch)",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ],
+      "secret_scan": "PASS: no tracked-file high-confidence secret matches; no tracked credential environment file."
+    }
+  },
+  "durability": {
+    "candidate_commit": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "candidate_push": "PASS: non-force push to origin/implementation/h3-e02-r-20261006-g05; remote ref confirmed at candidate SHA.",
+    "receipt_commit": null,
+    "receipt_push": null
+  },
+  "prior_generation": {
+    "g04_status": "FAILED",
+    "g04_product_changes": "none",
+    "g04_expected_red": "missing persisted-artifact behavior; not treated as a blocker"
+  },
+  "open_problems": [],
+  "downstream": {
+    "e03_writer_authorized": false,
+    "next_gate": "Independent peer review, exact verification, historical v1 compatibility verification, and successor fingerprint reconciliation before E03 consumer reconciliation."
+  }
+}
