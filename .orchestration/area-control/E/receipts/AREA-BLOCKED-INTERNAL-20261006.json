@@ -1,0 +1,84 @@
+{
+  "schema_version": "area-controller-terminal-reconciliation.v1",
+  "receipt_id": "AREA-BLOCKED-INTERNAL-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "controller_generation": "E-main-20261005T232713+0300",
+  "coordination_ref": "refs/heads/controller/area/E",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "runtime_package_fetched_ref_head": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "runtime_sha_ancestor_of_fetched_head": true,
+  "terminal_state": "AREA_BLOCKED_INTERNAL",
+  "project_authority": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "e02_planning": "35957c79959c8b17dbd67b23d94200e3f5ad42d9"
+  },
+  "completed_progress": {
+    "e02_mat1": {
+      "candidate": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+      "review": "APPROVE",
+      "exact_verification": "VERIFIED_PASS",
+      "completion": "DONE"
+    },
+    "e02_r": {
+      "candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+      "acceptance": "ACCEPTED_PENDING_E03_CONSUMER_FINGERPRINT_RECONCILIATION"
+    },
+    "e03": {
+      "accepted_candidate": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "review": "APPROVE",
+      "exact_verification": "VERIFIED_PASS"
+    },
+    "e04": {
+      "g11_candidate": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+      "terminal": "NEEDS_CONTEXT",
+      "problem": "H3-E04-MULTIPLACEMENT-PROVENANCE-001"
+    },
+    "e03_lineage_proposal": {
+      "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+      "terminal_head": "0e39619182eb66c0340694414a241c29787a3446",
+      "tree": "ce64c704cf7f90340d6c2d9f262d954c4e0c2f79",
+      "worker_receipt": "BLOCKED_FOR_SSH_TRANSPORT",
+      "parent_nonforce_https_push": "PASS",
+      "independent_review": "APPROVE",
+      "review_branch_head": "6211fff33bc787d23dbbaa666b3fd54e7860c2ac",
+      "exact_verify_g01": "BLOCKED; receipt fields requested_model/requested_reasoning missing",
+      "exact_verify_g02": "PEER_EXECUTION_UNOBSERVED; no remote branch/terminal receipt and no local worktree at last bounded checkpoint"
+    }
+  },
+  "remaining_blockers": [
+    {
+      "id": "H3-E02-ORDINARY-EXECUTION",
+      "status": "PEER_WORKTREE_OWNERSHIP_AMBIGUOUS",
+      "evidence": "legacy worktree exact base 0f5b2c22965870578a4f57bd5fdcf84569c07a89, zero commits ahead, untracked peer-worker receipt; left untouched, no duplicate writer"
+    },
+    {
+      "id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G02",
+      "status": "PEER_EXECUTION_UNOBSERVED",
+      "evidence": "accepted peer creation but no local worktree, remote candidate branch, or terminal receipt at last bounded Git checkpoint; do not duplicate"
+    },
+    {
+      "id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+      "status": "UPSTREAM_E03_AUTHORITY_PROPOSAL_PENDING_EXACT_VERIFICATION",
+      "evidence": "g11 proves caller-supplied selections can share projections but carry different sealed source records"
+    },
+    {
+      "id": "H3-E05",
+      "status": "LOCKED",
+      "hard_dependency": "H3-E04"
+    }
+  ],
+  "independent_area_work_remaining": "NONE_IDENTIFIED; E02 old worktree cannot be modified or replaced while ownership ambiguous; E05 has hard E04 dependency.",
+  "authority_limits_preserved": [
+    "No ordinary E03 successor writer dispatched.",
+    "No canonical Atlas/controller/shared authority mutation.",
+    "B-Minimal+ E02-vNext remains separate.",
+    "No protected/archive media, provider/cloud, model download/change, production render/export, Gate promotion, or canonical-main integration."
+  ],
+  "coordination": {
+    "local_and_remote_area_ref_at_close": "TO_BE_RECORDED_AFTER_PUSH",
+    "main_unchanged": true,
+    "canonical_atlas_mutated": false
+  }
+}
