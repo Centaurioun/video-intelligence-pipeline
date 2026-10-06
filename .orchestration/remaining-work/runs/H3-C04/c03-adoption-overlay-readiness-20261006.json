@@ -26,8 +26,8 @@
   },
   "overlay": {
     "path": ".orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json",
-    "blob": "PENDING_FINAL_COMMIT",
-    "sha256": "PENDING_FINAL_COMMIT",
+    "blob": "5ef96e4666ab896c98366440b099a129e04ff184",
+    "sha256": "c970952e9b353800930850b2f1b7d09cd80ef8454c90c4c0811999857b26f86e",
     "version": "h3-c04-overlay-after-c03-canonical-adoption-v1.0.0"
   },
   "disposition": {
