@@ -24,7 +24,7 @@
   "active_tasks": [
     "PEER_REVIEW_DONE:APPROVE:H3-E02-R-CANDIDATE-REVIEW-20261006-G01",
     "E02-R_ACCEPTED:e18984fb747b1afba81bbd9eedf6c934aa47d240",
-    "E03_CONSUMER_FINGERPRINT_RECONCILIATION_REQUIRED"
+    "PEER_THREAD_IN_FLIGHT:E03-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01"
   ],
   "dependency_waits": [],
   "open_outbound_request_ids": [],
@@ -73,7 +73,8 @@
     ".orchestration/area-control/E/receipts/H3-E02-R-review-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E02-R-verify-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E02-R-review-reconciliation-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json"
+    ".orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json",
+    ".orchestration/area-control/E/tasks/E03-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-g01.json"
   ],
   "updated_at": "2026-10-06T05:05:38+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",

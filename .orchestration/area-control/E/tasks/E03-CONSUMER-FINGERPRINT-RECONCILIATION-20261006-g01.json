@@ -1,0 +1,90 @@
+{
+  "schema_version": "e03-consumer-fingerprint-reconciliation-task-v1",
+  "task_packet_id": "E03-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01",
+  "task_id": "E03-CONSUMER-FINGERPRINT-RECONCILIATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "launch_base": {
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e",
+    "branch": "reconciliation/e03-consumer-fingerprints-20261006-g01",
+    "worktree": "/private/tmp/e03-consumer-reconcile-20261006-g01"
+  },
+  "accepted_e02": {
+    "candidate_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "candidate_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+    "candidate_branch": "implementation/h3-e02-r-20261006-g05",
+    "terminal_branch_head": "962bd5521f13e10b4717954c9851cfe7f1bfeb07",
+    "acceptance_receipt": "controller/area/E@fdc983edbbd02da555c5ec5107af6d4eed85c52b:.orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json",
+    "independent_review": "review/h3-e02-r-g05-20261006-g01@aeaeff7b6d469387df23b0150f77999681e39462",
+    "exact_verification": "verification/h3-e02-r-g05-20261006-g01@9998e0be843688371edf18dc6885d62c33b23545"
+  },
+  "current_e03_authority": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "planning_reconciliation": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "core_path": ".orchestration/remaining-work/prompts/H3-E03/core.json",
+    "core_blob": "1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
+    "overlay_blob": "7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+    "atlas_registry_path": ".orchestration/remaining-work/atlas/contract-registry.json"
+  },
+  "consumed_contracts": [
+    {
+      "id": "canonical_contracts",
+      "path": "docs/architecture/CANONICAL_CONTRACTS.md",
+      "frozen_fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "accepted_e02_candidate_fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+    },
+    {
+      "id": "gate3_plan",
+      "path": "src/gate3/plan.py",
+      "frozen_fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+      "accepted_e02_candidate_fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f"
+    },
+    {
+      "id": "vip_fvs_editorial_plan",
+      "path": "src/vip_fvs/editorial_plan.py",
+      "frozen_fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+      "accepted_e02_candidate_fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1"
+    },
+    {
+      "id": "vip_fvs_review_bundle",
+      "path": "src/vip_fvs/review_bundle.py",
+      "frozen_fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "accepted_e02_candidate_fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67"
+    },
+    {
+      "id": "vip_fvs_human_decision",
+      "path": "src/vip_fvs/human_decision.py",
+      "frozen_fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "accepted_e02_candidate_fingerprint": "ab57eede1c435d8d209f3a6160338876152199e0"
+    },
+    {
+      "id": "vip_fvs_real_plan",
+      "path": "src/vip_fvs/real_plan.py",
+      "frozen_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "accepted_e02_candidate_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+    }
+  ],
+  "required_reconciliation": [
+    "Fresh-fetch current main, integration, planning reconciliation, controller/area/E, and E02 candidate/review/verification refs; verify exact E03 core/overlay blob IDs and acceptance receipt/candidate lineage.",
+    "Independently measure every consumed contract blob from accepted E02 candidate and compare it to both the frozen E03 core and current registry. Confirm all unchanged entries by exact Git blob SHA.",
+    "Classify every actual delta and state whether E03 can be safely rebound through its launch overlay/task-local dependency reconciliation, or whether exact shared-authority adoption is required. Do not mutate Atlas, contract registry, E03 frozen core, or any other area's ref.",
+    "Produce an exact verified adoption proposal if shared-authority change is required; include old/new values, paths, SHA/tree provenance, and impacts. Do not create or dispatch an E03 product writer.",
+    "Record explicit frontier disposition: E03_WRITER_ALLOWED only if current authority permits exact dependency rebinding with no shared adoption pending; otherwise E03_WRITER_BLOCKED with the precise authority dependency and proposal pointer. E04/E05 remain downstream and unchanged."
+  ],
+  "write_domain": [
+    ".orchestration/worker-receipts/E/E03-CONSUMER-FINGERPRINT-RECONCILIATION/g01.json"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E03-CONSUMER-FINGERPRINT-RECONCILIATION/g01.json",
+  "prohibitions": [
+    "No E03 product/test/schema code.",
+    "No changes to Atlas, contract registry, frozen core/overlay, canonical-main, or other area authority.",
+    "No protected/archive media, provider/cloud, model download/change, production render/export, Gate promotion, destructive Git, or force push.",
+    "Keep B-Minimal+ E02-vNext separate."
+  ],
+  "completion_transport": "Git candidate branch plus unique terminal receipt; do not wait for chat or require thread identity. Commit and non-force push terminal receipt. Terminal status DONE, NEEDS_CONTEXT, BLOCKED, or FAILED."
+}
