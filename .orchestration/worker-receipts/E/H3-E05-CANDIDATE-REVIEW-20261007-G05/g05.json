@@ -1,0 +1,55 @@
+{
+  "schema_version": "area-e-candidate-review-receipt.v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-CANDIDATE-REVIEW-20261007-G05",
+  "area": "E",
+  "status": "DONE",
+  "verdict": "NEEDS_WORK",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "reviewed_candidate": {
+    "branch": "execution/h3-e05-verifier-qc-20261007-g05",
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "base_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "base_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g05.json",
+      "src/vip_fvs/real_preview_qc.py",
+      "tests/vip_fvs/unit/test_real_preview_qc.py"
+    ]
+  },
+  "checks": {
+    "candidate_identity_matches_requested_sha_and_tree": "PASS",
+    "diff_scope_matches_candidate_receipt": "PASS",
+    "technical_qc_marks_measurements_as_measured": "PASS",
+    "technical_qc_requires_expected_duration_and_valid_stream_count": "PASS",
+    "visual_audio_and_editorial_evidence_remain_distinct": "PASS",
+    "frozen_core_independent_verifier_obligations": "NEEDS_WORK",
+    "frozen_core_generalized_multi_placement_source_decision_digest_binding": "NEEDS_WORK"
+  },
+  "findings": [
+    {
+      "id": "H3-E05-REVIEW-01",
+      "severity": "BLOCKING",
+      "path": "src/vip_fvs/real_preview_verifier.py",
+      "evidence": "The frozen core requires the verifier to re-read sealed plan, authorization, review, and decision artifacts and cross-bind every placement, refinement, source, decision, and digest. This candidate does not change real_preview_verifier.py. The existing verifier accepts a singular plan_artifacts/authorization pair, re-derives one refinement and its plan/placement/mapping/authorization digests, re-probes source/output when runners are supplied, and checks source/output/tool bytes. It has no verifier inputs or re-read path for review bundle or human decision artifacts and does not iterate/cross-bind a generalized set of placements/refinements/decisions. The downstream receipt builder performs some singular review/decision binding, which does not satisfy the frozen verifier requirement or generalized cardinality.",
+      "required_resolution": "Implement and test independent verifier re-reading of sealed lifecycle artifacts and complete identity/digest binding across all placements, refinements, sources, decisions, and output/tool evidence; include falsifiers for omitted, swapped, stale, and reordered members."
+    },
+    {
+      "id": "H3-E05-REVIEW-02",
+      "severity": "NONBLOCKING",
+      "path": ".orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g05.json",
+      "evidence": "The lane state reports 55 passed for the focused command, but these are worker-recorded results; this review did not rerun that command. The listed test paths do not establish the missing generalized verifier behavior identified above.",
+      "required_resolution": "Rerun the focused verifier, receipt, QC, and adversarial regressions after the verifier repair."
+    }
+  ],
+  "scope": "Read-only feature review of exact candidate commit, frozen H3-E05 core, candidate diff, verifier implementation, and receipt contract. No source or test changes.",
+  "durable_handoff": {
+    "review_branch": "review/h3-e05-candidate-20261007-g05",
+    "disposition": "NEEDS_WORK",
+    "unlocks": [],
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-CANDIDATE-REVIEW-20261007-G05/g05.json"
+  },
+  "push_status": "PENDING"
+}
