@@ -12,5 +12,15 @@
   "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3/areaC-v3-20261006-0053.json",
   "completion_transport": "Git terminal receipt; no chat wait.",
   "dispatch_authority": "Fresh bounded context-recovery packet after generation 0052 returned NEEDS_CONTEXT. Candidate and accepted Task4 A remain unchanged.",
-  "created_at": "2026-10-06T08:38:21Z"
+  "dispatch_result": {
+    "status": "ACCEPTED",
+    "thread_id": "01a1105f-c747-77e0-b3d6-b7b418a8452e",
+    "host_id": "local",
+    "target": "projectless top-level peer thread",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "created_at": "2026-10-06T08:40:20Z"
 }

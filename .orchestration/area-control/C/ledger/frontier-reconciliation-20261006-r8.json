@@ -27,10 +27,13 @@
     },
     "verification_r3": {
       "generation": "areaC-v3-20261006-0053",
-      "status": "DISPATCH_PREPARED",
+      "status": "DISPATCHED_TO_PEER",
       "branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0053",
       "packet": ".orchestration/area-control/C/ledger/c03-tooling-materialized-base-deep-auth-verification-v3-packet.json",
       "receipt": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3/areaC-v3-20261006-0053.json",
+      "thread_id": "01a1105f-c747-77e0-b3d6-b7b418a8452e",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
       "context": "Focused tests run on exact candidate; full approved five-file suite runs in a disposable composite context based on unchanged accepted A, with only exact candidate product blobs and accepted support-test blobs overlaid and hash-checked. No composite commit or candidate mutation."
     }
   },
@@ -55,7 +58,7 @@
       "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R3/areaC-v3-20261006-0053"
     ],
     "task6": "LOCKED pending Task5 B and tooling repair APPROVE + VERIFIED_PASS",
-    "next_action": "Dispatch 0053 as a top-level gpt-6-luna/medium peer after checkpointing this exact packet; continue 0050. Do not dispatch Task6 until both gating pairs pass."
+    "next_action": "Reconcile the 0053 Git receipt and continue 0050. Do not dispatch Task6 until both gating pairs pass."
   },
-  "created_at": "2026-10-06T08:40:20Z"
+  "created_at": "2026-10-06T08:41:18Z"
 }
