@@ -1,0 +1,65 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "base": {
+    "branch": "controller/area/E",
+    "sha": "4cb0cd00f8f20fb9a5eddd3df22733e2df4509e8",
+    "tree": "12cb482fbfe631bbef4fe4e8e2c9693fcc3fe421"
+  },
+  "subject": {
+    "writer_task_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    "writer_task_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "candidate_base_relation": "exact G05 base; empty candidate delta; no product edits"
+  },
+  "current_gate_evidence": {
+    "g06_reconciliation_path": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "g06_reconciliation_sha256": "ddd1884c910b76f430ac2a993d88b5cc3f2eb4f5b42792aa763e802312a78af9",
+    "disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "prior_g09_review": "NEEDS_WORK at 7649513ec593caa8d65f97355a24ad59d947a8b9; unresolved G06 and candidate absent at review-time",
+    "prior_g09_exact_verification": "NEEDS_CONTEXT at 39608a080fb5044dd4a703e33dfb43fe866d91cf; unresolved G06",
+    "stale_pointer_resolution": "G04 is the current immutable controller reconciliation and supersedes the missing G01 quiescence receipt path named in the unchanged G09 packet/overlay; verify exact authority and do not reuse prior dispositions as passing gates."
+  },
+  "read_scope": [
+    "exact current E controller task/overlay/G04 receipt",
+    "exact G09 candidate SHA/tree and changed paths",
+    "accepted E03/E04 receipts",
+    "prior G09 gate receipts as historical dispositions"
+  ],
+  "forbidden_actions": [
+    "product source/test/schema edits",
+    "candidate branch modifications",
+    "writer dispatch",
+    "protected/archive media",
+    "provider/cloud/model calls or downloads",
+    "production render/export",
+    "Gate promotion",
+    "canonical main or shared Atlas writes",
+    "force push",
+    "waiting for chat"
+  ],
+  "completion_transport": "unique terminal Git receipt on assigned evidence branch; commit and non-force push; no chat wait",
+  "task_packet_id": "H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10",
+  "role": "exact_candidate_verifier",
+  "candidate_branch": "verification/h3-e05-g09-prewriter-20261007-g10",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E05-G09-PREWRITER-EXACT-VERIFY-20261007-G10/g10.json"
+  ],
+  "required_result": "VERIFIED_PASS|VERIFIED_FAIL|BLOCKED",
+  "required_checks": [
+    "Freshly fetch exact candidate and prove SHA/tree and ancestry from exact G05 base; report changed paths.",
+    "Verify exact G09 task/overlay SHA256, all dependency pins, and unchanged write domain.",
+    "Independently verify G04 receipt hash and G06 terminal/quiescence facts.",
+    "Verify dispatch readiness without executing product code or tests.",
+    "Return VERIFIED_PASS only if every exact pin and dispatch gate passes."
+  ],
+  "lifecycle": "Commit receipt, non-force push assigned evidence branch, then return terminal result; no product/test writes."
+}
