@@ -1,0 +1,11 @@
+{
+  "schema_version": "area-worker-dispatch-correction.v1",
+  "area": "C",
+  "worker_generation": "areaC-v3-20261006-0034",
+  "correction_for": ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-v2-dispatch.json",
+  "field": "packet_source_ref_sha",
+  "previous_value": "b9701b1746e6f22e11cd897c90986622768ecbe2",
+  "correct_value": "b9701b1742c3d3b14961bd188c117293027274b5",
+  "evidence": "The exact v2 task packet and dispatch record were first committed on controller/area/C at this SHA. The task packet itself correctly identifies the prior packet source coordination SHA as c82165209bb5daac4f4793c701427074bc5af16f. The peer prompt also gives the absolute v2 packet path and the current-ref git-show command, so the mistaken informational locator does not alter the task packet or candidate write domain.",
+  "effect": "No candidate/task scope change; generation 0034 remains the only active launch-pack writer."
+}
