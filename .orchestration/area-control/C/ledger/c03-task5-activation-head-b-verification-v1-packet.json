@@ -1,0 +1,56 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0025",
+  "gate_kind": "EXACT_VERIFICATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "plan_path": "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+  "candidate": {
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "branch": "verify/c03-activation-head-b-areaC-v3-0025",
+    "worktree": "/private/tmp/c03-activation-b-verify-20261006-g25",
+    "product_branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "product_base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "combined_suite_worktree": "/private/tmp/c03-activation-b-verify-combined-20261006-g25",
+    "test_support_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "test_support_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "test_prerequisite_path": "/private/tmp/c03-task4-test-support-20261006-g15-prereqs",
+    "gate0_python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0025.json"
+  },
+  "exclusive_write_paths": [
+    ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0025.json"
+  ],
+  "required_checks": [
+    "On a disposable worktree based on exact B, overlay only tests/scripts/test_remaining_work_contracts.py and tests/scripts/test_contract_transition_ledger_schema.py from the accepted test-support commit 1c3725039b0b844249d7273a4aed4ffaf3f1650e; do not commit or push those support files as part of B.",
+    "Run PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py.",
+    "Run canonical Atlas verifier: PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata.",
+    "Directly compare frozen v1.0.2 and v1.0.3 semantics; allow only version, SHA, and persistent_index_indexer fingerprint differences.",
+    "Verify exact reconciliation-record/overlay SHA256, Task1 digest/count, 18 exact target blobs, DCM1/T/A/C02/B02 SHA/tree identities including corrected B02 tree, no dependency control-plane state, and indexer-only ledger/registry transition.",
+    "Verify B changes exactly the four approved paths from A, C03 READY on B, C04/C05 remain PLANNED, and no launch-pack/controller-state/product implementation changes.",
+    "Run git diff --check A..B and effective Gitleaks over the exact candidate range; run scripts/verify-workspace.sh and record inherited findings without changing verifier/allowlist/reference-pack."
+  ],
+  "read_only": [
+    "exact immutable B candidate and all approved predecessor evidence",
+    "approved Task 5 packet/plan and runtime policy",
+    "current exact project authority refs"
+  ],
+  "forbidden_scope": "Do not modify or replace the product candidate, canonical Atlas/controller authority, main/integration/B-AUX refs, test-support candidate, schemas, scripts, product code, C04/C05, launch-pack/controller-state, or any files other than the unique terminal receipt. Do not write into the candidate worktree. Any test-support overlay is disposable and must remain uncommitted.",
+  "required_result": "VERIFIED_PASS",
+  "terminal_contract": {
+    "statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "required_result": "VERIFIED_PASS",
+    "receipt_result_alternatives": ["VERIFIED_PASS", "VERIFIED_FAIL"],
+    "completion_transport": "Immutable Git receipt on the verification branch; no chat dependency."
+  },
+  "created_at": "2026-10-06T05:55:43Z"
+}

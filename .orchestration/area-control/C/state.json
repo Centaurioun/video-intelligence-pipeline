@@ -49,6 +49,8 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-review-v1-packet.json",
+    ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-verification-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-predecessor-reconciliation-r2-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-reconciliation-r1-20261006.json",
@@ -201,7 +203,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T05:49:24Z",
+  "updated_at": "2026-10-06T05:55:43Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
