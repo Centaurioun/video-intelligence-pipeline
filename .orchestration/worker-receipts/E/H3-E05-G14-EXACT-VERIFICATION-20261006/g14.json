@@ -1,0 +1,58 @@
+{
+  "task_id": "H3-E05-G14-EXACT-VERIFICATION-20261006",
+  "lane_id": "G14",
+  "disposition": "VERIFIED_PASS",
+  "model": "Luna",
+  "reasoning": "Medium",
+  "candidate": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+  },
+  "base": {
+    "sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "is_ancestor_of_candidate": true
+  },
+  "candidate_path_delta": [
+    "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  ],
+  "production_byte_identity": {
+    "path": "src/vip_fvs/real_preview_receipt.py",
+    "base_sha256": "eb3576b3de96519adee2ea02e7bd88d4326252035e0bdcc00e2dcafb0133987d",
+    "candidate_sha256": "eb3576b3de96519adee2ea02e7bd88d4326252035e0bdcc00e2dcafb0133987d",
+    "identical": true
+  },
+  "artifact_bytes_and_digest_bindings": {
+    "fixture_bytes_hex": "7b22737461747573223a2250415353222c22617474656d70745f6964223a22617474656d70743a61227d0a",
+    "fixture_byte_count": 43,
+    "verifier": {
+      "sha256": "51d372da3664fcb77eba57674a8859af2475e71799248794a07d8e6828f85c68",
+      "receipt_digest_binds_file_bytes": true,
+      "embedded_status": "PASS",
+      "embedded_attempt_id": "attempt:a"
+    },
+    "technical_qc": {
+      "sha256": "51d372da3664fcb77eba57674a8859af2475e71799248794a07d8e6828f85c68",
+      "receipt_digest_binds_file_bytes": true,
+      "embedded_status": "PASS",
+      "embedded_attempt_id": "attempt:a"
+    },
+    "source": "tests/vip_fvs/unit/test_real_preview_receipt.py creates the exact bytes above in tmp_path; RealPreviewReceipt reads the referenced files, recomputes SHA-256, parses JSON, and compares embedded attempt_id to receipt attempt_id."
+  },
+  "fail_closed_coverage": {
+    "matching_attempt_id": "PASS accepted only with verifier and technical QC PASS artifacts containing attempt_id=attempt:a",
+    "missing_attempt_id": "PASS rejected by tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py::test_succeeded_receipt_rejects_missing_artifact_attempt_id",
+    "mismatched_attempt_id": "PASS rejected by tests/vip_fvs/unit/test_real_preview_receipt.py::test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests"
+  },
+  "verification": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "result": "59 passed in 1.07s",
+    "exit_code": 0,
+    "diff_check": "git diff --check <base> <candidate> passed",
+    "canonical_main_observation": {
+      "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "origin_main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "equal": true
+    }
+  }
+}

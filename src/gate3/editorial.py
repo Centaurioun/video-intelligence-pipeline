@@ -1,4 +1,5 @@
 from dataclasses import dataclass,field
+from pathlib import Path
 class ModelToolPrincipalError(TypeError):pass
 # Fixture-/filler-addressed principals can never confer real authority (R-15.b.4). This set
 # mirrors, by local definition, ``plan.py``'s ``_FIXTURE_REF_PREFIXES`` for the same purpose;
@@ -31,3 +32,15 @@ class EditorialDecision:
             v=getattr(self,k)
             if v is not None:r[k]=v
         return r
+
+
+def resolve_editorial_resume(bundle_path, decision_paths):
+    """Resolve the one current human-decision head without mutating sealed artifacts."""
+    from vip_fvs.human_decision import resolve_human_decision_resume
+
+    if isinstance(decision_paths, (str, Path)):
+        root = Path(decision_paths)
+        paths = sorted(root.glob("*.json")) if root.is_dir() else [root]
+    else:
+        paths = list(decision_paths)
+    return resolve_human_decision_resume(bundle_path, paths)

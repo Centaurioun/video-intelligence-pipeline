@@ -19,7 +19,9 @@ import re
 
 
 RECORD_TYPE = "vip_fvs.review_bundle"
-SCHEMA_VERSION = "vip_fvs.review_bundle.v1"
+V1_SCHEMA_VERSION = "vip_fvs.review_bundle.v1"
+V2_SCHEMA_VERSION = "vip_fvs.review_bundle.v2"
+SCHEMA_VERSION = V2_SCHEMA_VERSION
 _RECORD_FIELDS = {"record_id", "record_type", "record_schema_version", "record_digest", "payload"}
 _DIGEST = lambda value: hashlib.sha256(value).hexdigest()
 _HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
@@ -101,7 +103,7 @@ def _require_keys(value: Mapping[str, Any], required: set[str], name: str) -> No
         raise ValueError(f"{name} keys mismatch (missing={missing}, extra={extra})")
 
 
-def _validate_payload(payload: Mapping[str, Any]) -> None:
+def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VERSION) -> None:
     keys = {"bundle_id", "run_id", "created_at", "review_status", "source", "authorization",
             "query", "generation", "candidate", "refinement", "presentation", "dependency_digest", "decision"}
     _require_keys(payload, keys, "payload")
@@ -127,6 +129,10 @@ def _validate_payload(payload: Mapping[str, Any]) -> None:
         "refinement": {"refinement_id", "status", "source_revision_id", "selected_stream_index", "source_pts_interval", "timebase", "attempt_id", "evidence_artifact_ref", "evidence_digest", "evidence_class"},
         "presentation": {"display_only", "start_seconds", "end_seconds"},
     }
+    if version == V2_SCHEMA_VERSION:
+        expected["refinement"] = expected["refinement"] | {"request_identity"}
+    elif version != V1_SCHEMA_VERSION:
+        raise ValueError("unsupported ReviewBundle schema version")
     for name, required in expected.items():
         _require_keys(payload[name], required, name)
     source = payload["source"]
@@ -172,6 +178,8 @@ def _validate_payload(payload: Mapping[str, Any]) -> None:
     _id(refinement["attempt_id"], "refinement.attempt_id")
     _id(refinement["evidence_artifact_ref"], "refinement.evidence_artifact_ref")
     _digest(refinement["evidence_digest"], "refinement.evidence_digest")
+    if version == V2_SCHEMA_VERSION:
+        _validate_request_identity(refinement["request_identity"], payload)
 
     presentation = payload["presentation"]
     _number(presentation["start_seconds"], "presentation.start_seconds")
@@ -188,6 +196,53 @@ def _validate_payload(payload: Mapping[str, Any]) -> None:
             refinement["attempt_id"] != generation["attempt_id"]):
         raise ValueError("refinement source identity must match source and generation")
     _validate_finite(payload)
+
+
+def _validate_request_identity(identity: Any, payload: Mapping[str, Any]) -> None:
+    fields = {"request_id", "candidate_assertion_ref", "producer_attempt_id", "idempotency_key", "request_digest", "request"}
+    if not isinstance(identity, Mapping):
+        raise ValueError("refinement.request_identity must be an object")
+    _require_keys(identity, fields, "refinement.request_identity")
+    for field in fields - {"request"}:
+        _id(identity[field], f"refinement.request_identity.{field}")
+    _digest(identity["request_digest"], "refinement.request_identity.request_digest")
+    request = identity["request"]
+    request_fields = {"request_id", "candidate_assertion_ref", "source_revision_id", "source_locator", "expected_source_sha256",
+                      "selected_stream_index", "requested_start_pts", "requested_end_pts", "producer_attempt_id", "idempotency_key", "expected_timebase"}
+    if not isinstance(request, Mapping):
+        raise ValueError("refinement.request_identity.request must be an object")
+    _require_keys(request, request_fields, "refinement.request_identity.request")
+    for field in ("request_id", "candidate_assertion_ref", "source_revision_id", "source_locator", "producer_attempt_id", "idempotency_key"):
+        _id(request[field], f"refinement.request_identity.request.{field}")
+    _digest(request["expected_source_sha256"], "refinement.request_identity.request.expected_source_sha256")
+    _integer(request["selected_stream_index"], "refinement.request_identity.request.selected_stream_index")
+    _integer(request["requested_start_pts"], "refinement.request_identity.request.requested_start_pts")
+    _integer(request["requested_end_pts"], "refinement.request_identity.request.requested_end_pts", minimum=1)
+    if request["requested_end_pts"] <= request["requested_start_pts"]:
+        raise ValueError("request interval must be non-degenerate")
+    expected_timebase = request["expected_timebase"]
+    if expected_timebase is not None:
+        if not isinstance(expected_timebase, (list, tuple)) or len(expected_timebase) != 2:
+            raise ValueError("expected_timebase must be null or a two-integer pair")
+        for index, part in enumerate(expected_timebase):
+            _integer(part, f"expected_timebase[{index}]", minimum=1)
+    if any(identity[key] != request[key] for key in ("request_id", "candidate_assertion_ref", "producer_attempt_id", "idempotency_key")):
+        raise ValueError("request identity fields do not match nested request")
+    if hashlib.sha256(_canonical(dict(request))).hexdigest() != identity["request_digest"]:
+        raise ValueError("request identity digest mismatch")
+    source, refinement = payload["source"], payload["refinement"]
+    if (request["source_revision_id"] != source["source_revision_id"] or
+            request["expected_source_sha256"] != source["source_sha256"] or
+            request["selected_stream_index"] != source["selected_stream_index"] or
+            request["requested_start_pts"] != refinement["source_pts_interval"]["start"] or
+            request["requested_end_pts"] != refinement["source_pts_interval"]["end"] or
+            request["producer_attempt_id"] != refinement["attempt_id"]):
+        raise ValueError("request identity does not match bundle source/refinement")
+    if (source["timebase"].get("num") != 1 or refinement["timebase"].get("num") != 1 or
+            source["timebase"] != refinement["timebase"]):
+        raise ValueError("v2 source and refinement timebases must be equal canonical 1/timescale pairs")
+    if expected_timebase is not None and list(expected_timebase) != [1, source["timebase"]["den"]]:
+        raise ValueError("request timebase must use the byte-measured canonical rational")
 
 
 def _validate_finite(value: Any) -> None:
@@ -207,7 +262,7 @@ def _dependency_projection(payload: Mapping[str, Any]) -> dict[str, Any]:
     generation = payload["generation"]
     candidate = payload["candidate"]
     refinement = payload["refinement"]
-    return {
+    projection = {
         "source": {k: source[k] for k in ("source_revision_id", "source_sha256", "source_byte_count", "selected_stream_index", "timebase", "probe_digest")},
         "authorization": {k: auth[k] for k in ("policy_digest", "scope_digest")},
         "query": {"query_id": query["query_id"], "digest": query["digest"]},
@@ -215,13 +270,16 @@ def _dependency_projection(payload: Mapping[str, Any]) -> dict[str, Any]:
         "candidate": {k: candidate[k] for k in ("candidate_id", "rank", "score", "evidence_class", "binding_eligible", "assertion_digest", "semantic_interval")},
         "refinement": {k: refinement[k] for k in ("refinement_id", "status", "source_revision_id", "selected_stream_index", "source_pts_interval", "timebase", "attempt_id", "evidence_digest", "evidence_class")},
     }
+    if "request_identity" in refinement:
+        projection["refinement"]["request_identity"] = copy.deepcopy(refinement["request_identity"])
+    return projection
 
 
 def dependency_digest(payload: Mapping[str, Any]) -> str:
     """Return the digest of the load-bearing dependency projection."""
     if not isinstance(payload, Mapping):
         raise TypeError("payload must be an object")
-    _validate_payload(payload)
+    _validate_payload(payload, version=V2_SCHEMA_VERSION if "request_identity" in payload.get("refinement", {}) else V1_SCHEMA_VERSION)
     return _sha(_dependency_projection(payload))
 
 
@@ -236,18 +294,61 @@ def _validate_record_envelope(record: Mapping[str, Any]) -> None:
     if not isinstance(record, Mapping) or set(record) != _RECORD_FIELDS:
         raise ValueError("record envelope has exactly five fields")
     _id(record["record_id"], "record_id")
-    if record["record_type"] != RECORD_TYPE or record["record_schema_version"] != SCHEMA_VERSION:
+    if record["record_type"] != RECORD_TYPE or record["record_schema_version"] not in {V1_SCHEMA_VERSION, V2_SCHEMA_VERSION}:
         raise ValueError("unexpected ReviewBundle record type or schema version")
     _digest(record["record_digest"], "record_digest")
     if not isinstance(record["payload"], Mapping):
         raise ValueError("payload must be an object")
-    _validate_payload(record["payload"])
+    _validate_payload(record["payload"], version=record["record_schema_version"])
+
+
+def _resolve_artifact_identity(payload: Mapping[str, Any]) -> dict[str, Any]:
+    refinement = payload["refinement"]
+    path = Path(refinement["evidence_artifact_ref"])
+    try:
+        raw = path.read_bytes()
+        artifact = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("persisted refinement artifact is unavailable or invalid") from exc
+    if not isinstance(artifact, Mapping):
+        raise ValueError("persisted refinement artifact must be an object")
+    canonical_artifact = _canonical(artifact)
+    if raw not in {canonical_artifact, canonical_artifact + b"\n"}:
+        raise ValueError("persisted refinement artifact is not canonical JSON")
+    if artifact.get("evidence_digest") != refinement["evidence_digest"]:
+        raise ValueError("persisted refinement evidence digest does not match bundle")
+    from gate3 import authority
+    from gate3.refinement import is_binding_eligible
+    try:
+        if authority.assert_evidence_digest(authority.RECORD_KIND_REFINEMENT, artifact) != refinement["evidence_digest"]:
+            raise ValueError("persisted refinement evidence digest is invalid")
+        if not is_binding_eligible(artifact):
+            raise ValueError("persisted refinement is not currently byte-authoritative")
+    except Exception as exc:
+        raise ValueError("persisted refinement failed current E01 revalidation") from exc
+    binding = next((entry for entry in artifact.get("validation_results", ())
+                    if isinstance(entry, Mapping) and entry.get("check") == "C2_named_byte_binding"), None)
+    identity = binding.get("request_identity") if isinstance(binding, Mapping) else None
+    _validate_request_identity(identity, payload)
+    interval = refinement["source_pts_interval"]
+    if (artifact.get("refinement_id") != refinement["refinement_id"] or
+            artifact.get("attempt_id") != refinement["attempt_id"] or
+            artifact.get("source_revision_id") != refinement["source_revision_id"] or
+            artifact.get("source_content_digest") != payload["source"]["source_sha256"] or
+            artifact.get("stream_index") != refinement["selected_stream_index"] or
+            artifact.get("time_domain") != "source_pts" or
+            artifact.get("start_ticks") != interval["start"] or artifact.get("end_ticks") != interval["end"] or
+            artifact.get("time_base") != refinement["timebase"]):
+        raise ValueError("persisted refinement identity does not match bundle")
+    return copy.deepcopy(dict(identity))
 
 
 @dataclass(frozen=True)
 class ReviewBundle:
     _payload: dict[str, Any]
     record_digest: str
+    _version: str = V1_SCHEMA_VERSION
+    _current_e01_validated: bool = False
 
     @classmethod
     def create(cls, payload: Mapping[str, Any], *, run_id: str, bundle_id: str, created_at: str) -> "ReviewBundle":
@@ -255,15 +356,23 @@ class ReviewBundle:
             raise TypeError("payload must be an object")
         value = copy.deepcopy(dict(payload))
         value.update({"run_id": run_id, "bundle_id": bundle_id, "created_at": created_at})
-        _validate_payload(value)
+        artifact_path = Path(value["refinement"]["evidence_artifact_ref"])
+        if not artifact_path.exists():
+            raise ValueError("new ReviewBundle requires a persisted E01 refinement artifact")
+        resolved_identity = _resolve_artifact_identity(value)
+        if "request_identity" in value["refinement"] and value["refinement"]["request_identity"] != resolved_identity:
+            raise ValueError("caller-supplied request identity does not match persisted artifact")
+        value["refinement"]["request_identity"] = resolved_identity
+        version = V2_SCHEMA_VERSION
+        _validate_payload(value, version=version)
         dependency = dependency_digest(value)
         if value["dependency_digest"] not in {dependency, "0" * 64}:
             raise ValueError("dependency_digest does not match payload dependencies")
         value["dependency_digest"] = dependency
         record = {"record_id": bundle_id, "record_type": RECORD_TYPE,
-                  "record_schema_version": SCHEMA_VERSION, "payload": value}
+                  "record_schema_version": version, "payload": value}
         digest = record_digest({**record, "record_digest": ""})
-        return cls(value, digest)
+        return cls(value, digest, version, version == V2_SCHEMA_VERSION)
 
     @classmethod
     def from_record(cls, record: Mapping[str, Any]) -> "ReviewBundle":
@@ -276,11 +385,23 @@ class ReviewBundle:
         dependency = dependency_digest(record["payload"])
         if record["payload"]["dependency_digest"] != dependency:
             raise ValueError("dependency digest mismatch")
-        return cls(copy.deepcopy(dict(record["payload"])), expected)
+        payload = copy.deepcopy(dict(record["payload"]))
+        version = record["record_schema_version"]
+        validated = False
+        try:
+            _resolve_artifact_identity(payload)
+            validated = True
+        except (OSError, ValueError, TypeError, KeyError):
+            validated = False
+        return cls(payload, expected, version, validated)
 
     @property
     def dependency_digest(self) -> str:
         return self._payload["dependency_digest"]
+
+    @property
+    def current_e01_validated(self) -> bool:
+        return self._current_e01_validated
 
     @property
     def payload(self) -> dict[str, Any]:
@@ -288,13 +409,18 @@ class ReviewBundle:
 
     def to_record(self) -> dict[str, Any]:
         return {"record_id": self._payload["bundle_id"], "record_type": RECORD_TYPE,
-                "record_schema_version": SCHEMA_VERSION, "record_digest": self.record_digest,
+                "record_schema_version": self._version, "record_digest": self.record_digest,
                 "payload": self.payload}
 
 
 def save_review_bundle(bundle: ReviewBundle, path: str | os.PathLike[str]) -> Path:
     if not isinstance(bundle, ReviewBundle):
         raise TypeError("bundle must be a ReviewBundle")
+    if bundle._version != V2_SCHEMA_VERSION:
+        raise ValueError("historical v1 ReviewBundle is immutable and cannot be republished")
+    identity = _resolve_artifact_identity(bundle.payload)
+    if identity != bundle.payload["refinement"].get("request_identity"):
+        raise ValueError("persisted refinement request identity changed before publication")
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     data = _canonical(bundle.to_record()) + b"\n"

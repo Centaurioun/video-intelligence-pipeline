@@ -1,0 +1,79 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "worktree": null,
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "reconciled_at_head": "76612e9d875a07b2a5ce5ac6800c6b906dde7359",
+  "task_id": "H3-E03",
+  "version": "h3-e03-overlay-after-owner-authorized-e01-mat1-e02r-closure-003-v1.0.0",
+  "dependency_heads": {
+    "H3-E01": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "H3-E02": "e18984fb747b1afba81bbd9eedf6c934aa47d240"
+  },
+  "branch": "NOT_LAUNCHED",
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "reconciled_contract_deltas": [
+    {
+      "contract_id": "gate3_refinement",
+      "evidence_refs": [
+        "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/materialization-blob-map.json",
+        "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/e02-mat1-execution-packet.json"
+      ],
+      "fingerprint": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+      "problem_id": "H3-E01-CD-001",
+      "status": "RESOLVED_BY_EXACT_E01_DEPENDENCY_AND_ACCEPTED_E02_LINEAGE"
+    },
+    {
+      "contract_id": "vip_fvs_review_bundle",
+      "evidence_refs": [
+        "controller/area/E:.orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json",
+        "implementation/h3-e02-r-20261006-g05@e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/review_bundle.py",
+        "controller/area/E:.orchestration/area-control/E/outbox/REQ-20261006-E-SEAM-0001.json"
+      ],
+      "fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+      "problem_id": "REQ-20261006-E-SEAM-0001:vip_fvs_review_bundle",
+      "status": "TASK_LOCAL_REBOUND_TO_ACCEPTED_E02_R_SUCCESSOR"
+    },
+    {
+      "contract_id": "vip_fvs_human_decision",
+      "evidence_refs": [
+        "controller/area/E:.orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json",
+        "implementation/h3-e02-r-20261006-g05@e18984fb747b1afba81bbd9eedf6c934aa47d240:src/vip_fvs/human_decision.py",
+        "controller/area/E:.orchestration/area-control/E/outbox/REQ-20261006-E-SEAM-0001.json"
+      ],
+      "fingerprint": "ab57eede1c435d8d209f3a6160338876152199e0",
+      "problem_id": "REQ-20261006-E-SEAM-0001:vip_fvs_human_decision",
+      "status": "TASK_LOCAL_REBOUND_TO_ACCEPTED_E02_R_SUCCESSOR"
+    },
+    {
+      "contract_id": "vip_fvs_refinement_adapter",
+      "evidence_refs": [
+        "origin/controller/area/E:.orchestration/area-control/E/receipts/E02-MAT1-freeze-20261006.json",
+        "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json"
+      ],
+      "fingerprint": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+      "problem_id": "H3-E01-CD-001",
+      "status": "RESOLVED_BY_EXACT_E01_ACCEPTED_BLOB"
+    }
+  ],
+  "resolved_model_identity": "NOT_OBSERVED (H3-E03 remains NOT_LAUNCHED)",
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate3_plan": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+    "gate3_refinement": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+    "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+    "vip_fvs_human_decision": "ab57eede1c435d8d209f3a6160338876152199e0",
+    "vip_fvs_real_plan": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+    "vip_fvs_refinement_adapter": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+    "vip_fvs_review_bundle": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67"
+  },
+  "owner_authorization": "owner-decision-packet-dependency-closure-v5.json"
+}

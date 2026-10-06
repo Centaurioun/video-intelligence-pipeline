@@ -1,0 +1,134 @@
+{
+  "schema_version": "shared-canonical-adoption-owner-decision.v3",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "status": "OWNER_DECISION_REQUIRED_E01_PREDECESSOR_CONTRACT_TRANSITION",
+  "canonical_authority": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "origin_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "owner_authorizations": [
+    {
+      "decision": "AUTHORIZE_DEPENDENCY_CLOSURE_RECONCILIATION",
+      "scope": "Versioned E03/E04 authority reconciliation and five named E03/E04/E05 output transitions."
+    },
+    {
+      "decision": "AUTHORIZE_BOTH_E02_R_TRANSITIONS",
+      "scope": "Exact E02-R review_bundle and human_decision producer transitions and versioned E03 consumer reconciliation."
+    }
+  ],
+  "preserved_rejected_candidate": {
+    "sha": "62f0c9a3b70f0cbe753356fba19174a3862599ae",
+    "tree": "41916e336b7299b1b55420758602436ef63a927c",
+    "review": "REQUEST_CHANGES",
+    "exact_verification": "FAIL",
+    "disposition": "HISTORICAL_ONLY; not promoted"
+  },
+  "accepted_dependency_chain": {
+    "H3-E01": {
+      "candidate": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "refinement_blob": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+      "receipt_evidence": "H3-E03 acceptance names this exact upstream dependency"
+    },
+    "E02-MAT1": {
+      "candidate": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+      "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+      "disposition": "FROZEN_ACCEPTED; independent review APPROVE; exact verification VERIFIED_PASS; 159 passed",
+      "accepted_blobs": {
+        "src/gate3/refinement.py": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+        "src/gate3/refinement_request.py": "b2512a0b04427815f0b96a3ecb5cc2ac5192dd43",
+        "src/vip_fvs/refinement_adapter.py": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py": "2410e3779af50f69c02d2471150fd4a4225c53c6"
+      },
+      "key_receipt": "origin/controller/area/E:.orchestration/area-control/E/receipts/E02-MAT1-freeze-20261006.json",
+      "canonical_integration": false
+    },
+    "H3-E02-R": {
+      "candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+      "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+      "review": "APPROVE",
+      "exact_verification": "VERIFIED_PASS; 56 passed",
+      "producer_outputs": {
+        "vip_fvs_review_bundle": {
+          "old": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+          "new": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67"
+        },
+        "vip_fvs_human_decision": {
+          "old": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+          "new": "ab57eede1c435d8d209f3a6160338876152199e0"
+        }
+      }
+    },
+    "H3-E03": {
+      "candidate": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "launch_base": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "acceptance_receipt": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json"
+    },
+    "H3-E04": {
+      "candidate": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd"
+    },
+    "H3-E05": {
+      "candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    }
+  },
+  "fresh_base_trial_results": {
+    "C04": "PASS; 63 passed",
+    "E03": "FAIL; 110 failed, 7 passed; ReviewBundle rejects fixtures whose measured refinement lacks request_identity",
+    "E04": "FAIL; 18 failed, 2 passed; accepted generated tests pass request_identity to refine(), but canonical refinement.py lacks that keyword",
+    "E05": "FAIL; 57 passed, 2 failed; generated prepare-to-preview chain produces no refinement request_identity"
+  },
+  "root_cause": {
+    "summary": "The exact accepted E03/E04/E05 test chain depends on E01/MAT1 predecessor code absent from fresh canonical main. The accepted MAT1 adapter constructs and binds request_identity, and its accepted refinement implementation accepts that input. Copying only the predecessor test helper was insufficient.",
+    "required_product_blobs": {
+      "src/gate3/refinement.py": {
+        "canonical": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4",
+        "accepted_predecessor": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044"
+      },
+      "src/gate3/refinement_request.py": {
+        "canonical": "eb0854b0f4c3e8eeb2c7472869ea253d5e61163e",
+        "accepted_predecessor": "b2512a0b04427815f0b96a3ecb5cc2ac5192dd43"
+      },
+      "src/vip_fvs/refinement_adapter.py": {
+        "canonical": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+        "accepted_predecessor": "e9b83ef1550ad4e57e1ce07479c58be675178fb6"
+      }
+    },
+    "additional_contract_transition": {
+      "id": "vip_fvs_refinement_adapter",
+      "old": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+      "new": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+      "registry_source": "src/vip_fvs/refinement_adapter.py@main",
+      "reason": "The accepted predecessor adapter is required by the E03/E04/E05 focused suites and differs from the canonical blob, so the registry/transition state cannot remain consistent if it is materialized."
+    }
+  },
+  "boundary": {
+    "authorized_transitions_so_far": [
+      "vip_fvs_real_plan",
+      "vip_fvs_local_preview",
+      "vip_fvs_preview_verifier",
+      "vip_fvs_preview_qc",
+      "vip_fvs_preview_receipt",
+      "vip_fvs_review_bundle",
+      "vip_fvs_human_decision"
+    ],
+    "new_required_scope": "The E01/MAT1 predecessor closure includes a vip_fvs_refinement_adapter registry transition beyond the seven authorized producer transitions.",
+    "question": "May this Goal include the exact accepted E01/MAT1 predecessor blobs required by the E03/E04/E05 suites, including vip_fvs_refinement_adapter (7f6bccdfbb1e8903a579f8560661e5a9c2455ac3 -> e9b83ef1550ad4e57e1ce07479c58be675178fb6) and any versioned E01 authority/registry/transition records required to reconcile it?",
+    "recommended": "AUTHORIZE_EXACT_E01_MAT1_PREDECESSOR_CLOSURE",
+    "alternatives": [
+      "DO_NOT_AUTHORIZE_AND_KEEP_F02_NOT_READY",
+      "AUTHORIZE_EXACT_E01_MAT1_PREDECESSOR_CLOSURE"
+    ],
+    "candidate_frozen": false,
+    "canonical_main_mutated": false
+  },
+  "trial": {
+    "branch": "codex/c04-e05-canonical-adoption-v2",
+    "base": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "candidate_frozen": false,
+    "canonical_main_mutated": false
+  }
+}

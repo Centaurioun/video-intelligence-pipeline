@@ -1,0 +1,20 @@
+{
+  "schema_version": "goal-lane-state.v1",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "candidate_sha": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11",
+  "candidate_tree": "7031d7f065055b0fcfa5bed4ec46851810a8421c",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "effective_model_identity": "NOT_EXPOSED_BY_RUNTIME",
+  "status": "TERMINAL_INACTIVE",
+  "scope": "Read-only against frozen candidate; only unique gate receipt path may be written.",
+  "lane_id": "review-g01",
+  "thread_agent": "/root/c04_e05_adoption_review",
+  "branch": "review/c04-e05-canonical-adoption-20261007-g01",
+  "worktree": "/Users/yusuf/.codex/worktrees/c04-e05-adoption-review/video-intelligence-pipeline",
+  "write_path": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/gates/adoption-review-g01.json",
+  "task": "Independent adoption review of exact C04/E lineage, all authorized transitions, versioned consumers, path scope, Atlas/F02 and legacy fixture discrepancy.",
+  "disposition": "RECEIPT_INTEGRATED; REVIEW_REQUEST_CHANGES",
+  "receipt_integrated_at": "2026-10-07"
+}

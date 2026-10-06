@@ -154,6 +154,18 @@ class RealPreviewReceipt:
                     or value["technical_qc"]["attempt_id"] != value["attempt_id"]):
                 raise ValueError("SUCCEEDED preview receipt attempt identity mismatch")
             _success_artifact_boundary(value, authorized_output_root=authorized_output_root)
+            # The digest proves bytes are unchanged; these checks prove those
+            # bytes attest to this exact successful attempt.
+            for name in ("verifier", "technical_qc"):
+                try:
+                    evidence = json.loads(Path(value[name]["artifact_ref"]).read_text(encoding="utf-8"))
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise ValueError(f"SUCCEEDED preview {name} artifact is unreadable") from exc
+                if (not isinstance(evidence, Mapping) or evidence.get("status") != "PASS"
+                        or not isinstance(evidence.get("attempt_id"), str)
+                        or not evidence.get("attempt_id").strip()
+                        or evidence.get("attempt_id") != value["attempt_id"]):
+                    raise ValueError(f"SUCCEEDED preview {name} attempt/status mismatch")
         _scan(value)
         return cls(value, receipt_digest(value))
 
@@ -241,6 +253,9 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
                 or refinement.get("timebase") != bp["source"]["timebase"]
                 or getattr(plan_artifacts.projected_decision, "decision_id", None) != decision.payload["decision_id"]):
             raise ValueError("UPSTREAM_LIFECYCLE_LINEAGE_MISMATCH")
+    for name, evidence in (("verifier", verifier), ("technical_qc", technical_qc)):
+        if "attempt_id" in evidence and evidence.get("attempt_id") != attempt_id:
+            raise ValueError(f"{name.upper()}_ATTEMPT_MISMATCH")
     def digest(value: Any) -> str:
         return _digest(value)
     verifier_record = dict(verifier)
@@ -250,9 +265,14 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
         if path.is_file():
             return _file_sha256(path)
         return digest(verifier_record if ref == verifier_ref else qc_record)
+    is_v2 = getattr(preview, "schema_version", "v1") == "v2"
+    ordered_source_digest = getattr(authorization, "source_set_digest", "")
+    ordered_review_digest = digest(list(getattr(authorization, "review_bundle_record_digests", ())))
+    ordered_review_dependencies = digest(list(getattr(authorization, "review_bundle_dependency_digests", ())))
+    ordered_decisions = digest(list(getattr(authorization, "human_decision_digests", ())))
     source = {
         "source_revision_id": preview.source_revision_id,
-        "source_sha256": preview.source_sha256_before,
+        "source_sha256": ordered_source_digest if is_v2 else preview.source_sha256_before,
         "source_byte_count": preview.source_byte_count_before,
         "selected_stream_index": preview.selected_stream_index,
         "timebase": {"num": preview.source_timebase_num, "den": preview.source_timebase_den},
@@ -263,12 +283,13 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
         "scope": SCOPE, "source": source,
         "lifecycle": {
             "review_bundle_ref": getattr(authorization, "review_bundle_ref", "review-bundle:sealed"),
-            "review_bundle_digest": authorization.review_bundle_record_digest,
-            "review_bundle_dependency_digest": authorization.review_bundle_dependency_digest,
+            "review_bundle_digest": ordered_review_digest if is_v2 else authorization.review_bundle_record_digest,
+            "review_bundle_dependency_digest": ordered_review_dependencies if is_v2 else authorization.review_bundle_dependency_digest,
             "decision_ref": getattr(authorization, "decision_ref", "human-decision:sealed"),
-            "decision_digest": authorization.human_decision_digest,
+            "decision_digest": ordered_decisions if is_v2 else authorization.human_decision_digest,
             "plan_ref": plan_ref, "plan_digest": plan_artifacts.plan_digest,
-            "placement_digest": plan_artifacts.placement_digest, "mapping_digest": plan_artifacts.mapping_digest,
+            "placement_digest": getattr(authorization, "placement_set_digest", "") if is_v2 else plan_artifacts.placement_digest,
+            "mapping_digest": getattr(authorization, "composition_digest", "") if is_v2 else plan_artifacts.mapping_digest,
         },
         "authorization": {"authorization_id": authorization.authorization_id,
                            "authorization_digest": authorization.record_digest,
@@ -281,15 +302,17 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
             "source_byte_count_before": preview.source_byte_count_before,
             "source_byte_count_after": preview.source_byte_count_after,
             "source_start_pts": preview.source_start_pts, "source_end_pts": preview.source_end_pts,
-            "preview_digest": digest({"output_sha256": preview.output_sha256, "output_bytes": preview.output_bytes,
-                                       "plan_digest": plan_artifacts.plan_digest}),
+            "preview_digest": (preview.record_digest if is_v2 else
+                               digest({"output_sha256": preview.output_sha256, "output_bytes": preview.output_bytes,
+                                       "plan_digest": plan_artifacts.plan_digest})),
         },
         "verifier": {"status": verifier.get("status", "FAIL") if verifier.get("status") in {"PASS", "FAIL", "NOT_OBSERVED"} else "FAIL", "attempt_id": attempt_id,
                       "digest": artifact_digest(verifier_ref), "artifact_ref": verifier_ref, "evidence_class": "MEASURED"},
         "technical_qc": {"status": technical_qc.get("status", "FAIL") if technical_qc.get("status") in {"PASS", "FAIL", "NOT_OBSERVED"} else "FAIL", "attempt_id": attempt_id,
                          "digest": artifact_digest(technical_qc_ref), "artifact_ref": technical_qc_ref, "evidence_class": "MEASURED"},
         "tooling": {"ffprobe_digest": preview.ffprobe_tool["sha256"], "ffmpeg_digest": preview.ffmpeg_tool["sha256"],
-                     "configuration_digest": digest({"ffprobe_argv": list(preview.ffprobe_argv), "ffmpeg_argv": list(preview.ffmpeg_argv)})},
+                     "configuration_digest": preview.tool_config_digest if is_v2 else
+                     digest({"ffprobe_argv": list(preview.ffprobe_argv), "ffmpeg_argv": list(preview.ffmpeg_argv)})},
         "production_eligible": False, "export_eligible": False,
         "NOT_OBSERVED": ["VISUALLY_OBSERVED", "AUDIO_OBSERVED", "provider/cloud inference", "production/export authority"],
     }

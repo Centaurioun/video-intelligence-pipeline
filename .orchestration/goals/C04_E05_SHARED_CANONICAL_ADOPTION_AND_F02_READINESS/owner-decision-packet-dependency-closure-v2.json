@@ -1,0 +1,103 @@
+{
+  "schema_version": "shared-canonical-adoption-owner-decision.v2",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "status": "OWNER_DECISION_REQUIRED_OUT_OF_SCOPE_CONTRACT_TRANSITIONS",
+  "canonical_authority": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "origin_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "authorization_binding": {
+    "decision": "AUTHORIZE_DEPENDENCY_CLOSURE_RECONCILIATION",
+    "scope": "Versioned E03/E04 authority reconciliation and exactly five named transitions; no other contract transition is implicitly authorized.",
+    "pre_authorization_trial": "PROVISIONAL; not accepted or frozen",
+    "canonical_main_mutated": false
+  },
+  "preserved_rejected_candidate": {
+    "sha": "62f0c9a3b70f0cbe753356fba19174a3862599ae",
+    "tree": "41916e336b7299b1b55420758602436ef63a927c",
+    "review": "REQUEST_CHANGES",
+    "exact_verification": "FAIL",
+    "disposition": "HISTORICAL_ONLY; not promoted"
+  },
+  "accepted_lineage": {
+    "H3-C04": {
+      "candidate": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+      "focused_suite": "63 passed"
+    },
+    "H3-E02-R": {
+      "candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+      "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+      "acceptance": "ACCEPTED_H3_E02_R_CANDIDATE_PENDING_E03_CONSUMER_FINGERPRINT_RECONCILIATION",
+      "receipt": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json",
+      "review": "APPROVE",
+      "exact_verification": "VERIFIED_PASS; 56 passed"
+    },
+    "H3-E03": {
+      "candidate": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "launch_base": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "accepted_receipt": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+      "focused_suite": "105 passed"
+    },
+    "H3-E04": {
+      "candidate": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "accepted_receipt": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json"
+    },
+    "H3-E05": {
+      "candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "focused_suite": "59 passed"
+    }
+  },
+  "new_unresolved_contract_transitions": [
+    {
+      "id": "vip_fvs_review_bundle",
+      "canonical_fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "accepted_E02_R_fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+      "producer": "H3-E02-R",
+      "evidence": "E02-R acceptance records the successor fingerprint and explicitly leaves acceptance pending E03 consumer fingerprint reconciliation. The accepted E03 launch base 9258dfc is a descendant of the E02-R candidate lineage."
+    },
+    {
+      "id": "vip_fvs_human_decision",
+      "canonical_fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "accepted_E02_R_fingerprint": "ab57eede1c435d8d209f3a6160338876152199e0",
+      "producer": "H3-E02-R",
+      "evidence": "The accepted E03 successor authority in the provisional trial consumes this exact accepted E02-R output; canonical registry still points to the old blob."
+    }
+  ],
+  "predecessor_test_dependency": {
+    "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "current_canonical_blob": "ba6e35c0c6ff90ea86947d36867c5fd94bdcc7f1",
+    "accepted_predecessor_blob": "2410e3779af50f69c02d2471150fd4a4225c53c6",
+    "provenance_commit": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "evidence": "The exact accepted E04 generated test imports _identity_for_measured_request from this module. The accepted E03 and E04 candidate trees contain the predecessor blob; current canonical main does not. This is a test-only dependency with no identified product-contract transition."
+  },
+  "authorized_transitions": [
+    "vip_fvs_real_plan",
+    "vip_fvs_local_preview",
+    "vip_fvs_preview_verifier",
+    "vip_fvs_preview_qc",
+    "vip_fvs_preview_receipt"
+  ],
+  "boundary": {
+    "finding": "Canonical-consistent materialization of the accepted E03 consumer dependency requires reconciling E02-R's two accepted producer outputs. These are additional producer contract transitions beyond the five explicitly authorized.",
+    "blocked_work": "Do not freeze or independently gate the combined candidate, mark E03/E04/E05 VERIFIED in canonical Atlas, or derive H3-F02 READY until authority covers these two transitions or an evidence-based path proves they are unnecessary.",
+    "question": "May this Goal include the two exact E02-R producer transitions vip_fvs_review_bundle (7224d355e885f7bcedaf82b095e9b3c51f44657d -> a9864ca780cf0fb1022a4af66dffdd05fb0fba67) and vip_fvs_human_decision (91a442e74b8109aaa195a422c7b7e1d46039f5c7), with the corresponding exact accepted E02-R product blobs and versioned E03 consumer authority reconciliation?",
+    "recommended": "AUTHORIZE_EXACT_E02_R_DEPENDENCY_TRANSITIONS",
+    "alternatives": [
+      "DO_NOT_AUTHORIZE_AND_KEEP_F02_NOT_READY",
+      "AUTHORIZE_EXACT_E02_R_DEPENDENCY_TRANSITIONS"
+    ]
+  },
+  "trial": {
+    "branch": "codex/c04-e05-canonical-adoption-v2",
+    "base": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "candidate_frozen": false,
+    "status": "PROVISIONAL; contains exact accepted blobs and uncommitted reconciliation work",
+    "canonical_main_mutated": false
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "schema_version": "h3-exact-candidate-verification.v1",
+  "task_packet_id": "H3-E04-G17-CANDIDATE-EXACT-VERIFY-20261006-G01",
+  "status": "VERIFIED_PASS",
+  "verification_branch": "verification/h3-e04-g17-candidate-20261006-g01",
+  "verification_base": "0e4f2f36ca8bbc7b8aa0fd5afa72c075bad5c357",
+  "task_packet_blob": "c1f09aeb139d6d88843dd491fb34966ce13762c8",
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+    "remote_head": "acdd476de0eac2c521300222463b695f5397446f",
+    "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "candidate_parent": "0305c8a6316b46064ff25f7bf6b4ad1e5430e3e8",
+    "terminal_tree": "3017bd63ef92df1f8072727f1340dc6df395bdb3",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
+    "terminal_receipt_blob": "22dd84160cb1f72701a07807411805604741035e",
+    "terminal_lane_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g17.json",
+    "terminal_lane_blob": "6b24b6ba23659a161870c1303685305eb22931f3",
+    "remote_candidate_exact": true,
+    "terminal_commit_is_candidate_child": true,
+    "base_sha": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "base_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+    "base_is_candidate_ancestor": true,
+    "base_to_candidate_changed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+    ],
+    "base_to_candidate_changed_paths_authorized": true,
+    "candidate_to_terminal_changed_paths": [
+      ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g17.json",
+      ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json"
+    ],
+    "terminal_paths_unique_and_authorized": true
+  },
+  "authority_pins": {
+    "target_task_packet_blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+    "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "corrected_consumer_reconciliation_path": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
+    "corrected_consumer_reconciliation_blob": "35507233627f4936239dd2bebda7ebbb604a7420",
+    "accepted_e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "accepted_e03_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "candidate_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "corrected_reconciliation_authority_matches": true
+  },
+  "verification_environment": {
+    "checkout": "/private/tmp/vip-h3-e04-g17-candidate",
+    "python": "/private/tmp/vip-h3-e04-g17/.venv-gate0/bin/python",
+    "fixture_scope": "generated/synthetic only",
+    "ffmpeg_heavy_lease": 2
+  },
+  "commands": [
+    {
+      "command": "PYTHONPATH=/private/tmp/vip-h3-e04-g17-candidate/src:/private/tmp/vip-h3-e04-g17-candidate/experiments:/private/tmp/vip-h3-e04-g17 /private/tmp/vip-h3-e04-g17/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+      "exit_code": 0,
+      "result": "PASS; 1 passed in 0.43s"
+    },
+    {
+      "command": "PYTHONPATH=/private/tmp/vip-h3-e04-g17-candidate/src:/private/tmp/vip-h3-e04-g17-candidate/experiments:/private/tmp/vip-h3-e04-g17 /private/tmp/vip-h3-e04-g17/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "exit_code": 0,
+      "result": "PASS; 15 passed in 0.08s"
+    },
+    {
+      "command": "FFMPEG_HEAVY=2 PYTHONPATH=/private/tmp/vip-h3-e04-g17-candidate/src:/private/tmp/vip-h3-e04-g17-candidate/experiments:/private/tmp/vip-h3-e04-g17 /private/tmp/vip-h3-e04-g17/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      "exit_code": 0,
+      "result": "PASS; 13 passed in 1.25s"
+    },
+    {
+      "command": "git diff --check 3eb604b7ac609a176bba5663f72a76bf9e6997bc 85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "exit_code": 0,
+      "result": "PASS; no whitespace errors"
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "result": "PASS; candidate worktree clean"
+    }
+  ],
+  "open_problems": [],
+  "product_edits_made": false
+}

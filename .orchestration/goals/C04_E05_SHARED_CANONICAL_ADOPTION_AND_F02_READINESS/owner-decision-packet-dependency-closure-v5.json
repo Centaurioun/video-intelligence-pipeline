@@ -1,0 +1,180 @@
+{
+  "schema_version": "shared-canonical-adoption-owner-decision.v5",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "status": "OWNER_AUTHORIZED_TRANSITIONS_RECONCILED; EXACT_CANDIDATE_FROZEN_FOR_INDEPENDENT_GATES",
+  "canonical_authority": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "origin_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "owner_authorizations_received": [
+    {
+      "decision": "AUTHORIZE_DEPENDENCY_CLOSURE_RECONCILIATION",
+      "scope": "Versioned E03/E04 authority reconciliation and five named E03/E04/E05 output transitions."
+    },
+    {
+      "decision": "AUTHORIZE_BOTH_E02_R_TRANSITIONS",
+      "scope": "Exact E02-R review_bundle and human_decision producer transitions with versioned E03 consumer reconciliation."
+    },
+    {
+      "decision": "AUTHORIZE_BOTH_E01_MAT1_TRANSITIONS",
+      "scope": "Exact gate3_refinement and vip_fvs_refinement_adapter transitions plus versioned E01/E02 authority and registry records required for the exact accepted dependency closure."
+    }
+  ],
+  "authorized_e02_r_transitions": {
+    "vip_fvs_review_bundle": {
+      "old": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "new": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67"
+    },
+    "vip_fvs_human_decision": {
+      "old": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "new": "ab57eede1c435d8d209f3a6160338876152199e0"
+    }
+  },
+  "accepted_roots": {
+    "H3-C04": {
+      "candidate": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"
+    },
+    "H3-E05": {
+      "candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    }
+  },
+  "accepted_dependency_chain": {
+    "H3-E01": {
+      "candidate": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "tree": "63688e31fb063509ad23c64551dee519e2997b14",
+      "accepted_output": {
+        "contract_id": "gate3_refinement",
+        "canonical_registry_fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
+        "accepted_fingerprint": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044"
+      }
+    },
+    "E02-MAT1": {
+      "candidate": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+      "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+      "disposition": "FROZEN_ACCEPTED; review APPROVE; exact verification VERIFIED_PASS; 159 passed; not integrated into canonical main",
+      "required_blobs": {
+        "src/gate3/refinement.py": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+        "src/gate3/refinement_request.py": "b2512a0b04427815f0b96a3ecb5cc2ac5192dd43",
+        "src/vip_fvs/refinement_adapter.py": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py": "2410e3779af50f69c02d2471150fd4a4225c53c6"
+      },
+      "key_receipt": "origin/controller/area/E:.orchestration/area-control/E/receipts/E02-MAT1-freeze-20261006.json"
+    },
+    "H3-E02-R": {
+      "candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+      "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+      "review": "APPROVE",
+      "exact_verification": "VERIFIED_PASS; 56 passed"
+    },
+    "H3-E03": {
+      "candidate": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "launch_base": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "acceptance_receipt": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json"
+    },
+    "H3-E04": {
+      "candidate": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd"
+    }
+  },
+  "fresh_base_trial_verification": {
+    "C04": "PASS; 63 passed",
+    "E03": "PASS; 117 passed, using the existing project .venv which contains the already-installed jsonschema dependency",
+    "E04": "PASS; 20 passed, including the accepted generated real-tools integration suite",
+    "E05": "PASS; 59 passed",
+    "contract_transition_ledger_schema": "PASS; 13 passed",
+    "atlas_verifier_after_authorized_e02_registry_update": "FAIL; E02's current frozen core consumes the old review_bundle/human_decision and omits the E01 gate3_refinement fingerprint that the accepted E02-R candidate actually consumed"
+  },
+  "f02_readiness_observation": {
+    "H3-F01": {
+      "state": "VERIFIED",
+      "candidate": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-F01",
+      "focused_tests": "34 passed"
+    },
+    "H3-F02": {
+      "trial_atlas_state": "READY",
+      "hard_dependencies": {
+        "H3-F01": "VERIFIED",
+        "H3-C04": "VERIFIED",
+        "H3-E05": "VERIFIED"
+      },
+      "disposition": "PROVISIONAL_ONLY; overall Atlas verifier currently fails on unresolved E02/E01 contract-state reconciliation"
+    }
+  },
+  "additional_required_transitions": {
+    "gate3_refinement": {
+      "canonical_old": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "accepted_new": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+      "producer_candidate": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "producer_candidate_tree": "63688e31fb063509ad23c64551dee519e2997b14",
+      "producer_source": "src/gate3/refinement.py"
+    },
+    "vip_fvs_refinement_adapter": {
+      "canonical_old": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+      "accepted_new": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+      "producer_candidate": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "producer_candidate_tree": "63688e31fb063509ad23c64551dee519e2997b14",
+      "producer_source": "src/vip_fvs/refinement_adapter.py"
+    }
+  },
+  "boundary": {
+    "scope_now_authorized": [
+      "vip_fvs_real_plan",
+      "vip_fvs_local_preview",
+      "vip_fvs_preview_verifier",
+      "vip_fvs_preview_qc",
+      "vip_fvs_preview_receipt",
+      "vip_fvs_review_bundle",
+      "vip_fvs_human_decision",
+      "gate3_refinement",
+      "vip_fvs_refinement_adapter"
+    ],
+    "new_required_scope": "The owner explicitly authorized both exact E01/MAT1 predecessor transitions and versioned E01/E02 records. Reconcile exact producers and consumers; no additional contract transition is authorized.",
+    "question": "No further owner decision is being requested before the independent gates. The E01 legacy mock-fixture discrepancy is explicitly disclosed in the candidate and assigned for independent adjudication.",
+    "recommended": "AUTHORIZE_EXACT_E01_MAT1_PREDECESSOR_CLOSURE",
+    "alternatives": [
+      "DO_NOT_AUTHORIZE_AND_KEEP_F02_NOT_READY",
+      "AUTHORIZE_EXACT_E01_MAT1_PREDECESSOR_CLOSURE"
+    ],
+    "candidate_frozen": true,
+    "canonical_main_mutated": false,
+    "status": "CANDIDATE_FROZEN; KNOWN_E01_TEST_FIXTURE_DISCREPANCY_SENT_TO_FRESH_GATES",
+    "frozen_candidate_sha": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11",
+    "frozen_candidate_tree": "7031d7f065055b0fcfa5bed4ec46851810a8421c"
+  },
+  "trial": {
+    "branch": "codex/c04-e05-canonical-adoption-v2",
+    "base": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "candidate_frozen": false,
+    "canonical_main_mutated": false
+  },
+  "authorized_e01_mat1_transitions": {
+    "gate3_refinement": {
+      "old": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "new": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+      "producer_candidate": "fe8bb575866522939d93a535ff1dab132bd25c4f"
+    },
+    "vip_fvs_refinement_adapter": {
+      "old": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+      "new": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+      "producer_candidate": "fe8bb575866522939d93a535ff1dab132bd25c4f"
+    }
+  },
+  "reconciliation_result": {
+    "atlas_verifier": "PASS",
+    "C04_exact": "PASS; 63 passed",
+    "E02_R_exact": "PASS; 56 passed",
+    "E03_exact": "PASS; 117 passed",
+    "E04_exact": "PASS; 28 passed",
+    "E05_exact": "PASS; 59 passed",
+    "transition_ledger_schema": "PASS; 13 passed",
+    "E01_MAT1_combined_compatibility": "FAIL; 6 failed, 136 passed; see problems/C04-E01-E02-BOUNDARY-COMPAT-001.json",
+    "candidate_frozen": false,
+    "canonical_main_mutated": false
+  }
+}

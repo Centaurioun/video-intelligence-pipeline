@@ -1,0 +1,72 @@
+{
+  "schema_version": "goal-problem.v1",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "problem_id": "C04-E01-E02-BOUNDARY-COMPAT-001",
+  "status": "OPEN_OWNER_AUTHORIZED_TRANSITIONS_APPLIED_GATE_BLOCKER_REMAINS",
+  "classification": "LEGACY_TEST_FIXTURE_CONTRACT_MISMATCH",
+  "observed_at": "2026-10-07",
+  "exact_candidate_frozen": true,
+  "summary": "Six accepted E01 real-source temporal-authority tests fail when the exact E02-R ReviewBundle v2 implementation is materialized with the combined source-service lineage. E02-R exact tests and downstream E03/E04/E05 suites pass. No product behavior was changed to mask the failure.",
+  "evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py --tb=short",
+    "result": "FAIL; 6 failed, 136 passed",
+    "failing_tests": [
+      "test_matching_measured_timebase_is_published_as_authority",
+      "test_measured_evidence_class_positive_guard",
+      "test_iter_lying_timebase_mapping_cannot_persist_a_divergent_timebase",
+      "test_timebase_values_are_persisted_exactly_as_validated",
+      "test_published_artifact_satisfies_gate3_evidence_digest",
+      "test_digest_values_are_never_silently_replaced[<the-record's-own-true-digest>]"
+    ],
+    "failure_point": "src/vip_fvs/review_bundle.py::_resolve_artifact_identity rejects persisted refinement at gate3.refinement.is_binding_eligible during prepare_real_source",
+    "exact_E01_test_blob": "2410e3779af50f69c02d2471150fd4a4225c53c6",
+    "exact_E02_candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "exact_C04_source_service_blob": "bfacd059456145b33a93825b724a877dda853ff1",
+    "E02_R_exact_suite": "PASS; 56 passed",
+    "E03_exact_suite": "PASS; 117 passed",
+    "E04_generated_suite": "PASS; 13 passed",
+    "E05_exact_suite": "PASS; 59 passed",
+    "E04_unit_synthetic_and_generated": "PASS; 28 passed",
+    "C04_exact_suite": "PASS; 63 passed",
+    "atlas_verifier": "PASS",
+    "transition_ledger_schema": "PASS; 13 passed",
+    "E04_dependency_test_blob_materialized": "57ccf43960e98e8b6f2639dcab8fc071feab3897",
+    "E01_adversarial_test_blob_materialized": "6352733334ed671b992c1812968928800db8e8cf"
+  },
+  "disposition": "Both E01/MAT1 transitions are owner-authorized and present in the frozen candidate. Independent review returned REQUEST_CHANGES and exact verification reproduced 6 E01 legacy fixture failures. No further contract transition is authorized; no product/test changes made. Preserve candidate and receipts; canonical main remains untouched.",
+  "root_cause_evidence": {
+    "mocked_record_keys": [
+      "end_ticks",
+      "evidence_class",
+      "evidence_digest",
+      "precision",
+      "produced_by_gate3_refinement_attempt",
+      "refinement_id",
+      "source_content_digest",
+      "source_probe_artifact_ref",
+      "source_probe_digest",
+      "source_revision_id",
+      "start_ticks",
+      "stream_index",
+      "time_base",
+      "time_domain"
+    ],
+    "missing_required_e01_byte_authority": [
+      "validation_results",
+      "C2_named_byte_binding"
+    ],
+    "source": "read-only wrapper around gate3.refinement.is_binding_eligible on the failing accepted E01 test fixture"
+  },
+  "independent_gate_receipts": {
+    "review": {
+      "path": "gates/adoption-review-g01.json",
+      "result": "REQUEST_CHANGES",
+      "commit": "71a89a695af47dbeb8309525c79b13b39f930368"
+    },
+    "exact_verification": {
+      "path": "gates/exact-verification-g01.json",
+      "result": "VERIFIED_PASS_WITH_SEPARATE_E01_LEGACY_FAILURE",
+      "commit": "7cbd1b036055e4a371c85a5ebef2610dae404550"
+    }
+  }
+}

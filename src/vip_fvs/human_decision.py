@@ -134,6 +134,8 @@ def create_human_decision(*, bundle: ReviewBundle, decision_id: str, principal_k
                           supersedes: str | None = None) -> HumanDecisionArtifact:
     if not isinstance(bundle, ReviewBundle):
         raise TypeError("bundle must be a ReviewBundle")
+    if not bundle.current_e01_validated:
+        raise ValueError("current E01 byte-authority revalidation is required before editorial authority")
     bp = bundle.payload
     payload = {
         "decision_id": decision_id, "bundle_record_digest": bundle.record_digest,
@@ -167,6 +169,7 @@ def _resolve_superseded(decision: HumanDecisionArtifact, target: Path) -> HumanD
     superseded_digest = decision.payload["supersedes"]
     if superseded_digest is None:
         raise ValueError("new HumanDecisionArtifact requires an existing superseded decision")
+    records: dict[str, HumanDecisionArtifact] = {}
     for candidate in target.parent.iterdir():
         if candidate == target or not candidate.is_file() or candidate.suffix != ".json":
             continue
@@ -174,11 +177,26 @@ def _resolve_superseded(decision: HumanDecisionArtifact, target: Path) -> HumanD
             prior = load_human_decision(candidate)
         except (OSError, ValueError):
             continue
+        records[prior.record_digest] = prior
         if prior.record_digest == superseded_digest:
             if not _same_lineage(decision, prior):
                 raise ValueError("superseded decision is not from the same lineage")
-            return prior
-    raise ValueError("supersedes must identify an existing superseded decision")
+    prior = records.get(superseded_digest)
+    if prior is None:
+        raise ValueError("supersedes must identify an existing superseded decision")
+    if prior.payload["decision_class"] in {"REJECT", "MODIFY"}:
+        raise ValueError("REJECT and MODIFY require a new review artifact before resume")
+    if any(value.payload["supersedes"] == superseded_digest for value in records.values()):
+        raise ValueError("decision lineage cannot fork")
+    seen: set[str] = set()
+    cursor: str | None = superseded_digest
+    while cursor is not None:
+        if cursor in seen:
+            raise ValueError("decision lineage contains a cycle")
+        seen.add(cursor)
+        ancestor = records.get(cursor)
+        cursor = ancestor.payload["supersedes"] if ancestor is not None else None
+    return prior
 
 
 def _check_existing_target(decision: HumanDecisionArtifact, target: Path) -> Path:
@@ -190,6 +208,18 @@ def _check_existing_target(decision: HumanDecisionArtifact, target: Path) -> Pat
     raise ValueError("sealed HumanDecisionArtifact already exists with a different digest")
 
 
+def _check_new_root(decision: HumanDecisionArtifact, target: Path) -> None:
+    for candidate in target.parent.iterdir():
+        if candidate == target or not candidate.is_file() or candidate.suffix != ".json":
+            continue
+        try:
+            prior = load_human_decision(candidate)
+        except (OSError, ValueError):
+            continue
+        if _same_lineage(decision, prior) and prior.payload["supersedes"] is None:
+            raise ValueError("decision lineage cannot start a second root")
+
+
 def save_human_decision(decision: HumanDecisionArtifact, path: str | os.PathLike[str]) -> Path:
     if not isinstance(decision, HumanDecisionArtifact):
         raise TypeError("decision must be a HumanDecisionArtifact")
@@ -199,7 +229,10 @@ def save_human_decision(decision: HumanDecisionArtifact, path: str | os.PathLike
     # A distinct output path is an append-only artifact.  A supersession link
     # is meaningful only when it resolves to a sealed, same-lineage prior
     # decision in this artifact directory.
-    _resolve_superseded(decision, target) if decision.payload["supersedes"] is not None else None
+    if decision.payload["supersedes"] is not None:
+        _resolve_superseded(decision, target)
+    else:
+        _check_new_root(decision, target)
     data = _canonical(decision.to_record()) + b"\n"
     fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
     try:
@@ -247,4 +280,44 @@ def load_human_decision(path: str | os.PathLike[str], *, bundle_path: str | os.P
     return decision
 
 
-__all__ = ["HumanDecisionArtifact", "create_human_decision", "save_human_decision", "load_human_decision"]
+def resolve_human_decision_resume(bundle_path: str | os.PathLike[str],
+                                  decision_paths: list[str | os.PathLike[str]] | tuple[str | os.PathLike[str], ...]) -> HumanDecisionArtifact | None:
+    """Return the single append-only decision head for a currently valid bundle."""
+    bundle = load_review_bundle(bundle_path)
+    if not bundle.current_e01_validated:
+        raise ValueError("current E01 byte-authority revalidation is required before editorial resume")
+    decisions: dict[str, HumanDecisionArtifact] = {}
+    for path in sorted((Path(item) for item in decision_paths), key=lambda item: str(item)):
+        decision = load_human_decision(path, bundle_path=bundle_path)
+        decisions[decision.record_digest] = decision
+    children: dict[str, list[str]] = {}
+    for digest, decision in decisions.items():
+        parent = decision.payload["supersedes"]
+        if parent is None:
+            continue
+        prior = decisions.get(parent)
+        if prior is None:
+            raise ValueError("decision lineage has a dangling supersedes reference")
+        if not _same_lineage(decision, prior):
+            raise ValueError("decision lineage crosses bundle/source/refinement")
+        if prior.payload["decision_class"] in {"REJECT", "MODIFY"}:
+            raise ValueError("REJECT and MODIFY require a new review artifact before resume")
+        children.setdefault(parent, []).append(digest)
+    if any(len(values) > 1 for values in children.values()):
+        raise ValueError("decision lineage cannot fork")
+    for start in decisions:
+        seen: set[str] = set()
+        cursor: str | None = start
+        while cursor is not None:
+            if cursor in seen:
+                raise ValueError("decision lineage contains a cycle")
+            seen.add(cursor)
+            current = decisions.get(cursor)
+            cursor = current.payload["supersedes"] if current is not None else None
+    heads = [decision for digest, decision in decisions.items() if digest not in children]
+    if len(heads) > 1:
+        raise ValueError("decision artifacts contain multiple current lineage heads")
+    return heads[0] if heads else None
+
+
+__all__ = ["HumanDecisionArtifact", "create_human_decision", "save_human_decision", "load_human_decision", "resolve_human_decision_resume"]
