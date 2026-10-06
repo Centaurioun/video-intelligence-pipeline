@@ -87,7 +87,8 @@
     ".orchestration/area-control/C/ledger/owner-action-refresh-20261006-r1.json",
     ".orchestration/area-control/C/ledger/frontier-reconciliation-20261006-r7.json",
     ".orchestration/area-control/C/ledger/c03-successor-authority-owner-decision-20261006.json",
-    ".orchestration/area-control/C/ledger/c03-sa-t1-authority-freeze-v1-packet.json"
+    ".orchestration/area-control/C/ledger/c03-sa-t1-authority-freeze-v1-packet.json",
+    ".orchestration/area-control/C/ledger/c03-sa-t1-authority-freeze-dispatch-20261006.json"
   ],
   "updated_at": "2026-10-06T04:24:05+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
