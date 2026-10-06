@@ -7,10 +7,10 @@
   },
   "implementation_checkpoint": {
     "branch": "baux/b05-v2-implementation-001",
-    "commit": "bf02a68b5f1dfa98a4c687a1e270358f5be68777",
-    "tree": "2b82e274f629a364ac223864c79206b2474c6217",
+    "commit": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "tree": "867094588987fea390856dbd5234db01a800be39",
     "worktree": "/private/tmp/baux-b05-v2-implementation-001",
-    "status": "clean before receipt creation",
+    "status": "clean; verification below was run against this exact candidate",
     "final_receipt_commit": "separate commit following this checkpoint"
   },
   "task_commits": [
@@ -154,68 +154,67 @@
     }
   ],
   "verification": {
+    "candidate_commit": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "candidate_tree": "867094588987fea390856dbd5234db01a800be39",
+    "candidate_worktree_state_before_receipt_update": "clean",
+    "verification_runs_on_candidate_before_receipt_only_commit": true,
     "commands": [
       {
-        "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/b05_identity_v2",
-        "result": "PASS: 81 passed"
-      },
-      {
-        "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/gate0/unit/test_canonical_json.py tests/gate0/unit/test_identity.py",
-        "result": "PASS: 19 passed"
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src goal-venv/bin/python -m pytest -q -p no:cacheprovider tests/b05_identity_v2 tests/gate0/unit/test_canonical_json.py tests/gate0/unit/test_identity.py",
+        "result": "PASS: 112 passed in 3.77s; includes all B05 v2 tests and the pinned legacy canonical/identity compatibility suites."
       },
       {
         "command": "goal-venv/bin/python -m compileall -q src/b05_identity_v2 tests/b05_identity_v2",
         "result": "PASS"
       },
       {
-        "command": "python -m json.tool on all 15 schemas, contract map, golden vectors, and test matrix",
+        "command": "Draft202012Validator.check_schema plus recursive closed-object audit across all b05-identity-processor-v2 schemas",
+        "result": "PASS: all 15 schemas valid and closed"
+      },
+      {
+        "command": "JSON parse of all 15 v2 schemas, v2-contract-map.json, v2-golden-vectors.json, and v2-test-matrix.json",
         "result": "PASS"
       },
       {
-        "command": "Draft202012Validator.check_schema on all 15 schemas; recursive schema scan",
-        "result": "PASS: all object schemas closed; no external $ref"
+        "command": "static AST audit of v2-test-matrix.json mapped names against test functions",
+        "result": "PASS: 76 unique mapped test names, none missing"
       },
       {
-        "command": "git diff --check",
+        "command": "git diff --check fca324988f201e04ea3c768ac16c4a7864084f17..bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
         "result": "PASS"
       },
       {
-        "command": "git cat-file -e SHA:path for all 16 pinned plan/spec/owner/source/review references",
-        "result": "PASS: all 16 resolve"
-      },
-      {
-        "command": "static AST audit of v2-test-matrix.json names against Python test functions",
-        "result": "PASS: 73 unique mapped test names, none missing"
+        "command": "pytest regression tests/b05_identity_v2/test_records.py::test_semantic_space_subject_edges_must_match",
+        "result": "RED observed before fix for changed processor_digest plus recomputed space_id; PASS after fix: 4 passed"
       }
     ],
     "v1_compatibility": {
-      "result": "PASS: six pinned T1/T2/T3 source artifacts hash-match expected SHA-256 values; no v1 paths changed from implementation base",
-      "artifacts": "T1 decision+contract map; T2 schema+record; T3 schema+record"
+      "result": "PASS: legacy canonical/identity compatibility suites passed within 112-test command; test_v1_source_artifacts_unchanged passed; no v1 paths changed from implementation base."
     },
-    "schema_sha256": {
-      "admission-aggregation.v2.json": "80335da3f1179694e334b17cf99b77bb8f25e1a1f0a3015ed93f78ce76c0df58",
-      "admission-candidate-identity.v2.json": "aa29acd162e65e0e81a7c76050f38711bf889421f91c4f661c615734a904fc6c",
-      "admission-gate-result.v2.json": "fb8ef9abeddab7eb67ec9c1a99850e9704026d5f55e88c6ce13b57b201112afa",
-      "admission-preflight.v2.json": "4be637887122cefe6c4619e1d469f057472d6908ab96bcacdaf0560ec52be1ce",
-      "admission-request.v2.json": "c31495d27454608d0f11cdce2ca8d6950ad7842ca97ca73f172b295db32564cf",
-      "admission-result.v2.json": "5d36418f1f9fd8f5ce3d1ed743fad8b2d88109b7ee2c392b18a32afb35a08213",
-      "identity-processor-preflight.v2.json": "f4f13666a71b5c4a1fd25162842ca63961985d75e9021b5cf7e31df0fc8f8a66",
-      "identity-processor-verifier-input.v2.json": "289b2c0c8a2d51ffbdffc69f7307e5a28007f103652b3dd31383d94928ab11e1",
-      "identity-processor-verifier-result.v2.json": "2e46c87cfa5acf6d3dd5a839e6b5b7d22e38c7927e480b97fc83211aaa3a89d7",
-      "license-disposition.v2.json": "4b6ffccc071801ec8a0f006510f3e99213f0b64c3f6b6210a76838a9987c2332",
-      "owner-attestation.v2.json": "0b0416b5acb9e83584f07744d4817e2e2bd1bca493de12406a44d0010433ee3b",
-      "pre-identity-refusal.v2.json": "91c0c80ca392f3673c33bbdfc8dc111589b2008e15ba17476bfeea875a257c41",
-      "processor-binding.v1.json": "979a13c77c0fe692fb384a34064d4213fec595d7def1317a509df4fccedc61e7",
-      "source-trust-root.v2.json": "db0849f3ae4538ecb146732c439b59d98942f5b84882d08404c3f7701cc174f5",
-      "subject-identity.v2.json": "32becb675e36a9db4e5c94e784b7abd5066de82bb8729aaa944bd4141f3ef3f0"
-    },
-    "artifact_sha256": {
+    "artifact_sha256_current_at_candidate": {
       "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-contract-map.json": "9daeb8cddfc8cf9ac98f2d4a87783f33fe52c5e0118c18203593db9f01f4c095",
       "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-golden-vectors.json": "c56f6ec636df0a3809e31a08cd939b085cc4ec4579882d7d82562843a1f21693",
-      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-test-matrix.json": "2d529f6d8e612d907e28026417d3e815961055107de64da09d86b94706b6a8dd"
-    }
+      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-test-matrix.json": "17f464ac34b4e30352cac7441a2967c9cd0b04def34f79a91202205204d851e2",
+      "schemas/b05-identity-processor-v2/admission-aggregation.v2.json": "304644a9a749cbb6d94e51a87a92fa9861074d87b7c9374c02104c3f65df2b8a",
+      "schemas/b05-identity-processor-v2/admission-candidate-identity.v2.json": "aa29acd162e65e0e81a7c76050f38711bf889421f91c4f661c615734a904fc6c",
+      "schemas/b05-identity-processor-v2/admission-gate-result.v2.json": "985746e266172196f92dd28a8aa29cf50273811e0cdd848a4a95814f778ac346",
+      "schemas/b05-identity-processor-v2/admission-preflight.v2.json": "4be637887122cefe6c4619e1d469f057472d6908ab96bcacdaf0560ec52be1ce",
+      "schemas/b05-identity-processor-v2/admission-request.v2.json": "c31495d27454608d0f11cdce2ca8d6950ad7842ca97ca73f172b295db32564cf",
+      "schemas/b05-identity-processor-v2/admission-result.v2.json": "5d36418f1f9fd8f5ce3d1ed743fad8b2d88109b7ee2c392b18a32afb35a08213",
+      "schemas/b05-identity-processor-v2/identity-processor-preflight.v2.json": "f4f13666a71b5c4a1fd25162842ca63961985d75e9021b5cf7e31df0fc8f8a66",
+      "schemas/b05-identity-processor-v2/identity-processor-verifier-input.v2.json": "289b2c0c8a2d51ffbdffc69f7307e5a28007f103652b3dd31383d94928ab11e1",
+      "schemas/b05-identity-processor-v2/identity-processor-verifier-result.v2.json": "2e46c87cfa5acf6d3dd5a839e6b5b7d22e38c7927e480b97fc83211aaa3a89d7",
+      "schemas/b05-identity-processor-v2/license-disposition.v2.json": "4b6ffccc071801ec8a0f006510f3e99213f0b64c3f6b6210a76838a9987c2332",
+      "schemas/b05-identity-processor-v2/owner-attestation.v2.json": "4a4435a29b7246875922e5c26f95a937f76eb917e1ae1df42b78c35a31cb7fb5",
+      "schemas/b05-identity-processor-v2/pre-identity-refusal.v2.json": "91c0c80ca392f3673c33bbdfc8dc111589b2008e15ba17476bfeea875a257c41",
+      "schemas/b05-identity-processor-v2/processor-binding.v1.json": "979a13c77c0fe692fb384a34064d4213fec595d7def1317a509df4fccedc61e7",
+      "schemas/b05-identity-processor-v2/source-trust-root.v2.json": "e2dc4967085e725d0532afaf014b60f9e4cabcc3c3b077bade97ffe8dc9d506b",
+      "schemas/b05-identity-processor-v2/subject-identity.v2.json": "32becb675e36a9db4e5c94e784b7abd5066de82bb8729aaa944bd4141f3ef3f0"
+    },
+    "receipt_self_hash": "EXCLUDED; a receipt cannot contain a stable hash of itself.",
+    "receipt_commit_identity": "Reported separately after the receipt-only commit; this file does not attempt to embed its own containing commit identifier."
   },
-  "review_disposition": "NOT_RUN; independent implementation review remains a separate handoff gate",
+  "review_disposition": "NEEDS_WORK from supplied independent review; repair candidate and exact verification recorded, awaiting independent re-review.",
   "open_problems": [
     {
       "id": "NOT_ASSIGNED",
@@ -250,13 +249,17 @@
   },
   "implementation_claim": "Local synthetic contract/schema/parser/digest/processor-check and refusal/preflight support package only; not canonical H3-B05/T4/T5 execution readiness.",
   "repair": {
-    "task_id": "B-AUX-B05-V2-IMPLEMENTATION-REPAIR-001",
-    "review_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-implementation-review-001/outputs/b05-v2-independent-review.json",
-    "findings_resolved": [
-      "B05V2-R1",
-      "B05V2-R2",
-      "B05V2-R3"
+    "task_id": "B-AUX-B05-V2-IMPLEMENTATION-REPAIR-002",
+    "review_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-repair-review-001/outputs/b05-v2-independent-review.json",
+    "reviewed_candidate_before_repair": {
+      "commit": "c915c2d5c598250a0e9e240972f2d4af12725ad2",
+      "tree": "294f13ff488c8905c16a523d4678be23ac705d76"
+    },
+    "findings_addressed": [
+      "B05V2-R2 semantic_space.processor_digest must equal subject processor_binding_digest",
+      "B05V2-PROVENANCE final candidate binding, verification and current hashes"
     ],
+    "repair_provenance": "Follow-up to prior implementation repair 001; exact repair code and test are in the implementation checkpoint. The processor mismatch regression recomputes space_id before asserting fail-closed refusal.",
     "requested_routing": {
       "model": "Luna",
       "reasoning": "Medium"
@@ -265,66 +268,27 @@
       "model": "NOT_OBSERVED",
       "reasoning": "NOT_OBSERVED"
     },
-    "implementation_commit": "6a3f94062f501c5a44475c76f6d4a9a482bbc43c",
-    "implementation_tree": "54c896e865da0365706233866ecb924f13ecca34",
-    "tdd": {
-      "red": "Observed: nine initial adversarial cases failed against the reviewed implementation; expanded malformed/error GateSetResult checks were added before the final fail-closed hardening.",
-      "green": "Observed: focused records/schema suite passed 54 tests; final full v2 suite passed 92 tests."
+    "code_checkpoint": {
+      "commit": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+      "tree": "867094588987fea390856dbd5234db01a800be39"
     },
-    "verification": [
-      {
-        "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/b05_identity_v2/test_records.py tests/b05_identity_v2/test_schema_validation.py",
-        "result": "PASS: 54 passed"
-      },
-      {
-        "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/b05_identity_v2",
-        "result": "PASS: 92 passed"
-      },
-      {
-        "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/gate0/unit/test_canonical_json.py tests/gate0/unit/test_identity.py",
-        "result": "PASS: 19 passed"
-      },
-      {
-        "command": "goal-venv/bin/python -m compileall -q src/b05_identity_v2 tests/b05_identity_v2",
-        "result": "PASS"
-      },
-      {
-        "command": "Draft202012Validator.check_schema and recursive closure/local-ref audit across all 15 v2 schemas",
-        "result": "PASS"
-      },
-      {
-        "command": "test matrix AST audit",
-        "result": "PASS: 76 mapped unique test names exist"
-      },
-      {
-        "command": "JSON parse of all v2 schemas and test matrix",
-        "result": "PASS"
-      },
-      {
-        "command": "git diff --check",
-        "result": "PASS before implementation commits"
-      }
-    ],
-    "v1_compatibility": "PASS: tests/b05_identity_v2/test_records.py::test_v1_source_artifacts_unchanged executed as part of the 92-test v2 suite; legacy canonical and identity suites passed (19 tests).",
-    "changed_paths": [
-      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-test-matrix.json",
-      "schemas/b05-identity-processor-v2/admission-aggregation.v2.json",
-      "schemas/b05-identity-processor-v2/admission-gate-result.v2.json",
-      "schemas/b05-identity-processor-v2/owner-attestation.v2.json",
-      "schemas/b05-identity-processor-v2/source-trust-root.v2.json",
-      "src/b05_identity_v2/records.py",
-      "tests/b05_identity_v2/test_records.py",
-      "tests/b05_identity_v2/test_schema_validation.py"
-    ],
-    "non_claims": {
-      "candidate_224_identity_or_admission": "NOT_RUN",
-      "T4_or_T5_or_canonical_H3_B05_dispatch": "NOT_RUN; T5 remains fail-closed",
-      "provider_model_or_network_operation": "NOT_RUN",
-      "protected_or_archive_media_access": "NOT_RUN",
-      "v1_changes": "NONE",
-      "canonical_main_or_Atlas_controller_mutation": "NOT_RUN",
-      "push": "NOT_RUN"
-    },
-    "prior_repair_commit": "65262b0aa0e75504747e90f35be7af56cad7840b"
+    "receipt_commit": "SEPARATE RECEIPT-ONLY COMMIT; exact containing commit is reported outside this self-referential receipt."
+  },
+  "review_target_candidate": {
+    "commit": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "tree": "867094588987fea390856dbd5234db01a800be39",
+    "branch": "baux/b05-v2-implementation-001",
+    "independent_review_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-repair-review-001/outputs/b05-v2-independent-review.json",
+    "verification_bound_to_candidate": true
+  },
+  "review_repair_provenance": {
+    "task_id": "B-AUX-B05-V2-IMPLEMENTATION-REPAIR-002",
+    "prior_reviewed_candidate_commit": "c915c2d5c598250a0e9e240972f2d4af12725ad2",
+    "prior_reviewed_candidate_tree": "294f13ff488c8905c16a523d4678be23ac705d76",
+    "review_artifact": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-repair-review-001/outputs/b05-v2-independent-review.json",
+    "original_implementation_base": {
+      "commit": "fca324988f201e04ea3c768ac16c4a7864084f17",
+      "tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9"
+    }
   }
 }
