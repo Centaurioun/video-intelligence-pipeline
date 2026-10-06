@@ -1,0 +1,25 @@
+{
+  "schema_version": "area-controller-peer-terminal-reconciliation-v1",
+  "receipt_id": "H3-E05-G14-WRITER-TERMINAL-RECONCILIATION-20261006",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
+  "worker_mode": "CONTROLLER_INLINE",
+  "terminal_status": "DONE",
+  "writer_quiescent": true,
+  "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
+  "product_candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+  "product_candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+  "terminal_head": "1d2f70513765fe72ed8cc521485cae9ef5a2ba76",
+  "terminal_tree": "c1428204e1bd05d968397ed8c8d07d9c067f00b9",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json",
+  "lane_record_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+  "remote_terminal_delta_after_candidate": [
+    ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+    ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
+  ],
+  "candidate_product_paths": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+  "production_source_identity": "BYTE_IDENTICAL_TO_EXACT_BASE",
+  "writer_focused_result": "59 passed",
+  "disposition": "G14_CANDIDATE_DURABLE_PENDING_FRESH_INDEPENDENT_GATES",
+  "evidence_source": "Fresh remote fetch and candidate/terminal receipt Git objects; worker conversation not used as completion transport.",
+  "reconciled_at_utc": "2026-10-06T18:41:49Z"
+}

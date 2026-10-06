@@ -2163,7 +2163,7 @@
   "prepared_g14": {
     "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
     "worker_mode": "PEER_THREAD",
-    "status": "CANDIDATE_FROZEN_GATES_PENDING",
+    "status": "WRITER_DONE_GATES_PENDING",
     "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
     "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
     "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
@@ -2193,6 +2193,13 @@
     "exact_verification_status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
     "exact_verification_dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-exact-verification-dispatch-20261006.json",
     "exact_verification_client_thread_id": "client-new-thread:e9a73d4e-3f73-4a0e-9b13-dbc708ceab4a",
-    "exact_verification_branch": "verification/h3-e05-g14-fixture-candidate-20261006"
+    "exact_verification_branch": "verification/h3-e05-g14-fixture-candidate-20261006",
+    "writer_status": "DONE",
+    "writer_quiescent": true,
+    "terminal_head": "1d2f70513765fe72ed8cc521485cae9ef5a2ba76",
+    "terminal_tree": "c1428204e1bd05d968397ed8c8d07d9c067f00b9",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json",
+    "lane_record_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+    "writer_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G14-writer-terminal-reconciliation-20261006.json"
   }
 }
