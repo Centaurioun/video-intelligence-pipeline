@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:27:13+03:00",
   "coordination_ref": "refs/heads/controller/area/E",
-  "area_status": "RUNNING",
+  "area_status": "OWNER_ACTION_REQUIRED",
   "goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -21,12 +21,10 @@
       "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9"
     }
   ],
-  "active_tasks": [
-    "PEER_REVIEW_ACCEPTED:E02-MAT1-CANDIDATE-REVIEW-20261006-G01",
-    "PEER_VERIFY_IN_FLIGHT:E02-MAT1-EXACT-VERIFY-20261006-G02",
+  "active_tasks": [],
+  "dependency_waits": [
     "PEER_WORKTREE_OWNERSHIP_AMBIGUOUS:H3-E02-ORDINARY-EXECUTION"
   ],
-  "dependency_waits": [],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
@@ -51,9 +49,10 @@
     ".orchestration/area-control/E/receipts/E02-MAT1-candidate-review-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/E02-MAT1-exact-verify-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/E02-MAT1-verifier-g01-provenance-reconciliation-20261006.json",
-    ".orchestration/area-control/E/receipts/E02-MAT1-exact-verify-dispatch-20261006-g02.json"
+    ".orchestration/area-control/E/receipts/E02-MAT1-exact-verify-dispatch-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/E-MAT1-accepted-owner-boundary-20261006.json"
   ],
-  "updated_at": "2026-10-06T03:48:00+03:00",
+  "updated_at": "2026-10-06T03:49:49+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
