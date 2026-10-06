@@ -109,5 +109,10 @@
   ],
   "terminal_branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0050",
   "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION-R3/areaC-v3-20261006-0050.json",
-  "push_status": "PENDING"
+  "push_status": "PUSHED_AND_REMOTE_REF_VERIFIED",
+  "transport_evidence": {
+    "initial_receipt_commit": "18127b3a4c78e710fa65edb0488464c59a83f4c0",
+    "initial_remote_ref_verification": "refs/heads/verify/c03-activation-head-b-binding-repair-areaC-v3-0050 resolved to 18127b3a4c78e710fa65edb0488464c59a83f4c0",
+    "note": "This receipt status update is a fast-forward follow-on commit; final remote ref is checked again after push."
+  }
 }
