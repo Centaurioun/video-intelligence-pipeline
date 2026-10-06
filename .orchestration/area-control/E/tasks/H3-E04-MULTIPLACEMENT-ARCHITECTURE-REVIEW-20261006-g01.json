@@ -1,0 +1,93 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-ARCHITECTURE-REVIEW-20261006-g01",
+  "task_id": "H3-E04-MULTIPLACEMENT-ARCHITECTURE-REVIEW",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "task_type": "ARCHITECTURE_RECONSIDERATION; GATING_ANALYSIS_ONLY",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "authority": {
+    "frozen_core_ref": "refs/heads/main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "task_overlay_ref": "refs/heads/controller/area/E@c0ac08a3",
+    "task_overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+    "task_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "accepted_H3_E03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
+  },
+  "base": {
+    "sha": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+    "tree": "4c5e9650456b385e209ce52114cb7ac37832781e"
+  },
+  "candidate": {
+    "branch": "analysis/h3-e04-multiplacement-architecture-20261006-g01",
+    "worktree": "/private/tmp/h3-e04-multiplacement-architecture-20261006-g01",
+    "starting_sha": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+    "starting_tree": "4c5e9650456b385e209ce52114cb7ac37832781e"
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE_READONLY_ANALYSIS_WITH_OWN_TERMINAL_ARTIFACTS",
+    "allowed_paths": [
+      ".orchestration/remaining-work/runs/H3-E04/architecture-reconsideration/g01.json",
+      ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-ARCHITECTURE-REVIEW/g01.json"
+    ],
+    "read_only_paths": [
+      ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+      ".orchestration/area-control/E/receipts/H3-E03-acceptance-20261006-g01.json",
+      ".orchestration/area-control/E/receipts/H3-E04-g02-needs-context-reconciliation-20261006.json",
+      ".orchestration/area-control/E/receipts/H3-E04-g03-needs-context-reconciliation-20261006.json",
+      ".orchestration/area-control/E/receipts/H3-E04-g04-needs-context-reconciliation-20261006.json",
+      ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g02.json",
+      ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g03.json",
+      ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g04.json",
+      "src/vip_fvs/local_preview.py",
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "src/vip_fvs/real_source_service.py",
+      "src/gate3/render_adapter.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      "docs/architecture/CANONICAL_CONTRACTS.md"
+    ],
+    "forbidden_paths": [
+      "all product source and test files",
+      "frozen cores and overlays",
+      "canonical main, Atlas, global contract registry, and all other area refs",
+      "protected/archive media"
+    ]
+  },
+  "review_questions": [
+    "Do the frozen H3-E04 core and adopted overlay authorize the required aggregate authorization/artifact representation and contiguous video-only multi-placement behavior without a new shared contract or owner decision? Cite exact language and identify limits.",
+    "Can deterministic aggregate placement/mapping/source identities be derived as an implementation detail from the accepted plan and current dataclasses? Propose a concrete canonical preimage and ordered field set, or identify the exact missing authority semantic.",
+    "What is the smallest safe backward-compatible API/data-model design for PreviewAuthorization and PreviewArtifact that preserves singleton behavior while binding all ordered inputs, per-input measured PTS/timebase/stream, tool/config/argv, and output evidence?",
+    "What tests establish behavioral RED and verify contiguous composition, source immutability, fail-closed gap/overlap/timebase/audio/stream cases, and output verification using generated fixtures only?",
+    "Which H3-E05 consumed fingerprints/interfaces may need task-local reconciliation after E04; do not change E05 authority or dispatch it."
+  ],
+  "required_disposition": [
+    "IMPLEMENTATION_DETAIL_WITHIN_FROZEN_CORE",
+    "GENUINE_SHARED_SEAM_OR_AUTHORITY_GAP",
+    "INSUFFICIENT_EVIDENCE"
+  ],
+  "prohibitions": [
+    "No product or test code edits",
+    "No Atlas, contract registry, frozen core, overlay, or other area-ref edits",
+    "No protected/archive media",
+    "No provider/cloud calls or model downloads",
+    "No production rendering/export/publication or Gate promotion",
+    "No chat waiting; terminal Git receipt is the completion transport"
+  ],
+  "terminal_contract": {
+    "allowed_status": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "commit_durable_analysis_and_receipt": true,
+    "non_force_push_candidate_branch": true,
+    "unique_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-ARCHITECTURE-REVIEW/g01.json",
+    "receipt_immutable_after_terminal_commit": true
+  }
+}

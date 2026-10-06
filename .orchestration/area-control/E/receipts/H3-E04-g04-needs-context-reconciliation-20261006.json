@@ -1,0 +1,52 @@
+{
+  "schema_version": "area-controller-peer-terminal-reconciliation-v1",
+  "receipt_id": "H3-E04-g04-needs-context-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g04",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g04",
+  "launch_base_sha": "3607fc08af7c9ecfc37c5e07a659e816d3c2a6d6",
+  "candidate_head": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+  "candidate_tree": "4c5e9650456b385e209ce52114cb7ac37832781e",
+  "worker_receipt_path": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g04.json",
+  "worker_terminal_status": "NEEDS_CONTEXT",
+  "remote_candidate_contains_terminal_receipt": true,
+  "worktree": "/private/tmp/h3-e04-real-preview-20261006-g04",
+  "worktree_head": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+  "worktree_clean": true,
+  "remote_branch_head_matches_worktree": true,
+  "writer_quiescence": "NO_ACTIVE_WRITER_EVIDENCE; TERMINAL_GIT_RECEIPT_PRESENT; CLEAN_WORKTREE",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g04.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g04.json"
+  ],
+  "code_candidate": false,
+  "tests": {
+    "generated_real_tools_integration": "PASS: 1 passed; existing singleton lifecycle only",
+    "local_semantic_synthetic": "NOT_RUN",
+    "local_preview_unit": "NOT_RUN",
+    "multi_placement_behavioral_red": "NOT_RUN",
+    "git_diff_check": "PASS"
+  },
+  "receipt_conformance": {
+    "observed_head_sha": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+    "recorded_head_sha": "e402bafe",
+    "recorded_head_is_full_sha": false,
+    "recorded_push_status": "PENDING_NON_FORCE_PUSH",
+    "terminal_receipt_present_on_remote_candidate": true,
+    "terminal_receipt_changed_after_initial_terminal_commit": true,
+    "disposition": "PRESERVE_AS_EVIDENCE; DO_NOT_EDIT_PRIOR_IMMUTABLE_RECEIPT"
+  },
+  "problem_id": "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001",
+  "failure_generation_reconciliation": {
+    "generations": ["g02", "g03", "g04"],
+    "g02": "single-placement implementation retained; multi-placement blocker remained",
+    "g03": "no code or tests; worker requested aggregate schema context",
+    "g04": "no code; no multi-placement RED; worker requested exact aggregate representation and implementation scope",
+    "action": "ARCHITECTURE_RECONSIDERATION_REQUIRED_BEFORE_ANY_NEW_PRODUCT_WRITER"
+  },
+  "frozen_core_basis": "H3-E04 core explicitly authorizes deterministic aggregate placement/mapping digests, exact source digest identity, and contiguous video-only multi-placement composition; the remaining questions concern whether the data/API model can implement those requirements without a new shared contract.",
+  "area_disposition": "PRESERVE_NO_CODE_CHECKPOINT; DISPATCH_INDEPENDENT_ARCHITECTURE_REVIEW",
+  "created_at": "2026-10-06T08:36:00+03:00"
+}
