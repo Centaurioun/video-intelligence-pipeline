@@ -1,0 +1,61 @@
+{
+  "schema_version": "area-e-prewriter-acceptance.v1",
+  "receipt_id": "H3-E05-integrated-repair-g06-prewriter-acceptance",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G06",
+  "task_packet_sha256": "52f47e14ff443b9b50b3486f53f0c2d2a18ef5887a31424f6e3239bafbf886d8",
+  "overlay_sha256": "4d7a5395d9fdbb9cfa1e1cca6fff3099b04b0e4b5b2dd99c98d4afff88954cc2",
+  "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+  "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+  "accepted_dependencies": {
+    "H3-E03": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+    },
+    "H3-E04": {
+      "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd"
+    }
+  },
+  "review_gate": {
+    "worker_mode": "PEER_THREAD",
+    "branch": "review/h3-e05-integrated-repair-20261007-g06",
+    "terminal_head": "5af6d0b2c15ee6b2575432d0a9746e887b365b37",
+    "terminal_tree": "ad4a156cf65f8aca10c514c03f26fad13a51a7e4",
+    "receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G06/g06.json",
+    "verdict": "APPROVE",
+    "remote_durability": "OBSERVED_ON_ORIGIN",
+    "receipt_push_field": "PENDING; superseded by exact remote ref/receipt observation"
+  },
+  "exact_verification_gate": {
+    "worker_mode": "PEER_THREAD",
+    "branch": "verification/h3-e05-integrated-repair-20261007-g06",
+    "terminal_head": "4438b8db0be0815704d14aada30c5093a4a54769",
+    "terminal_tree": "382268f55f20d60b4a2f128cfdd20ba0a8c6f621",
+    "receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G06/g06.json",
+    "receipt_sha256": "99a2acc4a796bc67ab156a1fac548e13501f2777df09967bcd4d67530bef7391",
+    "verdict": "VERIFIED_PASS",
+    "observed_routing": "NOT_OBSERVED",
+    "remote_durability": "OBSERVED_ON_ORIGIN",
+    "receipt_push_field": "PENDING; superseded by exact remote ref/receipt observation"
+  },
+  "acceptance_conditions": {
+    "packet_and_overlay_exact": "PASS",
+    "accepted_e03_e04_dependencies_exact": "PASS",
+    "exclusive_write_domain_and_unique_branch_receipt": "PASS",
+    "tdd_red_and_focused_tests_explicit": "PASS",
+    "protected_boundaries_and_gate3_semantics_preserved": "PASS",
+    "candidate_writer_dispatch_authorized": true
+  },
+  "product_writer": {
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g06",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G06/g06.json",
+    "dispatch_status": "AUTHORIZED_NOT_YET_DISPATCHED"
+  }
+}
