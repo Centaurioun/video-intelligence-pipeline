@@ -119,6 +119,64 @@ def _validator() -> Draft202012Validator:
     return Draft202012Validator(schema)
 
 
+def test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot():
+    path = ROOT / "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json"
+    schema = json.loads(path.read_text())
+    Draft202012Validator.check_schema(schema)
+    ledger = _ledger()
+    historical = json.loads((ROOT / ".orchestration/remaining-work/atlas/contract-transition-ledger.json").read_text())
+    ledger.update({
+        "schema_version": "remaining-work-contract-transition-ledger.v2",
+        "sequence": 2,
+        "previous_snapshot": {
+            "commit_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+            "digest": "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f",
+        },
+        "edges": historical["edges"],
+    })
+    third = _edge(3, V3, "875122c70f9b35bd6fae2a68d734f602bb7aeb84", "4")
+    third.update({
+        "edge_id": "persistent_index_indexer:3",
+        "producer_task_id": "H3-C02",
+        "candidate_commit_sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+        "candidate_tree_sha": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+        "source_blob_sha": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+        "predecessor_producer": {
+            "task_id": "H3-B02",
+            "candidate_commit_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+            "candidate_tree_sha": "bf65b439798ab9484b77135406fdbf36256f98aa",
+            "result_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+        },
+        "dependency_evidence": {
+            "commit_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+            "source_path": ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json",
+            "blob_sha": "8fbeb4301b9245968108975cc27a7fbb27d863e2",
+            "predecessor_task_id": "H3-B02",
+            "predecessor_candidate_commit_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+        },
+    })
+    ledger["edges"].append(third)
+    assert Draft202012Validator(schema).is_valid(ledger)
+
+    for field in ("result_fingerprint", "producer_task_id", "candidate_commit_sha", "candidate_tree_sha", "source_blob_sha"):
+        original = third[field]
+        third[field] = "0" * 40 if field != "producer_task_id" else "H3-OTHER"
+        assert not Draft202012Validator(schema).is_valid(ledger), field
+        third[field] = original
+    for field in ("predecessor_producer", "dependency_evidence"):
+        saved = third.pop(field)
+        assert not Draft202012Validator(schema).is_valid(ledger), field
+        third[field] = saved
+    third["dependency_evidence"]["blob_sha"] = "0" * 40
+    assert not Draft202012Validator(schema).is_valid(ledger)
+    third["dependency_evidence"]["blob_sha"] = "8fbeb4301b9245968108975cc27a7fbb27d863e2"
+    ledger["previous_snapshot"]["commit_sha"] = "0" * 40
+    assert not Draft202012Validator(schema).is_valid(ledger)
+    ledger["previous_snapshot"]["commit_sha"] = "2cd6095587a957575f02c2b996e881ee26c6285a"
+    ledger["previous_snapshot"]["digest"] = "0" * 64
+    assert not Draft202012Validator(schema).is_valid(ledger)
+
+
 def _assert_invalid(ledger: dict) -> None:
     assert list(_validator().iter_errors(ledger))
 

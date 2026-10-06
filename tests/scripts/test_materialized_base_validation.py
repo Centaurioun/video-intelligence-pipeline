@@ -25,7 +25,7 @@ def load_module():
 def fixture(tmp_path: Path):
     module = load_module()
     record_path = tmp_path / module.RECONCILIATION_REF
-    record_path.parent.mkdir(parents=True)
+    record_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(RECORD, record_path)
     record = json.loads(record_path.read_text())
     overlay = {
@@ -244,6 +244,79 @@ def test_non_e02_task_with_exact_e02_materialization_markers_is_refused(tmp_path
     assert module.is_materialized_base_candidate("H3-A03", overlay) is True
     assert validate(module, tmp_path, overlay, node, task_id="H3-A03") == \
         "materialized_base_metadata_on_nonmaterialized_task"
+
+
+def test_c03_profile_marker_is_explicit_and_missing_record_fails_closed(tmp_path):
+    module = load_module()
+    overlay = {"task_id": "H3-C03", "base_sha": "1" * 40,
+               "dependency_heads": {
+                   "H3-C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+                   "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"},
+               "dependency_materialization_reconciliation_ref": {
+                   "path": ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json",
+                   "sha256": "2" * 64}}
+    node = {"dependencies": [
+        {"node_id": "H3-C02", "kind": "HARD_BUILD_DEPENDENCY"},
+        {"node_id": "H3-B02", "kind": "HARD_BUILD_DEPENDENCY"}]}
+    assert module.is_materialized_base_candidate("H3-C03", overlay, overlay_ref=".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json")
+    assert module.validate_materialized_base(
+        tmp_path, "H3-C03", node, overlay, current_controller_sha="3" * 40,
+        generated_at_head=None, overlay_ref=".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+    ) == "materialized_base_execution_base_mismatch"
+
+
+def _c03_projection_repo(tmp_path):
+    module = load_module()
+    root = tmp_path / "c03-repo"
+    root.mkdir()
+    source_root = ROOT
+    def git(*args, input=None):
+        return subprocess.run(["git", "-C", str(root), *args], input=input,
+                              capture_output=True, check=True)
+    git("init", "--quiet", "--initial-branch=main")
+    git("config", "user.name", "C03 fixture")
+    git("config", "user.email", "c03@example.invalid")
+    subprocess.run(["git", "-C", str(root), "fetch", "--quiet", str(source_root), module.C03_DCM1], check=True)
+    subprocess.run(["git", "-C", str(root), "fetch", "--quiet", str(source_root), module.C03_MANIFEST_COMMIT], check=True)
+    git("checkout", "--quiet", "--detach", module.C03_DCM1)
+    raw = subprocess.run(["git", "-C", str(source_root), "show", f"{module.C03_MANIFEST_COMMIT}:{module.C03_MANIFEST_PATH}"], capture_output=True, check=True).stdout
+    manifest = json.loads(raw)
+    targets = {entry["path"]: entry["target_blob"] for entry in manifest["entries"]}
+    record = {"task_id": "H3-C03", "dcm1_sha": module.C03_DCM1, "dcm1_tree": module.C03_DCM1_TREE,
+              "manifest_sha256": module.C03_MANIFEST_SHA256, "execution_base_sha": module.C03_DCM1,
+              "dependency_heads": module.C03_DEPENDENCIES, "canonical_main_at_activation": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+              "target_blobs": targets, "overlay_ref": module.C03_OVERLAY}
+    record_raw = (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    record_path = root / module.C03_RECORD
+    record_path.parent.mkdir(parents=True, exist_ok=True)
+    record_path.write_bytes(record_raw)
+    overlay = {"task_id": "H3-C03", "version": "h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0",
+               "base_sha": module.C03_DCM1, "dependency_heads": module.C03_DEPENDENCIES,
+               "prompt_core_version": "h3-c03-core-v1.0.3",
+               "dependency_materialization_reconciliation_ref": {"path": module.C03_RECORD, "sha256": __import__("hashlib").sha256(record_raw).hexdigest()}}
+    overlay_path = root / module.C03_OVERLAY
+    overlay_path.parent.mkdir(parents=True, exist_ok=True)
+    overlay_path.write_text(json.dumps(overlay, sort_keys=True) + "\n")
+    git("add", module.C03_RECORD, module.C03_OVERLAY)
+    git("commit", "--quiet", "-m", "synthetic C03 activation fixture")
+    head = git("rev-parse", "HEAD").stdout.decode().strip()
+    node = {"dependencies": [{"node_id": "H3-C02", "kind": "HARD_BUILD_DEPENDENCY"},
+                             {"node_id": "H3-B02", "kind": "HARD_BUILD_DEPENDENCY"}]}
+    return module, root, node, overlay, head
+
+
+def test_c03_profile_authenticates_exact_projection_and_generated_head(tmp_path):
+    module, root, node, overlay, head = _c03_projection_repo(tmp_path)
+    assert module.validate_materialized_base(
+        root, "H3-C03", node, overlay, current_controller_sha="9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+        generated_at_head=head, overlay_ref=module.C03_OVERLAY,
+    ) is None
+
+    overlay["dependency_heads"]["H3-B02"] = "0" * 40
+    assert module.validate_materialized_base(
+        root, "H3-C03", node, overlay, current_controller_sha="9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+        generated_at_head=head, overlay_ref=module.C03_OVERLAY,
+    ) == "materialized_base_reconciliation_evidence_mismatch"
 
 
 @pytest.mark.parametrize("field", ["path", "sha256"])

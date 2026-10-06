@@ -1197,6 +1197,39 @@ def test_workspace_preflight_requires_exact_dependency_head_materialized(tmp_pat
     assert after["checks"]["dependency_materialization"] == {"H3-Y01": dependency_sha}
 
 
+def test_authenticated_c03_projection_is_the_only_dependency_ancestry_exception(tmp_path, monkeypatch):
+    m = load_mod()
+    repo, overlay_path, base = make_packet_repo(tmp_path)
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    node = atlas["nodes"][0]
+    node.update({"id": "H3-C03", "dependencies": [
+        {"node_id": "H3-C02", "kind": "HARD_BUILD_DEPENDENCY"},
+        {"node_id": "H3-B02", "kind": "HARD_BUILD_DEPENDENCY"}],
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json"})
+    atlas_path.write_text(json.dumps(atlas))
+    overlay_path = repo / overlay_path
+    overlay = json.loads(overlay_path.read_text())
+    overlay.update({"task_id": "H3-C03", "branch": "execution/h3-c03",
+                    "dependency_heads": {
+                        "H3-C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+                        "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"}})
+    overlay_path.write_text(json.dumps(overlay))
+    wt = tmp_path / "wt-c03-projection"
+    git(repo, "worktree", "add", "-b", "execution/h3-c03", str(wt), base)
+
+    monkeypatch.setattr(m, "packet_preflight", lambda *_args: {
+        "status": "PASS", "checks": {"materialized_base": "AUTHENTICATED"}})
+    got = m.workspace_preflight(repo, "H3-C03", overlay_path, wt)
+    assert got["status"] == "PASS", got
+    assert got["checks"]["dependency_materialization_mode"] == "AUTHENTICATED_PROJECTION"
+
+    monkeypatch.setattr(m, "packet_preflight", lambda *_args: {"status": "PASS", "checks": {}})
+    ordinary = m.workspace_preflight(repo, "H3-C03", overlay_path, wt)
+    assert ordinary["status"] == "FAIL"
+    assert "dependency_not_materialized:H3-C02" in ordinary["problems"]
+
+
 def _promote_fixture_to_verify(repo: Path, candidate_sha: str):
     atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
     atlas = json.loads(atlas_path.read_text())

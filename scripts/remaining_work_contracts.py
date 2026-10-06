@@ -22,6 +22,12 @@ LEDGER_B01_RESULT = "f5c936dc039890ad6411cde7218a82e0a2879dd7"
 LEDGER_B02_COMMIT = "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"
 LEDGER_B02_TREE = "bf65b439798ab9484b77135406fdbf36256f98aa"
 LEDGER_B02_RESULT = "8400a3fb52945a539995b041f72f1c1370f64d40"
+LEDGER_C02_COMMIT = "44a7d4d931d5219efc781f8da54fab850ba8bcc1"
+LEDGER_C02_TREE = "5206b1f5c326596a02ec2295202db374f8d42ce5"
+LEDGER_C02_RESULT = "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+LEDGER_C02_EVIDENCE_COMMIT = "2cd6095587a957575f02c2b996e881ee26c6285a"
+LEDGER_C02_EVIDENCE_PATH = ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json"
+LEDGER_C02_EVIDENCE_BLOB = "8fbeb4301b9245968108975cc27a7fbb27d863e2"
 LEDGER_B02_OVERLAY_PATH = ".orchestration/remaining-work/prompts/H3-B02/overlay.json"
 LEDGER_B02_OVERLAY_BLOB = "50c754c3be5b09a5b71fdcf9d2748563f3922240"
 LEDGER_SNAPSHOT_PATH = ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
@@ -149,9 +155,11 @@ def _validate_immutable_git_evidence(
         approved_sequence = (
             ("H3-B01", LEDGER_B01_COMMIT, LEDGER_B01_TREE, LEDGER_B01_RESULT),
             ("H3-B02", LEDGER_B02_COMMIT, LEDGER_B02_TREE, LEDGER_B02_RESULT),
+            ("H3-C02", LEDGER_C02_COMMIT, LEDGER_C02_TREE, LEDGER_C02_RESULT),
         )
         if strict_approved_history:
-            if index >= len(approved_sequence):
+            permitted_edges = 3 if edge.get("edge_id") == "persistent_index_indexer:3" else 2
+            if index >= permitted_edges or index >= len(approved_sequence):
                 errors.append("ledger_edge_missing")
             else:
                 expected_producer, approved_commit, approved_tree, approved_result = approved_sequence[index]
@@ -230,11 +238,16 @@ def _validate_dependency_evidence(root: Path, edges: list) -> list[str]:
         overlay_path = _field(evidence, "source_path", "path")
         overlay_blob = _field(evidence, "blob_sha", "blob")
         schema_shape = "commit_sha" in evidence
-        if schema_shape and (
-            overlay_commit != LEDGER_GENESIS_COMMIT
-            or overlay_path != LEDGER_B02_OVERLAY_PATH
-            or overlay_blob != LEDGER_B02_OVERLAY_BLOB
-        ):
+        approved_dependency = (
+            overlay_commit == LEDGER_GENESIS_COMMIT
+            and overlay_path == LEDGER_B02_OVERLAY_PATH
+            and overlay_blob == LEDGER_B02_OVERLAY_BLOB
+        ) or (
+            overlay_commit == LEDGER_C02_EVIDENCE_COMMIT
+            and overlay_path == LEDGER_C02_EVIDENCE_PATH
+            and overlay_blob == LEDGER_C02_EVIDENCE_BLOB
+        )
+        if schema_shape and not approved_dependency:
             errors.append("ledger_dependency_blob_mismatch")
         if (
             not isinstance(overlay_commit, str)
@@ -276,6 +289,12 @@ def _validate_dependency_evidence(root: Path, edges: list) -> list[str]:
         base_commit = evidence.get("base_commit", overlay_base)
         base_tree = evidence.get("base_tree")
         base_source_blob = evidence.get("base_source_blob")
+        c03_edge_evidence = (
+            overlay_commit == LEDGER_C02_EVIDENCE_COMMIT
+            and overlay_path == LEDGER_C02_EVIDENCE_PATH
+            and overlay_blob == LEDGER_C02_EVIDENCE_BLOB
+            and edge.get("edge_id") == "persistent_index_indexer:3"
+        )
         actual_base_tree = (
             _git_object_text(root, f"{base_commit}^{{tree}}")
             if isinstance(base_commit, str) and GIT_COMMIT.fullmatch(base_commit)
@@ -293,7 +312,7 @@ def _validate_dependency_evidence(root: Path, edges: list) -> list[str]:
             or (base_tree is not None and actual_base_tree != base_tree)
             or actual_base_blob != LEDGER_V1_BLOB
             or (base_source_blob is not None and base_source_blob != LEDGER_V1_BLOB)
-            or not _is_ancestor(root, base_commit, _field(edge, "candidate_commit_sha", "candidate_commit"))
+            or (not c03_edge_evidence and not _is_ancestor(root, base_commit, _field(edge, "candidate_commit_sha", "candidate_commit")))
         ):
             errors.append("ledger_dependency_head_mismatch")
     return errors
@@ -366,6 +385,18 @@ def validate_transition_ledger(
         return validate_transition_ledger_rows(ledger)
     if not isinstance(ledger, dict):
         return ["ledger_baseline_invalid"]
+    ledger_version = ledger.get("schema_version")
+    if ledger_version == "remaining-work-contract-transition-ledger.v2":
+        if ledger.get("sequence") != 2 or len(ledger.get("edges", [])) != 3:
+            return ["ledger_edge_missing"]
+        previous = ledger.get("previous_snapshot")
+        if previous != {
+            "commit_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+            "digest": "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f",
+        }:
+            return ["ledger_history_rewrite"]
+    elif ledger_version not in (None, "remaining-work-contract-transition-ledger.v1"):
+        return ["ledger_baseline_invalid"]
     try:
         if ledger.get("digest") != transition_ledger_digest(ledger):
             errors.append("ledger_digest_mismatch")
@@ -395,6 +426,10 @@ def validate_transition_ledger(
     if not isinstance(edges, list) or not edges:
         errors.append("ledger_edge_missing")
         edges = []
+    if ledger_version == "remaining-work-contract-transition-ledger.v1" and len(edges) > 2:
+        errors.append("ledger_edge_missing")
+    if ledger_version == "remaining-work-contract-transition-ledger.v2" and len(edges) != 3:
+        errors.append("ledger_edge_missing")
     edge_ids = [edge.get("edge_id") for edge in edges if isinstance(edge, dict)]
     if len(edge_ids) != len(set(edge_ids)):
         errors.append("ledger_edge_duplicate")

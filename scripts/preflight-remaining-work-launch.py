@@ -534,9 +534,13 @@ def workspace_preflight(root: Path, task_id: str, overlay_path: Path, worktree: 
     ).returncode != 0:
         return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", problems=["workspace_head_not_descendant_of_base"])
 
+    authenticated_projection = (
+        task_id == "H3-C03"
+        and packet.get("checks", {}).get("materialized_base") == "AUTHENTICATED"
+    )
     dependency_materialization = {}
     for dep_id, dep_sha in (overlay.get("dependency_heads") or {}).items():
-        if _git(worktree, "merge-base", "--is-ancestor", dep_sha, head_sha, check=False).returncode != 0:
+        if not authenticated_projection and _git(worktree, "merge-base", "--is-ancestor", dep_sha, head_sha, check=False).returncode != 0:
             return _result(
                 task_id,
                 "FAIL",
@@ -545,6 +549,8 @@ def workspace_preflight(root: Path, task_id: str, overlay_path: Path, worktree: 
             )
         dependency_materialization[dep_id] = dep_sha
     workspace_checks["dependency_materialization"] = dependency_materialization
+    if authenticated_projection:
+        workspace_checks["dependency_materialization_mode"] = "AUTHENTICATED_PROJECTION"
 
     return _result(
         task_id,

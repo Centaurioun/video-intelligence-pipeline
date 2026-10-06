@@ -77,6 +77,54 @@ def test_valid_v1_v2_v3_history_has_one_ordered_tip(tmp_path: Path) -> None:
     ) == []
 
 
+def test_exact_c03_v2_edge_three_validates_and_wrong_evidence_fails():
+    root = Path(__file__).resolve().parents[2]
+    previous = json.loads(subprocess.run(
+        ["git", "-C", str(root), "show", "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/contract-transition-ledger.json"],
+        check=True, capture_output=True, text=True,
+    ).stdout)
+    ledger = copy.deepcopy(previous)
+    ledger.update({"schema_version": "remaining-work-contract-transition-ledger.v2", "sequence": 2,
+                   "previous_snapshot": {"commit_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+                                         "digest": "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f"}})
+    ledger["edges"].append({
+        "edge_id": "persistent_index_indexer:3", "contract_id": "persistent_index_indexer", "ordinal": 3,
+        "predecessor_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+        "result_fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84", "producer_task_id": "H3-C02",
+        "candidate_commit_sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+        "candidate_tree_sha": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+        "source_path": "experiments/persistent_local_index/indexer.py", "source_blob_sha": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+        "predecessor_producer": {"task_id": "H3-B02", "candidate_commit_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+                                  "candidate_tree_sha": "bf65b439798ab9484b77135406fdbf36256f98aa", "result_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40"},
+        "dependency_evidence": {"commit_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+                                "source_path": ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json",
+                                "blob_sha": "8fbeb4301b9245968108975cc27a7fbb27d863e2",
+                                "predecessor_task_id": "H3-B02", "predecessor_candidate_commit_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"},
+        "verification_ref": {"commit_sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+                              "source_path": "experiments/persistent_local_index/indexer.py", "blob_sha": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"},
+    })
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+    atlas_file = json.loads((root / ".orchestration/remaining-work/atlas/atlas.json").read_text())
+    atlas = {node["id"]: node for node in atlas_file["nodes"]}
+    registry_file = json.loads((root / ".orchestration/remaining-work/atlas/contract-registry.json").read_text())
+    registry = {item["id"]: item for item in registry_file["entries"]}
+    registry["persistent_index_indexer"] = {"kind": "GIT_BLOB", "fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+        "source": "experiments/persistent_local_index/indexer.py@44a7d4d931d5219efc781f8da54fab850ba8bcc1"}
+    assert contracts.validate_transition_ledger(root, ledger, registry, atlas) == []
+    bad = copy.deepcopy(ledger)
+    bad["edges"][2]["dependency_evidence"]["blob_sha"] = "0" * 40
+    bad["digest"] = contracts.transition_ledger_digest(bad)
+    assert "ledger_dependency_blob_mismatch" in contracts.validate_transition_ledger(root, bad, registry, atlas)
+    bad_tip = copy.deepcopy(ledger)
+    bad_registry = copy.deepcopy(registry)
+    bad_registry["persistent_index_indexer"]["fingerprint"] = "8400a3fb52945a539995b041f72f1c1370f64d40"
+    assert "ledger_predecessor_mismatch" in contracts.validate_transition_ledger(root, bad_tip, bad_registry, atlas)
+    bad_candidate = copy.deepcopy(ledger)
+    bad_candidate["edges"][2]["candidate_commit_sha"] = "2" * 40
+    bad_candidate["digest"] = contracts.transition_ledger_digest(bad_candidate)
+    assert "ledger_candidate_commit_invalid" in contracts.validate_transition_ledger(root, bad_candidate, registry, atlas)
+
+
 def test_sequence_one_valid_single_edge_history_remains_valid(tmp_path: Path) -> None:
     fixture = make_linear_contract_history(tmp_path / "sequence-one-single-edge")
     ledger = copy.deepcopy(fixture["ledger"])

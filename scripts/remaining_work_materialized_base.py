@@ -15,6 +15,16 @@ GENERATION_HEAD = "cb1739fe380cf707d3717a9a630c07f4a0a86abd"
 RECONCILIATION_REF = ".orchestration/remaining-work/runs/H3-E02/dependency-materialization-reconciliation.json"
 RECONCILIATION_SHA256 = "d06b605fa8fdfb1d432d1b8777fc23b6126d82c893d5bba90f8c9cae2c3e0b2f"
 EXPECTED_OVERLAY = ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-004.json"
+C03_TASK_ID = "H3-C03"
+C03_OVERLAY = ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json"
+C03_RECORD = ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+C03_MANIFEST_COMMIT = "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf"
+C03_MANIFEST_PATH = "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json"
+C03_MANIFEST_BLOB = "97be49142221ecef65b67a4e69a54a9b0a222beb"
+C03_MANIFEST_SHA256 = "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a"
+C03_DCM1 = "da993f1f009486d9b092fa6325db965882cc2e09"
+C03_DCM1_TREE = "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e"
+C03_DEPENDENCIES = {"H3-C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1", "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"}
 
 
 def is_materialized_base_candidate(
@@ -24,6 +34,8 @@ def is_materialized_base_candidate(
     overlay_ref: str | None = None,
 ) -> bool:
     """Identify records carrying a pinned marker for the one historical E02 exception."""
+    if task_id == C03_TASK_ID and overlay_ref == C03_OVERLAY:
+        return True
     if task_id == TASK_ID and overlay_ref == EXPECTED_OVERLAY:
         return True
     refs = overlay.get("dependency_materialization_reconciliation_ref")
@@ -58,6 +70,8 @@ def validate_materialized_base(
     overlay_ref: str | None = None,
 ) -> str | None:
     """Return a stable failure code, or None when the exact pinned topology matches."""
+    if task_id == C03_TASK_ID and overlay_ref == C03_OVERLAY:
+        return _validate_c03_profile(root, node, overlay, current_controller_sha, generated_at_head)
     if not is_materialized_base_candidate(task_id, overlay, overlay_ref=overlay_ref):
         return None
     if "dependency_materialization_reconciliation_ref" not in overlay:
@@ -162,4 +176,60 @@ def validate_materialized_base(
         return "materialized_base_merge_not_in_execution_ancestry"
     if _git(root, "merge-base", "--is-ancestor", EXECUTION_BASE, GENERATION_HEAD).returncode != 0:
         return "materialized_base_generation_ancestry_mismatch"
+    return None
+
+
+def _validate_c03_profile(root: Path, node: dict, overlay: dict, current_controller_sha: str, generated_at_head: str | None) -> str | None:
+    refs = overlay.get("dependency_materialization_reconciliation_ref")
+    if not isinstance(refs, dict) or refs.get("path") != C03_RECORD:
+        return "materialized_base_metadata_missing"
+    execution_base = overlay.get("base_sha")
+    if not isinstance(execution_base, str) or _git(root, "cat-file", "-e", f"{execution_base}^{{commit}}").returncode != 0:
+        return "materialized_base_execution_base_mismatch"
+    if _git(root, "merge-base", "--is-ancestor", C03_DCM1, execution_base).returncode != 0:
+        return "materialized_base_execution_ancestry_mismatch"
+    if _git(root, "rev-parse", f"{C03_DCM1}^{{tree}}").stdout.strip() != C03_DCM1_TREE:
+        return "materialized_base_dcm1_mismatch"
+    if overlay.get("dependency_heads") != C03_DEPENDENCIES:
+        return "materialized_base_dependency_mismatch"
+    if overlay.get("version") != "h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0":
+        return "materialized_base_overlay_binding_mismatch"
+    expected_dependencies = [{"node_id": "H3-C02", "kind": "HARD_BUILD_DEPENDENCY"}, {"node_id": "H3-B02", "kind": "HARD_BUILD_DEPENDENCY"}]
+    if node.get("dependencies") != expected_dependencies:
+        return "materialized_base_atlas_dependency_mismatch"
+    try:
+        raw_manifest = _git(root, "show", f"{C03_MANIFEST_COMMIT}:{C03_MANIFEST_PATH}")
+        manifest = json.loads(raw_manifest.stdout)
+        record_raw = (root / C03_RECORD).read_bytes()
+        overlay_raw = (root / C03_OVERLAY).read_bytes()
+        record = json.loads(record_raw)
+    except (OSError, json.JSONDecodeError):
+        return "materialized_base_reconciliation_unavailable"
+    if (_blob(root, C03_MANIFEST_COMMIT, C03_MANIFEST_PATH) != C03_MANIFEST_BLOB
+            or manifest.get("manifest_sha256") != C03_MANIFEST_SHA256
+            or hashlib.sha256(record_raw).hexdigest() != refs.get("sha256")):
+        return "materialized_base_manifest_binding_mismatch"
+    if record.get("task_id") != C03_TASK_ID or record.get("dcm1_sha") != C03_DCM1 or record.get("dcm1_tree") != C03_DCM1_TREE:
+        return "materialized_base_reconciliation_evidence_mismatch"
+    if record.get("manifest_sha256") != C03_MANIFEST_SHA256 or record.get("execution_base_sha") != execution_base or record.get("dependency_heads") != C03_DEPENDENCIES:
+        return "materialized_base_reconciliation_evidence_mismatch"
+    if current_controller_sha != record.get("canonical_main_at_activation"):
+        return "materialized_base_controller_base_mismatch"
+    entries = manifest.get("entries", [])
+    targets = {entry.get("path"): entry.get("target_blob") for entry in entries}
+    if (len(targets) != 18 or any(path.startswith(".orchestration/") for path in targets)
+            or any(entry.get("action") not in {"ADD", "REPLACE"} for entry in entries)
+            or sum(entry.get("action") == "REPLACE" for entry in entries) != 14
+            or sum(entry.get("action") == "ADD" for entry in entries) != 4):
+        return "materialized_base_manifest_binding_mismatch"
+    if any(_blob(root, C03_DCM1, path) != blob or _blob(root, execution_base, path) != blob for path, blob in targets.items()):
+        return "materialized_base_product_blob_mismatch"
+    if record.get("target_blobs") != targets or record.get("overlay_ref") != C03_OVERLAY:
+        return "materialized_base_reconciliation_evidence_mismatch"
+    if not isinstance(generated_at_head, str) or _git(root, "merge-base", "--is-ancestor", execution_base, generated_at_head).returncode != 0:
+        return "materialized_base_generated_at_head_mismatch"
+    record_blob = subprocess.run(["git", "-C", str(root), "hash-object", "--stdin"], input=record_raw, capture_output=True, check=False).stdout.decode().strip()
+    overlay_blob = subprocess.run(["git", "-C", str(root), "hash-object", "--stdin"], input=overlay_raw, capture_output=True, check=False).stdout.decode().strip()
+    if _blob(root, generated_at_head, C03_RECORD) != record_blob or _blob(root, generated_at_head, C03_OVERLAY) != overlay_blob:
+        return "materialized_base_generated_at_head_mismatch"
     return None
