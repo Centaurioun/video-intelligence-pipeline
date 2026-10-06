@@ -1,0 +1,39 @@
+{
+  "schema_version": "area-e04-lineage-resolution-audit-v1",
+  "receipt_id": "E04-lineage-resolution-audit-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "current_authority": {
+    "main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "e03_accepted_candidate": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "e04_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "e04_terminal_candidate": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc"
+  },
+  "alternative_resolution_audit": {
+    "review_bundle_storage": {
+      "source": "src/vip_fvs/review_bundle.py in accepted E03 candidate",
+      "observation": "ReviewBundle is sealed and path publication refuses replacement with a different digest at that path; find_sealed_bundle requires a dependency_digest argument.",
+      "plan_support": "Accepted RealPlan stores neither the exact bundle dependency digest nor the exact ReviewBundle record digest needed to select and authenticate the originally accepted record. bundle_id alone is not a content-addressed authority reference."
+    },
+    "human_decision_storage": {
+      "source": "src/vip_fvs/human_decision.py in accepted E03 candidate",
+      "observation": "load_human_decision requires a caller-supplied path; resolve_human_decision_resume requires the caller to supply candidate decision paths.",
+      "plan_support": "Accepted RealPlan retains projected decision identity/fields but not HumanDecisionArtifact.record_digest or an authenticated decision artifact reference."
+    },
+    "editorial_plan_alternative": {
+      "source": "src/vip_fvs/editorial_plan.py in accepted E03 candidate",
+      "observation": "EditorialPlan selection digests do not create an authenticated link from the separately serialized accepted RealPlan to a specific EditorialPlan artifact.",
+      "disposition": "Cannot use a caller-supplied EditorialPlan as substitute lineage for the accepted RealPlan without a contract-bound link."
+    }
+  },
+  "conclusion": "No exact sealed-lineage resolver was found inside E04's frozen write domain. An E04-only workaround would either trust caller-selected artifacts or silently change the frozen contract. The source-level feasibility check supports the existing owner decision boundary for a versioned E03 successor.",
+  "independent_work_remaining": {
+    "e02": "Accepted MAT1 and E02-R outputs preserved; legacy pre-v2 worktree remains untouched and diagnostically ambiguous.",
+    "e03": "Accepted candidate preserved; versioned lineage successor requires explicit owner authorization.",
+    "e04": "No safe product writer until exact accepted-plan lineage is available.",
+    "e05": "Locked by H3-E04 hard build dependency."
+  },
+  "area_status": "OWNER_ACTION_REQUIRED",
+  "created_at": "2026-10-06T11:38:00+03:00"
+}
