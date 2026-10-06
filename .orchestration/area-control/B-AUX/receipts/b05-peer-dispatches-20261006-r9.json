@@ -1,0 +1,29 @@
+{
+  "schema_version": "b-aux-peer-dispatch-receipt-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "dispatches": [
+    {
+      "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G03",
+      "worker_mode": "PEER_THREAD",
+      "projectless_top_level_create_thread": "SUCCEEDED",
+      "thread_id": "01a1127b-31b7-7321-bf34-414113d181a0",
+      "host_id": "local",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "review_branch": "review/baux-processor-binding-design-20261006-g03",
+      "review_base_sha": "6d37339082bed58369157c7fc7e105e6989c2e40",
+      "review_base_tree": "94b211509e4d329f733d53cd5746a34e4299c832",
+      "candidate_subject_sha": "472d27a44911773127559fe934d7784e857b5e2e",
+      "candidate_subject_tree": "45cbfe00baf729820330cf53a97e3424bf8ccf72",
+      "candidate_terminal_sha": "6d37339082bed58369157c7fc7e105e6989c2e40",
+      "candidate_terminal_tree": "94b211509e4d329f733d53cd5746a34e4299c832",
+      "candidate_worktree": "/private/tmp/baux-processor-binding-design-review-20261006-g03",
+      "task_packet_ref": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G03.json",
+      "dispatch_status": "DISPATCHED"
+    }
+  ],
+  "created_at": "2026-10-06T21:38:00+03:00"
+}

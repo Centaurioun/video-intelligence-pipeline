@@ -1,0 +1,45 @@
+{
+  "schema_version": "b-aux-terminal-reconciliation-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "base": {
+    "sha": "51eadb4f5dfb25f66394e09cba39832faa357b15",
+    "tree": "b7f52563458c4723f1edf22ac3f47176e1528d99"
+  },
+  "proposal_subject": {
+    "sha": "472d27a44911773127559fe934d7784e857b5e2e",
+    "tree": "45cbfe00baf729820330cf53a97e3424bf8ccf72"
+  },
+  "terminal_branch": "planning/baux-processor-binding-design-repair-20261006-g02",
+  "terminal_candidate": {
+    "sha": "6d37339082bed58369157c7fc7e105e6989c2e40",
+    "tree": "94b211509e4d329f733d53cd5746a34e4299c832"
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design-repair-baux-20261006-g02.md",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.v3-baux-20261006-g02.json",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g02.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G02/g02.json"
+  ],
+  "worker_receipt_ref": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G02/g02.json",
+  "parent_observations": {
+    "proposal_commit_tree": "PASS: git show resolves proposal commit 472d27a to tree 45cbfe00baf729820330cf53a97e3424bf8ccf72",
+    "terminal_commit_tree": "PASS: git show resolves terminal commit 6d373390 to tree 94b211509e4d329f733d53cd5746a34e4299c832",
+    "worker_receipt_consistency": "PENDING_INDEPENDENT_REVIEW: receipt candidate fields refer inconsistently to the proposal content and subsequent branch-tip push confirmations; do not treat receipt as exact terminal attestation until reconciled",
+    "whitespace": "PENDING_INDEPENDENT_REVIEW: direct git diff --check over base..terminal reports trailing whitespace on Markdown hard-break lines 3-8 and checklist lines 3-5, despite worker receipt PASS",
+    "semantic_disposition": "PENDING_EXACT_CANDIDATE_INDEPENDENT_REVIEW"
+  },
+  "acceptance": "NOT_ACCEPTED_OR_ADOPTED; non-authoritative proposal only",
+  "forbidden_action_attestations": {
+    "candidate_identity_digest_computed": false,
+    "processor_binding_digest_computed": false,
+    "candidate_admitted": false,
+    "t4_t5_dispatched": false,
+    "implementation_or_authority_changed": false
+  },
+  "reconciled_at": "2026-10-06T21:38:00+03:00"
+}

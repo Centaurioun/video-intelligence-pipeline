@@ -24,6 +24,13 @@
       "request_ref": ".orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0003.json",
       "response_ref": ".orchestration/area-control/B-AUX/outbox/RESP-20261006-C-BAUX-0003.json",
       "disposition": "NOT_OWNED"
+    },
+    {
+      "request_id": "REQ-20261006-C-BAUX-0004",
+      "request_ref": ".orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0004.json",
+      "request_sha": "6f99273782bc800f29940a4dad445a44db1b9947",
+      "response_ref": ".orchestration/area-control/B-AUX/outbox/RESP-20261006-C-BAUX-0004.json",
+      "disposition": "NOT_OWNED"
     }
   ],
   "routing_basis": "B-AUX has no authority to select or bless cross-area product staging/base changes, shared contract/core transitions, or canonical Remaining-Work controller decisions. The exact live shared-authority owner/controller is NOT_OBSERVED from the current B-AUX authority snapshot; responses route each bounded question there and preserve all current dependency blocks.",

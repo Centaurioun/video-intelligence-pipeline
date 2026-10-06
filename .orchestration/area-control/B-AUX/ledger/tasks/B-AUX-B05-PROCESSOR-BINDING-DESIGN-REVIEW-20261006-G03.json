@@ -1,0 +1,52 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G03",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "INDEPENDENT_EXACT_CANDIDATE_GATING_DESIGN_REVIEW",
+  "base_sha": "51eadb4f5dfb25f66394e09cba39832faa357b15",
+  "base_tree": "b7f52563458c4723f1edf22ac3f47176e1528d99",
+  "candidate_subject_sha": "472d27a44911773127559fe934d7784e857b5e2e",
+  "candidate_subject_tree": "45cbfe00baf729820330cf53a97e3424bf8ccf72",
+  "candidate_terminal_sha": "6d37339082bed58369157c7fc7e105e6989c2e40",
+  "candidate_terminal_tree": "94b211509e4d329f733d53cd5746a34e4299c832",
+  "candidate_branch": "planning/baux-processor-binding-design-repair-20261006-g02",
+  "candidate_worktree": "/private/tmp/baux-processor-binding-design-review-20261006-g03",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006-g03.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G03/g03.json"
+  ],
+  "read_scope": [
+    "Exact proposal subject commit/tree 472d27a44911773127559fe934d7784e857b5e2e / 45cbfe00baf729820330cf53a97e3424bf8ccf72",
+    "Exact terminal candidate branch tip/tree 6d37339082bed58369157c7fc7e105e6989c2e40 / 94b211509e4d329f733d53cd5746a34e4299c832, including terminal worker receipt",
+    "Original processor-binding v1, v2 review findings, repair task, and governing T1/Manifest/SemanticSpace/G03/G04 evidence cited by the candidate",
+    "B-AUX coordination state and peer dispatch/terminal receipts for this task"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Independently review the exact G02 v3 processor-binding proposal and its terminal receipt. Decide whether it resolves PB-01a/b/c and PB-02 as a non-authoritative design, preserves PB-03 as provisional, and accurately reports exact candidate/tree, whitespace verification, routing, and remote durability. Identify any receipt/candidate mismatch as a gating finding. No owner adoption is requested or implied.",
+  "review_requirements": [
+    "Independently calculate and report the tree at proposal commit 472d27a and terminal branch tip 6d373390; reconcile candidate and tree values in the terminal receipt with Git.",
+    "Run JSON parsing and git diff --check over the exact proposal and terminal candidate; report any mismatch with the receipt's PASS claims.",
+    "Assess the proposal for PB-01a/b/c and PB-02, including parse safety, strict finite numbers, exact execution-linked closure/fallback, deterministic Manifest selection, conditional null semantics, and unresolved resampling vocabulary.",
+    "Check PB-03, G03/G04 placement, T1 PROCESSOR_BINDING STILL_VERIFIED, future identity binding INCOMPLETE, and all forbidden action boundaries.",
+    "Return APPROVE, APPROVE_WITH_AMENDMENTS, or NEEDS_CHANGES with severity-ranked findings; approval is review evidence only and does not adopt authority."
+  ],
+  "forbidden": [
+    "No edits to candidate, product/test/approved schema or authority files; only the two unique review paths are writable.",
+    "No candidate identity or processor-binding digest computation/admission, T4/T5 dispatch, model execution/download, provider/cloud/external-evidence/protected-media activity.",
+    "No canonical main, Atlas, contract registry, or B-AUX coordination-ref mutation."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G03/g03.json",
+  "terminal_status_enum": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+  "required_receipt_fields": [
+    "worker_mode=PEER_THREAD and requested/observed routing separately",
+    "exact base, candidate subject and terminal SHAs/trees, changed paths, memo path",
+    "PB findings and disposition, T1/future-identity distinction, authority refs",
+    "verification commands/results including receipt consistency and whitespace result",
+    "no digest/admission and forbidden-action attestations",
+    "terminal status and non-force push status"
+  ],
+  "created_at": "2026-10-06T21:38:00+03:00"
+}

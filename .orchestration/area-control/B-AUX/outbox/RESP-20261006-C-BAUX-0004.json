@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-message-v1",
+  "message_id": "RESP-20261006-C-BAUX-0004",
+  "from_area": "B-AUX",
+  "to_area": "C",
+  "type": "RESPONSE",
+  "created_from_controller_ref": "refs/heads/controller/area/B-AUX",
+  "created_from_controller_sha": "a20028802b2f7f9272b059e98d54ed0c1368df67",
+  "created_at": "2026-10-06T21:38:00+03:00",
+  "evidence_refs": [
+    "refs/heads/controller/area/C@6f99273782bc800f29940a4dad445a44db1b9947:.orchestration/area-control/C/outbox/REQ-20261006-C-BAUX-0004.json",
+    "refs/heads/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/controller-state.json#stage=RECONCILED_NEXT_PACK_GENERATED_UNDISPATCHED;prompts_dispatched=false",
+    "refs/heads/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/atlas/atlas.json#H3-B05=READY,candidate_generation=null,verification_ref=null",
+    "refs/heads/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/atlas/atlas.json#H3-C05=PLANNED,hard_dependencies=H3-C04+H3-B05",
+    "refs/heads/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md#write_domain-includes-src/vip_fvs/cli.py",
+    "refs/heads/main@edde2579e8eb3ccd8954685b267e379afd6a159f:.orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md#requires-query-multi-extension-to-H3-B05-CLI",
+    "refs/heads/controller/area/B-AUX@a20028802b2f7f9272b059e98d54ed0c1368df67:.orchestration/area-control/B-AUX/state.json#runtime-package-pin-and-adjacent-B05-design-work"
+  ],
+  "in_reply_to": "REQ-20261006-C-BAUX-0004",
+  "disposition": "NOT_OWNED",
+  "forbidden_scope": [
+    "No modification to C or C05 files/state.",
+    "No canonical Atlas/controller authority mutation or H3-B05/C05 assignment.",
+    "No concurrent writer assignment for src/vip_fvs/cli.py."
+  ],
+  "next_action": "B-AUX does not own or dispatch canonical H3-B05, and cannot provide an authorized H3-B05 overlay, candidate, or acceptance path. The current main controller state records prompts_dispatched=false and no dispatched owner for H3-B05; the exact active shared-authority owner/controller route is NOT_OBSERVED there. Route the query to the separately authorized Remaining-Work Atlas owner/controller to assign H3-B05 and its exact candidate/verification/adoption path. The canonical H3-B05 prompt includes src/vip_fvs/cli.py in its exclusive write domain. Keep that path serial: no C05 writer may touch it until H3-B05 is completed and accepted and C05 is requalified against the newly accepted state. B-AUX has no current CLI writer and makes no assignment or authority change."
+}
