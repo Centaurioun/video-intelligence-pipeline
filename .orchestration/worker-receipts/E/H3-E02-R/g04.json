@@ -3,9 +3,11 @@
   "STATUS": "FAILED",
   "BASE_SHA": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
   "BASE_TREE": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
-  "HEAD_SHA": null,
-  "HEAD_TREE": null,
-  "CHANGED_PATHS": [".orchestration/worker-receipts/E/H3-E02-R/g04.json"],
+  "HEAD_SHA": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+  "HEAD_TREE": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+  "CHANGED_PATHS": [
+    ".orchestration/worker-receipts/E/H3-E02-R/g04.json"
+  ],
   "FOCUSED_TESTS": {
     "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py -k missing_persisted_refinement_artifact",
     "observed": "RED: test failed because ReviewBundle.create did not raise when evidence_artifact_ref named a missing file.",
@@ -23,5 +25,5 @@
   ],
   "DURABLE_HANDOFF": "Attempt evidence and exact command are recorded here. Candidate product state is unchanged at the bound E02-MAT1 base; the v2 successor fingerprint has no implemented candidate and is intentionally unmeasured.",
   "UNLOCKS": [],
-  "PUSH_STATUS": "PENDING"
+  "PUSH_STATUS": "PUSHED_NON_FORCE_TO_ORIGIN_IMPLEMENTATION_H3_E02_R_20261006_G04"
 }
