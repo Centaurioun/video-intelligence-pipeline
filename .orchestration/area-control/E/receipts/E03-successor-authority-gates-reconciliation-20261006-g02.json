@@ -1,0 +1,68 @@
+{
+  "schema_version": "e03-successor-authority-gate-reconciliation-v2",
+  "receipt_id": "E03-successor-authority-gates-reconciliation-20261006-g02",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "CONTROLLER_INLINE",
+  "authority_subject": {
+    "candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "candidate_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "review": {
+    "result": "REVIEW=APPROVE",
+    "branch": "origin/review/e03-successor-authority-20261006-g02",
+    "head_sha": "75c314a40b6682012aefdf25cd75b2218efa4eea",
+    "tree": "236aab0155b8a7e5b790abfb7ab5260529772c7a",
+    "receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g02.json",
+    "changed_paths": [
+      ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g02.json"
+    ],
+    "worker_mode": "PEER_THREAD",
+    "requested_routing": {
+      "model": "gpt-6-luna",
+      "reasoning": "medium"
+    },
+    "observed_routing": {
+      "model": "NOT_EXPOSED_BY_HARNESS",
+      "reasoning": "NOT_EXPOSED_BY_HARNESS"
+    }
+  },
+  "exact_verification": {
+    "result": "VERIFICATION=VERIFIED_PASS",
+    "branch": "origin/verification/e03-successor-authority-20261006-g02",
+    "current_remote_head": "2184b1f3da94407f6bcead5e1bcb9aed1c2135d6",
+    "immutable_terminal_commit": "2a7886d6c45f9f1c0fdad8b0313df62f6e17c136",
+    "immutable_terminal_tree": "9cc5dd8700875255f6ff46a4fea1b29eba8050e6",
+    "receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-EXACT-VERIFY/g02.json",
+    "worker_mode": "PEER_THREAD",
+    "requested_routing": {
+      "model": "gpt-6-luna",
+      "reasoning": "medium"
+    },
+    "observed_routing": {
+      "model": "NOT_EXPOSED_BY_HARNESS",
+      "reasoning": "NOT_EXPOSED_BY_HARNESS"
+    },
+    "exact_sha_binding": {
+      "candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+      "candidate_sha_length": 40,
+      "base_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+      "base_sha_length": 40
+    },
+    "remote_durability": "CONFIRMED; terminal commit is ancestor of freshly fetched remote branch",
+    "post_terminal_path_mutation": "Later commit 2184b1f3da94407f6bcead5e1bcb9aed1c2135d6 changed same receipt path to annotate push; original terminal commit remains immutable in Git history and is used as gate evidence."
+  },
+  "fresh_refs": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "controller_area_E_before_reconciliation": "f0360594f227037322484ec94740799cbeb9e4a5",
+    "reconciliation": "e353b43f030784f947421bcb26603e7ea91e1f54",
+    "runtime_package": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "MAT1_branch_tip": "24daa8eb80d65048dea4d6b965c141af53d921db",
+    "E02R_branch_tip": "962bd5521f13e10b4717954c9851cfe7f1bfeb07"
+  },
+  "gates_satisfied": true,
+  "overlay_adoption_allowed": true,
+  "E03_writer_allowed": true
+}

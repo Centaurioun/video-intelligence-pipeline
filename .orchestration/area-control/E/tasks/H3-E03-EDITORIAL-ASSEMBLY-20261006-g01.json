@@ -1,0 +1,90 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E03-EDITORIAL-ASSEMBLY-20261006-g01",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "h3_parent": "H3-E03",
+  "h4_lane": "H4_EDITORIAL_ASSEMBLY",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "base": {
+    "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"
+  },
+  "candidate": {
+    "branch": "execution/h3-e03-editorial-assembly-20261006-g01",
+    "starting_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "starting_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"
+  },
+  "launch_authority": {
+    "reconciliation_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
+    "frozen_core_blob": "1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+    "worker_may_not_modify_core_or_overlay": true
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/editorial_plan.py",
+      "tests/vip_fvs/unit/test_editorial_plan.py",
+      ".orchestration/remaining-work/runs/H3-E03/lanes/editorial-assembly/g01.json",
+      ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json"
+    ],
+    "forbidden_paths": [
+      "src/gate3/plan.py",
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py",
+      "AGENTS.md",
+      ".orchestration/remaining-work/prompts/H3-E03/core.json",
+      ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
+      ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      "canonical main and other area controller refs",
+      "protected/archive media"
+    ]
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json",
+  "requirements": {
+    "contract": "Implement assigned E03 half only under H3-E03 Frozen Core; preserve single-selection behavior and exact provenance.",
+    "core_requirements": [
+      "Support one or more accepted selections with sealed ReviewBundle and current ACCEPT HumanDecision per selection.",
+      "Require binding-eligible MEASURED refinement/evidence digest and exact source revision/digest, selected stream/timebase.",
+      "Bind deterministic TimelinePlacement/SourceTimelineMapping with exact half-open intervals; same-track overlap is impossible.",
+      "Plan revision 1 has no supersedes; later revision pins exact immediate prior revision, same plan_id/scope, supersedes digest and derived_from_refs.",
+      "New decision targets the exact plan revision; inherited decisions remain historical only.",
+      "Source revision IDs, plan digest, placement/mapping digests are deterministic and exact.",
+      "Do not invent policy/principal authority; export_eligible remains false absent separately authorized capability.",
+      "Preserve sealed v1 readback and current single-selection path."
+    ],
+    "tdd": "Before behavior code, add the failing tests in the assigned test file and run them to observe expected RED; then implement minimal code and show GREEN. Environment failures are not behavioral RED.",
+    "no_gate3_core_changes": "Treat src/gate3/plan.py and shared types as read-only. If a proven core defect blocks the lane, stop at a durable checkpoint and report exact evidence for controller ruling; do not modify it.",
+    "tests": [
+      "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py",
+      "git diff --check"
+    ],
+    "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+    "commit_each_durable_checkpoint": true,
+    "non_force_push_candidate_branch": true,
+    "receipt_immutable_after_terminal_commit": true,
+    "do_not_wait_for_parent_chat": true
+  },
+  "prohibitions": [
+    "No protected/archive-media use",
+    "No provider/cloud calls",
+    "No model download/change",
+    "No production render/export",
+    "No Gate promotion",
+    "No semantic/model/provider timestamps as exact boundaries",
+    "No seconds \u00d7 nominal FPS for VFR/frame authority",
+    "No canonical-main integration",
+    "No force push or destructive Git"
+  ],
+  "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "status": "DISPATCH_READY"
+}

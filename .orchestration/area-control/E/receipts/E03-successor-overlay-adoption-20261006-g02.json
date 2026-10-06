@@ -1,0 +1,50 @@
+{
+  "schema_version": "e03-successor-overlay-adoption-v1",
+  "receipt_id": "E03-successor-overlay-adoption-20261006-g02",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "CONTROLLER_INLINE",
+  "disposition": "ADOPTED_TASK_LOCAL_LAUNCH_AUTHORITY",
+  "seam_request_id": "REQ-20261006-E-SEAM-0001",
+  "seam_id": "SEAM-E-E03-E02-SUCCESSOR-FINGERPRINTS-001",
+  "authority": {
+    "reconciliation_ref": "refs/heads/planning/e03-successor-fingerprint-authority-reconciliation-20261006",
+    "current_head": "e353b43f030784f947421bcb26603e7ea91e1f54",
+    "candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "candidate_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
+    "owner_response": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/response-to-E.json"
+  },
+  "gate_receipt": ".orchestration/area-control/E/receipts/E03-successor-authority-gates-reconciliation-20261006-g02.json",
+  "dependencies": {
+    "H3-E01": {
+      "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+      "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+    },
+    "H3-E02": {
+      "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+      "tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"
+    }
+  },
+  "successors": {
+    "vip_fvs_review_bundle": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+    "vip_fvs_human_decision": "ab57eede1c435d8d209f3a6160338876152199e0"
+  },
+  "preserved_unchanged": {
+    "frozen_core_blob": "1d8e0234c6b7280b6c8fdd47abb264a9ca5cbe7d",
+    "historical_overlay_001_blob": "7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+    "global_registry_mutated": false,
+    "canonical_main_mutated": false,
+    "prior_goal_terminal_receipt_rewritten": false
+  },
+  "seam_disposition": "CLOSED_BY_EXACT_OWNER_AUTHORIZED_TASK_LOCAL_REBINDING_AFTER_BOTH_GATES",
+  "H3_E03_launch_allowed": true,
+  "boundaries": {
+    "protected_archive_media": false,
+    "provider_cloud": false,
+    "model_download_change": false,
+    "production_render_export": false,
+    "gate_promotion": false
+  }
+}
