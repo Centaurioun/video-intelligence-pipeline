@@ -1,0 +1,81 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-CANDIDATE-REVIEW-20261007-G05",
+  "task_type": "REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "candidate": {
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "branch": "execution/h3-e05-verifier-qc-20261007-g05",
+    "remote_terminal_head": "254a91a5d2b5fe2c81caeb4ffbf77ea4ed2038b0",
+    "worker_terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G05/g05.json",
+    "worker_receipt_blob": "f09f2d2ab6ef56e7188d45cfea83aba28dea765f",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "frozen_core_git_blob": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+    "frozen_core_json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "launch_overlay": ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g04.json",
+    "launch_overlay_sha256": "04b200b3bd63bbc5a2d59e1c14c31703ed6a7c33ff77cd13481608faf4d0b31a",
+    "accepted_e04_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "accepted_e03_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+  },
+  "gate_branch": "review/h3-e05-candidate-20261007-g05",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-CANDIDATE-REVIEW-20261007-G05/g05.json",
+  "read_only_scope": [
+    ".orchestration/remaining-work/prompts/H3-E05/core.md",
+    ".orchestration/remaining-work/prompts/H3-E05/core.json",
+    ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G05/g05.json",
+    ".orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g05.json",
+    "src/vip_fvs/real_preview_verifier.py",
+    "src/vip_fvs/real_preview_qc.py",
+    "tests/vip_fvs/unit/test_real_preview_qc.py",
+    "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+    "tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "tests/gate3/test_fvs_synthetic.py",
+    "tests/vip_fvs/integration/test_real_preview_cli.py"
+  ],
+  "objective": "Independently review the exact H3-E05 verifier/QC candidate and return APPROVE/NEEDS_WORK. Compare it to every frozen H3-E05 deliverable and test hook, especially independent real_preview_verifier.py remeasurement/cross-binding of every placement/refinement/source/decision/digest and multi-source lineage. Do not infer completeness from a passing test count. Confirm worker terminal receipt/tree/paths, TDD, required tests, evidence classes and no Gate-3/shared scope expansion. Report whether receipt-lane dependency is closed. Read-only; no product/test/packet edits. Commit and non-force push your unique terminal receipt. Git is completion transport; do not wait for parent chat.",
+  "tests_to_check": [
+    "Worker reports 55 passed on exact candidate; independently rerun same focused suite if verifying execution evidence.",
+    "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "git diff --check"
+  ],
+  "required_checks": [
+    "candidate exact SHA/tree match Git and worker receipt",
+    "terminal receipt remote and paths in frozen G05 allowlist",
+    "verifier independent multi-placement/source/digest contract met",
+    "TechnicalQC evidence class MEASURED and separate from human editorial evidence",
+    "receipt-lane prerequisite ordered lineage/attempt identifiers present or accurately remains open",
+    "no unauthorized scope",
+    "requested and observed routing separate"
+  ],
+  "forbidden": [
+    "No source/test/packet edits",
+    "No test environment mutations shared across project",
+    "No protected/archive media",
+    "No production/export",
+    "No provider/model operations",
+    "No Gate-3 plan_digest semantics changes",
+    "No canonical-main integration",
+    "No shared Atlas authority edits"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_commit_non_force_push_required": true
+  }
+}

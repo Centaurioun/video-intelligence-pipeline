@@ -1,0 +1,26 @@
+{
+  "schema_version": "area-e-peer-terminal-reconciliation.v1",
+  "receipt_id": "H3-E05-verifier-qc-writer-g05-terminal-reconciliation",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "candidate_branch": "execution/h3-e05-verifier-qc-20261007-g05",
+  "base_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "base_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+  "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+  "terminal_branch_head": "254a91a5d2b5fe2c81caeb4ffbf77ea4ed2038b0",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G05/g05.json",
+  "terminal_receipt_blob": "f09f2d2ab6ef56e7188d45cfea83aba28dea765f",
+  "worker_terminal_status": "DONE",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g05.json",
+    "src/vip_fvs/real_preview_qc.py",
+    "tests/vip_fvs/unit/test_real_preview_qc.py"
+  ],
+  "review_and_exact_verification": "PENDING",
+  "disposition": "CANDIDATE_DURABLE_PENDING_GATING_REVIEW_AND_EXACT_VERIFICATION",
+  "open_review_question": "Frozen H3-E05 core requires generalizing real_preview_verifier.py for independent multi-placement/source/decision/lineage checks. Candidate changed paths omit real_preview_verifier.py; exact review must decide whether current verifier meets that contract.",
+  "receipt_writer_dependency": "G05 receipt writer terminal BLOCKED because verifier/QC interface lacks ordered lineage and attempt binding; re-scope only after this candidate is accepted."
+}
