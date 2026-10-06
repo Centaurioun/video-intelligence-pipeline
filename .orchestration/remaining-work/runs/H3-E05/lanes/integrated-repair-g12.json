@@ -1,0 +1,61 @@
+{
+  "schema_version": "remaining-work-lane-state.v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G12",
+  "worker_mode": "PEER_THREAD",
+  "status": "BLOCKED",
+  "base": {
+    "sha": "14eacfb15747928542a58060471eeac541f5860c",
+    "tree": "cd45e4504e07039ccac73662b0ef56d7cdf28c8d"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g12",
+    "product_commit": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+    "product_tree": "066c21c669e3df4b69e04ae49ba6a9ab931061e4",
+    "changed_paths": [
+      "src/vip_fvs/real_preview_receipt.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ]
+  },
+  "implementation": {
+    "summary": "Successful verifier and technical_qc artifact JSON must each contain a non-empty attempt_id exactly matching the receipt attempt_id; separate adversarial cases cover omission from each artifact.",
+    "contract_deltas": [],
+    "problems": [
+      {
+        "id": "H3-E05-G12-P1",
+        "status": "OPEN",
+        "summary": "Two existing unit tests in the required focused suite expect successful referenced artifacts without artifact-level attempt_id. They now fail under the packet-required behavior; the unit test path is outside the frozen G12 write domain."
+      }
+    ],
+    "preserved_dependencies": {
+      "H3-E03": "50065fd071c17b3d014c5e0990055511716dd374",
+      "H3-E04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+    }
+  },
+  "tdd": {
+    "behavioral_red_on_exact_base": [
+      "Both parameterized omission cases were run before the source edit against exact base 14eacfb15747928542a58060471eeac541f5860c.",
+      "Verifier artifact missing attempt_id: FAILED as expected because no ValueError was raised.",
+      "Technical QC artifact missing attempt_id: FAILED as expected because no ValueError was raised."
+    ],
+    "green": false,
+    "green_evidence": "New omission tests pass after the fix. The required G10 focused suite returns 57 passed and 2 failed: test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests and test_succeeded_receipt_revalidates_output_and_root use referenced JSON artifacts containing only status=PASS. Both are in tests/vip_fvs/unit/test_real_preview_receipt.py, outside the G12 write domain."
+  },
+  "focused_tests": {
+    "required_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "required_result": "57 passed, 2 failed",
+    "excluding_conflicting_fixtures": "57 passed, 2 deselected",
+    "py_compile": "PASS",
+    "diff_check": "PASS"
+  },
+  "workspace_checks": {
+    "workspace_verifier": "FAIL: local branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE",
+    "secret_scan": "PASS: high-confidence tracked-file secret scan had no matches",
+    "main_observation": {
+      "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+    }
+  },
+  "push_status": "PRODUCT_COMMIT_NON_FORCE_PUSHED; TERMINAL_RECEIPT_PENDING_PUSH",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G12/g12.json"
+}
