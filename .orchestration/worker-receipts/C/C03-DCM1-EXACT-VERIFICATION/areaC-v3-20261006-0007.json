@@ -1,0 +1,73 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-DCM1-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0007",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "status": "NEEDS_CONTEXT",
+  "verification_status": "NOT_VERIFIED",
+  "candidate": {
+    "branch": "integration/c03-dcm1-20261006-areaC-v3-0001",
+    "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "candidate_terminal_head": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+    "base_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "verification_base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "verification_base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "origin_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration_sha": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+    "candidate_manifest_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "candidate_manifest_status": "NOT_PRESENT_AT_CANDIDATE_SHA; expected sha256 f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a"
+  },
+  "test_results": [
+    {
+      "command": "git diff --name-status 2cd6095587a957575f02c2b996e881ee26c6285a...da993f1f009486d9b092fa6325db965882cc2e09; verify path set against terminal candidate path_blob_map and compare every candidate blob",
+      "exit_status": 0,
+      "result": "exactly 18 changed paths: 14 modified, 4 added, 0 deleted; exact path set and all 18 candidate blobs match the terminal candidate receipt path_blob_map; the referenced materialization manifest is absent at candidate SHA, so target_blob comparison against that file is unavailable"
+    },
+    {
+      "command": "git diff --check 2cd6095587a957575f02c2b996e881ee26c6285a...da993f1f009486d9b092fa6325db965882cc2e09",
+      "exit_status": 0,
+      "result": "passed"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_space.py experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_search.py experiments/persistent_local_index/tests/test_search_materialization.py",
+      "exit_status": 0,
+      "result": "160 passed in 6.96s"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/integration/test_multi_source_indexing.py",
+      "exit_status": 0,
+      "result": "48 passed in 0.25s"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/vip_fvs experiments/persistent_local_index",
+      "exit_status": 0,
+      "result": "passed"
+    },
+    {
+      "command": "scripts/verify-workspace.sh",
+      "exit_status": 1,
+      "result": "three findings: local branch is not main (verification lane active); reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; source authorization verifier reports src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py as outside its current allowlist. These are recorded workspace-verifier findings; verifier/source authorization was not changed."
+    },
+    {
+      "command": "gitleaks git --log-opts='2cd6095587a957575f02c2b996e881ee26c6285a..da993f1f009486d9b092fa6325db965882cc2e09' --redact=100",
+      "exit_status": 0,
+      "result": "1 commit scanned; approximately 100372 bytes (100.37 KB); no leaks found"
+    }
+  ],
+  "workspace_verifier_findings": [
+    "local branch is not main (verification lane is required)",
+    "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+    "source authorization verifier reported src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py as outside the current allowlist"
+  ],
+  "limitations": [
+    "The packet-referenced dcm1-materialization-manifest.json is not present at the candidate SHA. Exact path/blob verification used the immutable candidate terminal receipt path_blob_map; direct target_blob verification against the referenced manifest could not be performed."
+  ],
+  "real_model_or_media_used": false,
+  "terminal_receipt_push_mode": "NON_FORCE"
+}
