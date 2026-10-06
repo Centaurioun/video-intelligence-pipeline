@@ -76,9 +76,9 @@
     },
     {
       "id": "persistent_index_indexer",
-      "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
       "kind": "GIT_BLOB",
-      "source": "experiments/persistent_local_index/indexer.py@main"
+      "source": "experiments/persistent_local_index/indexer.py@44a7d4d931d5219efc781f8da54fab850ba8bcc1"
     },
     {
       "id": "persistent_index_search",
@@ -355,6 +355,12 @@
       "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701",
       "kind": "GIT_BLOB",
       "source": "src/vip_fvs/semantic_index.py@73959e08ce962d9d21d294b29a703afc69e54009"
+    },
+    {
+      "id": "locator_source_observation_semantics_v1",
+      "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "kind": "GIT_BLOB",
+      "source": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md@113f3597d772d9eeecb2ddbea22cc794e23d4e6b"
     }
   ]
 }

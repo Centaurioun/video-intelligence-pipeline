@@ -13,10 +13,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from persistent_local_index.indexer import discover_inputs, index_inputs, index_one_source
+import persistent_local_index.indexer as indexer_module
+from persistent_local_index.indexer import (
+    discover_inputs,
+    index_inputs,
+    index_one_source,
+)
 from persistent_local_index.media import sha256_file
 from persistent_local_index.model_space import load_manifest
 from persistent_local_index.storage import (
+    WriterLock,
     connect_db,
     open_or_create_generation,
     read_committed_counts,
@@ -240,6 +246,76 @@ def test_failed_source_is_reported_in_summary(index_root: Path, tmp_path: Path):
     assert failures[0].row_start is None
 
 
+def test_staging_creation_failure_isolated_and_later_source_continues(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    media = tmp_path / "media"
+    failed_source = synth_video(media / "a-fails-at-staging.mp4", seconds=5.0)
+    later_source = synth_video(media / "b-indexes.mp4", colour="blue", seconds=5.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    original_mkdir = Path.mkdir
+    injected = []
+
+    def broken_failure_recorder(*_args, **_kwargs):
+        raise RuntimeError("synthetic failure recorder failure")
+
+    def fail_after_partial_staging_creation(
+        path: Path, mode=0o777, parents=False, exist_ok=False
+    ):
+        path = Path(path)
+        if (
+            path.parent == generation.staging
+            and path.name.startswith("source-")
+            and not injected
+        ):
+            original_mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
+            injected.append(path)
+            raise OSError("synthetic staging mkdir failure " + "x" * 600)
+        return original_mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
+
+    monkeypatch.setattr(Path, "mkdir", fail_after_partial_staging_creation)
+    monkeypatch.setattr(indexer_module, "_record_failure", broken_failure_recorder)
+
+    summary = index_inputs(media, index_root, spec, make_image_embedder())
+
+    assert [result.path for result in summary.results] == [
+        str(failed_source), str(later_source)
+    ]
+    assert [result.disposition for result in summary.results] == ["FAILED", "INDEXED"]
+    assert summary.failed == summary.indexed == 1
+    assert len(summary.results[0].error or "") == 500
+    assert (summary.results[0].error or "").startswith(
+        "OSError:synthetic staging mkdir failure"
+    )
+    assert injected and not injected[0].exists()
+
+    failed_digest = sha256_file(failed_source)
+    later_digest = sha256_file(later_source)
+    conn = connect_db(generation)
+    try:
+        assert conn.execute(
+            "SELECT 1 FROM source_locations WHERE path=?", (str(failed_source),)
+        ).fetchone() is None
+        assert conn.execute(
+            "SELECT 1 FROM source_locations WHERE path=?", (str(later_source),)
+        ).fetchone() is not None
+        assert conn.execute(
+            "SELECT 1 FROM source_objects WHERE source_sha256=?", (failed_digest,)
+        ).fetchone() is None
+        assert conn.execute(
+            "SELECT state FROM source_objects WHERE source_sha256=?", (later_digest,)
+        ).fetchone()[0] == "COMPLETE"
+        assert conn.execute(
+            "SELECT COUNT(*) FROM samples WHERE source_sha256=?", (failed_digest,)
+        ).fetchone()[0] == 0
+        assert conn.execute(
+            "SELECT COUNT(*) FROM samples WHERE source_sha256=?", (later_digest,)
+        ).fetchone()[0] > 0
+    finally:
+        conn.close()
+
+
 def test_empty_directory_yields_empty_summary(index_root: Path, tmp_path: Path):
     media = tmp_path / "media"
     media.mkdir(parents=True)
@@ -273,3 +349,132 @@ def test_vectors_file_never_shrinks_below_committed_across_runs(
     index_one_source(media / "a.mp4", generation, spec, embedder)
     assert generation.vectors.stat().st_size == size_after_first
     assert size_after_first == first.row_end * ROW_WIDTH
+
+
+def test_remove_nonlast_duplicate_location_keeps_object_and_samples_active(
+    index_root: Path, tmp_path: Path
+):
+    media = tmp_path / "media"
+    original = synth_video(media / "original.mp4", seconds=10.0)
+    alias = media / "alias.mp4"
+    shutil.copy2(original, alias)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    embedder = make_image_embedder()
+    index_one_source(original, generation, spec, embedder)
+    index_one_source(alias, generation, spec, embedder)
+
+    result = indexer_module.remove_source_location(index_root, spec, alias)
+
+    conn = connect_db(generation)
+    obj = conn.execute(
+        "SELECT state, active FROM source_objects WHERE source_sha256=?",
+        (sha256_file(original),),
+    ).fetchone()
+    active_samples = conn.execute(
+        "SELECT COUNT(*) FROM samples WHERE source_sha256=? AND active=1",
+        (sha256_file(original),),
+    ).fetchone()[0]
+    locations = conn.execute(
+        "SELECT path FROM source_locations WHERE source_sha256=?",
+        (sha256_file(original),),
+    ).fetchall()
+    conn.close()
+
+    assert result.removed is True
+    assert result.object_superseded is False
+    assert (obj["state"], obj["active"]) == ("COMPLETE", 1)
+    assert active_samples > 0
+    assert [row["path"] for row in locations] == [str(original)]
+
+
+def test_remove_last_location_supersedes_object_and_deactivates_samples(
+    index_root: Path, tmp_path: Path
+):
+    source = synth_video(tmp_path / "media" / "only.mp4", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    index_one_source(source, generation, spec, make_image_embedder())
+
+    result = indexer_module.remove_source_location(index_root, spec, source)
+
+    conn = connect_db(generation)
+    obj = conn.execute(
+        "SELECT state, active FROM source_objects WHERE source_sha256=?",
+        (sha256_file(source),),
+    ).fetchone()
+    active_samples = conn.execute(
+        "SELECT COUNT(*) FROM samples WHERE source_sha256=? AND active=1",
+        (sha256_file(source),),
+    ).fetchone()[0]
+    conn.close()
+    assert result.removed is True
+    assert result.object_superseded is True
+    assert (obj["state"], obj["active"]) == ("SUPERSEDED", 0)
+    assert active_samples == 0
+
+
+def test_remove_unknown_location_is_idempotent_and_preserves_counts(
+    index_root: Path, tmp_path: Path
+):
+    source = synth_video(tmp_path / "media" / "indexed.mp4", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    index_one_source(source, generation, spec, make_image_embedder())
+    vectors_before = generation.vectors.read_bytes()
+    manifest_before = load_manifest(generation.manifest)
+    conn = connect_db(generation)
+    counts_before = read_committed_counts(conn)
+    conn.close()
+
+    missing = tmp_path / "media" / "never-indexed.mp4"
+    result = indexer_module.remove_source_location(index_root, spec, missing)
+    repeated = indexer_module.remove_source_location(index_root, spec, missing)
+
+    conn = connect_db(generation)
+    counts_after = read_committed_counts(conn)
+    active_before_after = conn.execute(
+        "SELECT source_sha256, active FROM source_objects ORDER BY source_sha256"
+    ).fetchall()
+    conn.close()
+    assert result.removed is repeated.removed is False
+    assert result.source_sha256 is repeated.source_sha256 is None
+    assert result.object_superseded is repeated.object_superseded is False
+    assert counts_after == counts_before
+    assert [(r["source_sha256"], r["active"]) for r in active_before_after] == [
+        (sha256_file(source), 1)
+    ]
+    assert generation.vectors.read_bytes() == vectors_before
+    assert load_manifest(generation.manifest)["generation_id"] == manifest_before["generation_id"]
+
+
+def test_remove_location_does_not_decode_embed_or_mutate_vector_prefix(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    source = synth_video(tmp_path / "media" / "indexed.mp4", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    index_one_source(source, generation, spec, make_image_embedder())
+    vectors_before = generation.vectors.read_bytes()
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("source processing must not run during location removal")
+
+    monkeypatch.setattr(indexer_module, "probe_stream", forbidden)
+    monkeypatch.setattr(indexer_module, "sample_one_pass", forbidden)
+    monkeypatch.setattr(indexer_module, "make_thumbnail", forbidden)
+    result = indexer_module.remove_source_location(index_root, spec, source)
+
+    assert result.removed is True
+    assert generation.vectors.read_bytes() == vectors_before
+
+
+def test_remove_location_uses_existing_writer_lock(index_root: Path, tmp_path: Path):
+    source = synth_video(tmp_path / "media" / "indexed.mp4", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    index_one_source(source, generation, spec, make_image_embedder())
+
+    with WriterLock(generation.lock):
+        with pytest.raises(RuntimeError, match="CONCURRENT_WRITER"):
+            indexer_module.remove_source_location(index_root, spec, source)

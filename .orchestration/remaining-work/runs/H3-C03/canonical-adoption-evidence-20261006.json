@@ -1,0 +1,217 @@
+{
+  "schema_version": "remaining-work-c03-canonical-adoption-evidence.v1",
+  "goal_id": "C03_CANONICAL_ADOPTION_AND_C04_AUTHORITY_RECONCILIATION",
+  "status": "C03_ACCEPTED_CANDIDATE_MATERIALIZED_ON_ISOLATED_CANONICAL_ADOPTION_BRANCH",
+  "canonical_base": {
+    "ref": "origin/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "area_authority": {
+    "ref": "controller/area/C",
+    "head": "3158240aa2d7c10698f441d014519924876aa269"
+  },
+  "approved_plan": {
+    "ref": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+  },
+  "accepted_launch_pack_C": {
+    "sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e"
+  },
+  "dependency_closure": {
+    "execution_base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "execution_base_A_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "activation_head_B_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "activation_head_B_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "reconciliation_ref": ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json",
+    "reconciliation_blob": "7b066e5e966d02881681b25d034782ed989088e6",
+    "materialized_product_blob_count": 18,
+    "materialized_target_blobs": {
+      "experiments/persistent_local_index/indexer.py": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "experiments/persistent_local_index/search.py": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+      "experiments/persistent_local_index/tests/test_indexer.py": "63112f37840b8593db64b7fef69d2e3d173b78dd",
+      "experiments/persistent_local_index/tests/test_model_space.py": "4a2700d1a9e323bea928a96bd9b884e8f3e72dd8",
+      "experiments/persistent_local_index/tests/test_search.py": "637b65d320681d2f1ed59f3f9d7e7d8da26d4d96",
+      "experiments/persistent_local_index/tests/test_search_materialization.py": "a1b49b42e54837bee6918f90445defac26eb49ec",
+      "experiments/persistent_local_index/tests/test_source_lifecycle.py": "c5fc4cca11514b1fef239f195542b692d4cc9ea8",
+      "experiments/persistent_local_index/tests/test_storage.py": "c15d54d605c9ad6bdcca29f8c34c230003378bba",
+      "src/vip_fvs/local_semantic.py": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+      "src/vip_fvs/multi_source_index.py": "53779f9b45fdf7034666a5d28c0fae996180e865",
+      "src/vip_fvs/retrieval_adapter.py": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "src/vip_fvs/semantic_index.py": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "src/vip_fvs/source_adapter.py": "2d8798d97834b27c87965b98cde2fa52408f370f",
+      "tests/vip_fvs/integration/test_multi_source_indexing.py": "4b95a441665d06e71c343eef95d91c01e7900f65",
+      "tests/vip_fvs/unit/test_local_semantic.py": "8224b06fa1bac42d8e75f9db56703c368ddfc1ba",
+      "tests/vip_fvs/unit/test_retrieval_adapter.py": "229c8410e0c620c28e5706326b544b5558c59ced",
+      "tests/vip_fvs/unit/test_semantic_index.py": "b100b89964cde75a68a1b4eec8834e58acda39b7",
+      "tests/vip_fvs/unit/test_source_adapter.py": "e3f608c1d7c313c4dbc4924fb02760682d4d60b1"
+    },
+    "indexer_transition": {
+      "contract_id": "persistent_index_indexer",
+      "previous_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "current_fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "producer": "H3-C02",
+      "target_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "ledger_transition": "v2 appends the exact H3-C02 third edge while preserving the v1 prefix"
+    },
+    "dcm1_manifest": {
+      "commit": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+      "tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+      "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+      "blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+      "sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a"
+    }
+  },
+  "frozen_core": {
+    "version": "h3-c03-core-v1.0.3",
+    "path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+    "markdown_blob": "63576a3a804e7075a5f4c7881c58fdddde308338",
+    "metadata_blob": "0ec0196b9d88e07019371c2d92e1c25ba7240c91",
+    "sha256": "ecf688848892e4072f9f17324a6aa379c6c0a3fc8bf9947af87e49b462aa115a"
+  },
+  "reconciled_overlay": {
+    "path": ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+    "blob": "e468df103651132e8d98ff914c8b8f8f7cb92277",
+    "sha256": "e09158e469395725f0cd96bb3edf13948e155c78ef4d7c6e71a76f43e4aca747",
+    "version": "h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0"
+  },
+  "accepted_candidate": {
+    "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "terminal_head": "2c54144fabab0ac048af17fc112770c870cadc22",
+    "base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "product_blobs": {
+      "src/vip_fvs/multi_source_lifecycle.py": "1a23cb2fd3758b3b0c147bb3863c7fbe1d5bf5c1",
+      "tests/vip_fvs/integration/test_multi_source_lifecycle.py": "2f4106bf3b49d7f26c2b0faa9d4655e0fd5939c4"
+    }
+  },
+  "accepted_gates": {
+    "initial_review": {
+      "status": "APPROVE_SUPPLEMENTED",
+      "head": "fc82cbfd911f8fc807681b275f69c04e8163ecdf",
+      "path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081.json",
+      "blob": "820c6e06cfdb97dddbacad74eaa7fe152e2d8f75"
+    },
+    "complete_scope_review": {
+      "status": "APPROVE",
+      "head": "75a60b42a97c4b892183d3c9aba7871b5bbeb0a6",
+      "path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083.json",
+      "blob": "b588dbe6c5d77add062203c234073928382bcdb1"
+    },
+    "exact_verification": {
+      "status": "VERIFIED_PASS",
+      "head": "17ae71299b7ed8b63ef110ff8f3bc236ff205d39",
+      "path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082.json",
+      "blob": "d4fcd19fe3601630f7235248eb060f952265a8b1"
+    }
+  },
+  "successor_authority_boundary": {
+    "request_id": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01",
+    "status": "RESOLVED",
+    "selected_option": "A",
+    "decision_ref": "controller/area/C@3158240aa2d7c10698f441d014519924876aa269:.orchestration/area-control/C/ledger/c03-successor-authority-owner-decision-20261006.json",
+    "interpretation": "Successor-enumeration/snapshot authority is excluded from current C03 completion criteria and remains separate future work.",
+    "stale_proposal_reconciliation": "The historical canonical-adoption proposal still says this request is unresolved. That text is preserved unchanged as stale operational metadata; the authoritative owner decision above is RESOLVED Option A and controls this candidate."
+  },
+  "canonical_transition": {
+    "C03": "VERIFIED",
+    "C04": "PLANNED_NOT_LAUNCHED_PENDING_SEPARATE_CANONICAL_ADOPTION_ACCEPTANCE",
+    "C05": "PLANNED_LOCKED_PENDING_ACCEPTED_C04_AND_FRESH_B05_SOURCE_CONSUMER_AUTHORITY_RECONCILIATION"
+  },
+  "canonical_main_mutated": false,
+  "authority_artifacts": {
+    "indexer_transition_ledger": {
+      "path": ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+      "blob": "dbe7bbfb22ead9fa6288e6eb4518c917b37c7c21",
+      "schema_path": "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+      "schema_blob": "00a700c4513cefdcffd2f54f1085d4335a45c20e"
+    },
+    "registry_changes": {
+      "persistent_index_indexer": {
+        "old": "b61db24259cf53f76b687ea572c24bee0037295b",
+        "new": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+        "producer": "H3-C02",
+        "source_commit": "44a7d4d931d5219efc781f8da54fab850ba8bcc1"
+      },
+      "locator_source_observation_semantics_v1": {
+        "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+        "path": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md",
+        "blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+        "source_commit": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b"
+      }
+    },
+    "registry_scope": "The canonical registry advances only persistent_index_indexer to the accepted H3-C02 result and adds the exact consumed locator semantics artifact; unrelated Execution Base A registry deltas remain excluded."
+  },
+  "historical_area_evidence_refs": {
+    "candidate_acceptance": {
+      "ref": "controller/area/C@3158240aa2d7c10698f441d014519924876aa269:.orchestration/area-control/C/ledger/c03-v103-candidate-acceptance-20261006.json",
+      "blob": "5c935d8867af4cae17a9017466c4fa31a1ce8fb6"
+    },
+    "historical_adoption_proposal": {
+      "ref": "controller/area/C@3158240aa2d7c10698f441d014519924876aa269:.orchestration/area-control/C/ledger/c03-v103-canonical-adoption-proposal-20261006.json",
+      "blob": "f3358c3a37c86a51ca3727804c73d645d573f41c",
+      "preserved_unchanged": true,
+      "stale_owner_boundary_language_reconciled_by": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 RESOLVED Option A"
+    },
+    "owner_decision": {
+      "ref": "controller/area/C@3158240aa2d7c10698f441d014519924876aa269:.orchestration/area-control/C/ledger/c03-successor-authority-owner-decision-20261006.json",
+      "blob": "3c541859a295ee29befa95028f2ba4ba3e9676cf",
+      "status": "RESOLVED",
+      "selected_option": "A"
+    }
+  },
+  "accepted_dependency_H3_C02": {
+    "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+    "status": "VERIFIED",
+    "core_version": "h3-c02-core-v1.0.2",
+    "core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.2/core.md",
+    "core_sha256": "13f0a14c07dc2cfc631ac65f55af22bc365f5ab3fcdefa5c5ac02b5c7c3ca247",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json",
+    "verification_ref": ".orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md",
+    "adoption_receipt_ref": ".orchestration/remaining-work/runs/H3-C02/controller-adoption-p008-verified-20261005.json",
+    "produced_indexer_fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+  },
+  "verification_support": {
+    "transition_and_preflight_implementation": {
+      "accepted_execution_base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "files": {
+        "scripts/remaining_work_contracts.py": "d9514d155e853307cca627e2937e97a49094e0ba",
+        "scripts/verify-remaining-work-atlas.py": "a72ad0394a12370268ca273bb804d02f05e056d1",
+        "scripts/preflight-remaining-work-launch.py": "53715c1f9d0150e034807278e1d824a5da2ddb6b",
+        "scripts/remaining_work_materialized_base.py": "9cc6e71ed4d0dfed8b0fa8ef37261984dda63339",
+        "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json": "fe2cc771f4a4da933e488770cd8f9a84a9adf92a",
+        "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json": "00a700c4513cefdcffd2f54f1085d4335a45c20e",
+        "tests/scripts/fixtures/contract_transition_ledger.py": "b8c43dea3102dd1fd99c90979851fae37b5a83c0",
+        "tests/scripts/test_materialized_base_validation.py": "a6a74800dfc02381d964f627e425457ae5c3f9f1",
+        "tests/scripts/test_preflight_remaining_work_launch.py": "924eac18752dde69bd1bad0692155c70aa885c81"
+      }
+    },
+    "separately_accepted_test_support": {
+      "task4_candidate_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "task4_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+      "task4_files": {
+        "tests/scripts/test_contract_transition_ledger_schema.py": "2c812a3a8722efb5627ab391541b7b8117bc4013",
+        "tests/scripts/test_remaining_work_contracts.py": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6"
+      },
+      "task5_candidate_sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "task5_tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+      "task5_files": {
+        "tests/scripts/test_verify_remaining_work_atlas.py": "2e5cf992d5a074475b2bd5f9ddc5a368235f31ea"
+      }
+    },
+    "why_required": "Canonical main verifier rejected the accepted historical B01/B02 indexer inputs and had no ordered-ledger validation. These exact accepted verifier/preflight changes and test-support candidates are required to represent and validate the accepted H3-C02-to-C03 authority chain; no generic Atlas architecture changes were added."
+  },
+  "adoption_candidate_core": {
+    "branch": "codex/c03-canonical-adoption",
+    "sha": "28f2801a872fd58c169de27bc440b215f809829b",
+    "tree": "673f6ae3c15d2b0ffb1aa71222c47aff566d4f25",
+    "base": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "targeted_validation": {
+    "atlas_verifier": "PASS",
+    "c03_lifecycle_tests": "38 passed",
+    "c02_indexing_tests": "30 passed",
+    "contract_transition_tests": "38 dots observed; command exited successfully",
+    "git_diff_check": "PASS"
+  }
+}

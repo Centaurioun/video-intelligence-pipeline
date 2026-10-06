@@ -319,6 +319,50 @@ def test_indexed_path_keeps_input_validation_contract():
         exact_top_k_indexed(vectors, _axis(0), np.ones(7, dtype=bool), lambda ids: {}, 1)
 
 
+def test_missing_candidate_metadata_does_not_hide_next_returnable_row():
+    """A missing high-score row is unknown and must not consume the Top-K slot."""
+    vectors = _matrix(_axis(0), _axis(0) * 0.9)
+    metadata = _metadata(
+        (1, True, "b" * 64, 0, 1, 1000, True),
+    )
+    hits = exact_top_k_indexed(
+        vectors,
+        _axis(0),
+        np.ones(2, dtype=bool),
+        lambda row_ids: {row_id: metadata[row_id] for row_id in row_ids if row_id in metadata},
+        1,
+    )
+    assert [hit.row_id for hit in hits] == [1]
+
+
+def test_backfill_fetches_only_remaining_slots_and_expands_boundary_ties():
+    """Backfill is bounded by open Top-K slots, including ties at that boundary."""
+    scores = np.asarray([1.0, 0.95, 0.9, 0.8, 0.8, 0.7], dtype=np.float64)
+    vectors = _matrix(*[_axis(0, float(score)) for score in scores])
+    metadata = _metadata(
+        (0, True, "a" * 64, 0, 1, 1000, True),
+        (3, True, "d" * 64, 0, 1, 1000, True),
+        (4, True, "e" * 64, 0, 1, 1000, True),
+    )
+    fetch_calls: list[list[int]] = []
+
+    def fetch(row_ids):
+        fetch_calls.append(list(row_ids))
+        return {row_id: metadata[row_id] for row_id in row_ids if row_id in metadata}
+
+    hits = exact_top_k_indexed(
+        vectors,
+        _axis(0),
+        np.ones(6, dtype=bool),
+        fetch,
+        3,
+        scores=scores,
+    )
+
+    assert [hit.row_id for hit in hits] == [0, 3, 4]
+    assert fetch_calls == [[0, 1, 2], [3, 4]]
+
+
 # --------------------------------------------------------------------------
 # 2. equivalence on a real generation (storage contract, still no media)
 # --------------------------------------------------------------------------
@@ -477,6 +521,29 @@ def test_inactive_row_excluded_without_full_metadata_map(tmp_path: Path, monkeyp
     assert hits
     assert all(hit.row_id != COMMITTED_ROWS - 1 for hit in hits)
     assert len(built) <= 2 * TOP_K
+
+
+def test_query_never_opens_registered_source_media(monkeypatch, tmp_path: Path):
+    """Search may return source provenance but must not read source bytes."""
+    index_root, spec, _ = _synthetic_index(tmp_path)
+    source_path = "/synthetic-fixture/source-000000.mp4"
+    real_open = Path.open
+    opened_sources: list[str] = []
+
+    def guarded_open(path: Path, *args, **kwargs):
+        if str(path) == source_path:
+            opened_sources.append(str(path))
+            raise AssertionError("query opened registered source media")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guarded_open)
+    hits = query_generation(
+        index_root, spec, ["q"], _fixed_query(), top_k=TOP_K
+    )["q"]
+
+    assert hits
+    assert all(hit.source_path == source_path for hit in hits)
+    assert opened_sources == []
 
 
 def _fixed_query():

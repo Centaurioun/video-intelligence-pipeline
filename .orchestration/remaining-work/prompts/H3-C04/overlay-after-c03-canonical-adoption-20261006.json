@@ -1,0 +1,34 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-C04",
+  "version": "h3-c04-overlay-after-c03-canonical-adoption-v1.0.0",
+  "base_sha": "28f2801a872fd58c169de27bc440b215f809829b",
+  "dependency_heads": {
+    "H3-C03": "59c23f3dfd5922994c19919c809a2aab9485334b"
+  },
+  "branch": null,
+  "worktree": null,
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "contract_fingerprints": {
+    "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+    "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+  },
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "28f2801a872fd58c169de27bc440b215f809829b",
+  "c03_accepted_candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+  "c03_accepted_candidate_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+  "c03_canonical_adoption_commit": "28f2801a872fd58c169de27bc440b215f809829b",
+  "launch_disposition": "NOT_LAUNCHED_WAITING_FOR_CANONICAL_ADOPTION_ACCEPTANCE",
+  "canonical_adoption_required": true,
+  "c04_product_execution_authorized": false
+}
