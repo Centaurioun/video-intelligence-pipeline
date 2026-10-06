@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-controller-overlay-preflight-v1",
+  "task_id": "H3-E04-SUCCESSOR-AUTHORITY",
+  "worker_mode": "CONTROLLER_INLINE",
+  "proposal_overlay_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-001.json",
+  "proposal_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+  "accepted_predecessor_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "accepted_predecessor_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "frozen_h3_e04_core_ref": "refs/heads/main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "frozen_h3_e04_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+  "checks": {
+    "frozen_core_identity": "PASS",
+    "accepted_predecessor_exact": "PASS",
+    "old_real_plan_fingerprint_matches_frozen_core": "PASS",
+    "new_real_plan_fingerprint_matches_accepted_candidate_blob": "PASS",
+    "all_other_consumed_contracts_preserved": "PASS",
+    "overlay_keeps_h3_e04_not_launched_and_does_not_widen_scope": "PASS"
+  },
+  "contract_delta": {
+    "contract_id": "vip_fvs_real_plan",
+    "old": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+    "new": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "disposition": "SELF_PREFLIGHT_PASS; INDEPENDENT REVIEW AND EXACT VERIFICATION STILL GATE ADOPTION",
+  "preflight_command": "Read current main H3-E04 core and proposal JSON; resolve accepted H3-E03 file blob from exact commit; compare dependency/base SHA, old and new fingerprints, and all preserved consumed contracts.",
+  "checked_at": "2026-10-06T04:28:51Z"
+}
