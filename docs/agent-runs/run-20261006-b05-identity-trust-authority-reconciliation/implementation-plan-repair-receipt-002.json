@@ -1,0 +1,59 @@
+{
+  "schema": "baux-b05-implementation-plan-repair-receipt.v2",
+  "task": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-REPAIR-002",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "source_base": {
+    "commit": "25e0cb4f67da6130a465b39966e177311a3646b2",
+    "tree": "4839ec8e3160b7d75730b7ca4fd59eee4f430903"
+  },
+  "authorities_reviewed": {
+    "independent_review_receipt": "/Users/yusuf/.codex/worktrees/32d6/video-intelligence-pipeline/docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-review-receipt-002.json",
+    "independent_review_memo": "/Users/yusuf/.codex/worktrees/32d6/video-intelligence-pipeline/docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-independent-review-002.md",
+    "verification_receipt": "/Users/yusuf/.codex/worktrees/421c/video-intelligence-pipeline/docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-verification-receipt-001.json",
+    "verification_memo": "/Users/yusuf/.codex/worktrees/421c/video-intelligence-pipeline/docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-exact-verification-001.md",
+    "design": "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "owner_decision": "docs/decisions/2026-10-06-b05-identity-processor-owner-decision.md",
+    "runtime_policy": "docs/orchestration/AREA_CONTROLLER_RUNTIME_POLICY.md",
+    "writing_plans_skill": "/Users/yusuf/.codex/plugins/cache/openai-curated-remote/superpowers/6.4.2/skills/writing-plans/SKILL.md"
+  },
+  "findings": [
+    {
+      "id": "B05-PLAN-REV-004",
+      "disposition": "RESOLVED_IN_PLAN",
+      "resolution": "Added selected_component_id to the exact five-field ManifestRuntimeProjection and stable component_id to ManifestComponent. Mapping now requires nonempty globally unique inventory IDs, selects exactly one by ID, rejects unknown/duplicate IDs, then compares name, version, revision, and implementation_digest byte-for-byte. Named synthetic cases cover matching ID, unknown ID, duplicate IDs, and equal fields under distinct IDs. ManifestVerifierResultV2 remains NOT_OBSERVED until the Manifest owner freezes its schema/API."
+    },
+    {
+      "id": "B05-PLAN-VERIFY-001",
+      "disposition": "RESOLVED_IN_PLAN",
+      "resolution": "Removed REFUSED from T5PreflightResult. The type has only READY or identity-bound NOT_ADMITTED, requires candidate_identity_sha256 and exact purpose, and has no refusal field. Pre-identity failures return only PreIdentityRefusal without identity/result fields. Synthetic preflight cases assert refusal-only pre-identity behavior and identity-bound NOT_ADMITTED after identity construction. T5 dispatcher prohibition remains explicit."
+    }
+  ],
+  "changed_paths": [
+    "docs/superpowers/plans/2026-10-07-h3-b05-identity-processor-binding-v2-implementation-plan.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-repair-receipt-002.json"
+  ],
+  "checks": {
+    "plan_self_review": "PASS: mapped both findings to exact plan sections; checked type consistency, required synthetic tests, refusal/result boundaries, Manifest NOT_OBSERVED status, and retained dispatch prohibition",
+    "immutable_commit_citations": "PASS: all 9 unique commit references resolve as commit objects",
+    "cited_path_object_checks": "PASS: reviewed source plan/design/owner/runtime/skill and both independent evidence packets at the recorded paths",
+    "targeted_plan_assertions": "PASS: selected component ID, ID selection/rejection, four named mapping tests, NOT_OBSERVED Manifest API, T5 discriminants and identity binding verified",
+    "json_receipt_parse": "PASS: parsed with Python json",
+    "git_diff_check": "PASS: git diff --check clean before commit",
+    "tests": "NOT_RUN: plan-only repair; implementation/test execution prohibited by packet",
+    "candidate_identity_or_admission": "NOT_PERFORMED",
+    "t4_t5_execution_or_dispatch": "NOT_PERFORMED",
+    "push": "NONE"
+  },
+  "result_commit": "RECORDED_IN_COMPACT_HANDOFF",
+  "result_tree": "RECORDED_IN_COMPACT_HANDOFF",
+  "result_identity_note": "The receipt cannot contain its own containing commit/tree without changing those identifiers; exact result commit and tree are supplied in the compact handoff.",
+  "scope_boundary": "Edited only the implementation plan and this receipt. No product implementation, tests, test execution, candidate identity/admission, T4/T5 dispatch or execution, canonical Atlas/main/controller authority change, or push."
+}
