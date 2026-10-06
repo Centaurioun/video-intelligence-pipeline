@@ -158,7 +158,7 @@ def test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot():
     ledger["edges"].append(third)
     assert Draft202012Validator(schema).is_valid(ledger)
 
-    for field in ("result_fingerprint", "producer_task_id", "candidate_commit_sha", "candidate_tree_sha", "source_blob_sha"):
+    for field in ("predecessor_fingerprint", "result_fingerprint", "producer_task_id", "candidate_commit_sha", "candidate_tree_sha", "source_blob_sha"):
         original = third[field]
         third[field] = "0" * 40 if field != "producer_task_id" else "H3-OTHER"
         assert not Draft202012Validator(schema).is_valid(ledger), field
