@@ -568,12 +568,13 @@
   ],
   "active_authority": {
     "task_id": "H3-E04",
-    "accepted_dependency_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
-    "overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
-    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
-    "proposal_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-001.json",
-    "review_receipt": ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-REVIEW/g01.json",
-    "verification_receipt": ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-EXACT-VERIFY/g01.json"
+    "accepted_dependency_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-002.json",
+    "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "proposal_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-002.json",
+    "review_receipt": ".orchestration/worker-receipts/E/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G02/g02.json",
+    "verification_receipt": ".orchestration/worker-receipts/E/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G03/g03.json",
+    "adoption_receipt": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-adoption-20261006-g01.json"
   },
   "active_candidate": {
     "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
@@ -725,7 +726,7 @@
   "latest_e04_provenance_problem": {
     "problem_id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
     "classification": "INPUT_CONTRACT_PROVENANCE_GAP",
-    "status": "RESOLVED_FOR_FOLLOW_ON_CONSUMER_TASK; OVERLAY_SUCCESSOR_GATES_REQUIRED",
+    "status": "RESOLVED_FOR_G12; ACCEPTED_E03_V3_REBOUND; OVERLAY ADOPTED",
     "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
     "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json",
     "accepted_predecessor_sha": "50065fd071c17b3d014c5e0990055511716dd374",
@@ -745,7 +746,8 @@
     "g11_candidate_tree": "ebdaf28b65b452b443fc04bcfe88d0a893154fb3",
     "g11_terminal_branch_head": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
     "g11_terminal_branch_tree": "1e9c26a061586480de6fba5b943075fb48864ee0",
-    "g11_terminal_tree_correction": ".orchestration/area-control/E/receipts/H3-E04-g11-candidate-terminal-tree-correction-20261006-g01.json"
+    "g11_terminal_tree_correction": ".orchestration/area-control/E/receipts/H3-E04-g11-candidate-terminal-tree-correction-20261006-g01.json",
+    "adoption_receipt": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-adoption-20261006-g01.json"
   },
   "latest_e04_g10_checkpoint_reconciliation_correction": ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reference-correction-20261006.json",
   "latest_e04_g10_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json",
@@ -908,7 +910,7 @@
     "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12",
     "accepted_e03_dependency": "50065fd071c17b3d014c5e0990055511716dd374",
     "candidate_base": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
-    "status": "G02_REVIEW_APPROVE; G02_EXACT_FAIL_TREE_CORRECTION_PENDING_G03",
+    "status": "ADOPTED_FOR_G12_PRODUCT_EXECUTION",
     "review_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01.json",
     "verification_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G01.json",
     "review_dispatch": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-review-dispatch-20261006-g01.json",
@@ -938,6 +940,31 @@
     "verification_g03_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G03.json",
     "verification_g03_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
     "verification_g03_dispatch": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-verification-dispatch-20261006-g03.json",
-    "verification_g03_client_thread_id": "client-new-thread:b8245d14-3ce7-4d2a-b0e3-28d326e8dd8b"
+    "verification_g03_client_thread_id": "client-new-thread:b8245d14-3ce7-4d2a-b0e3-28d326e8dd8b",
+    "review_g02_verdict": "APPROVE",
+    "review_g02_head": "058ff4d17bcdd591d3ed9db868b63fbbf69dfbcb",
+    "verification_g03_verdict": "VERIFIED_PASS",
+    "verification_g03_head": "b753d0d5fd51d54fdf9612d1a9c2f240b4b5b380",
+    "adoption_receipt": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-adoption-20261006-g01.json"
+  },
+  "prior_e04_authority": {
+    "task_id": "H3-E04",
+    "accepted_dependency_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "proposal_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-001.json",
+    "review_receipt": ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-REVIEW/g01.json",
+    "verification_receipt": ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-EXACT-VERIFY/g01.json"
+  },
+  "latest_e04_g12": {
+    "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12.json",
+    "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12",
+    "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g12",
+    "launch_base_sha": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+    "launch_base_tree": "1e9c26a061586480de6fba5b943075fb48864ee0",
+    "accepted_e03_dependency_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "status": "PREWRITER_REVIEW_APPROVE_AND_EXACT_VERIFY_PASS; ADOPTED; READY_TO_DISPATCH"
   }
 }
