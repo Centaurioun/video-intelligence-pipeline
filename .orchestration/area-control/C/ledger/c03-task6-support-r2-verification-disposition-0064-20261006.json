@@ -1,0 +1,21 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-EXACT-VERIFICATION",
+  "generation": "areaC-v3-20261006-0064",
+  "candidate_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+  "candidate_tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+  "disposition": "VERIFIED_PASS",
+  "branch": "verify/c03-task6-plan-test-verifier-repair-r2-areaC-v3-0064",
+  "terminal_head": "9938e19ba68c30180b5021564bc8a37128a377bf",
+  "receipt_blob": "b2ea5779f6506b7dddc5b6ed8db26f097f8552a6",
+  "results": {
+    "five_file_suite": "225 passed in 166.89s with exact Task4 two-file overlays in disposable worktree",
+    "canonical_atlas_verifier": "PASS --require-prompt-metadata",
+    "focused_behavior": "2 passed; exact A/B, authenticated C03 positive and ordinary/unauthenticated/stale/wrong-ref negatives verified",
+    "diff_check": "PASS"
+  },
+  "candidate_modified": false,
+  "task6_acceptance": false,
+  "created_at": "2026-10-06T10:28:01Z"
+}
