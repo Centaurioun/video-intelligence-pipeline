@@ -1,0 +1,79 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09",
+  "task_type": "PREWRITER_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "base": {
+    "sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+    "tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+    "branch": "controller/area/E"
+  },
+  "read_only_scope": [
+    ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json",
+    ".orchestration/area-control/E/receipts/E02-reconciled-launch-continuation-terminal-20261006.json",
+    ".orchestration/area-control/E/receipts/E03-successor-overlay-adoption-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json"
+  ],
+  "candidate": {
+    "branch": "review/h3-e05-integrated-repair-20261007-g09",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09/g09.json"
+  },
+  "subject": {
+    "writer_task": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    "writer_task_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+    "overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "objective": "Read-only independent review disposition APPROVE/NEEDS_WORK for exact G09 launch packet. Fetch origin/controller/area/E and verify task packet SHA256 a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c, overlay SHA256 bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5, exact G09 candidate branch/base SHA/tree, accepted E03/E04 dependencies, exclusive write domain, TDD/tests/environment, protected boundaries, and the explicit G06-quiescence gate. Confirm G09 product dispatch remains prohibited until the named Git-backed G06 reconciliation receipt proves quiescence. Do not run product code. Write only your unique immutable terminal receipt, commit and non-force push it.",
+  "execution_environment": {
+    "mode": "PROJECTLESS_TOP_LEVEL_LOCAL",
+    "repository_path": "/private/tmp/area-controller-e-20261005",
+    "peer_worktree_path": "/private/tmp/h3-e05-g09-review",
+    "worktree_command": "git -C /private/tmp/area-controller-e-20261005 worktree add /private/tmp/h3-e05-g09-review review/h3-e05-integrated-repair-20261007-g09",
+    "required_start_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+    "required_start_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+    "do_not_create_branch_from_default": true
+  },
+  "required_checks": [
+    "exact writer task and overlay hashes",
+    "G09 candidate branch exists at exact launch SHA/tree 76e3649eb2f403da3fcdf81769e4581a5e7e3011/63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "accepted E03/E04 dependency SHA/tree matches",
+    "unique exclusive write paths and receipt namespace",
+    "explicit G06-quiescence gate prevents duplicate writer execution until controller reconciliation passes",
+    "TDD, focused tests, environment and protected boundaries match authority",
+    "no product edits, tests, external calls, protected media or production actions"
+  ],
+  "forbidden": [
+    "No product source/test edits",
+    "No controller/task/overlay edits",
+    "No Atlas/shared authority changes",
+    "No provider/model/protected/archive/production operations",
+    "No canonical-main integration",
+    "No list_threads polling or chat waiting"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_commit_non_force_push_required": true
+  }
+}

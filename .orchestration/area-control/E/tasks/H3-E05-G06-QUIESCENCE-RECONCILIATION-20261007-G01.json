@@ -1,0 +1,79 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01",
+  "task_type": "GIT_BACKED_WRITER_QUIESCENCE_RECONCILIATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "base": {
+    "sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+    "tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+    "branch": "controller/area/E"
+  },
+  "read_only_scope": [
+    ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json",
+    ".orchestration/area-control/E/receipts/E02-reconciled-launch-continuation-terminal-20261006.json",
+    ".orchestration/area-control/E/receipts/E03-successor-overlay-adoption-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+    ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G06.json",
+    ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g06.json",
+    ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-writer-dispatch.json"
+  ],
+  "candidate": {
+    "branch": "reconciliation/e05-g06-quiescence-20261007-g01",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01/g01.json"
+  },
+  "objective": "Perform one bounded read-only Git-backed reconciliation of H3-E05 G06 writer ownership/quiescence. Inspect only the specified durable task, dispatch/correction receipts, exact local Git worktree inventory entries, local and remote candidate refs, branch ancestry/base/tree, terminal receipt presence, and any worktree lock/dirty state. Do not use list_threads, wait for chat, infer quiescence from absent remote candidate alone, modify the G06 branch/worktree, or dispatch a duplicate product writer. Classify QUIESCENT_PROVEN only if durable evidence establishes G06 terminal/inactive and no remaining writer ownership; otherwise return QUIESCENCE_NOT_ESTABLISHED with exact observations. Preserve any discovered checkpoint without modification and report its SHA/tree and changed paths.",
+  "execution_environment": {
+    "mode": "PROJECTLESS_TOP_LEVEL_LOCAL",
+    "repository_path": "/private/tmp/area-controller-e-20261005",
+    "peer_worktree_path": "/private/tmp/h3-e05-g06-quiescence-g01",
+    "worktree_command": "git -C /private/tmp/area-controller-e-20261005 worktree add /private/tmp/h3-e05-g06-quiescence-g01 reconciliation/e05-g06-quiescence-20261007-g01",
+    "required_start_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+    "required_start_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+    "do_not_create_branch_from_default": true
+  },
+  "required_checks": [
+    "exact G06 task/overlay/dispatch receipt digests",
+    "worktree inventory has no G06-owned writer checkout or reports its exact ownership/status",
+    "local and remote G06 candidate refs and ancestry are recorded",
+    "G06 terminal receipt existence/status checked",
+    "no inferential quiescence from missing remote ref alone",
+    "G07/G09 product writers remain undispatched pending controller reconciliation",
+    "no worktree/branch modifications and no chat wait"
+  ],
+  "forbidden": [
+    "No product source/test edits",
+    "No G06 branch/worktree modification or cleanup",
+    "No controller/task/overlay edits",
+    "No Atlas/shared authority changes",
+    "No product writer dispatch",
+    "No provider/model/protected/archive/production operations",
+    "No canonical-main integration",
+    "No list_threads polling or chat waiting"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_commit_non_force_push_required": true,
+    "quiescence_disposition": [
+      "QUIESCENT_PROVEN",
+      "QUIESCENCE_NOT_ESTABLISHED"
+    ]
+  }
+}

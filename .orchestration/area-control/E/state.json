@@ -416,7 +416,7 @@
     ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json",
     ".orchestration/area-control/E/receipts/H3-E05-g09-preparation-20261007.json"
   ],
-  "updated_at": "2026-10-06T13:50:00+00:00",
+  "updated_at": "2026-10-06T13:55:00+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -1264,7 +1264,10 @@
       ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G07.json",
       ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G08.json",
       ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G08.json",
-      ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json"
+      ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+      ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09.json",
+      ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G09.json",
+      ".orchestration/area-control/E/tasks/H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01.json"
     ],
     "gates": {
       "g01_review": "NEEDS_WORK",
@@ -1288,7 +1291,10 @@
       "integrated_repair_g07_exact_verification": "PEER_THREAD_HANDLE_MISSING_NO_GIT_EXECUTION",
       "integrated_repair_g07_writer": "LOCKED_UNTIL_G06_QUIESCENCE_AND_G07_PREFLIGHT_PASS",
       "integrated_repair_g08_review": "NEEDS_WORK_RECONCILED",
-      "integrated_repair_g08_exact_verification": "NEEDS_CONTEXT_RECONCILED"
+      "integrated_repair_g08_exact_verification": "NEEDS_CONTEXT_RECONCILED",
+      "integrated_repair_g09_review": "PREPARED_PENDING_DISPATCH",
+      "integrated_repair_g09_exact_verification": "PREPARED_PENDING_DISPATCH",
+      "integrated_repair_g09_writer": "LOCKED_UNTIL_G06_QUIESCENCE_AND_BOTH_G09_PREFLIGHT_GATES_PASS"
     },
     "product_writer_dispatched": true,
     "canonical_main_modified": false,
@@ -1485,7 +1491,7 @@
         "disposition_correction": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json"
       }
     ],
-    "frontier": "G09 writer packet prepared at exact G05 candidate base with a mandatory G06 quiescence dispatch gate; independent prewriter gates pending; no product writer dispatched.",
+    "frontier": "G09 writer packet and G06 quiescence audit prepared. Three independent peer reconciliation/prewriter tasks pending dispatch; G09 product writer remains locked.",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
@@ -1607,7 +1613,15 @@
       "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G09/g09.json",
       "preparation_receipt": ".orchestration/area-control/E/receipts/H3-E05-g09-preparation-20261007.json",
       "dispatch_gate_receipt": ".orchestration/area-control/E/receipts/H3-E05-G06-quiescence-reconciliation-20261007-g01.json",
-      "product_writer_dispatched": false
+      "product_writer_dispatched": false,
+      "review_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09.json",
+      "review_task_sha256": "41ad5f12e04321602c77a641431b3691904096550fcc6c2f0d7e9f29424d2fda",
+      "exact_verify_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G09.json",
+      "exact_verify_task_sha256": "19d508af8e269a8274f07f4c4630bfb0cea59510c1c9213204bc822521393712",
+      "g06_reconciliation_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01.json",
+      "g06_reconciliation_task_sha256": "1f6cfc6c4e0f578cda0925c6a2e5de6cfdd508773e8f74136f6d8e689f17a973",
+      "prewriter_base_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+      "prewriter_base_tree": "01b6f4a81661565a249df3720f0634526fac79d5"
     }
   }
 }
