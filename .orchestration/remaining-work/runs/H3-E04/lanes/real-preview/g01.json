@@ -1,0 +1,42 @@
+{
+  "schema_version": "area-worker-lane-state-v1",
+  "task_id": "H3-E04-REAL-PREVIEW-20261006-g01",
+  "worker_mode": "PEER_THREAD",
+  "status": "NEEDS_CONTEXT",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g01",
+  "base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g01.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g01.json"
+  ],
+  "behavioral_red": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py -k accepted_plan_revision_has_generalized_preview_entrypoint",
+    "result": "EXPECTED_FAILURE",
+    "evidence": "The accepted plan has no render_plan_preview entrypoint."
+  },
+  "tooling": {
+    "ffmpeg": "/opt/homebrew/bin/ffmpeg",
+    "ffprobe": "/opt/homebrew/bin/ffprobe",
+    "pytest_python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "worktree_venv": "MISSING"
+  },
+  "blocker": {
+    "id": "E04-GENERATED-REAL-MEDIA-FIXTURE-001",
+    "status": "NEEDS_CONTEXT",
+    "detail": "The existing real-tools integration fixture fails current ReviewBundle byte-authority revalidation before reaching preview. The multi-plan helper fixture writes generated MP4 bytes that ffmpeg cannot decode (Sample size too large; no decoder). A valid synthetic, byte-authoritative, decodable multi-source fixture is required to demonstrate behavioral GREEN without weakening authority checks. No product implementation was retained because the attempted implementation could not be verified against the required real-tools lifecycle."
+  },
+  "verification": {
+    "required_real_preview_integration": "BLOCKED_BY_INVALID_FIXTURE",
+    "local_semantic_synthetic": "PASS: 7 passed",
+    "local_preview_unit": "PASS within combined run: 6 passed",
+    "git_diff_check": "PASS"
+  },
+  "prohibitions_observed": [
+    "No protected/archive media accessed",
+    "No providers, cloud calls, model downloads, or system tool installation",
+    "No production render/export/publication or Gate promotion",
+    "No files outside packet write paths changed"
+  ],
+  "durable_handoff": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g01.json"
+}
