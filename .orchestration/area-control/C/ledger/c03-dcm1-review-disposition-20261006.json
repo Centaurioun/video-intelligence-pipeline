@@ -1,0 +1,29 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-DCM1-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0006",
+  "worker_mode": "PEER_THREAD",
+  "branch": "review/c03-dcm1-20261006-areaC-v3-0006",
+  "terminal_head": "5fcbe5be9378197d50786e9c8e582aedbb790e72",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-DCM1-INDEPENDENT-REVIEW/areaC-v3-20261006-0006.json",
+  "terminal_receipt_blob": "a998e3882612022b31e86c33b9639a29c4de1e89",
+  "terminal_status": "DONE",
+  "disposition": "APPROVE",
+  "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+  "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+  "branch_integrity": {
+    "terminal_commit_parent": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "terminal_tree": "5d4b12f65f3ece1dbe5a94c5671e29a9b7388de5",
+    "changed_paths": [".orchestration/worker-receipts/C/C03-DCM1-INDEPENDENT-REVIEW/areaC-v3-20261006-0006.json"],
+    "result": "PASS"
+  },
+  "boundary_concerns": [
+    "The two new source ADD paths are in the exact accepted manifest and match owner blobs, but scripts/verify-workspace.sh reports them outside its current source allowlist. The review explicitly limits its approval to exact-byte DCM1 materialization and does not authorize treating these paths as approved for C03 use or launch.",
+    "Reference-pack source/map integrity remains INPUT_NOT_AVAILABLE in scripts/verify-workspace.sh and has no positive integrity evidence."
+  ],
+  "gate_state": "REVIEW_APPROVED_VERIFICATION_PENDING",
+  "next_action": "Wait for the exact verifier receipt for generation 0008 via Git. Do not start Task 3 until its DCM1 gate is reconciled; preserve both review boundary concerns for any future C03 launch readiness decision.",
+  "created_at": "2026-10-06T02:51:51Z"
+}

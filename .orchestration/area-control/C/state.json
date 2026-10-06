@@ -22,7 +22,6 @@
     }
   ],
   "active_tasks": [
-    "C03-DCM1-INDEPENDENT-REVIEW:areaC-v3-20261006-0006",
     "C03-DCM1-EXACT-VERIFICATION:areaC-v3-20261006-0008"
   ],
   "dependency_waits": [
@@ -129,9 +128,11 @@
     ".orchestration/area-control/C/ledger/c03-dcm1-verification-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-dcm1-verification-r1-disposition.json",
     ".orchestration/area-control/C/ledger/c03-dcm1-verification-v2-packet.json",
-    ".orchestration/area-control/C/ledger/c03-dcm1-verification-v2-dispatch.json"
+    ".orchestration/area-control/C/ledger/c03-dcm1-verification-v2-dispatch.json",
+    ".orchestration/worker-receipts/C/C03-DCM1-INDEPENDENT-REVIEW/areaC-v3-20261006-0006.json",
+    ".orchestration/area-control/C/ledger/c03-dcm1-review-disposition-20261006.json"
   ],
-  "updated_at": "2026-10-06T02:45:15Z",
+  "updated_at": "2026-10-06T02:51:51Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
