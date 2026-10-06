@@ -1,0 +1,34 @@
+{
+  "schema_version": "area-e-candidate-freeze-v1",
+  "receipt_id": "H3-E05-G09-CANDIDATE-FREEZE-20261007-G01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
+  "frozen_at_utc": "2026-10-06T15:58:16Z",
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "product_sha": "af26da6bab07620c567d5e592c2eba3caad9cec1",
+    "product_tree": "d9d02af64c6a7fe07f6c07b6df0b52bad629d463",
+    "remote_terminal_head": "b7397c1933a05a1637fcf79dfcd0a633c6457ac2",
+    "remote_terminal_tree": "9b25ba14d4ba7377277cc9843c8701967bf6e0ce",
+    "worker_terminal_receipt_blob": "00e2223de5e1aef91f36871f1ed59074133bbb69"
+  },
+  "immutable_subject": "product commit af26da6; terminal receipt commit is descendant and does not alter product subject",
+  "changed_product_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/real_preview_qc.py",
+    "src/vip_fvs/real_preview_receipt.py",
+    "src/vip_fvs/real_preview_verifier.py",
+    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+  ],
+  "scope_conformance": {
+    "result": "FAIL",
+    "out_of_scope_paths": [
+      "src/vip_fvs/cli.py"
+    ]
+  },
+  "candidate_disposition": "FROZEN_FOR_INDEPENDENT_POSTCANDIDATE_REVIEW_AND_EXACT_VERIFICATION; NOT_ACCEPTED; NO AUTHORITY WIDENING"
+}
