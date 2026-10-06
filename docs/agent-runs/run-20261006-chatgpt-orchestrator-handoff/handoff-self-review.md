@@ -46,7 +46,7 @@ PASS.
 Handoff pins snapshot identities for:
 - B-AUX terminal/deferred state and verified F4R;
 - C running C03 shared-authority reconciliation Task 1 and approved D→T→A→B→C package;
-- E running H3-E02-R g05 after frozen MAT1 and incomplete g04.
+- E running H3-E02-R g05 after frozen MAT1 and incomplete g04; g05 projectless dispatch + corrective routing are durably recorded.
 
 The handoff explicitly tells the next ChatGPT to fresh-fetch because these refs are mutable.
 
