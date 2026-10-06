@@ -1,0 +1,24 @@
+{
+  "schema_version": "area-candidate-checkpoint.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0046",
+  "observed_at": "2026-10-06T08:21:32Z",
+  "candidate_branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+  "candidate_sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+  "candidate_tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+  "candidate_terminal_branch_head": "c08d4913a312c5f52dbd122d6ec4054e80c3550e",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR/areaC-v3-20261006-0046.json",
+  "terminal_receipt_blob": "e572c3a7ecb633c81098bdc93a138e05a0fdb2ff",
+  "worker_mode": "PEER_THREAD",
+  "terminal_status": "DONE",
+  "remote_state": "FRESH FETCH CONFIRMED",
+  "changed_paths": [
+    "scripts/remaining_work_materialized_base.py",
+    "tests/scripts/test_materialized_base_validation.py",
+    ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-DEEP-AUTH-REPAIR/areaC-v3-20261006-0046.json"
+  ],
+  "review_verification": "PENDING",
+  "prior_T2_candidate_preserved": "6689bc4828288750d1232f5a504ce35139a1d462",
+  "created_at": "2026-10-06T08:21:32Z"
+}
