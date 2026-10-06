@@ -1,0 +1,34 @@
+{
+  "schema_version": "area-gate-packet.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0037",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {"family": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "parent": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "approved_plan": {
+    "ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "scope": "Task 4 activation-head B paths and exact predecessor contract"
+  },
+  "review_questions": [
+    "Does the candidate add the exact top-level manifest_sha256 value required by the C03 validator while preserving the existing execution_base_sha, dependency_heads, manifest nested binding, DCM1 identity, all 18 target blobs, canonical-main pin, accepted A identity, and C02/B02 identities?",
+    "Is the record SHA recomputed and the exact overlay reconciliation-ref SHA updated consistently?",
+    "Are changed paths limited to the reconciliation record and overlay, with accepted A/B/C and all historical receipts unchanged?",
+    "Does the candidate remain only activation-head B control-plane state, with no C03 product behavior, C04/C05 unlock, or launch dispatch?",
+    "Does the repair remain within the approved B write domain and preserve the separate verifier-recognition repair for Task 3?"
+  ],
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW/areaC-v3-20261006-0037.json"
+  ],
+  "forbidden": "No candidate/source/test/schema/plan/authority/controller changes. Write only the unique review receipt on review/c03-activation-head-b-binding-repair-areaC-v3-0037, based on the exact candidate SHA.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW/areaC-v3-20261006-0037.json",
+  "terminal_contract": {"statuses": ["APPROVE", "REQUEST_CHANGES", "NEEDS_CONTEXT", "BLOCKED"], "completion_transport": "Commit and non-force push the receipt; exact candidate disposition only."},
+  "created_at": "2026-10-06T10:50:00+03:00"
+}

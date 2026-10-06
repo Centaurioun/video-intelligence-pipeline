@@ -1,0 +1,37 @@
+{
+  "schema_version": "area-gate-packet.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0038",
+  "actual_mode": "PEER_THREAD",
+  "requested_model": {"family": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "parent": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "test_support_evidence": {
+    "task4_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "task4_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "task5_sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "task5_tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+    "use": "Overlay accepted support files only in a disposable exact-candidate verification workspace; do not substitute support SHA for candidate SHA."
+  },
+  "required_checks": [
+    "Fresh-fetch and verify exact candidate SHA/tree, parent/base, changed paths, and immutable accepted predecessor identities.",
+    "Run the exact five-file combined regression suite with only the accepted Task4 and Task5 support files overlaid in a disposable workspace, using the approved Gate 0 Python environment.",
+    "Run canonical Atlas verifier with --require-prompt-metadata on the exact B repair candidate.",
+    "Run direct v1.0.2/v1.0.3 core semantic comparison and validate reconciliation record/overlay digest chain, exact top-level manifest_sha256, existing execution_base_sha, dependency heads, DCM1/T/A identities, 18 target blobs, and no dependency control-plane import.",
+    "Check C04/C05 remain locked, no C03 dispatch or launch pack is added, and candidate diff stays within its exact B repair paths.",
+    "Run git diff --check and Gitleaks over exact candidate range; run workspace verifier and record inherited findings without editing verifier/allowlist/reference-pack."
+  ],
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION/areaC-v3-20261006-0038.json"
+  ],
+  "forbidden": "No candidate/source/test/schema/plan/authority/controller changes. Write only the unique verification receipt on verify/c03-activation-head-b-binding-repair-areaC-v3-0038, based on the exact candidate SHA.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION/areaC-v3-20261006-0038.json",
+  "terminal_contract": {"statuses": ["VERIFIED_PASS", "VERIFIED_FAIL", "NEEDS_CONTEXT", "BLOCKED"], "completion_transport": "Commit and non-force push the receipt; exact candidate result only."},
+  "created_at": "2026-10-06T10:50:00+03:00"
+}
