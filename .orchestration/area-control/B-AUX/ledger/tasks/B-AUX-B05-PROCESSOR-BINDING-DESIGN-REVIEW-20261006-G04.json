@@ -1,0 +1,43 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G04",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "INDEPENDENT_EXACT_CANDIDATE_GATING_REVIEW_AFTER_G03_REPAIR",
+  "base_sha": "6d37339082bed58369157c7fc7e105e6989c2e40",
+  "base_tree": "94b211509e4d329f733d53cd5746a34e4299c832",
+  "candidate_subject_sha": "a39c0fa746b60e3410c50a42b3e988255421dde6",
+  "candidate_subject_tree": "f36b076c93bd33ecbd3942e5713c98bdd1048b53",
+  "candidate_terminal_sha": "d7ea191dd38f683024fc45b2a31acd0229a44a21",
+  "candidate_terminal_tree": "cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef",
+  "candidate_branch": "planning/baux-processor-binding-design-repair-20261006-g03",
+  "candidate_worktree": "REVIEWER_OWNED_ISOLATED_WORKTREE",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006-g04.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G04/g04.json"
+  ],
+  "read_scope": [
+    "Exact G03 repair proposal subject a39c0fa746b60e3410c50a42b3e988255421dde6/tree f36b076c93bd33ecbd3942e5713c98bdd1048b53",
+    "Exact G03 repair terminal branch tip d7ea191dd38f683024fc45b2a31acd0229a44a21/tree cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef, including receipt",
+    "Independent G03 review memo/receipt at ac25979c9251f555d7d18a38ad58f79b7c5c7771 and B-AUX reconciliation at the task-packet controller revision",
+    "Prior v1-v3 processor proposal/review evidence, T1/Gen3 and Manifest-v2 authorities, G03/G04 identity owner packet and review"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Independently review exact successor v4 proposal/schema/checklist and terminal receipt. Determine whether all G03 findings are resolved, the full design remains correct and non-authoritative, and receipt facts accurately distinguish proposal subject, point-in-time remote observation, receipt commit, and controller-observed terminal remote tip/tree.",
+  "review_requirements": [
+    "Independently verify base, proposal subject, terminal SHA/tree and changed path ownership.",
+    "Check JSON parsing and exact base-to-terminal git diff --check; assess whether the schema's unresolved resampling condition actually rejects do_resize=true and retains only safe disabled semantics without inventing vocabulary.",
+    "Assess PB-01a/b/c, PB-02, PB-03, T1 STILL_VERIFIED versus future identity INCOMPLETE, and all authority/forbidden boundaries against exact cited evidence.",
+    "Assess receipt push.status RECEIPT_COMMIT_PUSH_PENDING against its timestamp and push evidence, and compare it with the parent controller's post-push remote SHA/tree observation in terminal reconciliation. Flag ambiguous or stale claims as findings.",
+    "Return APPROVE, APPROVE_WITH_AMENDMENTS, or NEEDS_CHANGES with severity-ranked findings. Approval is review evidence only, not owner adoption."
+  ],
+  "forbidden": [
+    "No edits to candidate, product/test/approved schemas, authority files, canonical main, Atlas, contract registry, or B-AUX coordination ref; write only unique review memo and receipt.",
+    "No identity/processor digest computation or admission, T4/T5 dispatch, model/provider/external/protected-media activity."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G04/g04.json",
+  "terminal_status_enum": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+  "created_at": "2026-10-06T22:50:00+03:00"
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": "b-aux-terminal-reconciliation-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G03",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "base": {
+    "sha": "6d37339082bed58369157c7fc7e105e6989c2e40",
+    "tree": "94b211509e4d329f733d53cd5746a34e4299c832"
+  },
+  "proposal_subject": {
+    "sha": "a39c0fa746b60e3410c50a42b3e988255421dde6",
+    "tree": "f36b076c93bd33ecbd3942e5713c98bdd1048b53"
+  },
+  "terminal_branch": "planning/baux-processor-binding-design-repair-20261006-g03",
+  "terminal_candidate": {
+    "sha": "d7ea191dd38f683024fc45b2a31acd0229a44a21",
+    "tree": "cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef"
+  },
+  "worker_receipt_ref": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G03/g03.json",
+  "parent_observations": {
+    "base_subject_and_terminal_identity": "PASS: Git resolves each stated SHA/tree to the recorded value.",
+    "exact_diff_check": "PASS: git diff --check base..terminal returned exit 0.",
+    "successor_schema_json": "PASS: jq parsed proposal v4 schema.",
+    "unresolved_resize_condition": "PENDING_INDEPENDENT_REVIEW: proposal schema adds conditional forbidding do_resize=true while resample_vocabulary_status is unresolved; meta-validation not run because jsonschema is unavailable.",
+    "receipt_push_status": "PENDING_INDEPENDENT_REVIEW: receipt distinguishes proposal subject and pre-receipt remote observation, and explicitly says receipt-updated final tip is not self-claimed. Its push.status reads RECEIPT_COMMIT_PUSH_PENDING; after receipt commit, parent ls-remote observed terminal SHA d7ea191dd38f683024fc45b2a31acd0229a44a21/tree cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef. Reviewer to assess whether this point-in-time status is sufficiently scoped and accurate.",
+    "semantic_disposition": "PENDING_EXACT_CANDIDATE_INDEPENDENT_REVIEW"
+  },
+  "acceptance": "NOT_ACCEPTED_OR_ADOPTED; non-authoritative proposal only",
+  "forbidden_action_attestations": {
+    "candidate_identity_digest_computed": false,
+    "processor_binding_digest_computed": false,
+    "candidate_admitted": false,
+    "t4_t5_dispatched": false,
+    "implementation_or_authority_changed": false
+  },
+  "reconciled_at": "2026-10-06T22:50:00+03:00"
+}
