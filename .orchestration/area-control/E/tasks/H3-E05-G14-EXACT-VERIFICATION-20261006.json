@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E05-G14-EXACT-VERIFICATION-20261006",
+  "task_id": "H3-E05-G14-EXACT-VERIFICATION",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "gpt-6-luna", "reasoning": "medium"},
+  "candidate": {"sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "tree": "890816e1cd1913fed7f745bf798957c7873d816f", "branch": "execution/h3-e05-integrated-repair-20261007-g14"},
+  "base": {"sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c", "tree": "f825077c77ef95ecc03350522faab0a2f9c73117"},
+  "verification_branch": "verification/h3-e05-g14-fixture-candidate-20261006",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+  "write_domain": [".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json"],
+  "required_disposition": "VERIFIED_PASS",
+  "verification_scope": [
+    "candidate descends from exact G14 base",
+    "only product/test delta is tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "src/vip_fvs/real_preview_receipt.py is byte-identical to base",
+    "actual referenced PASS verifier and QC artifact bytes include attempt_id=attempt:a matching the receipt and digests match those bytes",
+    "missing and mismatched attempt_id remains fail-closed",
+    "run the exact unchanged focused suite from G14 task packet and require 59 passed",
+    "git diff --check passes"
+  ],
+  "independence": "Fresh independent exact verification; do not rely on writer or review peer claims.",
+  "candidate_pin_rule": "Verify only the exact candidate SHA/tree above even if the execution branch advances for terminal bookkeeping.",
+  "prohibitions": ["no product/test path edits", "no protected/archive media", "no provider/cloud calls", "no model changes/downloads", "no production render/export", "no Gate promotion", "no canonical-main integration", "no shared Atlas mutation", "no force push", "no destructive Git"],
+  "terminal_statuses": ["VERIFIED_PASS", "VERIFIED_FAIL", "NEEDS_CONTEXT", "FAILED"]
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": "area-controller-candidate-freeze-receipt-v1",
+  "receipt_id": "H3-E05-G14-CANDIDATE-FREEZE-20261006",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
+  "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+  "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+  "remote_ref": "refs/remotes/origin/execution/h3-e05-integrated-repair-20261007-g14",
+  "exact_base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+  "exact_base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+  "parent_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+  "ancestry_verified": true,
+  "product_test_paths": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+  "production_source_identity": {"path": "src/vip_fvs/real_preview_receipt.py", "byte_identical_to_base": true},
+  "candidate_contract_state": "FROZEN_PENDING_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION",
+  "gate_rule": "Independent gates pin this immutable candidate SHA/tree, not a later execution branch head.",
+  "verified_at_utc": "2026-10-06T18:37:59Z"
+}

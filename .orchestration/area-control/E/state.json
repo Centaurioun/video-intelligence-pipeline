@@ -2163,7 +2163,7 @@
   "prepared_g14": {
     "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
     "worker_mode": "PEER_THREAD",
-    "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+    "status": "CANDIDATE_FROZEN_GATES_PENDING",
     "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
     "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
     "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
@@ -2176,6 +2176,15 @@
     "observed_routing": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
     "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-product-writer-dispatch-20261006.json",
     "client_thread_id": "client-new-thread:b208630a-5183-4d16-b708-83169a6617aa",
-    "thread_id_role": "OPTIONAL_ACCELERATION_METADATA"
+    "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+    "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "candidate_freeze_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-candidate-freeze-20261006.json",
+    "candidate_product_paths": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "production_source_byte_identical": true,
+    "review_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G14-INDEPENDENT-REVIEW-20261006.json",
+    "exact_verification_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G14-EXACT-VERIFICATION-20261006.json"
   }
 }
