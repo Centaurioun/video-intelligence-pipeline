@@ -1,0 +1,107 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g03",
+  "task_id": "H3-E04",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "authority": {
+    "frozen_core_ref": "refs/heads/main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "frozen_core_sha256": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852",
+    "task_overlay_ref": "refs/heads/controller/area/E@e513d328",
+    "task_overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+    "task_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "accepted_H3_E03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "accepted_H3_E03_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "dependency_contract_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
+  },
+  "base": {
+    "sha": "a7b62d433fc0bf1c710bbfa3639667c96fb89ccd",
+    "tree": "d40e83c81c12715a14c5779f313bc0f1830704f2"
+  },
+  "candidate": {
+    "branch": "execution/h3-e04-real-preview-20261006-g03",
+    "worktree": "/private/tmp/h3-e04-real-preview-20261006-g03",
+    "starting_sha": "a7b62d433fc0bf1c710bbfa3639667c96fb89ccd",
+    "starting_tree": "d40e83c81c12715a14c5779f313bc0f1830704f2"
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g03.json",
+      ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g03.json"
+    ],
+    "read_only_paths": [
+      ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+      ".orchestration/area-control/E/receipts/H3-E03-acceptance-20261006-g01.json",
+      ".orchestration/area-control/E/receipts/H3-E04-g02-needs-context-reconciliation-20261006.json",
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "src/vip_fvs/real_source_service.py",
+      "src/gate3/render_adapter.py",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g02.json",
+      ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g02.json"
+    ],
+    "forbidden_paths": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/prompts/H3-E04/core.json",
+      "canonical main, Atlas, global contract registry, and all other area refs",
+      "protected/archive media"
+    ]
+  },
+  "resume_context": {
+    "previous_task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g02",
+    "previous_candidate_branch": "execution/h3-e04-real-preview-20261006-g02",
+    "previous_candidate_head": "a7b62d433fc0bf1c710bbfa3639667c96fb89ccd",
+    "previous_candidate_tree": "d40e83c81c12715a14c5779f313bc0f1830704f2",
+    "previous_worker_checkpoint_sha": "5fb6860287f4dc562e5c8e54a8fa03cf72d76ed2",
+    "previous_worker_receipt": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g02.json",
+    "previous_terminal_status": "NEEDS_CONTEXT",
+    "problem_id": "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001",
+    "exact_remaining_scope": "Extend the existing plan-preview entrypoint to support the frozen core's contiguous video-only multi-placement contract. Use deterministic aggregate placement/mapping digests, exact source revision/digest-set and tool/config pins, one timeline domain/timebase and deterministic timeline ordering. Preserve fail-closed gaps, overlaps, incompatible timebases, unsupported stream layouts and ambiguous audio policy. Keep source-native measured PTS as the only cut authority and source hashes stable across rendering."
+  },
+  "tdd": "Add generated multi-placement behavioral tests and observe expected failure before implementation; do not treat environment/tool failures as behavioral RED.",
+  "tests": [
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+    "git diff --check"
+  ],
+  "resource_policy": {
+    "resource_class": "FFMPEG_HEAVY",
+    "lease_count": 1,
+    "lease_limit": 2,
+    "fixture_policy": "Generated synthetic bytes under pytest tmp_path; installed local ffmpeg/ffprobe only."
+  },
+  "prohibitions": [
+    "No protected/archive media",
+    "No provider/cloud calls or model downloads",
+    "No production rendering/export/publication/distribution",
+    "No Gate promotion or production_eligible/export_eligible grant",
+    "No semantic/model/provider timestamps or seconds-times-nominal-FPS as exact boundaries",
+    "No source mutation, rewrite, replacement, deletion, or cleanup",
+    "No canonical-main integration, force push, or edits to shared authority",
+    "No system-wide tool installation"
+  ],
+  "terminal_contract": {
+    "allowed_status": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "commit_durable_progress": true,
+    "non_force_push_candidate_branch": true,
+    "unique_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g03.json",
+    "receipt_immutable_after_terminal_commit": true,
+    "do_not_wait_for_parent_chat": true
+  }
+}
