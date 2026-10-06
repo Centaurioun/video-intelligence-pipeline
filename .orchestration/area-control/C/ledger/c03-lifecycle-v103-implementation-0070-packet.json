@@ -1,0 +1,101 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-LIFECYCLE-V103-IMPLEMENTATION",
+  "worker_generation": "areaC-v3-20261006-0070",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "task_id": "H3-C03",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "BUILD",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_plan": {
+    "ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+  },
+  "product_authority": {
+    "launch_pack_candidate": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "task6_acceptance": ".orchestration/area-control/C/ledger/c03-task6-acceptance-20261006.json",
+    "execution_base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "execution_base_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "activation_head_B": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "activation_head_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "A_and_B_distinct": true
+  },
+  "launch_pack": {
+    "manifest_path": ".orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    "manifest_sha256": "34029f8cd88e821f5c466ca4f5c129e9df7810fa35864215186932becfabcb24",
+    "prompt_path": ".orchestration/remaining-work/launch-packs/batch-009/prompts/01-H3-C03.md",
+    "core_path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+    "overlay_sha256": "686be9c592ebecc11fa1e259a0fe25e1a79be31857200c714b0a48a9c57fef61",
+    "base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "dependency_heads": {
+      "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "H3-C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1"
+    }
+  },
+  "worker_branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
+  "worker_worktree": "/private/tmp/c03-shared-authority-workspace-A-g56",
+  "write_domain": [
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/storage.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    ".orchestration/remaining-work/runs/H3-C03/"
+  ],
+  "conditional_write_rule": "Do not modify experiments/persistent_local_index/indexer.py or storage.py unless a focused test proves a genuine defect in the accepted H3-B02 API required by the frozen core; preserve its contract and make the smallest TDD repair if such a defect is proven.",
+  "read_scope": [
+    "AGENTS.md",
+    ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+    ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+    "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md",
+    "docs/architecture/CANONICAL_CONTRACTS.md",
+    "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+    "src/vip_fvs/source_adapter.py",
+    "src/vip_fvs/multi_source_index.py",
+    "src/vip_fvs/real_source_service.py",
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/storage.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py"
+  ],
+  "preflight": [
+    "Before product edits, refresh refs and run packet preflight on exact H3-C03 overlay; require PASS. Confirm clean exact-A branch/worktree and run workspace preflight; require PASS with dependency_materialization_mode AUTHENTICATED_PROJECTION. Stop if either fails."
+  ],
+  "required_tests": [
+    "Use TDD for each behavior change and preserve meaningful RED evidence.",
+    "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "git diff --check"
+  ],
+  "frozen_scope": "Implement deterministic incremental multi-source manifest add/change/remove and last-location reconciliation exactly as H3-C03 Frozen Core v1.0.3 requires; adds/changes before removals; same-digest moves make new location live before old removal; defer dependent removals after failed replacement while allowing unrelated removals; use H3-C02 indexing and H3-B02 exact removal APIs; immutable result carries plan, dispositions, deferred removals, manifest digests, generation/space identity, and no hidden mutation.",
+  "forbidden_scope": "No successor-enumeration/snapshot authority; no changes outside exact write domain; no canonical-main merge or Atlas/controller-state mutation; no C04/C05; no archive/protected media; no provider/cloud/model; no daemon/watcher/queue/vector service; no source rewrite/canonicalization; no destructive git or force push; no silently changed contracts or scope.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0070.json",
+  "terminal_statuses": [
+    "BUILD_GREEN",
+    "PARKED",
+    "BLOCKED",
+    "DIRTY_BY_CONTRACT_DELTA"
+  ],
+  "terminal_receipt_requirements": [
+    "exact base/candidate SHA and tree",
+    "changed paths",
+    "focused tests and observed outputs",
+    "candidate generation",
+    "contract deltas",
+    "problems",
+    "durable handoff",
+    "unlocks",
+    "push status",
+    "worker_mode PEER_THREAD",
+    "requested MODEL=Luna REASONING=Medium; observed routing separate and only when available"
+  ],
+  "dispatch_condition": "Task6 launch pack C is accepted; candidate is authorized for C03 execution from exact A. This dispatch does not accept H3-C03, alter canonical state, authorize C04/C05, or promote/merge anything."
+}
