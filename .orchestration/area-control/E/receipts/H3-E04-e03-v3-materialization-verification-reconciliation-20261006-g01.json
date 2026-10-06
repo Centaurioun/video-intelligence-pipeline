@@ -1,0 +1,31 @@
+{
+  "reconciliation_id": "H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-G01-CONTROLLER-RECONCILIATION",
+  "worker_mode": "CONTROLLER_INLINE",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01.json",
+  "verification_branch": "verification/h3-e04-e03-v3-dependency-20261006-g01",
+  "verification_head": "2091e7e2f9ee5e414ffde999754d03d37053a337",
+  "verification_tree": "15616187bfde81dc2a8f6e535d9d2705b0cd42e7",
+  "worker_receipt": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01/g01.json",
+  "worker_status": "VERIFIED_PASS",
+  "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "candidate_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "candidate_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "integration_commit": "aaf4c980cac116a1560f7c83635fb0466ae8dbc0",
+  "integration_tree": "b11102b55cdefbf2da40886e52912bca3db348a4",
+  "checks": {
+    "candidate_branch_fresh_fetched_at_packet_head": true,
+    "receipt_on_verification_branch": true,
+    "merge_parents_exact": [
+      "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
+      "50065fd071c17b3d014c5e0990055511716dd374"
+    ],
+    "accepted_e03_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "rebind_real_plan_selections_present": true,
+    "g12_local_preview_and_two_placement_test_unchanged": true,
+    "only_e03_real_plan_source_and_test_added_from_g12_plus_integration_receipt": true,
+    "git_diff_check": "PASS"
+  },
+  "push_claim_reconciliation": "worker receipt records PENDING_NON_FORCE_PUSH; remote verification branch contains terminal receipt at exact head 2091e7e2f9ee5e414ffde999754d03d37053a337, therefore durable",
+  "disposition": "VERIFIED_PASS_RECONCILED; integration candidate accepted as exact E03 dependency materialization for new E04 task scoping",
+  "next_task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g13.json"
+}
