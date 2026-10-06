@@ -1,0 +1,73 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "E02-MAT1-AUTHORITY-REVIEW-20261006-G02",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "role": "reviewer",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "packet_source": {
+    "ref": "refs/heads/controller/area/E",
+    "path": ".orchestration/area-control/E/tasks/E02-MAT1-authority-review-20261006-g02.json",
+    "instruction": "Read this packet from the exact E coordination ref. It is not expected on the review subject or candidate branch."
+  },
+  "worktree_base": {
+    "sha": "a408e0527718f4003c2256c2b739c9022649cb40",
+    "tree": "f92efde7e2ab5f4291d617c4cacd4aa80ca32ad6"
+  },
+  "review_subject": {
+    "ref": "refs/heads/planning/e02-launch-authority-reconciliation-20261006",
+    "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "tree": "90eaa3f2761402c3c406bda58574bac9fc959945"
+  },
+  "candidate_branch": "review/e02-mat1-authority-20261006-g02",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-AUTHORITY-REVIEW-20261006/20261006-g02.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/E02-MAT1-AUTHORITY-REVIEW-20261006/20261006-g02.json"
+  ],
+  "review_scope": [
+    "approved reconciliation design and implementation plan",
+    "authority map, historical launch disposition, exact seven-path blob map",
+    "ReviewBundle v2 contract and explicit E02 write-domain amendment",
+    "serial task DAG, MAT1 packet, non-launchable E02-R packet, reconciliation receipt, handoff, and final self-review",
+    "current exact integration/E01 guard evidence and immutable old pre-v2-worktree boundary",
+    "whether Area E may start exactly one MAT1 writer after all required gates"
+  ],
+  "required_checks": [
+    "verify package status, package/tree identities, and internal cross-artifact consistency",
+    "check all three MAT1 guards against exact integration ref and its H3-E01 node",
+    "confirm seven exact path/blob pairs, no history merge/cherry-pick, and no shared authority mutation",
+    "confirm old v1 schema immutability and explicit v2 schema authority/write-domain path",
+    "confirm no product implementation begins before E02-MAT1 peer writer plus candidate review and exact verification",
+    "confirm E02-R cannot launch before exact MAT1 freeze and E03 remains locked for separate consumer reconciliation",
+    "report all material Critical/Important findings with exact file/field evidence"
+  ],
+  "disposition": "APPROVE or REQUEST_CHANGES",
+  "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+  "allowed_actions": [
+    "read current project/package refs",
+    "write only exact terminal receipt path",
+    "commit and non-force push this review evidence branch and terminal receipt"
+  ],
+  "forbidden_actions": [
+    "product/test/schema changes",
+    "changes to shared Atlas/controller/project authority",
+    "touch old pre-v2 E02 worktree or branch",
+    "force push",
+    "provider/cloud call, model download/change, protected/archive media execution, production render/export, Gate promotion",
+    "wait for chat or request same-thread recovery"
+  ],
+  "receipt_requirements": [
+    "record actual worker_mode PEER_THREAD and requested routing Luna/Medium",
+    "separate observed routing as NOT_EXPOSED if not exposed",
+    "include exact review subject SHA/tree, disposition, evidence refs, findings, and candidate SHA/tree",
+    "use terminal status DONE, NEEDS_CONTEXT, BLOCKED, or FAILED"
+  ],
+  "prior_checkpoint": {
+    "previous_task_packet_id": "E02-MAT1-AUTHORITY-REVIEW-20261006",
+    "previous_terminal_status": "NEEDS_CONTEXT",
+    "previous_candidate_sha": "a408e0527718f4003c2256c2b739c9022649cb40",
+    "previous_candidate_tree": "f92efde7e2ab5f4291d617c4cacd4aa80ca32ad6",
+    "missing_context": "The previous prompt referenced the packet path without stating its source ref. The packet is on refs/heads/controller/area/E and not on the planning subject branch. Read it from the exact source ref above; do not infer review scope from the missing path."
+  }
+}
