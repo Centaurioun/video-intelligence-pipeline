@@ -58,8 +58,43 @@
       "severity": "BLOCKING",
       "path": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
       "detail": "The embedded prompt_core.sha256 fails canonical recomputation. Frozen candidate verification cannot pass while the exact prompt core digest disagrees. Candidate was not edited."
+    },
+    {
+      "id": "PRODUCT-LAUNCH-BASE-MISSING-ACCEPTED-E03",
+      "severity": "BLOCKING_FOR_PRODUCT_TASK",
+      "path": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+      "detail": "The draft overlay base tree has pre-E03 real_plan.py (blob 117d78e) and cannot serve as implementation base for v3 over accepted v2. A separate implementation launch task must pin accepted E03 9258dfc or a verified descendant containing the exact accepted contract blob."
+    },
+    {
+      "id": "DESIGN-TERMINAL-RECEIPT-POST-DONE-CHANGES",
+      "severity": "AUDIT_TRAIL_QUALIFICATION",
+      "path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json",
+      "detail": "After the receipt recorded DONE at 3a270957, commits 67cf0b3 and ee976679 edited only the terminal receipt. Final frozen candidate is ee976679/tree f4c4c027, but the receipt HEAD_SHA/HEAD_TREE remain 3a270957/tree 6658ab84. Artifact files did not change in these two commits; candidate identity matches the exact verifier packet."
     }
   ],
   "TERMINAL_STATUS": "DONE",
-  "PUSH_STATUS": "NON_FORCE_PUSHED to origin/verification/h3-e03-lineage-successor-20261006-g01; terminal receipt commit 168f970f was pushed successfully."
+  "PUSH_STATUS": "NON_FORCE_PUSHED to origin/verification/h3-e03-lineage-successor-20261006-g01; terminal receipt commit 168f970f was pushed successfully.",
+  "SUPPLEMENTAL_VERIFICATION": {
+    "overlay_base_and_product_launch_base": {
+      "verdict": "OVERLAY_BASE_INSUFFICIENT_FOR_PRODUCT_IMPLEMENTATION",
+      "evidence": [
+        "Overlay base_sha/base_tree are main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6 / 45205440b31209afbf3498b793e6a6c7075c7a4e; its real_plan.py blob is 117d78eec5f01c315ba06a92e72ade8e4a917b9f.",
+        "Accepted E03 dependency 9258dfcbb033e63d5658da49532879a28f3bec91 / 346564f5bdf145d5d40fa3ef1c51e2bed2140761 has real_plan.py blob dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3 and supplies v2 multi-selection support absent from overlay base tree.",
+        "The design overlay is design-only and marks implementation_authorized=false, implementation_plan_authorized=false, dispatch_writer_authorized=false. Its main base is usable as design evidence, but cannot be the product implementation checkout as written."
+      ],
+      "required_product_task_binding": "A separate product task/launch overlay must bind an exact launch base whose tree contains accepted E03 real_plan.py at blob dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3; safest is exact accepted commit 9258dfcbb033e63d5658da49532879a28f3bec91, or an explicitly verified descendant carrying that contract. Bind its exact SHA and tree and preserve the frozen successor core."
+    },
+    "e04_g11_ancestry_claim": {
+      "verdict": "ANCESTRY_CLAIM_FALSE_BLOB_MATCH_TRUE",
+      "evidence": "git merge-base --is-ancestor 9258dfcbb033e63d5658da49532879a28f3bec91 3895e60f388c05db093b8dbd9ac4ef6ce58fe63b returned false. The E04 g11 base real_plan.py blob is nevertheless dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3, equal to accepted E03 source blob. Blob equality does not establish commit ancestry."
+    },
+    "design_terminal_receipt_history": {
+      "verdict": "POST_DONE_RECEIPT_MUTATIONS_AND_HEAD_IDENTITY_DRIFT",
+      "evidence": [
+        "Design receipt at commit 3a27095733364834a3f116b630ad1a6e843726fa records STATUS=DONE, HEAD_SHA=3a27095733364834a3f116b630ad1a6e843726fa, HEAD_TREE=6658ab8436edf2558d45e6a4791782f555f34b75.",
+        "Commit 67cf0b3fde78fde2de69f68db0958c5166e706c0 changed that DONE receipt to confirm the remote head; commit ee9766794a2be15a17e4a7eb570ec35f492c1825 changed the receipt again to update confirmed_remote_head and PUSH_STATUS.",
+        "Both later commits touch only the design worker receipt. The frozen candidate ee9766794a2be15a17e4a7eb570ec35f492c1825/tree f4c4c027fc56b45d6d5b7b185388d187c0364449 is exact per verifier packet; however the worker receipt HEAD_SHA/HEAD_TREE still identify 3a270957/6658ab84 rather than final ee976679/f4c4c027."
+      ]
+    }
+  }
 }
