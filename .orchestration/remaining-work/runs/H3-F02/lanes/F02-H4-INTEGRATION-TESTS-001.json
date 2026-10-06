@@ -1,0 +1,39 @@
+{
+  "assertion_coverage": [
+    "E05 receipt validation occurs first; invalid receipt refuses before SQLite, C04 journal, or canonical side effects",
+    "SQLite tail reconciliation precedes C04 start_or_resume; C04 adapter owns completion",
+    "each exact F01/C04/E05, workload/config, manifest/generation/space/receipt identity is bound and stale changes refuse",
+    "corrupt and partial apparatus checkpoint states fail closed",
+    "crash before action and after side effect before completion converge on restart without duplicate canonical writes",
+    "apparatus checkpoint carries attempt/checkpoint/pre-post digests and does not contain operation journal/provenance fields",
+    "attempt/checkpoint/state digest results are deterministic; all specified NOT_OBSERVED carriers are explicit",
+    "NOT_YET_HARNESSED and UNREACHABLE injectors never report PASS",
+    "synthetic adapter run makes no network calls or non-synthetic activity"
+  ],
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "changed_paths": [
+    "tests/gate2/integration/test_recovery_apparatus.py",
+    ".orchestration/remaining-work/runs/H3-F02/lanes/F02-H4-INTEGRATION-TESTS-001.json"
+  ],
+  "contract_deltas": [
+    "H4 interface contract revision 1.1: E05 validate_receipt ordering"
+  ],
+  "contract_revision": "1.1",
+  "durable_handoff": "Integration test lane green; tests-only changes are in the exclusive integration test path. Root to verify shared candidate SHA/tree, stale-base and ownership state before integration.",
+  "focused_test": {
+    "collection_errors": 0,
+    "command": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/gate2/integration/test_recovery_apparatus.py --tb=short",
+    "diff_check": "git diff --check -- tests/gate2/integration/test_recovery_apparatus.py PASS",
+    "result": "23 passed in 0.04s",
+    "runtime": ".venv-h4-faults Python 3.12; prescribed .venv-gate0 absent"
+  },
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "handoff": "Tests collect and fail only through intended missing API assertion. Waiting for root confirmation that recovery.py implementation is available; no source edits made.",
+  "head_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "lane_id": "F02-H4-INTEGRATION-TESTS-001",
+  "problems": [],
+  "push_status": "NOT_APPLICABLE_CHILD_LANE",
+  "schema_version": "h3-f02-lane-state.v1",
+  "status": "BUILD_GREEN",
+  "unlocks": []
+}

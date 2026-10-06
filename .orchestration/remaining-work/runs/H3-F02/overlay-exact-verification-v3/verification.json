@@ -1,0 +1,647 @@
+{
+  "schema_version": "h3-f02-overlay-exact-verification.v3",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "lane_id": "F02-OVERLAY-EXACT-VERIFY-003",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "head_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "overlay_revision": 3,
+  "overlay_path": ".orchestration/remaining-work/runs/H3-F02/launch-overlay.json",
+  "overlay_sha256": "4272dac5e3f6bbce0f1e8fb8c0fdf45f0402937444c3e7ff807514172570e035",
+  "disposition": "VERIFIED_PASS",
+  "checks": [
+    {
+      "check": "canonical_base_head_origin_tree",
+      "result": "PASS",
+      "evidence": {
+        "overlay_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "head": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "tree": "f55fc99950f4eaf79491c185057787dfae392faa"
+      }
+    },
+    {
+      "check": "frozen_core_exact_bytes",
+      "result": "PASS",
+      "evidence": {
+        "path": ".orchestration/remaining-work/prompts/H3-F02/core.md",
+        "sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+        "declared": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318"
+      }
+    },
+    {
+      "check": "fingerprint_canonical_contracts",
+      "result": "PASS",
+      "evidence": {
+        "declared_type": "blob",
+        "actual_type": "blob",
+        "path": "docs/architecture/CANONICAL_CONTRACTS.md",
+        "ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "expected": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "actual": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      }
+    },
+    {
+      "check": "fingerprint_resource_policy_v5",
+      "result": "PASS",
+      "evidence": {
+        "declared_type": "blob",
+        "actual_type": "blob",
+        "path": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+        "ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "expected": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+        "actual": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+      }
+    },
+    {
+      "check": "fingerprint_gate2_synthetic_candidate",
+      "result": "PASS",
+      "evidence": {
+        "declared_type": "commit",
+        "actual_type": "commit",
+        "path": null,
+        "ref": null,
+        "expected": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+        "actual": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+      }
+    },
+    {
+      "check": "fingerprint_persistent_index_attempt4",
+      "result": "PASS",
+      "evidence": {
+        "declared_type": "blob",
+        "actual_type": "blob",
+        "path": "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md",
+        "ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "expected": "279c585d62becee5d369077c063d634fe54524a5",
+        "actual": "279c585d62becee5d369077c063d634fe54524a5"
+      }
+    },
+    {
+      "check": "fingerprint_real_source_fvs_reconciliation",
+      "result": "PASS",
+      "evidence": {
+        "declared_type": "blob",
+        "actual_type": "blob",
+        "path": "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+        "ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "expected": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+        "actual": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+      }
+    },
+    {
+      "check": "fingerprint_gate2_faults_candidate",
+      "result": "PASS",
+      "evidence": {
+        "declared_type": "blob",
+        "actual_type": "blob",
+        "path": "src/gate2/faults.py",
+        "ref": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+        "expected": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+        "actual": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1"
+      }
+    },
+    {
+      "check": "fingerprint_gate2_workload_candidate",
+      "result": "PASS",
+      "evidence": {
+        "declared_type": "blob",
+        "actual_type": "blob",
+        "path": "src/gate2/workload.py",
+        "ref": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+        "expected": "07a009b09890f7bede1087874e9242e064d8aacb",
+        "actual": "07a009b09890f7bede1087874e9242e064d8aacb"
+      }
+    },
+    {
+      "check": "fingerprint_gate2_model_candidate",
+      "result": "PASS",
+      "evidence": {
+        "declared_type": "blob",
+        "actual_type": "blob",
+        "path": "src/gate2/model.py",
+        "ref": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+        "expected": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+        "actual": "b3808a664c4e78a504d642c734277bbf833bdb3d"
+      }
+    },
+    {
+      "check": "fingerprint_gate2_experiments_candidate",
+      "result": "PASS",
+      "evidence": {
+        "declared_type": "blob",
+        "actual_type": "blob",
+        "path": "src/gate2/experiments.py",
+        "ref": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+        "expected": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+        "actual": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+      }
+    },
+    {
+      "check": "atlas_H3-F01_candidate_and_contract_fingerprints",
+      "result": "PASS",
+      "evidence": {
+        "state": "VERIFIED",
+        "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+        "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+        "overlay_generation": {
+          "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+          "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+          "contract_fingerprints": {
+            "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+            "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+            "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+            "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+            "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+            "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+            "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+            "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+          }
+        },
+        "atlas_generation": {
+          "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+          "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+          "prompt_core_version": "h3-f01-core-v1.0.0",
+          "overlay_version": "h3-f01-overlay-v1.0.0",
+          "contract_fingerprints": {
+            "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+            "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+            "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+            "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+            "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+            "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+            "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+            "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+          }
+        }
+      }
+    },
+    {
+      "check": "atlas_H3-C04_candidate_and_contract_fingerprints",
+      "result": "PASS",
+      "evidence": {
+        "state": "VERIFIED",
+        "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+        "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+        "overlay_generation": {
+          "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+          "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+          "contract_fingerprints": {
+            "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+            "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+            "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+          }
+        },
+        "atlas_generation": {
+          "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+          "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+          "prompt_core_version": "h3-c04-core-v1.0.0",
+          "overlay_version": "h3-c04-overlay-post-canonical-adoption-v2.0.0",
+          "contract_fingerprints": {
+            "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+            "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+            "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+          }
+        }
+      }
+    },
+    {
+      "check": "atlas_H3-E05_candidate_and_contract_fingerprints",
+      "result": "PASS",
+      "evidence": {
+        "state": "VERIFIED",
+        "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+        "overlay_generation": {
+          "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+          "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+          "contract_fingerprints": {
+            "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+            "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+            "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+            "vip_fvs_preview_verifier": "da5145cc94ccc7186978151113680b210d1a0e67",
+            "vip_fvs_preview_qc": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+            "vip_fvs_preview_receipt": "846a5a9c065e50bf7a823bc795d3f180c260c260"
+          }
+        },
+        "atlas_generation": {
+          "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+          "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+          "prompt_core_version": "h3-e05-core-v1.0.0",
+          "overlay_version": "h3-e05-integrated-repair-overlay-20261007-g09",
+          "contract_fingerprints": {
+            "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+            "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+            "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+            "vip_fvs_preview_verifier": "da5145cc94ccc7186978151113680b210d1a0e67",
+            "vip_fvs_preview_qc": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+            "vip_fvs_preview_receipt": "846a5a9c065e50bf7a823bc795d3f180c260c260"
+          }
+        }
+      }
+    },
+    {
+      "check": "atlas_H3-F02_ready_dependencies",
+      "result": "PASS",
+      "evidence": {
+        "state": "READY",
+        "dependencies": [
+          {
+            "node_id": "H3-F01",
+            "kind": "HARD_BUILD_DEPENDENCY"
+          },
+          {
+            "node_id": "H3-C04",
+            "kind": "HARD_BUILD_DEPENDENCY"
+          },
+          {
+            "node_id": "H3-E05",
+            "kind": "HARD_BUILD_DEPENDENCY"
+          }
+        ],
+        "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        "executor_mode": "PARALLEL_PORTFOLIO"
+      }
+    },
+    {
+      "check": "dependency_contract_delta_reconciliation",
+      "result": "PASS",
+      "evidence": {
+        "contract_delta_ids": [],
+        "dirty_by_contract_delta": false,
+        "core_fingerprints_exact": true,
+        "accepted_candidate_fingerprints_exact": true,
+        "core_ids": [
+          "canonical_contracts",
+          "gate2_experiments_candidate",
+          "gate2_faults_candidate",
+          "gate2_model_candidate",
+          "gate2_synthetic_candidate",
+          "gate2_workload_candidate",
+          "persistent_index_attempt4",
+          "real_source_fvs_reconciliation",
+          "resource_policy_v5"
+        ],
+        "overlay_ids": [
+          "canonical_contracts",
+          "gate2_experiments_candidate",
+          "gate2_faults_candidate",
+          "gate2_model_candidate",
+          "gate2_synthetic_candidate",
+          "gate2_workload_candidate",
+          "persistent_index_attempt4",
+          "real_source_fvs_reconciliation",
+          "resource_policy_v5"
+        ]
+      }
+    },
+    {
+      "check": "typed_object_canonical_contracts",
+      "result": "PASS",
+      "evidence": {
+        "type": "blob",
+        "path": "docs/architecture/CANONICAL_CONTRACTS.md",
+        "blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "ref_tree": "f55fc99950f4eaf79491c185057787dfae392faa"
+      }
+    },
+    {
+      "check": "typed_object_resource_policy_v5",
+      "result": "PASS",
+      "evidence": {
+        "type": "blob",
+        "path": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+        "blob": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+        "ref_tree": "f55fc99950f4eaf79491c185057787dfae392faa"
+      }
+    },
+    {
+      "check": "typed_object_gate2_synthetic_candidate",
+      "result": "PASS",
+      "evidence": {
+        "type": "commit",
+        "commit": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+        "tree": "329ac401240528119d0abc9536a592530ddd301f"
+      }
+    },
+    {
+      "check": "typed_object_persistent_index_attempt4",
+      "result": "PASS",
+      "evidence": {
+        "type": "blob",
+        "path": "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md",
+        "blob": "279c585d62becee5d369077c063d634fe54524a5",
+        "ref_tree": "f55fc99950f4eaf79491c185057787dfae392faa"
+      }
+    },
+    {
+      "check": "typed_object_real_source_fvs_reconciliation",
+      "result": "PASS",
+      "evidence": {
+        "type": "blob",
+        "path": "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+        "blob": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+        "ref_tree": "f55fc99950f4eaf79491c185057787dfae392faa"
+      }
+    },
+    {
+      "check": "typed_object_gate2_faults_candidate",
+      "result": "PASS",
+      "evidence": {
+        "type": "blob",
+        "path": "src/gate2/faults.py",
+        "blob": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+        "ref_tree": "329ac401240528119d0abc9536a592530ddd301f"
+      }
+    },
+    {
+      "check": "typed_object_gate2_workload_candidate",
+      "result": "PASS",
+      "evidence": {
+        "type": "blob",
+        "path": "src/gate2/workload.py",
+        "blob": "07a009b09890f7bede1087874e9242e064d8aacb",
+        "ref_tree": "329ac401240528119d0abc9536a592530ddd301f"
+      }
+    },
+    {
+      "check": "typed_object_gate2_model_candidate",
+      "result": "PASS",
+      "evidence": {
+        "type": "blob",
+        "path": "src/gate2/model.py",
+        "blob": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+        "ref_tree": "329ac401240528119d0abc9536a592530ddd301f"
+      }
+    },
+    {
+      "check": "typed_object_gate2_experiments_candidate",
+      "result": "PASS",
+      "evidence": {
+        "type": "blob",
+        "path": "src/gate2/experiments.py",
+        "blob": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+        "ref_tree": "329ac401240528119d0abc9536a592530ddd301f"
+      }
+    },
+    {
+      "check": "resource_policy_and_allocation",
+      "result": "PASS",
+      "evidence": {
+        "policy_blob": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+        "policy_sha256": "c1304abb4f11a813fb6e3c8ed86217d55123d6c1a6637abddc595b12c060bfcd",
+        "lease": {
+          "class": "LIGHTWEIGHT_CPU_TEST",
+          "policy": "ADAPTIVE_READY_WORK",
+          "authorized_concurrent_h4_lanes": 4,
+          "allocation_basis": "four independent H4 domains named in the frozen core; all synthetic/lightweight CPU tasks"
+        }
+      }
+    },
+    {
+      "check": "reconciliation_last_reconciliation_ref",
+      "result": "PASS",
+      "evidence": {
+        "path": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json",
+        "blob": "0f512b065075bdddf8f605e92acb7213e55a977f",
+        "expected": "0f512b065075bdddf8f605e92acb7213e55a977f",
+        "ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+      }
+    },
+    {
+      "check": "reconciliation_verification_ref",
+      "result": "PASS",
+      "evidence": {
+        "path": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
+        "blob": "6d3e36d9d5af509fb015e8ac43c62cc22347dee8",
+        "expected": "6d3e36d9d5af509fb015e8ac43c62cc22347dee8",
+        "ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+      }
+    },
+    {
+      "check": "controller_state_and_reconciliation_head",
+      "result": "PASS",
+      "evidence": {
+        "path": ".orchestration/remaining-work/controller-state.json",
+        "blob": "c74a4e15b0d082432235b3ef3c28b3abe52eb0fc",
+        "expected": "c74a4e15b0d082432235b3ef3c28b3abe52eb0fc",
+        "ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+      }
+    },
+    {
+      "check": "open_problem_exact_blob_status_bounded_disposition",
+      "result": "PASS",
+      "evidence": {
+        "id": "C04-E01-E02-BOUNDARY-COMPAT-001",
+        "blob": "eed710e230f3d78e7119b48f8631f169b3b5c6ef",
+        "expected_blob": "eed710e230f3d78e7119b48f8631f169b3b5c6ef",
+        "status": "OPEN_OWNER_AUTHORIZED_TRANSITIONS_APPLIED_GATE_BLOCKER_REMAINS",
+        "expected_status": "OPEN_OWNER_AUTHORIZED_TRANSITIONS_APPLIED_GATE_BLOCKER_REMAINS",
+        "disposition": "DISCLOSED_NONBLOCKING_FOR_EXACT_F02_CANDIDATE; exercise verified C04 restart API without relying on the failing E01 fixture path",
+        "stored_problem_id": "C04-E01-E02-BOUNDARY-COMPAT-001",
+        "id_field": "problem_id",
+        "path": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/problems/C04-E01-E02-BOUNDARY-COMPAT-001.json"
+      }
+    },
+    {
+      "check": "branch_worktree_head_and_luna_medium",
+      "result": "PASS",
+      "evidence": {
+        "branch": "execution/h3-f02-synthetic-recovery-20261007",
+        "worktree": "/Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline",
+        "head": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "model_routing": {
+          "executor": "Codex",
+          "model": "gpt-6-luna",
+          "reasoning": "medium"
+        },
+        "revision": 3
+      }
+    },
+    {
+      "check": "candidate_generation_fingerprint_git_objects_and_trees",
+      "result": "PASS",
+      "evidence": {
+        "per_candidate": [
+          {
+            "task": "H3-F01",
+            "ok": true,
+            "objects": [
+              {
+                "id": "gate2_synthetic_candidate",
+                "object": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+                "type": "commit",
+                "paths_in_candidate_tree": [],
+                "reachable_object_path": null,
+                "object_identity_verified": true
+              },
+              {
+                "id": "gate2_reconciliation",
+                "object": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+                "type": "blob",
+                "paths_in_candidate_tree": [
+                  "docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md"
+                ],
+                "reachable_object_path": "docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md",
+                "object_identity_verified": true
+              },
+              {
+                "id": "canonical_contracts",
+                "object": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+                "type": "blob",
+                "paths_in_candidate_tree": [
+                  "docs/architecture/CANONICAL_CONTRACTS.md"
+                ],
+                "reachable_object_path": "docs/architecture/CANONICAL_CONTRACTS.md",
+                "object_identity_verified": true
+              },
+              {
+                "id": "resource_policy_v5",
+                "object": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+                "type": "blob",
+                "paths_in_candidate_tree": [
+                  "docs/portfolio/portfolio-v1/resource-policy-v5.yaml"
+                ],
+                "reachable_object_path": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+                "object_identity_verified": true
+              },
+              {
+                "id": "gate2_protocol_candidate",
+                "object": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+                "type": "blob",
+                "paths_in_candidate_tree": [],
+                "reachable_object_path": "src/gate2/protocol.py",
+                "object_identity_verified": true
+              },
+              {
+                "id": "gate2_measure_candidate",
+                "object": "07588fc7c721068b678f41023f7358b53c275c0b",
+                "type": "blob",
+                "paths_in_candidate_tree": [],
+                "reachable_object_path": "src/gate2/measure.py",
+                "object_identity_verified": true
+              },
+              {
+                "id": "gate2_preregistration_schema_candidate",
+                "object": "3530190eabd6efccfae0cb090423c310c6e12c02",
+                "type": "blob",
+                "paths_in_candidate_tree": [],
+                "reachable_object_path": "schemas/gate2/preregistration.json",
+                "object_identity_verified": true
+              },
+              {
+                "id": "gate2_measurement_schema_candidate",
+                "object": "0bf2b12cd75a0d72e815e82089f180a7d5e04070",
+                "type": "blob",
+                "paths_in_candidate_tree": [],
+                "reachable_object_path": "schemas/gate2/measurement.json",
+                "object_identity_verified": true
+              }
+            ]
+          },
+          {
+            "task": "H3-C04",
+            "ok": true,
+            "objects": [
+              {
+                "id": "persistent_index_terminal",
+                "object": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+                "type": "blob",
+                "paths_in_candidate_tree": [
+                  "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md"
+                ],
+                "reachable_object_path": "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md",
+                "object_identity_verified": true
+              },
+              {
+                "id": "persistent_index_storage",
+                "object": "c95c180dc44abc59590249880d3162cc8aab7b56",
+                "type": "blob",
+                "paths_in_candidate_tree": [
+                  "experiments/persistent_local_index/storage.py"
+                ],
+                "reachable_object_path": "experiments/persistent_local_index/storage.py",
+                "object_identity_verified": true
+              },
+              {
+                "id": "resource_policy_v5",
+                "object": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+                "type": "blob",
+                "paths_in_candidate_tree": [
+                  "docs/portfolio/portfolio-v1/resource-policy-v5.yaml"
+                ],
+                "reachable_object_path": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+                "object_identity_verified": true
+              }
+            ]
+          },
+          {
+            "task": "H3-E05",
+            "ok": true,
+            "objects": [
+              {
+                "id": "gate3_qc",
+                "object": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+                "type": "blob",
+                "paths_in_candidate_tree": [
+                  "src/gate3/qc.py"
+                ],
+                "reachable_object_path": "src/gate3/qc.py",
+                "object_identity_verified": true
+              },
+              {
+                "id": "gate3_reconciliation",
+                "object": "a2e524da259598a8252185df41ea94e023947f80",
+                "type": "blob",
+                "paths_in_candidate_tree": [
+                  "docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md"
+                ],
+                "reachable_object_path": "docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md",
+                "object_identity_verified": true
+              },
+              {
+                "id": "real_source_fvs_reconciliation",
+                "object": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+                "type": "blob",
+                "paths_in_candidate_tree": [
+                  "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md"
+                ],
+                "reachable_object_path": "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+                "object_identity_verified": true
+              },
+              {
+                "id": "vip_fvs_preview_verifier",
+                "object": "da5145cc94ccc7186978151113680b210d1a0e67",
+                "type": "blob",
+                "paths_in_candidate_tree": [],
+                "reachable_object_path": "src/vip_fvs/real_preview_verifier.py",
+                "object_identity_verified": true
+              },
+              {
+                "id": "vip_fvs_preview_qc",
+                "object": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+                "type": "blob",
+                "paths_in_candidate_tree": [],
+                "reachable_object_path": "src/vip_fvs/real_preview_qc.py",
+                "object_identity_verified": true
+              },
+              {
+                "id": "vip_fvs_preview_receipt",
+                "object": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+                "type": "blob",
+                "paths_in_candidate_tree": [],
+                "reachable_object_path": "src/vip_fvs/real_preview_receipt.py",
+                "object_identity_verified": true
+              }
+            ]
+          }
+        ],
+        "note": "Each fingerprint was validated as a typed Git object and its source path located in an accepted candidate/source tree or the repository reachable-object index. Candidate generations are separately exact SHA/tree matches."
+      }
+    }
+  ],
+  "failed_checks": [],
+  "scope_note": "Read-only exact verification except this unique record. Git objects and candidate contract fingerprints were checked at their declared source refs/trees; no tests, network, provider, protected/archive media, or product implementation activity. origin/main is the locally observed ref; no fetch was performed.",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-F02/overlay-exact-verification-v3/verification.json"
+  ]
+}

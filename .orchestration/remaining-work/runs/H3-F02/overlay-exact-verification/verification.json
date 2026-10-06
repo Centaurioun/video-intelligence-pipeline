@@ -1,0 +1,220 @@
+{
+  "schema_version": "h3-f02-overlay-exact-verification.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "lane_id": "F02-OVERLAY-EXACT-VERIFY-001",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "disposition": "VERIFICATION_FAIL",
+  "checks": [
+    {
+      "check": "frozen_core_sha256",
+      "result": "PASS",
+      "evidence": {
+        "observed": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+        "expected": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318"
+      }
+    },
+    {
+      "check": "canonical_base_origin_main_and_head",
+      "result": "PASS",
+      "evidence": {
+        "head": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "expected": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+      }
+    },
+    {
+      "check": "canonical_base_tree",
+      "result": "PASS",
+      "evidence": {
+        "observed": "f55fc99950f4eaf79491c185057787dfae392faa",
+        "expected": "f55fc99950f4eaf79491c185057787dfae392faa"
+      }
+    },
+    {
+      "check": "H3-F01_commit_and_tree",
+      "result": "PASS",
+      "evidence": {
+        "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+        "object_type": "commit",
+        "observed_tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+        "expected_tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+      }
+    },
+    {
+      "check": "H3-C04_commit_and_tree",
+      "result": "PASS",
+      "evidence": {
+        "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+        "object_type": "commit",
+        "observed_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+        "expected_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"
+      }
+    },
+    {
+      "check": "H3-E05_commit_and_tree",
+      "result": "PASS",
+      "evidence": {
+        "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "object_type": "commit",
+        "observed_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+        "expected_tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+      }
+    },
+    {
+      "check": "canonical_contracts_blob_and_sha256",
+      "result": "PASS",
+      "evidence": {
+        "blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "sha256": "87d3b05e15d68afb2e11377e83c82e57efba408102c3541e7c403c2405d38daa"
+      }
+    },
+    {
+      "check": "resource_policy_v5_blob_and_sha256",
+      "result": "PASS",
+      "evidence": {
+        "blob": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+        "sha256": "c1304abb4f11a813fb6e3c8ed86217d55123d6c1a6637abddc595b12c060bfcd"
+      }
+    },
+    {
+      "check": "gate2_synthetic_candidate_commit_object",
+      "result": "PASS",
+      "evidence": {
+        "sha": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+        "object_type": "commit",
+        "reason": null
+      }
+    },
+    {
+      "check": "persistent_index_attempt4_commit_object",
+      "result": "FAIL",
+      "evidence": {
+        "sha": "279c585d62becee5d369077c063d634fe54524a5",
+        "object_type": "blob",
+        "reason": null
+      }
+    },
+    {
+      "check": "real_source_fvs_reconciliation_commit_object",
+      "result": "FAIL",
+      "evidence": {
+        "sha": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+        "object_type": "blob",
+        "reason": null
+      }
+    },
+    {
+      "check": "gate2_faults_candidate_commit_object",
+      "result": "FAIL",
+      "evidence": {
+        "sha": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+        "object_type": "blob",
+        "reason": null
+      }
+    },
+    {
+      "check": "gate2_workload_candidate_commit_object",
+      "result": "FAIL",
+      "evidence": {
+        "sha": "07a009b09890f7bede1087874e9242e064d8aacb",
+        "object_type": "blob",
+        "reason": null
+      }
+    },
+    {
+      "check": "gate2_model_candidate_commit_object",
+      "result": "FAIL",
+      "evidence": {
+        "sha": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+        "object_type": "blob",
+        "reason": null
+      }
+    },
+    {
+      "check": "gate2_experiments_candidate_commit_object",
+      "result": "FAIL",
+      "evidence": {
+        "sha": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+        "object_type": "blob",
+        "reason": null
+      }
+    },
+    {
+      "check": "H3-F01_atlas_state",
+      "result": "PASS",
+      "evidence": {
+        "state": "VERIFIED"
+      }
+    },
+    {
+      "check": "H3-C04_atlas_state",
+      "result": "PASS",
+      "evidence": {
+        "state": "VERIFIED"
+      }
+    },
+    {
+      "check": "H3-E05_atlas_state",
+      "result": "PASS",
+      "evidence": {
+        "state": "VERIFIED"
+      }
+    },
+    {
+      "check": "H3-F02_atlas_ready_and_dependencies",
+      "result": "PASS",
+      "evidence": {
+        "state": "READY",
+        "dependencies": [
+          {
+            "node_id": "H3-F01",
+            "kind": "HARD_BUILD_DEPENDENCY"
+          },
+          {
+            "node_id": "H3-C04",
+            "kind": "HARD_BUILD_DEPENDENCY"
+          },
+          {
+            "node_id": "H3-E05",
+            "kind": "HARD_BUILD_DEPENDENCY"
+          }
+        ]
+      }
+    },
+    {
+      "check": "branch_worktree_head",
+      "result": "PASS",
+      "evidence": {
+        "branch": "execution/h3-f02-synthetic-recovery-20261007",
+        "worktree": "/Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline",
+        "head": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+      }
+    },
+    {
+      "check": "open_problems",
+      "result": "PASS",
+      "evidence": {
+        "overlay": [],
+        "atlas": []
+      }
+    },
+    {
+      "check": "luna_medium_routing",
+      "result": "PASS",
+      "evidence": {
+        "executor": "Codex",
+        "model": "gpt-6-luna",
+        "reasoning": "medium"
+      }
+    }
+  ],
+  "failed_checks": [
+    "persistent_index_attempt4_commit_object",
+    "real_source_fvs_reconciliation_commit_object",
+    "gate2_faults_candidate_commit_object",
+    "gate2_workload_candidate_commit_object",
+    "gate2_model_candidate_commit_object",
+    "gate2_experiments_candidate_commit_object"
+  ],
+  "scope_note": "Read-only verification. No network/provider/media/product-file activity. origin/main is the locally observed ref; network fetch was prohibited for this lane."
+}

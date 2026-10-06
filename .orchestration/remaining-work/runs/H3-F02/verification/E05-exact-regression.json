@@ -1,0 +1,41 @@
+{
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "lane_id": "F02-VERIFY-E05-EXACT-001",
+  "dependency_base_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+  "candidate": {
+    "worktree": "/tmp/h3-f02-e05-regression",
+    "head_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree_state": "clean at inspection"
+  },
+  "interpreter": "/Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline/.venv-h4-faults/bin/python",
+  "python_version_observed": "3.12.13 (from pytest collection traceback)",
+  "pythonpath": "experiments:src:.",
+  "command": "PYTHONPATH=experiments:src:. /Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline/.venv-h4-faults/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+  "result": "BLOCKED_PREREQUISITE",
+  "exit_code": 2,
+  "tests": [
+    "tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py"
+  ],
+  "failure": {
+    "phase": "collection",
+    "missing_prerequisite": "numpy",
+    "exact_error": "ModuleNotFoundError: No module named 'numpy'",
+    "affected_tests": 2,
+    "note": "Both imports transitively load src/vip_fvs/local_semantic.py, which imports numpy. No source or test execution occurred. No installs, dependency changes, or network activity performed."
+  },
+  "problems": [
+    {
+      "id": "PROBLEM-F02-E05-NUMPY-PREREQUISITE",
+      "status": "OPEN",
+      "summary": "Specified existing venv lacks numpy, preventing collection of both E05 regression files.",
+      "recovery_owner": "root",
+      "recovery_guidance": "Apply repository v5 routine-prerequisite recovery ladder, then rerun this exact command against this exact candidate SHA."
+    }
+  ],
+  "root_worktree_observation": {
+    "path": "/Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline",
+    "head_at_recording": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "note": "Verification record written at the requested exclusive path only; pre-existing untracked paths were not modified."
+  }
+}

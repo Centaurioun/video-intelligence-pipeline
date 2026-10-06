@@ -1,0 +1,60 @@
+{
+  "schema_version": "goal-problem.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "problem_id": "F02-NUMPY-001",
+  "status": "RESOLVED_ENVIRONMENT",
+  "classification": "MISSING_ROUTINE_TEST_PREREQUISITE",
+  "environment": "/Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline/.venv-h4-faults",
+  "interpreter": "/Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline/.venv-h4-faults/bin/python (Python 3.12)",
+  "prerequisite": "numpy",
+  "evidence": [
+    {
+      "task": "H3-C04 exact recovery regression",
+      "candidate": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline/.venv-h4-faults/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_recovery.py",
+      "result": "exit 2; collection error ModuleNotFoundError: No module named 'numpy' at src/vip_fvs/local_semantic.py:20"
+    },
+    {
+      "task": "H3-E05 exact verifier/receipt regressions",
+      "candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline/.venv-h4-faults/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+      "result": "exit 2; collection error ModuleNotFoundError: No module named 'numpy' at src/vip_fvs/local_semantic.py"
+    }
+  ],
+  "root_action_required": null,
+  "recovery_authority": "resource-policy-v5 routine development prerequisite recovery; isolated goal-local venv; public registry only",
+  "recovery": {
+    "package_manager": "uv",
+    "environment": ".venv-h4-faults",
+    "runtime": "Python 3.12.13",
+    "packages": [
+      {
+        "name": "numpy",
+        "resolved_version": "2.5.3",
+        "command": "uv pip install --python .venv-h4-faults/bin/python numpy"
+      },
+      {
+        "name": "Pillow",
+        "resolved_version": "12.3.0",
+        "command": "uv pip install --python .venv-h4-faults/bin/python Pillow"
+      }
+    ],
+    "network_use": "NOT_OBSERVED_IN_UV_OUTPUT",
+    "scope": "goal-local ignored virtual environment only"
+  },
+  "followup_missing_prerequisite": null,
+  "retry_results": [
+    {
+      "candidate": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+      "command": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_recovery.py",
+      "result": "8 passed in 0.16s"
+    },
+    {
+      "candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "command": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+      "result": "41 passed in 0.19s"
+    }
+  ]
+}

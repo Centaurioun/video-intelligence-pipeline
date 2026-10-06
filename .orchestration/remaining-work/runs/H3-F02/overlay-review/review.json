@@ -1,0 +1,50 @@
+{
+  "schema_version": "h3-f02-launch-overlay-review.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "lane_id": "F02-OVERLAY-REVIEW-001",
+  "disposition": "REJECT",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "head_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "overlay_path": ".orchestration/remaining-work/runs/H3-F02/launch-overlay.json",
+  "findings": [
+    {
+      "severity": "BLOCKER",
+      "field": "execution.resource_leases",
+      "issue": "Missing current resource lease allocation.",
+      "evidence": "H3-F02 frozen core states that the Launch Overlay supplies current resource leases; Atlas assigns H3-F02 LIGHTWEIGHT_CPU_TEST and resource-policy-v5 specifies ADAPTIVE_READY_WORK. The overlay records policy identity but no active lease/allocation.",
+      "required_resolution": "Add the current LIGHTWEIGHT_CPU_TEST lease/allocation and its basis, or explicitly record that no allocation is yet authorized and keep execution undispatched."
+    },
+    {
+      "severity": "BLOCKER",
+      "field": "reconciliation_head",
+      "issue": "Required reconciliation head is absent.",
+      "evidence": "H3-F02 frozen core states that the Launch Overlay supplies the reconciliation head. The overlay has no reconciliation-head field or equivalent reference, so the state against which the overlay was reconciled is not bound.",
+      "required_resolution": "Add the exact reconciliation head/reference used to produce this overlay."
+    }
+  ],
+  "checks": {
+    "frozen_core_sha256": {
+      "result": "PASS",
+      "actual": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+      "declared": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318"
+    },
+    "canonical_base": {
+      "result": "PASS",
+      "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+      "origin_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+    },
+    "accepted_dependencies": {
+      "result": "PASS",
+      "H3-F01": {"sha": "cf8567cbbba321e79059b5e029e58c326dee9d01", "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"},
+      "H3-C04": {"sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799", "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"},
+      "H3-E05": {"sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "tree": "890816e1cd1913fed7f745bf798957c7873d816f"}
+    },
+    "consumed_contract_fingerprints": "PASS: canonical_contracts and resource_policy_v5 blob and SHA-256 fingerprints match origin/main; remaining candidate fingerprints match frozen core and Atlas.",
+    "problem_state": "PASS_WITH_DISCLOSED_SEPARATE_OPEN_PROBLEM: Atlas dependencies F01/C04/E05 list no node problems; separate C04-E01-E02-BOUNDARY-COMPAT-001 remains open for legacy E01 mocked fixtures, while exact C04/E05 suites pass. It is not a blocker to the F02 dependency candidates.",
+    "model_routing": "PASS: executor Codex, gpt-6-luna, medium; matches current resource policy routing."
+  },
+  "changed_paths": [".orchestration/remaining-work/runs/H3-F02/overlay-review/review.json"],
+  "open_problem_ids": ["C04-E01-E02-BOUNDARY-COMPAT-001"],
+  "blocker": "Overlay must be regenerated/completed with its active lease allocation and reconciliation head before dispatch."
+}

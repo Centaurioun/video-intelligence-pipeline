@@ -1,0 +1,36 @@
+{
+  "schema_version": "h3-f02-exact-dependency-retry.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "runtime": {
+    "python": "3.12.13",
+    "pytest": "9.1.1",
+    "environment": ".venv-h4-faults",
+    "environment_recovery": ["numpy==2.5.3", "Pillow==12.3.0"],
+    "package_manager": "uv",
+    "network_use": "NOT_OBSERVED_IN_UV_OUTPUT"
+  },
+  "regressions": [
+    {
+      "task": "H3-C04",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "candidate_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+      "test_paths": ["tests/vip_fvs/integration/test_multi_source_recovery.py"],
+      "command": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_recovery.py",
+      "result": "PASS: 8 passed in 0.16s"
+    },
+    {
+      "task": "H3-E05",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "test_paths": ["tests/vip_fvs/unit/test_real_preview_receipt.py", "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py"],
+      "command": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+      "result": "PASS: 41 passed in 0.19s"
+    }
+  ],
+  "initial_prerequisite_failures": {
+    "problem_id": "F02-NUMPY-001",
+    "missing": ["numpy", "Pillow"],
+    "state": "RESOLVED_ENVIRONMENT",
+    "note": "Initial attempts failed during collection only; no behavioral test result was recorded until routine prerequisites were recovered."
+  }
+}

@@ -1,0 +1,194 @@
+{
+  "schema_version": "h3-f02-launch-overlay.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "core_ref": ".orchestration/remaining-work/prompts/H3-F02/core.md",
+  "core_version": "h3-f02-core-v1.0.0",
+  "core_sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+  "canonical_base": {
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "expected_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+  },
+  "dependencies": {
+    "H3-F01": {
+      "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+    },
+    "H3-C04": {
+      "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    }
+  },
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": {
+      "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "object_type": "blob",
+      "path": "docs/architecture/CANONICAL_CONTRACTS.md",
+      "source_ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "source_ref_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+      "verified_blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+    },
+    "resource_policy_v5": {
+      "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "object_type": "blob",
+      "path": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "source_ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "source_ref_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+      "verified_blob": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    },
+    "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "persistent_index_attempt4": {
+      "fingerprint": "279c585d62becee5d369077c063d634fe54524a5",
+      "object_type": "blob",
+      "path": "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md",
+      "source_ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "source_ref_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+      "verified_blob": "279c585d62becee5d369077c063d634fe54524a5"
+    },
+    "real_source_fvs_reconciliation": {
+      "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "object_type": "blob",
+      "path": "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+      "source_ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "source_ref_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+      "verified_blob": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+    },
+    "gate2_faults_candidate": {
+      "fingerprint": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+      "object_type": "blob",
+      "path": "src/gate2/faults.py",
+      "source_ref": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+      "source_ref_tree": "329ac401240528119d0abc9536a592530ddd301f",
+      "verified_blob": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1"
+    },
+    "gate2_workload_candidate": {
+      "fingerprint": "07a009b09890f7bede1087874e9242e064d8aacb",
+      "object_type": "blob",
+      "path": "src/gate2/workload.py",
+      "source_ref": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+      "source_ref_tree": "329ac401240528119d0abc9536a592530ddd301f",
+      "verified_blob": "07a009b09890f7bede1087874e9242e064d8aacb"
+    },
+    "gate2_model_candidate": {
+      "fingerprint": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+      "object_type": "blob",
+      "path": "src/gate2/model.py",
+      "source_ref": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+      "source_ref_tree": "329ac401240528119d0abc9536a592530ddd301f",
+      "verified_blob": "b3808a664c4e78a504d642c734277bbf833bdb3d"
+    },
+    "gate2_experiments_candidate": {
+      "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+      "object_type": "blob",
+      "path": "src/gate2/experiments.py",
+      "source_ref": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+      "source_ref_tree": "329ac401240528119d0abc9536a592530ddd301f",
+      "verified_blob": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+    }
+  },
+  "resource_policy_identity": {
+    "schema_version": 5,
+    "path": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+    "git_blob": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "sha256": "c1304abb4f11a813fb6e3c8ed86217d55123d6c1a6637abddc595b12c060bfcd"
+  },
+  "execution": {
+    "branch": "execution/h3-f02-synthetic-recovery-20261007",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline",
+    "worktree_head": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "mode": "PARALLEL_PORTFOLIO",
+    "resource_leases": {
+      "class": "LIGHTWEIGHT_CPU_TEST",
+      "policy": "ADAPTIVE_READY_WORK",
+      "authorized_concurrent_h4_lanes": 4,
+      "allocation_basis": "four independent H4 domains named in the frozen core; all synthetic/lightweight CPU tasks"
+    }
+  },
+  "open_problems": [
+    {
+      "id": "C04-E01-E02-BOUNDARY-COMPAT-001",
+      "status": "OPEN_OWNER_AUTHORIZED_TRANSITIONS_APPLIED_GATE_BLOCKER_REMAINS",
+      "path": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/problems/C04-E01-E02-BOUNDARY-COMPAT-001.json",
+      "git_blob": "eed710e230f3d78e7119b48f8631f169b3b5c6ef",
+      "scope": "C04/E01 legacy temporal-authority fixture compatibility",
+      "f02_disposition": "DISCLOSED_NONBLOCKING_FOR_EXACT_F02_CANDIDATE; exercise verified C04 restart API without relying on the failing E01 fixture path"
+    }
+  ],
+  "model_routing": {
+    "executor": "Codex",
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "frozen_core_contract_match": true,
+  "canonical_main_observation": {
+    "local_main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "disposition": "LOCAL_MAIN_DIRTY_BEHIND_UNSAFE_TO_FAST_FORWARD"
+  },
+  "launch_overlay_review": {
+    "review": "PENDING",
+    "verification": "PENDING"
+  },
+  "reconciliation_head": {
+    "canonical_reconciliation_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "canonical_reconciliation_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "last_reconciliation_ref": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json",
+    "last_reconciliation_blob": "0f512b065075bdddf8f605e92acb7213e55a977f",
+    "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
+    "verification_blob": "6d3e36d9d5af509fb015e8ac43c62cc22347dee8",
+    "controller_state_blob": "c74a4e15b0d082432235b3ef3c28b3abe52eb0fc"
+  },
+  "revision": 3,
+  "dependency_candidate_reconciliation": {
+    "disposition": "RECONCILED_NO_CONSUMED_CONTRACT_DELTA",
+    "checks": {
+      "canonical_atlas_states_match": "H3-F01=VERIFIED; H3-C04=VERIFIED; H3-E05=VERIFIED; H3-F02=READY",
+      "exact_candidate_sha_and_tree_match": "all three accepted candidate SHA/tree values equal fresh origin/main Atlas candidate_generation identities",
+      "frozen_core_consumed_fingerprints": "all match exact blobs/commit identities declared by h3-f02-core-v1.0.0",
+      "execution_basis": "candidate dependencies remain separately identified accepted heads; no canonical integration performed"
+    },
+    "atlas_candidate_generations": {
+      "H3-F01": {
+        "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+        "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+        "contract_fingerprints": {
+          "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+          "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+          "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+          "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+          "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+          "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+        }
+      },
+      "H3-C04": {
+        "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+        "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+        "contract_fingerprints": {
+          "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+          "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        }
+      },
+      "H3-E05": {
+        "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+        "contract_fingerprints": {
+          "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+          "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+          "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+          "vip_fvs_preview_verifier": "da5145cc94ccc7186978151113680b210d1a0e67",
+          "vip_fvs_preview_qc": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+          "vip_fvs_preview_receipt": "846a5a9c065e50bf7a823bc795d3f180c260c260"
+        }
+      }
+    },
+    "contract_delta_ids": [],
+    "dirty_by_contract_delta": false
+  }
+}

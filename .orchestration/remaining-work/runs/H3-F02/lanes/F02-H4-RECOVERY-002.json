@@ -1,0 +1,31 @@
+{
+  "schema_version": "h3-f02-lane-state.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "portfolio": "remaining-work-execution-atlas-v1",
+  "lane_id": "F02-H4-RECOVERY-002",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "branch": "execution/h3-f02-synthetic-recovery-20261007",
+  "status": "BUILD_GREEN",
+  "changed_paths": [
+    "src/gate2/recovery.py",
+    ".orchestration/remaining-work/runs/H3-F02/lanes/F02-H4-RECOVERY-002.json"
+  ],
+  "contract_revision": "1.1",
+  "contract_deltas": [],
+  "focused_test": {
+    "command": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/gate2/integration/test_recovery_apparatus.py --tb=short",
+    "result": "22 passed in 0.03s",
+    "runtime": ".venv-h4-faults Python 3.12",
+    "preimplementation_red": "22 assertion failures in 0.12s; 0 collection errors, as recorded by F02-H4-INTEGRATION-TESTS-001"
+  },
+  "implementation": "RecoveryBinding validates exact identities; RecoveryHarness verifies sealed binding-specific checkpoints, validates E05 receipt before SQLite/C04 recovery, delegates operation state to adapter, records measurements only, and supports deterministic replay crash points.",
+  "handoff": {
+    "head_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "commit_status": "UNCOMMITTED_CANDIDATE",
+    "shared_surface_delta": "none",
+    "test_entrypoint": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/gate2/integration/test_recovery_apparatus.py --tb=short",
+    "durable_state_path": ".orchestration/remaining-work/runs/H3-F02/lanes/F02-H4-RECOVERY-002.json"
+  },
+  "problems": [],
+  "push_status": "NOT_APPLICABLE_CHILD_LANE"
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "command": "bash scripts/verify-workspace.sh",
+  "exit_code": 1,
+  "result": "FAILED_WITH_BASELINE_AND_CONTEXTUAL_FINDINGS",
+  "failure_categories": [
+    {
+      "category": "branch_context",
+      "finding": "Verifier requires local branch main; candidate is on authorized execution branch execution/h3-f02-synthetic-recovery-20261007."
+    },
+    {
+      "category": "reference_pack_integrity",
+      "finding": "Reference-pack source/map integrity check failed; no reference-pack files changed in this candidate."
+    },
+    {
+      "category": "prototype_local_env",
+      "finding": "Prototype .env.local is absent or not ignored; candidate does not create or modify it."
+    },
+    {
+      "category": "source_authorization_boundary",
+      "finding": "Four unchanged origin/main source paths classified unauthorized by verifier."
+    }
+  ],
+  "unchanged_source_paths": [
+    {
+      "path": "src/vip_fvs/multi_source_index.py",
+      "origin_main_blob": "53779f9b45fdf7034666a5d28c0fae996180e865"
+    },
+    {
+      "path": "src/vip_fvs/multi_source_lifecycle.py",
+      "origin_main_blob": "1a23cb2fd3758b3b0c147bb3863c7fbe1d5bf5c1"
+    },
+    {
+      "path": "src/vip_fvs/multi_source_recovery.py",
+      "origin_main_blob": "355c3c6386484bcc74de0ccfaae9f8c4fa132fc8"
+    },
+    {
+      "path": "src/vip_fvs/semantic_index.py",
+      "origin_main_blob": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+    }
+  ],
+  "candidate_high_confidence_secret_scan": "PASS_NO_MATCHES",
+  "unrelated_remediation": "NOT_PERFORMED",
+  "raw_output": "verification/workspace-verifier.txt"
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": "h3-f02-h4-lane-receipt.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "lane_id": "F02-H4-FAULTS-001",
+  "status": "BUILD_GREEN",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "head_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "changed_paths": [
+    "src/gate2/faults.py",
+    "tests/gate2/unit/test_faults.py",
+    ".orchestration/remaining-work/runs/H3-F02/lanes/F02-H4-FAULTS-001.json"
+  ],
+  "contract_deltas": [],
+  "problems": [],
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/gate2/unit/test_faults.py",
+      "result": "PASS: 6 passed in 0.01s"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    },
+    {
+      "command": "rg -n 'open\\(|requests|urllib|socket|thread|time\\.|sleep\\(|subprocess|Path\\(' src/gate2/faults.py",
+      "result": "PASS: no matches; command exit 1 means empty match set"
+    }
+  ],
+  "red": {
+    "command": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/gate2/unit/test_faults.py",
+    "result": "ASSERTION_LEVEL_RED: 6 failed after importable API skeleton; failures were NotImplementedError in capability/inject, not collection/import failures"
+  },
+  "environment": {
+    "runtime": "Python 3.12.13",
+    "prerequisite": "pytest 9.1.1",
+    "install": "uv venv .venv-h4-faults --python /Users/yusuf/.local/bin/python3.12; uv pip install --python .venv-h4-faults/bin/python pytest",
+    "network_used": true,
+    "scope": "lane-local ignored virtual environment; no repository dependency files changed"
+  },
+  "durable_handoff": "src/gate2/faults.py and tests/gate2/unit/test_faults.py are working-tree candidate changes; exact base/head currently equal because lane does not commit",
+  "unlocks": [],
+  "push_status": "NOT_PUSHED"
+}

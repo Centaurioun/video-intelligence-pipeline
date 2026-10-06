@@ -1,0 +1,47 @@
+{
+  "schema_version": "h3-f02-launch-gate.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "status": "READY_FOR_PRODUCT_EXECUTION",
+  "checked_at_utc": "2026-10-06T22:23:48Z",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "fresh_fetch": {
+    "command": "git fetch --prune origin",
+    "observed_origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "expected_origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "result": "MATCH"
+  },
+  "launch_overlay": {
+    "path": ".orchestration/remaining-work/runs/H3-F02/launch-overlay.json",
+    "sha256": "4272dac5e3f6bbce0f1e8fb8c0fdf45f0402937444c3e7ff807514172570e035",
+    "review": {
+      "result": "APPROVE",
+      "path": ".orchestration/remaining-work/runs/H3-F02/overlay-review-v3/review.json",
+      "sha256": "6b8604c249ccd6e54ee393f9d5ae6f236dba5faaa9a7a4ac7aa422b8475fd8f9"
+    },
+    "exact_verification": {
+      "result": "VERIFIED_PASS",
+      "checks_passed": 32,
+      "path": ".orchestration/remaining-work/runs/H3-F02/overlay-exact-verification-v3/verification.json",
+      "sha256": "f09c4d1f1de78c2dbc2b2008fcaa3b2ad607951d51db8d27bfa5538e4274190c"
+    }
+  },
+  "contract_delta_disposition": "RECONCILED_NO_CONSUMED_CONTRACT_DELTA",
+  "open_problem_disposition": {
+    "id": "C04-E01-E02-BOUNDARY-COMPAT-001",
+    "status": "DISCLOSED_NONBLOCKING_FOR_EXACT_F02_CANDIDATE",
+    "constraint": "Use the verified C04 recovery API and avoid the failing E01 legacy fixture path."
+  },
+  "execution_identity": {
+    "branch": "execution/h3-f02-synthetic-recovery-20261007",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST",
+    "concurrent_h4_lane_allocation": 4,
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "canonical_main_local_observation": {
+    "local_main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "disposition": "LOCAL_MAIN_DIRTY_BEHIND_UNSAFE_TO_FAST_FORWARD"
+  }
+}

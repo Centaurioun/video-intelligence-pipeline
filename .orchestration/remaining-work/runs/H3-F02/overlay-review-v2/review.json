@@ -1,0 +1,72 @@
+{
+  "schema_version": "h3-f02-launch-overlay-review.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "lane_id": "F02-OVERLAY-REVIEW-002",
+  "disposition": "REJECT",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "head_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "overlay_path": ".orchestration/remaining-work/runs/H3-F02/launch-overlay.json",
+  "revision": 2,
+  "findings": [
+    {
+      "severity": "BLOCKER",
+      "field": "contract_deltas",
+      "issue": "Overlay does not explicitly record the contract-delta disposition required by the frozen core.",
+      "evidence": "The H3-F02 frozen core says the Launch Overlay supplies contract deltas. Revision 2 has frozen_core_contract_match=true and exact F01/C04/E05 candidate heads, but no contract_deltas field or equivalent explicit empty/current-delta record. A core-match boolean does not identify whether dependency-produced deltas were checked or whether any affect F02.",
+      "required_resolution": "Record the reconciled contract-delta set/disposition for the exact F01/C04/E05 heads, including an explicit empty set if none affect F02."
+    }
+  ],
+  "checks": {
+    "frozen_core_sha256": {
+      "result": "PASS",
+      "observed": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+      "declared": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318"
+    },
+    "canonical_base_and_origin_main": {
+      "result": "PASS",
+      "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+      "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+    },
+    "dependencies": {
+      "result": "PASS",
+      "H3-F01": {"sha": "cf8567cbbba321e79059b5e029e58c326dee9d01", "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f", "atlas_state": "VERIFIED"},
+      "H3-C04": {"sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799", "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399", "atlas_state": "VERIFIED"},
+      "H3-E05": {"sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "tree": "890816e1cd1913fed7f745bf798957c7873d816f", "atlas_state": "VERIFIED"},
+      "hard_dependencies_match_atlas": true
+    },
+    "consumed_blob_refs": {
+      "result": "PASS",
+      "evidence": "All typed blob entries resolve as blob objects and each exact source_ref:path resolves to the declared verified_blob. Commit-candidate ref 88bff2e1be00bf3717a48c00a3529cabce3d16b5 is present as a commit; candidate path blobs match the frozen-core fingerprints."
+    },
+    "resource_lease": {
+      "result": "PASS",
+      "evidence": "LIGHTWEIGHT_CPU_TEST / ADAPTIVE_READY_WORK is present with four concurrent H4 lanes and a basis of the four independent synthetic/lightweight domains named in the frozen core. This is consistent with the Atlas resource class and v5 adaptive policy; it is not a fixed global quota."
+    },
+    "reconciliation_head": {
+      "result": "PASS",
+      "evidence": "Canonical reconciliation SHA/tree match the bound canonical base. At that SHA, the named last-reconciliation, verification, and controller-state paths resolve to the overlay-declared blob IDs."
+    },
+    "problem_C04_E01_E02_boundary_compat": {
+      "result": "PASS_WITH_DISCLOSURE",
+      "evidence": "The exact Problem record remains OPEN_OWNER_AUTHORIZED_TRANSITIONS_APPLIED_GATE_BLOCKER_REMAINS and documents six failures in legacy E01 mocked temporal-authority fixtures, while exact C04, E02-R, E03, E04, and E05 suites pass. Overlay discloses the problem and constrains F02 to the verified C04 restart API without relying on the failing E01 fixture path. The issue is not silently marked resolved and is nonblocking for this bounded F02 path, subject to that constraint being honored."
+    },
+    "branch_worktree_and_model": {
+      "result": "PASS",
+      "evidence": "Current branch and worktree path match the overlay; HEAD is the declared base SHA. Routing is Codex gpt-6-luna, medium, matching v5."
+    },
+    "prior_review_blockers": {
+      "result": "PASS_RESOLVED",
+      "evidence": "Revision 2 supplies the resource lease allocation and reconciliation head missing from review-001."
+    },
+    "prior_exact_verification_record": {
+      "result": "STALE_AND_MISCLASSIFIED_CONSUMED_BLOBS",
+      "evidence": "overlay-exact-verification/verification.json predates revision 2 and labels valid frozen-core blob fingerprints as failed commit-object checks. This review independently confirmed those IDs are blobs and match their exact source paths. Do not use that stale result as evidence that revision 2's blob references are invalid; refresh exact verification with object-type-aware checks before dispatch."
+    }
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-F02/overlay-review-v2/review.json"
+  ],
+  "open_problem_ids": ["C04-E01-E02-BOUNDARY-COMPAT-001"],
+  "blocker": "Add an explicit contract-delta disposition for exact dependency heads, then refresh exact overlay verification against revision 2 before dispatch."
+}

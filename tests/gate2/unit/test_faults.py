@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+import pytest
+
+from gate2.faults import (
+    Capability,
+    FaultClass,
+    InjectionError,
+    capability,
+    inject,
+)
+
+
+def test_fault_taxonomy_has_thirteen_stable_ids_and_explicit_states():
+    assert tuple(item.value for item in FaultClass) == tuple("abcdefghijklm")
+    states = {capability(item) for item in FaultClass}
+    assert states <= {Capability.HARNESSED, Capability.NOT_YET_HARNESSED, Capability.UNREACHABLE}
+    assert capability(FaultClass.E_REPEATED_IDEMPOTENCY_KEY) is Capability.HARNESSED
+    assert capability(FaultClass.L_CONCURRENT_WRITER) is Capability.HARNESSED
+    assert capability(FaultClass.M_REFERENTIAL_DIVERGENCE) is Capability.HARNESSED
+
+
+@pytest.mark.parametrize("fault", [FaultClass.E_REPEATED_IDEMPOTENCY_KEY,
+                                    FaultClass.L_CONCURRENT_WRITER,
+                                    FaultClass.M_REFERENTIAL_DIVERGENCE])
+def test_required_faults_are_deterministic_detected_and_pure(fault):
+    payloads = {
+        FaultClass.E_REPEATED_IDEMPOTENCY_KEY: {"second_submission": True, "key": "k1"},
+        FaultClass.L_CONCURRENT_WRITER: {"writers": ["w2", "w1"], "resource": "synthetic-r"},
+        FaultClass.M_REFERENTIAL_DIVERGENCE: {
+            "attempts": [{"attempt_id": "a1"}], "referenced_attempt_ids": ["missing", "a1"]
+        },
+    }
+    payload = payloads[fault]
+    before = repr(payload)
+    first = inject(fault, payload)
+    second = inject(fault, payload)
+    assert first == second
+    assert first.disposition == "PASS"
+    assert first.detected is True
+    assert repr(payload) == before
+
+
+def test_unavailable_faults_never_pass_and_unknown_fault_refuses():
+    for fault in FaultClass:
+        result = inject(fault, {})
+        if capability(fault) is not Capability.HARNESSED:
+            assert result.disposition == capability(fault).value
+            assert result.disposition != "PASS"
+    with pytest.raises(InjectionError, match="unknown fault"):
+        inject("z", {})
+
+
+def test_schedule_is_payload_deterministic_without_wall_clock_or_threads():
+    payload = {"writers": ["b", "a", "c"], "resource": "r"}
+    result = inject(FaultClass.L_CONCURRENT_WRITER, payload)
+    assert result.details["schedule"] == (("a", 0), ("b", 1), ("c", 2))
+    assert result == inject(FaultClass.L_CONCURRENT_WRITER, payload)

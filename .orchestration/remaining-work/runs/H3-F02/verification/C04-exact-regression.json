@@ -1,0 +1,21 @@
+{
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "lane_id": "F02-VERIFY-C04-EXACT-001",
+  "dependency_base_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+  "candidate": {
+    "worktree": "/tmp/h3-f02-c04-regression",
+    "head_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "tree_sha": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "status_short": ""
+  },
+  "interpreter": "/Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline/.venv-h4-faults/bin/python",
+  "python_version": "Python 3.12.13",
+  "command": "PYTHONPATH=experiments:src:. /Users/yusuf/.codex/worktrees/h3-f02-execution/video-intelligence-pipeline/.venv-h4-faults/bin/python -m pytest tests/vip_fvs/integration/test_multi_source_recovery.py",
+  "result": "BLOCKED_PREREQUISITE",
+  "exit_code": 2,
+  "collected": 0,
+  "failure": "ModuleNotFoundError: No module named numpy",
+  "required_prerequisite": "numpy available in the specified existing virtual environment",
+  "output": "============================= test session starts ==============================\nplatform darwin -- Python 3.12.13, pytest-9.1.1, pluggy-1.6.0\nrootdir: /private/tmp/h3-f02-c04-regression\ncollected 0 items / 1 error\n\n==================================== ERRORS ====================================\n___ ERROR collecting tests/vip_fvs/integration/test_multi_source_recovery.py ___\nImportError while importing test module '/private/tmp/h3-f02-c04-regression/tests/vip_fvs/integration/test_multi_source_recovery.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/Users/yusuf/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/vip_fvs/integration/test_multi_source_recovery.py:12: in <module>\n    from vip_fvs.multi_source_lifecycle import plan_multi_source_reconciliation\nsrc/vip_fvs/__init__.py:9: in <module>\n    from .coordinator import CoordinatorNotConfigured, run_vertical_slice\nsrc/vip_fvs/coordinator.py:8: in <module>\n    from . import local_semantic\nsrc/vip_fvs/local_semantic.py:20: in <module>\n    import numpy as np\nE   ModuleNotFoundError: No module named 'numpy'\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n",
+  "problem": null
+}

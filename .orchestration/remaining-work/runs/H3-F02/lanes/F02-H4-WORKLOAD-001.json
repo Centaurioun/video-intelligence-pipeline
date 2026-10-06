@@ -1,0 +1,54 @@
+{
+  "schema_version": "remaining-work-lane-receipt.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "lane_id": "F02-H4-WORKLOAD-001",
+  "task": "Deterministic bounded generated workload fixtures",
+  "status": "BUILD_GREEN",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "head_sha_observed": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "branch": "execution/h3-f02-synthetic-recovery-20261007",
+  "changed_paths": [
+    "src/gate2/workload.py",
+    "tests/gate2/unit/test_workload.py",
+    ".orchestration/remaining-work/runs/H3-F02/lanes/F02-H4-WORKLOAD-001.json"
+  ],
+  "candidate_generation": {
+    "sample_fixture_digest": "96eb225d75023684f039bdc088d0b34b1bffe8283e006b71387bbef725f3eea2",
+    "identity_bound": ["seed", "dimensions", "f01_sha", "c04_sha", "e05_sha", "config_digest"],
+    "dimension_bounds": {
+      "jobs": [1, 100],
+      "stages": [1, 20],
+      "artifact_bytes": [1, 1000000],
+      "cost_units": [1, 1000000],
+      "fault_position": "0 <= position < stages",
+      "concurrency": [1, 1],
+      "repetitions": [1, 100],
+      "aggregate_artifact_bytes_max": 8000000
+    }
+  },
+  "consumed_refs": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-F02/core.md#h3-f02-core-v1.0.0",
+    "launch_overlay": ".orchestration/remaining-work/runs/H3-F02/launch-overlay.json#sha256:4272dac5e3f6bbce0f1e8fb8c0fdf45f0402937444c3e7ff807514172570e035",
+    "launch_gate": ".orchestration/remaining-work/runs/H3-F02/launch-gate.json",
+    "interface_contract": ".orchestration/remaining-work/runs/H3-F02/h4-interface-contract-v1.md",
+    "old_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5:src/gate2/workload.py#blob:07a009b09890f7bede1087874e9242e064d8aacb",
+    "dependency_identities": {
+      "H3-F01": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "H3-C04": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "H3-E05": "e52b91d38a9f9c6651a4203eccbe59b03d908905"
+    }
+  },
+  "tests": {
+    "red": "Assertion-level RED observed with importable stub: 27 failures from missing generator/validation behavior; pytest collection succeeded.",
+    "green_command": "PYTHONPATH=experiments:src:. .venv-h4-faults/bin/python -m pytest -q tests/gate2/unit/test_workload.py",
+    "green_result": "27 passed",
+    "additional_check": "git diff --check passed",
+    "prerequisite_note": "Frozen .venv-gate0 interpreter absent; used pre-existing .venv-h4-faults (pytest 9.1.1), no install or environment mutation."
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "blocker": null,
+  "durable_handoff": "This receipt and the three changed paths in the assigned worktree; no commit or ref switch performed.",
+  "unlocks": [],
+  "push_status": "NOT_ATTEMPTED_PARENT_OWNS_INTEGRATION_AND_PUSH"
+}

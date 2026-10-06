@@ -1,0 +1,48 @@
+{
+  "schema_version": "h3-f02-launch-overlay-review.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "lane_id": "F02-OVERLAY-REVIEW-003",
+  "disposition": "APPROVE",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "head_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "overlay_path": ".orchestration/remaining-work/runs/H3-F02/launch-overlay.json",
+  "revision": 3,
+  "findings": [],
+  "checks": {
+    "prior_review_findings": {
+      "result": "PASS_RESOLVED",
+      "evidence": "Revision 3 specifies LIGHTWEIGHT_CPU_TEST / ADAPTIVE_READY_WORK with four concurrent H4 lanes and an allocation basis, and binds the canonical reconciliation SHA/tree plus exact reconciliation, verification, and controller-state blob references."
+    },
+    "frozen_core_identity_and_consumed_contract_set": {
+      "result": "PASS",
+      "evidence": "SHA-256 of the frozen core equals the declared 59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318. The overlay consumed_contract_fingerprints has exactly the nine keys and IDs listed by the frozen core; every typed blob reference resolves to the declared blob at its exact source_ref:path, and candidate identities resolve as commits or source-path blobs as declared."
+    },
+    "dependency_heads_and_origin_main_atlas": {
+      "result": "PASS",
+      "evidence": "The locally available origin/main ref is 3db8266985a900b0a8af562631b6c25f58ea8d0c, equal to the declared canonical base and review HEAD. Its Atlas records H3-F01, H3-C04, and H3-E05 as VERIFIED, with SHA/tree and complete candidate_generation contract_fingerprints exactly matching the overlay dependency_candidate_reconciliation records; H3-F02 is READY with those same three HARD_BUILD_DEPENDENCY entries."
+    },
+    "contract_delta_disposition": {
+      "result": "PASS",
+      "evidence": "dependency_candidate_reconciliation explicitly states RECONCILED_NO_CONSUMED_CONTRACT_DELTA, contract_delta_ids is [], and dirty_by_contract_delta is false. The reconciled candidate generation fingerprints are bound for all three exact dependency heads; the declared nine core-consumed fingerprints match the frozen core exactly."
+    },
+    "C04_E01_E02_boundary_compat_problem": {
+      "result": "PASS_WITH_DISCLOSURE",
+      "evidence": "C04-E01-E02-BOUNDARY-COMPAT-001 remains OPEN_OWNER_AUTHORIZED_TRANSITIONS_APPLIED_GATE_BLOCKER_REMAINS and the overlay discloses its scope and exact Problem record. Its F02 disposition limits exercise to the verified C04 restart API without relying on the failing E01 fixture path. This is a bounded nonblocking treatment, not a claim that the E01 problem is resolved."
+    },
+    "resource_reconciliation_model_and_execution_identity": {
+      "result": "PASS",
+      "evidence": "Resource policy identity matches the v5 blob and SHA-256; the reconciliation head matches the canonical base; execution branch, worktree, and HEAD match this lane; model routing is Codex gpt-6-luna medium."
+    },
+    "scope_and_freshness_limit": {
+      "result": "PASS_WITH_LOCAL_REF_LIMIT",
+      "evidence": "Read-only review; no fetch/network/provider/media activity. origin/main here is the locally observed ref and equals the exact base SHA. Approval validates that local Atlas snapshot; it does not assert a network-refetch occurred during this lane."
+    }
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-F02/overlay-review-v3/review.json"
+  ],
+  "open_problem_ids": [
+    "C04-E01-E02-BOUNDARY-COMPAT-001"
+  ],
+  "blocker": null
+}
