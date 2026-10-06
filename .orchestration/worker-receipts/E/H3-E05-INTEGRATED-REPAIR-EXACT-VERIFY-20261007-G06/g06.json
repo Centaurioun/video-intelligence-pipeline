@@ -1,0 +1,128 @@
+{
+  "schema_version": "area-e-exact-verification-receipt.v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G06",
+  "area": "E",
+  "status": "DONE",
+  "verdict": "VERIFIED_PASS",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "verification_base": {
+    "sha": "777b07e45797b9639fb6152b2a03b1eb0923e02a",
+    "tree": "dd68ce180f7a15342ed5b4cb6a7731a6a98f5a90",
+    "branch": "controller/area/E"
+  },
+  "verified_packet": {
+    "path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G06.json",
+    "blob": "d87181ba17a09b9203c5e7279e5c672a5e57f2dc",
+    "preparation_head": "1f03e64fb869c9b691d0488f10da44610d4017fe"
+  },
+  "verified_candidate_packet": {
+    "path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G06.json",
+    "blob": "ff86d3873a1a11167f713dd8705fb375ed082313",
+    "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "base_branch": "execution/h3-e05-verifier-qc-20261007-g05",
+    "base_remote_terminal_head": "254a91a5d2b5fe2c81caeb4ffbf77ea4ed2038b0",
+    "base_receipt_candidate_relation": "terminal_head is a direct child of candidate SHA; terminal receipt binds that candidate"
+  },
+  "checks": {
+    "overlay_core_hash_typing": {
+      "status": "PASS",
+      "overlay_sha256": "4d7a5395d9fdbb9cfa1e1cca6fff3099b04b0e4b5b2dd99c98d4afff88954cc2",
+      "frozen_core_git_blob_sha1": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+      "frozen_core_json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+      "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+      "evidence": "overlay byte hash, core Git blob ID, and both core file SHA-256 values match their declared fields"
+    },
+    "g05_exact_base_and_remote_predecessor": {
+      "status": "PASS",
+      "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+      "candidate_parent": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "remote_terminal_head": "254a91a5d2b5fe2c81caeb4ffbf77ea4ed2038b0",
+      "terminal_head_parent": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "evidence": "candidate tree matches packet; remote verifier receipt is pushed and directly descends from the exact candidate"
+    },
+    "accepted_e03_e04_dependencies": {
+      "status": "PASS",
+      "e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "e03_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "e04_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "e04_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "evidence": "both dependency receipts explicitly record accepted status and exact overlay-pinned identities"
+    },
+    "g05_blocked_test_salvage": {
+      "status": "PASS",
+      "commit": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
+      "changed_test": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "assertions": [
+        "ordered_source_pins is present in verifier record",
+        "placement_digests is present in verifier record",
+        "mapping_digests is present in verifier record"
+      ],
+      "evidence": "G05 blocked receipt receipt points to this exact candidate and its test delta asserts missing verifier lineage fields"
+    },
+    "exclusive_write_paths_and_unique_namespaces": {
+      "status": "PASS",
+      "allowed_path_count": 7,
+      "outside_allowlist_authority": false,
+      "g06_execution_branch_exists_at_dispatch": false,
+      "g06_terminal_receipt_exists_at_dispatch": false,
+      "evidence": "writer paths are an explicit exclusive allowlist; unique G06 execution and exact-verification namespaces were absent before dispatch"
+    },
+    "tdd_red_green_and_test_scope": {
+      "status": "PASS",
+      "required": true,
+      "exact_repair_base": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "red_falsifiers": "cover missing/omitted/swapped/reordered/stale placement/source/review/decision/digest lineage, producer self-attestation, and same-attempt verifier/QC binding before production edits",
+      "green_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+      "evidence": "test command and required contract falsifiers are specified; no test execution is claimed by this prewriter verification"
+    },
+    "routine_interpreter_recovery_evidence": {
+      "status": "PASS",
+      "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+      "observed_pytest": "8.3.3",
+      "observed_import_path": "PYTHONPATH=src:experiments:.",
+      "environment_mutation_required": false,
+      "current_host_probe": "interpreter exists and pytest --version reports 8.3.3"
+    },
+    "scope_and_boundaries": {
+      "status": "PASS",
+      "exclusive_writer": "one integrated writer owns verifier, TechnicalQC, receipt, designated tests, lane record and G06 terminal receipt",
+      "forbidden_scope": "Gate-3 semantics, schemas, frozen core/overlay, Atlas/shared authority, other areas, protected/archive media, providers/cloud/models, production render/export/publication, Gate promotion, canonical main",
+      "evidence": "explicit allowlist and protected boundaries do not expand authority"
+    }
+  },
+  "review_disposition": {
+    "g05_candidate_review": "NEEDS_WORK",
+    "blocking_finding": "H3-E05-REVIEW-01",
+    "interpretation": "G06 repairs the exact reviewed G05 candidate; G05 review is not represented as accepted"
+  },
+  "scope": "Read-only exact verification of the G06 integrated-repair packet and overlay. No implementation or test execution performed.",
+  "push_status": "PENDING",
+  "durable_handoff": {
+    "verification_branch": "verification/h3-e05-integrated-repair-20261007-g06",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G06/g06.json"
+  },
+  "pre_push_repo_checks": {
+    "workspace_verifier": "FAIL_WITH_BASELINE_FINDINGS",
+    "workspace_verifier_command": "bash scripts/verify-workspace.sh",
+    "findings": [
+      "local branch is not main (verification lane branch)",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+    ],
+    "tracked_high_confidence_secret_scan": "PASS: no tracked-file matches",
+    "diff_check": "PASS",
+    "disposition": "Recorded; neither finding indicates a receipt scope or secret issue"
+  }
+}
