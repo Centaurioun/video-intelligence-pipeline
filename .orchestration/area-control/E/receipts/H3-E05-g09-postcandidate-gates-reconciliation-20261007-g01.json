@@ -1,0 +1,71 @@
+{
+  "schema_version": "area-e-postcandidate-gates-reconciliation.v1",
+  "receipt_id": "H3-E05-G09-POSTCANDIDATE-GATES-RECONCILIATION-20261007-G01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "reconciled_at_utc": "2026-10-06T16:06:06.885606+00:00",
+  "g06": {
+    "disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "sha256": "ddd1884c910b76f430ac2a993d88b5cc3f2eb4f5b42792aa763e802312a78af9",
+    "remote_execution_ref": "ABSENT_ON_FRESH_FETCH",
+    "writer_worktree": "ABSENT_FROM_INVENTORY"
+  },
+  "g09_prewriter_gate_acceptance": {
+    "receipt": ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-acceptance-20261007-g01.json",
+    "sha256": "b7dfa1671572961de5e1bc067213744acf3b347bb134c663ccbbc47406a29288",
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "candidate_base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "g09_candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "product_sha": "af26da6bab07620c567d5e592c2eba3caad9cec1",
+    "product_tree": "d9d02af64c6a7fe07f6c07b6df0b52bad629d463",
+    "terminal_head": "b7397c1933a05a1637fcf79dfcd0a633c6457ac2",
+    "out_of_scope_path": "src/vip_fvs/cli.py",
+    "writer_quiescent": true
+  },
+  "postcandidate_review": {
+    "branch": "origin/review/h3-e05-g09-postcandidate-20261007-g10",
+    "head": "0c25639e700ffe6cd3b730d6aa89dba9e49a6fb8",
+    "tree": "048885004cbde0d4fffc7c727e9a7c961c207cf0",
+    "receipt": ".orchestration/worker-receipts/E/H3-E05-G09-POSTCANDIDATE-REVIEW-20261007-G10/g10.json",
+    "disposition": "NEEDS_WORK",
+    "blocking_findings": [
+      "G10-F1"
+    ],
+    "scope_compliant": false
+  },
+  "postcandidate_exact_verification": {
+    "branch": "origin/verification/h3-e05-g09-postcandidate-20261007-g10",
+    "head": "7c3545d5bcfcc3726c5b6d8736497768fa813c7c",
+    "tree": "4d49687a0943a5b530de422b8ff0ec9391543307",
+    "receipt": ".orchestration/worker-receipts/E/H3-E05-G09-POSTCANDIDATE-EXACT-VERIFY-20261007-G10/g10.json",
+    "result": "VERIFIED_FAIL",
+    "blocking_findings": [
+      "G10-F1",
+      "G10-F2"
+    ],
+    "focused_tests": "57 passed in 0.44s",
+    "diff_check": "PASS: git diff --check base product exited 0"
+  },
+  "controller_disposition": "G09 candidate is not accepted. Review and exact verification fail because src/vip_fvs/cli.py is outside the frozen write allowlist and required behavioral RED chronology is not independently established. G09 writer is quiescent. Continue the already-dispatched bounded G10 repair only; no additional E05 writer may be dispatched while G10 owns the write domain.",
+  "active_g10_writer": {
+    "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G10",
+    "worker_mode": "PEER_THREAD",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g10",
+    "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "local_worktree": "/Users/yusuf/.codex/worktrees/ecda/video-intelligence-pipeline",
+    "observed_head": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "observed_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "worktree_clean_at_checkpoint": true,
+    "remote_candidate_ref": "ABSENT_ON_FRESH_FETCH",
+    "terminal_receipt": "ABSENT_ON_FRESH_FETCH",
+    "state": "DISPATCHED_GIT_RECONCILIATION_PENDING"
+  },
+  "preservation": "All prior G06 receipts/adjudications and immutable G09 worker/gate receipts remain unchanged."
+}
