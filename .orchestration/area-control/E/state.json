@@ -27,18 +27,26 @@
   ],
   "active_tasks": [
     {
-      "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01",
+      "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01",
       "worker_mode": "PEER_THREAD",
-      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+      "status": "PREPARED_FOR_PEER_CREATE",
       "candidate_branch": "design/h3-e03-lineage-successor-20261006-g01",
-      "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
-      "accepted_dependency_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
-      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json",
-      "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01.json",
-      "thread_id": "01a11075-5b2d-74b3-9441-45c461a7b0b1",
-      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
-      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-design-20261006-g01",
-      "dispatch_receipt_path": ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-design-dispatch-20261006-g01.json"
+      "base_sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
+      "base_tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01/g01.json",
+      "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01.json",
+      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-review-20261006-g01"
+    },
+    {
+      "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G01",
+      "worker_mode": "PEER_THREAD",
+      "status": "PREPARED_FOR_PEER_CREATE",
+      "candidate_branch": "design/h3-e03-lineage-successor-20261006-g01",
+      "base_sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
+      "base_tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G01/g01.json",
+      "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G01.json",
+      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-verification-20261006-g01"
     }
   ],
   "dependency_waits": [],
@@ -216,9 +224,11 @@
     ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01.json",
     ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-design-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g03-terminal-reconciliation-20261006.json",
-    ".orchestration/area-control/E/receipts/E03-lineage-design-source-audit-20261006.json"
+    ".orchestration/area-control/E/receipts/E03-lineage-design-source-audit-20261006.json",
+    ".orchestration/area-control/E/receipts/h3-e03-lineage-successor-design-review-20261006-g01-dispatch.json",
+    ".orchestration/area-control/E/receipts/h3-e03-lineage-successor-design-exact-verify-20261006-g01-dispatch.json"
   ],
-  "updated_at": "2026-10-06T12:22:00+03:00",
+  "updated_at": "2026-10-06T09:17:11Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -552,5 +562,23 @@
     "accepted_e03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
     "main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
     "disposition": "DESIGN_INPUT_ONLY"
+  },
+  "latest_lineage_successor_design": {
+    "candidate_branch": "design/h3-e03-lineage-successor-20261006-g01",
+    "candidate_sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
+    "candidate_tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449",
+    "accepted_h3_e03_dependency": {
+      "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761"
+    },
+    "artifacts": {
+      "spec": "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+      "frozen_core": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+      "overlay": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+      "contract_identity": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+      "design_worker_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json"
+    },
+    "authorization_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "status": "DESIGN_CANDIDATE_FROZEN_FOR_INDEPENDENT_GATES"
   }
 }

@@ -1,0 +1,67 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01",
+  "task_type": "INDEPENDENT_DESIGN_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "base_sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
+  "base_tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449",
+  "candidate_branch": "design/h3-e03-lineage-successor-20261006-g01",
+  "worktree": "/private/tmp/h3-e03-lineage-successor-review-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01/g01.json",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "candidate_sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
+  "candidate_tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449",
+  "accepted_h3_e03_dependency": {
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761"
+  },
+  "artifacts": {
+    "spec": "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    "frozen_core": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    "overlay": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    "contract_identity": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    "design_worker_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json"
+  },
+  "authorization_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+  "read_scope": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json",
+    "src/vip_fvs/real_plan.py at accepted E03 SHA",
+    "src/vip_fvs/review_bundle.py at accepted E03 SHA",
+    "src/vip_fvs/human_decision.py at accepted E03 SHA",
+    "src/gate3/plan.py at main base",
+    "tests/vip_fvs/unit/test_real_plan.py at accepted E03 SHA",
+    "E04 g11 terminal receipt and referenced core",
+    "owner authorization receipt"
+  ],
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01/g01.json"
+  ],
+  "review_scope": [
+    "scope/authority and compatibility",
+    "exact lineage completeness/order/identity/digest binding",
+    "v1/v2 immutable read and fail-closed behavior",
+    "no Gate-3 plan_digest changes",
+    "API feasibility/ambiguity against pinned accepted E03 source",
+    "consumer E04 constraints",
+    "focused test coverage adequacy",
+    "scope/write-path compliance"
+  ],
+  "required_verdicts": [
+    "APPROVE",
+    "NEEDS_WORK"
+  ],
+  "forbidden": [
+    "product edits",
+    "spec/core/overlay/identity edits",
+    "test execution outside read-only need",
+    "schema/registry/shared authority changes",
+    "protected/archive/provider/model/render/export/Gate actions",
+    "main integration"
+  ],
+  "terminal_contract": "Write immutable terminal JSON receipt, commit it, non-force push this branch, and return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Report requested routing separately from observed routing."
+}
