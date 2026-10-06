@@ -1062,7 +1062,9 @@ def test_controller_bootstrap_state_is_self_locating():
     assert pack["schema_version"] == "remaining-work-launch-pack.v1"
     expected_next_chunk = "EXECUTION_" + pack["batch_id"].upper().replace("-", "_")
     assert state["next_chunk"] == expected_next_chunk
-    assert state["launch_base_sha"] == pack["generated_at_head"]
+    assert state["launch_base_sha"] == "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+    assert pack["generated_at_head"] == "9296c5fd13ad3e09d020bc2d94d435959b70cdf2"
+    assert state["launch_base_sha"] != pack["generated_at_head"]
 
     if state.get("current_launch_pack_state") == "GENERATED_NOT_DISPATCHED":
         assert state["current_launch_pack_dispatched"] is False
@@ -1074,6 +1076,65 @@ def test_controller_bootstrap_state_is_self_locating():
 
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
+
+
+def test_batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b():
+    state = json.loads((ROOT / ".orchestration/remaining-work/controller-state.json").read_text())
+    manifest_ref = ".orchestration/remaining-work/launch-packs/batch-009/manifest.json"
+    pack = json.loads((ROOT / manifest_ref).read_text())
+
+    assert state["launch_base_sha"] == "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+    assert pack["generated_at_head"] == "9296c5fd13ad3e09d020bc2d94d435959b70cdf2"
+    assert state["launch_base_sha"] != pack["generated_at_head"]
+
+    result = run_verify(
+        ROOT,
+        "--require-prompt-metadata",
+        "--launch-pack",
+        str(ROOT / manifest_ref),
+    )
+    assert result.returncode == 0, result.stderr + result.stdout
+
+
+def test_c03_materialized_base_candidate_requires_exact_overlay_identity():
+    from remaining_work_materialized_base import C03_OVERLAY, is_materialized_base_candidate
+
+    overlay = json.loads((ROOT / C03_OVERLAY).read_text())
+    assert is_materialized_base_candidate("H3-C03", overlay, overlay_ref=C03_OVERLAY)
+
+    ordinary_overlay = {"task_id": "H3-OTHER", **overlay}
+    assert not is_materialized_base_candidate("H3-OTHER", ordinary_overlay, overlay_ref=C03_OVERLAY)
+    assert not is_materialized_base_candidate("H3-C03", overlay, overlay_ref=".orchestration/remaining-work/prompts/H3-C03/wrong-overlay.json")
+
+
+def test_c03_materialized_base_rejects_unauthenticated_and_stale_overlays():
+    from remaining_work_materialized_base import C03_OVERLAY, validate_materialized_base
+
+    overlay = json.loads((ROOT / C03_OVERLAY).read_text())
+    atlas = json.loads((ROOT / ATLAS_REL).read_text())
+    task_node = next(item for item in atlas["nodes"] if item["id"] == "H3-C03")
+    current_main = subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "--verify", "origin/main"],
+        text=True, capture_output=True, check=True,
+    ).stdout.strip()
+    unauthenticated_overlay = {
+        key: value for key, value in overlay.items()
+        if key != "dependency_materialization_reconciliation_ref"
+    }
+    stale_overlay = {**overlay, "base_sha": "f" * 40}
+
+    assert validate_materialized_base(
+        ROOT, "H3-C03", task_node, unauthenticated_overlay,
+        current_controller_sha=current_main,
+        generated_at_head="9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+        overlay_ref=C03_OVERLAY,
+    ) == "materialized_base_metadata_missing"
+    assert validate_materialized_base(
+        ROOT, "H3-C03", task_node, stale_overlay,
+        current_controller_sha=current_main,
+        generated_at_head="9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+        overlay_ref=C03_OVERLAY,
+    ) == "materialized_base_execution_base_mismatch"
 
 def test_h3_zero_weight_refuses(tmp_path):
     a = valid_atlas(tmp_path)
