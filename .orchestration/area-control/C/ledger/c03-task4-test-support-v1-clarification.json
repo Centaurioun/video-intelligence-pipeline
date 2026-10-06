@@ -1,0 +1,17 @@
+{
+  "schema_version": "area-task-clarification.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK4-TEST-AUTHORITY-01",
+  "worker_generation": "areaC-v3-20261006-0015",
+  "based_on_packet_commit": "eb37ded4a77e8971c343e6165c7170cb28ee6a12",
+  "authority": "Approved plan Task 4 Step 7 at 1a53c0c03fc717df3d0057c1615cf6f1d1159787 and direct current user instruction require the exact combined regression suite.",
+  "clarification": "The packet command mistakenly names /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python. The mandatory exact command is `PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py`. The `PYTHONPATH=src:scripts:.` variant may be recorded as diagnostic only and cannot replace the approved-plan command. This clarification does not alter the write domain or candidate identities.",
+  "followup": {
+    "thread_id": "01a10f8a-a950-7da3-93e7-7eb0c1872470",
+    "routing_model": "gpt-6-luna",
+    "routing_reasoning": "medium",
+    "accepted": true,
+    "sent_at": "2026-10-06T05:08:00Z"
+  },
+  "created_at": "2026-10-06T05:08:00Z"
+}
