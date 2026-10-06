@@ -1,0 +1,239 @@
+{
+  "schema_version": "area-e-exact-verification-receipt.v1",
+  "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G05",
+  "task_id": "H3-E05",
+  "status": "DONE",
+  "verdict": "VERIFIED_PASS",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "effective_model": "NOT_EXPOSED_BY_RUNTIME",
+  "effective_reasoning": "NOT_EXPOSED_BY_RUNTIME",
+  "base_sha": "af043893d67d85cf56047117c253a4e18d6e1410",
+  "base_tree": "ac491932c7588243eda04296af241824b9754ae3",
+  "verification_branch": "verification/h3-e05-prewriter-package-20261007-g05",
+  "candidate_branch": "verification/h3-e05-prewriter-package-20261007-g05",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G05/g05.json",
+  "checks": {
+    "core_json_git_blob": {
+      "expected": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+      "observed": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+      "pass": true
+    },
+    "core_json_sha256": {
+      "expected": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+      "observed": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+      "pass": true
+    },
+    "core_markdown_sha256": {
+      "expected": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+      "observed": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+      "pass": true
+    },
+    "overlay_g04_sha256": {
+      "expected": "04b200b3bd63bbc5a2d59e1c14c31703ed6a7c33ff77cd13481608faf4d0b31a",
+      "observed": "04b200b3bd63bbc5a2d59e1c14c31703ed6a7c33ff77cd13481608faf4d0b31a",
+      "both_writer_pins_match": true,
+      "pass": true
+    },
+    "accepted_e04": {
+      "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "expected_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "observed_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "branch": "origin/execution/h3-e04-multiplacement-preview-20261006-g17",
+      "pass": true
+    },
+    "accepted_e03": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "expected_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "observed_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "real_plan_blob_expected": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "real_plan_blob_observed": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "pass": true
+    },
+    "six_consumed_contract_fingerprints": {
+      "items": {
+        "gate3_qc": {
+          "expected": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+          "observed": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+          "source": "src/gate3/qc.py",
+          "pass": true
+        },
+        "gate3_reconciliation": {
+          "expected": "a2e524da259598a8252185df41ea94e023947f80",
+          "observed": "a2e524da259598a8252185df41ea94e023947f80",
+          "source": "docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md",
+          "pass": true
+        },
+        "real_source_fvs_reconciliation": {
+          "expected": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+          "observed": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+          "source": "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+          "pass": true
+        },
+        "vip_fvs_preview_verifier": {
+          "expected": "da5145cc94ccc7186978151113680b210d1a0e67",
+          "observed": "da5145cc94ccc7186978151113680b210d1a0e67",
+          "source": "src/vip_fvs/real_preview_verifier.py",
+          "pass": true
+        },
+        "vip_fvs_preview_qc": {
+          "expected": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+          "observed": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+          "source": "src/vip_fvs/real_preview_qc.py",
+          "pass": true
+        },
+        "vip_fvs_preview_receipt": {
+          "expected": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+          "observed": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+          "source": "src/vip_fvs/real_preview_receipt.py",
+          "pass": true
+        }
+      },
+      "pass": true
+    },
+    "g05_candidate_and_receipt_namespaces": {
+      "items": [
+        {
+          "packet": "H3-E05-VERIFIER-QC-WRITER-20261007-G05",
+          "branch": "execution/h3-e05-verifier-qc-20261007-g05",
+          "receipt": ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G05/g05.json",
+          "receipt_in_allowlist": true
+        },
+        {
+          "packet": "H3-E05-RECEIPT-WRITER-20261007-G05",
+          "branch": "execution/h3-e05-receipt-20261007-g05",
+          "receipt": ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G05/g05.json",
+          "receipt_in_allowlist": true
+        }
+      ],
+      "verifier_branch": "verification/h3-e05-prewriter-package-20261007-g05",
+      "verifier_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G05/g05.json",
+      "review_branch": "review/h3-e05-prewriter-package-20261007-g05",
+      "review_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G05/g05.json",
+      "pass": true
+    },
+    "exclusive_allowlists_and_lane_paths": {
+      "items": [
+        {
+          "task_packet_id": "H3-E05-VERIFIER-QC-WRITER-20261007-G05",
+          "task_id": "H3-E05",
+          "lane_path": ".orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g05.json",
+          "lane_is_g05": true,
+          "receipt_is_allowlisted": true
+        },
+        {
+          "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
+          "task_id": "H3-E05",
+          "lane_path": ".orchestration/remaining-work/runs/H3-E05/lanes/receipt-g05.json",
+          "lane_is_g05": true,
+          "receipt_is_allowlisted": true
+        }
+      ],
+      "writer_allowlists_disjoint": true,
+      "pass": true
+    },
+    "tdd_and_focused_tests_match_frozen_core": {
+      "frozen_focused_tests": [
+        "RED: verifier independently rejects output/source/tool digest mismatch, source revision/stream/timebase/PTS mismatch, plan/authorization mismatch, and producer-self-attestation.",
+        "RED: TechnicalQC requires independent verifier PASS, one supported output stream, measured output timing, expected duration agreement, and non-production scope.",
+        "RED: technical QC PASS remains MEASURED technical evidence only; editorial decision remains EDITORIAL_INFERENCE; visual/audio suitability stays NOT_OBSERVED.",
+        "RED: generalized receipt binds every upstream lifecycle/artifact digest and rejects missing, stale, swapped, reordered, or mismatched source/placement/decision identities.",
+        "RED: SUCCEEDED receipt requires verifier/QC PASS from the same attempt and exact preview output; production_eligible/export_eligible are always false.",
+        "RED: canonical save/load is idempotent for same digest and refuses sealed-path replacement with different content.",
+        "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+        "Run focused real-preview verifier/receipt and gate3 qc/verify/receipt regressions.",
+        "git diff --check"
+      ],
+      "writer_tdd_required": true,
+      "writer_test_commands": [
+        [
+          "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+          "run focused real-preview verifier/receipt and Gate-3 qc/verify/receipt regressions",
+          "git diff --check"
+        ],
+        [
+          "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+          "run focused real-preview verifier/receipt and Gate-3 qc/verify/receipt regressions",
+          "git diff --check"
+        ]
+      ],
+      "pass": true
+    },
+    "shared_authority_and_scope": {
+      "forbidden": [
+        "No source/test/packet edits",
+        "No Atlas/shared authority edits",
+        "No Gate-3 semantic changes",
+        "No protected/archive media",
+        "No production/export",
+        "No canonical-main integration"
+      ],
+      "writer_forbidden_paths": [
+        [
+          "all paths outside explicit allowlist",
+          "src/gate3/** unless a verified focused regression proves an existing shared gap and controller separately authorizes bounded follow-up",
+          "schemas/**",
+          "AGENTS.md",
+          "frozen H3-E05 core/overlay",
+          "Atlas/shared contract registry",
+          "other area refs",
+          "canonical main"
+        ],
+        [
+          "all paths outside explicit allowlist",
+          "src/gate3/** unless a verified focused regression proves an existing shared gap and controller separately authorizes bounded follow-up",
+          "schemas/**",
+          "AGENTS.md",
+          "frozen H3-E05 core/overlay",
+          "Atlas/shared contract registry",
+          "other area refs",
+          "canonical main"
+        ]
+      ],
+      "pass": true
+    },
+    "unique_g05_branch_and_receipt_paths": {
+      "branches": [
+        "verification/h3-e05-prewriter-package-20261007-g05",
+        "review/h3-e05-prewriter-package-20261007-g05",
+        "execution/h3-e05-verifier-qc-20261007-g05",
+        "execution/h3-e05-receipt-20261007-g05"
+      ],
+      "receipts": [
+        ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G05/g05.json",
+        ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G05/g05.json",
+        ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G05/g05.json",
+        ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G05/g05.json"
+      ],
+      "all_unique": true,
+      "pass": true
+    }
+  },
+  "findings": [],
+  "prior_findings": {
+    "G01_G03_G04": "G05 packet generation and paths independently checked; see passing namespace/hash/fingerprint/TDD checks."
+  },
+  "source_packet_sha256": "008cd07c01331b33938afa4105deb2764a92c705eeda6f393fe82f078e848348",
+  "source_overlay_sha256": "04b200b3bd63bbc5a2d59e1c14c31703ed6a7c33ff77cd13481608faf4d0b31a",
+  "source_writer_packet_sha256": {
+    ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G05.json": "6f40607a5c993643be7a0eb819b5dc4fe79ad1afbbd7227e9208352a5fec2b6e",
+    ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G05.json": "20dcb3b46b7cd70f9be516dd97bd8733bb8b5803c5a691de403fa953948073dd"
+  },
+  "source_review_packet_sha256": "cfb10cc235028b4d2f90377d4ae26ba764952025ca404f57864ccf1a61f9e92c",
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G05/g05.json"
+  ],
+  "focused_tests": [
+    "Recomputed frozen-core JSON Git blob and JSON/Markdown SHA-256 values: PASS",
+    "Recomputed G04 overlay, E03/E04 identities, and six consumed contract blobs: PASS",
+    "Checked G05 task/branch/receipt/lane namespaces, allowlist ownership, writer overlap, TDD and test scope: PASS"
+  ],
+  "candidate_generation": "G05",
+  "contract_deltas": [],
+  "problems": [],
+  "durable_handoff": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G05/g05.json",
+  "unlocks": [
+    "H3-E05 G05 scoped writer dispatch"
+  ],
+  "push_status": "PENDING"
+}
