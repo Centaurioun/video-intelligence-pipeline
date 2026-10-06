@@ -1,0 +1,87 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-20261006-G01",
+  "task_type": "IMPLEMENTATION_PLAN_AUTHORING",
+  "worker_mode": "PEER_THREAD",
+  "base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "candidate_branch": "planning/h3-e03-lineage-successor-implementation-plan-20261006-g01",
+  "worktree": "/private/tmp/h3-e03-lineage-successor-plan-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-20261006-G01/g01.json",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "accepted_design": {
+    "branch": "design/h3-e03-lineage-successor-20261006-g03",
+    "candidate_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "package_commit": "6246ca602fd2edcf4ed786caf75225e1a7ccb503",
+    "spec_path": "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    "spec_blob": "4c7130a4eba7d4a0f8782b2f14d8b454f73c3c09",
+    "core_path": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    "core_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
+    "core_markdown_path": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core.md",
+    "core_markdown_sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f",
+    "contract_identity_path": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c"
+  },
+  "accepted_design_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-design-acceptance-20261006.json",
+  "allowed_plan_write_paths": [
+    "docs/superpowers/plans/2026-10-06-h3-e03-lineage-provenance-successor-implementation-plan.md",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-20261006-G01/g01.json"
+  ],
+  "read_scope": [
+    "AGENTS.md",
+    "docs/INDEX.md",
+    "accepted design spec/core.md/core JSON/overlay/contract identity at pinned candidate",
+    "accepted E03 real_plan.py and tests at exact 9258dfc",
+    "review_bundle.py and human_decision.py at exact 9258dfc",
+    "Gate-3 plan source at exact accepted/main-pinned ref",
+    "tests/vip_fvs/unit/test_real_plan.py",
+    "tests/vip_fvs/unit/test_review_bundle.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+    "owner authorization and accepted design gate receipts",
+    "E04 g11 needs-context receipt for dependency context"
+  ],
+  "implementation_contract": {
+    "product_task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
+    "exact_product_base": {
+      "branch": "execution/h3-e03-integrated-20261006-g01",
+      "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+      "src/vip_fvs/real_plan.py_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+    },
+    "frozen_core_version": "h3-e03-lineage-provenance-successor-core-v1.0.0",
+    "frozen_overlay_version": "h3-e03-lineage-provenance-successor-overlay-v1.0.0",
+    "provenance_format": "vip_fvs.real_plan.v3",
+    "digest_boundary": "Canonical v3 envelope record_digest covers all fields including ordered lineage, omitting only record_digest; Gate-3 EditPlanRevision/plan_digest remains unchanged.",
+    "compatibility": "v1/v2 readers and digests unchanged; no lineage synthesized; v1/v2 rebind refuses.",
+    "product_write_paths": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py",
+      ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/"
+    ],
+    "prohibited": [
+      "schemas/registry/shared canonical contracts/Atlas/controller authority",
+      "Gate-3 plan code or plan_digest semantics",
+      "ReviewBundle/HumanDecision format changes",
+      "protected/archive media, provider/cloud, model changes/downloads",
+      "preview/render/export/Gate promotion/canonical-main integration"
+    ]
+  },
+  "required_plan_contents": [
+    "Use writing-plans format with clear goal/architecture/tech stack/spec/global constraints/review focus, exact file responsibility and typed API signatures from accepted design.",
+    "Break work into bite-sized TDD steps with test code examples and exact commands; include one/multi placement construction, save/load, digest sensitivity, every identity/digest/order/cardinality mutation, nonsequential order_index rejection, alternate sealed records with matching projections, v1/v2 read compatibility and fail-closed rebind, and unchanged Gate-3 plan digest.",
+    "Use exact focused command PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py and relevant compatibility commands for test_review_bundle.py, test_human_decision.py, and test_real_plan_revision_binding.py; include git diff --check.",
+    "Keep product execution as a single exclusive top-level PEER_THREAD Luna Medium writer from exact accepted E03 base, TDD, predetermined branch and unique immutable terminal receipt; do not route substantial work to native subagents.",
+    "Require fresh independent Luna Medium code/contract review APPROVE and exact verification VERIFIED_PASS before E03 successor acceptance; exact product writer commits/checkpoints and non-force pushes, no chat dependency.",
+    "Include no implementation work, no product test runs by the planning task; no user owner return for ordinary implementation detail because user authorized the bounded successor."
+  ],
+  "prohibitions": [
+    "Do not edit implementation, tests, design/core/overlay/identity, E04 files, schemas/registry/shared authority/Atlas/controller, or canonical main.",
+    "Do not change user-approved scope, Gate-3 digests, v1/v2 behavior, or source-native PTS provenance.",
+    "No protected/archive/provider/model/render/export/Gate actions."
+  ],
+  "terminal_contract": "Write plan plus immutable terminal receipt only; commit and non-force push this branch, never edit terminal receipt after commit; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED."
+}

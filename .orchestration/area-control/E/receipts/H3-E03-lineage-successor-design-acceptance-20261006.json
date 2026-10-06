@@ -1,0 +1,51 @@
+{
+  "schema_version": "area-successor-design-acceptance-v1",
+  "receipt_id": "H3-E03-lineage-successor-design-acceptance-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
+  "owner_authorization": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+  "design_candidate": {
+    "branch": "design/h3-e03-lineage-successor-20261006-g03",
+    "sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+    "package_commit": "6246ca602fd2edcf4ed786caf75225e1a7ccb503",
+    "package_tree": "be2a56fff2e54388ff9de6960892f33f78f95b1f",
+    "frozen_core_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
+    "core_markdown_sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
+    "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f",
+    "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c"
+  },
+  "accepted_gates": [
+    {
+      "kind": "INDEPENDENT_DESIGN_REVIEW",
+      "worker_mode": "PEER_THREAD",
+      "verdict": "APPROVE",
+      "branch": "review/h3-e03-lineage-successor-design-20261006-g02",
+      "head": "25f1a636cae40b6ed737224b4ced2522e2dc89ee",
+      "tree": "6bfa07dc458c025e7ae1a056241b05a24c71c380",
+      "receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G02/g02.json",
+      "reconciliation": ".orchestration/area-control/E/receipts/E03-lineage-successor-design-review-g02-reconciliation-20261006.json"
+    },
+    {
+      "kind": "EXACT_DESIGN_VERIFICATION",
+      "worker_mode": "PEER_THREAD",
+      "verdict": "VERIFIED_PASS",
+      "branch": "verification/h3-e03-lineage-successor-design-20261006-g02",
+      "head": "f0a168b26445f5525f87604fecb569e9ee3cc460",
+      "tree": "4c9dc12067d1ea57fc0c19a7aadb38cc1622bb02",
+      "receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02/g02.json"
+    }
+  ],
+  "accepted_E03_dependency": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "real_plan_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "design_disposition": "ACCEPTED_FOR_IMPLEMENTATION_PLANNING_ONLY; product implementation remains gated on independent plan review and exact verification.",
+  "scope": "No schema/registry/shared contract, Gate-3 digest, ReviewBundle/HumanDecision format, E04 implementation, protected media, provider/model, render/export, Gate promotion, or canonical-main work authorized.",
+  "observed_at_utc": "2026-10-06T09:49:42.021028+00:00"
+}

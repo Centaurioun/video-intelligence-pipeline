@@ -1,0 +1,14 @@
+{
+  "schema_version": "area-controller-peer-dispatch-v2",
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "status": "PREPARED_FOR_PEER_CREATE",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate_branch": "planning/h3-e03-lineage-successor-implementation-plan-20261006-g01",
+  "base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-20261006-G01/g01.json",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-20261006-G01.json",
+  "created_at": "2026-10-06T09:49:42.021028+00:00"
+}
