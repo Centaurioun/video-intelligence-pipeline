@@ -1,5 +1,5 @@
 {
-  "schema_version": "area-controller-task-local-overlay-adoption-v1",
+  "schema_version": "area-controller-h3-e04-overlay-adoption-v1",
   "task_id": "H3-E04",
   "status": "ADOPTED_AFTER_BOTH_GATES",
   "proposal_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-001.json",

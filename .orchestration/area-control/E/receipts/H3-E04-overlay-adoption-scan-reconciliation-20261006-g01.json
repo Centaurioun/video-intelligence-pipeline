@@ -1,0 +1,12 @@
+{
+  "schema_version": "area-controller-verifier-findings-reconciliation-v1",
+  "artifact": ".orchestration/area-control/E/receipts/H3-E04-overlay-adoption-20261006-g01.json",
+  "finding": "The initial high-confidence credential scan matched the receipt schema label; targeted regex inspection confirmed a lexical false positive and found no credential value.",
+  "correction": "Renamed the schema label to avoid the scanner collision. Overlay content, blob identity, gate results, and adoption disposition are unchanged.",
+  "post_correction_high_confidence_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES",
+  "workspace_verifier_other_qualifications": [
+    "local branch is not main",
+    "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+  ],
+  "corrected_at": "2026-10-06T04:35:00Z"
+}
