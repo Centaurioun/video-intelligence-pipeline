@@ -29,7 +29,30 @@
       "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
     }
   ],
-  "active_tasks": [],
+  "active_tasks": [
+    {
+      "task": "C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081",
+      "status": "DISPATCHED; awaiting Git terminal receipt; candidate unchanged",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "thread_id": "01a1114d-434e-7f23-8f82-60dd3a1a2d31",
+      "branch": "review/c03-lifecycle-v103-post-auth-areaC-v3-0081",
+      "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081.json"
+    },
+    {
+      "task": "C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082",
+      "status": "DISPATCHED; awaiting Git terminal receipt; candidate unchanged",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "thread_id": "01a1114d-4966-7720-bf3b-5a2728e69980",
+      "branch": "verify/c03-lifecycle-v103-post-auth-areaC-v3-0082",
+      "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082.json"
+    }
+  ],
   "dependency_waits": [
     {
       "node_id": "H3-C04",
@@ -50,6 +73,8 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0082-packet.json",
+    ".orchestration/area-control/C/ledger/c03-lifecycle-v103-review-0081-packet.json",
     ".orchestration/area-control/C/ledger/c03-ready-for-execution-handoff-20261006.json",
     ".orchestration/area-control/C/ledger/C-OWNER-C03-V103-IMPLEMENTATION-AUTHORITY-01.json",
     ".orchestration/area-control/C/ledger/c03-lifecycle-v103-review-0078-disposition.json",
