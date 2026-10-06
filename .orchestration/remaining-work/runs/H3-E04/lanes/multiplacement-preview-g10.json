@@ -1,0 +1,42 @@
+{
+  "schema_version": "h3-e04-worker-lane-state-v1",
+  "task_id": "H3-E04",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g10",
+  "candidate_generation": "g10",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "status": "NEEDS_CONTEXT",
+  "base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+  "base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+  "product_changes": false,
+  "red_observation": {
+    "test": "tests/vip_fvs/unit/test_local_preview.py::test_two_placement_generated_plan_reaches_multi_preview_layout",
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py::test_two_placement_generated_plan_reaches_multi_preview_layout",
+    "result": "1 failed; PreviewRefusal: UNSUPPORTED_PLAN_LAYOUT: only one contiguous video placement is supported",
+    "test_edits_reverted": true
+  },
+  "problem": {
+    "id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+    "classification": "INPUT_CONTRACT_PROVENANCE_GAP",
+    "summary": "The required multi-placement v2 authorization pins cannot be recomputed from the accepted RealPlanArtifacts provided to local_preview.",
+    "evidence": [
+      "src/vip_fvs/real_plan.py:112-122: RealPlanArtifacts contains plan, placements, mappings, and projected EditorialDecision values only; it has no original ReviewBundle or HumanDecisionArtifact fields.",
+      "src/vip_fvs/real_plan.py:350-404: build_real_edit_plan_from_selections validates bundle/decision pins, then retains only full_refinement, projected decisions, placements, mappings, and evidence digests.",
+      "src/vip_fvs/real_plan.py:168-175: to_gate3_editorial_decision projects the human decision to decision id/principal/refinement/revision/class/rationale and accepted sub-interval.",
+      "src/vip_fvs/human_decision.py:140-156: original HumanDecisionArtifact contains bundle_record_digest, bundle_dependency_digest, and source/evidence pins that the projection omits.",
+      "The task requires recomputing ordered review-bundle, dependency, and human-decision digests from exact accepted plan artifacts while forbidding upstream producer changes; no bundle refs or those digest pins survive in the accepted RealPlanArtifacts/plan refinement records."
+    ],
+    "required_resolution": "Clarify whether the task may extend the upstream RealPlanArtifacts contract to retain sealed per-placement ReviewBundle and HumanDecisionArtifact lineage, or provide an existing bounded artifact-reference mechanism that lets the preview adapter reload and validate those exact records."
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g10.json"
+  ],
+  "contract_deltas": [],
+  "unlocks": [],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g10.json",
+  "push_status": "PENDING"
+}
