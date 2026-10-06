@@ -7,8 +7,8 @@
   "BASE_SHA": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
   "BASE_TREE": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
   "CANDIDATE_PARENT": "2eefb57a2fdc3ef0408183fe8d8f91f1372003f2",
-  "HEAD_SHA": "PENDING_RECEIPT_COMMIT",
-  "HEAD_TREE": "PENDING_RECEIPT_TREE",
+  "VERIFICATION_TARGET_SHA": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+  "VERIFICATION_TARGET_TREE": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
   "EXACT_CANDIDATE": "PASS: HEAD and tree equal packet candidate; base A is an ancestor",
   "CHANGED_PATH_DOMAIN": "PASS: candidate delta from base A is exactly the packet-authorized source, integration test, and 0071 progress record",
   "FOCUSED_TESTS": {
