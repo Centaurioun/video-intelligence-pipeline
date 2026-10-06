@@ -1,0 +1,96 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-DCM1-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0008",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "status": "DONE",
+  "verification_status": "VERIFIED_PASS",
+  "candidate": {
+    "branch": "integration/c03-dcm1-20261006-areaC-v3-0001",
+    "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "candidate_terminal_head": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+    "verification_base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "verification_base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "origin_main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration_sha": "5b0394ceccce9aa9f802d212bd5a00412055e4d6"
+  },
+  "manifest_source": {
+    "branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+    "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+    "canonical_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "entries": 18,
+    "action_counts": {
+      "REPLACE": 14,
+      "ADD": 4,
+      "DELETE": 0
+    }
+  },
+  "test_results": [
+    {
+      "command": "Fresh fetch; verify exact candidate SHA/tree, candidate terminal head/receipt, accepted Task1 SHA/tree/blob, origin main and integration refs",
+      "exit_status": 0,
+      "result": "passed; candidate da993f1f009486d9b092fa6325db965882cc2e09 tree cbcb32e238e4befe2747b4d2660d73b5fdf78b4e; terminal integration head 5b0394ceccce9aa9f802d212bd5a00412055e4d6; accepted manifest source and refs match packet identities"
+    },
+    {
+      "command": "Parse accepted manifest, verify Git blob, remove manifest_sha256, canonicalize sorted compact UTF-8 JSON, SHA-256",
+      "exit_status": 0,
+      "result": "blob 97be49142221ecef65b67a4e69a54a9b0a222beb; recomputed and embedded digest f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a"
+    },
+    {
+      "command": "Compare exact base-to-candidate changed paths and candidate Git blobs against manifest target_blob",
+      "exit_status": 0,
+      "result": "exactly 18 paths: 14 REPLACE, 4 ADD, 0 DELETE; all 18 candidate blobs match target_blob; no extra tracked product paths"
+    },
+    {
+      "command": "Revalidate candidate writer receipt status/mode, candidate SHA/tree, manifest digest, non-force push, recorded tests",
+      "exit_status": 0,
+      "result": "immutable receipt at candidate terminal branch verifies DONE, PEER_THREAD, exact candidate SHA/tree, expected manifest digest, NON_FORCE; recorded both test suites, compileall, diff check, workspace verifier and gitleaks evidence"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_space.py experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_search.py experiments/persistent_local_index/tests/test_search_materialization.py",
+      "exit_status": 0,
+      "result": "160 passed in 8.44s"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/integration/test_multi_source_indexing.py",
+      "exit_status": 0,
+      "result": "48 passed in 0.34s"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/vip_fvs experiments/persistent_local_index",
+      "exit_status": 0,
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check 2cd6095587a957575f02c2b996e881ee26c6285a da993f1f009486d9b092fa6325db965882cc2e09",
+      "exit_status": 0,
+      "result": "passed"
+    },
+    {
+      "command": "scripts/verify-workspace.sh",
+      "exit_status": 1,
+      "result": "three findings recorded: local branch is not main; reference-pack source/map integrity status INPUT_NOT_AVAILABLE; source authorization verifier finds src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py outside current allowlist. Verifier and allowlist were not changed."
+    },
+    {
+      "command": "gitleaks git --log-opts='2cd6095587a957575f02c2b996e881ee26c6285a..da993f1f009486d9b092fa6325db965882cc2e09' --redact=100",
+      "exit_status": 0,
+      "result": "1 commit scanned; approximately 100372 bytes (100.37 KB); no leaks found"
+    }
+  ],
+  "workspace_verifier_findings": [
+    "local branch is not main (verification lane is active)",
+    "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+    "source authorization verifier reports src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py outside its current allowlist"
+  ],
+  "real_model_or_media_used": false,
+  "terminal_receipt_push_mode": "NON_FORCE"
+}
