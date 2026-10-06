@@ -11,9 +11,14 @@ from vip_fvs.refinement_adapter import RefinementRefusal, refine_retrieval_candi
 
 def _fake_gate3(monkeypatch, *, binding=True):
     container = types.ModuleType("gate3.container")
-    container.parse_iso_bmff_timing = lambda path, selected_stream_index=None: {
-        "media_timescale": 1000, "pts_ticks": (0, 779, 2048, 3072),
-    }
+    def parse_iso_bmff_timing(path, selected_stream_index=None):
+        return {
+            "media_timescale": 1000,
+            "pts_ticks": (0, 779, 2048, 3072),
+            "stream_index": 0,
+            "source_bytes_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+    container.parse_iso_bmff_timing = parse_iso_bmff_timing
     ingress = types.ModuleType("gate3.ingress")
     ingress.validate_candidate = lambda raw, **kwargs: {
         "disposition": "ADMITTED", "reason_codes": [], "downgrades": [],
@@ -23,6 +28,8 @@ def _fake_gate3(monkeypatch, *, binding=True):
     class PtsTable:
         def __init__(self, time_base, ticks):
             self.time_base, self.ticks = time_base, ticks
+        def is_boundary_member(self, tick):
+            return tick in self.ticks
     pts.PtsTable = PtsTable
     rational = types.ModuleType("gate3.rational")
     class TimeBase:
