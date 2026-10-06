@@ -26,7 +26,8 @@
     }
   ],
   "active_tasks": [
-    "C04-JOURNAL-IMPLEMENTATION/areaC-v3-20261006-0088"
+    "C04-JOURNAL-INDEPENDENT-REVIEW/areaC-v3-20261006-0089",
+    "C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090"
   ],
   "dependency_waits": [
     {
@@ -38,6 +39,9 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c04-journal-build-0088-terminal-reconciliation.json",
+    ".orchestration/area-control/C/ledger/c04-journal-verification-0090-packet.json",
+    ".orchestration/area-control/C/ledger/c04-journal-review-0089-packet.json",
     ".orchestration/area-control/C/ledger/c04-overlay-gate-release-0088.json",
     ".orchestration/area-control/C/ledger/c04-journal-implementation-0088-packet.json",
     ".orchestration/area-control/C/ledger/c04-overlay-review-disposition-0086.json",
@@ -688,7 +692,7 @@
     "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
     "status": "RUNNING",
     "C03": "ACCEPTED and canonically adopted; exact A/B identities preserved",
-    "C04": "overlay candidate 8c3e7826 passed independent review APPROVE and exact verification VERIFIED_PASS; writer dispatched under gate-release record 0088",
+    "C04": "implementation candidate 5d482a10 is remotely durable BUILD_GREEN; independent product review and exact verification dispatched/pending; candidate not accepted",
     "C05": "locked behind accepted C04 and canonical adopted B05 authority; current main reports H3-B05 READY",
     "open_owner_boundary_ids": [
       "C-OWNER-C03-SUCCESSOR-AUTHORITY-01"

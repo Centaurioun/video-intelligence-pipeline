@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-reconciliation.v1",
+  "area": "C",
+  "task": "C04 journal implementation branch terminal reconciliation",
+  "worker_generation": "areaC-v3-20261006-0088",
+  "worker_mode": "CONTROLLER_INLINE",
+  "product_candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+  "product_candidate_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+  "product_branch": "implementation/c04-journal-areaC-v3-0088",
+  "terminal_branch_head": "7ce0d9604aaa1a9c27494519093af1451209075d",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-IMPLEMENTATION/areaC-v3-20261006-0088.json",
+  "remote_observation": {
+    "ref": "refs/heads/implementation/c04-journal-areaC-v3-0088",
+    "sha": "7ce0d9604aaa1a9c27494519093af1451209075d",
+    "contains_candidate": true,
+    "status": "REMOTE_TERMINAL_RECEIPT_CONFIRMED"
+  },
+  "receipt_push_note": "Worker receipt reports initial candidate+progress push at 97e1a294; parent fetch confirms later terminal receipt commit 7ce0d960 is remote. Preserve receipt unchanged."
+}

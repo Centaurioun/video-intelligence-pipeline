@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
+  "task_id": "H3-C04",
+  "candidate": {
+    "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "branch": "implementation/c04-journal-areaC-v3-0088",
+    "base_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "base_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f"
+  },
+  "launch_overlay_candidate": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+  "write_scope_note": "Immutable product candidate only; gate workers may add only their own unique terminal receipt path on separate branches.",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "forbidden_scope": "No changes to product candidate, Atlas/main/controller authority, frozen core/plan/overlay, C03, C05, storage.py/indexer.py, or files outside unique receipt path. No canonical merge or force push.",
+  "gate_release": {
+    "overlay_review": "APPROVE at candidate 8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002; receipt 27ec1fca2b33679970c9293f5ef75bb2545b396c",
+    "overlay_verification": "VERIFIED_PASS at candidate 8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002; receipt 5db83903295cbd437975c4a4e8ea6d75d21bff9a"
+  },
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "worker_mode": "PEER_THREAD",
+  "terminal_receipt_requirements": [
+    "exact candidate SHA/tree and disposition",
+    "worker_mode PEER_THREAD",
+    "requested and observed routing separately or NOT_EXPOSED",
+    "evidence bound to candidate",
+    "commit and non-force push proof"
+  ],
+  "task_packet_id": "C04-JOURNAL-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0090",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "EXACT_CANDIDATE_VERIFICATION",
+  "worktree": "/Users/yusuf/.codex/worktrees/c04-product-verify-0090/video-intelligence-pipeline",
+  "candidate_branch": "verify/c04-journal-areaC-v3-0090",
+  "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json",
+  "verification_task": "Fresh-fetch and verify exact candidate identity/tree/scope, TDD evidence, all required C04 tests and deterministic checks. Run exact suite `PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_recovery.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_storage.py`; also run py_compile on changed Python files, `git diff --check`, effective Gitleaks exact candidate range, JSON/progress/receipt validation and exact write-domain check. Run workspace verifier and record its known branch/reference/prototype/stale-map findings without modifying verifier/map. Return VERIFIED_PASS only when every required product check passes; otherwise VERIFIED_FAIL/NEEDS_CONTEXT. Read-only except unique receipt.",
+  "exact_tests": [
+    "tests/vip_fvs/integration/test_multi_source_recovery.py",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "experiments/persistent_local_index/tests/test_storage.py"
+  ],
+  "required_verification": [
+    "candidate exact SHA/tree/base/path set",
+    "full exact three-file suite",
+    "py_compile and git diff --check",
+    "effective gitleaks exact candidate range; do not count zero-byte scans",
+    "progress and terminal receipts well-formed and match candidate",
+    "C04 core requirements and overlay gate release context",
+    "workspace verifier known findings recorded, not fixed"
+  ]
+}

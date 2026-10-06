@@ -1,0 +1,51 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
+  "task_id": "H3-C04",
+  "candidate": {
+    "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+    "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+    "branch": "implementation/c04-journal-areaC-v3-0088",
+    "base_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "base_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f"
+  },
+  "launch_overlay_candidate": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+  "write_scope_note": "Immutable product candidate only; gate workers may add only their own unique terminal receipt path on separate branches.",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "forbidden_scope": "No changes to product candidate, Atlas/main/controller authority, frozen core/plan/overlay, C03, C05, storage.py/indexer.py, or files outside unique receipt path. No canonical merge or force push.",
+  "gate_release": {
+    "overlay_review": "APPROVE at candidate 8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002; receipt 27ec1fca2b33679970c9293f5ef75bb2545b396c",
+    "overlay_verification": "VERIFIED_PASS at candidate 8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002; receipt 5db83903295cbd437975c4a4e8ea6d75d21bff9a"
+  },
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "worker_mode": "PEER_THREAD",
+  "terminal_receipt_requirements": [
+    "exact candidate SHA/tree and disposition",
+    "worker_mode PEER_THREAD",
+    "requested and observed routing separately or NOT_EXPOSED",
+    "evidence bound to candidate",
+    "commit and non-force push proof"
+  ],
+  "task_packet_id": "C04-JOURNAL-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0089",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "FEATURE_LEVEL_INDEPENDENT_REVIEW",
+  "worktree": "/Users/yusuf/.codex/worktrees/c04-product-review-0089/video-intelligence-pipeline",
+  "candidate_branch": "review/c04-journal-areaC-v3-0089",
+  "receipt_path": ".orchestration/worker-receipts/C/C04-JOURNAL-INDEPENDENT-REVIEW/areaC-v3-20261006-0089.json",
+  "review_task": "Review the exact C04 candidate diff and behavior against frozen core v1.0.0, released overlay 8c3e\u2026, approved dependencies, preserved SQLite authority and C03 operation order. Examine new journal schema/identity validation, deterministic IDs, atomic persistence, crash replay, explicit failure/deferred state, real service adapter and focused tests. Independently run or inspect test evidence as useful. Return APPROVE only when requirements, security, scope and maintainability pass; otherwise REQUEST_CHANGES/NEEDS_CONTEXT. Read-only except unique receipt.",
+  "required_checks": [
+    "candidate/branch/base SHA/tree and exact path scope",
+    "closed schemas and exact manifest/generation/space reuse binding",
+    "operation identity inputs include action, exact locator, old/new digest and revision",
+    "canonical bytes and atomic temp/fsync/replace",
+    "abrupt crash leaves pending operation replayable; complete operations not rerun",
+    "real existing index writer preserves SQLite tail reconciliation and exact remove semantics",
+    "failure/deferred outcomes remain durable and resumable",
+    "required suite claim (63 passed) is traceable in progress/terminal receipt",
+    "frozen core scope and no contract deltas"
+  ]
+}
