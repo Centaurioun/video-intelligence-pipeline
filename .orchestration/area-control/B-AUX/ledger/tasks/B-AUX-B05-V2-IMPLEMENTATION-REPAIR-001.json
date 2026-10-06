@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-REPAIR-001",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-IMPLEMENTATION-REPAIR-001",
   "worker_mode": "PEER_THREAD",
@@ -34,5 +34,16 @@
   ],
   "write_mode": "EXCLUSIVE_REPAIR_WORKTREE_PATHS; TDD_REQUIRED",
   "scope": "Repair exactly review findings R1-R3, add adversarial tests, update matrix and receipt.",
-  "terminal": null
+  "terminal": {
+    "status": "COMPLETED_IDLE",
+    "candidate_sha": "c915c2d5c598250a0e9e240972f2d4af12725ad2",
+    "candidate_tree": "294f13ff488c8905c16a523d4678be23ac705d76",
+    "repair_commit": "6a3f94062f501c5a44475c76f6d4a9a482bbc43c",
+    "final_receipt_commit": "c915c2d5c598250a0e9e240972f2d4af12725ad2",
+    "tests": {
+      "b05_v2": "92 passed",
+      "gate0_canonicalization_identity": "19 passed"
+    },
+    "push": "NOT_RUN"
+  }
 }
