@@ -25,6 +25,8 @@ The successor values are bound to accepted candidate:
 - tree: `21804c960b27bd7a6e0102b0e965e4fa96bf6270`
 - base MAT1 SHA: `08f90528a04aa0188ac6df6c66f2989abd8ea0ed`
 - base MAT1 tree: `287e65f7c10e42f560b5f61ea39731c12daaeb33`
+- exact H3-E01 dependency source: `fe8bb575866522939d93a535ff1dab132bd25c4f`
+- exact H3-E01 dependency tree: `63688e31fb063509ad23c64551dee519e2997b14`
 
 ## 2. Governing evidence
 
@@ -102,7 +104,7 @@ Required content semantics:
 - `schema_version = remaining-work-launch-overlay.v1`
 - `task_id = H3-E03`
 - version string indicating E02-R successor-fingerprint reconciliation
-- `dependency_heads.H3-E01` = currently accepted exact E01 head used by E02-R lineage
+- `dependency_heads.H3-E01` = `fe8bb575866522939d93a535ff1dab132bd25c4f`
 - `dependency_heads.H3-E02` = `e18984fb747b1afba81bbd9eedf6c934aa47d240`
 - no unresolved E02 dependency placeholder
 - `contract_deltas = []` after reconciliation
@@ -121,16 +123,17 @@ The overlay MAY carry the unchanged H3-E03 consumed-contract fingerprints for `c
 Before the successor overlay can be treated as shared launch authority, independently verify:
 
 1. `controller/area/E` still contains terminal receipt for the same accepted E02-R candidate.
-2. `implementation/h3-e02-r-20261006-g05` contains candidate `e18984fb...` and candidate tree `21804c9...`.
-3. `git rev-parse e18984fb...:src/vip_fvs/review_bundle.py` equals `a9864ca...`.
-4. `git rev-parse e18984fb...:src/vip_fvs/human_decision.py` equals `ab57eede...`.
-5. H3-E03 frozen core still consumes the prior two fingerprints, proving a real delta exists.
-6. All four other H3-E03 consumed contract fingerprints remain unchanged.
-7. The old H3-E03 overlay remains immutable.
-8. The successor overlay contains no product write authority and no canonical-main integration instruction.
-9. JSON parses and the launch-overlay structural expectations used by current controller tooling are satisfied.
-10. Independent review returns no Critical/Important authority finding.
-11. Exact verification confirms the overlay points only at accepted immutable dependency evidence.
+2. The accepted H3-E01 dependency authority still resolves to SHA `fe8bb575866522939d93a535ff1dab132bd25c4f` / tree `63688e31fb063509ad23c64551dee519e2997b14`.
+3. `implementation/h3-e02-r-20261006-g05` contains candidate `e18984fb...` and candidate tree `21804c9...`.
+4. `git rev-parse e18984fb...:src/vip_fvs/review_bundle.py` equals `a9864ca...`.
+5. `git rev-parse e18984fb...:src/vip_fvs/human_decision.py` equals `ab57eede...`.
+6. H3-E03 frozen core still consumes the prior two fingerprints, proving a real delta exists.
+7. All four other H3-E03 consumed contract fingerprints remain unchanged.
+8. The old H3-E03 overlay remains immutable.
+9. The successor overlay contains no product write authority and no canonical-main integration instruction.
+10. JSON parses and the launch-overlay structural expectations used by current controller tooling are satisfied.
+11. Independent review returns no Critical/Important authority finding.
+12. Exact verification confirms the overlay points only at accepted immutable dependency evidence.
 
 Failure of any guard leaves E03 blocked.
 
