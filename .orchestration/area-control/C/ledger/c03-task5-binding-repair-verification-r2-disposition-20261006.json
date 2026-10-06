@@ -1,0 +1,21 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "gate": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-EXACT-VERIFICATION",
+  "generation": "areaC-v3-20261006-0043",
+  "candidate_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+  "candidate_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+  "disposition": "VERIFIED_FAIL; NO_ACCEPTANCE",
+  "evidence": {
+    "branch": "verify/c03-activation-head-b-binding-repair-areaC-v3-0043",
+    "receipt_blob": "receipt committed on remote terminal branch",
+    "receipt_result": "VERIFIED_FAIL",
+    "reported_candidate_checks": "PASS for identity, accepted overlays, five-file suite (223 passed), canonical Atlas verifier, manifest/binding chain, C04/C05 lock, diff-check, Gitleaks",
+    "workspace_verifier": "FAIL_INHERITED_FINDINGS_PRESERVED; exact branch-not-main/reference-pack INPUT_NOT_AVAILABLE/two pre-existing unauthorized source findings recorded."
+  },
+  "finding": "The terminal status is fail and cannot satisfy the gate. The receipt lists no candidate-caused failure; all packet checks pass except the classified inherited workspace-verifier baseline. Because the predecessor Task5 candidate was accepted with the same class of inherited findings, preserve this failed status and independently adjudicate the exact candidate under a new unique verification generation. This disposition does not grant acceptance.",
+  "candidate_unchanged": true,
+  "prior_receipt_preserved": true,
+  "next_generation": "areaC-v3-20261006-0047",
+  "created_at": "2026-10-06T12:00:00+03:00"
+}
