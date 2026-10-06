@@ -1172,7 +1172,7 @@
     "consumer_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
     "lane_record_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g17.json",
     "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
-    "status": "POSTWRITER_GATES_PASS_CONSUMER_RECONCILIATION_PENDING",
+    "status": "POSTWRITER_GATES_PASS_CONSUMER_RECONCILIATION_DISPATCH_READY",
     "supersedes": "g16_VERIFIED_FAIL_AUTHORITY_RECORD_INCONSISTENCY",
     "worker_mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
@@ -1211,6 +1211,10 @@
       "src/vip_fvs/local_preview.py",
       "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
     ],
-    "postwriter_gates_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g17-postwriter-gates-reconciliation-20261006-g01.json"
+    "postwriter_gates_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g17-postwriter-gates-reconciliation-20261006-g01.json",
+    "consumer_fingerprint_task": ".orchestration/area-control/E/tasks/H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01.json",
+    "consumer_fingerprint_branch": "reconciliation/h3-e04-g17-consumer-fingerprint-20261006-g01",
+    "consumer_fingerprint_receipt": ".orchestration/worker-receipts/E/H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01/g01.json",
+    "consumer_fingerprint_status": "PREPARED_NOT_DISPATCHED"
   }
 }

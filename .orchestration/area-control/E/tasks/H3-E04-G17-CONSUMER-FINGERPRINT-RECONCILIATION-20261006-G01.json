@@ -1,0 +1,70 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION",
+  "task_packet_id": "H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01",
+  "task_type": "EXACT_CONSUMER_FINGERPRINT_RECONCILIATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+    "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "terminal_head": "acdd476de0eac2c521300222463b695f5397446f",
+    "terminal_tree": "3017bd63ef92df1f8072727f1340dc6df395bdb3",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
+    "terminal_receipt_blob": "22dd84160cb1f72701a07807411805604741035e"
+  },
+  "accepted_dependency": {
+    "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR",
+    "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "source_path": "src/vip_fvs/real_plan.py",
+    "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "api": "vip_fvs.real_plan.rebind_real_plan_selections"
+  },
+  "consumer_reconciliation_authority": {
+    "prior_g01": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json",
+    "historical_sha_typo_correction": ".orchestration/area-control/E/receipts/H3-E04-v3-accepted-dependency-pin-correction-20261006-g01.json",
+    "current_g02": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
+    "current_g02_blob": "35507233627f4936239dd2bebda7ebbb604a7420",
+    "expected_transition": {
+      "from": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+      "to": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "algorithm": "exact Git blob SHA of src/vip_fvs/real_plan.py"
+    }
+  },
+  "candidate_consumer_blobs": {
+    "src/vip_fvs/local_preview.py": "5164abaa2bd11e2d5640eb8702ffbbc841c30c10",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py": "4d442b14b59306ad871399288b8037fb23da5df9"
+  },
+  "objective": "Reconcile on the exact accepted g17 candidate that its E04 local_preview consumer uses the exact accepted E03 v3 output, and that the frozen consumer fingerprint transition is accurate. Confirm the candidate source blob, accepted E03 source blob/API, exact call/dataflow from revalidated sealed real-plan selections to ordered review-bundle and human-decision digests, and corresponding generated multi-placement tests. Verify current g02 reconciliation supersedes the historical g01 SHA typo while preserving that old receipt. This is a Git-backed consumer receipt only; do not edit product code, Atlas, schemas, core/overlay, or other authority.",
+  "checks": [
+    "Fresh-fetch and exact candidate/terminal refs and trees",
+    "Candidate real_plan.py blob equals accepted E03 source blob and exposes rebind API",
+    "Candidate local_preview.py blob is exact pinned consumer blob and calls the rebind API before authorization construction",
+    "Exact ordered ReviewBundle record/dependency and HumanDecision record digest pins derive from revalidated records",
+    "Consumer fingerprint transition to accepted E03 source blob is correct and prior E04 issue H3-E04-MULTIPLACEMENT-PROVENANCE-001 is resolved",
+    "Generated test blob is exact and covers the binding/refusal contract",
+    "No out-of-scope path or activity"
+  ],
+  "write_domain": {
+    "mode": "EXCLUSIVE_RECEIPT_ONLY",
+    "allowed_paths": [
+      ".orchestration/worker-receipts/E/H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01/g01.json"
+    ]
+  },
+  "reconciliation_branch": "reconciliation/h3-e04-g17-consumer-fingerprint-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01/g01.json",
+  "terminal_contract": "RESOLVED or NEEDS_CONTEXT with exact SHA/blob/path evidence; commit and non-force push receipt to unique branch.",
+  "prohibitions": [
+    "No product edits",
+    "No Atlas/shared authority mutation",
+    "No schemas/core/overlay or E03 edits",
+    "No protected/archive media, providers/cloud, model changes/downloads, production export/render, or Gate promotion",
+    "No canonical-main integration"
+  ],
+  "completion_transport": "Git receipt only; do not wait for chat"
+}
