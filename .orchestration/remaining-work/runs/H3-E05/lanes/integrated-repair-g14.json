@@ -51,6 +51,6 @@
     },
     "production_source_identity": "PASS: src/vip_fvs/real_preview_receipt.py is byte-identical to base c54bffa73d5975fcd641bb7b67b9a3bd742c298c"
   },
-  "push_status": "PRODUCT_CANDIDATE_NON_FORCE_PUSHED; TERMINAL_RECEIPT_NON_FORCE_PUSH_PENDING",
+  "push_status": "PRODUCT_CANDIDATE_NON_FORCE_PUSHED; TERMINAL_RECEIPT_NON_FORCE_PUSHED",
   "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
 }

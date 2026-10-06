@@ -48,7 +48,7 @@
   },
   "contract_deltas": [],
   "open_problems": [],
-  "push_status": "PRODUCT_CANDIDATE_NON_FORCE_PUSHED; TERMINAL_RECEIPT_NON_FORCE_PUSH_PENDING",
+  "push_status": "PRODUCT_CANDIDATE_NON_FORCE_PUSHED; TERMINAL_RECEIPT_NON_FORCE_PUSHED",
   "durable_handoff": {
     "state_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
     "receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
