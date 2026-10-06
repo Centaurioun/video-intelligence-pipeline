@@ -1,0 +1,89 @@
+{
+  "schema_version": "area-owner-decision-request.v1",
+  "request_id": "C-OWNER-C03-TASK4-TEST-AUTHORITY-01",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "requested_at": "2026-10-06T04:41:21Z",
+  "area_status": "OWNER_ACTION_REQUIRED",
+  "authority_refs": {
+    "coordination_ref": "refs/heads/controller/area/C",
+    "coordination_head_at_request": "cbd1374f2b43c8376d2a9437bbf19732e9d7c040",
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "runtime_package": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "approved_plan": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+  },
+  "task4_A": {
+    "product_candidate_branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "product_candidate_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "product_candidate_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "terminal_branch_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "terminal_status": "NEEDS_CONTEXT",
+    "terminal_receipt_blob": "5614de8fc0eb46314a96416f914a0f58a50eda4d",
+    "independent_review": "NOT_DISPATCHED",
+    "exact_verification": "NOT_DISPATCHED",
+    "acceptance": "NOT_GRANTED"
+  },
+  "diagnosis": {
+    "audit_branch": "analysis/c03-sa-execution-base-a-needs-context-areaC-v3-0014",
+    "audit_branch_final_head": "f9e479815d959e5788636252b40b435724512717",
+    "audit_receipt_blob_final": "03f154c28fdd236b22ab103e440f0b4b100a9c05",
+    "audit_status": "DONE",
+    "authority_disposition": "OWNER_ACTION_REQUIRED",
+    "findings": [
+      {
+        "test": "tests/scripts/test_remaining_work_contracts.py::test_concrete_b01_b02_history",
+        "source_lines": "874-890",
+        "root_cause": "Current materialized ledger assertions require sequence 1, null previous snapshot, and two edges; Task 4 candidate correctly materializes v2 sequence 2 with an appended C02 edge."
+      },
+      {
+        "test": "tests/scripts/test_remaining_work_contracts.py::test_valid_v3_ledger_with_v1_registry_refuses_with_tip_mismatch",
+        "source_line": 976,
+        "root_cause": "The test pins the current final edge to B02 fingerprint 8400a3fb..., but authorized C02 edge 3 advances the current tip to 875122c7...."
+      },
+      {
+        "test": "tests/scripts/test_contract_transition_ledger_schema.py::test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot",
+        "source_lines": "127-159",
+        "root_cause": "The fixture copies all three edges from the current candidate ledger, then appends a third, creating four edges against a schema requiring exactly three."
+      }
+    ],
+    "authority_conflict": "The approved plan lists the test files under Task 3 and requires the combined test suite to pass in Task 4 Step 7. Task 4 A's five product paths exclude tests, and its immutable packet forbids tests/schema/scripts. The read-only audit concludes that a new bounded owner/controller ruling is required before test edits."
+  },
+  "receipt_integrity_observation": {
+    "initial_receipt_commit": "c706d3369c9ab12df5d7aed720764b46c2ca9a38",
+    "initial_receipt_blob": "e56427bc1be0f10968056704f7541cc17a9b4ee7",
+    "final_receipt_commit": "f9e479815d959e5788636252b40b435724512717",
+    "final_receipt_blob": "03f154c28fdd236b22ab103e440f0b4b100a9c05",
+    "assessment": "The worker states the initial DONE receipt commit was pushed and verified before the receipt was updated in a descendant. This is a terminal-receipt immutability deviation. Preserve both Git versions; use the final remote version as current audit evidence and the source/test/plan facts are independently reconciled."
+  },
+  "owner_decision_requested": {
+    "question": "Authorize one separate Luna Medium peer task based on exact Task 4 A terminal head d0d14c77d9ece805ded50b81af6c33ecc22fabe3, limited to test-only corrections in the two named files, with the resulting branch serving only as test-support evidence for unchanged product candidate b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe; then require independent review and exact verification before considering A acceptance?",
+    "recommended_action": "AUTHORIZE_TEST_ONLY_FOLLOWUP",
+    "proposed_write_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ],
+    "proposed_required_checks": [
+      "Run the exact Task 4 combined regression suite against the immutable A product candidate plus the test-support candidate.",
+      "Run the canonical Atlas verifier with --require-prompt-metadata.",
+      "Run git diff --check.",
+      "Require separate Luna Medium independent review and exact verification of the test-support candidate; then independently review and verify the unchanged A product candidate before acceptance."
+    ],
+    "proposed_invariants": [
+      "Preserve the exact v1 snapshot and byte-for-byte B01/B02 historical prefix.",
+      "Assert B02 remains edge 2 and C02 is the current edge 3/tip.",
+      "Build the synthetic v2 test ledger from exactly the historical two-edge prefix before adding its third edge.",
+      "No product, schema, script, plan/spec, Atlas/controller, area authority, C03 behavior, activation, launch, C04, or C05 edits."
+    ],
+    "decline_result": "Keep Task 4 A unaccepted; Area C remains OWNER_ACTION_REQUIRED and B/C remain locked."
+  },
+  "independent_work_exhaustion": {
+    "task1_authority_freeze": "COMPLETED_AND_ACCEPTED",
+    "task2_DCM1": "COMPLETED_AND_ACCEPTED",
+    "task3_tooling_T": "COMPLETED_AND_ACCEPTED_FOR_TASK4_A_ONLY",
+    "task4_A": "NEEDS_CONTEXT; exact regression failures remain",
+    "task5_B": "HARD_DEPENDENT_ON_ACCEPTED_A; not safely dispatchable",
+    "task6_C": "HARD_DEPENDENT_ON_ACCEPTED_B; not safely dispatchable",
+    "other_independent_C_work": "NONE identified under the approved C03 package. The separate successor-enumeration authority decision A remains preserved and unchanged."
+  }
+}
