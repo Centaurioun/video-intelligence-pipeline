@@ -1,0 +1,168 @@
+{
+  "schema_version": "h3-e02-r-peer-task-packet-v1",
+  "task_packet_id": "H3-E02-R-20261006-G03",
+  "task_id": "H3-E02-R",
+  "continuation_of": "H3-E02-R-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "previous_terminal": {
+    "status": "PEER_THREAD_TERMINATED_WITHOUT_GIT_RECEIPT",
+    "thread_id": "01a10ec2-3f37-7890-b37d-32d7a83f17c0",
+    "branch": "implementation/h3-e02-r-20261006-g02",
+    "local_worktree_head": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "local_worktree_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "product_changes": false,
+    "terminal_receipt": "NOT_PUBLISHED",
+    "reported_feasibility_question": "The existing ReviewBundle publisher calls ReviewBundle.create without passing request_identity; trace the exact E01 request identity and measured source-timescale evidence to determine whether the v2 contract can be met inside the authorized write domain."
+  },
+  "base": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+    "mat1_candidate": "E02-MAT1",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "writer_terminal": "DONE"
+  },
+  "candidate": {
+    "branch": "implementation/h3-e02-r-20261006-g03",
+    "worktree": "/private/tmp/h3-e02-r-20261006-g03",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E02-R/g03.json"
+  },
+  "pinned_authority": {
+    "reconciliation_commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "current_project_authority_commit": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "runtime_package_commit": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "read_method": "Use git show <exact_commit>:<path> for files absent from the candidate worktree. Do not infer authority from absent relative paths. These commits are fetchable/readable Git objects in the shared repository."
+  },
+  "required_reads_with_git_blob_ids": [
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/review-bundle-v2-contract.json",
+      "blob": "284a19badcfb30a3e2a3d658916a69897dfae793"
+    },
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/e02-write-domain-amendment.json",
+      "blob": "fa8830e0a13fbb0e3088bc246b870a245c94d0f6"
+    },
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/e02-r-execution-packet.json",
+      "blob": "3719afa68f59dcd7b33bf78199cfa9931cbd2016"
+    },
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/task-dag-amendment.json",
+      "blob": "bfc21498be0d1d3c444759a5e67fb4d070b29aa7"
+    },
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/authority-map.json",
+      "blob": "f6d95378a0dfaf2fbf7bddb298dcf83d88884e94"
+    },
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/materialization-blob-map.json",
+      "blob": "17ba0d356a0a281a619a454e6e8442e2eed10efc"
+    },
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/e-main-resume-handoff.md",
+      "blob": "9f74240a99efdabf618fd907da083ff6e84e6d03"
+    },
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/final-self-review.md",
+      "blob": "61881b47b7dd39deb756536cb39cf752f0968a46"
+    },
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+      "blob": "851eadcc2cf29750d50e9cd610d473d838110bc1"
+    },
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
+      "blob": "2dd8788543caaa8220e62d3882d861777188d6f7"
+    },
+    {
+      "commit": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/overlay-after-final-e01-timebase-001.json",
+      "blob": "a0ac421c3304b1bf4399defe35b8baf3e28b1a02"
+    },
+    {
+      "commit": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "path": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+      "blob": "78883a9d782953bc2c0757532775a492431e33f8"
+    }
+  ],
+  "tdd_skill": {
+    "path": "/Users/yusuf/Repos/video-intelligence-pipeline/.agents/skills/test-driven-development/SKILL.md",
+    "sha256": "64b03fce4aee5a97a93160cea8111f3ba13a17b7c001db4bd5836d67fd10705d"
+  },
+  "write_domain": [
+    "src/gate3/editorial.py",
+    "src/vip_fvs/review_bundle.py",
+    "src/vip_fvs/human_decision.py",
+    "schemas/vip_fvs/review_bundle.v2.json",
+    "tests/vip_fvs/unit/test_review_bundle.py",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/integration/test_editorial_resume.py",
+    ".orchestration/worker-receipts/E/H3-E02-R/g02.json"
+  ],
+  "read_only_guards": {
+    "historical_v1_schema_blob": "040d19f2770795e19cc2d2452a4101e07245ac12",
+    "mat1_paths": [
+      "src/gate3/functional_prototype.py",
+      "src/gate3/refinement.py",
+      "src/gate3/refinement_request.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py"
+    ],
+    "old_pre_v2_worktree": "DIAGNOSTIC_ONLY; untouched; never use as task base"
+  },
+  "test_and_environment": {
+    "tdd_required": true,
+    "exact_test_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py",
+    "preflight_observed": "Existing project interpreter imports persistent_local_index and vip_fvs.review_bundle with PYTHONPATH=src:experiments:.; no installation/download is needed or permitted.",
+    "expected_tdd_sequence": "Add/adjust tests first; observe behavioral RED; implement; rerun exact focused suite for GREEN; run git diff --check and all write-domain/v1-schema guards.",
+    "feasibility_gate": "Before edits, trace the existing publisher-to-ReviewBundle dataflow and exact current-E01 measured artifact. If required identity/timebase evidence cannot be obtained or validated within the authorized files, make no code changes and return BLOCKED with exact call sites, evidence blobs, missing datum, and the authority path needed. Otherwise proceed with test-first RED and implement strictly in scope."
+  },
+  "required_behaviors": [
+    "Implement exact review-bundle-v2-contract.json and human-decision requirements in the E02-R execution packet.",
+    "Preserve historical v1 read, round-trip, digest, and sealed compatibility; never rewrite or republish historical v1 as v2.",
+    "Use exactly the closed five-field v2 envelope, closed request_identity and nested request, and include request identity in dependency_digest.",
+    "Fail closed for omitted/malformed request identity; source and refinement timebase num=1 and exactly equal; denominator revalidated against current-E01 byte-measured media timescale; reject equivalent noncanonical rationals.",
+    "Historical v1 gets new binding/editorial authority only after exact current-E01 revalidation without changing old bundle bytes.",
+    "Preserve ACCEPT/REJECT/MODIFY as human-only classes; MODIFY/REJECT planless; fail closed for fork, cycle, dangling or cross-lineage supersession; publication append-only/no-clobber.",
+    "Measure actual successor vip_fvs_review_bundle fingerprint from exact candidate; never predict it.",
+    "Resolve the reported publisher/request_identity integration concern only within the authorized write domain; do not edit publisher or any excluded path. If not possible, return a durable BLOCKED receipt with exact evidence rather than widening scope."
+  ],
+  "completion": {
+    "commit_candidate": true,
+    "non_force_push_candidate": true,
+    "record_exact_candidate_sha_tree": true,
+    "record_actual_successor_fingerprint": true,
+    "commit_non_force_push_unique_terminal_receipt": true,
+    "terminal_status_enum": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ]
+  },
+  "prohibitions": [
+    "Do not edit schemas/vip_fvs/review_bundle.json or any MAT1 dependency path.",
+    "Do not widen the seven product/test paths.",
+    "No protected/archive media, provider/cloud calls or new egress, model/checkpoint download/change, production render/export, or Gate promotion.",
+    "No force push, canonical-main merge, or shared Atlas/controller mutation.",
+    "Keep B-Minimal+ E02-vNext separate; do not include its registry/service transition."
+  ],
+  "downstream": {
+    "e03_writer_authorized": false,
+    "next_gate": "Independent peer review, exact verification, historical v1 compatibility verification, and actual successor fingerprint reconciliation before any E03 consumer reconciliation."
+  }
+}
