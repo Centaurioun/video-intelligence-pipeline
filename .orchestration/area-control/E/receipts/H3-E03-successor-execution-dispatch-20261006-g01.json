@@ -18,5 +18,10 @@
   "plan_sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
   "plan_tree": "39be67c16936272ca6067b1f9471416d14ac6cd4",
   "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G01/g01.json",
-  "status": "DISPATCHED"
+  "status": "TERMINAL_NEEDS_CONTEXT_NO_PRODUCT_PROGRESS",
+  "worker_disposition": "NEEDS_CONTEXT",
+  "candidate_head": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "candidate_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "changed_paths": [],
+  "writer_quiescence": "CLEAN_EXACT_BASE_WORKTREE; NO_REMOTE_CANDIDATE; PEER_TURN_TERMINAL"
 }

@@ -1,0 +1,97 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02",
+  "task_type": "VERSIONED_PRODUCT_SUCCESSOR_IMPLEMENTATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "exclusive_writer": true,
+  "base": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "source_path": "src/vip_fvs/real_plan.py",
+    "source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "authorization_and_packet_read_location": {
+    "coordination_ref": "refs/remotes/origin/controller/area/E",
+    "coordination_ref_head_at_dispatch": "06e0a5ab9cd808cc5d80d22f0cda979a236c42f3",
+    "task_packet": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02.json",
+    "owner_authorization_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "instructions": "These controller-owned read-only artifacts are not present in the product launch tree. In the isolated product worktree, fetch origin and read exact copies using git show origin/controller/area/E:<path>. Do not merge or cherry-pick the controller ref into the product branch."
+  },
+  "accepted_design": {
+    "candidate_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+    "spec_blob": "4c7130a4eba7d4a0f8782b2f14d8b454f73c3c09",
+    "core_version": "h3-e03-lineage-provenance-successor-core-v1.0.0",
+    "core_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
+    "core_markdown_sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
+    "overlay_version": "h3-e03-lineage-provenance-successor-overlay-v1.0.0",
+    "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f",
+    "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c"
+  },
+  "owner_authorization_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+  "accepted_plan": {
+    "path": "docs/superpowers/plans/2026-10-06-h3-e03-lineage-provenance-successor-implementation-plan.md",
+    "branch": "planning/h3-e03-lineage-successor-implementation-plan-20261006-g02",
+    "sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+    "tree": "39be67c16936272ca6067b1f9471416d14ac6cd4",
+    "blob": "4fd966981c347d1c183787a213838b4ada73b429",
+    "review_verdict": "APPROVE",
+    "review_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G02/g02.json",
+    "verification_verdict": "VERIFIED_PASS",
+    "verification_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G02/g02.json"
+  },
+  "candidate": {
+    "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "worktree": "/private/tmp/h3-e03-lineage-provenance-successor-20261006-g02",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02/g02.json"
+  },
+  "write_domain": [
+    "src/vip_fvs/real_plan.py",
+    "tests/vip_fvs/unit/test_real_plan.py",
+    ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/"
+  ],
+  "contract": {
+    "format": "vip_fvs.real_plan.v3",
+    "record_digest": "Canonical JSON SHA-256 over full v3 envelope including ordered lineage, omitting only record_digest.",
+    "lineage_fields": [
+      "placement_id",
+      "order_index",
+      "refinement_id",
+      "decision_id",
+      "review_bundle_record_digest",
+      "review_bundle_dependency_digest",
+      "human_decision_record_digest"
+    ],
+    "compatibility": "Keep v1/v2 readers, exact fields, builders and digest preimages unchanged; never synthesize legacy lineage; v1/v2 rebind fails closed.",
+    "gate3_digest": "Do not change EditPlanRevision, plan_digest, placement digest, or mapping digest semantics.",
+    "source_lineage_derivation": "Only from validated typed RealPlanSelection bundle and decision after _validate_pins succeeds."
+  },
+  "required_tests": [
+    "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py",
+    "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py",
+    "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_human_decision.py",
+    "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+    "git diff --check"
+  ],
+  "required_behavioral_coverage": [
+    "one- and multi-placement lineage construction and round-trip save/load",
+    "lineage coverage by canonical v3 record_digest with unchanged Gate-3 plan_digest",
+    "mutate every identity, digest, order, cardinality, duplicate, omission, extra, cross-link, unknown-key/version, and envelope digest; fail closed",
+    "reject explicit nonsequential order_index before construction/rebind and preserve ordered selections without sorting",
+    "reject alternate sealed source records with matching projections but different exact digests",
+    "read v1/v2 unchanged without synthesized lineage; rebind refuses legacy"
+  ],
+  "pre_push": ["required repository verifier", "high-confidence secret audit", "fetch exact target branch; require non-force fast-forward push"],
+  "prohibitions": [
+    "no writes outside exact three-path product allowlist",
+    "no schemas, registry/shared canonical contracts, Atlas/controller authority, or Gate-3 plan code",
+    "no ReviewBundle/HumanDecision format changes or E04 implementation",
+    "no protected/archive media, provider/cloud calls, model changes/downloads, preview/render/export, Gate promotion, or canonical-main integration",
+    "no native subagent product writing or overlapping writers"
+  ],
+  "terminal_contract": "Commit durable product progress and the unique immutable terminal receipt; non-force push candidate and receipt; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Git candidate/checkpoint/receipt is completion transport, no chat dependency.",
+  "optional_thread_id": "01a110c1-c40b-7383-bed2-81fe39775654"
+}
