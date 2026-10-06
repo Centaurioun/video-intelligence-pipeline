@@ -11,47 +11,49 @@
     "owner_decision_adoption_ref": ".orchestration/area-control/B-AUX/receipts/b05-owner-decision-adoption-20261006.json",
     "owner_decision_status": "ADOPTED_OPERATIONAL_AUTHORITY; VERSIONED_PACKAGE_IN_PROGRESS",
     "baux_state": ".orchestration/area-control/B-AUX/state.json",
-    "baux_active_task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006 / B-AUX-B05-V2-DESIGN-REVIEW-005",
-    "required_handoff_state": "Resolve B05-V2-IR-005-001 T4 pinned-path provenance; independently review APPROVE and exact verification VERIFIED_PASS on the corrected immutable package; publish durable READY_FOR_REMAINING_WORK_H3_B05_HANDOFF.",
+    "baux_active_task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006 / B-AUX-B05-V2-DESIGN-REPAIR-005",
+    "required_handoff_state": "Make repair 005 remotely durable; obtain fresh independent review APPROVE and exact verification VERIFIED_PASS on the same immutable package; publish READY_FOR_REMAINING_WORK_H3_B05_HANDOFF.",
     "canonical_h3_b05": "main@edde2579e8eb3ccd8954685b267e379afd6a159f has H3-B05=READY with no candidate/verification reference.",
     "canonical_h3_b05_core": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
     "exclusive_write_path": "src/vip_fvs/cli.py",
     "canonical_h3_c05": "H3-C05=PLANNED; hard dependency on H3-C04 and H3-B05.",
     "area_c_state": "controller/area/C@6f99273782bc800f29940a4dad445a44db1b9947 remains WAITING_EXTERNAL_DEPENDENCY and has not reconciled response 0004.",
-    "baux_current_ref_sha": "5dfb5f8ef424c8189250e0c0cbe513ced0495a51",
+    "baux_current_ref_sha": "8592130537e89228fe64f5e51e4dcbfa5d863eb3",
     "baux_current_state_observation": {
       "area_status": "RUNNING",
-      "active_task": "B-AUX-B05-V2-DESIGN-REVIEW-005",
-      "task_packet_status": "DISPATCHED at latest observed B-AUX coordination ref",
-      "latest_baux_ref_sha": "5dfb5f8ef424c8189250e0c0cbe513ced0495a51",
-      "repair_candidate": {
-        "task": "B-AUX-B05-V2-DESIGN-REPAIR-004",
-        "base_sha": "47d48fda41d87315eba58a294945c87c87de4645",
-        "candidate_sha": "7000575193d34b3733d0db3dcbc5a3a1a0e95549",
-        "candidate_tree": "7be25a6981c893f392b60c4e30c054027449425c",
+      "latest_baux_ref_sha": "8592130537e89228fe64f5e51e4dcbfa5d863eb3",
+      "coordination_active_task": "B-AUX-B05-V2-DESIGN-REPAIR-005",
+      "repair_005": {
+        "worker_thread_id": "01a112dc-d4b7-7b72-b1ac-8cb7fd961816",
         "worker_status": "completed",
-        "durability": "candidate commit exists in local isolated worktree; no B-AUX durable handoff"
+        "base_sha": "7000575193d34b3733d0db3dcbc5a3a1a0e95549",
+        "candidate_sha": "670cca979156cf5399d5d56491bb9d5aecb9546e",
+        "candidate_tree": "cdd3d9a0eb6db6833d95fc0c4f34b30bef921464",
+        "spec_only_sha": "2f858c5226a5fb98ecc0e0c704f6bb11659b5615",
+        "changed_paths": [
+          "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+          "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-repair-receipt-005.json"
+        ],
+        "finding_resolution": "B05-V2-IR-005-001 T4 source paths corrected; both present and replaced paths absent at cited immutable commit 734d85b9bbb7e975af231240488907135fbd2856.",
+        "checks": "Exact base/tree, pinned path resolution, receipt JSON, allowlist, and git diff check passed; tests not run (design only).",
+        "durability": "Observed in clean local isolated worktree; not yet present in latest B-AUX coordination ref or handoff."
       },
-      "latest_independent_review": {
-        "task": "B-AUX-B05-V2-DESIGN-REVIEW-005",
-        "review_commit": "b87d88b26ea3bbed6e328ce7e895df6d4a57de5c",
+      "latest_review_on_previous_candidate": {
         "candidate_sha": "7000575193d34b3733d0db3dcbc5a3a1a0e95549",
-        "candidate_tree": "7be25a6981c893f392b60c4e30c054027449425c",
+        "review_commit": "b87d88b26ea3bbed6e328ce7e895df6d4a57de5c",
         "disposition": "NEEDS_REVISION",
-        "finding": "B05-V2-IR-005-001: T4 source plan and matrix paths do not exist at cited commit 734d85b9bbb7e975af231240488907135fbd2856; correct and verify pinned path/object pairs.",
-        "review_commit_durability": "local review commit observed; not yet integrated into B-AUX coordination ref"
+        "finding": "B05-V2-IR-005-001; repaired by local candidate 670cca979156cf5399d5d56491bb9d5aecb9546e, which has not yet been reviewed."
       },
-      "controller_follow_up": "B-AUX controller reported it confirmed intended plan/matrix paths at the cited commit and is routing a path-only correction; correction candidate not yet observed in durable B-AUX state.",
       "handoff_status": "NOT_READY",
       "product_execution": "NOT_PERFORMED"
     },
     "latest_design_review": {
-      "candidate_sha": "7000575193d34b3733d0db3dcbc5a3a1a0e95549",
-      "candidate_tree": "7be25a6981c893f392b60c4e30c054027449425c",
+      "reviewed_candidate_sha": "7000575193d34b3733d0db3dcbc5a3a1a0e95549",
       "review_commit": "b87d88b26ea3bbed6e328ce7e895df6d4a57de5c",
       "disposition": "NEEDS_REVISION",
       "finding": "B05-V2-IR-005-001",
-      "review_limits": "Design review only; no tests, identity/admission, T4/T5 execution, canonical authority mutation, or push."
+      "resolution_candidate_sha": "670cca979156cf5399d5d56491bb9d5aecb9546e",
+      "resolution_review_status": "NOT_YET_REVIEWED"
     }
   },
   "launch_gate": [
@@ -62,7 +64,7 @@
     "Retain exclusive ownership of src/vip_fvs/cli.py; reconcile Area C so C05 stays serialized behind accepted H3-B05 and is requalified afterward.",
     "Only then execute the owner-authorized bounded local-synthetic T4/T5 packet."
   ],
-  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION. P0A current-main successor root remains gated by fresh A06/A07 incompatibility. B-AUX repair 004 candidate 7000575193d34b3733d0db3dcbc5a3a1a0e95549/tree 7be25a6981c893f392b60c4e30c054027449425c received independent review 005, NEEDS_REVISION for one T4 pinned-path provenance finding (B05-V2-IR-005-001). The B-AUX controller is routing a path-only correction. Neither the correction nor an accepted remotely durable handoff has been observed; exact verification and APPROVE remain required.",
+  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION. P0A current-main successor root remains gated by fresh A06/A07 incompatibility. B-AUX repair 005 produced local candidate 670cca979156cf5399d5d56491bb9d5aecb9546e/tree cdd3d9a0eb6db6833d95fc0c4f34b30bef921464 correcting review 005 finding B05-V2-IR-005-001. Exact path checks and design-only checks passed, but the candidate is not yet present in the latest B-AUX coordination ref, has not been independently reviewed or exactly verified, and has not been handed off. Handoff remains NOT_READY.",
   "prohibited": [
     "No model download/acquisition.",
     "No provider/cloud calls or network retrieval of missing evidence.",
