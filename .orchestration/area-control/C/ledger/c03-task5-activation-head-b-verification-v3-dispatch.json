@@ -1,0 +1,31 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION-R3",
+  "worker_generation": "areaC-v3-20261006-0032",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "thread_identity": {
+    "thread_id": "NOT_YET_RESOLVED",
+    "client_thread_id": "client-new-thread:1b0d0876-4635-4b0e-95d1-1c761ca12a00",
+    "host_id": "local",
+    "identity_role": "optional acceleration metadata; Git is completion transport"
+  },
+  "packet_path": ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-verification-v3-packet.json",
+  "candidate_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+  "candidate_tree": "0ec7840356641d458640c55ae1841736059be07f",
+  "candidate_branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+  "test_support_shas": [
+    "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "09259fc83bf7ead39d2b666912d1bf25824f5c72"
+  ],
+  "gate_branch": "verify/c03-activation-head-b-areaC-v3-0032",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0032.json",
+  "dispatch_accepted": true,
+  "completion_transport": "Immutable Git receipt; no chat wait.",
+  "dispatched_at": "2026-10-06T06:40:48Z"
+}
