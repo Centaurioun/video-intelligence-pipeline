@@ -1,0 +1,23 @@
+{
+  "schema_version": "h3-f02-to-f03-handoff.v1",
+  "goal_id": "H3_F02_SYNTHETIC_RECOVERY_APPARATUS_EXECUTION",
+  "handoff_status": "READY_FOR_F03_INTAKE",
+  "f03_executed": false,
+  "accepted_f02_candidate": {
+    "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+    "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+  },
+  "review_ref": ".orchestration/remaining-work/runs/H3-F02/review-generation-2/review.json",
+  "verification_ref": ".orchestration/remaining-work/runs/H3-F02/verification/candidate-generation-2/verification.json",
+  "candidate_disposition_ref": ".orchestration/remaining-work/runs/H3-F02/candidate-disposition.json",
+  "output_carriers": {
+    "deterministic_fault_restart_work_measurements": "PRESENT_IN_SYNTHETIC_APPARATUS",
+    "real_gate2_workload_outcome": "NOT_OBSERVED",
+    "m4_readiness": "NOT_OBSERVED",
+    "gate_promotion": "NOT_OBSERVED",
+    "archive_scale_readiness": "NOT_OBSERVED"
+  },
+  "f03_boundary": "This records durable readiness only. No F03 run, archive/media execution, provider activity, infrastructure selection, or Gate promotion is authorized or performed here.",
+  "execution_branch": "execution/h3-f02-synthetic-recovery-20261007"
+}

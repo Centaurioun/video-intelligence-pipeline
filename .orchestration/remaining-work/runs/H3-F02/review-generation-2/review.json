@@ -1,0 +1,12 @@
+{
+  "lane_id": "F02-POSTFIX-REVIEW",
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+  "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+  "disposition": "APPROVE",
+  "finding_scope": "Generation-1 corrupt-at-rest false negative",
+  "summary": "The detector now parses the stored JSON and a JSON-like nested payload string. Regression coverage catches malformed examples and includes an intact-content negative control.",
+  "reviewer_limit": "Targeted nested-string validation; no claim of recursive validation for arbitrary JSON structures.",
+  "independent_execution": "NOT_RUN_BY_REVIEWER",
+  "review_basis": "Read-only inspection of exact candidate source and test diff."
+}

@@ -12,9 +12,11 @@
     "reproduction": "{\"payload\": \"{\"}"
   },
   "repair": {
-    "status": "APPLIED_PENDING_INDEPENDENT_REVIEW_AND_VERIFICATION",
+    "status": "RESOLVED_AND_ACCEPTED",
     "root_cause": "The harness used superficial brace checks rather than parsing the synthetic persisted JSON content and JSON-like nested payload.",
     "test_first_red": "test_corrupt_at_rest_detects_malformed_json_content: 2 failed, 1 passed; failures reproduced reviewer examples before implementation change.",
-    "green": "60 focused F02 tests passed; py_compile and git diff --check passed."
+    "green": "60 focused F02 tests passed; py_compile and git diff --check passed.",
+    "accepted_candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "accepted_candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
   }
 }
