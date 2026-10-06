@@ -89,7 +89,9 @@ def validate_materialized_base(
     overlay_ref: str | None = None,
 ) -> str | None:
     """Return a stable failure code, or None when the exact pinned topology matches."""
-    if task_id == C03_TASK_ID and overlay_ref == C03_OVERLAY:
+    if task_id == C03_TASK_ID and (
+        overlay_ref == C03_OVERLAY or _has_exact_c03_profile_marker(overlay)
+    ):
         return _validate_c03_profile(root, node, overlay, current_controller_sha, generated_at_head)
     if not is_materialized_base_candidate(task_id, overlay, overlay_ref=overlay_ref):
         return None

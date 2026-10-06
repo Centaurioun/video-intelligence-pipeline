@@ -319,6 +319,25 @@ def test_c03_profile_authenticates_exact_projection_and_generated_head(tmp_path)
     ) == "materialized_base_reconciliation_evidence_mismatch"
 
 
+def test_c03_exact_profile_authenticates_when_overlay_ref_is_omitted(tmp_path):
+    module, root, node, overlay, head = _c03_projection_repo(tmp_path)
+    assert module.validate_materialized_base(
+        root, "H3-C03", node, overlay,
+        current_controller_sha="9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+        generated_at_head=head,
+    ) is None
+
+
+def test_c03_tampered_profile_fails_closed_when_overlay_ref_is_omitted(tmp_path):
+    module, root, node, overlay, head = _c03_projection_repo(tmp_path)
+    overlay["dependency_materialization_reconciliation_ref"]["sha256"] = "0" * 64
+    assert module.validate_materialized_base(
+        root, "H3-C03", node, overlay,
+        current_controller_sha="9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+        generated_at_head=head,
+    ) == "materialized_base_manifest_binding_mismatch"
+
+
 def test_c03_exact_profile_is_candidate_without_overlay_ref():
     module = load_module()
     overlay = {
