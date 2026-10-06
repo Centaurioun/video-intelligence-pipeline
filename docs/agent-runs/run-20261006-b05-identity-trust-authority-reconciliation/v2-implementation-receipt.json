@@ -1,0 +1,252 @@
+{
+  "schema": "b05-v2-implementation-receipt.v1",
+  "task_id": "B-AUX-B05-V2-IMPLEMENTATION-001",
+  "implementation_base": {
+    "commit": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9"
+  },
+  "implementation_checkpoint": {
+    "branch": "baux/b05-v2-implementation-001",
+    "commit": "bf02a68b5f1dfa98a4c687a1e270358f5be68777",
+    "tree": "2b82e274f629a364ac223864c79206b2474c6217",
+    "worktree": "/private/tmp/baux-b05-v2-implementation-001",
+    "status": "clean before receipt creation",
+    "final_receipt_commit": "separate commit following this checkpoint"
+  },
+  "task_commits": [
+    {
+      "task": 1,
+      "commit": "e4c7410f25b1584e29c6c79f3cd00bfd1c1ab49e",
+      "tree": "c3388b2b04809ac2c7aa4f4957832eeebc1059a4"
+    },
+    {
+      "task": 2,
+      "commit": "a1f252148408a3dade98223c56183be7bd9be458",
+      "tree": "7b79939e02d104434fd57b271ad1895cd36ac811"
+    },
+    {
+      "task": 3,
+      "commit": "b55f30bde53d66f21fb14095d3774ee5433d5d28",
+      "tree": "99c2b3fc33fe0b1091a469f290fdfeedd5dfd4a6"
+    },
+    {
+      "task": 4,
+      "commit": "0c7fe9a419aa9429f1d10f0b84b35de82ded3701",
+      "tree": "54948d8389ce1dc11c7392af8aacac52da256247"
+    },
+    {
+      "task": "5-code-checkpoint",
+      "commit": "bf02a68b5f1dfa98a4c687a1e270358f5be68777",
+      "tree": "2b82e274f629a364ac223864c79206b2474c6217"
+    }
+  ],
+  "model_routing": {
+    "requested": {
+      "model": "Luna",
+      "reasoning": "Medium"
+    },
+    "actual": {
+      "model": "NOT_OBSERVED",
+      "reasoning": "NOT_OBSERVED"
+    }
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-contract-map.json",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-golden-vectors.json",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-implementation-receipt.json",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-test-matrix.json",
+    "schemas/b05-identity-processor-v2/admission-aggregation.v2.json",
+    "schemas/b05-identity-processor-v2/admission-candidate-identity.v2.json",
+    "schemas/b05-identity-processor-v2/admission-gate-result.v2.json",
+    "schemas/b05-identity-processor-v2/admission-preflight.v2.json",
+    "schemas/b05-identity-processor-v2/admission-request.v2.json",
+    "schemas/b05-identity-processor-v2/admission-result.v2.json",
+    "schemas/b05-identity-processor-v2/identity-processor-preflight.v2.json",
+    "schemas/b05-identity-processor-v2/identity-processor-verifier-input.v2.json",
+    "schemas/b05-identity-processor-v2/identity-processor-verifier-result.v2.json",
+    "schemas/b05-identity-processor-v2/license-disposition.v2.json",
+    "schemas/b05-identity-processor-v2/owner-attestation.v2.json",
+    "schemas/b05-identity-processor-v2/pre-identity-refusal.v2.json",
+    "schemas/b05-identity-processor-v2/processor-binding.v1.json",
+    "schemas/b05-identity-processor-v2/source-trust-root.v2.json",
+    "schemas/b05-identity-processor-v2/subject-identity.v2.json",
+    "src/b05_identity_v2/__init__.py",
+    "src/b05_identity_v2/canonical.py",
+    "src/b05_identity_v2/preflight.py",
+    "src/b05_identity_v2/processor_binding.py",
+    "src/b05_identity_v2/records.py",
+    "src/b05_identity_v2/schema_validation.py",
+    "src/b05_identity_v2/strict_json.py",
+    "src/b05_identity_v2/types.py",
+    "tests/b05_identity_v2/test_canonical.py",
+    "tests/b05_identity_v2/test_preflight.py",
+    "tests/b05_identity_v2/test_processor_binding.py",
+    "tests/b05_identity_v2/test_records.py",
+    "tests/b05_identity_v2/test_schema_validation.py",
+    "tests/b05_identity_v2/test_strict_json.py"
+  ],
+  "validator_environment": {
+    "python_executable": "/private/tmp/baux-b05-v2-implementation-001/goal-venv/bin/python",
+    "python_version": "3.14.7",
+    "environment": "/private/tmp/baux-b05-v2-implementation-001/goal-venv",
+    "jsonschema": "4.26.0",
+    "pytest": "9.1.1",
+    "optional_format_support": {
+      "jsonschema_extra": "format",
+      "rfc3339-validator": "0.1.4",
+      "rfc3987": "1.3.8",
+      "isoduration": "20.11.0"
+    },
+    "installation": {
+      "commands": [
+        "python3 -m venv /private/tmp/baux-b05-v2-implementation-001/goal-venv",
+        "/private/tmp/baux-b05-v2-implementation-001/goal-venv/bin/python -m pip install 'jsonschema[format]==4.26.0'",
+        "/private/tmp/baux-b05-v2-implementation-001/goal-venv/bin/python -m pip install pytest"
+      ],
+      "package_registry": "public PyPI",
+      "network_used": true,
+      "scope": "routine test prerequisites only; no product/runtime dependency added",
+      "shared_environment_mutated": false
+    }
+  },
+  "rulings": [
+    {
+      "what": "Use inventory entries with exactly relative_path, byte_size, and sha256 for the authenticated component inventory digest.",
+      "why": "The controlling design §4.2 defines these three fields and the formula SHA256(UTF8(domain) || LF || canonical_json(inventory)); the plan's shared ArtifactInventoryEntry role field conflicts with that exact payload.",
+      "cost_if_wrong": "A downstream consumer expecting role in this component inventory must reconcile its contract before integration."
+    },
+    {
+      "what": "Create an isolated Goal-local validator environment with jsonschema[format]==4.26.0 and pytest.",
+      "why": "The selected shared jsonschema 4.26.0 FormatChecker did not register date-time without optional format packages, producing a real validation gap; parent ruling required isolation and preserving the strict timestamp test.",
+      "cost_if_wrong": "Without the optional RFC3339 format implementation the schema could accept malformed decision timestamps."
+    }
+  ],
+  "red_evidence": [
+    {
+      "task": 1,
+      "command": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/b05_identity_v2/test_strict_json.py",
+      "result": "5 assertion failures against the missing parser; an earlier probe had import/collection errors and was corrected before implementation."
+    },
+    {
+      "task": 2,
+      "command": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/b05_identity_v2/test_canonical.py",
+      "result": "7 expected assertion failures for missing canonical helpers; 1 schema boolean test already passed."
+    },
+    {
+      "task": 3,
+      "command": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/b05_identity_v2/test_processor_binding.py",
+      "result": "15 expected assertion failures for missing processor validator."
+    },
+    {
+      "task": 4,
+      "command": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/b05_identity_v2/test_records.py; PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/b05_identity_v2/test_preflight.py",
+      "result": "17 expected assertion failures in the record suite and 5 in the preflight suite."
+    },
+    {
+      "task": 5,
+      "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/b05_identity_v2/test_processor_binding.py::test_artifact_inventory_digest_domain_formula",
+      "result": "1 expected digest assertion failure exposed the plan/design inventory shape mismatch; passed after switching to the design's exact three-field inventory."
+    },
+    {
+      "task": 5,
+      "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/b05_identity_v2/test_schema_validation.py::test_format_checker_rejects_invalid_timestamp",
+      "result": "Initial failure showed date-time was not registered by the shared environment; after isolated optional-format recovery the targeted test passed."
+    }
+  ],
+  "verification": {
+    "commands": [
+      {
+        "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/b05_identity_v2",
+        "result": "PASS: 81 passed"
+      },
+      {
+        "command": "PYTHONPATH=src goal-venv/bin/python -m pytest -q tests/gate0/unit/test_canonical_json.py tests/gate0/unit/test_identity.py",
+        "result": "PASS: 19 passed"
+      },
+      {
+        "command": "goal-venv/bin/python -m compileall -q src/b05_identity_v2 tests/b05_identity_v2",
+        "result": "PASS"
+      },
+      {
+        "command": "python -m json.tool on all 15 schemas, contract map, golden vectors, and test matrix",
+        "result": "PASS"
+      },
+      {
+        "command": "Draft202012Validator.check_schema on all 15 schemas; recursive schema scan",
+        "result": "PASS: all object schemas closed; no external $ref"
+      },
+      {
+        "command": "git diff --check",
+        "result": "PASS"
+      },
+      {
+        "command": "git cat-file -e SHA:path for all 16 pinned plan/spec/owner/source/review references",
+        "result": "PASS: all 16 resolve"
+      },
+      {
+        "command": "static AST audit of v2-test-matrix.json names against Python test functions",
+        "result": "PASS: 73 unique mapped test names, none missing"
+      }
+    ],
+    "v1_compatibility": {
+      "result": "PASS: six pinned T1/T2/T3 source artifacts hash-match expected SHA-256 values; no v1 paths changed from implementation base",
+      "artifacts": "T1 decision+contract map; T2 schema+record; T3 schema+record"
+    },
+    "schema_sha256": {
+      "admission-aggregation.v2.json": "80335da3f1179694e334b17cf99b77bb8f25e1a1f0a3015ed93f78ce76c0df58",
+      "admission-candidate-identity.v2.json": "aa29acd162e65e0e81a7c76050f38711bf889421f91c4f661c615734a904fc6c",
+      "admission-gate-result.v2.json": "fb8ef9abeddab7eb67ec9c1a99850e9704026d5f55e88c6ce13b57b201112afa",
+      "admission-preflight.v2.json": "4be637887122cefe6c4619e1d469f057472d6908ab96bcacdaf0560ec52be1ce",
+      "admission-request.v2.json": "c31495d27454608d0f11cdce2ca8d6950ad7842ca97ca73f172b295db32564cf",
+      "admission-result.v2.json": "5d36418f1f9fd8f5ce3d1ed743fad8b2d88109b7ee2c392b18a32afb35a08213",
+      "identity-processor-preflight.v2.json": "f4f13666a71b5c4a1fd25162842ca63961985d75e9021b5cf7e31df0fc8f8a66",
+      "identity-processor-verifier-input.v2.json": "289b2c0c8a2d51ffbdffc69f7307e5a28007f103652b3dd31383d94928ab11e1",
+      "identity-processor-verifier-result.v2.json": "2e46c87cfa5acf6d3dd5a839e6b5b7d22e38c7927e480b97fc83211aaa3a89d7",
+      "license-disposition.v2.json": "4b6ffccc071801ec8a0f006510f3e99213f0b64c3f6b6210a76838a9987c2332",
+      "owner-attestation.v2.json": "0b0416b5acb9e83584f07744d4817e2e2bd1bca493de12406a44d0010433ee3b",
+      "pre-identity-refusal.v2.json": "91c0c80ca392f3673c33bbdfc8dc111589b2008e15ba17476bfeea875a257c41",
+      "processor-binding.v1.json": "979a13c77c0fe692fb384a34064d4213fec595d7def1317a509df4fccedc61e7",
+      "source-trust-root.v2.json": "db0849f3ae4538ecb146732c439b59d98942f5b84882d08404c3f7701cc174f5",
+      "subject-identity.v2.json": "32becb675e36a9db4e5c94e784b7abd5066de82bb8729aaa944bd4141f3ef3f0"
+    },
+    "artifact_sha256": {
+      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-contract-map.json": "9daeb8cddfc8cf9ac98f2d4a87783f33fe52c5e0118c18203593db9f01f4c095",
+      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-golden-vectors.json": "c56f6ec636df0a3809e31a08cd939b085cc4ec4579882d7d82562843a1f21693",
+      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-test-matrix.json": "2d529f6d8e612d907e28026417d3e815961055107de64da09d86b94706b6a8dd"
+    }
+  },
+  "review_disposition": "NOT_RUN; independent implementation review remains a separate handoff gate",
+  "open_problems": [
+    {
+      "id": "NOT_ASSIGNED",
+      "status": "NOT_OBSERVED",
+      "issue": "ManifestVerifierResultV2 schema/version and field mapping remain unfrozen; T4 preflight always returns refusal."
+    },
+    {
+      "id": "NOT_ASSIGNED",
+      "status": "NOT_OBSERVED",
+      "issue": "Authenticated execution signature/key trust, identity-key provenance, complete dynamic/native closure, and actual local component inventory are not implemented; processor binding cannot PASS."
+    },
+    {
+      "id": "NOT_ASSIGNED",
+      "status": "NOT_OBSERVED",
+      "issue": "Python runtime version evidence, effective processor defaults, enabled resize semantics, candidate-specific trust/license successor records, owner attestation, four gate results, and admission aggregate remain unobserved."
+    }
+  ],
+  "not_run": {
+    "candidate_224_identity_or_hash": "NOT_RUN",
+    "candidate_224_admission": "NOT_RUN",
+    "T4_execution_or_dispatch": "NOT_RUN",
+    "T5_or_canonical_H3_B05_dispatch": "NOT_RUN",
+    "model_load_or_download": "NOT_RUN",
+    "provider_calls": "NOT_RUN",
+    "protected_or_archive_media_access": "NOT_RUN",
+    "deployment": "NOT_RUN",
+    "redistribution": "NOT_RUN",
+    "gate_promotion": "NOT_RUN",
+    "Atlas_main_controller_shared_area_mutation": "NOT_RUN",
+    "canonical_main_integration": "NOT_RUN",
+    "push": "NOT_RUN"
+  },
+  "implementation_claim": "Local synthetic contract/schema/parser/digest/processor-check and refusal/preflight support package only; not canonical H3-B05/T4/T5 execution readiness."
+}
