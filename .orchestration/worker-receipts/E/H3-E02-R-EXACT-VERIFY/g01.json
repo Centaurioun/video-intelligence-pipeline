@@ -77,8 +77,15 @@
   "durability": {
     "verification_branch": "verification/h3-e02-r-g05-20261006-g01",
     "receipt_path": ".orchestration/worker-receipts/E/H3-E02-R-EXACT-VERIFY/g01.json",
-    "receipt_commit": null,
-    "push": null
+    "initial_receipt_commit": "9998e0be843688371edf18dc6885d62c33b23545",
+    "initial_push": {
+      "result": "PASS",
+      "command": "git push origin HEAD:refs/heads/verification/h3-e02-r-g05-20261006-g01",
+      "remote_ref": "refs/heads/verification/h3-e02-r-g05-20261006-g01",
+      "force": false,
+      "remote_advanced_from_absent_ref": true
+    },
+    "final_sync": "A final receipt update is committed and non-force pushed on this branch; see branch HEAD for final receipt commit."
   },
   "prohibited_surfaces": {
     "product_files_modified": false,
