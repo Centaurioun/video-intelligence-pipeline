@@ -1,0 +1,49 @@
+{
+  "task_packet_id": "H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01",
+  "task_type": "INDEPENDENT_PREWRITER_AUTHORITY_REVIEW",
+  "reviewed_subject": {
+    "proposal_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-002.json",
+    "proposal_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "task_packet_path": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12.json",
+    "task_packet_blob": "a922d1eb42ef989aadc027e64fba64ea76b5cd8b",
+    "review_packet_path": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01.json",
+    "review_packet_blob": "374525e1ca072234a678f0c4f9b9edb39f096fa1",
+    "reviewed_controller_head": "185f21079b0a1df20500a907213a80f74e6b7a3f"
+  },
+  "disposition": "NEEDS_WORK",
+  "findings": [
+    {
+      "id": "E04-OVERLAY-REVIEW-AUTHORITY-SHA-MISMATCH-001",
+      "severity": "BLOCKING",
+      "evidence": {
+        "review_packet_subject_sha": "50065fd071c17b3d5658da49532879a28f3bec91",
+        "accepted_e03_v3_receipt_sha": "50065fd071c17b3d5658da49532879a28f3bec91",
+        "accepted_e03_v3_reconciliation_sha": "50065fd071c17b3d5658da49532879a28f3bec91",
+        "proposal_base_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+        "proposal_dependency_head": "50065fd071c17b3d014c5e0990055511716dd374",
+        "g12_accepted_e03_v3_candidate": "50065fd071c17b3d014c5e0990055511716dd374",
+        "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b"
+      },
+      "required_change": "Reconcile the accepted E03 v3 candidate SHA across the acceptance receipt, consumer reconciliation, proposal, and g12 task. The first two pin 50065fd071c17b3d5658da49532879a28f3bec91, while the latter two pin 50065fd071c17b3d014c5e0990055511716dd374. Re-pin the overlay and task to one verifiable accepted commit/tree (or correct the receipts if they are erroneous), then rerun review and exact verification against corrected blobs."
+    }
+  ],
+  "checks": {
+    "proposal_and_g12_blobs_match_packet": true,
+    "proposal_overlay_and_g12_dependency_match_e03_acceptance_receipt": false,
+    "accepted_e03_v3_source_blob_is_d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df": true,
+    "g12_base_is_exact_g11_head_and_tree": true,
+    "frozen_e04_core_blob_is_257cbdf41407c1df461afc92cdd2c3d2dd3cae34": true,
+    "resource_leases_preserved": true,
+    "synthetic_non_production_preview_scope_and_forbidden_domains_preserved": true,
+    "blocking_authority_binding_mismatch": true
+  },
+  "evidence": [
+    ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-002.json",
+    ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12.json",
+    ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G01.json",
+    "origin/execution/h3-e04-multiplacement-preview-20261006-g11: 22d1bdebb0565e0afc20ce102fc0b088ae87f3dc (tree 1e9c26a061586480de6fba5b943075fb48864ee0)"
+  ],
+  "scope_note": "No proposal, task, core, overlay, product, Atlas, shared registry, or other artifact was modified."
+}
