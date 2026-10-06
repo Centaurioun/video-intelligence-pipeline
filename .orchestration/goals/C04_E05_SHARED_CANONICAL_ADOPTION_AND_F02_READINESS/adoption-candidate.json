@@ -1,0 +1,189 @@
+{
+  "schema_version": "shared-canonical-adoption-candidate.v1",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "base": {
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb"
+  },
+  "materialized_product_blobs": [
+    {
+      "task_id": "H3-C04",
+      "path": "src/vip_fvs/multi_source_recovery.py",
+      "accepted_blob": "355c3c6386484bcc74de0ccfaae9f8c4fa132fc8",
+      "materialized_blob": "355c3c6386484bcc74de0ccfaae9f8c4fa132fc8"
+    },
+    {
+      "task_id": "H3-C04",
+      "path": "src/vip_fvs/real_source_service.py",
+      "accepted_blob": "bfacd059456145b33a93825b724a877dda853ff1",
+      "materialized_blob": "bfacd059456145b33a93825b724a877dda853ff1"
+    },
+    {
+      "task_id": "H3-C04",
+      "path": "tests/vip_fvs/integration/test_multi_source_recovery.py",
+      "accepted_blob": "68c57302f5a53ecde92374a557201d72b14f6ebb",
+      "materialized_blob": "68c57302f5a53ecde92374a557201d72b14f6ebb"
+    },
+    {
+      "task_id": "H3-E05",
+      "path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "accepted_blob": "f4413e7dd152970233e3b0dc0d75b947f016bdf6",
+      "materialized_blob": "f4413e7dd152970233e3b0dc0d75b947f016bdf6"
+    }
+  ],
+  "roots": {
+    "H3-C04": {
+      "accepted_candidate": {
+        "sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+        "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"
+      },
+      "acceptance_receipt": {
+        "branch_head": "d6bc9f1a438349e47da874b599b5e0216de8de9f",
+        "path": ".orchestration/area-control/C/ledger/c04-journal-acceptance-20261006.json",
+        "sha256": "3b26d8802472cac6f302c3fed574d6a85b72fd4545a7d763f4e1480f7e18533a"
+      },
+      "review": {
+        "disposition": "APPROVE",
+        "branch": "origin/review/c04-journal-areaC-v3-0092",
+        "head": "6d374c8c29620d1b58d2b759f17d5c9b8e6e8a4e",
+        "receipt": {
+          "branch_head": "6d374c8c29620d1b58d2b759f17d5c9b8e6e8a4e",
+          "path": ".orchestration/worker-receipts/C/C04-JOURNAL-INDEPENDENT-REVIEW/areaC-v3-20261006-0092.json",
+          "sha256": "cd9e1267269e0e5808ccd6d5e9f981e1b2f2a2891048b4cc383c0609668a381f"
+        }
+      },
+      "exact_verification": {
+        "disposition": "VERIFIED_PASS",
+        "branch": "origin/verify/c04-journal-areaC-v3-0090",
+        "head": "f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd",
+        "receipt": {
+          "branch_head": "f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd",
+          "path": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json",
+          "sha256": "ed80328d52c0974b718ac72253a0ae85ff47d807095e46cdb1cae7f364ec65a9"
+        },
+        "focused_suite": "63 passed"
+      },
+      "canonical_verification_ref": {
+        "ref": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json",
+        "sha256": "ed80328d52c0974b718ac72253a0ae85ff47d807095e46cdb1cae7f364ec65a9",
+        "source_head": "f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd"
+      },
+      "contract_deltas": [],
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+      "overlay_blob_sha256": "9c93e73db8f1aa2236544f60b97e0d65b448526035b27b2c51f97453d041960c"
+    },
+    "H3-E05": {
+      "accepted_candidate": {
+        "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+      },
+      "acceptance_receipt": {
+        "branch_head": "35629aa0a1eb1f34d0eff2ad940f930c0c1dcf53",
+        "path": ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
+        "sha256": "e3f7b5fdbc0fbe0e646495200c874350f1b352841bc67469bb90c803046cc69e"
+      },
+      "declared_g14_product_paths": [
+        "tests/vip_fvs/unit/test_real_preview_receipt.py"
+      ],
+      "review": {
+        "disposition": "APPROVE",
+        "branch": "origin/review/h3-e05-g14-fixture-candidate-20261006",
+        "head": "47c5233d8876f02f398bd8cd17cccf3c3968f9b5",
+        "receipt": {
+          "branch_head": "47c5233d8876f02f398bd8cd17cccf3c3968f9b5",
+          "path": ".orchestration/worker-receipts/E/H3-E05-G14-INDEPENDENT-REVIEW-20261006/g14.json",
+          "sha256": "63932acc4485021033a20766b82feda31cb93382cdc08d2340b705212b20edf7"
+        }
+      },
+      "exact_verification": {
+        "disposition": "VERIFIED_PASS",
+        "branch": "origin/verification/h3-e05-g14-fixture-candidate-20261006",
+        "head": "b348e074b234a0506352e7e62e5dd050c96c2fd7",
+        "receipt": {
+          "branch_head": "b348e074b234a0506352e7e62e5dd050c96c2fd7",
+          "path": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+          "sha256": "3223927e29e29ce9f18f233897a84fdd6c371048a2fc3517cde546b537c174e3"
+        },
+        "focused_suite": "59 passed"
+      },
+      "canonical_verification_ref": {
+        "ref": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+        "sha256": "3223927e29e29ce9f18f233897a84fdd6c371048a2fc3517cde546b537c174e3",
+        "source_head": "b348e074b234a0506352e7e62e5dd050c96c2fd7"
+      },
+      "contract_deltas": [],
+      "terminal_bookkeeping_head": "1d2f70513765fe72ed8cc521485cae9ef5a2ba76",
+      "preserved_prior_lineage": {
+        "G12_product": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+        "G12_terminal": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+        "accepted_E03": "50065fd071c17b3d014c5e0990055511716dd374",
+        "accepted_E04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+        "accepted_E02": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+        "accepted_E02_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"
+      },
+      "scope_ruling": "Only the G14 acceptance receipt declared product path is materialized. Earlier accepted/superseded E lineage is preserved as provenance and is not imported as product authority.",
+      "terminal_bookkeeping_paths": [
+        ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+        ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
+      ],
+      "G14_candidate_product_delta": [
+        "tests/vip_fvs/unit/test_real_preview_receipt.py"
+      ]
+    }
+  },
+  "contract_registry_and_transition_ledger": "UNCHANGED_NO_PRODUCED_CONTRACT_DELTAS",
+  "readiness_derivation": {
+    "function": "scripts/render-remaining-work-launch-pack.py::dependency_satisfied",
+    "newly_ready_from_planned": [
+      "H3-F02"
+    ],
+    "derived_state": {
+      "H3-F02": "READY"
+    },
+    "H3-F01": "VERIFIED",
+    "H3-F02_hard_dependencies": {
+      "H3-F01": "VERIFIED",
+      "H3-C04": "VERIFIED",
+      "H3-E05": "VERIFIED"
+    },
+    "readiness_selection_command": "python3 scripts/render-remaining-work-launch-pack.py::select_entries",
+    "H3-F02_selected_in_frontier": true
+  },
+  "atlas_states": {
+    "H3-C04": "VERIFIED",
+    "H3-E05": "VERIFIED",
+    "H3-F01": "VERIFIED",
+    "H3-F02": "READY"
+  },
+  "progress": {
+    "build_green_weight": 54,
+    "verified_weight": 47,
+    "ready_weight": 12,
+    "planned_or_blocked_weight": 41.0,
+    "ready_h3_ids": [
+      "H3-A03",
+      "H3-B05",
+      "H3-E02",
+      "H3-F02"
+    ]
+  },
+  "scope_reconciliation": {
+    "decision": "RESOLVED_BY_EXACT_ACCEPTANCE_PRODUCT_SCOPES",
+    "C04_scope": "The accepted Area-C receipt binds exactly the three paths listed; all three canonical materializations match accepted Git blobs.",
+    "E05_scope": "The G14 acceptance receipt declares only tests/vip_fvs/unit/test_real_preview_receipt.py as the product path and records production source byte identity against its accepted G12 base. Only that exact G14 delta is materialized.",
+    "excluded_E_lineage": "E03/E04 accepted ancestors, G09/G10/G12/G13 prior or superseded product/source deltas, and G14 terminal bookkeeping are preserved as refs and not imported as current product authority.",
+    "contract_delta": "None for materialized paths; contract registry and transition ledger remain unchanged.",
+    "prior_E_lineage_status": {
+      "H3-E02": "READY",
+      "H3-E03": "DIRTY_BY_CONTRACT_DELTA",
+      "H3-E04": "PLANNED",
+      "candidate_ancestry": "E02, E03, and E04 accepted candidate SHAs are ancestors of the immutable E05 G14 candidate but their product deltas are not part of the G14 acceptance receipt product_paths."
+    }
+  },
+  "verification_before_freeze": {
+    "atlas_verifier_command": "PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "atlas_verifier_result": "PASS",
+    "diff_check": "PASS",
+    "scope_note": "Final frozen candidate gates will rerun exact verification against the committed candidate SHA/tree."
+  }
+}

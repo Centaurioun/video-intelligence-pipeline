@@ -1,0 +1,93 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-C04",
+  "version": "h3-c04-overlay-post-canonical-adoption-v2.0.0",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "dependency_heads": {
+    "H3-C03": "59c23f3dfd5922994c19919c809a2aab9485334b"
+  },
+  "branch": "implementation/h3-c04-areaC-v3-0085",
+  "worktree": "/Users/yusuf/.codex/worktrees/c04-post-adoption-area-c/video-intelligence-pipeline",
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "contract_fingerprints": {
+    "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+    "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+  },
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 4
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "model_resolution": {
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "family": "LUNA",
+    "runtime_observed_identity": "NOT_EXPOSED"
+  },
+  "reconciled_at_head": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "approved_plan": {
+    "ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "packet_correction": "Uses the approved planning ref and SHA confirmed by fresh fetch and generation-0084 evidence."
+  },
+  "canonical_authority": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "canonical_adoption_commit": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "c03_provenance": {
+    "accepted_candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "accepted_candidate_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "execution_base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "activation_head_B_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "A_and_B_are_distinct": true,
+    "accepted_candidate_and_canonical_adoption_are_distinct": true,
+    "accepted_candidate_is_not_an_ancestor_of_current_main": true
+  },
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+    "version": "h3-c04-core-v1.0.0",
+    "sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+    "consumed_contracts": {
+      "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    }
+  },
+  "contract_reconciliation": {
+    "disposition": "DIRECT_CONSUMED_CONTRACTS_MATCH_FROZEN_CORE",
+    "direct_contract_delta": [],
+    "excluded_inherited_dependency_fact": {
+      "contract_id": "locator_source_observation_semantics_v1",
+      "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "classification": "C03_ONLY_DEPENDENCY_REGISTRY_CONTRACT_NOT_DIRECT_H3_C04_CONSUMED_CONTRACT",
+      "evidence": [
+        "H3-C04 frozen core consumed_contracts at canonical main",
+        ".orchestration/remaining-work/runs/H3-C04/c03-adoption-overlay-readiness-20261006.json",
+        "immutable generation-0084 candidate f9bd62db7aa5645f8daa79f2894dadd933a3e387",
+        "immutable generation-0084 terminal receipt faae9ee520313f138db227dffc980885ee9ccfde"
+      ]
+    }
+  },
+  "authorization": {
+    "c04_product_execution_authorized": true,
+    "source": "owner authorization in task dispatch packet",
+    "product_writer_dispatch_authorized": false,
+    "writer_dispatch_ready": false,
+    "independent_overlay_review": "PENDING_APPROVE",
+    "exact_candidate_verification": "PENDING_VERIFIED_PASS",
+    "writer_gate_condition": "Both independent overlay review APPROVE and exact candidate verification VERIFIED_PASS are required."
+  },
+  "launch_disposition": "PRODUCT_EXECUTION_AUTHORIZED_WRITER_GATED_PENDING_INDEPENDENT_REVIEW_AND_VERIFICATION",
+  "terminal_status": "DONE",
+  "resource_lease_basis": "Fresh generation-0085 allocation for four planned dependency-safe H4 lanes; no fixed resource-policy cap asserted.",
+  "prior_generation_0084": {
+    "status": "NEEDS_CONTEXT",
+    "candidate_sha": "f9bd62db7aa5645f8daa79f2894dadd933a3e387",
+    "candidate_tree": "6b043bb8423ba6c662162e1948ea3531b64cd984",
+    "terminal_head": "faae9ee520313f138db227dffc980885ee9ccfde",
+    "preservation": "READ_ONLY_IMMUTABLE; no 0084 path rewritten"
+  }
+}
