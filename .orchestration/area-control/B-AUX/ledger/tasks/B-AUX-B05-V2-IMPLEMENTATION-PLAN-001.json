@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-001",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-IMPLEMENTATION-PLAN-001",
   "worker_mode": "PEER_THREAD",
@@ -35,5 +35,12 @@
   ],
   "write_mode": "EXCLUSIVE_PLAN_CANDIDATE_WORKTREE",
   "required_terminal_handoff": ["plan SHA/tree", "file/path scope", "source refs", "review focus and commands", "unresolved decisions", "checks and routing"],
-  "created_at": "2026-10-07T06:10:00+03:00"
+  "created_at": "2026-10-07T06:10:00+03:00",
+  "terminal": {
+    "plan_candidate_sha": "0085fcf0511a5d2f5e8ecf73467434b6e703669e",
+    "plan_candidate_tree": "7a25d094ff0afb673024a1307bd79a629e4d4967",
+    "plan_path": "docs/superpowers/plans/2026-10-07-h3-b05-identity-processor-binding-v2-implementation-plan.md",
+    "writer_receipt": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-writer-receipt.json",
+    "status": "WRITTEN_PENDING_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION"
+  }
 }

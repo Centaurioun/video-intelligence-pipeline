@@ -1,0 +1,31 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-IMPLEMENTATION-PLAN-REVIEW-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "01a11303-cc27-7871-93e0-bbd649a56e60",
+    "host_id": "local",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "exact_candidate": {
+    "sha": "0085fcf0511a5d2f5e8ecf73467434b6e703669e",
+    "tree": "7a25d094ff0afb673024a1307bd79a629e4d4967",
+    "branch": "review/baux-b05-v2-implementation-plan-001",
+    "worktree": "/private/tmp/baux-b05-v2-implementation-plan-review-001"
+  },
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-independent-review.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-review-receipt.json"
+  ],
+  "write_mode": "EXCLUSIVE_REVIEW_WORKTREE_NO_PLAN_EDITS",
+  "created_at": "2026-10-07T06:45:00+03:00"
+}
