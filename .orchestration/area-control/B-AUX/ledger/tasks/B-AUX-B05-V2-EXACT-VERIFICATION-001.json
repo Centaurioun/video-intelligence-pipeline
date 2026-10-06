@@ -1,0 +1,32 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-EXACT-VERIFICATION-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-EXACT-VERIFICATION-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "01a11371-bfc0-7ca2-91f3-8d6e7f9cd7dd",
+    "host_id": "local",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "project_context": "PROJECTLESS_TOP_LEVEL_THREAD",
+  "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-exact-verification-001/outputs",
+  "exact_candidate": {
+    "sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "code_checkpoint_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
+    "branch": "baux/b05-v2-implementation-001",
+    "worktree": "/private/tmp/baux-b05-v2-implementation-001"
+  },
+  "review_approval": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-final-review-002/outputs/b05-v2-final-review.json",
+  "write_mode": "READ_ONLY_CANDIDATE; RECEIPT_ONLY_IN_PROJECTLESS_OUTPUT_DIRECTORY",
+  "scope": "Independent exact-candidate verification of plan scope, tests, schemas, vectors, receipt hashes, v1 preservation and hard boundaries.",
+  "terminal": null
+}

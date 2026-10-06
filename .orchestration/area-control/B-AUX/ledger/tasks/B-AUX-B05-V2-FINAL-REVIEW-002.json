@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-FINAL-REVIEW-002",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-FINAL-REVIEW-002",
   "worker_mode": "PEER_THREAD",
@@ -27,5 +27,14 @@
   },
   "write_mode": "READ_ONLY_CANDIDATE; RECEIPT_ONLY_IN_PROJECTLESS_OUTPUT_DIRECTORY",
   "scope": "Independent exact review of receipt-complete package and all previous findings.",
-  "terminal": null
+  "terminal": {
+    "status": "COMPLETED_IDLE",
+    "disposition": "APPROVE",
+    "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "code_checkpoint_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "review_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-final-review-002/outputs/b05-v2-final-review.json",
+    "findings": [],
+    "tests": "112 passed",
+    "artifact_hash_coverage": "32/32 non-receipt changed artifacts"
+  }
 }
