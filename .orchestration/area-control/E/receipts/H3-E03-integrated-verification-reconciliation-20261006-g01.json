@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-controller-gate-reconciliation-v1",
+  "task_id": "H3-E03-INTEGRATED-VERIFY-20261006-g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "subject": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270"
+  },
+  "disposition": "VERIFICATION=VERIFIED_PASS",
+  "result_receipt": {
+    "branch": "verification/h3-e03-integrated-20261006-g01",
+    "immutable_result_commit": "7cefaea67ceda266b277fd1d51c01babe7e77d85",
+    "tree": "74614083ad2ae500a648706b4c3f5df66089e137",
+    "path": ".orchestration/worker-receipts/E/H3-E03-INTEGRATED-VERIFICATION/g01.json",
+    "remote_durable": true
+  },
+  "durability_update": {
+    "later_commit": "313ceac8370c73855868878b8e4a9768bdc8ae6b",
+    "tree": "cdcf996a0f76642fc93e42688576f5437d065ebe",
+    "changed_path": ".orchestration/worker-receipts/E/H3-E03-INTEGRATED-VERIFICATION/g01.json",
+    "diff_scope": [
+      "durable_handoff.receipt_commit: PENDING_COMMIT -> 7cefaea67ceda266b277fd1d51c01babe7e77d85",
+      "PUSH_STATUS: PENDING -> PUSHED_NON_FORCE"
+    ],
+    "gate_result_fields_changed": false,
+    "assessment": "The immutable result commit is present in the pushed remote branch history; follow-up changes only receipt commit/push durability metadata and preserve candidate identity and verification findings."
+  },
+  "verification_evidence": {
+    "focused_suite": "45 passed in 0.23s",
+    "diff_check": "PASS",
+    "exact_candidate_identity": "PASS",
+    "requirements": "all listed exact-verification assertions PASS",
+    "workspace_verifier": "secret scan PASS; two context checks failed (non-main branch and reference-pack integrity INPUT_NOT_AVAILABLE)"
+  },
+  "h3_e03_acceptance": "PENDING_INDEPENDENT_FEATURE_REVIEW",
+  "reconciled_at": "2026-10-06T04:17:58Z"
+}
