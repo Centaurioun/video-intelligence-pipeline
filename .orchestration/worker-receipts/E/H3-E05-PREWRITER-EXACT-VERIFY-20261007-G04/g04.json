@@ -1,0 +1,107 @@
+{
+  "schema_version": "area-e-exact-verification-receipt.v1",
+  "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G04",
+  "task_id": "H3-E05",
+  "status": "DONE",
+  "verdict": "VERIFIED_FAIL",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "effective_model": "NOT_EXPOSED_BY_RUNTIME",
+  "effective_reasoning": "NOT_EXPOSED_BY_RUNTIME",
+  "base_sha": "ba0c2edfccf796d7b7186656ebe1995f45d4d522",
+  "base_tree": "8039fcbf832e75ce9dfcf43f2eaf8f5ba9fd36e3",
+  "verification_branch": "verification/h3-e05-prewriter-package-20261007-g04",
+  "candidate_branch": "verification/h3-e05-prewriter-package-20261007-g04",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G04/g04.json",
+  "checks": {
+    "core_json_git_blob": {
+      "expected": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+      "observed": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+      "pass": true
+    },
+    "core_json_sha256": {
+      "expected": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+      "observed": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+      "pass": true
+    },
+    "core_markdown_sha256": {
+      "expected": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+      "observed": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+      "pass": true
+    },
+    "overlay_sha256": {
+      "expected": "5532f7b6347b9a1cf917fba354031d6f1cfc1e9a65ee0015997b2154ff5f9dd4",
+      "observed": "5532f7b6347b9a1cf917fba354031d6f1cfc1e9a65ee0015997b2154ff5f9dd4",
+      "pass": true
+    },
+    "accepted_e04": {
+      "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "acceptance_receipt_present": true,
+      "pass": true
+    },
+    "accepted_e03": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "acceptance_receipt_present": true,
+      "pass": true
+    },
+    "six_consumed_contract_fingerprints": {
+      "pass": true,
+      "detail": "All six core fingerprints exactly match blobs in accepted E04 tree; gate3_reconciliation resolves to docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md."
+    },
+    "g04_task_branch_receipt_namespaces": {
+      "pass": true,
+      "detail": "Verifier task id, candidate branch, and terminal receipt path are unique G04 values."
+    },
+    "writer_namespace_allowlists": {
+      "pass": false,
+      "detail": "Both G04 writer packets point candidate.terminal_receipt_path to G04 paths but write_domain.allowed_paths still authorizes G01/g01.json directories: H3-E05-VERIFIER-QC-WRITER-20261007-G01 and H3-E05-RECEIPT-QC-WRITER-20261007-G01. This is a stale, conflicting receipt namespace and leaves the declared G04 terminal receipt outside the exclusive allowed path set."
+    },
+    "write_domains_disjoint": {
+      "pass": true,
+      "detail": "Verifier/QC and receipt implementation allowed product/test paths are disjoint; each has its own lane and receipt namespace. The mismatch is stale generation, not cross-writer overlap."
+    },
+    "tdd_and_tests_match_frozen_core": {
+      "pass": true,
+      "detail": "Both writer packets carry TDD-first RED requirements and their test lists match the frozen core focused tests and regression hooks."
+    }
+  },
+  "findings": [
+    {
+      "id": "G04-WRITER-RECEIPT-ALLOWLIST-STALE",
+      "severity": "BLOCKING",
+      "paths": [
+        ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G04.json",
+        ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G04.json"
+      ],
+      "evidence": "The candidate terminal paths are .orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G04/g04.json and .orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G04/g04.json, but each corresponding write_domain.allowed_paths still names its G01/g01.json receipt."
+    },
+    {
+      "id": "EFFECTIVE-ROUTING-NOT-OBSERVED",
+      "severity": "CONTEXT_LIMITATION",
+      "evidence": "Packet requests gpt-6-luna / medium. This execution runtime does not expose effective model/reasoning metadata, so effective routing cannot be independently confirmed."
+    }
+  ],
+  "prior_findings": {
+    "g01_missing_tree": "CORRECTED: accepted E03/E04 trees equal the packet values.",
+    "g03_receipt_namespace": "CORRECTED in terminal_receipt_path fields, but NOT fully corrected: writer allowed_paths remain G01 as detailed above.",
+    "g01_hash_type": "CORRECTED: Git blob SHA-1 is 80a93ca5b2a57f9e2897bf4de1a115bec81956af; JSON content SHA-256 is separately pinned as e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc."
+  },
+  "source_packet_sha256": "9fc1e64a2dcbe1e9c40e0e3def6e416424ace0f9f2253af6b7d92c23d89aa309",
+  "source_overlay_sha256": "5532f7b6347b9a1cf917fba354031d6f1cfc1e9a65ee0015997b2154ff5f9dd4",
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G04/g04.json"
+  ],
+  "focused_tests": [
+    "Exact SHA/blob/tree and contract-pin checks using git rev-parse, git hash-object, and SHA-256 recomputation: PASS",
+    "Task/branch/receipt namespace and write-domain static inspection: VERIFIED_FAIL"
+  ],
+  "candidate_generation": "G04",
+  "contract_deltas": [],
+  "problems": ["G04-WRITER-RECEIPT-ALLOWLIST-STALE"],
+  "durable_handoff": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G04/g04.json",
+  "unlocks": [],
+  "push_status": "PENDING"
+}
