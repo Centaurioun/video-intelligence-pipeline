@@ -1,0 +1,41 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "worktree": null,
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "reconciled_at_head": "5e7af375d5c0b3134d166fbda7170469b8ee20da",
+  "task_id": "H3-E04",
+  "version": "h3-e04-overlay-after-e03-successor-fingerprint-001-v1.0.0",
+  "dependency_heads": {
+    "H3-E03": "9258dfcbb033e63d5658da49532879a28f3bec91"
+  },
+  "branch": "NOT_LAUNCHED",
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "reconciled_contract_deltas": [
+    {
+      "contract_id": "vip_fvs_real_plan",
+      "previous_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+      "problem_id": "H3-E04-CD-001",
+      "evidence_refs": [
+        "refs/heads/controller/area/E@5e7af375d5c0b3134d166fbda7170469b8ee20da:.orchestration/area-control/E/receipts/H3-E03-acceptance-20261006-g01.json",
+        "refs/heads/execution/h3-e03-integrated-20261006-g01@9258dfcbb033e63d5658da49532879a28f3bec91:src/vip_fvs/real_plan.py"
+      ],
+      "status": "TASK_LOCAL_REBOUND_TO_ACCEPTED_H3_E03_SUCCESSOR"
+    }
+  ],
+  "preserved_core_contracts": {
+    "gate3_functional_candidate": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab",
+    "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+    "vip_fvs_local_preview": "65b99260c220ff9f0b8de132b1a104589572a43c"
+  },
+  "resolved_model_identity": "NOT_OBSERVED (H3-E04 remains NOT_LAUNCHED)"
+}

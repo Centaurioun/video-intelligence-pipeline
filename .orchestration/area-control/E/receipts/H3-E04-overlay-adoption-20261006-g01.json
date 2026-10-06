@@ -1,0 +1,29 @@
+{
+  "schema_version": "area-controller-task-local-overlay-adoption-v1",
+  "task_id": "H3-E04",
+  "status": "ADOPTED_AFTER_BOTH_GATES",
+  "proposal_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-001.json",
+  "proposal_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+  "adopted_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+  "adopted_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+  "byte_identity": "PASS",
+  "frozen_core_unchanged": true,
+  "canonical_main_unchanged": true,
+  "atlas_and_global_registry_unchanged": true,
+  "H3_E03_predecessor_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "review": {
+    "result": "REVIEW=APPROVE",
+    "worker_mode": "PEER_THREAD",
+    "receipt_commit": "5756e0e88a4552b503557a44203fa57ffe554496"
+  },
+  "exact_verification": {
+    "result": "VERIFICATION=VERIFIED_PASS",
+    "worker_mode": "PEER_THREAD",
+    "receipt_commit": "294b9f2ecac710c074a98973b2e9d269d44d9637"
+  },
+  "rebound_contract": "vip_fvs_real_plan",
+  "old_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+  "new_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+  "E04_state": "NOT_LAUNCHED; overlay adoption authorizes task-local dispatch under the existing core only after explicit packet creation",
+  "adopted_at": "2026-10-06T04:32:00Z"
+}
