@@ -1,0 +1,49 @@
+{
+  "schema_version": "shared-canonical-adoption-exact-verification.v1",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "lane_id": "exact-g01",
+  "verification_branch": "verification/c04-e05-canonical-adoption-20261007-g01",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "candidate": {"sha": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11", "tree": "7031d7f065055b0fcfa5bed4ec46851810a8421c", "exact_sha_tree_verified": true},
+  "status": "VERIFIED_PASS_WITH_SEPARATE_E01_LEGACY_FAILURE",
+  "candidate_scope": {"product_or_candidate_files_modified": false, "canonical_main_mutated": false},
+  "atlas": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "result": "PASS",
+    "registry_validation": "PASS; verifier checked Atlas mirror against contract-registry.json provenance",
+    "transition_ledger_validation": "PASS; verifier validated opted-in contract-transition-ledger.json",
+    "node_identities": {
+      "H3-C04": {"state": "VERIFIED", "candidate": "5d482a1016b97d663c57ad31d8bac21c19c8c799"},
+      "H3-E01": {"state": "VERIFIED", "candidate": "fe8bb575866522939d93a535ff1dab132bd25c4f"},
+      "H3-E02": {"state": "VERIFIED", "candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240"},
+      "H3-E03": {"state": "VERIFIED", "candidate": "50065fd071c17b3d014c5e0990055511716dd374"},
+      "H3-E04": {"state": "VERIFIED", "candidate": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"},
+      "H3-E05": {"state": "VERIFIED", "candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905"},
+      "H3-F01": {"state": "VERIFIED", "candidate": "cf8567cbbba321e79059b5e029e58c326dee9d01"},
+      "H3-F02": {"state": "READY", "candidate": null, "readiness_basis": "Atlas-derived from HARD_BUILD_DEPENDENCY states H3-F01=VERIFIED, H3-C04=VERIFIED, H3-E05=VERIFIED"}
+    }
+  },
+  "focused_candidate_tests": [
+    {"id": "C04", "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_recovery.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_storage.py", "exit_code": 0, "result": "PASS; 63 passed in 3.40s"},
+    {"id": "E02-R", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py", "exit_code": 0, "result": "PASS; 56 passed in 0.33s"},
+    {"id": "E03", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/unit/test_real_plan_revision_binding.py", "exit_code": 0, "result": "PASS; 117 passed in 0.42s"},
+    {"id": "E04", "command": "FFMPEG_HEAVY=2 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py tests/vip_fvs/integration/test_local_preview_real_tools_generated.py", "exit_code": 0, "result": "PASS; 28 passed in 1.64s"},
+    {"id": "E05", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py", "exit_code": 0, "result": "PASS; 59 passed in 0.39s"},
+    {"id": "contract_transition_ledger_schema", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_contract_transition_ledger_schema.py", "exit_code": 0, "result": "PASS; 13 passed in 0.34s"}
+  ],
+  "separate_e01_legacy_suite": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py --tb=short",
+    "exit_code": 1,
+    "result": "6 failed, 136 passed in 0.35s",
+    "failure_ids": ["test_matching_measured_timebase_is_published_as_authority", "test_measured_evidence_class_positive_guard", "test_iter_lying_timebase_mapping_cannot_persist_a_divergent_timebase", "test_timebase_values_are_persisted_exactly_as_validated", "test_published_artifact_satisfies_gate3_evidence_digest", "test_digest_values_are_never_silently_replaced[<the-record's-own-true-digest>]"],
+    "assessment": "All failures occur in ReviewBundle.create revalidation at is_binding_eligible: the helper's mocked measured refinement is not backed by a valid C2_named_byte_binding, request_identity, and named-byte PTS enumeration required by the accepted E01/E02-v2 byte-authority predicate. This is a compatibility gap in legacy mock fixtures; no tests were changed or suppressed."
+  },
+  "integrity_checks": {
+    "candidate_range_diff_check": {"command": "git diff --check edde2579e8eb3ccd8954685b267e379afd6a159f..5e60f332f2c1d8be39a4c7f9250a901dad24ed11", "result": "PASS; no output"},
+    "secret_scan": {"command": "gitleaks git --log-opts='edde2579e8eb3ccd8954685b267e379afd6a159f..5e60f332f2c1d8be39a4c7f9250a901dad24ed11' --redact", "exit_code": 0, "result": "PASS; 1 commit scanned; no leaks found"}
+  },
+  "environment": {"checkout": "/Users/yusuf/.codex/worktrees/c04-e05-adoption-exact/video-intelligence-pipeline", "focused_test_python": ["/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python", "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python"], "ffmpeg_heavy_lease": 2, "fixture_scope": "generated/synthetic only for assigned tests", "requested_model": "GPT-6 Luna", "requested_reasoning": "medium", "observed_routing": "not exposed by runtime"},
+  "inherited_workspace_verifier_failures": [],
+  "open_problem": "Separate E01 legacy mocked-artifact compatibility failure; candidate exact requested suites and Atlas verification pass.",
+  "receipt_path": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/gates/exact-verification-g01.json"
+}
