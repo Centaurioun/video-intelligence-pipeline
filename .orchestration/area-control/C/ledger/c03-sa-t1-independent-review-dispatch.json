@@ -15,7 +15,15 @@
   "candidate_base_tree": "51393856d68565c6c1a0f6ec4f94e2879505d212",
   "consumed_candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
   "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0003.json",
-  "dispatch_status": "PREPARED_NOT_DISPATCHED",
-  "peer_thread_id": null,
-  "created_at": "2026-10-06T05:05:00+03:00"
+  "dispatch_status": "ACCEPTED",
+  "peer_thread_id": "01a10eeb-55ab-7c01-ab39-a3c3ba44f70b",
+  "created_at": "2026-10-06T05:05:00+03:00",
+  "accepted_at": "2026-10-06T05:09:00+03:00",
+  "project_bound_attempt": {
+    "result": "ACCEPTED",
+    "thread_id": "01a10eeb-55ab-7c01-ab39-a3c3ba44f70b",
+    "host_id": "local",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "medium"
+  }
 }
