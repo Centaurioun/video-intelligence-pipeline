@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-candidate-checkpoint.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK4-TEST-AUTHORITY-01",
+  "worker_generation": "areaC-v3-20261006-0015",
+  "observed_at": "2026-10-06T05:12:00Z",
+  "candidate_branch": "repair/c03-task4-test-support-areaC-v3-0015",
+  "candidate_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+  "candidate_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+  "candidate_terminal_branch_head": "51ea4fe6b2bc7d51c4a78b2a2a7fe4a3863af83d",
+  "candidate_terminal_branch_tree": "938ec330d70809be7b533ee436a1b47a8cef3eb2",
+  "parent_sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK4-TEST-AUTHORITY-01/areaC-v3-20261006-0015.json",
+  "terminal_receipt_blob": "327c8c3b75017c425ba4f3184498bf3292322acb",
+  "worker_mode": "PEER_THREAD",
+  "terminal_status": "DONE",
+  "changed_paths": [
+    "tests/scripts/test_contract_transition_ledger_schema.py",
+    "tests/scripts/test_remaining_work_contracts.py",
+    ".orchestration/worker-receipts/C/C-OWNER-C03-TASK4-TEST-AUTHORITY-01/areaC-v3-20261006-0015.json"
+  ],
+  "tests": {
+    "tdd_red_green": "RECORDED_IN_TERMINAL_RECEIPT",
+    "combined_five_file_suite": "223 passed under .venv and under Gate 0 Python with isolated jsonschema target",
+    "atlas_verifier": "PASS --require-prompt-metadata",
+    "git_diff_check": "PASS",
+    "secret_scan": "PASS; no leaks"
+  },
+  "environment_recovery": {
+    "shared_gate0_mutated": false,
+    "task_local_target": "/private/tmp/c03-task4-test-support-20261006-g15-prereqs",
+    "package": "jsonschema==4.26.0",
+    "network": "public package index; noted in worker receipt"
+  },
+  "product_candidate_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "product_candidate_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+  "product_candidate_mutated": false,
+  "support_gates": {
+    "independent_review": "PENDING",
+    "exact_verification": "PENDING",
+    "task_support_acceptance": "NOT_GRANTED"
+  },
+  "historical_receipt_immutability_deviation": [
+    "e56427bc1be0f10968056704f7541cc17a9b4ee7",
+    "03f154c28fdd236b22ab103e440f0b4b100a9c05"
+  ],
+  "preserved_without_rewrite": true
+}
