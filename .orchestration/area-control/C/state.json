@@ -128,7 +128,8 @@
     ".orchestration/area-control/C/ledger/c03-dcm1-verification-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-dcm1-verification-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-dcm1-verification-r1-disposition.json",
-    ".orchestration/area-control/C/ledger/c03-dcm1-verification-v2-packet.json"
+    ".orchestration/area-control/C/ledger/c03-dcm1-verification-v2-packet.json",
+    ".orchestration/area-control/C/ledger/c03-dcm1-verification-v2-dispatch.json"
   ],
   "updated_at": "2026-10-06T02:45:15Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
