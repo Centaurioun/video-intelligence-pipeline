@@ -5,7 +5,7 @@
   "candidate_branch": "execution/h3-e04-real-preview-20261006-g04",
   "base_sha": "3607fc08af7c9ecfc37c5e07a659e816d3c2a6d6",
   "base_tree": "4849b70d7115a3502d86440e1f8b55693b2604df",
-  "head_sha": "PENDING_COMMIT",
+  "head_sha": "e402bafe",
   "changed_paths": [
     ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g04.json",
     ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g04.json"
@@ -18,8 +18,10 @@
   },
   "candidate_generation": "g04",
   "contract_deltas": [],
-  "problems": ["E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001"],
+  "problems": [
+    "E04-MULTI-PLACEMENT-PREVIEW-AUTHORIZATION-001"
+  ],
   "durable_handoff": ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g04.json",
   "unlocks": [],
-  "push_status": "PENDING"
+  "push_status": "PENDING_NON_FORCE_PUSH"
 }
