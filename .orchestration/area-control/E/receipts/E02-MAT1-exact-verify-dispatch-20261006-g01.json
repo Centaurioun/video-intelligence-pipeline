@@ -1,0 +1,27 @@
+{
+  "schema_version": "e02-mat1-candidate-gate-dispatch.v1",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "candidate_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+  "candidate_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+  "candidate_branch": "implementation/e02-mat1-20261006-g01",
+  "review_and_verification_start": "AFTER_DURABLE_WRITER_NEEDS_CONTEXT_RECEIPT_AND_PARENT_ENVIRONMENT_RECOVERY",
+  "receipt_id": "E02-MAT1-exact-verify-dispatch-20261006-g01",
+  "task_packet_id": "E02-MAT1-EXACT-VERIFY-20261006-G01",
+  "status": "DISPATCHED",
+  "peer": {
+    "worker_mode": "PEER_THREAD",
+    "thread_id": "01a10ea9-c17a-73c2-8f98-fd85f075f631",
+    "thread_id_role": "OPTIONAL_OBSERVATIONAL_METADATA",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "observed_routing": "NOT_EXPOSED",
+    "dispatch": "PROJECTLESS_BOOTSTRAP_THEN_CORRECTIVE_ROUTING_ACCEPTED"
+  },
+  "evidence_branch": "verification/e02-mat1-candidate-20261006-g01",
+  "base_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+  "base_tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-VERIFY/g01.json",
+  "environment": "Existing root .venv; no mutation/install/download; Python 3.14.7; pytest 8.3.3; PYTHONPATH project imports PASS"
+}
