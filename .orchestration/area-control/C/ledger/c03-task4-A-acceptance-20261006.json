@@ -1,0 +1,43 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-EXECUTION-BASE-A",
+  "worker_generation": "areaC-v3-20261006-0013",
+  "disposition": "ACCEPTED_FOR_TASK5_ACTIVATION_HEAD_B_ONLY",
+  "candidate": {
+    "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "terminal_branch_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "terminal_receipt_blob": "5614de8fc0eb46314a96416f914a0f58a50eda4d"
+  },
+  "test_support": {
+    "branch": "repair/c03-task4-test-support-areaC-v3-0015",
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "accepted_as": "test-support evidence only",
+    "independent_review": "APPROVE at 38d2068cc861d17415bb5cac80d0926ed72be05e receipt blob 11f8c7d28797fadefaab0a1489053e1248a6a1ef",
+    "independent_verification": "VERIFIED_PASS at 40a3837f72390549b267fd2222ba34308eba29c2 receipt blob 68ac273469418c6bdcc960f42f658a76d905457b"
+  },
+  "product_review": {
+    "branch": "review/c03-task4-product-A-areaC-v3-0021",
+    "head": "38d2068cc861d17415bb5cac80d0926ed72be05e",
+    "receipt_blob": "11f8c7d28797fadefaab0a1489053e1248a6a1ef",
+    "result": "APPROVE"
+  },
+  "product_verification": {
+    "branch": "verify/c03-task4-product-A-areaC-v3-0022",
+    "head": "fb90889a846c23bced267ad0e824202ae64d6cd2",
+    "receipt_blob": "68ac273469418c6bdcc960f42f658a76d905457b",
+    "result": "VERIFIED_PASS"
+  },
+  "required_suite": {
+    "five_file_combined_suite": "223 passed under Gate 0 with corrected test support overlaid only in disposable worktree",
+    "canonical_atlas_verifier": "PASS --require-prompt-metadata",
+    "diff_check": "PASS",
+    "inherited_workspace_verifier": "FAIL with documented expected findings: branch-not-main, INPUT_NOT_AVAILABLE reference-pack, two inherited source allowlist paths; record preserved and not in approved A acceptance gate"
+  },
+  "prior_worker_receipt": "NEEDS_CONTEXT; preserved unchanged. Its test-only blockers are resolved by separate accepted support evidence, without rewriting its receipt.",
+  "acceptance_boundary": "Accepts exact product A for Task5 activation-head B construction only. Does not mark H3-C03 READY or complete, and does not authorize/unlock C04 or C05.",
+  "created_at": "2026-10-06T05:36:44Z"
+}

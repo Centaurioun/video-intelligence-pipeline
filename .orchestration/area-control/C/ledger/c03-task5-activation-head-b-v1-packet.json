@@ -1,0 +1,138 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B",
+  "worker_generation": "areaC-v3-20261006-0023",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "plan_path": "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+  "plan_section": "Task 4 Step 8-10; activation-head B; user names this next node Task 5",
+  "authority_reconciliation": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin_controller_area_B_AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "origin_controller_area_C_before_dispatch": "ccfe54e36de680a135a42d2a935ddf4cded5a568",
+    "runtime_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "instruction": "Fresh-fetch and revalidate exact identities before any edit. If any authority/dependency changed, stop before writing and report exact delta."
+  },
+  "accepted_predecessors": {
+    "task1_manifest": {
+      "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+      "tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+      "blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+      "sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+      "counts": {
+        "unique_paths": 18,
+        "REPLACE": 14,
+        "ADD": 4,
+        "DELETE": 0
+      }
+    },
+    "dcm1": {
+      "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+      "tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+      "terminal_branch_head": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+      "acceptance": "ACCEPTED_FOR_TASK3_TOOLING_ONLY"
+    },
+    "tooling_T": {
+      "candidate_sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+      "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+      "branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+      "acceptance": "ACCEPTED_FOR_TASK4_EXECUTION_BASE_A_ONLY",
+      "review": "APPROVE",
+      "verification": "VERIFIED_PASS"
+    },
+    "execution_base_A": {
+      "candidate_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+      "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+      "terminal_branch_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+      "acceptance_path": ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
+      "product_review": "APPROVE",
+      "product_verification": "VERIFIED_PASS"
+    },
+    "H3_C02": {
+      "candidate_sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+      "indexer_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+    },
+    "H3_B02": {
+      "candidate_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "tree": "bf65b439798ab9484e77135406fdbf36256f98aa",
+      "indexer_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40"
+    },
+    "test_support_evidence": {
+      "candidate_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+      "review": "APPROVE",
+      "verification": "VERIFIED_PASS",
+      "relationship": "support evidence only; not product base"
+    }
+  },
+  "owner_scope_decision": {
+    "request_id": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01",
+    "decision": "A; successor-enumeration/snapshot excluded from current C03 criteria",
+    "status": "RESOLVED",
+    "effect": "no open successor-enumeration owner problem; does not independently authorize READY/C04/C05"
+  },
+  "candidate": {
+    "base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "base_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "worktree": "/private/tmp/c03-activation-head-b-20261006-g23",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B/areaC-v3-20261006-0023.json"
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/prompts/index.json",
+      ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json",
+      ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B/areaC-v3-20261006-0023.json"
+    ],
+    "read_only": [
+      "all exact accepted predecessor paths/blobs/receipts listed above",
+      "current frozen H3-C03 v1.0.3 core on accepted A",
+      "approved plan and resource-policy-v5",
+      "current authority refs"
+    ],
+    "forbidden_scope": "No product implementation, tests/schema/scripts edits, launch pack/controller-state, canonical main/integration ref mutation, other area refs, C04/C05 binding or unlock, B-AUX authority, successor enumeration, source_adapter/search authority."
+  },
+  "future_C03_branch": "implementation/c03-lifecycle-v103-areaC-v3-0025",
+  "task": "Build only the approved H3-C03 activation-head B from accepted A. Create the dependency-closure reconciliation record on top of exact A; bind original integration root, canonical main at activation, Task1 manifest, DCM1 SHA/tree, tooling T, accepted A, all 18 target blobs, exact C02/B02 candidate heads, ledger/registry indexer transition, source-adapter/search disposition and no imported dependency control-plane state. Compute reconciliation SHA-256. Create the exact overlay `overlay-after-dependency-closure-reconciliation-001.json` with version h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0, base_sha exact A, future isolated implementation branch `implementation/c03-lifecycle-v103-areaC-v3-0025`, worktree null, exact C02/B02 dependency heads, reconciliation path+SHA256, open_problem_ids=[], contract_deltas=[], resource leases from v5 (LIGHTWEIGHT_CPU_TEST 16; HEAVY_CPU 2; FFMPEG_HEAVY 2; MODEL_MPS 2; MIXED_HEAVY 1; ENV_ADMIN 1), resolved_model_identity `gpt-6-luna | reasoning=medium | family=LUNA`, reconciled_at_head exact A. Update only H3-C03 Atlas and prompt-index binding atomically: READY, exact v1.0.3 core ref/digest, exact overlay ref, consumed indexer 875122..., exact C02/B02 dependencies. Keep C04/C05 locked; do not create launch pack or mark prompt dispatched.",
+  "required_checks": [
+    "Run full five-file Task4 combined regression suite with test support files overlaid only in a disposable workspace based on B; use Gate 0 Python and existing isolated jsonschema target from the test-support receipt.",
+    "Run canonical Atlas verifier with --require-prompt-metadata.",
+    "Run direct semantic comparison between frozen v1.0.2 and v1.0.3 cores; only authorized version, SHA, indexer fingerprint differences.",
+    "Validate exact reconciliation record/overlay and changed-path boundary; B does not import dependencies control-plane state.",
+    "Verify C03 state READY only on candidate B and no C04/C05 unlock or launch-pack/controller-state edits.",
+    "git diff --check A..B and effective gitleaks over exact candidate range.",
+    "Run scripts/verify-workspace.sh and record inherited findings without modifying verifier/allowlist/reference-pack.",
+    "Commit candidate then immutable terminal receipt, non-force push branch, fresh-fetch verify remote SHA/blob."
+  ],
+  "after_worker": "Do not accept B until fresh independent Luna Medium review APPROVE and exact verification VERIFIED_PASS on exact B SHA/tree. Task6 launch-pack C remains locked until then.",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_fields": [
+      "actual worker_mode PEER_THREAD",
+      "requested/observed model routing separate",
+      "exact base/candidate SHA/tree",
+      "changed paths",
+      "checks and results",
+      "non-force push proof"
+    ],
+    "completion_transport": "Git candidate branch and immutable terminal receipt; do not wait for chat."
+  },
+  "created_at": "2026-10-06T05:36:44Z"
+}

@@ -22,8 +22,7 @@
     }
   ],
   "active_tasks": [
-    "C03-SA-EXECUTION-BASE-A-INDEPENDENT-REVIEW/areaC-v3-20261006-0021",
-    "C03-SA-EXECUTION-BASE-A-EXACT-VERIFICATION/areaC-v3-20261006-0022"
+    "C03-SA-ACTIVATION-HEAD-B/areaC-v3-20261006-0023"
   ],
   "dependency_waits": [
     {
@@ -39,7 +38,7 @@
     {
       "node_id": "C03 contract/source graph reconciliation",
       "kind": "HARD_VERIFY_DEPENDENCY",
-      "required_state": "Task 1, DCM1 and Task 3 tooling support are accepted with exact identities and independent gates. Task4 execution-base A is dispatched from exact verified T=fc781ca969606a374ec306a1ec753026c4f60450/tree 68a999ca47d3d9a524239da2cfbec84e320f4c83 under the approved five-path write domain. Task5 activation B remains locked until A is independently reviewed, exactly verified and accepted. DCM1 source-allowlist and reference-pack integrity findings remain explicit constraints."
+      "required_state": "Task4 A accepted as exact candidate b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe/tree 50ce2f... after support gates and product gates. Task5 activation-head B is active on that exact base. Task6 launch-pack C remains locked until B review APPROVE and exact verification VERIFIED_PASS; C04/C05 remain locked."
     },
     {
       "node_id": "C03 accepted predecessor code and frozen indexer contract reconciliation",
@@ -195,9 +194,11 @@
     ".orchestration/area-control/C/ledger/c03-task4-product-A-review-packet.json",
     ".orchestration/area-control/C/ledger/c03-task4-product-A-verification-packet.json",
     ".orchestration/area-control/C/ledger/c03-task4-product-A-review-dispatch.json",
-    ".orchestration/area-control/C/ledger/c03-task4-product-A-verification-dispatch.json"
+    ".orchestration/area-control/C/ledger/c03-task4-product-A-verification-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T05:27:00Z",
+  "updated_at": "2026-10-06T05:36:44Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
