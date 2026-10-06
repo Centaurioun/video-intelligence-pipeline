@@ -1,0 +1,50 @@
+{
+  "schema_version": "c04-overlay-independent-review.v1",
+  "run_id": "C03_CANONICAL_ADOPTION_GATE_DURABILITY_CERTIFICATION",
+  "lane_id": "C04-REVIEW",
+  "disposition": "APPROVE",
+  "candidate": {
+    "sha": "3c397ab214aae7cb0ea7811212561b83c330bd7e",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "identity_verified": true
+  },
+  "review_scope": "Read-only review of the H3-C04 authority overlay and adjacent C04/C05 launch-boundary state. No C04 execution performed.",
+  "overlay": {
+    "path": ".orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json",
+    "git_blob": "5ef96e4666ab896c98366440b099a129e04ff184",
+    "sha256": "c970952e9b353800930850b2f1b7d09cd80ef8454c90c4c0811999857b26f86e",
+    "version": "h3-c04-overlay-after-c03-canonical-adoption-v1.0.0",
+    "exact_bytes_verified": true,
+    "dependency_heads": {
+      "H3-C03": "59c23f3dfd5922994c19919c809a2aab9485334b"
+    },
+    "adoption_base_sha": "28f2801a872fd58c169de27bc440b215f809829b",
+    "adoption_base_is_candidate_ancestor": true,
+    "launch_disposition": "NOT_LAUNCHED_WAITING_FOR_CANONICAL_ADOPTION_ACCEPTANCE",
+    "canonical_adoption_required": true,
+    "c04_product_execution_authorized": false
+  },
+  "evidence": {
+    "candidate_identity": "git rev-parse HEAD and HEAD^{tree} exactly matched the requested candidate SHA/tree; merge-base with requested base exactly matched origin/main base.",
+    "overlay_identity": "HEAD:path blob, on-disk SHA256, and git cat-file blob SHA256 all matched the assigned identities.",
+    "c03_dependency": "Overlay dependency_heads.H3-C03 exactly equals accepted candidate 59c23f3dfd5922994c19919c809a2aab9485334b.",
+    "c04_state": "Atlas H3-C04 is PLANNED with candidate_generation=null and verification_ref=null; readiness records PREPARED_NOT_LAUNCHED_PENDING_CANONICAL_ADOPTION and product_execution_authorized=false.",
+    "core_contract_parity": {
+      "core_version": "h3-c04-core-v1.0.0",
+      "core_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+      "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "all_consumed_fingerprints_match_candidate_contract_registry": true
+    },
+    "c05_boundary": "Readiness declares PLANNED_LOCKED, requires accepted H3-C04 and fresh B05 source/consumer authority reconciliation, and records b05_reconciled_in_this_goal=false. Atlas H3-C05 is PLANNED with null candidate_generation and null overlay_ref and retains HARD_BUILD_DEPENDENCY edges to H3-C04 and H3-B05.",
+    "no_execution": "Review was static/read-only; no H3-C04 packet execution or product behavior was run."
+  },
+  "findings": [],
+  "reviewer": {
+    "role": "independent C04 overlay reviewer",
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  }
+}
