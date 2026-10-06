@@ -111,3 +111,20 @@
 - [ ] **Step 3:** Confirm canonical `main`, Area E, Frozen Core, old overlay, and global registry were not mutated by this branch.
 - [ ] **Step 4:** Record `READY_FOR_E_MAIN_INDEPENDENT_GATES`, not `E03_AUTHORITY_ACCEPTED`, because the independent gates run inside the NEW Goal.
 - [ ] **Step 5:** Record the exact branch HEAD and provide it to E Main.
+
+## Six-Cycle Plan Refinement
+
+1. **Authority cycle:** confirmed this plan changes only additive reconciliation artifacts; frozen core, old overlay, global registry, canonical main, and Area-E terminal history remain immutable.
+2. **Identity cycle:** pinned exact E01, MAT1, E02-R, core, old-overlay, and successor Git identities; no predicted successor identity remains.
+3. **Dependency cycle:** made E03 the only newly targeted task; E04/E05 stay hard-dependent on accepted predecessors.
+4. **Failure cycle:** every mutable-ref or blob mismatch fails closed and preserves E03 BLOCKED.
+5. **Review cycle:** separated orchestrator mechanical precheck from mandatory independent Luna/Medium review and exact verification inside the NEW Goal.
+6. **Handoff cycle:** completion state is intentionally `READY_FOR_E_MAIN_INDEPENDENT_GATES`, not an E03 acceptance claim; the same E Main Controller receives a NEW Goal only.
+
+## Plan Self-Review
+
+- Spec coverage: all design sections map to Tasks 1–5.
+- Step granularity: each step produces one checkable artifact or gate result.
+- Type/identity consistency: all exact SHAs/blobs match the approved design and fresh GitHub evidence available at plan authoring.
+- Review focus: the five highest-cost failure modes are explicitly gated in Task 3/Task 5.
+- Proportion: the plan delegates implementation details to the existing overlay/runtime contracts and does not duplicate product code.
