@@ -200,5 +200,18 @@
       }
     },
     "why_required": "Canonical main verifier rejected the accepted historical B01/B02 indexer inputs and had no ordered-ledger validation. These exact accepted verifier/preflight changes and test-support candidates are required to represent and validate the accepted H3-C02-to-C03 authority chain; no generic Atlas architecture changes were added."
+  },
+  "adoption_candidate_core": {
+    "branch": "codex/c03-canonical-adoption",
+    "sha": "28f2801a872fd58c169de27bc440b215f809829b",
+    "tree": "673f6ae3c15d2b0ffb1aa71222c47aff566d4f25",
+    "base": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "targeted_validation": {
+    "atlas_verifier": "PASS",
+    "c03_lifecycle_tests": "38 passed",
+    "c02_indexing_tests": "30 passed",
+    "contract_transition_tests": "38 dots observed; command exited successfully",
+    "git_diff_check": "PASS"
   }
 }

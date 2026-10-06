@@ -21,13 +21,13 @@
     "activation_head_B_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2"
   },
   "adoption_base": {
-    "sha": "edd1d9055ce4088c87acf371bf2bec7af2af4b93",
-    "tree": "531ee34981e4f375b39d5f536fae62c4fd23e51f"
+    "sha": "28f2801a872fd58c169de27bc440b215f809829b",
+    "tree": "673f6ae3c15d2b0ffb1aa71222c47aff566d4f25"
   },
   "overlay": {
     "path": ".orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json",
-    "blob": "c91e691d965a77bdfe975f11c25d5652461de898",
-    "sha256": "6ec5809979078cf12f72cc357fa78c07b04149f8118c63e86bf6ff3fe59d79b5",
+    "blob": "PENDING_FINAL_COMMIT",
+    "sha256": "PENDING_FINAL_COMMIT",
     "version": "h3-c04-overlay-after-c03-canonical-adoption-v1.0.0"
   },
   "disposition": {
