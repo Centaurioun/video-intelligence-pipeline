@@ -1,0 +1,19 @@
+{
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g12",
+  "launch_base_sha": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+  "launch_base_tree": "1e9c26a061586480de6fba5b943075fb48864ee0",
+  "accepted_e03_dependency_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+  "adopted_overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12/g12.json",
+  "create_thread_status": "ACCEPTED_PENDING_WORKTREE_SETUP",
+  "client_thread_id": "client-new-thread:b00d4009-f3cb-4ea7-b55b-e04a9cd47345",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "completion_transport": "Git candidate/terminal receipt; no chat dependency"
+}

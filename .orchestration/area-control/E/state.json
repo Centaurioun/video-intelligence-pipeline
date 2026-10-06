@@ -910,7 +910,7 @@
     "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12",
     "accepted_e03_dependency": "50065fd071c17b3d014c5e0990055511716dd374",
     "candidate_base": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
-    "status": "ADOPTED_FOR_G12_PRODUCT_EXECUTION",
+    "status": "G12_PRODUCT_EXECUTION_DISPATCHED",
     "review_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-REVIEW-20261006-G01.json",
     "verification_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G01.json",
     "review_dispatch": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-review-dispatch-20261006-g01.json",
@@ -965,6 +965,11 @@
     "accepted_e03_dependency_sha": "50065fd071c17b3d014c5e0990055511716dd374",
     "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
     "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
-    "status": "PREWRITER_REVIEW_APPROVE_AND_EXACT_VERIFY_PASS; ADOPTED; READY_TO_DISPATCH"
+    "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-dispatch-20261006-g12.json",
+    "client_thread_id": "client-new-thread:b00d4009-f3cb-4ea7-b55b-e04a9cd47345",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium"
   }
 }
