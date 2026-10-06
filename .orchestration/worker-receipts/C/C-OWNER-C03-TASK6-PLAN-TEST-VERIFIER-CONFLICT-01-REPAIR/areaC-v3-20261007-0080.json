@@ -1,0 +1,88 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "TASK": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR",
+  "STATUS": "DONE",
+  "worker_mode": "PEER_THREAD",
+  "lane_id": "areaC-v3-20261007-0080",
+  "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0080",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model_id": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "BASE_SHA": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "BASE_TREE": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+  "HEAD_SHA": "c7fdbdc816d870b11ebb5c2e62189fcf9eae9adf",
+  "HEAD_TREE": "18ae08f7057a4262ded15e4e02da2521addd249b",
+  "CHANGED_PATHS": [
+    "scripts/verify-remaining-work-atlas.py",
+    "tests/scripts/test_verify_remaining_work_atlas.py"
+  ],
+  "CANDIDATE_GENERATION": {
+    "writer_commit": "c7fdbdc816d870b11ebb5c2e62189fcf9eae9adf",
+    "writer_tree": "18ae08f7057a4262ded15e4e02da2521addd249b",
+    "task6_product_candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "task6_product_candidate_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "task6_product_candidate_state": "GENERATED_NOT_DISPATCHED",
+    "task6_product_candidate_accepted": false,
+    "task6_product_candidate_modified": false
+  },
+  "TDD": {
+    "baseline_red": {
+      "command": "PYTHONPATH=src /tmp/c03-verifier-repair-0080/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py -k 'controller_bootstrap_state_is_self_locating or c03_batch009_materialized_launch'",
+      "result": "1 failed, 1 passed",
+      "failure": "Canonical batch-009 C03 launch rejected with launch overlay base/generation mismatch; stale A==B assertion was corrected to pin Execution Base A and Activation Head B separately."
+    },
+    "post_fix_green": {
+      "command": "PYTHONPATH=src:scripts /tmp/c03-verifier-repair-0080/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "228 passed in 198.85s",
+      "verification_checkout": "/tmp/vip-c03-task6-repair-0080-verify",
+      "task4_support_overlay": "1c3725039b0b844249d7273a4aed4ffaf3f1650e uncommitted in the disposable verification checkout",
+      "task5_activation_behavior": "09259fc83bf7ead39d2b666912d1bf25824f5c72 incorporated in the authorized test file"
+    }
+  },
+  "FOCUSED_TESTS": [
+    "PYTHONPATH=src /tmp/c03-verifier-repair-0080/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py -k 'controller_bootstrap_state_is_self_locating or c03_batch009_materialized_launch or ordinary_launch_cannot or c03_unauthenticated or c03_stale_activation or c03_wrong_overlay' — 6 passed",
+    "PYTHONPATH=src:scripts /tmp/c03-verifier-repair-0080/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py — 228 passed"
+  ],
+  "CANONICAL_ATLAS_VERIFIER": {
+    "command": "PYTHONPATH=src /tmp/c03-verifier-repair-0080/bin/python scripts/verify-remaining-work-atlas.py --root /tmp/vip-c03-task6-repair-0080-verify --launch-pack /tmp/vip-c03-task6-repair-0080-verify/.orchestration/remaining-work/launch-packs/batch-009/manifest.json --require-prompt-metadata",
+    "result": "ATLAS-VERIFY status=PASS",
+    "activation_context": "Disposable checkout origin/main ref pinned to the launch reconciliation's canonical_main_at_activation 9f95b25f93cf6e5011b966209d882bc0fb2e60e6. Live origin/main is 3db8266985a900b0a8af562631b6c25f58ea8d0c; against that newer controller tip, the exact C03 validator correctly reports materialized_base_controller_base_mismatch."
+  },
+  "DIFF_CHECK": "git diff --check passed; git diff --cached --check passed",
+  "WORKSPACE_VERIFIER": {
+    "command": "bash scripts/verify-workspace.sh",
+    "result": "FAIL; reported current branch is not main, reference-pack source/map integrity INPUT_NOT_AVAILABLE, and two pre-existing source files outside the verifier's authorized historical paths (multi_source_index.py and semantic_index.py). The script summary counted 3 failures.",
+    "disposition": "No changes made outside this task write domain."
+  },
+  "SECRET_AUDIT": {
+    "command": "git grep --cached -IlE against the verify-workspace.sh high-confidence credential patterns",
+    "result": "PASS; no high-confidence secret matches"
+  },
+  "ENVIRONMENT": {
+    "interpreter": "Python 3.12.14 from Codex bundled runtime",
+    "environment_path": "/tmp/c03-verifier-repair-0080",
+    "packages": {
+      "pytest": "9.1.1",
+      "jsonschema": "4.26.0"
+    },
+    "setup_commands": [
+      "uv venv /tmp/c03-verifier-repair-0080 --python /Users/yusuf/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+      "uv pip install --python /tmp/c03-verifier-repair-0080/bin/python pytest",
+      "uv pip install --python /tmp/c03-verifier-repair-0080/bin/python jsonschema"
+    ],
+    "network_use": "NOT_OBSERVED; uv output did not identify whether package artifacts came from cache or the public registry"
+  },
+  "CONTRACT_DELTAS": [
+    "The verifier now supplies the exact manifest overlay_ref to both is_materialized_base_candidate calls, preserving exact overlay identity checks and enabling the existing authenticated C03 reconciliation validator.",
+    "Launch tests bind launch_base_sha to exact Execution Base A and generated_at_head to exact Activation Head B, assert A != B, and retain ordinary, unauthenticated, stale-head, and wrong-overlay-ref fail-closed controls."
+  ],
+  "PROBLEMS": [],
+  "DURABLE_HANDOFF": {
+    "writer_commit": "c7fdbdc816d870b11ebb5c2e62189fcf9eae9adf",
+    "writer_tree": "18ae08f7057a4262ded15e4e02da2521addd249b",
+    "receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR/areaC-v3-20261007-0080.json"
+  },
+  "UNLOCKS": [],
+  "PUSH_STATUS": "Writer commit pushed non-force to unique branch; terminal receipt to be committed and pushed as the final durability step. No Task6 launch, dispatch, or acceptance performed."
+}
