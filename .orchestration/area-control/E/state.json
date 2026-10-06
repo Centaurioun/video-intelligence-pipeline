@@ -29,24 +29,34 @@
     {
       "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01",
       "worker_mode": "PEER_THREAD",
-      "status": "PREPARED_FOR_PEER_CREATE",
+      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
       "candidate_branch": "design/h3-e03-lineage-successor-20261006-g01",
       "base_sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
       "base_tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449",
       "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01/g01.json",
       "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G01.json",
-      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-review-20261006-g01"
+      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-review-20261006-g01",
+      "thread_id": "01a11081-8352-7673-b108-471afb49ded3",
+      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_routing": "NOT_EXPOSED_BY_HARNESS"
     },
     {
       "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G01",
       "worker_mode": "PEER_THREAD",
-      "status": "PREPARED_FOR_PEER_CREATE",
+      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
       "candidate_branch": "design/h3-e03-lineage-successor-20261006-g01",
       "base_sha": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
       "base_tree": "f4c4c027fc56b45d6d5b7b185388d187c0364449",
       "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G01/g01.json",
       "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G01.json",
-      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-verification-20261006-g01"
+      "candidate_worktree": "/private/tmp/h3-e03-lineage-successor-verification-20261006-g01",
+      "thread_id": "01a11081-87db-79e0-83f9-1c88a3082244",
+      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_routing": "NOT_EXPOSED_BY_HARNESS"
     }
   ],
   "dependency_waits": [],

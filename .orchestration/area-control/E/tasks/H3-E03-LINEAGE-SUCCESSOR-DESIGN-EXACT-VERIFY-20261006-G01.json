@@ -55,5 +55,7 @@
     "protected/archive/provider/model/render/export/Gate actions",
     "main integration"
   ],
-  "terminal_contract": "Write immutable terminal JSON receipt, commit it, non-force push this branch, and return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Report requested routing separately from observed routing."
+  "terminal_contract": "Write immutable terminal JSON receipt, commit it, non-force push this branch, and return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Report requested routing separately from observed routing.",
+  "thread_id": "01a11081-87db-79e0-83f9-1c88a3082244",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA"
 }
