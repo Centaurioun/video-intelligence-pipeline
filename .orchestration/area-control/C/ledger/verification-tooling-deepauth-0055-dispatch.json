@@ -1,0 +1,31 @@
+{
+  "schema_version": "area-peer-dispatch-v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R4",
+  "worker_generation": "areaC-v3-20261006-0055",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate_sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+  "candidate_tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+  "verification_context_candidate_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+  "terminal_branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0055",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R4/areaC-v3-20261006-0055.json",
+  "dispatch_status": "ACCEPTED_CLIENT_THREAD_ID_UNRESOLVED; Git is the completion transport; no chat wait",
+  "dispatch_result": {
+    "client_thread_id": "client-new-thread:cc9aa397-6492-423a-8116-0bc354c80f48",
+    "host_id": "local",
+    "target": "project-bound top-level peer thread with worktree starting at exact Task5 B context candidate",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "prior_context_failure": {
+    "generation": "areaC-v3-20261006-0053",
+    "status": "NEEDS_CONTEXT",
+    "receipt_blob": "971d1d4e9e6955ba1d802ae69489c6d3c0237ee2",
+    "root_cause": "The exact suite expects H3-C03 v1.0.3 activation; accepted Task4 A activates v1.0.2. The immutable Task5 B candidate supplies v1.0.3 solely for this disposable verification context."
+  },
+  "created_at": "2026-10-06T08:50:16Z"
+}
