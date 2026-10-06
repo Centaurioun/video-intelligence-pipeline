@@ -1,0 +1,59 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-AMENDMENT-20261006-G04",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "BOUNDED_DESIGN_AMENDMENT_AFTER_GATING_REVIEW",
+  "base_sha": "35251d767c92c29608301870142ec9d15e10b0e1",
+  "base_tree": "170c2e4cdc6f49fb6aa2d95fd830e8872af27409",
+  "candidate_subject_sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa",
+  "candidate_subject_tree": "a11baa773a79ab225d2483e4eac3c3825f0fca11",
+  "review_terminal_sha": "009523587a5e7b5122462af5343ce65f9f34dd6c",
+  "candidate_branch": "planning/baux-identity-layered-design-20261006-g04",
+  "candidate_worktree": "/private/tmp/baux-identity-layered-design-20261006-g04",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g03.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-AMENDMENT-20261006-G04/g04.json"
+  ],
+  "read_scope": [
+    "Exact G03 proposal candidate e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa and terminal tip 35251d767c92c29608301870142ec9d15e10b0e1",
+    "G03 independent review memo and receipt at review branch terminal tip 009523587a5e7b5122462af5343ce65f9f34dd6c; finding PURPOSE_AND_SPACE_ID_CONFLICT_NOT_EXPLICIT_IN_OWNER_PACKET",
+    "Earlier candidate-identity independent architecture review at 6ebc3f2744a6d2f6592b37d43626a6a13fdb6cb7 and current owner checklist",
+    "Full B05 objective and approved T1/T3/T5 evidence cited by G03 memo"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Amend the G03 proposal owner decision packet to explicitly identify and frame the purpose/space_id identity-placement conflict with the earlier independent-review recommendation. Preserve G03\u2019s proposed T3 two-record split and G02 resolutions unless a necessary correction is directly dependent. Do not choose or adopt contract authority for the owner.",
+  "required_analysis": [
+    "State the exact G03 design treatment of purpose (final identity field) and space_id (subject field contributing transitively to final identity).",
+    "State the earlier independent review\u2019s recommendation to keep purpose outside candidate identity and its relevant treatment of space_id as a proposed recommendation, not governing authority; cite exact memo/ref and explain it is not an adopted contract.",
+    "Add a decision matrix with mutually clear alternatives for purpose inclusion/exclusion and space_id direct/transitive inclusion/adjacent equality check, effects on reuse/equality, exact-purpose gating, trust/license binding, and T5; identify what choice the outstanding human owner must make.",
+    "Keep G03 alternative and current task requirement visible; do not silently revise the requirement to make reviewer conflict disappear. If user objective itself provides binding direction, explain the authority source and residual owner approval still required for contract adoption, rather than infer authority from a peer review.",
+    "Retain G02 P1 cycle resolution, full exact license evidence/disposition record digest proposal, later owner attestation, four gates, F4R scope, processor digest unapproved status, single-weight fail-closed boundary, no candidate computation/admission, no T5 authority.",
+    "Do not edit the separate review memo or any schema/product/test/plan. This is a narrow prose/owner-packet amendment only."
+  ],
+  "forbidden": [
+    "No product/test/schema edits, implementation planning, task-plan mutation, or owner-authority mutation.",
+    "No candidate-224 identity/digest computation, admission, T4/T5 dispatch, model execution/download, provider/cloud call, external evidence retrieval, or protected media.",
+    "No canonical main, Atlas, contract registry, or other area coordination-ref mutation."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-AMENDMENT-20261006-G04/g04.json",
+  "terminal_status_enum": [
+    "DONE",
+    "NEEDS_CONTEXT",
+    "BLOCKED",
+    "FAILED"
+  ],
+  "required_receipt_fields": [
+    "worker_mode=PEER_THREAD",
+    "requested model/reasoning and observed separately or NOT_OBSERVED",
+    "exact base and subject candidate SHA/tree and terminal SHA/tree",
+    "changed paths and memo path",
+    "review finding and prior review disposition",
+    "owner boundary preserved and authority source if any direction is interpreted as binding",
+    "no identity computation/admission and forbidden-action attestations",
+    "terminal status and non-force push status"
+  ],
+  "created_at": "2026-10-06T20:58:00+03:00"
+}

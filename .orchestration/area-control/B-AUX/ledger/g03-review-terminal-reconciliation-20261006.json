@@ -1,0 +1,37 @@
+{
+  "schema_version": "b-aux-peer-terminal-reconciliation-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G03",
+  "worker_mode": "PEER_THREAD",
+  "terminal_status": "DONE",
+  "review_disposition": "APPROVE_WITH_AMENDMENTS",
+  "review_branch": "review/baux-identity-layered-design-20261006-g03",
+  "reviewed_candidate_sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa",
+  "reviewed_candidate_tree": "a11baa773a79ab225d2483e4eac3c3825f0fca11",
+  "review_artifact_sha": "8be8401ff3d8779f962b17f0b7c5af8f9c21e2c6",
+  "review_artifact_tree": "16ccbe4828e916d8bbf4ebfc398be4140bc81713",
+  "terminal_branch_tip": "009523587a5e7b5122462af5343ce65f9f34dd6c",
+  "terminal_branch_tree": "f9196d81761f9389936d1fc9ca002de96974eacd",
+  "finding": {
+    "id": "PURPOSE_AND_SPACE_ID_CONFLICT_NOT_EXPLICIT_IN_OWNER_PACKET",
+    "severity": "P2",
+    "status": "OPEN_AMENDMENT",
+    "required_action": "Add explicit owner decision whether purpose and space_id are direct/transitive identity inputs or adjacent equality checks; identify prior review as recommendation, not authority."
+  },
+  "g02_findings": {
+    "P1_embedded_T3_owner_disposition_cycle": "RESOLVED_IN_PROPOSED_VERSIONED_DESIGN",
+    "P2_G01_to_G02_delta": "RESOLVED",
+    "P2_trailing_whitespace": "RESOLVED"
+  },
+  "authority_boundary": "No contract adoption, no candidate identity or admission, T5 remains locked; owner/design choice still required.",
+  "checks": {
+    "candidate_range_diff_check": "PASS",
+    "review_memo_diff_check": "PASS",
+    "receipt_json_parse": "PASS",
+    "secret_scan": "PASS"
+  },
+  "disposition": "AMENDMENT_REQUIRED_BEFORE_G03_OWNER_PACKET_ACCEPTANCE",
+  "receipt_ref": "refs/heads/review/baux-identity-layered-design-20261006-g03:.orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G03/g03.json",
+  "reconciled_at": "2026-10-06T20:58:00+03:00"
+}
