@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-e-peer-gate-dispatch-v1",
+  "receipt_id": "H3-E05-G09-POSTCANDIDATE-REVIEW-20261007-G10-DISPATCH",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-G09-POSTCANDIDATE-REVIEW-20261007-G10",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-G09-POSTCANDIDATE-REVIEW-20261007-G10.json",
+  "task_packet_sha256": "e53e3a122d5eaa316751665c1b30e29fe47e52a42633c3f8210576b0f4ef3c18",
+  "candidate_subject_sha": "af26da6bab07620c567d5e592c2eba3caad9cec1",
+  "candidate_subject_tree": "d9d02af64c6a7fe07f6c07b6df0b52bad629d463",
+  "candidate_branch": "review/h3-e05-g09-postcandidate-20261007-g10",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G09-POSTCANDIDATE-REVIEW-20261007-G10/g10.json",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
+  "create_thread_status": "ACCEPTED_WORKTREE_SETUP_QUEUED",
+  "client_thread_id": "client-new-thread:bde6558a-a31c-4938-a5a3-eb1d2edaa5e6",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "dispatch_status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+  "completion_transport": "Git branch and terminal receipt; no chat wait",
+  "dispatched_at_utc": "2026-10-06T15:59:33Z"
+}
