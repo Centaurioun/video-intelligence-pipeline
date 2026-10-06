@@ -83,5 +83,8 @@
     "Do not change user-approved scope, Gate-3 digests, v1/v2 behavior, or source-native PTS provenance.",
     "No protected/archive/provider/model/render/export/Gate actions."
   ],
-  "terminal_contract": "Write plan plus immutable terminal receipt only; commit and non-force push this branch, never edit terminal receipt after commit; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED."
+  "terminal_contract": "Write plan plus immutable terminal receipt only; commit and non-force push this branch, never edit terminal receipt after commit; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED.",
+  "thread_id": "01a1109e-f2b7-74a1-a409-5ba0ce6793de",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING"
 }
