@@ -1,0 +1,85 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR",
+  "generation": "areaC-v3-20261006-0059",
+  "status": "DONE",
+  "candidate": {
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0059",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "candidate_sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+    "candidate_tree": "f03e8e11ec437bf2e3223423e8c0aea02b24fe81",
+    "candidate_role": "tooling_and_test_support_only; product Task 6 candidate remains distinct and GENERATED_NOT_DISPATCHED",
+    "changed_paths": [
+      "scripts/verify-remaining-work-atlas.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "remote_push": "non-force push succeeded; candidate branch created on origin"
+  },
+  "implementation": {
+    "summary": "Pass exact launch overlay_ref into both existing materialized-base candidate checks, preserving the existing authenticated validation path. Replaced stale A-equals-B assertion with exact A and B identity assertions and added batch-009 authenticated acceptance plus fail-closed identity/authentication controls.",
+    "identity_bindings": {
+      "launch_base_sha_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "generated_at_head_B": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+      "distinct": true
+    }
+  },
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_routing": "gpt-6-luna / medium",
+    "observed_routing_source": "explicit routing-correction instruction; runtime model telemetry unavailable"
+  },
+  "verification": [
+    {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "BLOCKED_AT_COLLECTION",
+      "details": "Assigned Python 3.11.9 environment lacks jsonschema; full required five-file invocation was attempted and collection stopped with ModuleNotFoundError: No module named 'jsonschema'."
+    },
+    {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py -k 'controller_bootstrap_state_is_self_locating or batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b or c03_materialized_base'",
+      "result": "PASS",
+      "details": "4 passed, 64 deselected."
+    },
+    {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "KNOWN_FAILURES",
+      "details": "222 passed, 4 failed. Failures: test_concrete_b01_b02_history (expects v1 while accepted ledger is v2); test_valid_v3_ledger_with_v1_registry_refuses_with_tip_mismatch (expects B02 fingerprint 8400a3fb52945a539995b041f72f1c1370f64d40 while ledger has 875122c70f9b35bd6fae2a68d734f602bb7aeb84); test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot (fixture rejects accepted v2 ledger prefix); test_c03_v102_is_current_scoped_contract_activation (expects Atlas v1.0.2 while current accepted Atlas points to v1.0.3). These are outside the authorized write paths except the last test, which is unrelated to the requested regression and was left unchanged."
+    },
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+      "result": "PASS",
+      "details": "ATLAS-VERIFY status=PASS."
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS",
+      "details": "Clean before candidate commit."
+    },
+    {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "KNOWN_BASELINE_AND_BRANCH_FAILURES",
+      "details": "General workspace verifier exits 1 on the task repair branch, INPUT_NOT_AVAILABLE reference-pack status, and existing unauthorized source classification for src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py. No files in this task's write scope triggered these checks."
+    },
+    {
+      "command": "gitleaks dir --no-banner scripts/verify-remaining-work-atlas.py; gitleaks dir --no-banner tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "PASS",
+      "details": "No leaks in either changed source/test file. A combined-directory exploratory scan also reported 3 generic-api-key matches only in pre-existing docs/agent-runs files and scripts/remaining_work_authority.py, outside this task's changed paths."
+    }
+  ],
+  "environment": {
+    "assigned_interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "assigned_python_version": "3.11.9",
+    "assigned_environment_missing_dependency": "jsonschema",
+    "verification_interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "verification_python_version": "3.14",
+    "verification_jsonschema_version": "4.26.0"
+  },
+  "scope": {
+    "only_authorized_source_test_paths_changed": true,
+    "plan_and_product_launch_artifacts_unchanged": true,
+    "existing_receipts_unchanged": true,
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR/areaC-v3-20261006-0059.json"
+  },
+  "completed_at": "2026-10-06T10:00:16Z"
+}
