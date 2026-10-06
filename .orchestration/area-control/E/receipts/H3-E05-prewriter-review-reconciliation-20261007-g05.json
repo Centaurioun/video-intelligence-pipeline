@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-e-review-reconciliation.v1",
+  "receipt_id": "H3-E05-prewriter-review-reconciliation-20261007-g05",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "review_branch": "review/h3-e05-prewriter-package-20261007-g05",
+  "terminal_head": "1807089ead39f5924b20ed1c855e4547ddf8dd0b",
+  "receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G05/g05.json",
+  "receipt_blob": "706bf7b97e07e18df5aa77848c49b818a24e2023",
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G05/g05.json"
+  ],
+  "verdict": "APPROVE",
+  "status": "APPROVE_RECONCILED",
+  "push_evidence": "Fresh origin ref contains terminal receipt at exact fetched branch head; receipt says PENDING but Git proves remote durability.",
+  "controller_disposition": "G05 review passes; writer remains blocked on independent exact verification."
+}
