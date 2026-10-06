@@ -1,0 +1,70 @@
+{
+  "TASK": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12",
+  "STATUS": "NEEDS_CONTEXT",
+  "BASE_SHA": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+  "BASE_TREE": "1e9c26a061586480de6fba5b943075fb48864ee0",
+  "HEAD_SHA": "b0a39cbe2d00c261551fda863172f5320252fb91",
+  "HEAD_TREE": "338e1149729d2c727e7429bd57fa9954c27cf30a",
+  "BRANCH": "execution/h3-e04-multiplacement-preview-20261006-g12",
+  "CANDIDATE_GENERATION": "g12 terminal checkpoint",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g12.json",
+    ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12/g12.json"
+  ],
+  "FOCUSED_TESTS": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+      "result": "EXPECTED TDD RED reproduced on exact g12 base: 1 failed in 0.18s; PreviewRefusal: UNSUPPORTED_PLAN_LAYOUT: only one contiguous video placement is supported."
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS before terminal-only files were created."
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "result": "NOT RUN: accepted E03 v3 API is unavailable in the exact g12 base and permitted write domain does not allow dependency integration; fail-closed before product edits."
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      "result": "NOT RUN: accepted E03 v3 API is unavailable in the exact g12 base and permitted write domain does not allow dependency integration; fail-closed before product edits."
+    }
+  ],
+  "REQUESTED_ROUTING": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "PRE_WRITER_GATES": {
+    "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "adopted_overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "adoption_status": "ADOPTED_AFTER_REVIEW_AND_EXACT_VERIFICATION",
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS"
+  },
+  "ACCEPTED_DEPENDENCY": {
+    "e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "rebind_api": "vip_fvs.real_plan.rebind_real_plan_selections"
+  },
+  "PROBLEM": {
+    "id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+    "classification": "CONSUMED_DEPENDENCY_UNAVAILABLE_WITHIN_EXACT_BASE_AND_WRITE_DOMAIN",
+    "finding": "The exact g11 base contains the E03 v2 real_plan module and does not expose rebind_real_plan_selections. The task requires that accepted E03 v3 API, but src/vip_fvs/real_plan.py is forbidden and no dependency integration/loading mechanism is permitted or specified. Proceeding against v2 cannot establish the exact sealed lineage pins required for PreviewAuthorization v2.",
+    "evidence": [
+      "Task packet pins exact base SHA/tree 22d1bdebb0565e0afc20ce102fc0b088ae87f3dc / 1e9c26a061586480de6fba5b943075fb48864ee0.",
+      "Task packet forbids src/vip_fvs/real_plan.py and prohibits upstream E03 changes.",
+      "Accepted E03 v3 source blob d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df supplies the required rebind API but is not present in the g11 tree.",
+      "Merge-base of g11 and accepted E03 v3 is E03 v2 SHA 9258dfcbb033e63d5658da49532879a28f3bec91."
+    ]
+  },
+  "IMPLEMENTATION": "NOT STARTED; no product or test files changed.",
+  "DURABLE_HANDOFF": {
+    "lane_record": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g12.json",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g12/g12.json",
+    "requested_resolution": "Provide a permitted way to resolve/import the accepted E03 v3 runtime dependency without changing the exact g11 launch base or forbidden files, or reissue the task with explicit dependency-integration authority.",
+    "candidate_commit": "b0a39cbe2d00c261551fda863172f5320252fb91",
+    "candidate_tree": "338e1149729d2c727e7429bd57fa9954c27cf30a"
+  }
+}
