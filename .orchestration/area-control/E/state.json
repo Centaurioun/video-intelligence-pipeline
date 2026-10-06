@@ -621,9 +621,10 @@
     ".orchestration/area-control/E/receipts/h3-e05-g10-postcandidate-exact-verify-20261007-g11-dispatch.json",
     ".orchestration/area-control/E/receipts/H3-E05-g10-postcandidate-gates-reconciliation-20261007-g11.json",
     ".orchestration/area-control/E/receipts/H3-E05-G12-product-writer-dispatch-20261007-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E05-G12-candidate-branch-precreation-20261007-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E05-G12-candidate-branch-precreation-20261007-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E05-G12-dispatch-worktree-checkpoint-20261007-g01.json"
   ],
-  "updated_at": "2026-10-06T16:20:04.705765+00:00",
+  "updated_at": "2026-10-06T16:24:55.151978+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -2052,7 +2053,11 @@
     "g12_task_packet_sha256": "9d7486c4f996fd4c1c18c207ad9dbd892cffed4dff7d9b2d5141db4e7ce936c8",
     "g12_client_thread_id": "client-new-thread:6de13d62-f3ee-481f-814e-11f155eb038c",
     "g12_candidate_branch_precreated_from": "14eacfb15747928542a58060471eeac541f5860c",
-    "g12_candidate_branch_precreation_receipt": ".orchestration/area-control/E/receipts/H3-E05-G12-candidate-branch-precreation-20261007-g01.json"
+    "g12_candidate_branch_precreation_receipt": ".orchestration/area-control/E/receipts/H3-E05-G12-candidate-branch-precreation-20261007-g01.json",
+    "g12_worktree_checkpoint": ".orchestration/area-control/E/receipts/H3-E05-G12-dispatch-worktree-checkpoint-20261007-g01.json",
+    "g12_initial_worktree_head": "1cb9ecb2ca39728e2f04b63d9e380dcdd7566ec7",
+    "g12_exact_base_switch_required": true,
+    "g12_candidate_remote_head": "14eacfb15747928542a58060471eeac541f5860c"
   },
   "latest_g06_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
   "latest_g09_postcandidate_gate_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g09-postcandidate-gates-reconciliation-20261007-g01.json",
