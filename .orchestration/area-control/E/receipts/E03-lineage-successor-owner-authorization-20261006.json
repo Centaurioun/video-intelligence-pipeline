@@ -1,0 +1,24 @@
+{
+  "schema_version": "area-controller-owner-authorization-receipt-v1",
+  "receipt_id": "E03-lineage-successor-owner-authorization-20261006",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "authorization": "AUTHORIZE_VERSIONED_E03_SUCCESSOR",
+  "authorization_source": "user-provided attachment e9716b36-9122-4afe-8f21-e8ec1ec01a42/Pasted text.txt",
+  "authorized_basis": {
+    "proposal_branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "proposal_candidate_sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+    "proposal_terminal_head": "0e39619182eb66c0340694414a241c29787a3446",
+    "accepted_h3_e03_sha_preserved": "9258dfcbb033e63d5658da49532879a28f3bec91"
+  },
+  "authorized_scope_summary": "Create a separately versioned provenance-bearing RealPlanArtifacts successor that binds canonical ordered ReviewBundle/HumanDecision lineage and identities, exposes narrow fail-closed E03 rebind, preserves v1/v2 readability without synthesized lineage, and does not change Gate-3 plan-digest semantics.",
+  "constraints": [
+    "Architecture, frozen successor core/overlay, implementation plan, then TDD execution",
+    "Default product write paths: src/vip_fvs/real_plan.py and tests/vip_fvs/unit/test_real_plan.py plus dedicated successor evidence subtree",
+    "Independent review and exact verification before product execution and after product implementation",
+    "No protected/archive media, provider/cloud, model downloads/changes, production render/export, Gate promotion, or canonical-main integration",
+    "E04 remains blocked until the exact successor is accepted and E04 is newly scoped"
+  ],
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "operational_disposition": "OWNER_AUTHORIZATION_RECORDED; AREA_RESUMED"
+}

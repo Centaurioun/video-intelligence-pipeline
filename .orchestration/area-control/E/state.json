@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:27:13+03:00",
   "coordination_ref": "refs/heads/controller/area/E",
-  "area_status": "OWNER_ACTION_REQUIRED",
+  "area_status": "RUNNING",
   "goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -29,11 +29,21 @@
     {
       "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G02",
       "worker_mode": "PEER_THREAD",
-      "status": "PEER_EXECUTION_UNOBSERVED",
+      "status": "CLOSED_UNOBSERVED_AFTER_BOUNDED_GIT_RECONCILIATION",
       "candidate_branch": "verification/h3-e03-plan-lineage-proposal-20261006-g02",
       "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
       "subject_sha": "0e39619182eb66c0340694414a241c29787a3446",
-      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G02/g02.json"
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G02/g02.json",
+      "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g02-reconciliation-20261006.json"
+    },
+    {
+      "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03",
+      "worker_mode": "PEER_THREAD",
+      "status": "PACKET_PREPARED_DISPATCH_PENDING",
+      "candidate_branch": "verification/h3-e03-plan-lineage-proposal-20261006-g03",
+      "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "subject_sha": "0e39619182eb66c0340694414a241c29787a3446",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03/g03.json"
     }
   ],
   "dependency_waits": [],
@@ -204,9 +214,11 @@
     ".orchestration/area-control/E/receipts/E02-peer-v2-resume-reconciliation-20261006-g02.json",
     ".orchestration/area-control/E/receipts/runtime-package-pin-correction-20261006-1c007052.json",
     ".orchestration/area-control/E/receipts/OWNER-ACTION-E03-LINEAGE-SUCCESSOR-20261006.json",
-    ".orchestration/area-control/E/receipts/E04-lineage-resolution-audit-20261006.json"
+    ".orchestration/area-control/E/receipts/E04-lineage-resolution-audit-20261006.json",
+    ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g02-reconciliation-20261006.json"
   ],
-  "updated_at": "2026-10-06T11:38:00+03:00",
+  "updated_at": "2026-10-06T11:55:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -501,5 +513,17 @@
       "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json"
     }
   ],
-  "latest_e04_g11_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json"
+  "latest_e04_g11_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g11-terminal-reconciliation-20261006.json",
+  "latest_lineage_successor_authorization": {
+    "authorization": "AUTHORIZE_VERSIONED_E03_SUCCESSOR",
+    "receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "proposal_terminal_head": "0e39619182eb66c0340694414a241c29787a3446",
+    "accepted_e03_preserved": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "goal_resume": "RUNNING"
+  },
+  "latest_proposal_exact_verification_reconciliation": {
+    "g02": "NO_DURABLE_GIT_CANDIDATE_OR_RECEIPT; bounded inventory found no g02 worktree; g02 closed as unobserved",
+    "g03_task_packet": ".orchestration/area-control/E/tasks/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03.json",
+    "g03_reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g02-reconciliation-20261006.json"
+  }
 }

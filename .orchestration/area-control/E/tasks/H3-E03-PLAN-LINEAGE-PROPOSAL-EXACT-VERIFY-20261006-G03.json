@@ -1,0 +1,64 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "role": "exact_candidate_verifier",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e"
+  },
+  "candidate_branch": "verification/h3-e03-plan-lineage-proposal-20261006-g03",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03/g03.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03/g03.json"
+  ],
+  "subject": {
+    "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "sha": "0e39619182eb66c0340694414a241c29787a3446",
+    "tree": "ce64c704cf7f90340d6c2d9f262d954c4e0c2f79",
+    "proposal_commit_sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+    "proposal_commit_tree": "988bb06840c3817545df786a2bb2165d26b83503",
+    "worker_terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01/g01.json"
+  },
+  "required_checks": [
+    "fresh HTTPS fetch of exact subject branch and independent observation of remote SHA/tree, not cached tracking refs",
+    "candidate and terminal receipt SHA/tree exact against subject",
+    "base exact and ancestry",
+    "exact two-path candidate delta and receipt path uniqueness",
+    "parse proposal and all receipts; compare source SHAs/blobs to current exact references",
+    "verify receipt status PROPOSED_FOR_OWNER_DECISION is not represented as accepted/adopted",
+    "git diff --check",
+    "verify no product/test/schema/core/overlay/shared-authority changes"
+  ],
+  "required_result": "VERIFIED_PASS|VERIFIED_FAIL|BLOCKED",
+  "receipt_field_requirements": {
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "gpt-6-luna or NOT_EXPOSED",
+    "observed_reasoning": "medium or NOT_EXPOSED",
+    "terminal_status": "DONE for a completed verification or BLOCKED for exact evidence"
+  },
+  "allowed_actions": [
+    "read exact refs",
+    "write only unique terminal receipt",
+    "commit and non-force push evidence branch using GitHub CLI HTTPS helper if SSH is unavailable"
+  ],
+  "forbidden_actions": [
+    "edit candidate proposal or accepted E03/E04 artifacts",
+    "change Atlas/shared authority/core/overlay",
+    "authorize or implement E03/E04 changes",
+    "protected/archive media",
+    "provider/cloud",
+    "model download/change",
+    "production render/export",
+    "Gate promotion",
+    "force push",
+    "wait for chat"
+  ],
+  "lifecycle": "Commit durable receipt, non-force push candidate branch, return DONE/NEEDS_CONTEXT/BLOCKED/FAILED; parent consumes Git only."
+}
