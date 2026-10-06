@@ -1,0 +1,70 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "E03-SUCCESSOR-AUTHORITY-REVIEW-20261006-g01",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "role": "REVIEW",
+  "base": {
+    "sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "tree": "c2b9563f39a3226aa98286e4031554def9994eac"
+  },
+  "candidate": {
+    "branch": "review/e03-successor-authority-20261006-g01",
+    "subject_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "subject_tree": "c2b9563f39a3226aa98286e4031554def9994eac"
+  },
+  "target": {
+    "reconciliation_ref": "refs/heads/planning/e03-successor-fingerprint-authority-reconciliation-20261006",
+    "authority_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json",
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json"
+    ],
+    "forbidden": "All other repository paths; no product, frozen-core, old-overlay, registry, canonical-main, Atlas, controller-state, or other worker receipt writes."
+  },
+  "inputs": {
+    "task_packet_source": "E03-SUCCESSOR-AUTHORITY-REVIEW source contract from the Area-E controller Goal",
+    "review_packet": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/review-packet.md",
+    "exact_verification_packet": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/exact-verification-packet.json",
+    "authority_map": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/authority-map.json",
+    "owner_authorization": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/owner-authorization.json",
+    "candidate_verification": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/candidate-verification.json"
+  },
+  "requirements": {
+    "fresh_fetch_all_required_refs": true,
+    "independent_of_other_gate": true,
+    "immutable_subject_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "immutable_subject_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
+    "terminal_result": "REVIEW=APPROVE or REVIEW=CHANGES_REQUIRED",
+    "terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+    "commit_receipt": true,
+    "non_force_push_branch": true,
+    "do_not_wait_for_parent_chat": true
+  },
+  "prohibitions": [
+    "No product writes",
+    "No shared authority writes",
+    "No canonical-main writes",
+    "No protected/archive-media execution",
+    "No provider/cloud calls",
+    "No model download/change",
+    "No production render/export",
+    "No Gate promotion",
+    "Do not launch H3-E03 or alter its task authority"
+  ],
+  "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "status": "DISPATCH_READY"
+}

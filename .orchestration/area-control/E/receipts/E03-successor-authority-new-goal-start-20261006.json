@@ -1,0 +1,47 @@
+{
+  "schema_version": "e03-successor-authority-new-goal-start-v1",
+  "receipt_id": "E03-successor-authority-new-goal-start-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+  "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+  "coordination_ref": "refs/heads/controller/area/E",
+  "controller_generation": "E-main-20261005T232713+0300",
+  "prior_goal": {
+    "goal_id": "E02_RECONCILED_LAUNCH_AND_AREA_CONTINUATION",
+    "terminal_state": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+    "terminal_receipt": ".orchestration/area-control/E/receipts/E02-reconciled-launch-continuation-terminal-20261006.json",
+    "active_tasks": [],
+    "preserved": true
+  },
+  "ownership": {
+    "writer_ownership": "CLAIMED",
+    "same_generation": true,
+    "same_coordination_ref": true
+  },
+  "fresh_authority": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "area_E": "b6329ee03474965c24adfa5bf2a155858c41d2cf",
+    "reconciliation_ref": "refs/heads/planning/e03-successor-fingerprint-authority-reconciliation-20261006",
+    "reconciliation_head": "e353b43f030784f947421bcb26603e7ea91e1f54",
+    "authority_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "authority_candidate_tree": "c2b9563f39a3226aa98286e4031554def9994eac",
+    "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
+    "E02_MAT1": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "H3_E02_R": "e18984fb747b1afba81bbd9eedf6c934aa47d240"
+  },
+  "state_transition": {
+    "old_goal_terminal_proven": true,
+    "old_active_tasks_empty": true,
+    "transitioned_to": "RUNNING",
+    "new_goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION"
+  },
+  "gates": {
+    "review": "DISPATCH_READY",
+    "exact_verification": "DISPATCH_READY",
+    "must_run_concurrently": true,
+    "H3_E03_writer_authorized": false
+  },
+  "status": "NEW_GOAL_RUNNING_GATE_DISPATCH_PENDING"
+}
