@@ -1,0 +1,39 @@
+{
+  "schema_version": "area-e04-worker-terminal-reconciliation.v1",
+  "receipt_id": "H3-E04-g10-terminal-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g10",
+  "worker_mode_at_dispatch": "PEER_THREAD",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g10/g10.json",
+  "terminal_status": "NEEDS_CONTEXT",
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g10",
+  "candidate_checkpoint": {
+    "launch_base_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "launch_base_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+    "candidate_sha": "79b2035bfb629c2bf740be97158c7460335544d1",
+    "candidate_tree": "db9c73ee2c031b0322aac9ef92caee9e6fc899ec",
+    "terminal_branch_head": "3895e60f388c05db093b8dbd9ac4ef6ce58fe63b",
+    "terminal_branch_tree": "7b3fa1b6be62467be85fa2773403437f33ec4257",
+    "changed_candidate_paths": [
+      ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g10.json"
+    ],
+    "product_changes": false,
+    "remote_durable": true
+  },
+  "terminal_receipt_conformance": {
+    "receipt_committed_and_pushed": true,
+    "exact_candidate_sha_and_tree_in_receipt": false,
+    "worker_receipt_field": "HEAD_SHA_BEFORE_RECEIPT contains abbreviated 79b2035b; HEAD_SHA/HEAD_TREE omitted",
+    "parent_git_reconstruction": "Verified full candidate SHA/tree from exact branch history and worktree snapshot"
+  },
+  "problem": {
+    "id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001",
+    "classification": "INPUT_CONTRACT_PROVENANCE_GAP",
+    "summary": "Current RealPlanArtifacts retain projected decisions, not exact bundle/decision artifacts or refs; multi-placement authorization pins cannot be recomputed from plan alone.",
+    "resolution_direction": "Use an explicit, ordered in-scope lineage input to local_preview, if it can be cross-validated against the accepted RealPlanArtifacts; do not edit upstream producers or weaken exact linkage."
+  },
+  "controller_disposition": "G10 CLOSED AS NEEDS_CONTEXT; g11 bounded continuation may proceed after this exact terminal checkpoint. Do not modify g10 receipt.",
+  "observed_at_utc": "2026-10-06T07:20:50.143668+00:00"
+}

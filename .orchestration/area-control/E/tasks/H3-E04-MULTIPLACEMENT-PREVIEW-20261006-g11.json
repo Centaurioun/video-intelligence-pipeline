@@ -1,0 +1,109 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E04-MULTIPLACEMENT-PREVIEW",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "authority": {
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "accepted_e02_candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "accepted_e03_candidate": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "accepted_e04_phase_candidate": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "prior_g10_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json"
+  },
+  "base": {
+    "sha": "3895e60f388c05db093b8dbd9ac4ef6ce58fe63b",
+    "tree": "7b3fa1b6be62467be85fa2773403437f33ec4257",
+    "candidate_generation": "g10 terminal checkpoint"
+  },
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
+    "worktree": "/private/tmp/h3-e04-multiplacement-preview-20261006-g11",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json"
+  },
+  "objective": "Continue E04 multi-placement synthetic preview within the already frozen E04 contract and its current write domain, resolving g10 provenance blocker without modifying RealPlanArtifacts or any upstream producer.",
+  "implementation_ruling": {
+    "allowed_approach": "Add an explicit ordered per-placement input of exact RealPlanSelection lineage to the in-scope local preview API for multi-placement calls. Cross-validate each supplied sealed ReviewBundle and HumanDecisionArtifact against the accepted RealPlanArtifacts plan, placement, refinement, projected decision, source revision/digest, selected stream, measured source PTS interval, timebase, and plan revision. Derive ordered bundle-record, dependency, and human-decision digests from those exact records and require exact equality to v2 authorization arrays.",
+    "conditions": [
+      "Fail closed when exact lineage records are missing, extra, reordered, malformed, mismatched, or cannot be validated.",
+      "If exact linkage to the accepted plan cannot be proven without upstream contract changes, return BLOCKED or NEEDS_CONTEXT with precise evidence; do not weaken the checks.",
+      "Do not infer artifact paths from identifiers or trust caller-supplied digests as proof.",
+      "Preserve single-placement behavior and v1 authorization preimage byte-for-byte."
+    ],
+    "authority_basis": "Frozen E04 core authorizes changes to src/vip_fvs/local_preview.py and tests and requires digest-bound sealed review/decision lineage. The explicit input is confined to the E04 consumer adapter. It does not authorize edits to upstream RealPlanArtifacts producers or their contract."
+  },
+  "required_behavior": [
+    "Add/reintroduce a generated two-placement plan test using RealPlanSelection and first record the exact expected RED at current UNSUPPORTED_PLAN_LAYOUT before implementation.",
+    "Implement ordered lineage input validation as specified; compare every supplied record with the exact accepted plan artifacts and reject all cardinality/linkage/digest mismatches.",
+    "Require v2 authorization for multi-placement and recompute ordered placement-set, source-set, composition, review-bundle record/dependency, and human-decision pins from exact artifacts.",
+    "Retain contiguous video-only composition constraints, exact source-native PTS/timebase, source before/after hash, pinned ffmpeg/ffprobe identity/config, bounded timeout/bytes, private staging, atomic no-overwrite publication, and output probe verification.",
+    "Do not use semantic timestamps, seconds/FPS arithmetic, archive/protected media, provider/cloud calls, model downloads, production render/export, Gate promotion, Atlas mutation, canonical-main integration, or any upstream source/schema changes."
+  ],
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g11.json",
+      ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json"
+    ],
+    "read_only_paths": [
+      ".orchestration/remaining-work/prompts/H3-E04/core.json",
+      ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json",
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/review_bundle.py",
+      "src/vip_fvs/human_decision.py",
+      "src/vip_fvs/real_plan.py tests/vip_fvs/unit/test_real_plan.py"
+    ],
+    "forbidden_paths": [
+      "src/vip_fvs/real_plan.py",
+      "src/gate3/render_adapter.py",
+      "schemas/**",
+      "frozen E04 core or overlay",
+      "Atlas/shared contract registry",
+      "other area refs",
+      "protected/archive media",
+      "production/export artifacts"
+    ]
+  },
+  "tests": [
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "git diff --check"
+  ],
+  "tdd": {
+    "required": true,
+    "first_red": "Two-placement generated-plan test must fail at current UNSUPPORTED_PLAN_LAYOUT before implementation; exact command and output recorded.",
+    "resource_lease": "FFMPEG_HEAVY=2 for generated real-tool integration; otherwise lightweight CPU."
+  },
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "commit_candidate": true,
+    "non_force_push_candidate": true,
+    "commit_non_force_push_unique_terminal_receipt": true,
+    "receipt_immutable_after_terminal_commit": true,
+    "candidate_sha_tree_required": true,
+    "completion_transport": "Git candidate branch and terminal receipt only; no waiting for chat."
+  },
+  "task_context": {
+    "packet_path": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11.json",
+    "context_ref": "refs/heads/controller/area/E",
+    "context_transfer": "Dispatch receipt supplies exact E controller commit containing this packet; worker must read packet via git show at that SHA before writing."
+  },
+  "observed_at_utc": "2026-10-06T07:20:50.144468+00:00"
+}
