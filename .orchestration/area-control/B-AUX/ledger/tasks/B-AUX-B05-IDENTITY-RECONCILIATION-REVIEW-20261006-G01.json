@@ -1,0 +1,41 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-RECONCILIATION-REVIEW-20261006-G01",
+  "goal_id": "B05_IDENTITY_TRUST_AUTHORITY_RECONCILIATION_AND_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "role": "INDEPENDENT_GATING_REVIEWER",
+  "status": "READY_FOR_DISPATCH",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate_branch": "review/baux-b05-identity-reconciliation-20261006-g01",
+  "candidate_sha": "62783824236a2d4945eee30909861fc45c108df9",
+  "candidate_tree": "72d77b175c8ce90ae47cdadaad4920b0bff42660",
+  "candidate_receipt_branch": "planning/baux-b05-identity-reconciliation-20261006-g01",
+  "candidate_terminal_receipt_commit": "cc50dff100b7beae9dda50b4525252e2b4321150",
+  "coordination_base_sha": "410bc3f714004f912324e380ce0db2451dd3c372",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/independent-review.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-RECONCILIATION-REVIEW-20261006-G01/g01.json"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-RECONCILIATION-REVIEW-20261006-G01/g01.json",
+  "review_scope": [
+    "Exact candidate 62783824236a2d4945eee30909861fc45c108df9 and tree 72d77b175c8ce90ae47cdadaad4920b0bff42660 only.",
+    "Compare every material claim with governing exact Git refs and the original user task packet; distinguish owner-approved policy, user-stated requirement, proposal, and evidence.",
+    "Adversarially review the candidate identity/purpose/trust-root/license digest cycle, processor_binding_digest authority vs Gen3 evidence, multi-weight rule, T1/T2/T3 cross-record checks, Manifest-v2 F4R/T5 dependency, trust-license T4 single-node plan, and B-Minimal+ seam disposition.",
+    "Check changed paths, scope, source refs, F4R exact candidate, and whether the proposed owner packet accurately states the minimum decision needed."
+  ],
+  "acceptance": {
+    "verdict": "REVIEW=APPROVE|REVIEW=REQUEST_CHANGES",
+    "findings_ranked_by_severity_with_exact_evidence": true,
+    "review_is_not_architecture_approval": true,
+    "worker_mode_must_be_truthful": "PEER_THREAD",
+    "candidate_sha_tree_must_be_repeated": true,
+    "commit_and_non_force_push_required": true
+  },
+  "forbidden": [
+    "Editing the design candidate or any product/test/schema file.",
+    "Computing candidate-224 identity, model execution, model/provider/network retrieval, or admission decision.",
+    "Mutating main, Atlas, contract registry, or area coordination state."
+  ],
+  "created_at": "2026-10-06T19:49:30+03:00"
+}
