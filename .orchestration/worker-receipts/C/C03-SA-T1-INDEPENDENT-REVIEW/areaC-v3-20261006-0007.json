@@ -17,13 +17,43 @@
   "approved_execution_package": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
   "receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-INDEPENDENT-REVIEW/areaC-v3-20261006-0007.json",
   "checks": [
-    {"check": "four candidate JSON artifacts parse", "result": "PASS", "evidence": "All four candidate files parsed with Python json.loads."},
-    {"check": "manifest scope and action counts", "result": "PASS", "evidence": "18 unique paths; 14 REPLACE, 4 ADD, 0 DELETE; no .orchestration/** paths."},
-    {"check": "owner blobs, integration source values, and manifest digest", "result": "PASS", "evidence": "Every target matched owner_candidate_sha:path; every integration source value matched the frozen base; canonical sorted compact JSON SHA-256 with manifest_sha256 omitted recomputed to f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a."},
-    {"check": "contract authority transitions", "result": "PASS", "evidence": "Only persistent_index_indexer is VERIFIED_PRODUCER_TRANSITION_REQUIRED; persistent_index_search and vip_fvs_source_adapter retain historical contract authority."},
-    {"check": "owner decision A and scope boundary", "result": "PASS", "evidence": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 is RESOLVED with selected_option A; no successor-enumeration/snapshot scope is introduced."},
-    {"check": "git diff --check against approved task base", "result": "PASS", "evidence": "git diff --check 1a53c0c03fc717df3d0057c1615cf6f1d1159787 0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf exited 0."}
+    {
+      "check": "four candidate JSON artifacts parse",
+      "result": "PASS",
+      "evidence": "All four candidate files parsed with Python json.loads."
+    },
+    {
+      "check": "manifest scope and action counts",
+      "result": "PASS",
+      "evidence": "18 unique paths; 14 REPLACE, 4 ADD, 0 DELETE; no .orchestration/** paths."
+    },
+    {
+      "check": "owner blobs, integration source values, and manifest digest",
+      "result": "PASS",
+      "evidence": "Every target matched owner_candidate_sha:path; every integration source value matched the frozen base; canonical sorted compact JSON SHA-256 with manifest_sha256 omitted recomputed to f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a."
+    },
+    {
+      "check": "contract authority transitions",
+      "result": "PASS",
+      "evidence": "Only persistent_index_indexer is VERIFIED_PRODUCER_TRANSITION_REQUIRED; persistent_index_search and vip_fvs_source_adapter retain historical contract authority."
+    },
+    {
+      "check": "owner decision A and scope boundary",
+      "result": "PASS",
+      "evidence": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 is RESOLVED with selected_option A; no successor-enumeration/snapshot scope is introduced."
+    },
+    {
+      "check": "git diff --check against approved task base",
+      "result": "PASS",
+      "evidence": "git diff --check 1a53c0c03fc717df3d0057c1615cf6f1d1159787 0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf exited 0."
+    }
   ],
   "findings": [],
-  "push_proof": {"required": "non-force push of receipt commit", "state": "PENDING"}
+  "push_proof": {
+    "branch": "planning/c03-sa-t1-review-20261006-areaC-v3-0002",
+    "initial_receipt_commit": "ff1a0069",
+    "initial_push": "PASS: non-force push created origin branch at ff1a0069",
+    "receipt_update": "This commit records the initial push proof; it will itself be pushed non-force.",
+    "state": "PENDING_FINAL_PUSH"
+  }
 }
