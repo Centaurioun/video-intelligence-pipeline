@@ -1,0 +1,227 @@
+{
+  "schema_version": "p0a-current-main-successor-root-reconciliation.v1",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "candidate": {
+    "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "base_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "branch": "execution/remaining-work-authority-bootstrap-20261007-p0a-successor"
+  },
+  "root_selection": {
+    "selected": "current canonical main",
+    "historical_a07_root_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "historical_root_rejected_as_current_authority": true,
+    "reason": "A07 integration root predates canonical C03 adoption and carries stale C03 authority; selected current main includes subsequent C04/E05 adoption in PR #54."
+  },
+  "current_authority_observation": {
+    "remote_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "remote_main_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+    "authority_ref_observed": "ABSENT",
+    "remote_observation_command": "git ls-remote --heads origin refs/heads/controller/remaining-work/authoritative"
+  },
+  "inventory": {
+    "disposition": "CURRENT_CANONICAL_MAIN_IS_UNIQUE_BOOTSTRAP_AUTHORITY_BASE",
+    "independent_refresh": "PASS",
+    "evidence": "Independent read-only inventory against exact 3db82669 covered canonical main, A07 integration, Remaining-Work controller/checkpoint/reconciliation refs, A06/A07/B05 receipts, canonical C03 adoption, C04/E05 states, and authority/controller refs. Requested gpt-6-luna/medium; effective runtime metadata NOT_OBSERVED."
+  },
+  "compatibility": {
+    "H3-A06": {
+      "disposition": "COMPATIBLE_FOR_HISTORICAL_ACCEPTANCE_CARRY_FORWARD",
+      "candidate_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+      "tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+      "verification": "VERIFIED_PASS",
+      "adoption": "VERIFIED_ADOPTED",
+      "all_five_consumed_contract_fingerprints_match_current_main": true,
+      "candidate_is_current_main_ancestor": false,
+      "fresh_independent_status": "PASS",
+      "evidence": "Historical receipts bind exact candidate/tree; touched product-source delta is false; PR #54 did not change the five consumed contracts or A06 paths."
+    },
+    "H3-A07": {
+      "disposition": "COMPATIBLE_FOR_HISTORICAL_ACCEPTANCE_CARRY_FORWARD",
+      "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+      "tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+      "verification": "VERIFIED_PASS",
+      "adoption": "ADOPTED_VERIFIED",
+      "all_five_consumed_contract_fingerprints_match_current_main": true,
+      "candidate_is_current_main_ancestor": false,
+      "fresh_independent_status": "PASS",
+      "preserved_failed_predecessor": {
+        "sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+        "tree": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+        "finding": "IMPORTANT-FG02-FIXTURE-INDEPENDENCE"
+      },
+      "evidence": "Historical receipts bind exact candidate/tree; accepted gen3 resolved FG02; PR #54 did not change the five consumed contracts or A07 paths."
+    }
+  },
+  "historical_receipt_blob_oids": {
+    "a06_verification": "ed42746f6e487844c91efb353b82efc8dcb3332b",
+    "a06_adoption": "7471c5fab09e1447876488da54641bf9fac58ca8",
+    "a07_verification": "c2fc92edf72fa95f54452044007499dfcbdf0783",
+    "a07_adoption": "2a9d8ebd056ea3290b8730462319da34b22c7023",
+    "old_b05_adoption": "c6330baac4f4f109e47f687b060c774d13a5b5ca"
+  },
+  "historical_h3_b05": {
+    "candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4",
+    "verification": "VERIFIED_PASS",
+    "adoption": "ADOPTION_VERIFIED",
+    "owner_disposition": "HISTORICAL_ACCEPTED_BUT_SUPERSEDED_FOR_CURRENT_B05_AUTHORITY",
+    "receipt_blob_oid": "c6330baac4f4f109e47f687b060c774d13a5b5ca",
+    "current_node_state": "READY",
+    "current_execution_authorized": false,
+    "hold": "Await accepted remotely durable B-AUX v2 identity/processor handoff, current-main reconciliation, then exact launch-packet review and verification."
+  },
+  "current_canonical_preservation": {
+    "H3-C03": {
+      "state": "VERIFIED",
+      "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+      "canonical_adoption_base": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "already_canonically_adopted": true
+    },
+    "H3-E05": {
+      "state": "VERIFIED",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "already_canonically_adopted": true
+    },
+    "promoted_by_this_candidate": []
+  },
+  "changes": {
+    "paths": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/progress.json",
+      "docs/agent-runs/run-20261007-p0a-current-main-successor/root-reconciliation.json",
+      "docs/agent-runs/run-20261007-p0a-current-main-successor/git-ref-race-fixtures.sh",
+      "docs/agent-runs/run-20261007-p0a-current-main-successor/git-ref-race-fixture-run.log",
+      "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a06-adoption.json",
+      "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a06-exact-verification.json",
+      "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a07-adoption.json",
+      "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a07-exact-verification.json",
+      "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a07-failed-candidate-verification.md",
+      "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/old-b05-adoption.json",
+      "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/old-b05-exact-verification.json"
+    ],
+    "product_paths_changed": false,
+    "atlas_nodes_changed": [
+      "H3-A06",
+      "H3-A07"
+    ],
+    "atlas_nodes_preserved_without_change": [
+      "H3-B05",
+      "H3-C03",
+      "H3-C04",
+      "H3-E05"
+    ],
+    "controller_state_transition": false
+  },
+  "gates": {
+    "root_inventory_completeness": "PASS_FRESH_INDEPENDENT_REVIEW",
+    "a06_a07_compatibility": "PASS_FRESH_INDEPENDENT_REFRESH",
+    "remote_expected_old": "PASS_FRESH_LOCAL_RACE_FIXTURE_REPLAY; INDEPENDENT_CANDIDATE_VERIFICATION_PENDING",
+    "root_architecture_review": "NOT_RUN",
+    "exact_root_verification": "NOT_RUN",
+    "workspace_verifier": "4_BASELINE_FINDINGS; ZERO_CANDIDATE_SPECIFIC_FINDINGS"
+  },
+  "limitations": [
+    "The SSH GitHub receive-pack behavior is inferred from Git protocol documentation and deterministic local race fixtures; no live GitHub push race was performed.",
+    "H3-B05 has no accepted current candidate; the Atlas READY status does not authorize execution while the v2 handoff gate is pending."
+  ],
+  "historical_failed_a07": {
+    "candidate_sha": "90af719c6c7de590331ebe7e62e924d8580b34c8",
+    "tree": "9fc7ed5359378a774164a541b6fdf3363c0f3c34",
+    "verification_blob_oid": "bb7b12e0780cbaea87df111bb1903792ff8875b0",
+    "finding": "IMPORTANT-FG02-FIXTURE-INDEPENDENCE",
+    "repair_history_refs": [
+      "origin/repair/h3-a07-fg02-fixture-independence-20261005@5b614743751e8322ba0b1625eab0165339ff4973",
+      "origin/diagnostic/h3-a07-fg02-fixture-literal-root-cause-20261005@ba4e4df54b7abd56dfaf80622f9f89375137bb4a"
+    ]
+  },
+  "historical_evidence_copies": {
+    "a06-adoption.json": "7471c5fab09e1447876488da54641bf9fac58ca8",
+    "a06-exact-verification.json": "ed42746f6e487844c91efb353b82efc8dcb3332b",
+    "a07-adoption.json": "2a9d8ebd056ea3290b8730462319da34b22c7023",
+    "a07-exact-verification.json": "c2fc92edf72fa95f54452044007499dfcbdf0783",
+    "a07-failed-candidate-verification.md": "bb7b12e0780cbaea87df111bb1903792ff8875b0",
+    "old-b05-adoption.json": "c6330baac4f4f109e47f687b060c774d13a5b5ca",
+    "old-b05-exact-verification.json": "953bc071fa85adc85938e84c7f3ae4c3be82009b"
+  },
+  "evidence_copies": {
+    "a06_verification": {
+      "source_ref": "origin/integration/h3-a07-verified-adoption-20261005",
+      "source_path": ".orchestration/remaining-work/runs/H3-A06/verification/exact-candidate-tasks9-10-20261005.json",
+      "copy_path": "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a06-exact-verification.json",
+      "blob_oid": "ed42746f6e487844c91efb353b82efc8dcb3332b"
+    },
+    "a06_adoption": {
+      "source_ref": "origin/integration/h3-a07-verified-adoption-20261005",
+      "source_path": ".orchestration/remaining-work/runs/H3-A06/controller-adoption-verified-20261005.json",
+      "copy_path": "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a06-adoption.json",
+      "blob_oid": "7471c5fab09e1447876488da54641bf9fac58ca8"
+    },
+    "a07_verification": {
+      "source_ref": "origin/integration/h3-a07-verified-adoption-20261005",
+      "source_path": ".orchestration/remaining-work/runs/H3-A07/gen3-final-exact-verification/verification.json",
+      "copy_path": "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a07-exact-verification.json",
+      "blob_oid": "c2fc92edf72fa95f54452044007499dfcbdf0783"
+    },
+    "a07_adoption": {
+      "source_ref": "origin/integration/h3-a07-verified-adoption-20261005",
+      "source_path": ".orchestration/remaining-work/runs/H3-A07/controller-adoption-verified-20261005.json",
+      "copy_path": "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a07-adoption.json",
+      "blob_oid": "2a9d8ebd056ea3290b8730462319da34b22c7023"
+    },
+    "a07_failed_verification": {
+      "source_ref": "origin/verification/h3-a07-exact-candidate-feature-20261005",
+      "source_path": ".orchestration/remaining-work/runs/H3-A07/exact-candidate-feature-verification/verification-receipt.md",
+      "copy_path": "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a07-failed-candidate-verification.md",
+      "blob_oid": "bb7b12e0780cbaea87df111bb1903792ff8875b0"
+    },
+    "old_b05_adoption": {
+      "source_ref": "origin/integration/h3-a07-verified-adoption-20261005",
+      "source_path": ".orchestration/remaining-work/runs/H3-B05/primary-controller-adoption-verified-20261005.json",
+      "copy_path": "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/old-b05-adoption.json",
+      "blob_oid": "c6330baac4f4f109e47f687b060c774d13a5b5ca"
+    },
+    "old_b05_verification": {
+      "source_ref": "origin/verification/h3-b05-primary-top-k-repaired-exact-20261005",
+      "source_path": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json",
+      "copy_path": "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/old-b05-exact-verification.json",
+      "blob_oid": "953bc071fa85adc85938e84c7f3ae4c3be82009b"
+    }
+  },
+  "workspace_verification": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_status": 1,
+    "findings": [
+      {
+        "class": "worktree_context",
+        "finding": "local branch is not main"
+      },
+      {
+        "class": "reference_pack_environment",
+        "finding": "reference-pack source/map integrity check failed"
+      },
+      {
+        "class": "prototype_environment",
+        "finding": "prototype .env.local is absent or not ignored"
+      },
+      {
+        "class": "preexisting_source_authorization",
+        "finding": "unauthorized-count=4: src/vip_fvs/multi_source_index.py; src/vip_fvs/multi_source_lifecycle.py; src/vip_fvs/multi_source_recovery.py; src/vip_fvs/semantic_index.py"
+      }
+    ],
+    "candidate_specific_failures": [],
+    "atlas_verifier": "PASS: PYTHONPATH=src python3 scripts/verify-remaining-work-atlas.py --root . --atlas .orchestration/remaining-work/atlas/atlas.json",
+    "secret_audit": {
+      "status": "PASS",
+      "tracked_HEAD_matches": 0,
+      "candidate_file_matches": 0,
+      "pattern": "high-confidence API key, AWS access key, GitHub token patterns"
+    },
+    "diff_check": "PASS: git diff --check",
+    "interpretation": "All workspace verifier findings are baseline/environment/worktree findings. The controller-only candidate introduced no source paths or new workspace finding."
+  }
+}

@@ -2,16 +2,16 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-07",
   "baseline_total_weight": 100,
-  "build_green_weight": 63,
-  "verified_weight": 60,
-  "ready_weight": 9,
-  "planned_or_blocked_weight": 28,
+  "build_green_weight": 69.0,
+  "verified_weight": 66.0,
+  "ready_weight": 9.0,
+  "planned_or_blocked_weight": 22.0,
   "ready_h3_ids": [
     "H3-A03",
     "H3-B05",
     "H3-F02"
   ],
-  "build_progress_percent": 63.0,
-  "verification_progress_percent": 60.0,
-  "note": "Derived from current Atlas H3 states and weights. H3-C04, H3-E01, H3-E02, H3-E03, H3-E04, H3-E05, and H3-F01 are VERIFIED; H3-A03, H3-B05, and H3-F02 are READY. H3-F02 readiness follows its verified H3-F01, H3-C04, and H3-E05 dependencies. Exact combined candidate is frozen for fresh independent gates; an E01 legacy mock fixture missing E02 v2 byte-authority evidence is preserved for gate adjudication."
+  "build_progress_percent": 69.0,
+  "verification_progress_percent": 66.0,
+  "note": "Successor-root reconciliation from current canonical main 3db82669. H3-A06 and H3-A07 are carried as historically accepted and freshly contract-compatible on exact candidates; A07 failed FG02 predecessor evidence is preserved. H3-B05 old accepted generation is HISTORICAL_ACCEPTED_BUT_SUPERSEDED_FOR_CURRENT_B05_AUTHORITY; current Atlas READY status remains launch-gated pending accepted B-AUX v2 handoff. Current canonical H3-C03, H3-C04, and H3-E05 states and candidate provenance remain unchanged."
 }
