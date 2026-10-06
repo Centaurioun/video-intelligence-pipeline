@@ -51,9 +51,12 @@
   "findings": [],
   "push_proof": {
     "branch": "planning/c03-sa-t1-review-20261006-areaC-v3-0002",
-    "initial_receipt_commit": "ff1a0069",
-    "initial_push": "PASS: non-force push created origin branch at ff1a0069",
-    "receipt_update": "This commit records the initial push proof; it will itself be pushed non-force.",
-    "state": "PENDING_FINAL_PUSH"
+    "non_force_pushes": [
+      "ff1a0069",
+      "007b3feb"
+    ],
+    "latest_observed_remote_head": "007b3feb59a66a616f884594658bfeb9373d6cfd",
+    "local_head_equals_remote_head": true,
+    "state": "PASS"
   }
 }
