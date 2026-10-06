@@ -1,0 +1,39 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0011",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "packet_source": {"ref": "refs/remotes/origin/controller/area/C", "path": ".orchestration/area-control/C/ledger/c03-tooling-review-v1-packet.json", "instruction": "Fetch origin and consume this immutable packet from origin/controller/area/C. Work only in the assigned review worktree and do not depend on chat follow-up."},
+  "consumed_candidate": {
+    "product_candidate_branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+    "product_candidate_sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "product_candidate_tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+    "terminal_branch_head": "d24c3618ec9923965e086a60f0a3e44d2810765d",
+    "terminal_branch_tree": "1fa0c4409ed8c39cb5a68c67ddadda5283084614",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+    "terminal_receipt_blob": "d95b0b65a2f8571e92fff05d5be3f09823946036",
+    "candidate_base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "candidate_base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e"
+  },
+  "candidate": {"base_sha": "d24c3618ec9923965e086a60f0a3e44d2810765d", "base_tree": "1fa0c4409ed8c39cb5a68c67ddadda5283084614", "branch": "review/c03-tooling-20261006-areaC-v3-0011", "worktree": "/private/tmp/c03-tooling-review-20261006-g03", "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-INDEPENDENT-REVIEW/areaC-v3-20261006-0011.json"},
+  "write_domain": [".orchestration/worker-receipts/C/C03-TOOLING-INDEPENDENT-REVIEW/areaC-v3-20261006-0011.json"],
+  "task": "Independently review exact immutable Task 3 product candidate fc781ca969606a374ec306a1ec753026c4f60450/tree 68a999ca47d3d9a524239da2cfbec84e320f4c83. Inspect the code/test diff and frozen Task 3 packet/approved plan; do not alter product or authority paths. Return APPROVE only if strict v1 and E02 behavior is preserved, exactly the authorized C03 third edge/evidence is validated, materialized-base projection is authenticated, and AUTHENTICATED_PROJECTION ancestry exemption is restricted to that exact profile. Check the three H3-B05 expectation edits against packet authorization, assess the reported chronological RED limitations accurately, and inspect every changed path. Validate the worker DONE receipt at d24c3618 and independently confirm candidate/receipt remote refs. The receipt records terminal_push.status_at_receipt_creation=PENDING: report what remote refs prove and whether any evidence gap blocks approval. Write only the unique immutable review receipt; commit once and non-force push.",
+  "required_checks": [
+    "Fresh-fetch and confirm main=9f95b25f93cf6e5011b966209d882bc0fb2e60e6, integration=2cd6095587a957575f02c2b996e881ee26c6285a, controller/area/C=438041b89ba26736708d1e7a4722f234d5cee510, exact product candidate/tree, terminal branch head and receipt blob.",
+    "Compare da993f1f009486d9b092fa6325db965882cc2e09..fc781ca969606a374ec306a1ec753026c4f60450; exactly nine product paths are expected, all within Task 3 scope. Only the three authorized H3-B05 expectation edits may be present: state VERIFIED; candidate 31c195f1437815b351a5a555927c9edf7a2fc4f1; verification_ref .orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json.",
+    "Inspect v2 schema/validator constraints, exact third edge and predecessor/evidence bindings, unchanged E02 profile, C03 materialized-base identity/bindings, the single C03 preflight exception, and forbidden authority/source-allowlist scope.",
+    "Check DONE, PEER_THREAD, requested Luna/gpt-6-luna/Medium, observed routing NOT_EXPOSED, exact base/candidate, tests, verifier findings, effective secret scan, and remote push evidence. Report if terminal_push=PENDING weakens proof.",
+    "Return DONE with disposition APPROVE, REJECT, or BLOCKED and concrete evidence refs."
+  ],
+  "forbidden_scope": ["No product, test, schema, canonical Atlas/controller, main, integration, candidate branch, or coordination-ref edits.", "Write only the unique review terminal receipt.", "No merge, cherry-pick, rebase, force push, reset, clean, or post-terminal receipt modification.", "Do not treat chat as completion transport."],
+  "terminal_contract": {"statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"], "receipt_fields": ["worker_mode PEER_THREAD", "requested Luna/gpt-6-luna/Medium", "observed routing or NOT_EXPOSED", "exact candidate SHA/tree", "APPROVE|REJECT|BLOCKED disposition", "findings and evidence", "non-force push proof"], "completion_transport": "Remote review branch and immutable Git terminal receipt."},
+  "created_at": "2026-10-06T03:55:34Z"
+}
