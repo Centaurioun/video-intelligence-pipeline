@@ -1,0 +1,103 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-E05",
+  "version": "h3-e05-integrated-repair-overlay-20261007-g07",
+  "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+  "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+  "reconciled_at_head": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "branch": "execution/h3-e05-integrated-repair-20261007-g07",
+  "worktree": "peer-created from pre-existing exact-base branch execution/h3-e05-integrated-repair-20261007-g07; do not create branch from project default",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "frozen_core_version": "h3-e05-core-v1.0.0",
+  "frozen_core_git_blob": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+  "frozen_core_json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+  "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+  "accepted_dependencies": {
+    "H3-E04": {
+      "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json"
+    },
+    "H3-E03": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json"
+    }
+  },
+  "repair_predecessor": {
+    "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "candidate_branch": "execution/h3-e05-verifier-qc-20261007-g05",
+    "status": "DONE_GIT_RECONCILED_PENDING_GATING; REVIEW_NEEDS_WORK on verifier contract",
+    "review_receipt": ".orchestration/worker-receipts/E/H3-E05-CANDIDATE-REVIEW-20261007-G05/g05.json",
+    "receipt_writer_g05_blocker": ".orchestration/area-control/E/receipts/H3-E05-receipt-writer-g05-terminal-reconciliation.json"
+  },
+  "consumed_contracts": [
+    {
+      "id": "gate3_qc",
+      "fingerprint": "e9161a659625dea00fb2b2cb5d269c2cc56de5af"
+    },
+    {
+      "id": "gate3_reconciliation",
+      "fingerprint": "a2e524da259598a8252185df41ea94e023947f80"
+    },
+    {
+      "id": "real_source_fvs_reconciliation",
+      "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+    },
+    {
+      "id": "vip_fvs_preview_verifier",
+      "fingerprint": "da5145cc94ccc7186978151113680b210d1a0e67"
+    },
+    {
+      "id": "vip_fvs_preview_qc",
+      "fingerprint": "9b42e82439318fbbe1a0372eba8d1793d33a5442"
+    },
+    {
+      "id": "vip_fvs_preview_receipt",
+      "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260"
+    }
+  ],
+  "open_problem_ids": [
+    "H3-E05-REVIEW-01",
+    "H3-E05-G05-P1"
+  ],
+  "contract_deltas": [],
+  "scope": "Integrated bounded repair of independent verifier, TechnicalQC attempt binding and canonical multi-placement receipt on exact prior G05 candidate.",
+  "boundaries": [
+    "generated/synthetic fixtures only",
+    "no protected/archive media",
+    "no provider/cloud/model APIs or downloads",
+    "no production render/export/publication",
+    "no Gate promotion",
+    "no canonical-main integration",
+    "no Gate-3 plan_digest/EditPlanRevision semantic change",
+    "no Atlas/shared authority mutation"
+  ],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 2,
+    "FFMPEG_HEAVY": 0,
+    "HEAVY_CPU": 0,
+    "MODEL_MPS": 0,
+    "MIXED_HEAVY": 0,
+    "ENV_ADMIN": 0
+  },
+  "environment_recovery_evidence": {
+    "observed_existing_interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "observed_pytest": "8.3.3",
+    "observed_import_path": "PYTHONPATH=src:experiments:.",
+    "persistent_local_index_import": "succeeds from candidate worktree; PYTHONPATH=src:. did not",
+    "environment_mutation_required": false
+  },
+  "supersedes": {
+    "path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g06.json",
+    "reason": "G06 create_thread branch creation used the project default main ref rather than the exact accepted G05 candidate base; no product worktree or durable candidate existed."
+  },
+  "dispatch_correction": {
+    "prior_generation": "G06",
+    "candidate_branch_created_at_exact_base": true,
+    "exact_base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "exact_base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  }
+}

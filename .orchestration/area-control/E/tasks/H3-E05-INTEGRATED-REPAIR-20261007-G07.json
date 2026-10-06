@@ -1,0 +1,113 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G07",
+  "task_type": "E05_INTEGRATED_VERIFIER_QC_RECEIPT_REPAIR",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "authority": {
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "frozen_core_git_blob": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+    "frozen_core_json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g07.json",
+    "overlay_sha256": "1ec68fdfbdc4ba44013f4546391e92ac789d70547726ca11c4979130fb006f98",
+    "accepted_e04_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "accepted_e04_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "accepted_e03_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+  },
+  "base": {
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "branch": "execution/h3-e05-verifier-qc-20261007-g05",
+    "remote_terminal_head": "254a91a5d2b5fe2c81caeb4ffbf77ea4ed2038b0"
+  },
+  "supersedes_packets": [
+    "H3-E05-VERIFIER-QC-WRITER-20261007-G05",
+    "H3-E05-RECEIPT-WRITER-20261007-G05",
+    "H3-E05-INTEGRATED-REPAIR-20261007-G06"
+  ],
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g07",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G07/g07.json",
+    "lane_record_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g07.json"
+  },
+  "objective": "Complete frozen H3-E05 verifier/QC/receipt deliverables as one integrated exclusive writer because G05 exposed a real API dependency. Implement verifier re-read and independent verification of output/source/tool bytes, sealed plan/authorization/review/decision artifacts, source/output stream and source-native timing evidence, and full ordered placement/refinement/source/decision/digest lineage. Give TechnicalQC an exact shared attempt identity while preserving MEASURED-only technical semantics and editorial/visual/audio evidence boundaries. Version/fix receipt construction for all source/review/decision/placement/mapping digests and same-attempt verifier/QC evidence; fail closed on missing, extra, reordered, substituted, stale and mismatched records. Preserve single-placement, legacy receipt and non-production constraints.",
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/real_preview_verifier.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "tests/vip_fvs/unit/test_real_preview_qc.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g07.json",
+      ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G07/g07.json"
+    ],
+    "forbidden_paths": [
+      "all paths outside explicit allowlist",
+      "src/gate3/** unless a verified regression proves required shared fix and controller separately authorizes follow-up",
+      "schemas/**",
+      "AGENTS.md",
+      "frozen core/overlay",
+      "Atlas/shared contract registry",
+      "other area refs",
+      "canonical main"
+    ]
+  },
+  "tdd": {
+    "required": true,
+    "first_red": "At exact base 76e3649, add falsifiers for missing/omitted/swapped/reordered/stale placement/source/review/decision/digest lineage, producer-self-attestation and same-attempt verifier/QC binding. Include the G05 blocked receipt candidate test commit cc2fdc15b362206e25563e2c68fc42d78eb4d0d7 as read-only salvage input and preserve its relevant tests in the allowed adversarial file; do not import its G05 lane/terminal receipts into this candidate. Demonstrate behavioral RED before production edits.",
+    "green": "Run verifier/QC/unit/receipt/adversarial focused suites on exact integrated candidate; preserve test evidence and diff-check."
+  },
+  "tests": [
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "git diff --check"
+  ],
+  "focused_contract_tests": [
+    "verifier independently rejects output/source/tool mismatch, wrong source revision/stream/timebase/PTS, plan/authorization mismatch and producer self-attestation",
+    "verifier cross-binds every ordered placement/refinement/source/review bundle/human decision and digest, refusing missing/extra/reordered/substituted/unknown version",
+    "TechnicalQC PASS requires independent verifier PASS, exactly one supported output stream, measured output timing, bound expected duration, correct scope and attempt; MEASURED only",
+    "receipt binds exact ordered per-source, per-review, per-decision, per-plan/placement/mapping, output, authorization, verifier, TechnicalQC and tool/config digests; success same attempt and resolved lineage",
+    "canonical save/load idempotent and refuses replacement; compatibility and production/export false assertions remain"
+  ],
+  "protected_boundaries": [
+    "No protected/archive media",
+    "No provider/cloud calls",
+    "No model/checkpoint downloads",
+    "No production render/export/publication",
+    "No Gate promotion",
+    "No canonical-main integration",
+    "No Atlas/shared authority mutation",
+    "No Gate-3 EditPlanRevision or plan_digest semantics change",
+    "No source mutation"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "candidate_commit_required": true,
+    "non_force_push_required": true,
+    "terminal_receipt_commit_non_force_push_required": true,
+    "receipt_immutable": true,
+    "no_chat_dependency": true
+  },
+  "status": "PREPARED_PENDING_G07_PREWRITER_REVIEW_AND_EXACT_VERIFICATION",
+  "dispatch_correction": {
+    "prior_generation": "G06",
+    "cause": "create_thread onMissing=create-branch initialized its local candidate ref from project default refs/heads/main instead of exact base; no matching writer worktree, remote candidate, or product commit was found.",
+    "correction": "G07 candidate local branch was created explicitly at the exact authorized base before peer thread creation; dispatch must target this existing branch without onMissing."
+  }
+}

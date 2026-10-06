@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:27:13+03:00",
   "coordination_ref": "refs/heads/controller/area/E",
-  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "area_status": "RUNNING",
   "goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -175,13 +175,7 @@
       "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E03-successor-execution-dispatch-20261006-g02.json"
     }
   ],
-  "dependency_waits": [
-    {
-      "node_id": "H3-E05-INTEGRATED-REPAIR-20261007-G06",
-      "kind": "HARD_BUILD_DEPENDENCY",
-      "required_state": "Peer publishes exact candidate commit and unique terminal Git receipt"
-    }
-  ],
+  "dependency_waits": [],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
@@ -412,7 +406,8 @@
     ".orchestration/area-control/E/receipts/H3-E04-g17-postwriter-gates-reconciliation-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g17-consumer-fingerprint-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
-    ".orchestration/area-control/E/receipts/AREA-WAITING-EXTERNAL-DEPENDENCY-H3-E05-G06-20261006.json"
+    ".orchestration/area-control/E/receipts/AREA-WAITING-EXTERNAL-DEPENDENCY-H3-E05-G06-20261006.json",
+    ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json"
   ],
   "updated_at": "2026-10-06T13:25:21+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
@@ -1244,7 +1239,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "WAITING_EXTERNAL_DEPENDENCY_G06_WRITER_GIT_CHECKPOINT",
+    "status": "G07_PREWRITER_GATES_PREPARATION",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1275,7 +1270,10 @@
       "verifier_qc_g05_review": "NEEDS_WORK",
       "verifier_qc_g05_exact_verification": "DISPATCHED",
       "integrated_repair_g06_review": "APPROVE_RECONCILED",
-      "integrated_repair_g06_exact_verification": "VERIFIED_PASS_RECONCILED"
+      "integrated_repair_g06_exact_verification": "VERIFIED_PASS_RECONCILED",
+      "integrated_repair_g06_writer": "PEER_THREAD_DISPATCH_BLOCKED_MISBASED_BRANCH_NO_WORKTREE",
+      "integrated_repair_g07_review": "PREPARING",
+      "integrated_repair_g07_exact_verification": "PREPARING"
     },
     "product_writer_dispatched": true,
     "canonical_main_modified": false,
@@ -1407,9 +1405,9 @@
       "finding": "missing exact accepted E03 tree",
       "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g01.json"
     },
-    "active_overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g06.json",
-    "active_overlay_sha256": "4d7a5395d9fdbb9cfa1e1cca6fff3099b04b0e4b5b2dd99c98d4afff88954cc2",
-    "active_writer_generation": "G06",
+    "active_overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g07.json",
+    "active_overlay_sha256": "1ec68fdfbdc4ba44013f4546391e92ac789d70547726ca11c4979130fb006f98",
+    "active_writer_generation": "G07",
     "writer_g03_receipt_paths_verified": true,
     "reconciliations": [
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-review-reconciliation-20261007-g01.json",
@@ -1423,7 +1421,8 @@
       ".orchestration/area-control/E/receipts/H3-E05-verifier-qc-writer-g05-terminal-reconciliation.json",
       ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-review-g06-reconciliation.json",
       ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
-      ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-writer-dispatch.json"
+      ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-writer-dispatch.json",
+      ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
     "product_writers_dispatched": true,
@@ -1460,10 +1459,11 @@
         "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium",
-        "status": "DISPATCHED_GIT_RECONCILIATION_PENDING"
+        "status": "PEER_THREAD_DISPATCH_BLOCKED_MISBASED_BRANCH_NO_WORKTREE",
+        "disposition_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json"
       }
     ],
-    "frontier": "Accepted G06 gates; awaiting dispatched peer candidate and terminal receipt on Git before review/verification",
+    "frontier": "G07 packet preparation after G06 exact-base dispatch failure; accepted E03/E04 remain unchanged",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
@@ -1508,6 +1508,8 @@
       "required_import_path": "PYTHONPATH=src:experiments:.",
       "source": "controller read-only preflight on receipt worker worktree",
       "mutation_required": false
-    }
+    },
+    "g07_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G07.json",
+    "g07_prepared_overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g07.json"
   }
 }
