@@ -1,0 +1,132 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-NEEDS-CONTEXT-AUDIT",
+  "worker_generation": "areaC-v3-20261006-0014",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "status": "DONE",
+  "status_reason": "Completed the bounded non-gating diagnosis. All three failures are test-side mismatches/fixture defects and can be addressed in tests without changing product behavior or the historical v1/B01/B02 guarantees. However, the approved Task 4 execution packet's write domain is limited to five A product paths, and its only permitted audit artifact is this receipt. The plan's test paths belong to Task 3 (tooling candidate T), while Task 4 Step 7 requires them GREEN and does not authorize changing them on A. A new owner/controller ruling and bounded packet are required before test edits or any acceptance rerun. No approval, exact-verification disposition, or Task 5 launch is made.",
+  "base": {
+    "sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "tree": "c874b4f8790186a922b6a42a318c2cb36a7b3b3c"
+  },
+  "candidate": {
+    "branch": "analysis/c03-sa-execution-base-a-needs-context-areaC-v3-0014",
+    "sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "tree": "c874b4f8790186a922b6a42a318c2cb36a7b3b3c",
+    "changed_paths": [
+      ".orchestration/worker-receipts/C/C03-SA-NEEDS-CONTEXT-AUDIT/areaC-v3-20261006-0014.json"
+    ]
+  },
+  "authority_reconciliation": {
+    "origin_main": {
+      "packet_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "observed_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "status": "MATCH"
+    },
+    "origin_integration": {
+      "packet_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "observed_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "status": "MATCH"
+    },
+    "execution_base_branch": {
+      "packet_sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+      "observed_sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+      "tree": "c874b4f8790186a922b6a42a318c2cb36a7b3b3c",
+      "status": "MATCH"
+    },
+    "approved_plan": {
+      "ref": "origin/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+      "packet_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+      "observed_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+      "status": "MATCH"
+    },
+    "runtime_package": {
+      "packet_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+      "observed_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+      "status": "MATCH"
+    },
+    "controller_area_C": {
+      "packet_dispatch_sha": "5a7fe95aa54ee645c2fabd2ebd4a54dd5f259c65",
+      "Task4_receipt_final_fetch_sha": "c5623ca1db11857c0c014d0b848f2cc36bb0e6db",
+      "current_remote_sha_observed_during_audit": "cbd1374f2b43c8376d2a9437bbf19732e9d7c040",
+      "status": "SAME_GENERATION_OPERATIONAL_ADVANCE",
+      "current_generation": "areaC-v3-20261006-0014",
+      "assessment": "Controller confirms the ref advanced only through five operational .orchestration/area-control/C files (candidate checkpoint, NEEDS_CONTEXT audit packet/dispatch/disposition, and state.json), with the same controller_generation and no project/product path changes. Treat as same-generation operational state, not project-authority drift. The fresh follow-up packet must still record the current controller/C SHA."
+    },
+    "task4_candidate": {
+      "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+      "status": "MATCHES_PACKET"
+    },
+    "task4_terminal_receipt": {
+      "blob": "5614de8fc0eb46314a96416f914a0f58a50eda4d",
+      "path_in_execution_base": ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A/areaC-v3-20261006-0013.json",
+      "status": "MATCHES_PACKET_BLOB"
+    },
+    "approved_plan_disposition": "Plan Task 3 (plan lines 213-228) explicitly lists tests/scripts/test_remaining_work_contracts.py and tests/scripts/test_contract_transition_ledger_schema.py as test paths for tooling candidate T and requires historical v1 tests to pass (lines 271-277). Task 4 Step 7 (lines 472-483) makes the focused suite a gate for A but lists no test changes; Task 4 A's exact product write set is five paths in the plan (lines 368-376). The narrower immutable Task 4 packet forbids tests, schema, and scripts and authorizes only its unique terminal receipt write. Therefore plan-level inclusion of test paths does not authorize changing them in this Task 4 follow-up."
+  },
+  "failure_findings": [
+    {
+      "test": "tests/scripts/test_remaining_work_contracts.py::test_concrete_b01_b02_history",
+      "source": "tests/scripts/test_remaining_work_contracts.py:874-890",
+      "failing_assertion": "Line 885 validates the materialized candidate ledger against the v1 schema at lines 879-882; subsequent lines 887-890 require sequence 1, no previous snapshot, and exactly two edges. Candidate ledger is authorized v2 sequence 2 with a third C02 edge.",
+      "root_cause": "LEGACY_ASSERTION_MISMATCH",
+      "basis": "The approved plan explicitly requires the v2 current snapshot to preserve the v1 snapshot and B01/B02 prefix, then append the exact C02 third edge (plan lines 416-430). The candidate data passes the checked-in v2 schema per the immutable Task 4 receipt. The test conflates the current materialized v2 value with the prior v1 snapshot.",
+      "tests_only_fix_possible_without_changing_historical_guarantees": true,
+      "bounded_fix_shape": "Test the current materialized ledger with the v2 schema and assert its exact sequence-2/previous-snapshot/three-edge state. Separately validate a reconstructed v1 historical snapshot using the preserved first two edges, sequence 1, previous_snapshot null, and the historical v1 digest. Keep exact B01/B02 values asserted."
+    },
+    {
+      "test": "tests/scripts/test_remaining_work_contracts.py::test_valid_v3_ledger_with_v1_registry_refuses_with_tip_mismatch",
+      "source": "tests/scripts/test_remaining_work_contracts.py:965-984",
+      "failing_assertion": "Line 976 pins ledger.edges[-1].result_fingerprint to B02 value 8400a3fb52945a539995b041f72f1c1370f64d40; the authorized C02 edge makes the current tip 875122c70f9b35bd6fae2a68d734f602bb7aeb84.",
+      "root_cause": "LEGACY_ASSERTION_MISMATCH",
+      "basis": "The Task 4 receipt documents the C02 edge and changed current tip; the plan requires appending that exact edge while retaining B01/B02 as history (plan lines 416-430).",
+      "tests_only_fix_possible_without_changing_historical_guarantees": true,
+      "bounded_fix_shape": "Assert the final tip is the C02 fingerprint, and independently assert edge 2 remains the B02 fingerprint. Preserve the test's v1 registry input and predecessor-mismatch expectation."
+    },
+    {
+      "test": "tests/scripts/test_contract_transition_ledger_schema.py::test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot",
+      "source": "tests/scripts/test_contract_transition_ledger_schema.py:122-159",
+      "failing_assertion": "Lines 127-135 copy all historical candidate ledger edges, then lines 137-158 create and append another third edge; line 159 expects the resulting ledger to validate. Candidate ledger already contains the exact third edge, so the synthetic fixture has four edges while v2 schema at schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json:39-43 requires exactly three.",
+      "root_cause": "TEST_FIXTURE_DEFECT",
+      "basis": "The immutable Task 4 receipt states the materialized candidate ledger validates against the checked-in v2 schema. Schema v2 fixes three edges and the fixture appends its third edge to an already three-edge source list.",
+      "tests_only_fix_possible_without_changing_historical_guarantees": true,
+      "bounded_fix_shape": "Construct the synthetic ledger with exactly the historical two-edge prefix before appending the synthetic third edge, or use an explicit two-edge predecessor fixture. Keep the malformed-edge negative assertions at lines 161-166."
+    }
+  ],
+  "authority_disposition": {
+    "status": "OWNER_ACTION_REQUIRED",
+    "ruling_needed": "Issue a new bounded follow-up packet (or explicit owner/controller ruling incorporated into one) authorizing tests-only correction on a specified exact base/candidate, with the two named test paths as the only write paths; require the focused Task 4 regression command plus canonical Atlas verifier and git diff check in the stated gate order. Preserve the exact v1 snapshot and B01/B02 prefix, do not alter product/schema/plan/controller files, then require the packet's designated independent review and exact verification before considering any Task 4 acceptance. Bind the packet to current controller/area/C and name whether corrected tests may be carried on a follow-up candidate based on A or must be folded into a replacement A."
+  },
+  "read_only_paths_inspected": [
+    "/private/tmp/area-controller-c-main-20261005-2321/.orchestration/area-control/C/ledger/c03-task4-needs-context-audit-v1-packet.json",
+    ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A/areaC-v3-20261006-0013.json (blob 5614de8fc0eb46314a96416f914a0f58a50eda4d)",
+    "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md (approved commit 1a53c0c03fc717df3d0057c1615cf6f1d1159787)",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/execution-control-packet.json (approved commit 1a53c0c03fc717df3d0057c1615cf6f1d1159787)",
+    "tests/scripts/test_remaining_work_contracts.py (from candidate b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe)",
+    "tests/scripts/test_contract_transition_ledger_schema.py (from candidate b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe)",
+    "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json (from candidate b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe)",
+    "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json (referenced by the test at candidate line 880)",
+    ".orchestration/remaining-work/atlas/contract-transition-ledger.json (from candidate b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe)"
+  ],
+  "non_gating_constraints": {
+    "tests_run": false,
+    "approval_disposition": "NOT_ISSUED",
+    "exact_verification_disposition": "NOT_ISSUED",
+    "task5_started": false,
+    "product_tests_plans_specs_modified": false
+  },
+  "remote_push": {
+    "mode": "non-force",
+    "command": "git push origin HEAD:refs/heads/analysis/c03-sa-execution-base-a-needs-context-areaC-v3-0014",
+    "status": "PENDING"
+  }
+}
