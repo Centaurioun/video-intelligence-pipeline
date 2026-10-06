@@ -1,0 +1,106 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "E02-MAT1-IMPLEMENTATION-20261006-G01",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "role": "implementation_writer",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "packet_source": {
+    "ref": "refs/heads/controller/area/E",
+    "path": ".orchestration/area-control/E/tasks/E02-MAT1-implementation-20261006-g01.json"
+  },
+  "authority": {
+    "reconciliation_ref": "refs/heads/planning/e02-launch-authority-reconciliation-20261006",
+    "reconciliation_sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "reconciliation_tree": "90eaa3f2761402c3c406bda58574bac9fc959945",
+    "review_ref": "refs/heads/review/e02-mat1-authority-20261006-g03",
+    "review_candidate_sha": "9a1fabb51b66035c64e98864f4595bebc9c211de",
+    "review_subject_sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "review_disposition": "APPROVE",
+    "review_receipt_path": ".orchestration/worker-receipts/E/E02-MAT1-AUTHORITY-REVIEW-20261006/20261006-g03.json",
+    "review_gate": "PASS; independently accepted by peer review and parent receipt/identity verification"
+  },
+  "base": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "dependency_source": {
+    "task": "H3-E01",
+    "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+  },
+  "candidate_branch": "implementation/e02-mat1-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/E02-MAT1/g01.json",
+  "write_domain": [
+    "src/gate3/functional_prototype.py",
+    "src/gate3/refinement.py",
+    "src/gate3/refinement_request.py",
+    "src/vip_fvs/refinement_adapter.py",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py",
+    ".orchestration/worker-receipts/E/E02-MAT1/g01.json"
+  ],
+  "operation": {
+    "mode": "EXACT_BLOB_REPLACEMENT_NO_MERGE",
+    "changed_product_path_count_must_equal": 7,
+    "must_not_merge_or_cherry_pick_E01_history": true,
+    "must_not_change_remaining_work_or_shared_controller_authority": true
+  },
+  "prewrite_guards": [
+    "fresh-fetched integration ref must equal 2cd6095587a957575f02c2b996e881ee26c6285a",
+    "exact H3-E01 authority must equal fe8bb575866522939d93a535ff1dab132bd25c4f / 63688e31fb063509ad23c64551dee519e2997b14",
+    "all seven current root blobs must equal required_root_blob in materialization-blob-map.json",
+    "all seven E01 blobs must equal required_e01_blob in materialization-blob-map.json",
+    "if any guard is stale or mismatched, do not write; return BLOCKED with exact evidence"
+  ],
+  "required_tests": [
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "exact changed-path set equals the seven product paths in write_domain",
+    "every candidate path blob equals required_e01_blob from the pinned materialization blob map",
+    "git diff --check"
+  ],
+  "required_terminal_status": "DONE|NEEDS_CONTEXT|BLOCKED|FAILED",
+  "receipt_requirements": [
+    "exact candidate SHA/tree",
+    "actual mode PEER_THREAD",
+    "requested Luna/Medium",
+    "observed routing NOT_EXPOSED if unavailable",
+    "test commands and results",
+    "changed path list",
+    "contract deltas/problems",
+    "non-force candidate and receipt push facts"
+  ],
+  "allowed_actions": [
+    "read exact current refs",
+    "perform exact seven-blob replacement",
+    "run only required focused tests/checks in available project environment",
+    "commit candidate and terminal receipt",
+    "non-force push candidate branch"
+  ],
+  "forbidden_actions": [
+    "touch or inspect .orchestration/remaining-work/runs/H3-E02/peer-worker-receipt.json in the old pre-v2 worktree",
+    "write outside exact seven product paths and exact terminal receipt path",
+    "merge/cherry-pick E01 history",
+    "modify .orchestration/remaining-work/**, shared Atlas/controller/project authority, or contract registry",
+    "widen ordinary H3-E02 write domain or change schemas/vip_fvs/review_bundle.json or schemas/vip_fvs/review_bundle.v2.json",
+    "launch H3-E02-R or E03",
+    "force push",
+    "provider/cloud calls",
+    "download/change/run models",
+    "protected/archive media",
+    "production render/export",
+    "Gate promotion",
+    "canonical-main integration",
+    "wait for chat or request same-thread recovery"
+  ],
+  "separation": {
+    "old_pre_v2_ordinary_e02": "PEER_WORKTREE_OWNERSHIP_AMBIGUOUS; no replacement ordinary H3-E02 writer is authorized",
+    "this_mat1_task": "separate seven-path H3-E01 dependency materialization; product paths are disjoint from the H3-E02-R write domain",
+    "b_minimal_plus_e02_vnext": "separate authority stream; do not inspect as authority or modify",
+    "e02_r": "locked until exact MAT1 candidate is independently reviewed and exact-verified",
+    "e03": "locked until actual accepted E02 successor outputs and consumer fingerprints are reconciled"
+  }
+}
