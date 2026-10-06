@@ -404,7 +404,8 @@
     ".orchestration/area-control/E/receipts/H3-E04-g17-candidate-review-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g17-candidate-exact-verify-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-g17-postwriter-gates-reconciliation-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E04-g17-consumer-fingerprint-dispatch-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E04-g17-consumer-fingerprint-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json"
   ],
   "updated_at": "2026-10-06T10:29:32+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
@@ -1173,7 +1174,7 @@
     "consumer_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
     "lane_record_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g17.json",
     "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
-    "status": "POSTWRITER_GATES_PASS_CONSUMER_RECONCILIATION_DISPATCH_READY",
+    "status": "ACCEPTED",
     "supersedes": "g16_VERIFIED_FAIL_AUTHORITY_RECORD_INCONSISTENCY",
     "worker_mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
@@ -1216,8 +1217,22 @@
     "consumer_fingerprint_task": ".orchestration/area-control/E/tasks/H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01.json",
     "consumer_fingerprint_branch": "reconciliation/h3-e04-g17-consumer-fingerprint-20261006-g01",
     "consumer_fingerprint_receipt": ".orchestration/worker-receipts/E/H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01/g01.json",
-    "consumer_fingerprint_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "consumer_fingerprint_status": "RESOLVED_RECONCILED",
     "consumer_fingerprint_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g17-consumer-fingerprint-dispatch-20261006-g01.json",
-    "consumer_fingerprint_client_thread_id": "client-new-thread:3d534252-ab8f-46d5-995d-9b5656580cc2"
-  }
+    "consumer_fingerprint_client_thread_id": "client-new-thread:3d534252-ab8f-46d5-995d-9b5656580cc2",
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+    "consumer_fingerprint_head": "d2480309922b8fbea6992a4557c9d5e709548283",
+    "accepted": true
+  },
+  "accepted_e04": {
+    "task_id": "H3-E04-MULTIPLACEMENT-PREVIEW",
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+    "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "terminal_head": "acdd476de0eac2c521300222463b695f5397446f",
+    "status": "ACCEPTED_AFTER_REVIEW_VERIFIED_PASS_AND_CONSUMER_RECONCILIATION",
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+    "e03_dependency_sha": "50065fd071c17b3d014c5e0990055511716dd374"
+  },
+  "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04"
 }
