@@ -16,5 +16,14 @@
   "assigned_worktree_visible_in_local_git_inventory": false,
   "thread_identity": "client-new-thread:7d454cbe-c883-4e51-a76b-a865c3e493d6",
   "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
-  "disposition": "No success/failure inferred. No duplicate review dispatched because quiescence is not established. Git remains the completion transport; continue independent work only."
+  "disposition": "No success/failure inferred. No duplicate review dispatched because quiescence is not established. Git remains the completion transport; continue independent work only.",
+  "reconciliation": "SUPERSEDED_FOR_REDISPATCH_AFTER_QUIESCENCE_CHECK",
+  "quiescence_check": {
+    "remote_branch_head": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "assigned_worktree_visible": false,
+    "task_visible_in_single_thread_inventory_read": false,
+    "terminal_receipt_present": false,
+    "conclusion": "No provisioned local review worker or durable work existed at checkpoint; no candidate or review work was discarded."
+  },
+  "redispatch_task_packet": ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g03.json"
 }
