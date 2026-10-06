@@ -33,12 +33,30 @@
         "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json"
       },
       "consumed_contracts_match_e04": [
-        {"id": "gate3_qc", "fingerprint": "e9161a659625dea00fb2b2cb5d269c2cc56de5af"},
-        {"id": "gate3_reconciliation", "fingerprint": "a2e524da259598a8252185df41ea94e023947f80"},
-        {"id": "real_source_fvs_reconciliation", "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"},
-        {"id": "vip_fvs_preview_verifier", "fingerprint": "da5145cc94ccc7186978151113680b210d1a0e67"},
-        {"id": "vip_fvs_preview_qc", "fingerprint": "9b42e82439318fbbe1a0372eba8d1793d33a5442"},
-        {"id": "vip_fvs_preview_receipt", "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260"}
+        {
+          "id": "gate3_qc",
+          "fingerprint": "e9161a659625dea00fb2b2cb5d269c2cc56de5af"
+        },
+        {
+          "id": "gate3_reconciliation",
+          "fingerprint": "a2e524da259598a8252185df41ea94e023947f80"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_preview_verifier",
+          "fingerprint": "da5145cc94ccc7186978151113680b210d1a0e67"
+        },
+        {
+          "id": "vip_fvs_preview_qc",
+          "fingerprint": "9b42e82439318fbbe1a0372eba8d1793d33a5442"
+        },
+        {
+          "id": "vip_fvs_preview_receipt",
+          "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260"
+        }
       ],
       "checks": {
         "g01_missing_e03_tree_pinned_by_g02": true,
@@ -69,7 +87,10 @@
     "candidate_sha": "9926f24349f14fbac3d232d30bc0fea0ec0ba431",
     "finding_id": "H3-E05-PREWRITER-REVIEW-20261007-G03-APPROVE",
     "disposition": "APPROVE",
-    "unlocks": ["H3-E05-VERIFIER-QC-WRITER-20261007-G03", "H3-E05-RECEIPT-WRITER-20261007-G03"]
+    "unlocks": [
+      "H3-E05-VERIFIER-QC-WRITER-20261007-G03",
+      "H3-E05-RECEIPT-WRITER-20261007-G03"
+    ]
   },
-  "push_status": "PENDING_NON_FORCE_PUSH"
+  "push_status": "PUSHED_NON_FORCE"
 }
