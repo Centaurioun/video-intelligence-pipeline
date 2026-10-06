@@ -1,0 +1,30 @@
+{
+  "schema_version": "remaining-work-lane-state.v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-VERIFIER-QC-WRITER-20261007-G05",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "base_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "base_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "branch": "execution/h3-e05-verifier-qc-20261007-g05",
+  "write_mode": "EXCLUSIVE",
+  "owned_paths": [
+    "src/vip_fvs/real_preview_verifier.py",
+    "src/vip_fvs/real_preview_qc.py",
+    "tests/vip_fvs/unit/test_real_preview_qc.py",
+    ".orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g05.json",
+    ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G05/g05.json"
+  ],
+  "status": "DONE",
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "result": "55 passed"
+  },
+  "diff_check": "PASS",
+  "contract_deltas": [],
+  "open_problems": [],
+  "durable_handoff": "terminal-receipt"
+}

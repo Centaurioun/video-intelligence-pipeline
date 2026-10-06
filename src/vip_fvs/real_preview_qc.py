@@ -13,12 +13,14 @@ class TechnicalQCReport:
     verification_artifact_id: str
     reason_codes: tuple[str, ...]
     checks: tuple[dict[str, Any], ...]
+    evidence_class: str = "MEASURED"
     production_eligible: bool = False
     export_eligible: bool = False
 
     def to_record(self) -> dict[str, Any]:
         return {"status": self.status, "verification_artifact_id": self.verification_artifact_id,
                 "reason_codes": list(self.reason_codes), "checks": list(self.checks),
+                "evidence_class": "MEASURED",
                 "production_eligible": False, "export_eligible": False,
                 "NOT_OBSERVED": ["visual editorial suitability", "production render correctness",
                                   "audio observation", "provider/cloud inference"]}
@@ -37,16 +39,25 @@ class TechnicalQC:
         if verification.production_eligible or verification.export_eligible:
             reasons.append("INVALID_SCOPE")
         observed_streams = verification.measured_output_streams if measured_output_streams is None else measured_output_streams
-        if observed_streams != 1:
+        if (isinstance(observed_streams, bool) or not isinstance(observed_streams, int)
+                or observed_streams != 1):
             reasons.append("OUTPUT_STREAM_NOT_OBSERVED")
         if verification.measured_output_timebase is None or verification.measured_output_duration_ticks is None:
             reasons.append("OUTPUT_TIMING_NOT_OBSERVED")
-        elif (verification.expected_output_duration_ticks is not None
-              and verification.measured_output_duration_ticks != verification.expected_output_duration_ticks):
+        elif verification.expected_output_duration_ticks is None:
+            reasons.append("EXPECTED_DURATION_NOT_BOUND")
+        elif verification.measured_output_duration_ticks != verification.expected_output_duration_ticks:
             reasons.append("OUTPUT_TIMING_CONTRADICTION")
         status = "PASS" if not reasons else "BLOCKED"
-        checks = tuple({"check": name, "result": "PASS" if not reasons else "BLOCKED"}
-                       for name in ("independent_verification", "output_stream_identity", "output_timing", "nonproduction_scope"))
+        checks = tuple(
+            {"check": name, "result": "BLOCKED" if blocked else "PASS", "evidence_class": "MEASURED"}
+            for name, blocked in (
+                ("independent_verification", any(r in reasons for r in ("VERIFIER_NOT_PASS", "VERIFIER_NOT_INDEPENDENT"))),
+                ("output_stream_identity", "OUTPUT_STREAM_NOT_OBSERVED" in reasons),
+                ("output_timing", any(r in reasons for r in ("OUTPUT_TIMING_NOT_OBSERVED", "EXPECTED_DURATION_NOT_BOUND", "OUTPUT_TIMING_CONTRADICTION"))),
+                ("nonproduction_scope", "INVALID_SCOPE" in reasons),
+            )
+        )
         return TechnicalQCReport(status, verification.artifact_id, tuple(reasons), checks)
 
 
