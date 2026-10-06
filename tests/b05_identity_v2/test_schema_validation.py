@@ -105,3 +105,70 @@ def test_integer_schema_rejects_boolean():
     instance["schema_version"] = True
     result = validate_instance(instance, "h3-b05-processor-binding.v1")
     assert result.status == "INVALID"
+
+
+def _owner_attestation(status="APPROVED_FOR_EXACT_LOCAL_PURPOSE"):
+    schema = json.loads((ROOT / "owner-attestation.v2.json").read_text())
+    instance = _sample(schema)
+    instance["status"] = status
+    instance["decision_timestamp_utc"] = None if status in {"PENDING", "UNRESOLVED"} else "2026-01-01T00:00:00Z"
+    return instance
+
+
+def test_approved_attestation_requires_timestamp():
+    value = _owner_attestation(); value["decision_timestamp_utc"] = None
+    assert validate_instance(value, "b05-owner-attestation.v2").status == "INVALID"
+
+
+def test_approved_attestation_requires_authority_ref():
+    value = _owner_attestation(); value.pop("owner_decision_ref")
+    assert validate_instance(value, "b05-owner-attestation.v2").status == "INVALID"
+
+
+def test_declined_attestation_requires_timestamp():
+    value = _owner_attestation("DECLINED"); value["decision_timestamp_utc"] = None
+    assert validate_instance(value, "b05-owner-attestation.v2").status == "INVALID"
+
+
+def test_declined_attestation_requires_authority_ref():
+    value = _owner_attestation("DECLINED"); value.pop("owner_decision_ref")
+    assert validate_instance(value, "b05-owner-attestation.v2").status == "INVALID"
+
+
+def test_revoked_attestation_requires_timestamp():
+    value = _owner_attestation("REVOKED"); value["decision_timestamp_utc"] = None
+    assert validate_instance(value, "b05-owner-attestation.v2").status == "INVALID"
+
+
+def test_revoked_attestation_requires_authority_ref():
+    value = _owner_attestation("REVOKED"); value.pop("owner_decision_ref")
+    assert validate_instance(value, "b05-owner-attestation.v2").status == "INVALID"
+
+
+def test_pending_attestation_allows_null_timestamp():
+    assert validate_instance(_owner_attestation("PENDING"), "b05-owner-attestation.v2").status == "VALID"
+
+
+def test_unresolved_attestation_allows_null_timestamp():
+    assert validate_instance(_owner_attestation("UNRESOLVED"), "b05-owner-attestation.v2").status == "VALID"
+
+
+def test_pending_attestation_accepts_valid_timestamp():
+    value = _owner_attestation("PENDING"); value["decision_timestamp_utc"] = "2026-01-01T00:00:00Z"
+    assert validate_instance(value, "b05-owner-attestation.v2").status == "VALID"
+
+
+def test_unresolved_attestation_accepts_valid_timestamp():
+    value = _owner_attestation("UNRESOLVED"); value["decision_timestamp_utc"] = "2026-01-01T00:00:00Z"
+    assert validate_instance(value, "b05-owner-attestation.v2").status == "VALID"
+
+
+def test_attestation_rejects_unknown_key():
+    value = _owner_attestation(); value["unexpected"] = True
+    assert validate_instance(value, "b05-owner-attestation.v2").status == "INVALID"
+
+
+def test_gate_rejects_unknown_check_key():
+    schema = json.loads((ROOT / "admission-gate-result.v2.json").read_text())
+    value = _sample(schema); value["checks"]["unexpected"] = True
+    assert validate_instance(value, "b05-admission-gate-result.v2").status == "INVALID"
