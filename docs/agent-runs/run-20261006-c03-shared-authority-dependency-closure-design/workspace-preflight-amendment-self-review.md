@@ -29,6 +29,8 @@ The allowed behavior change is narrow:
 
 PASS.
 
+Verified explicitly: packet authentication is mandatory, workspace HEAD still must descend from exact overlay base_sha, ordinary/non-materialized ancestry checks remain unchanged, and historical E02 behavior remains covered.
+
 The exception cannot be reached by an unauthenticated overlay.
 
 The amendment does not change C03 product scope, dependency identities, DCM1 manifest, contract transition scope, owner decision A, or C04/C05 gating.
