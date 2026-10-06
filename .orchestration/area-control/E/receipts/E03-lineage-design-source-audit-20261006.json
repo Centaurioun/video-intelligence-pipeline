@@ -1,0 +1,42 @@
+{
+  "schema_version": "area-controller-read-only-audit-receipt-v1",
+  "receipt_id": "E03-lineage-design-source-audit-20261006",
+  "area": "E",
+  "worker_mode": "SUBAGENT",
+  "worker_mode_annotation": "LIGHTWEIGHT_READ_ONLY_COMPATIBILITY_AUDIT",
+  "task_id": "E03-LINEAGE-COMPATIBILITY-AUDIT-20261006",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "write_mode": "READ_ONLY",
+  "accepted_e03": {
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "real_plan_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "fresh_main_ref": {
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "role": "CURRENT_PROJECT_AUTHORITY_OBSERVATION"
+  },
+  "findings": [
+    "At accepted E03 SHA, RealPlanArtifacts includes single and multi-selection fields; the Gate-3 EditPlanRevision digest remains plan.digest and binds its own supersedes/derived_from_refs history but not ReviewBundle/HumanDecision record digests.",
+    "E03 construction validates exact ReviewBundle and HumanDecision pins and decision target revision; sealed v2 contains plan, placements, mappings, projected decisions, and their digests, but omits exact source-record digests.",
+    "Current local preview consumes plan.digest, placement digest, and mapping digest; E04 g11's accepted predecessor branch must be used for its multi-selection behavior, not the older main single-selection snapshot.",
+    "ReviewBundle is sealed with record_digest and dependency_digest; HumanDecisionArtifact is sealed with record_digest and pins bundle/refinement/source digest fields.",
+    "No current schemas/vip_fvs/real_plan.json exists at main SHA 9f95; do not add or cite a schema without finding a governing schema.",
+    "Minimal versioning recommendation: authenticate a distinct provenance-bearing envelope/type with its own record_digest, keep EditPlanRevision/plan.digest unchanged, and preserve current v1/v2 load behavior."
+  ],
+  "evidence_anchors": [
+    "accepted E03: src/vip_fvs/real_plan.py symbols RealPlanArtifacts, _validate_pins, build_real_edit_plan_from_selections, save_real_plan, _load_multi_record, load_real_plan",
+    "main 9f95: src/vip_fvs/local_preview.py::LocalPreviewAdapter.render_preview checks plan, placement, mapping digests",
+    "accepted E03: src/vip_fvs/review_bundle.py::ReviewBundle.record_digest and dependency_digest",
+    "accepted E03: src/vip_fvs/human_decision.py::HumanDecisionArtifact.record_digest and create_human_decision",
+    "E04 receipt consumer: src/vip_fvs/real_preview_receipt.py reload and decision/bundle cross-checks (version-specific base must be reconciled before reuse)"
+  ],
+  "not_observed": [
+    "No tests run by helper.",
+    "No runtime artifacts inspected.",
+    "Helper did not validate exact E04 multi-placement consumer behavior against its accepted branch."
+  ],
+  "terminal_status": "DONE",
+  "parent_disposition": "READ_ONLY_AUDIT_CONSUMED_AS_DESIGN_INPUT; NO_PRODUCT_OR_AUTHORITY_CHANGE"
+}
