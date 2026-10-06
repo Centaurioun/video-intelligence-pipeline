@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0064",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+    "terminal_branch_head": "f0a5ccc7178a8e3dcf6c29e5e4fe96d12a1e3ae3",
+    "writer_receipt_blob": "a975cb390419e6464d28f480ed779db7d93bfb0a",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "role": "test/tooling support only; not Task6 product replacement",
+    "changed_paths": [
+      "scripts/verify-remaining-work-atlas.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ]
+  },
+  "worker_branch": "verify/c03-task6-plan-test-verifier-repair-r2-areaC-v3-0064",
+  "worker_worktree": "/private/tmp/c03-task6-plan-test-verifier-verify-r2-areaC-v3-0064",
+  "exclusive_write_paths": [
+    ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-EXACT-VERIFICATION/areaC-v3-20261006-0064.json"
+  ],
+  "forbidden_scope": "Do not modify candidate code/tests or any other path; do not edit Task6 launch-pack/product candidate or any prior receipts; do not accept Task6, dispatch C03, or unlock C04/C05.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-EXACT-VERIFICATION/areaC-v3-20261006-0064.json",
+  "terminal_contract": {
+    "immutable_receipt": true,
+    "commit_once_then_non_force_push": true
+  },
+  "task": "Fresh exact verification of support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046. Verify the writer receipt blob and candidate tree/diff. Use a disposable worktree at candidate SHA; overlay only Task4 support files tests/scripts/test_remaining_work_contracts.py and tests/scripts/test_contract_transition_ledger_schema.py from accepted commit 1c3725039b0b844249d7273a4aed4ffaf3f1650e. Do not commit overlays. The Task5 accepted test behavior from 09259fc83bf7ead39d2b666912d1bf25824f5c72 is already incorporated into candidate test file. Run the exact five-file suite in this combined support context, canonical verifier --require-prompt-metadata against batch-009, diff check, and checks that A/B differ, exact authenticated C03 succeeds, ordinary/unauthenticated/stale/wrong-ref cases fail. Use existing project .venv Python 3.14/jsonschema 4.26 unless unavailable; record exact environment. Return VERIFIED_PASS only if all pass.",
+  "required_commands": [
+    "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+    "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    "git diff --check"
+  ]
+}

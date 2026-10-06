@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-candidate-checkpoint.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2",
+  "worker_generation": "areaC-v3-20261006-0062",
+  "worker_mode": "PEER_THREAD",
+  "candidate_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+  "candidate_tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+  "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+  "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+  "terminal_head": "f0a5ccc7178a8e3dcf6c29e5e4fe96d12a1e3ae3",
+  "writer_receipt_blob": "a975cb390419e6464d28f480ed779db7d93bfb0a",
+  "changed_paths": [
+    "scripts/verify-remaining-work-atlas.py",
+    "tests/scripts/test_verify_remaining_work_atlas.py"
+  ],
+  "status": "DONE; pending fresh support gates",
+  "verification_summary": {
+    "tdd_red": "2 failed, 1 passed, 64 deselected on exact base behavior",
+    "focused_green": "3 passed, 64 deselected",
+    "five_file_suite": "225 passed with exact accepted Task4 two-file overlay in disposable worktree",
+    "atlas_verifier": "PASS --require-prompt-metadata",
+    "diff_check": "PASS"
+  },
+  "task6_product_candidate": {
+    "sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "status": "GENERATED_NOT_DISPATCHED; UNACCEPTED"
+  },
+  "created_at": "2026-10-06T10:16:00Z"
+}

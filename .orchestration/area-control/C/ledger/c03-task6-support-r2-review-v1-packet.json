@@ -1,0 +1,45 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0063",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+    "terminal_branch_head": "f0a5ccc7178a8e3dcf6c29e5e4fe96d12a1e3ae3",
+    "writer_receipt_blob": "a975cb390419e6464d28f480ed779db7d93bfb0a",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "role": "test/tooling support only; not Task6 product replacement",
+    "changed_paths": [
+      "scripts/verify-remaining-work-atlas.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ]
+  },
+  "worker_branch": "review/c03-task6-plan-test-verifier-repair-r2-areaC-v3-0063",
+  "worker_worktree": "/private/tmp/c03-task6-plan-test-verifier-review-r2-areaC-v3-0063",
+  "exclusive_write_paths": [
+    ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-REVIEW/areaC-v3-20261006-0063.json"
+  ],
+  "forbidden_scope": "Do not modify candidate code/tests or any other path; do not edit Task6 launch-pack/product candidate or any prior receipts; do not accept Task6, dispatch C03, or unlock C04/C05.",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-REVIEW/areaC-v3-20261006-0063.json",
+  "terminal_contract": {
+    "immutable_receipt": true,
+    "commit_once_then_non_force_push": true
+  },
+  "task": "Fresh independent review of exact support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046. Read immutable writer receipt from exact terminal ref/blob above and assess approved plan A/B separation, TDD RED/GREEN evidence, exact Task4 test overlay provenance, Task5 v1.0.3 test preservation, exact overlay_ref classification, fail-closed ordinary/unauthenticated/stale/wrong-ref controls, and scope. Return APPROVE only if all are supported. This gate accepts support only and does not accept Task6.",
+  "review_result_vocabulary": [
+    "APPROVE",
+    "REQUEST_CHANGES",
+    "NEEDS_CONTEXT",
+    "BLOCKED"
+  ]
+}
