@@ -1016,7 +1016,7 @@
     "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
     "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
     "overlay_status": "ALREADY_ADOPTED; dependency fingerprint reconciled",
-    "status": "PREWRITER_REVIEW_AND_EXACT_VERIFICATION_DISPATCHED",
+    "status": "SUPERSEDED_BEFORE_WRITER_PACKET_PATH_COLLISION",
     "prior_generation": "g12_NEEDS_CONTEXT_RECONCILED_NO_PRODUCT_CHANGES",
     "worker_mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
@@ -1030,6 +1030,23 @@
     "verification_branch": "verification/h3-e04-g13-prewriter-20261006-g01",
     "verification_dispatch": ".orchestration/area-control/E/receipts/H3-E04-g13-prewriter-exact-verify-dispatch-20261006-g01.json",
     "verification_client_thread_id": "client-new-thread:06399ece-0222-46c3-9f33-9d367feefd7d",
-    "verification_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING"
+    "verification_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "supersession_reason": "Prewriter controller audit found lane_record_path still pointed to g12 lane record. Existing review/verification gate peers remain scoped to immutable g13 packet and will not gate writer/adoption."
+  },
+  "latest_e04_g14": {
+    "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g14.json",
+    "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g14",
+    "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g14",
+    "launch_base_sha": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "launch_base_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+    "accepted_e03_dependency_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "lane_record_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g14.json",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g14/g14.json",
+    "status": "PREPARED_REVIEW_AND_EXACT_VERIFICATION_PENDING",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium"
   }
 }
