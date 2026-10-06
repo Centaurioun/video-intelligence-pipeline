@@ -1,0 +1,68 @@
+{
+  "schema_version": "area-gate-packet.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R4",
+  "worker_generation": "areaC-v3-20261006-0055",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "branch": "repair/c03-materialized-base-recognition-areaC-v3-0046",
+    "sha": "2836bb45fe68c2f1e2a00ea1cc5bd460b2d732d4",
+    "tree": "134a465cb45276da68eb9dd5347d924bab0a219f",
+    "parent": "6689bc4828288750d1232f5a504ce35139a1d462",
+    "changed_paths": [
+      "scripts/remaining_work_materialized_base.py",
+      "tests/scripts/test_materialized_base_validation.py"
+    ]
+  },
+  "context": {
+    "reason": "The prior exact verifier correctly returned NEEDS_CONTEXT: accepted Task4 A activates H3-C03 v1.0.2, while the regression suite expects v1.0.3, which is present in the immutable Task5 B candidate.",
+    "task5_candidate_branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "task5_candidate_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "task5_candidate_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "task5_status": "Immutable candidate; independent review APPROVE; exact verification generation 0054 is pending. This candidate is a disposable test context only and is NOT ACCEPTED by this packet.",
+    "constraint": "Do not modify Task5 B or claim it accepted. No Task6 launch-pack dispatch or unlock follows from this packet alone."
+  },
+  "accepted_support_inputs": [
+    {
+      "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+      "paths": [
+        "tests/scripts/test_remaining_work_contracts.py",
+        "tests/scripts/test_contract_transition_ledger_schema.py"
+      ]
+    },
+    {
+      "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+      "paths": [
+        "tests/scripts/test_verify_remaining_work_atlas.py"
+      ]
+    }
+  ],
+  "verification_workspace": "/private/tmp/c03-verify-tooling-deepauth-20261006-g55",
+  "terminal_branch": "verify/c03-tooling-materialized-base-deep-auth-areaC-v3-0055",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R4/areaC-v3-20261006-0055.json",
+  "exclusive_write_paths": [
+    ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-DEEP-AUTH-EXACT-VERIFICATION-R4/areaC-v3-20261006-0055.json"
+  ],
+  "required_checks": [
+    "Fresh-fetch and verify exact candidate SHA/tree/parent, candidate branch tip, accepted review receipt, Task5 B context SHA/tree, accepted predecessor/contract identities, and each support-file blob.",
+    "Create a disposable workspace at Task5 B SHA 9296c5fd13ad3e09d020bc2d94d435959b70cdf2. Overlay only the two Task4 test files from 1c3725039b0b844249d7273a4aed4ffaf3f1650e and the verifier test file from 09259fc83bf7ead39d2b666912d1bf25824f5c72; confirm exact blobs and keep every candidate unchanged.",
+    "Run exactly: PYTHONPATH=src:scripts:. /private/tmp/c03-task4-task5-gate0-venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+    "Run scripts/verify-remaining-work-atlas.py --require-prompt-metadata, exact candidate-range git diff --check, effective Gitleaks, and scripts/verify-workspace.sh. Preserve and enumerate inherited workspace findings without changing verifier, allowlist, or reference-pack state.",
+    "Write one immutable terminal receipt on the assigned branch with actual PEER_THREAD mode, requested Luna/gpt-6-luna/Medium and observed routing separately, exact candidate/context identities, command outcomes, and push_status=PENDING_AT_RECEIPT_COMMIT. Commit once, non-force push, and verify remote branch plus receipt blob without editing the receipt afterward."
+  ],
+  "forbidden": "Do not modify tooling candidate, Task5 B candidate, Task4 A, test-support candidates, source/test/schema/plan/spec files, Atlas/controller authority, canonical main, another area, C04/C05, or any prior immutable receipt. Do not launch Task6 or claim Task5 accepted. No force push or post-terminal receipt edit.",
+  "terminal_results": [
+    "VERIFIED_PASS",
+    "VERIFIED_FAIL",
+    "NEEDS_CONTEXT",
+    "BLOCKED"
+  ],
+  "created_at": "2026-10-06T08:50:16Z"
+}
