@@ -248,6 +248,39 @@ class LocalPreviewAdapter:
     def __init__(self, *, runner: Callable[..., Any] | None = None):
         self.runner = runner or subprocess.run
 
+    def render_plan_preview(self, artifacts: RealPlanArtifacts, *, authorization: PreviewAuthorization,
+                            source_paths: Mapping[str, str | os.PathLike[str]],
+                            output_root: str | os.PathLike[str],
+                            ffprobe_executable: str | os.PathLike[str],
+                            ffmpeg_executable: str | os.PathLike[str],
+                            timeout_seconds: float | None = None,
+                            producer_attempt_id: str = "") -> PreviewArtifact:
+        """Preview an accepted successor plan through the existing bounded renderer.
+
+        This entry point deliberately admits a one-placement successor only.  Its
+        source is selected by the exact pinned revision id, then all existing
+        authorization, byte-integrity, tool, staging, and output-measurement
+        checks remain in force.
+        """
+        if not isinstance(artifacts, RealPlanArtifacts):
+            raise _refuse("MISSING_AUTHORIZATION")
+        if artifacts.plan.plan_revision < 2:
+            raise _refuse("PLAN_REVISION_REQUIRED")
+        placements = artifacts.placements or (artifacts.placement,)
+        mappings = artifacts.mappings or (artifacts.mapping,)
+        if len(placements) != 1 or len(mappings) != 1:
+            raise _refuse("UNSUPPORTED_PLAN_LAYOUT", "only one contiguous video placement is supported")
+        revision_id = artifacts.plan.pinned_refinements[mappings[0].source_refinement_id]["source_revision_id"]
+        source = source_paths.get(revision_id)
+        if source is None:
+            raise _refuse("SOURCE_REVISION_REQUIRED", revision_id)
+        return self.render_preview(
+            artifacts, authorization=authorization, source_path=source,
+            output_root=output_root, ffprobe_executable=ffprobe_executable,
+            ffmpeg_executable=ffmpeg_executable, timeout_seconds=timeout_seconds,
+            producer_attempt_id=producer_attempt_id,
+        )
+
     def render_preview(self, artifacts: RealPlanArtifacts, *, authorization: PreviewAuthorization,
                        source_path: str | os.PathLike[str], output_root: str | os.PathLike[str],
                        ffprobe_executable: str | os.PathLike[str],

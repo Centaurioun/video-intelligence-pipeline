@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-import tempfile
 import copy
 import subprocess
 
@@ -12,9 +11,15 @@ import pytest
 
 from tests.vip_fvs.unit.test_review_bundle import payload
 from vip_fvs.human_decision import create_human_decision
-from vip_fvs.real_plan import build_real_edit_plan
+from vip_fvs.real_plan import RealPlanSelection, build_real_edit_plan, build_real_edit_plan_from_selections
 from vip_fvs.review_bundle import ReviewBundle
 from vip_fvs.local_preview import LocalPreviewAdapter, PreviewAuthorization, PreviewRefusal, tool_configuration_digest
+from gate3.container import parse_iso_bmff_timing
+from gate3.pts import PtsTable
+from gate3.rational import TimeBase
+from gate3.refinement import refine
+from gate3.authority import RECORD_KIND_REFINEMENT, evidence_digest as refinement_evidence_digest
+from tests.vip_fvs.unit.test_real_source_temporal_authority import _identity_for_measured_request
 
 
 FFMPEG = Path("/opt/homebrew/bin/ffmpeg")
@@ -55,27 +60,39 @@ def test_adapter_real_tools_generated_media_lifecycle(tmp_path: Path):
          "-video_track_timescale", "1000", str(source)], check=True, capture_output=True,
     )
     source_sha = hashlib.sha256(source.read_bytes()).hexdigest()
+    measured = parse_iso_bmff_timing(source)
+    assert measured["source_bytes_sha256"] == source_sha
+    assert measured["stream_index"] == 0
+    assert measured["media_timescale"] == 1000
+    assert tuple(measured["pts_ticks"]) == (0, 40, 80)
+    raw_probe = subprocess.run(
+        [str(FFPROBE), "-v", "error", "-of", "json", "-show_streams", "-show_format",
+         "-show_frames", str(source)], check=True, capture_output=True,
+    ).stdout
+    observed_probe = json.loads(raw_probe)
+    assert observed_probe["streams"][0]["time_base"] == "1/1000"
+    observed_pts = tuple(sorted({int(frame["best_effort_timestamp"])
+                                 for frame in observed_probe["frames"]
+                                 if frame.get("stream_index") == 0 and frame.get("best_effort_timestamp") is not None}))
+    assert observed_pts == tuple(measured["pts_ticks"])
     probe = tmp_path / "source-probe.json"
-    probe.write_text(json.dumps({"source_bytes_sha256": source_sha, "stream_index": 0,
-                                 "media_timescale": 1000, "pts_ticks": [0, 40, 80],
-                                 "frames": [{"stream_index": 0, "best_effort_timestamp": str(v)}
-                                            for v in (0, 40, 80)]},
-                                sort_keys=True, separators=(",", ":")) + "\n")
+    probe.write_bytes(raw_probe)
     probe_digest = hashlib.sha256(probe.read_bytes()).hexdigest()
-    refinement = json.loads((Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-refinement.json").read_text())
-    refinement.update({"refinement_id": "generated-real-tools-refinement",
-                       "source_revision_id": "generated-real-tools-rev",
-                       "source_content_digest": source_sha,
-                       "source_probe_artifact_ref": str(probe), "source_probe_digest": probe_digest,
-                       "stream_index": 0, "start_ticks": 40, "end_ticks": 80})
-    refinement["validation_results"][-1].update({"source_bytes_sha256": source_sha,
-                                                   "container_path": str(source),
-                                                   "origin": {"kind": "named_bytes", "ref": str(source)},
-                                                   "byte_authority": {"container_path": str(source),
-                                                                       "measurement_artifact_path": None,
-                                                                       "selected_stream_index": 0}})
-    from gate3 import authority as gate3_authority
-    refinement["evidence_digest"] = gate3_authority.evidence_digest(gate3_authority.RECORD_KIND_REFINEMENT, refinement)
+    request_identity = _identity_for_measured_request(
+        {}, source_revision_id="generated-real-tools-rev", source_locator=str(source.resolve()),
+        source_digest=source_sha, stream_index=0, start_pts=40, end_pts=80,
+    )
+    refinement = refine(
+        PtsTable(TimeBase(1, measured["media_timescale"]), tuple(measured["pts_ticks"])), (40, 80),
+        attempt_id="attempt-refinement-1", tool_identity={"tool": "generated-fixture"},
+        time_domain="source_pts", precision="source-pts", source_revision_id="generated-real-tools-rev",
+        source_content_digest=source_sha, stream_index=0, container_path=str(source),
+        request_identity=request_identity,
+    )
+    assert not refinement.get("blocked")
+    refinement["source_probe_artifact_ref"] = str(probe)
+    refinement["source_probe_digest"] = probe_digest
+    refinement["evidence_digest"] = refinement_evidence_digest(RECORD_KIND_REFINEMENT, refinement)
     evidence = tmp_path / "source-refinement.json"
     evidence.write_text(json.dumps(refinement, sort_keys=True, separators=(",", ":")) + "\n")
     evidence_digest = refinement["evidence_digest"]
@@ -83,8 +100,16 @@ def test_adapter_real_tools_generated_media_lifecycle(tmp_path: Path):
     raw["source"].update({"source_sha256": source_sha, "source_byte_count": source.stat().st_size,
                            "source_revision_id": "generated-real-tools-rev", "probe_artifact_ref": str(probe),
                            "probe_digest": probe_digest, "timebase": {"num": 1, "den": 1000}})
-    raw["refinement"].update({"refinement_id": "generated-real-tools-refinement",
+    raw["generation"]["attempt_id"] = refinement["attempt_id"]
+    raw["refinement"].update({"refinement_id": refinement["refinement_id"],
                                "source_revision_id": "generated-real-tools-rev",
+                               "selected_stream_index": refinement["stream_index"],
+                               "source_pts_interval": {"start": refinement["start_ticks"],
+                                                       "end": refinement["end_ticks"],
+                                                       "time_domain": "source_pts",
+                                                       "endpoint_semantics": "half_open"},
+                               "timebase": refinement["time_base"],
+                               "attempt_id": refinement["attempt_id"],
                                "evidence_artifact_ref": str(evidence), "evidence_digest": evidence_digest})
     bundle = ReviewBundle.create(raw, run_id="generated-real-tools-run", bundle_id="generated-real-tools-bundle",
                                  created_at="2026-09-21T12:00:00Z")
@@ -92,6 +117,23 @@ def test_adapter_real_tools_generated_media_lifecycle(tmp_path: Path):
                                      principal_kind="human", principal_ref="human:test",
                                      decision_class="ACCEPT", rationale="Generated adapter lifecycle.", target_plan_revision=1)
     artifacts = build_real_edit_plan(bundle, decision, plan_id="generated-real-tools-plan", plan_revision=1)
+    successor_decision = create_human_decision(
+        bundle=bundle, decision_id="generated-real-tools-decision-r2", principal_kind="human",
+        principal_ref="human:test", decision_class="ACCEPT", rationale="Generated plan revision preview.",
+        target_plan_revision=2,
+    )
+    successor = build_real_edit_plan_from_selections(
+        [RealPlanSelection(bundle, successor_decision, timeline_start_ticks=0)],
+        plan_id="generated-real-tools-plan", plan_revision=2, prior_revision=artifacts.plan,
+    )
+    successor_auth = _authorization(successor, source, tmp_path / "successor-preview-output")
+    successor_preview = LocalPreviewAdapter().render_plan_preview(
+        successor, authorization=successor_auth, source_paths={"generated-real-tools-rev": source},
+        output_root=successor_auth.output_root, ffprobe_executable=FFPROBE,
+        ffmpeg_executable=FFMPEG, producer_attempt_id="generated-real-tools-plan-producer",
+    )
+    assert successor_preview.output_path.is_file()
+    assert successor_preview.plan_digest == successor.plan_digest
     before = hashlib.sha256(source.read_bytes()).hexdigest()
     output_root = tmp_path / "preview-output"
     authorization = _authorization(artifacts, source, output_root)
