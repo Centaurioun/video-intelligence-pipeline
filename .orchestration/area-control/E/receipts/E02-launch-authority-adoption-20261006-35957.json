@@ -1,0 +1,64 @@
+{
+  "schema_version": "e02-reconciled-authority-adoption-v1",
+  "receipt_id": "E02-launch-authority-adoption-20261006-35957",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "goal_id": "E02_RECONCILED_LAUNCH_AND_AREA_CONTINUATION",
+  "coordination_ref": "refs/heads/controller/area/E",
+  "coordination_head_before_adoption": "9892e4c94696d71c3272721af8a502e48495752e",
+  "ownership": {
+    "controller_generation": "E-main-20261005T232713+0300",
+    "writer_ownership": "CLAIMED",
+    "active_tasks_before_adoption": [],
+    "same_existing_controller_instance": true,
+    "reclaim_or_new_instance": "NOT_REQUIRED",
+    "coordination_head_matches_remote": true,
+    "worktree": "/private/tmp/area-controller-e-20261005",
+    "worktree_clean": true
+  },
+  "historical_terminal_evidence": {
+    "approved_package_checkpoint_sha": "1afa7d4ba275d3833ab8d26ff92ab0ccf987c1e4",
+    "verified_commit_state": "AREA_BLOCKED_INTERNAL",
+    "checkpoint_is_ancestor_of_current_area_head": true,
+    "later_current_area_head": "9892e4c94696d71c3272721af8a502e48495752e",
+    "later_previous_goal_state": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+    "prior_terminal_receipts_rewritten": false,
+    "history_preserved": true
+  },
+  "approved_reconciliation_package": {
+    "ref": "refs/heads/planning/e02-launch-authority-reconciliation-20261006",
+    "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "tree": "90eaa3f2761402c3c406bda58574bac9fc959945",
+    "status": "READY_FOR_E02_MAT1_EXECUTION",
+    "receipt": "docs/agent-runs/run-20261006-e02-launch-authority-reconciliation/reconciliation-receipt.json",
+    "authority_semantics": "ADDITIVE_E02_LAUNCH_RECONCILIATION_ONLY"
+  },
+  "runtime_package": {
+    "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+    "pinned_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "policy_blob": "e6bc03f29f1d60141302e51412042ef7b3777314",
+    "lifecycle_v2_blob": "82ee7ca922ce44e0d39581499f42419d32cc8e69",
+    "runtime_sha_is_ancestor_of_fresh_remote_package_ref": true
+  },
+  "project_authority": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "planning_reconciliation": "35957c79959c8b17dbd67b23d94200e3f5ad42d9"
+  },
+  "historical_e02_launch": {
+    "old_base": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "disposition": "DIAGNOSTIC_ONLY_NOT_LAUNCH_AUTHORITY",
+    "old_pre_v2_worktree": "UNTOUCHED; DIAGNOSTIC_ONLY; NOT_USED"
+  },
+  "new_goal_transition": {
+    "from_current_previous_goal": "MAXIMALLY_ADVANCED_WITH_DEFERRED_SEAMS",
+    "to": "RUNNING",
+    "scope": "Only this new reconciled launch-authority Goal",
+    "old_e02_execution_success_claimed": false
+  },
+  "existing_seam_evidence": {
+    "request_id": "REQ-20261006-E-SEAM-0001",
+    "status": "PRESERVED_OPEN; downstream E03 authority gate remains separate"
+  },
+  "canonical_authority_mutation": false
+}
