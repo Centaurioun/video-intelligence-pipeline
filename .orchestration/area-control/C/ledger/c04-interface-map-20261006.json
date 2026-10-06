@@ -1,0 +1,33 @@
+{
+  "schema_version": "area-readonly-audit.v1",
+  "area": "C",
+  "task_id": "H3-C04",
+  "worker_mode": "SUBAGENT",
+  "classification": "LIGHTWEIGHT_READ_ONLY_NON_GATING_EXPLORATION",
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "recorded_at": "2026-10-06T17:13:26Z",
+  "findings": {
+    "multi_source_lifecycle": "plan_multi_source_reconciliation sorts exact locator strings (UTF-8), orders add/change before unchanged/remove, isolates callback exceptions, protects same-digest moves when replacement fails; reconcile_multi_source_index binds C02 indexing plus exact persistent-index remove_source_location.",
+    "persistent_indexer": "index_one_source commits append and location association only on successful append; duplicate digests reuse existing vector rows; remove_source_location removes exact association without vector rewrite and supersedes only last-reference complete objects.",
+    "persistent_index_storage": "reconcile_vector_tail validates row/byte alignment, manifest-ahead and short-file states; truncates excess bytes only and repairs stale-lower metadata; WriterLock fails closed on concurrent writer.",
+    "compatibility_constraints": [
+      "exact locator strings with no canonicalization",
+      "preserve result/disposition schemas and per-operation failure isolation",
+      "do not promote MATCHED to MEASURED",
+      "do not rewrite SQLite/vector authority in journal",
+      "fail closed for corrupt/stale journal and invalid tail conditions"
+    ],
+    "parallelism": "Potential exclusive seams exist, but C04 frozen core and no further interfaces yet justify product/test dispatch before launch-overlay APPROVE and VERIFIED_PASS. Keep one writer on multi_source_recovery.py; storage/indexer read-only unless focused TDD proves a predecessor defect."
+  },
+  "source_paths": [
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/storage.py",
+    "src/vip_fvs/real_source_service.py"
+  ],
+  "product_writes": false,
+  "tests_run": false
+}
