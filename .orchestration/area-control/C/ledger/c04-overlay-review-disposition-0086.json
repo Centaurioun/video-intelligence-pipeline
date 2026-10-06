@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task": "H3-C04-LAUNCH-OVERLAY",
+  "gate": "INDEPENDENT_REVIEW",
+  "worker_generation": "areaC-v3-20261006-0086",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model_identity": "NOT_EXPOSED",
+  "disposition": "APPROVE",
+  "candidate_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+  "candidate_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+  "candidate_branch": "implementation/h3-c04-areaC-v3-0085",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C04-LAUNCH-OVERLAY-INDEPENDENT-REVIEW/areaC-v3-20261006-0086.json",
+  "terminal_head": "71bc15f903db19caeac5e4e09d55732e9f5dce82",
+  "remote_confirmation": "origin/review/c04-launch-overlay-areaC-v3-0086 equals terminal_head",
+  "key_checks": [
+    "exact candidate SHA/tree and two-path overlay scope",
+    "fresh canonical main and approved plan identities",
+    "C03 accepted candidate and distinct execution-base A/activation-head B",
+    "frozen C04 direct contracts match with no delta",
+    "locator semantics correctly excluded as C03-only",
+    "writer dispatch remains false pending both gates",
+    "0084 candidate and receipt preserved"
+  ]
+}
