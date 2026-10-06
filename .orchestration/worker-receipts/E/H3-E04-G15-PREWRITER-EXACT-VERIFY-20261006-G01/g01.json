@@ -1,0 +1,102 @@
+{
+  "schema_version": "area-controller-exact-verification-receipt-v1",
+  "task_packet_id": "H3-E04-G15-PREWRITER-EXACT-VERIFY-20261006-G01",
+  "target_task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g15",
+  "status": "VERIFIED_PASS",
+  "verifier": {
+    "mode": "PEER_THREAD",
+    "branch": "verification/h3-e04-g15-prewriter-20261006-g01",
+    "base_sha": "ca87f731dfd377a7b5e7da8ea84c739e7050ef81"
+  },
+  "packet": {
+    "path": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g15.json",
+    "blob": "0efa7b4f389e8368b2e3f29539aae11dca4ed5b6",
+    "verified_exact_blob": true
+  },
+  "candidate": {
+    "branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+    "head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+    "remote_branch_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "verified_exact_commit_tree_and_remote_ref": true
+  },
+  "accepted_e03": {
+    "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "source_path": "src/vip_fvs/real_plan.py",
+    "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "api": "vip_fvs.real_plan.rebind_real_plan_selections",
+    "api_present_in_pinned_candidate": true,
+    "accepted_commit_is_candidate_ancestor": true,
+    "acceptance_receipt_path": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    "acceptance_receipt_blob": "3a0e143d5aee093a067b59aadb4529865f2f80db"
+  },
+  "overlay_and_core": {
+    "overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-002.json",
+    "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "adoption_receipt_path": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-adoption-20261006-g01.json",
+    "adoption_receipt_blob": "40d0f9fded18cab532acfe2ecbb555fd6173c1bc",
+    "adoption_status": "ADOPTED_AFTER_REVIEW_AND_EXACT_VERIFICATION",
+    "frozen_core_json_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "frozen_core_markdown_blob": "1eb8c71cf85498bfa9d92f719213ef330e0b8f9a",
+    "overlay_and_core_pins_match": true
+  },
+  "consumer_reconciliation": {
+    "path": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json",
+    "blob": "c45f598f1945a58910b3d8bf52c176d2399b32ce",
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "reconciled_consumer_fingerprint": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+  },
+  "path_ownership": {
+    "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g15",
+    "candidate_branch_occurrences": 2,
+    "lane_record_path": ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g15.json",
+    "lane_record_path_occurrences": 2,
+    "candidate_terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g15/g15.json",
+    "candidate_terminal_receipt_path_occurrences": 3,
+    "candidate_lane_and_terminal_receipt_are_unique_to_g15": true,
+    "writer_allowed_paths_include_g15_receipt": true,
+    "writer_allowed_paths_exclude_prior_g12_receipt": true,
+    "verifier_write_domain": [
+      ".orchestration/worker-receipts/E/H3-E04-G15-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json"
+    ],
+    "no_product_edits_or_tests": true
+  },
+  "exact_base_tdd_red": {
+    "required": true,
+    "instruction": "Before edits, rerun the frozen g11 two-placement generated-plan target on the exact pinned g15 base commit; preserve exact command/output.",
+    "pinned_base_sha": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "pinned_base_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+    "exact_sha_and_tree_present": true,
+    "historical_g11_g12_red_explicitly_insufficient": true
+  },
+  "write_domain_tests_and_prohibitions": {
+    "write_domain_explicit": true,
+    "required_tests_explicit": true,
+    "prohibitions_explicit": true,
+    "synthetic_non_production_scope": true,
+    "exact_source_native_pts_and_timebase_contract_present": true
+  },
+  "verification_method": [
+    "Fresh git fetch --prune origin and remote ref comparison.",
+    "Exact Git object ID, tree, ancestry, and path blob checks; inspected pinned source for rebind_real_plan_selections.",
+    "Inspected adopted overlay, adoption receipt, frozen core, acceptance receipt, consumer reconciliation, task write domain, tests, exact-base RED instruction, and prohibitions.",
+    "Targeted rg search confirmed candidate/lane/terminal path identity in the g15 state and task authorities."
+  ],
+  "pre_push_checks": {
+    "git_diff_check": "PASS",
+    "receipt_json_parse": "PASS",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL_WITH_UNRELATED_BASELINE_FINDINGS",
+      "tracked_secret_scan": "PASS",
+      "findings": [
+        "Local branch is not main; verifier is main-worktree oriented.",
+        "Reference-pack source/map integrity is INPUT_NOT_AVAILABLE."
+      ]
+    }
+  },
+  "product_tests_run": false,
+  "failure_reasons": []
+}
