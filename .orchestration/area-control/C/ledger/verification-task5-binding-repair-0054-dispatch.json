@@ -19,6 +19,15 @@
     "disposition": "Preserve both versions. R4 independently reruns the exact check and will write a single immutable receipt."
   },
   "completion_transport": "One immutable Git terminal receipt; no chat wait.",
-  "dispatch_status": "PREPARED; pending checkpoint then top-level thread creation",
+  "dispatch_status": "ACCEPTED",
+  "dispatch_result": {
+    "thread_id": "01a11062-b422-7101-bc31-d1902091d8e4",
+    "host_id": "local",
+    "target": "projectless top-level peer thread",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
   "created_at": "2026-10-06T08:43:08Z"
 }
