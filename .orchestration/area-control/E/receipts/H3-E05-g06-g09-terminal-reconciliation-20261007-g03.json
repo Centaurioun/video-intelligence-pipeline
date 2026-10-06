@@ -1,0 +1,68 @@
+{
+  "schema_version": "area-e-terminal-reconciliation.v1",
+  "receipt_id": "H3-E05-G06-G09-TERMINAL-RECONCILIATION-20261007-G03",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "reconciled_at_utc": "2026-10-06T14:07:32.512862+00:00",
+  "owner_authorization_reconciled": {
+    "authorization": "AUTHORIZE_VERSIONED_E03_SUCCESSOR",
+    "receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "design_acceptance": ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-design-acceptance-20261006.json",
+    "plan_acceptance": ".orchestration/area-control/E/receipts/H3-E03-implementation-plan-acceptance-20261006-g02.json",
+    "candidate_acceptance": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    "disposition": "ALREADY_EXECUTED_AND_ACCEPTED; preserved E03 v2 at 9258dfcbb033e63d5658da49532879a28f3bec91; successor accepted at 50065fd071c17b3d014c5e0990055511716dd374"
+  },
+  "proposal_verification_reconciled": {
+    "task_packet": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03",
+    "receipt": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G03/g03.json",
+    "result": "VERIFIED_FAIL_SOURCE_OVERLAY_PIN_MISMATCH",
+    "controller_reconciliation": ".orchestration/area-control/E/receipts/H3-E03-plan-lineage-proposal-exact-verify-g03-terminal-reconciliation-20261006.json",
+    "disposition": "Corrected exact source pins were independently reviewed and verified in the accepted design/plan; the stale proposal pins were not adopted as authority."
+  },
+  "accepted_frontier": {
+    "e03_successor_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "e03_successor_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "e04_candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "e04_candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "e04_disposition": "ACCEPTED_GENERATED_SYNTHETIC_NON_PRODUCTION"
+  },
+  "e05_reconciliation": {
+    "g06_adjudication": {
+      "branch": "reconciliation/e05-g06-quiescence-adjudication-20261007-g02",
+      "head": "a504be9dda1450355af9b22950f1fcc0798aa955",
+      "tree": "817a3b5c0406aa0cda4e92f52526120254e81c94",
+      "receipt": ".orchestration/worker-receipts/E/H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02/g02.json",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "status": "DONE",
+      "disposition": "QUIESCENCE_NOT_ESTABLISHED"
+    },
+    "g09_candidate": {
+      "branch": "execution/h3-e05-integrated-repair-20261007-g09",
+      "head": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+      "content": "EXACT_G05_BASE_ONLY_NO_PRODUCT_EDITS"
+    },
+    "g09_review": {
+      "branch": "review/h3-e05-integrated-repair-20261007-g09",
+      "head": "7649513ec593caa8d65f97355a24ad59d947a8b9",
+      "receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G09/g09.json",
+      "disposition": "NEEDS_WORK"
+    },
+    "g09_exact_verification": {
+      "branch": "verification/h3-e05-integrated-repair-20261007-g09",
+      "head": "39608a080fb5044dd4a703e33dfb43fe866d91cf",
+      "receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G09/g09.json",
+      "disposition": "NEEDS_CONTEXT"
+    },
+    "writer_dispatch": "PROHIBITED; G06 remains PEER_EXECUTION_UNOBSERVED and quiescence is not established",
+    "duplicate_writer": "NOT_DISPATCHED"
+  },
+  "area_disposition": {
+    "status": "AREA_BLOCKED_INTERNAL",
+    "reason": "E02, E03, and E04 are accepted; E05 has no independent safe work remaining while the accepted G06 peer is unobserved and its writer quiescence cannot be established. G09 review/verification independently confirm the dispatch gate remains closed. No additional product writer may enter the overlapping domain.",
+    "next_transition": "Resume only when a durable G06 terminal receipt or authoritative handle-missing plus no-writer-ownership evidence is available; then freshly reconcile and re-run G09 prewriter review/verification before any writer dispatch."
+  }
+}

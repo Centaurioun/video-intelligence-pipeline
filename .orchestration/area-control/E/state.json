@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:27:13+03:00",
   "coordination_ref": "refs/heads/controller/area/E",
-  "area_status": "RUNNING",
+  "area_status": "AREA_BLOCKED_INTERNAL",
   "goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -177,14 +177,15 @@
   ],
   "dependency_waits": [
     {
-      "dependency_id": "H3-E05-G06-QUIESCENCE-20261007-G01",
-      "kind": "PEER_TERMINAL_OR_QUIESCENCE_EVIDENCE",
-      "receipt_path": ".orchestration/worker-receipts/E/H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01/g01.json",
+      "dependency_id": "H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02",
+      "kind": "INTERNAL_PEER_QUIESCENCE_BLOCKER",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02/g02.json",
       "status": "QUIESCENCE_NOT_ESTABLISHED",
       "worker_mode": "PEER_THREAD",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
-      "completion_transport": "Git candidate/terminal receipt only"
+      "completion_transport": "Git candidate/terminal receipt only",
+      "controller_disposition": "AREA_BLOCKED_INTERNAL"
     }
   ],
   "open_outbound_request_ids": [],
@@ -434,9 +435,10 @@
     ".orchestration/area-control/E/receipts/AREA-E-WAITING-EXTERNAL-DEPENDENCY-20261006-01.json",
     ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-git-inventory.json",
     ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-dispatch.json",
-    ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-worktree-checkpoint.json"
+    ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-worktree-checkpoint.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g06-g09-terminal-reconciliation-20261007-g03.json"
   ],
-  "updated_at": "2026-10-06T14:03:00+00:00",
+  "updated_at": "2026-10-06T14:07:32.513148+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -1266,7 +1268,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "status": "AREA_BLOCKED_INTERNAL",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1473,7 +1475,8 @@
       ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-dispatch-reconciliation.json",
       ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-worktree-checkpoint.json",
       ".orchestration/area-control/E/receipts/H3-E05-g08-prewriter-gates-reconciliation.json",
-      ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-reconciliation.json"
+      ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-reconciliation.json",
+      ".orchestration/area-control/E/receipts/H3-E05-g06-g09-terminal-reconciliation-20261007-g03.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
     "product_writers_dispatched": true,
@@ -1515,7 +1518,7 @@
         "disposition_correction": ".orchestration/area-control/E/receipts/H3-E05-g06-unobserved-execution-correction.json"
       }
     ],
-    "frontier": "Independent G02 Luna Medium Git adjudication dispatched from a clean exact-base worktree. Product writer remains locked pending durable adjudication receipt.",
+    "frontier": "E02, accepted E03 successor, and accepted E04 are complete. G02 independently reconciled G06 as PEER_EXECUTION_UNOBSERVED with quiescence not established. G09 review NEEDS_WORK and exact verification NEEDS_CONTEXT; G09 remains at exact G05 base. No independent E task remains; no E05 writer may be dispatched.",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
@@ -1622,10 +1625,12 @@
         "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium",
-        "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+        "status": "TERMINAL_NEEDS_WORK_RECONCILED",
         "worktree_path": "/private/tmp/h3-e05-g09-review",
         "base_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
-        "base_tree": "01b6f4a81661565a249df3720f0634526fac79d5"
+        "base_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+        "terminal_head": "7649513ec593caa8d65f97355a24ad59d947a8b9",
+        "terminal_disposition": "NEEDS_WORK"
       },
       {
         "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G09",
@@ -1637,10 +1642,12 @@
         "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium",
-        "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+        "status": "TERMINAL_NEEDS_CONTEXT_RECONCILED",
         "worktree_path": "/private/tmp/h3-e05-g09-exact-verify",
         "base_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
-        "base_tree": "01b6f4a81661565a249df3720f0634526fac79d5"
+        "base_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+        "terminal_head": "39608a080fb5044dd4a703e33dfb43fe866d91cf",
+        "terminal_disposition": "NEEDS_CONTEXT"
       },
       {
         "task_packet_id": "H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01",
@@ -1671,7 +1678,7 @@
     "prepared_g09": {
       "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
       "worker_mode": "PEER_THREAD",
-      "status": "LOCKED_WAITING_G06_PEER_TERMINALITY_OR_QUIESCENCE_EVIDENCE",
+      "status": "LOCKED_G06_QUIESCENCE_NOT_ESTABLISHED_G09_GATES_TERMINAL_FAIL_CLOSED",
       "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
       "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
       "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
@@ -1694,18 +1701,29 @@
       "worktree_checkpoint": ".orchestration/area-control/E/receipts/H3-E05-g09-and-g06-worktree-checkpoint.json",
       "candidate_remote_ref": "origin/execution/h3-e05-integrated-repair-20261007-g09",
       "candidate_remote_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
-      "candidate_remote_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+      "candidate_remote_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+      "review_status": "NEEDS_WORK_RECONCILED",
+      "verification_status": "NEEDS_CONTEXT_RECONCILED"
     },
     "g06_quiescence_adjudication_g02": {
       "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02.json",
       "task_packet_sha256": "08e0c2dbec4172a87e7900232354e6a0f07ea2619377b1e0f5e74840b5b8b3f1",
       "inventory_path": ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-git-inventory.json",
       "inventory_sha256": "f076370857009c8d9390d7ae019500c3e5fe93ab41415464c08e964387a14a8e",
-      "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+      "status": "TERMINAL_RECONCILED_QUIESCENCE_NOT_ESTABLISHED",
       "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-dispatch.json",
       "thread_id": "01a11184-15fc-7930-bc76-91c320745908",
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
-      "worktree_checkpoint": ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-worktree-checkpoint.json"
-    }
-  }
+      "worktree_checkpoint": ".orchestration/area-control/E/receipts/H3-E05-g06-quiescence-adjudication-g02-worktree-checkpoint.json",
+      "terminal_branch": "reconciliation/e05-g06-quiescence-adjudication-20261007-g02",
+      "terminal_head": "a504be9dda1450355af9b22950f1fcc0798aa955",
+      "terminal_tree": "817a3b5c0406aa0cda4e92f52526120254e81c94",
+      "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02/g02.json",
+      "terminal_disposition": "QUIESCENCE_NOT_ESTABLISHED",
+      "controller_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g06-g09-terminal-reconciliation-20261007-g03.json"
+    },
+    "terminal_state": "AREA_BLOCKED_INTERNAL",
+    "terminal_receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-g09-terminal-reconciliation-20261007-g03.json"
+  },
+  "terminal_state": "AREA_BLOCKED_INTERNAL"
 }
