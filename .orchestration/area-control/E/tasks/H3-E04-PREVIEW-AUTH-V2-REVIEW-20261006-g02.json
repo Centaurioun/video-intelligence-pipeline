@@ -1,0 +1,84 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "authority": {
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "accepted_e03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91"
+  },
+  "base": {
+    "sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "tree": "13146aec830e9698a7b2ad68563fb43688e573ff"
+  },
+  "subject": {
+    "candidate_branch": "execution/h3-e04-preview-auth-v2-20261006-g02",
+    "candidate_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "candidate_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+    "launch_base_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "launch_base_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+    "terminal_branch_head": "fce640a79e1716211cec5d536ae66fa3ffd0ba91",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json"
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE_EVIDENCE_ONLY",
+    "allowed_paths": [
+      ".orchestration/remaining-work/runs/H3-E04/reviews/preview-auth-v2-g02.json",
+      ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g02/g02.json"
+    ],
+    "forbidden": [
+      "candidate files",
+      "frozen core",
+      "overlay",
+      "Atlas",
+      "global contract registry",
+      "other area refs",
+      "protected/archive media"
+    ]
+  },
+  "prohibitions": [
+    "No rendering or ffmpeg work",
+    "No protected/archive media",
+    "No provider/cloud/model download",
+    "No production/export/promotion",
+    "No canonical-main integration or shared authority edits",
+    "No system-wide installation"
+  ],
+  "terminal_contract": {
+    "allowed_status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "result": "REVIEW=APPROVE or REVIEW=CHANGES_REQUIRED",
+    "candidate_branch": "review/h3-e04-preview-auth-v2-review-20261006-g02",
+    "unique_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g02/g02.json",
+    "commit_and_non_force_push": true,
+    "immutable_after_terminal_commit": true,
+    "do_not_wait_for_parent_chat": true
+  },
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006-g02",
+  "task_id": "H3-E04-PREVIEW-AUTH-V2-REVIEW",
+  "candidate": {
+    "branch": "review/h3-e04-preview-auth-v2-review-20261006-g02",
+    "worktree": "/private/tmp/h3-e04-preview-auth-v2-review-20261006-g02"
+  },
+  "read_only": true,
+  "review_scope": [
+    "Confirm exact g02 product candidate paths are only src/vip_fvs/local_preview.py and tests/vip_fvs/unit/test_local_preview.py within the authorized phase domain.",
+    "Review type(value) is int validation for output_bytes, output_video_stream_count, output_timebase_num, output_timebase_den, and output_duration_ticks; check every v2 output integer field rejects bool before numeric comparisons.",
+    "Review regression tests exercise all five boolean fields and are meaningful against the base implementation.",
+    "Confirm singleton v1 digest compatibility and render_preview behavior are unchanged.",
+    "Confirm no schema, renderer, authority, provider, protected-media, production, or export scope changed.",
+    "Return REVIEW=APPROVE or REVIEW=CHANGES_REQUIRED with concrete findings and line/path references."
+  ]
+}

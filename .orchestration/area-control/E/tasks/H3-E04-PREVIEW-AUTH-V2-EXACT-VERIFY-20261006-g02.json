@@ -1,0 +1,83 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "authority": {
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "accepted_e03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91"
+  },
+  "base": {
+    "sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "tree": "13146aec830e9698a7b2ad68563fb43688e573ff"
+  },
+  "subject": {
+    "candidate_branch": "execution/h3-e04-preview-auth-v2-20261006-g02",
+    "candidate_sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "candidate_tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+    "launch_base_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "launch_base_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+    "terminal_branch_head": "fce640a79e1716211cec5d536ae66fa3ffd0ba91",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json"
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE_EVIDENCE_ONLY",
+    "allowed_paths": [
+      ".orchestration/remaining-work/runs/H3-E04/verification/preview-auth-v2-g02.json",
+      ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02/g02.json"
+    ],
+    "forbidden": [
+      "candidate files",
+      "frozen core",
+      "overlay",
+      "Atlas",
+      "global contract registry",
+      "other area refs",
+      "protected/archive media"
+    ]
+  },
+  "prohibitions": [
+    "No rendering or ffmpeg work",
+    "No protected/archive media",
+    "No provider/cloud/model download",
+    "No production/export/promotion",
+    "No canonical-main integration or shared authority edits",
+    "No system-wide installation"
+  ],
+  "terminal_contract": {
+    "allowed_status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "result": "VERIFICATION=VERIFIED_PASS or VERIFICATION=FAILED",
+    "candidate_branch": "verification/h3-e04-preview-auth-v2-20261006-g02",
+    "unique_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02/g02.json",
+    "commit_and_non_force_push": true,
+    "immutable_after_terminal_commit": true,
+    "do_not_wait_for_parent_chat": true
+  },
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02",
+  "task_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY",
+  "candidate": {
+    "branch": "verification/h3-e04-preview-auth-v2-20261006-g02",
+    "worktree": "/private/tmp/h3-e04-preview-auth-v2-verification-20261006-g02"
+  },
+  "verification_scope": [
+    "Independently fetch and bind candidate commit/tree to the g02 terminal receipt and exact launch base; distinguish product candidate commit e008ad4 from terminal branch head fce640a.",
+    "Verify ancestry, product changed paths and exact write-domain boundary.",
+    "Run: PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py; check git diff --check.",
+    "Verify v1 singleton digest/render compatibility and v2 strict integer/bool rejection across all five fields.",
+    "Verify this remains the data-model-only phase: no render execution, production eligibility, export, or authority changes.",
+    "Return VERIFICATION=VERIFIED_PASS or VERIFICATION=FAILED with exact evidence."
+  ]
+}
