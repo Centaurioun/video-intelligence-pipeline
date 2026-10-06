@@ -1,0 +1,109 @@
+{
+  "area": "C",
+  "base": {
+    "sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e"
+  },
+  "candidate": {
+    "branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+    "changed_paths": [
+      "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+      "scripts/preflight-remaining-work-launch.py",
+      "scripts/remaining_work_contracts.py",
+      "scripts/remaining_work_materialized_base.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py",
+      "tests/scripts/test_materialized_base_validation.py",
+      "tests/scripts/test_preflight_remaining_work_launch.py",
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "local_head_equals_origin_branch": true,
+    "push_status": "PUSHED_AND_VERIFIED",
+    "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83"
+  },
+  "effective_secret_scan": {
+    "bytes_scanned_approx": 37268,
+    "command": "gitleaks git --log-opts='da993f1f009486d9b092fa6325db965882cc2e09..fc781ca969606a374ec306a1ec753026c4f60450' --redact=100",
+    "commits_scanned": 2,
+    "exit_status": 0,
+    "findings": []
+  },
+  "routing": {
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED",
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium"
+  },
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "status": "DONE",
+  "task_packet_id": "C03-TOOLING-SUPPORT",
+  "tdd": {
+    "green_recovery": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py::test_exact_c03_v2_edge_three_validates_and_wrong_evidence_fails tests/scripts/test_materialized_base_validation.py::test_c03_profile_authenticates_exact_projection_and_generated_head tests/scripts/test_preflight_remaining_work_launch.py::test_authenticated_c03_projection_is_the_only_dependency_ancestry_exception",
+      "result": "3 passed in 2.80s"
+    },
+    "red_observations": [
+      {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_contract_transition_ledger_schema.py::test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot",
+        "result": "FAIL as expected: the v2 schema file was not present before implementation."
+      },
+      {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py::test_c03_profile_marker_is_explicit_and_missing_record_fails_closed",
+        "result": "FAIL as expected before implementation: is_materialized_base_candidate returned false for the exact C03 profile."
+      },
+      {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py::test_exact_c03_v2_edge_three_validates_and_wrong_evidence_fails",
+        "result": "Test-efficacy recovery on pre-implementation source at exact DCM1 base failed as expected with ledger_edge_missing and related v2 errors; chronological RED was NOT_OBSERVED."
+      },
+      {
+        "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_preflight_remaining_work_launch.py::test_authenticated_c03_projection_is_the_only_dependency_ancestry_exception",
+        "result": "Test-efficacy recovery on pre-implementation source at exact DCM1 base failed as expected with dependency_not_materialized:H3-C02; chronological RED was NOT_OBSERVED."
+      }
+    ]
+  },
+  "terminal_push": {
+    "branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+    "post_push_local_remote_equality_required": true,
+    "push_mode": "non-force",
+    "status_at_receipt_creation": "PENDING"
+  },
+  "tests": {
+    "baseline_after_exact_H3_B05_assertion_refresh": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "exit_status": 0,
+      "result": "218 passed in 111.91s"
+    },
+    "focused_ledger": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py",
+      "exit_status": 0,
+      "result": "73 passed in 71.48s"
+    },
+    "focused_materialized_base_and_preflight": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py",
+      "exit_status": 0,
+      "result": "85 passed in 44.08s"
+    },
+    "git_diff_check": "PASS",
+    "required_combined_regression": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "exit_status": 0,
+      "result": "223 passed in 127.79s"
+    }
+  },
+  "worker_generation": "areaC-v3-20261006-0010",
+  "worker_mode": "PEER_THREAD",
+  "workspace_verifier": {
+    "command": "scripts/verify-workspace.sh",
+    "exit_status": 1,
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+      "src/vip_fvs/multi_source_index.py outside current source allowlist (UNAUTHORIZED)",
+      "src/vip_fvs/semantic_index.py outside current source allowlist (UNAUTHORIZED)"
+    ],
+    "other_secret_check": "PASS: high-confidence secret scan has no tracked-file matches",
+    "summary": "Verifier reported 3 failure categories; verifier and allowlist were not changed."
+  }
+}
