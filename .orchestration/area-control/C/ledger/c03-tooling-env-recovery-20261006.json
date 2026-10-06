@@ -1,0 +1,69 @@
+{
+  "schema_version": "area-environment-recovery.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0009",
+  "worker_mode": "CONTROLLER_INLINE",
+  "failed_environment": {
+    "path": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "python": "3.11.9",
+    "missing_prerequisite": "jsonschema",
+    "exact_error": "ModuleNotFoundError: No module named 'jsonschema' during collection of tests/scripts/test_contract_transition_ledger_schema.py",
+    "worker_red_exit_status": 2
+  },
+  "root_cause": {
+    "environment": "The task packet selected .venv-gate0, whose Python 3.11.9 environment does not contain jsonschema.",
+    "command_path": "The approved plan's PYTHONPATH=src:. omits scripts/, although tests/scripts/test_remaining_work_contracts.py imports remaining_work_contracts from scripts/.",
+    "historical_pattern": ".orchestration/remaining-work/runs/contract-transition-ledger-v1/reconciliation.json records the working path PYTHONPATH=src:scripts:.."
+  },
+  "reused_environment": {
+    "path": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "python": "3.14.7",
+    "pytest": "8.3.3",
+    "jsonschema": "4.26.0",
+    "package_source": "Existing project-scoped environment; reused read-only.",
+    "install_or_sync_command": null,
+    "network_used": false,
+    "shared_environment_mutated": false
+  },
+  "preimplementation_baseline": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+    "exit_status": 1,
+    "passed": 217,
+    "failed": 1,
+    "duration_seconds": 106.85,
+    "failure": {
+      "test": "tests/scripts/test_verify_remaining_work_atlas.py::test_concrete_b04_transition_and_batch005_are_candidate_bound",
+      "assertion": "consumer['state'] == 'VERIFY_READY'",
+      "product_code_implemented": false,
+      "candidate_product_diff": false
+    }
+  },
+  "proven_current_authority_for_test_fixture": {
+    "base_commit": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "atlas_blob": "0b8530266c0623d6a29a6a2bcce2eb7eb6abac7a",
+    "test_blob": "47312b829a7e8d82a396a93bf68c8a26d5c2fa49",
+    "H3-B04_candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "H3-B04_produced_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "H3-B05_state": "VERIFIED",
+    "H3-B05_candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+    "H3-B05_candidate_tree": "386c3cdd5ad14fa79632ddcb123d64dace3604f4",
+    "H3-B05_verification_ref": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json",
+    "H3-B05_receipt_status": "VERIFIED_PASS",
+    "H3-B05_consumed_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "H3-B05_consumed_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+    "stale_test_expectations": {
+      "state": "VERIFY_READY",
+      "candidate_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+      "verification_ref": null
+    },
+    "minimal_authority_aligned_test_expectations": {
+      "state": "VERIFIED",
+      "candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json"
+    },
+    "interpretation": "The current exact DCM1 base contains a verified H3-B05 candidate that consumes the exact new H3-B04 produced contract fingerprints. The failing regression test still expects the predecessor pre-verification state/candidate. Only those stale fixture assertions may be updated; do not change Atlas, verifier behavior, or H3-B05 authority."
+  },
+  "next_command_template": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q <required Task3 suites>",
+  "created_at": "2026-10-06T03:15:58Z"
+}

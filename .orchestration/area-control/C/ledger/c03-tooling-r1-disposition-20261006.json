@@ -1,0 +1,36 @@
+{
+  "schema_version": "area-worker-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0009",
+  "worker_mode": "PEER_THREAD",
+  "candidate_branch": "integration/c03-tooling-20261006-areaC-v3-0001",
+  "candidate_remote_head": "892184da7c084cb77c98006404d9c4f643d8d31a",
+  "candidate_base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0009.json",
+  "terminal_receipt_blob": "7da2bc21e45ecee78861da5e19bfea6da4fd1bf2",
+  "terminal_status": "BLOCKED",
+  "product_candidate_created": false,
+  "changed_paths": [".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0009.json"],
+  "branch_reconciliation": "Exact terminal commit is remotely present at candidate_remote_head, parent is the DCM1 base, and its only changed path is the immutable worker receipt. The receipt's terminal_push field says PENDING; parent observed origin branch at the exact head, so durable evidence exists without attributing the push actor.",
+  "root_cause": "Assigned .venv-gate0 Python 3.11.9 environment lacks jsonschema, causing pytest collection to fail before any behavior test or implementation.",
+  "recovery_result": "An existing project .venv is available with Python 3.14.7, pytest 8.3.3, and jsonschema 4.26.0; no install or environment mutation is needed. Corrected PYTHONPATH and this interpreter ran 217 baseline tests, exposing one unrelated stale assertion in the required Atlas regression test; details are in c03-tooling-env-recovery-20261006.json.",
+  "effective_gitleaks": {
+    "command": "gitleaks git --log-opts='da993f1f009486d9b092fa6325db965882cc2e09..892184da7c084cb77c98006404d9c4f643d8d31a' --redact=100",
+    "exit_status": 0,
+    "commits_scanned": 1,
+    "bytes_scanned_approx": 5317,
+    "findings": []
+  },
+  "workspace_verifier": {
+    "exit_status": 1,
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity INPUT_NOT_AVAILABLE",
+      "src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py outside the current source allowlist"
+    ],
+    "verifier_or_allowlist_changed": false
+  },
+  "disposition": "Preserve this blocked generation and its receipt; do not discard its checkpoint. Re-dispatch remaining Task3 scope in generation 0010 using the existing compatible .venv and correct scripts import path, and permit only the precise stale B05 assertion refresh documented by exact current authority evidence.",
+  "created_at": "2026-10-06T03:15:58Z"
+}
