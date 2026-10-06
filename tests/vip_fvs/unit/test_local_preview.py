@@ -16,8 +16,68 @@ from tests.vip_fvs.unit.test_real_plan import _bundle
 from vip_fvs.human_decision import create_human_decision
 from vip_fvs.local_preview import (LocalPreviewAdapter, PreviewAuthorization, PreviewRefusal,
                                     tool_configuration_digest)
+from vip_fvs.local_preview import (PreviewSourcePin, canonical_digest, composition_digest,
+                                    placement_set_digest, source_set_digest)
 from vip_fvs.real_plan import build_real_edit_plan
 from vip_fvs.review_bundle import ReviewBundle
+
+
+def test_aggregate_digest_preimages_are_canonical_and_ordered():
+    plan_digest = "a" * 64
+    placements = ({"order_index": 0, "placement_digest": "b" * 64, "mapping_digest": "c" * 64},
+                  {"order_index": 1, "placement_digest": "d" * 64, "mapping_digest": "e" * 64})
+    placement_preimage = {"domain": "vip_fvs.preview-placement-set.v1", "plan_digest": plan_digest,
+                          "placements": list(placements)}
+    assert placement_set_digest(plan_digest, placements) == hashlib.sha256(
+        json.dumps(placement_preimage, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                   allow_nan=False).encode("utf-8")).hexdigest()
+    sources = (PreviewSourcePin("rev-1", "f" * 64, 12), PreviewSourcePin("rev-2", "0" * 64, 34))
+    source_preimage = {"domain": "vip_fvs.preview-source-set.v1", "sources": [
+        {"source_revision_id": "rev-1", "source_sha256": "f" * 64, "byte_count": 12},
+        {"source_revision_id": "rev-2", "source_sha256": "0" * 64, "byte_count": 34}]}
+    assert source_set_digest(sources) == canonical_digest(source_preimage)
+    assert source_set_digest(tuple(reversed(sources))) != source_set_digest(sources)
+    composition = {"domain": "vip_fvs.preview-composition.v1", "plan_digest": plan_digest,
+                   "timeline_domain": {"domain_id": "timeline-1", "time_base": {"num": 1, "den": 1000}},
+                   "audio_policy": "VIDEO_ONLY_DROP_AUDIO_V1", "placements": [
+        {"order_index": 0, "placement_id": "p0", "placement_digest": "b" * 64, "mapping_digest": "c" * 64,
+         "source_revision_id": "rev-1", "source_sha256": "f" * 64, "stream_index": 0,
+         "source_timebase": {"num": 1, "den": 1000}, "source_pts_start": 2,
+         "source_pts_end_exclusive": 8, "timeline_start_ticks": 0, "timeline_end_ticks": 6}]}
+    assert composition_digest(composition["plan_digest"], composition["timeline_domain"],
+                              composition["placements"]) == canonical_digest(composition)
+
+
+def test_v1_authorization_digest_preimage_remains_byte_compatible(tmp_path):
+    auth = PreviewAuthorization(
+        authorization_id="compat", policy_identity="policy", scope="NON_PRODUCTION_PREVIEW",
+        plan_digest="a" * 64, source_revision_id="rev-1", source_sha256="b" * 64,
+        placement_digest="c" * 64, mapping_digest="d" * 64, output_root=tmp_path,
+        ffprobe_tool_digest="e" * 64, ffmpeg_tool_digest="f" * 64, tool_config_digest="0" * 64)
+    preimage = {"authorization_id": "compat", "policy_identity": "policy", "scope": "NON_PRODUCTION_PREVIEW",
+                "plan_digest": "a" * 64, "source_revision_id": "rev-1", "source_sha256": "b" * 64,
+                "placement_digest": "c" * 64, "mapping_digest": "d" * 64, "output_root": str(tmp_path),
+                "issued_at": "", "expires_at": None, "revoked": False, "production_eligible": False,
+                "export_eligible": False, "timeout_seconds": 60.0, "max_output_bytes": 100_000_000,
+                "ffprobe_tool_digest": "e" * 64, "ffmpeg_tool_digest": "f" * 64,
+                "tool_config_digest": "0" * 64, "review_bundle_record_digest": "",
+                "review_bundle_dependency_digest": "", "human_decision_digest": "",
+                "review_bundle_ref": "", "decision_ref": ""}
+    legacy_bytes = json.dumps(preimage, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                              allow_nan=False).encode("utf-8")
+    assert auth.schema_version == "v1"
+    assert auth.compute_digest() == hashlib.sha256(legacy_bytes).hexdigest()
+
+
+def test_v2_authorization_rejects_malformed_aggregate_pins(tmp_path):
+    with pytest.raises(ValueError, match="placement_set_digest"):
+        PreviewAuthorization(
+            authorization_id="v2", policy_identity="policy", scope="NON_PRODUCTION_PREVIEW",
+            plan_digest="a" * 64, source_revision_id="", source_sha256="b" * 64,
+            placement_digest="c" * 64, mapping_digest="d" * 64, output_root=tmp_path,
+            ffprobe_tool_digest="1" * 64, ffmpeg_tool_digest="2" * 64, tool_config_digest="3" * 64,
+            schema_version="v2", placement_set_digest="bad", source_set_digest="e" * 64,
+            composition_digest="f" * 64, ordered_source_pins=(PreviewSourcePin("rev-1", "0" * 64, 1),))
 
 
 def _plan(monkeypatch):

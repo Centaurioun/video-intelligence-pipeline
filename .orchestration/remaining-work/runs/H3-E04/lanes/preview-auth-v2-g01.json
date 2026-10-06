@@ -1,0 +1,33 @@
+{
+  "schema_version": "h3-e04-preview-auth-v2-lane-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-20261006",
+  "candidate_generation": "g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "gpt-6-luna", "reasoning": "medium"},
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "base_sha": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+  "base_tree": "4c5e9650456b385e209ce52114cb7ac37832781e",
+  "scope": "Authorization and artifact aggregate data model plus unit tests only; no render behavior added.",
+  "design": [
+    "Canonical UTF-8 JSON digest helper uses sorted object keys, compact separators, ensure_ascii=false, allow_nan=false, and lowercase SHA-256.",
+    "Added ordered placement-set, unique source-set, and video-only contiguous composition digest domains.",
+    "PreviewAuthorization schema v1 retains its original digest preimage; schema v2 binds aggregate digests, ordered source pins, per-placement review/decision pins, tool pins, limits, canonical output root, scope, and false production/export flags.",
+    "PreviewArtifact schema v2 defines ordered inputs, aggregate/auth/tool/argv/output digests, measured output type fields, and a digest manifest; no rendered output is asserted."
+  ],
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+    "result": "RED: collection failed because PreviewSourcePin and aggregate digest APIs were not yet implemented."
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+    "result": "8 passed"
+  },
+  "diff_check": "git diff --check passed",
+  "changed_paths": [
+    "src/vip_fvs/local_preview.py",
+    "tests/vip_fvs/unit/test_local_preview.py",
+    ".orchestration/remaining-work/runs/H3-E04/lanes/preview-auth-v2-g01.json"
+  ],
+  "problems": [],
+  "contract_deltas": ["Implements only the authorization/artifact aggregate type and digest surface accepted by architecture review; rendering remains out of scope."]
+}

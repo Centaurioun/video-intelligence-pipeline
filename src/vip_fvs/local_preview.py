@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -33,7 +34,118 @@ def _sha(data: bytes) -> str:
 
 def _digest(value: Any) -> str:
     return _sha(json.dumps(value, sort_keys=True, separators=(",", ":"),
-                          ensure_ascii=False, allow_nan=False).encode())
+                          ensure_ascii=False, allow_nan=False).encode("utf-8"))
+
+
+def canonical_digest(value: Any) -> str:
+    """Return the canonical UTF-8 JSON SHA-256 used by aggregate v1 domains."""
+    return _digest(value)
+
+
+_DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def _require_digest(value: str, name: str) -> None:
+    if not isinstance(value, str) or not _DIGEST_RE.fullmatch(value):
+        raise ValueError(f"{name} must be a lowercase SHA-256 digest")
+
+
+@dataclass(frozen=True)
+class PreviewSourcePin:
+    source_revision_id: str
+    source_sha256: str
+    byte_count: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.source_revision_id, str) or not self.source_revision_id.strip():
+            raise ValueError("source_revision_id is required")
+        _require_digest(self.source_sha256, "source_sha256")
+        if isinstance(self.byte_count, bool) or not isinstance(self.byte_count, int) or self.byte_count <= 0:
+            raise ValueError("byte_count must be a positive integer")
+
+    def to_record(self) -> dict[str, Any]:
+        return {"source_revision_id": self.source_revision_id, "source_sha256": self.source_sha256,
+                "byte_count": self.byte_count}
+
+
+def placement_set_digest(plan_digest: str, placements: Any) -> str:
+    _require_digest(plan_digest, "plan_digest")
+    records = [dict(p) for p in placements]
+    indexes = [p.get("order_index") for p in records]
+    if any(isinstance(i, bool) or not isinstance(i, int) for i in indexes):
+        raise ValueError("placement order_index must be an integer")
+    if indexes != list(range(len(indexes))):
+        raise ValueError("placement order indexes must be unique and contiguous")
+    for item in records:
+        _require_digest(item.get("placement_digest"), "placement_digest")
+        _require_digest(item.get("mapping_digest"), "mapping_digest")
+        if set(item) != {"order_index", "placement_digest", "mapping_digest"}:
+            raise ValueError("placement set entry has unexpected fields")
+    return _digest({"domain": "vip_fvs.preview-placement-set.v1", "plan_digest": plan_digest,
+                    "placements": records})
+
+
+def source_set_digest(sources: Any) -> str:
+    records = [s.to_record() if isinstance(s, PreviewSourcePin) else dict(s) for s in sources]
+    seen: set[str] = set()
+    for item in records:
+        pin = PreviewSourcePin(item.get("source_revision_id"), item.get("source_sha256"), item.get("byte_count"))
+        if pin.source_revision_id in seen:
+            raise ValueError("source revision ids must be unique")
+        seen.add(pin.source_revision_id)
+        if set(item) != {"source_revision_id", "source_sha256", "byte_count"}:
+            raise ValueError("source set entry has unexpected fields")
+    return _digest({"domain": "vip_fvs.preview-source-set.v1", "sources": records})
+
+
+def composition_digest(plan_digest: str, timeline_domain: Mapping[str, Any], placements: Any,
+                       audio_policy: str = "VIDEO_ONLY_DROP_AUDIO_V1") -> str:
+    _require_digest(plan_digest, "plan_digest")
+    if audio_policy != "VIDEO_ONLY_DROP_AUDIO_V1":
+        raise ValueError("unsupported audio_policy")
+    records = [dict(p) for p in placements]
+    indexes = [p.get("order_index") for p in records]
+    if any(isinstance(i, bool) or not isinstance(i, int) for i in indexes) or indexes != list(range(len(indexes))):
+        raise ValueError("composition order indexes must be unique and contiguous")
+    if not isinstance(timeline_domain, Mapping) or not timeline_domain.get("domain_id"):
+        raise ValueError("timeline domain is required")
+    time_base = timeline_domain.get("time_base")
+    if not isinstance(time_base, Mapping) or any(isinstance(time_base.get(k), bool) or
+            not isinstance(time_base.get(k), int) or time_base[k] <= 0 for k in ("num", "den")):
+        raise ValueError("timeline time_base must contain positive integers")
+    expected_fields = {"order_index", "placement_id", "placement_digest", "mapping_digest",
+                       "source_revision_id", "source_sha256", "stream_index", "source_timebase",
+                       "source_pts_start", "source_pts_end_exclusive", "timeline_start_ticks", "timeline_end_ticks"}
+    prior_end = 0
+    for item in records:
+        if set(item) != expected_fields:
+            raise ValueError("composition placement fields do not match v1 contract")
+        if not isinstance(item["placement_id"], str) or not item["placement_id"].strip():
+            raise ValueError("placement_id is required")
+        _require_digest(item["placement_digest"], "placement_digest")
+        _require_digest(item["mapping_digest"], "mapping_digest")
+        _require_digest(item["source_sha256"], "source_sha256")
+        if not isinstance(item["source_revision_id"], str) or not item["source_revision_id"].strip():
+            raise ValueError("source_revision_id is required")
+        tb = item["source_timebase"]
+        if not isinstance(tb, Mapping) or any(isinstance(tb.get(k), bool) or not isinstance(tb.get(k), int)
+                or tb[k] <= 0 for k in ("num", "den")):
+            raise ValueError("source_timebase must contain positive integers")
+        if isinstance(item["stream_index"], bool) or not isinstance(item["stream_index"], int) or item["stream_index"] < 0:
+            raise ValueError("stream_index must be a nonnegative integer")
+        ticks = (item["source_pts_start"], item["source_pts_end_exclusive"],
+                 item["timeline_start_ticks"], item["timeline_end_ticks"])
+        if any(isinstance(t, bool) or not isinstance(t, int) for t in ticks):
+            raise ValueError("PTS and timeline ticks must be integers")
+        source_start, source_end, timeline_start, timeline_end = ticks
+        if source_end <= source_start or timeline_end - timeline_start != source_end - source_start:
+            raise ValueError("composition interval lengths must match")
+        if timeline_start != prior_end:
+            raise ValueError("composition timeline must be contiguous")
+        prior_end = timeline_end
+    return _digest({"domain": "vip_fvs.preview-composition.v1", "plan_digest": plan_digest,
+                    "timeline_domain": dict(timeline_domain), "audio_policy": audio_policy,
+                    "placements": records})
 
 
 def _refuse(reason: str, detail: str = "") -> PreviewRefusal:
@@ -125,13 +237,25 @@ class PreviewAuthorization:
     review_bundle_ref: str = ""
     decision_ref: str = ""
     record_digest: str = field(default="")
+    schema_version: str = "v1"
+    placement_set_digest: str = ""
+    source_set_digest: str = ""
+    composition_digest: str = ""
+    ordered_source_pins: tuple[PreviewSourcePin, ...] = ()
+    review_bundle_record_digests: tuple[str, ...] = ()
+    review_bundle_dependency_digests: tuple[str, ...] = ()
+    human_decision_digests: tuple[str, ...] = ()
+    audio_policy: str = "VIDEO_ONLY_DROP_AUDIO_V1"
 
     def __post_init__(self) -> None:
         if not self.authorization_id.strip() or not self.policy_identity.strip():
             raise ValueError("authorization identity is required")
         if self.scope != "NON_PRODUCTION_PREVIEW":
             raise ValueError("authorization scope must be NON_PRODUCTION_PREVIEW")
-        for name in ("plan_digest", "source_sha256", "placement_digest", "mapping_digest"):
+        if self.schema_version not in {"v1", "v2"}:
+            raise ValueError("unsupported authorization schema_version")
+        legacy_names = ("plan_digest", "source_sha256", "placement_digest", "mapping_digest")
+        for name in (legacy_names if self.schema_version == "v1" else ("plan_digest",)):
             value = getattr(self, name)
             if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
                 raise ValueError(f"{name} must be a SHA-256 digest")
@@ -147,8 +271,32 @@ class PreviewAuthorization:
             raise ValueError("preview authorization cannot grant production/export authority")
         if not isinstance(self.output_root, Path) or not self.output_root.is_absolute():
             raise ValueError("output_root must be an absolute Path")
-        if self.timeout_seconds <= 0 or self.max_output_bytes <= 0:
+        if (not isinstance(self.max_output_bytes, int) or isinstance(self.max_output_bytes, bool)
+                or self.timeout_seconds <= 0 or self.max_output_bytes <= 0):
             raise ValueError("preview limits must be positive")
+        if not math.isfinite(self.timeout_seconds):
+            raise ValueError("preview timeout must be finite")
+        if self.schema_version == "v2":
+            for name in ("placement_set_digest", "source_set_digest", "composition_digest"):
+                _require_digest(getattr(self, name), name)
+            if self.audio_policy != "VIDEO_ONLY_DROP_AUDIO_V1":
+                raise ValueError("unsupported audio_policy")
+            if not self.ordered_source_pins:
+                raise ValueError("v2 authorization requires ordered_source_pins")
+            if source_set_digest(self.ordered_source_pins) != self.source_set_digest:
+                raise ValueError("source_set_digest does not match ordered_source_pins")
+            for name, pins in (("review_bundle_record_digests", self.review_bundle_record_digests),
+                               ("review_bundle_dependency_digests", self.review_bundle_dependency_digests),
+                               ("human_decision_digests", self.human_decision_digests)):
+                if not pins:
+                    raise ValueError(f"{name} must not be empty")
+                for value in pins:
+                    _require_digest(value, name)
+            if not (len(self.review_bundle_record_digests) == len(self.review_bundle_dependency_digests) ==
+                    len(self.human_decision_digests)):
+                raise ValueError("ordered per-placement authorization pin cardinality mismatch")
+            if str(self.output_root) != os.path.realpath(self.output_root):
+                raise ValueError("v2 output_root must be canonical absolute path")
         expected = self.compute_digest()
         if self.record_digest and self.record_digest != expected:
             raise ValueError("authorization digest mismatch")
@@ -173,7 +321,29 @@ class PreviewAuthorization:
                 "decision_ref": self.decision_ref}
 
     def compute_digest(self) -> str:
-        return _digest(self._preimage())
+        legacy = self._preimage()
+        if self.schema_version == "v1":
+            # Deliberately retain the historical v1 preimage with no schema tag.
+            return _digest(legacy)
+        extension = {
+            "domain": "vip_fvs.preview-authorization.v2",
+            "legacy_authorization_preimage": legacy,
+            "placement_set_digest": self.placement_set_digest,
+            "source_set_digest": self.source_set_digest,
+            "composition_digest": self.composition_digest,
+            "ffprobe_tool_digest": self.ffprobe_tool_digest,
+            "ffmpeg_tool_digest": self.ffmpeg_tool_digest,
+            "tool_config_digest": self.tool_config_digest,
+            "review_bundle_record_digests": list(self.review_bundle_record_digests),
+            "review_bundle_dependency_digests": list(self.review_bundle_dependency_digests),
+            "human_decision_digests": list(self.human_decision_digests),
+            "timeout_seconds": self.timeout_seconds, "max_output_bytes": self.max_output_bytes,
+            "output_root": str(self.output_root), "scope": self.scope,
+            "production_eligible": self.production_eligible, "export_eligible": self.export_eligible,
+            "source_pins": [p.to_record() for p in self.ordered_source_pins],
+            "audio_policy": self.audio_policy,
+        }
+        return _digest(extension)
 
 
 @dataclass(frozen=True)
@@ -204,6 +374,70 @@ class PreviewArtifact:
     mapping_state: str = "NOT_OBSERVED"
     producer_attempt_id: str = ""
     measured_source_pts: tuple[int, ...] = ()
+    schema_version: str = "v1"
+    ordered_inputs: tuple[Mapping[str, Any], ...] = ()
+    placement_set_digest: str = ""
+    source_set_digest: str = ""
+    composition_digest: str = ""
+    tool_config_digest: str = ""
+    ffprobe_argv_digest: str = ""
+    ffmpeg_argv_digest: str = ""
+    output_video_stream_count: int | None = None
+    output_timebase_num: int | None = None
+    output_timebase_den: int | None = None
+    output_duration_ticks: int | None = None
+    record_digest: str = ""
+
+    def __post_init__(self) -> None:
+        if self.schema_version not in {"v1", "v2"}:
+            raise ValueError("unsupported artifact schema_version")
+        if self.schema_version == "v2":
+            for name in ("authorization_digest", "plan_digest", "placement_set_digest", "source_set_digest",
+                         "composition_digest", "tool_config_digest", "ffprobe_argv_digest", "ffmpeg_argv_digest",
+                         "output_sha256"):
+                _require_digest(getattr(self, name), name)
+            if not self.ordered_inputs:
+                raise ValueError("v2 artifact requires ordered_inputs")
+            if self.production_eligible or self.export_eligible:
+                raise ValueError("preview artifact cannot grant production/export authority")
+            _require_digest(self.ffprobe_tool.get("sha256"), "ffprobe_tool_digest")
+            _require_digest(self.ffmpeg_tool.get("sha256"), "ffmpeg_tool_digest")
+            if self.output_bytes <= 0 or self.output_video_stream_count is None or self.output_timebase_num is None or self.output_timebase_den is None or self.output_duration_ticks is None:
+                raise ValueError("v2 artifact requires measured output type fields")
+            if self.output_video_stream_count != 1 or min(self.output_timebase_num, self.output_timebase_den,
+                                                          self.output_duration_ticks) <= 0:
+                raise ValueError("invalid v2 measured output fields")
+            expected = self.compute_digest()
+            if self.record_digest and self.record_digest != expected:
+                raise ValueError("artifact digest mismatch")
+            object.__setattr__(self, "record_digest", expected)
+
+    def _manifest_preimage(self) -> dict[str, Any]:
+        if self.schema_version != "v2":
+            raise ValueError("manifest digest is available only for v2 artifacts")
+        return {
+            "domain": "vip_fvs.preview-artifact.v2",
+            "authorization_digest": self.authorization_digest,
+            "plan_digest": self.plan_digest,
+            "placement_set_digest": self.placement_set_digest,
+            "source_set_digest": self.source_set_digest,
+            "composition_digest": self.composition_digest,
+            "ordered_inputs": [dict(item) for item in self.ordered_inputs],
+            "ffprobe_tool_digest": self.ffprobe_tool["sha256"],
+            "ffmpeg_tool_digest": self.ffmpeg_tool["sha256"],
+            "tool_config_digest": self.tool_config_digest,
+            "ffprobe_argv_digest": self.ffprobe_argv_digest,
+            "ffmpeg_argv_digest": self.ffmpeg_argv_digest,
+            "output": {"sha256": self.output_sha256, "byte_count": self.output_bytes,
+                       "video_stream_count": self.output_video_stream_count,
+                       "time_base": {"num": self.output_timebase_num, "den": self.output_timebase_den},
+                       "duration_ticks": self.output_duration_ticks},
+            "production_eligible": self.production_eligible,
+            "export_eligible": self.export_eligible,
+        }
+
+    def compute_digest(self) -> str:
+        return _digest(self._manifest_preimage())
 
 
 def _completed(result: Any) -> tuple[int, bytes, bytes]:
@@ -483,4 +717,5 @@ class LocalPreviewAdapter:
 
 
 __all__ = ["LocalPreviewAdapter", "PreviewAuthorization", "PreviewArtifact", "PreviewRefusal",
-           "tool_configuration_digest"]
+           "PreviewSourcePin", "canonical_digest", "placement_set_digest", "source_set_digest",
+           "composition_digest", "tool_configuration_digest"]
