@@ -1,0 +1,105 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "status": "DONE",
+  "task_packet_id": "C03-TOOLING-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0011",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "base": {
+    "sha": "d24c3618ec9923965e086a60f0a3e44d2810765d",
+    "tree": "1fa0c4409ed8c39cb5a68c67ddadda5283084614"
+  },
+  "candidate": {
+    "branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+    "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+    "terminal_branch_head": "d24c3618ec9923965e086a60f0a3e44d2810765d",
+    "terminal_branch_tree": "1fa0c4409ed8c39cb5a68c67ddadda5283084614",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+    "terminal_receipt_blob": "d95b0b65a2f8571e92fff05d5be3f09823946036",
+    "current_remote_branch_equals_terminal_head": true,
+    "candidate_is_terminal_head_parent": true,
+    "changed_paths": [
+      "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+      "scripts/preflight-remaining-work-launch.py",
+      "scripts/remaining_work_contracts.py",
+      "scripts/remaining_work_materialized_base.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py",
+      "tests/scripts/test_materialized_base_validation.py",
+      "tests/scripts/test_preflight_remaining_work_launch.py",
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ]
+  },
+  "disposition": "APPROVE",
+  "findings": [],
+  "review_evidence": {
+    "packet": {
+      "ref": "origin/controller/area/C",
+      "path": ".orchestration/area-control/C/ledger/c03-tooling-review-v1-packet.json",
+      "blob": "ba1a3a3ff4ba3dcfea8eaa8f5a77c21f44452a76"
+    },
+    "approved_plan": {
+      "commit": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+      "path": "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+      "blob": "66a831fd4afb1923fdec99f9b005fea6ec5aa7fe",
+      "task": "Task 3"
+    },
+    "path_scope": "The exact DCM1-base-to-candidate diff has nine paths, all in the packet's Task 3 write domain; the sole regression-alignment file contains only the three authorized H3-B05 expectation changes.",
+    "ledger_v2": "Schema and validator pin sequence 2, the exact historical two-edge prefix, exact C02 third edge and evidence, predecessor continuity, candidate/tree/source blob, and sole registry tip. E02/v1 handling remains on its existing path; C03 ancestry exemption is gated on exact C03 evidence and edge identity.",
+    "materialized_base": "C03 profile requires exact overlay/record/manifest identity and digest, exact DCM1 SHA/tree, 18 non-orchestration target blobs with 14 REPLACE/4 ADD/0 DELETE, exact dependency heads and bindings, execution-base ancestry, generated-head ancestry plus record/overlay blobs, and current-controller binding. E02 validator body is unchanged.",
+    "preflight": "Workspace projection exemption follows a PASS from packet_preflight and AUTHENTICATED materialized-base result for H3-C03; normal workspaces retain dependency ancestor checks. Workspace HEAD must still descend from overlay base.",
+    "h3_b05_alignment": "Exactly state VERIFIED, candidate 31c195f1437815b351a5a555927c9edf7a2fc4f1, and verification_ref .orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json were changed, as authorized.",
+    "red_evidence_assessment": "Worker receipt transparently records that some RED evidence was reconstructed by test-efficacy recovery on exact pre-implementation source; chronological RED for those checks is NOT_OBSERVED. This is not represented as chronological RED.",
+    "worker_receipt": {
+      "path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+      "blob": "d95b0b65a2f8571e92fff05d5be3f09823946036",
+      "status": "DONE",
+      "worker_mode": "PEER_THREAD",
+      "requested_model": "Luna",
+      "requested_model_id": "gpt-6-luna",
+      "requested_reasoning": "Medium",
+      "observed_model": "NOT_EXPOSED",
+      "observed_reasoning": "NOT_EXPOSED",
+      "reported_required_combined_regression": "223 passed; 127.79s",
+      "reported_focused_ledger": "73 passed; 71.48s",
+      "reported_focused_materialized_base_and_preflight": "85 passed; 44.08s",
+      "reported_git_diff_check": "PASS",
+      "reported_effective_secret_scan": {
+        "exit_status": 0,
+        "commits_scanned": 2,
+        "bytes_scanned_approx": 37268,
+        "findings": []
+      },
+      "reported_workspace_verifier": {
+        "exit_status": 1,
+        "findings": [
+          "local branch is not main",
+          "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+          "src/vip_fvs/multi_source_index.py outside current source allowlist (UNAUTHORIZED)",
+          "src/vip_fvs/semantic_index.py outside current source allowlist (UNAUTHORIZED)"
+        ]
+      },
+      "terminal_push_status_at_receipt_creation": "PENDING"
+    },
+    "fresh_remote_refs": {
+      "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+      "origin_controller_area_C": "53de9606070687555b2928fb2da876831f0a4633",
+      "origin_integration_candidate": "d24c3618ec9923965e086a60f0a3e44d2810765d",
+      "controller_pin_reconciliation": "The packet's 438041b89ba26736708d1e7a4722f234d5cee510 pin predates later review/verifier dispatch commits on the coordination ref. Current 53de9606 was fetched and observed; main, integration, exact candidate and terminal receipt refs match. This operational-only coordination advancement does not alter the immutable Task 3 packet or product candidate."
+    },
+    "push_evidence": {
+      "branch": "review/c03-tooling-20261006-areaC-v3-0011",
+      "mode": "non-force",
+      "status_at_receipt_creation": "PENDING",
+      "remote_receipt_verification_required": true
+    }
+  }
+}
