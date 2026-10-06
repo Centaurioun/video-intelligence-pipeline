@@ -1,0 +1,82 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-DCM1-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0008",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "packet_source": {
+    "ref": "refs/remotes/origin/controller/area/C",
+    "path": ".orchestration/area-control/C/ledger/c03-dcm1-verification-v2-packet.json",
+    "instruction": "Fetch origin and read this immutable packet from origin/controller/area/C. Previous generation 0007 ended NEEDS_CONTEXT because the manifest source was not bound. Its work and test evidence are preserved by c03-dcm1-verification-r1-disposition.json; use this new packet and do not depend on chat follow-up."
+  },
+  "previous_checkpoint": {
+    "worker_generation": "areaC-v3-20261006-0007",
+    "branch": "verify/c03-dcm1-20261006-areaC-v3-0007",
+    "remote_head": "86194a9d5339b3e2911594d7251da7dde0f1e1db",
+    "status": "NEEDS_CONTEXT",
+    "preserved_successes": ["18-path count", "candidate receipt blob comparison", "git diff --check", "160-test suite", "48-test suite", "compileall", "effective gitleaks scan"],
+    "unresolved": "Direct target_blob comparison against the accepted Task1 manifest was unavailable because its source SHA was omitted from generation 0007's packet."
+  },
+  "consumed_candidate": {
+    "branch": "integration/c03-dcm1-20261006-areaC-v3-0001",
+    "candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "terminal_branch_head": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-DCM1/areaC-v3-20261006-0005.json"
+  },
+  "frozen_manifest_source": {
+    "accepted_for": "Task 2 DCM1 only",
+    "branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+    "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+    "canonical_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "canonicalization": "Parse JSON, remove the top-level manifest_sha256 property, serialize with sorted keys, separators comma/colon, UTF-8 and ensure_ascii=false, then SHA-256.",
+    "entries": 18,
+    "action_counts": {"REPLACE": 14, "ADD": 4, "DELETE": 0},
+    "controller_precheck": "Controller retrieved the manifest from the exact accepted Task1 commit, confirmed blob identity, and recomputed the canonical digest to the expected value. Independently repeat these checks."
+  },
+  "candidate": {
+    "base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "branch": "verify/c03-dcm1-20261006-areaC-v3-0008",
+    "worktree": "/private/tmp/c03-dcm1-verify-20261006-g02",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-DCM1-EXACT-VERIFICATION/areaC-v3-20261006-0008.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-DCM1-EXACT-VERIFICATION/areaC-v3-20261006-0008.json"
+  ],
+  "task": "Continue exact-candidate verification from the durable generation 0007 checkpoint. Verify the exact immutable DCM1 candidate against the separately pinned, accepted Task1 manifest source. No product or authority files may be changed.",
+  "required_tests": [
+    "Fresh-fetch origin and verify candidate product SHA/tree, candidate terminal branch head/receipt, exact accepted Task1 source SHA/tree, manifest blob, and current main/integration refs.",
+    "Retrieve the manifest specifically from the accepted Task1 candidate SHA in this packet. Verify its Git blob id equals 97be49142221ecef65b67a4e69a54a9b0a222beb; remove manifest_sha256, canonicalize as specified, and recompute f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a.",
+    "Compare the product candidate changed paths exactly against the 18 frozen manifest entries: 14 REPLACE, 4 ADD, 0 DELETE. Independently verify every candidate file Git blob equals the corresponding manifest target_blob, and no extra tracked product paths exist.",
+    "Revalidate the immutable writer receipt status/mode, exact product candidate SHA/tree, manifest digest, non-force pushes, and its recorded test evidence.",
+    "Rerun PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_space.py experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_search.py experiments/persistent_local_index/tests/test_search_materialization.py.",
+    "Rerun PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py tests/vip_fvs/integration/test_multi_source_indexing.py.",
+    "Run PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m compileall -q src/vip_fvs experiments/persistent_local_index and git diff --check for the exact base-to-product range.",
+    "Run scripts/verify-workspace.sh and record complete results. The known branch, reference-pack, and source allowlist findings must remain visible; do not edit verifier or allowlist.",
+    "Run effective gitleaks over the exact 2cd6095587a957575f02c2b996e881ee26c6285a..da993f1f009486d9b092fa6325db965882cc2e09 candidate range and record commits/bytes/findings. A zero-byte scan is not a pass.",
+    "Use terminal status DONE with verification_status VERIFIED_PASS only if exact manifest-to-candidate blobs, all required suites, compileall, diff-check, and effective secret scan pass and verifier findings are recorded. Otherwise preserve exact failure/context status."
+  ],
+  "forbidden_scope": [
+    "Do not edit candidate product/test/schema paths, candidate branch, accepted Task1 candidate, Atlas, controller authority, integration, or main.",
+    "Only write this generation's unique terminal receipt.",
+    "No merge, cherry-pick, rebase, force push, reset, clean, or post-terminal receipt modification.",
+    "Do not wait for chat or depend on same-thread follow-up."
+  ],
+  "terminal_contract": {
+    "statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "receipt": "One complete immutable receipt in one commit, with worker_mode PEER_THREAD, requested Luna/Medium, observed routing or NOT_EXPOSED, exact candidate and manifest identities, verification_status, all tests, and non-force push proof.",
+    "completion_transport": "Remote evidence branch and immutable Git receipt only."
+  },
+  "created_at": "2026-10-06T02:45:15Z"
+}

@@ -23,7 +23,7 @@
   ],
   "active_tasks": [
     "C03-DCM1-INDEPENDENT-REVIEW:areaC-v3-20261006-0006",
-    "C03-DCM1-EXACT-VERIFICATION:areaC-v3-20261006-0007"
+    "C03-DCM1-EXACT-VERIFICATION:areaC-v3-20261006-0008"
   ],
   "dependency_waits": [
     {
@@ -126,7 +126,9 @@
     ".orchestration/area-control/C/ledger/c03-dcm1-review-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-dcm1-review-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-dcm1-verification-v1-packet.json",
-    ".orchestration/area-control/C/ledger/c03-dcm1-verification-v1-dispatch.json"
+    ".orchestration/area-control/C/ledger/c03-dcm1-verification-v1-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-dcm1-verification-r1-disposition.json",
+    ".orchestration/area-control/C/ledger/c03-dcm1-verification-v2-packet.json"
   ],
   "updated_at": "2026-10-06T02:45:15Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",

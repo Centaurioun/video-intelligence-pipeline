@@ -1,0 +1,25 @@
+{
+  "schema_version": "area-worker-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-DCM1-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0007",
+  "worker_mode": "PEER_THREAD",
+  "remote_branch": "verify/c03-dcm1-20261006-areaC-v3-0007",
+  "remote_head": "86194a9d5339b3e2911594d7251da7dde0f1e1db",
+  "receipt_path": ".orchestration/worker-receipts/C/C03-DCM1-EXACT-VERIFICATION/areaC-v3-20261006-0007.json",
+  "status": "NEEDS_CONTEXT",
+  "verification_status": "NOT_VERIFIED",
+  "finding": "Packet named the DCM1 manifest path without binding its source candidate. That file is not included in the product-only DCM1 commit, so the worker could not directly compare the candidate blobs against the manifest target_blob values.",
+  "recovered_context": {
+    "accepted_task1_candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "accepted_task1_candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "manifest_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "manifest_blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+    "manifest_sha256_canonical": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "controller_recomputed_canonical_digest": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "manifest_entries": 18,
+    "action_counts": {"ADD": 4, "DELETE": 0, "REPLACE": 14}
+  },
+  "disposition": "Preserve the verifier's terminal checkpoint without treating it as a pass. Redispatch only exact verification as a new peer generation with the immutable accepted Task1 source SHA/tree/blob and canonical-digest rule added to the packet. The DCM1 candidate is unchanged.",
+  "created_at": "2026-10-06T02:45:15Z"
+}
