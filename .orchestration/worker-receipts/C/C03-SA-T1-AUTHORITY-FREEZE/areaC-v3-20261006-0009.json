@@ -1,0 +1,52 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-T1-AUTHORITY-FREEZE",
+  "worker_generation": "areaC-v3-20261006-0009",
+  "status": "DONE",
+  "worker_mode": "PEER_THREAD",
+  "source_worker_generation": "areaC-v3-20261006-0002",
+  "source_worker_mode": "PEER_THREAD",
+  "source_worker_mode_evidence": ".orchestration/area-control/C/ledger/c03-sa-t1-authority-freeze-v2-dispatch.json on origin/controller/area/C",
+  "requested_routing": {
+    "model": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "observed_routing": {
+    "model": null,
+    "reasoning": null,
+    "source": ".orchestration/area-control/C/ledger/c03-sa-t1-authority-freeze-receipt-repair-dispatch.json on origin/controller/area/C"
+  },
+  "branch": "planning/c03-sa-t1-receipt-conformance-20261006-areaC-v3-0001",
+  "base_sha": "d8d00b284815736a9218716fc58f02a6b8482120",
+  "base_tree": "51393856d68565c6c1a0f6ec4f94e2879505d212",
+  "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+  "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+  "candidate_paths": [
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/authority-map.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/contract-impact-audit.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/historical-authority-disposition.json"
+  ],
+  "prior_receipt": {
+    "path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0002.json",
+    "present_at_base_sha": "d8d00b284815736a9218716fc58f02a6b8482120",
+    "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "conformance_note": "Original generation 0002 receipt omitted worker_mode; controller dispatch confirms PEER_THREAD."
+  },
+  "validation": {
+    "candidate_sha_tree_binding": "PASS",
+    "four_candidate_artifacts_unchanged_from_terminal_base": "PASS",
+    "original_receipt_binding": "PASS",
+    "original_dispatch_worker_mode": "PASS",
+    "manifest_sha256_crosscheck": {
+      "recorded_in_original_receipt": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+      "observed_at_candidate_sha": "f2588f819491b79530f76b4f4ee1682bb72901d866363fdab9b4f1d55bb79d14",
+      "result": "MISMATCH"
+    }
+  },
+  "candidate_push": "CONFIRMED_BY_PRIOR_RECEIPT_NON_FORCE",
+  "push_mode": "NON_FORCE",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0009.json"
+}
