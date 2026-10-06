@@ -92,5 +92,5 @@
   ],
   "product_tests_or_edits": "NONE; exact verification only",
   "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G01/g01.json",
-  "push_status": "PENDING_NON_FORCE_PUSH"
+  "push_status": "PUSHED_NON_FORCE; REMOTE_HEAD_MATCHED_AFTER_FETCH"
 }
