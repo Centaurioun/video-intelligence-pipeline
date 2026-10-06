@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0026",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "thread_identity": {
+    "thread_id": "NOT_YET_RESOLVED",
+    "client_thread_id": "client-new-thread:2860efcc-54cc-43ef-9446-69ef46456789",
+    "host_id": "local",
+    "identity_role": "optional acceleration metadata only; Git candidate/receipt are completion transport"
+  },
+  "packet_path": ".orchestration/area-control/C/ledger/c03-task5-atlas-activation-test-support-v1-packet.json",
+  "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+  "starting_state_branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+  "exact_candidate_base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+  "candidate_branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT/areaC-v3-20261006-0026.json",
+  "dispatch_accepted": true,
+  "completion_transport": "Immutable Git candidate and terminal receipt; do not wait for chat.",
+  "dispatched_at": "2026-10-06T06:12:48Z"
+}
