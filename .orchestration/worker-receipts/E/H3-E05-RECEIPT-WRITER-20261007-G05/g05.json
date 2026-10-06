@@ -1,0 +1,61 @@
+{
+  "TASK": "H3-E05-RECEIPT-WRITER-20261007-G05",
+  "STATUS": "BLOCKED",
+  "WORKER_MODE": "PEER_THREAD",
+  "BASE_SHA": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "BASE_TREE": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "BRANCH": "execution/h3-e05-receipt-20261007-g05",
+  "HEAD_SHA": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
+  "HEAD_TREE": "884c7c2dce54f3303d3a99ee2eac832017dbdf92",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-E05/lanes/receipt-g05.json",
+    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+  ],
+  "FOCUSED_TESTS": [
+    {
+      "command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "result": "NOT_RUN: .venv-gate0/bin/python is absent; tests/vip_fvs/unit/test_real_preview_qc.py is absent at the exact base"
+    },
+    {
+      "command": "python3 -m pytest -q tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py -k ordered_multi_source_lineage",
+      "result": "BLOCKED: python3 reports No module named pytest"
+    },
+    {
+      "command": "PYTHONPATH=src:. python3 -c <PreviewVerification ordered-lineage assertion>",
+      "result": "BLOCKED: package import fails with ModuleNotFoundError: persistent_local_index; behavioral RED NOT_OBSERVED"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    },
+    {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL: local branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE. High-confidence secret scan passed."
+    }
+  ],
+  "CANDIDATE_GENERATION": "G05",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    {
+      "id": "H3-E05-G05-P1",
+      "status": "BLOCKED",
+      "reason": "Frozen base interfaces cannot provide the receipt's required generalized same-attempt ordered lineage. real_preview_verifier.verify_preview accepts one source_path; PreviewVerification.to_record() exposes single-source facts and has no ordered_source_pins, placement_digests, or mapping_digests. TechnicalQCReport.to_record() has no attempt_id. The lane forbids edits to those verifier/QC modules."
+    },
+    {
+      "id": "H3-E05-G05-P2",
+      "status": "BLOCKED_ENVIRONMENT",
+      "reason": "Assigned interpreter and pytest environment are unavailable; python3 cannot import pytest or persistent_local_index. The assigned unit test path is absent at base. No behavioral RED is claimed."
+    }
+  ],
+  "DURABLE_HANDOFF": {
+    "lane_state": ".orchestration/remaining-work/runs/H3-E05/lanes/receipt-g05.json",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G05/g05.json"
+  },
+  "UNLOCKS": [],
+  "REQUESTED_ROUTING": {"model": "Luna", "reasoning": "Medium", "model_id": "gpt-6-luna", "reasoning_effort": "medium"},
+  "OBSERVED_ROUTING": "NOT_OBSERVED",
+  "PUSH_STATUS": {
+    "candidate_commit": "PUSHED_NON_FORCE",
+    "terminal_receipt_commit": "PENDING"
+  }
+}
