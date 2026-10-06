@@ -1,0 +1,46 @@
+{
+  "schema_version": "area-e-prewriter-review-receipt.v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-PREWRITER-REVIEW-20261007-G04",
+  "area": "E",
+  "status": "DONE",
+  "verdict": "NEEDS_WORK",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "base_sha": "ba0c2edfccf796d7b7186656ebe1995f45d4d522",
+  "reviewed_generation": {
+    "head_sha": "2f7c43798c44bb12de1191f93b8ad7ac5bb3591a",
+    "tree": "a03dd1a3867e1e593f9c5e5dee885dd72ba5c6e0",
+    "packet_path": ".orchestration/area-control/E/tasks/H3-E05-PREWRITER-REVIEW-20261007-G04.json",
+    "packet_git_blob": "f1e362e977b5e92934fb227c6d604f967e16ea03",
+    "packet_sha256": "3f7829aea865a2b4e76a06100e3a13182515c354a9fb91617c78f1c0fdaf09ee"
+  },
+  "checks": {
+    "accepted_e03_sha_tree_source_blob": "PASS",
+    "accepted_e04_sha_tree": "PASS",
+    "six_consumed_contract_fingerprints_match_e04": "PASS",
+    "core_git_blob_json_sha256_markdown_sha256_separate_and_exact": "PASS",
+    "overlay_and_writer_packet_core_pins": "PASS",
+    "overlay_sha256": "5532f7b6347b9a1cf917fba354031d6f1cfc1e9a65ee0015997b2154ff5f9dd4",
+    "tdd_and_focused_tests_match_frozen_core": "PASS",
+    "g01_missing_e03_tree_finding": "CORRECTED",
+    "prior_g03_receipt_namespace_finding": "CORRECTED_FOR_TERMINAL_RECEIPTS; G04 writer allowlists retain stale G01 receipt paths",
+    "g01_exact_verifier_hash_type_finding": "CORRECTED"
+  },
+  "findings": [
+    {
+      "id": "E05-G04-REVIEW-001",
+      "severity": "BLOCKING_PACKET_DEFECT",
+      "paths": [
+        ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G04.json",
+        ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G04.json"
+      ],
+      "detail": "Both G04 writer packets assign G04 candidate branch names and G04 terminal_receipt_path values, but write_domain.allowed_paths still authorize .orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g01.json and receipt-g01.json, plus G01 worker-receipt paths ending in G01/g01.json. These stale paths collide with prior-generation namespaces and contradict the packet's G04 unique-path requirement.",
+      "required_correction": "Regenerate both writer packets with generation-unique G04 lane-state and worker-receipt allowlist paths; recompute packet pins and rerun exact verification and review before dispatch."
+    }
+  ],
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G04/g04.json"
+  ],
+  "push_status": "PENDING"
+}
