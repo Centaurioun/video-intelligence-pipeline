@@ -850,7 +850,9 @@
       "worker_mode": "PEER_THREAD",
       "branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g01",
       "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
-      "status": "READY_FOR_DISPATCH"
+      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+      "client_thread_id": "client-new-thread:3430ecb3-26e0-49af-aea0-1ad66977dc9f",
+      "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-exact-verification-dispatch-20261006-g01.json"
     }
   }
 }

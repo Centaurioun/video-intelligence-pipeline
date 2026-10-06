@@ -1,0 +1,16 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G01/g01.json",
+  "create_thread_status": "ACCEPTED_PENDING_WORKTREE_SETUP",
+  "client_thread_id": "client-new-thread:3430ecb3-26e0-49af-aea0-1ad66977dc9f",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "completion_transport": "Git branch/receipt; no chat dependency"
+}
