@@ -5,7 +5,7 @@
   "worker_generation": "areaC-v3-20261006-0073",
   "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
   "task_id": "H3-C03",
-  "status": "READY_TO_DISPATCH",
+  "status": "DISPATCHED_TO_PEER",
   "gate_kind": "EXACT_VERIFICATION",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
@@ -60,5 +60,10 @@
     "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
     "git diff --check"
   ],
-  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION/areaC-v3-20261006-0073.json"
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION/areaC-v3-20261006-0073.json",
+  "thread_id": "01a110fa-a771-7430-9715-b423aa7b733d",
+  "host_id": "local",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "dispatch_accepted": true
 }
