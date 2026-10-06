@@ -20,7 +20,26 @@ ZERO = "0" * 64
 
 
 def bundle(tmp_path: Path) -> ReviewBundle:
-    value = ReviewBundle.create(payload(), run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
+    import hashlib
+
+    from tests.vip_fvs.unit.test_real_source_temporal_authority import _refine_named_source, _valid_refinement_request_identity
+
+    refinement, source = _refine_named_source(tmp_path / "source", _valid_refinement_request_identity())
+    artifact_path = tmp_path / "refinement.json"
+    artifact_path.write_text(json.dumps(refinement, sort_keys=True, separators=(",", ":")) + "\n")
+    value = payload()
+    value["source"].update({"source_revision_id": refinement["source_revision_id"],
+                            "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                            "source_byte_count": source.stat().st_size,
+                            "selected_stream_index": refinement["stream_index"], "timebase": refinement["time_base"]})
+    value["generation"]["attempt_id"] = refinement["attempt_id"]
+    value["refinement"].update({"refinement_id": refinement["refinement_id"],
+                                "source_revision_id": refinement["source_revision_id"],
+                                "selected_stream_index": refinement["stream_index"],
+                                "source_pts_interval": {"start": refinement["start_ticks"], "end": refinement["end_ticks"], "time_domain": "source_pts", "endpoint_semantics": "half_open"},
+                                "timebase": refinement["time_base"], "attempt_id": refinement["attempt_id"],
+                                "evidence_artifact_ref": str(artifact_path), "evidence_digest": refinement["evidence_digest"]})
+    value = ReviewBundle.create(value, run_id="run-1", bundle_id="bundle-1", created_at="2026-09-21T12:00:00Z")
     save_review_bundle(value, tmp_path / "bundle.json")
     return value
 
@@ -223,3 +242,42 @@ def test_replacing_existing_path_requires_supersession_link(tmp_path: Path):
     changed = create_human_decision(bundle=b, **decision_args(b, rationale="changed"))
     with pytest.raises(ValueError, match="explicitly supersede"):
         save_human_decision(changed, path)
+
+
+def test_supersession_lineage_cannot_fork_from_one_decision(tmp_path: Path):
+    b = bundle(tmp_path)
+    original = create_human_decision(bundle=b, **decision_args(b))
+    save_human_decision(original, tmp_path / "decision-v1.json")
+    first = create_human_decision(bundle=b, **decision_args(
+        b, decision_id="decision-2a", rationale="First superseding decision.", supersedes=original.record_digest))
+    save_human_decision(first, tmp_path / "decision-v2a.json")
+    second = create_human_decision(bundle=b, **decision_args(
+        b, decision_id="decision-2b", rationale="Conflicting second branch.", supersedes=original.record_digest))
+
+    with pytest.raises(ValueError, match="fork"):
+        save_human_decision(second, tmp_path / "decision-v2b.json")
+
+
+def test_decision_lineage_cannot_start_a_second_root(tmp_path: Path):
+    b = bundle(tmp_path)
+    first = create_human_decision(bundle=b, **decision_args(b))
+    save_human_decision(first, tmp_path / "decision-v1.json")
+    second = create_human_decision(bundle=b, **decision_args(
+        b, decision_id="decision-2", rationale="A second unlinked root is not valid."))
+
+    with pytest.raises(ValueError, match="second root"):
+        save_human_decision(second, tmp_path / "decision-v2.json")
+
+
+@pytest.mark.parametrize("decision_class,modification", [("REJECT", None), ("MODIFY", "Review another interval.")])
+def test_reject_and_modify_cannot_resume_same_review_lineage(tmp_path: Path, decision_class, modification):
+    b = bundle(tmp_path)
+    prior = create_human_decision(bundle=b, **decision_args(
+        b, decision_class=decision_class, requested_modification=modification))
+    save_human_decision(prior, tmp_path / "decision-v1.json")
+    accept = create_human_decision(bundle=b, **decision_args(
+        b, decision_id="decision-2", rationale="Attempt to continue this reviewed refinement.",
+        supersedes=prior.record_digest))
+
+    with pytest.raises(ValueError, match="new review"):
+        save_human_decision(accept, tmp_path / "decision-v2.json")
