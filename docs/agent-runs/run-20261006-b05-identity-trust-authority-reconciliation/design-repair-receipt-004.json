@@ -1,0 +1,80 @@
+{
+  "schema_version": "b-aux-design-repair-receipt-v1",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "task_id": "B-AUX-B05-V2-DESIGN-REPAIR-004",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "status": "DONE_DESIGN_REPAIR",
+  "base": {
+    "sha": "47d48fda41d87315eba58a294945c87c87de4645",
+    "tree": "e88e0feee82c70c001cd77b598b5bd0ae84c0c35"
+  },
+  "spec_only_commit": {
+    "sha": "cedf9c6118dcf3aae2ac1ca729110e6ed47ce750",
+    "tree": "e8cbfc43741a8c23dac5e0a0cf830c1338258b53",
+    "parent": "47d48fda41d87315eba58a294945c87c87de4645",
+    "changed_paths": [
+      "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md"
+    ]
+  },
+  "findings": [
+    {
+      "id": "DR-006",
+      "disposition": "RESOLVED_IN_SPEC",
+      "resolution": "Added required nullable manifest_runtime_revision to every component record; exactly the selected component carries the nonempty value, byte-for-byte equal to selected Manifest projection revision. It is distinct from model_binding.immutable_revision; unavailable source fails closed."
+    },
+    {
+      "id": "DR-007",
+      "disposition": "RESOLVED_IN_SPEC",
+      "resolution": "Defined inventory canonicalization as compact UTF-8 JSON with recursively sorted object keys and inventory array ordered by relative_path Unicode code-point order; digest is SHA-256 over b05:artifact-inventory:v1, one LF byte, then canonical JSON. Every authenticated envelope field is bound to same-execution context and enclosing component, with exact equality, USED state for PRESENT components, and defined full-envelope signature coverage."
+    },
+    {
+      "id": "DR-008",
+      "disposition": "RESOLVED_IN_SPEC",
+      "resolution": "Mapped each runtime_compatibility field to a specific component version/presence and required exact equality, or null for ABSENT. Python has no field source or component in the fixed owner-approved inventory, so remains null/NOT_OBSERVED and blocks PROCESSOR_BINDING PASS; no Python component added."
+    },
+    {
+      "id": "DR-009",
+      "disposition": "RESOLVED_IN_SPEC",
+      "resolution": "Defined root schema_version as JSON integer exactly 1; booleans and numeric strings are invalid."
+    }
+  ],
+  "changed_paths": [
+    "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-repair-receipt-004.json"
+  ],
+  "checks": {
+    "exact_base_sha_tree_match": "PASS",
+    "spec_only_commit_parent": "PASS: exact task base 47d48fda41d87315eba58a294945c87c87de4645",
+    "spec_only_commit_changed_paths": "PASS: specification only",
+    "git_diff_check": "PASS",
+    "DR-006_manifest_revision_field": "PASS",
+    "DR-007_inventory_formula_and_envelope_equality": "PASS",
+    "DR-008_runtime_mapping_and_fail_closed_python": "PASS",
+    "DR-009_exact_schema_version_type_value": "PASS",
+    "fixed_component_inventory_preserved": "PASS",
+    "receipt_json": "PASS",
+    "exact_changed_path_allowlist": "PASS",
+    "tests": "NOT_RUN_DESIGN_ONLY"
+  },
+  "final_commit_binding": {
+    "sha": "RECORDED_IN_HANDOFF",
+    "tree": "RECORDED_IN_HANDOFF"
+  },
+  "scope_and_authority": {
+    "candidate_224_identity_or_admission": "NOT_COMPUTED_OR_PERFORMED",
+    "canonical_h3_b05_or_t5_dispatch": "NOT_PERFORMED; B-AUX remains NOT_OWNED",
+    "t4_execution": "NOT_PERFORMED",
+    "implementation_or_tests": "NOT_PERFORMED",
+    "authority_or_main_mutation": "NOT_PERFORMED",
+    "external_provider_download_or_protected_media": "NOT_PERFORMED",
+    "push": "NOT_ATTEMPTED"
+  }
+}
