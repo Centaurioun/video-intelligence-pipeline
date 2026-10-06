@@ -1,0 +1,120 @@
+{
+  "schema_version": "area-controller-overlay-exact-verification-v1",
+  "task_id": "H3-E04-AUTHORITY-EXACT-VERIFY-20261006-g01",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "result": "VERIFICATION=VERIFIED_PASS",
+  "verification_scope": "Exact verification of the unadopted H3-E04 successor overlay against accepted H3-E03 and frozen H3-E04 core. No implementation, adoption, or dispatch performed.",
+  "candidate": {
+    "coordination_ref": "refs/heads/controller/area/E",
+    "coordination_head": "712b1eb560f5f0cd8b328d71ed6c018ea4e565b3",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-001.json",
+    "overlay_blob_expected": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "overlay_blob_observed": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "overlay_sha256_observed": "8817143cf9e01e3567742a05b1a9df838dafb20f00be6952b520bb4d0da143d6",
+    "byte_identity": "PASS"
+  },
+  "accepted_predecessor": {
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-acceptance-20261006-g01.json",
+    "task_id": "H3-E03",
+    "sha_expected": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "sha_observed": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree_expected": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "tree_observed": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "accepted_output": {
+      "contract_id": "vip_fvs_real_plan",
+      "path": "src/vip_fvs/real_plan.py",
+      "git_blob_expected": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+      "git_blob_observed": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+    }
+  },
+  "frozen_core": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "path": ".orchestration/remaining-work/prompts/H3-E04/core.json",
+    "git_blob_expected": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "git_blob_observed": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "companion_markdown": ".orchestration/remaining-work/prompts/H3-E04/core.md",
+    "companion_markdown_sha256_expected": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852",
+    "companion_markdown_sha256_observed": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852",
+    "status": "UNCHANGED"
+  },
+  "contract_comparison": {
+    "changed_consumed_contracts": [
+      {
+        "contract_id": "vip_fvs_real_plan",
+        "frozen_core_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+        "accepted_e03_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+        "overlay_previous_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+        "overlay_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+        "status": "PASS"
+      }
+    ],
+    "unchanged_consumed_contracts": {
+      "gate3_functional_candidate": {
+        "frozen_core": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab",
+        "overlay": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab"
+      },
+      "real_source_fvs_reconciliation": {
+        "frozen_core": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+        "overlay": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+      },
+      "vip_fvs_local_preview": {
+        "frozen_core": "65b99260c220ff9f0b8de132b1a104589572a43c",
+        "overlay": "65b99260c220ff9f0b8de132b1a104589572a43c"
+      }
+    },
+    "other_consumed_contracts_unchanged": true,
+    "frozen_core_prohibitions_unchanged": true,
+    "basis": "The exact frozen core blob and companion hash match the packet; the proposal is task-local on controller/area/E and does not edit or replace the frozen core or redefine its prohibited_scope."
+  },
+  "scope_and_authority": {
+    "overlay_branch_status": "NOT_LAUNCHED",
+    "proposal_status": "PENDING_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION",
+    "proposal_scope": "Generated/synthetic NON_PRODUCTION_PREVIEW work only, and only after separate E04 task dispatch.",
+    "prohibitions_preserved": [
+      "No protected/archive media",
+      "No provider/cloud calls or model downloads",
+      "No production render/export or Gate promotion",
+      "No canonical-main, Atlas, global registry, product, frozen-core, or other-area controller mutation"
+    ],
+    "overlay_adopted": false,
+    "e04_writer_dispatched": false
+  },
+  "change_boundary_check": {
+    "proposal_commit_paths_observed": [
+      ".orchestration/area-control/E/proposals/H3-E04-overlay-successor-001.json",
+      ".orchestration/area-control/E/receipts/H3-E04-successor-authority-proposal-20261006-g01.json",
+      ".orchestration/area-control/E/state.json",
+      ".orchestration/area-control/E/tasks/H3-E04-AUTHORITY-EXACT-VERIFY-20261006-g01.json",
+      ".orchestration/area-control/E/tasks/H3-E04-AUTHORITY-REVIEW-20261006-g01.json"
+    ],
+    "all_paths_within_area_e_coordination": true,
+    "global_atlas_registry_main_product_or_other_area_change_observed": false
+  },
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_routing": "NOT_OBSERVED_BY_HARNESS"
+  },
+  "verification_method": "Compared Git object IDs, exact accepted SHA/tree, contract source blobs, frozen-core blob, companion SHA-256, and proposal-commit path list. No tests or product execution were needed or performed.",
+  "changed_paths": [
+    ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-EXACT-VERIFY/g01.json"
+  ],
+  "workspace_verifier": {
+    "command": "./scripts/verify-workspace.sh",
+    "result": "FAILED_WITH_2_CONTEXT_QUALIFICATIONS",
+    "failures": [
+      {
+        "check": "local branch is not main",
+        "classification": "EXPECTED_ISOLATED_WORKER_BRANCH"
+      },
+      {
+        "check": "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+        "classification": "UNAVAILABLE_INPUT"
+      }
+    ],
+    "high_confidence_secret_scan": "PASS_NO_TRACKED_FILE_MATCHES",
+    "interpretation": "The verifier did not report a receipt-specific or secret-scan failure; these are workspace-context qualifications."
+  }
+}
