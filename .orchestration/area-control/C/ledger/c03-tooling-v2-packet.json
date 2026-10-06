@@ -1,0 +1,106 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0010",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "packet_source": {
+    "ref": "refs/remotes/origin/controller/area/C",
+    "path": ".orchestration/area-control/C/ledger/c03-tooling-v2-packet.json",
+    "instruction": "Fetch origin and read this immutable packet from origin/controller/area/C. Verify current authority and exact DCM1 acceptance before editing."
+  },
+  "accepted_predecessor": {
+    "task1_manifest_candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "task1_manifest_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "manifest_path": "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "manifest_blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+    "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "dcm1_candidate_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "dcm1_candidate_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "dcm1_branch": "integration/c03-dcm1-20261006-areaC-v3-0001",
+    "dcm1_terminal_branch_head": "5b0394ceccce9aa9f802d212bd5a00412055e4d6",
+    "dcm1_acceptance_path": ".orchestration/area-control/C/ledger/c03-dcm1-acceptance-20261006.json",
+    "dcm1_acceptance_scope": "Task 3 tooling only",
+    "review": "APPROVE at review/c03-dcm1-20261006-areaC-v3-0006@5fcbe5be9378197d50786e9c8e582aedbb790e72",
+    "verification": "VERIFIED_PASS at verify/c03-dcm1-20261006-areaC-v3-0008@d32bea1902a5a8661c12060bc14cbab415d43b2f",
+    "open_boundary_concerns": [
+      "The two new source ADD paths remain outside the current workspace-verifier source allowlist; exact-byte materialization approval does not authorize them for C03 use or launch.",
+      "Reference-pack source/map integrity remains INPUT_NOT_AVAILABLE."
+    ]
+  },
+  "fresh_authority_at_dispatch": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin_controller_area_C": "3ddfe5edb3a3bd3c88ba11bd7798f647ad5323b6",
+    "origin_controller_area_B_AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "owner_decision": "A"
+  },
+  "candidate": {
+    "base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+    "worktree": "/private/tmp/c03-tooling-20261006-g02",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json"
+  },
+  "write_domain": {
+    "exclusive_product_paths": [
+      "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+      "scripts/remaining_work_contracts.py",
+      "scripts/remaining_work_materialized_base.py",
+      "scripts/preflight-remaining-work-launch.py",
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py",
+      "tests/scripts/test_materialized_base_validation.py",
+      "tests/scripts/test_preflight_remaining_work_launch.py",
+      "tests/scripts/fixtures/c03_materialized_base/**"
+    ],
+    "exclusive_regression_alignment_path": "tests/scripts/test_verify_remaining_work_atlas.py",
+    "regression_alignment_permission": "Only update the three H3-B05 expectations proven stale at exact DCM1 base da993f1f009486d9b092fa6325db965882cc2e09: state VERIFY_READY to VERIFIED; candidate b9e81b72142754d253ea845201eab243fbea46a7 to 31c195f1437815b351a5a555927c9edf7a2fc4f1; verification_ref null to .orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json. The baseline fails before implementation because the exact accepted DCM1 base already records H3-B05 VERIFIED_PASS consuming the new B04 outputs. Change no other assertions, Atlas data, verifier behavior, or H3-B05 authority.",
+    "exclusive_operational_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+    "read_only_shared": [
+      "all frozen C03 plan/spec and current contracts",
+      "Task1 accepted manifest at its exact accepted candidate commit",
+      "Task2 exact DCM1 candidate and acceptance/review/verification receipts",
+      "existing H3-E02 tooling and historical ledger-v1 snapshot",
+      "c03-tooling-env-recovery-20261006.json for exact environment and stale-test evidence"
+    ],
+    "deferred_or_forbidden": [
+      "canonical Remaining-Work Atlas/controller authority and all .orchestration/remaining-work/** files",
+      "C03 product behavior, C04/C05, source allowlist/verifier changes, reference-pack changes, and every path outside the exact write domain above"
+    ]
+  },
+  "task": "Implement approved plan Task 3 only: ledger-v2 validation and the narrow authenticated C03 materialized-base/workspace-preflight profile. Use TDD. Preserve v1/E02 behavior and raw ancestry for ordinary tasks. First verify the fixed base, tree, acceptance, authority and allowed paths. Reuse /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python read-only with PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:.; do not install dependencies or mutate shared environments. Align only the three stale H3-B05 assertions in the separately authorized regression test path. The environment recovery record contains the precise claims, blobs and expectations.",
+  "required_tests": [
+    "Before implementation, add/run RED tests proving v1 remains valid and exact v2 schema/sequence/previous snapshot/three-edge history/evidence rules reject missing or wrong authority. Expected RED because current code supports only v1/two edges.",
+    "Implement explicit v2 schema and validator while preserving transition_ledger_digest and strict v1 behavior. Approve only third edge persistent_index_indexer:3: predecessor 8400a3fb52945a539995b041f72f1c1370f64d40; result fingerprint and source blob 875122c70f9b35bd6fae2a68d734f602bb7aeb84; producer H3-C02; candidate 44a7d4d931d5219efc781f8da54fab850ba8bcc1/tree 5206b1f5c326596a02ec2295202db374f8d42ce5; dependency evidence commit 2cd6095587a957575f02c2b996e881ee26c6285a, path .orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json, blob 8fbeb4301b9245968108975cc27a7fbb27d863e2, predecessor H3-B02/candidate f7f415648e4e7521502efe8da7fd0f352d8fc7bc. Do not create an unlimited transition DAG.",
+    "Before materialized-base implementation, add/run RED tests for unchanged E02 and exact C03 projection identity/binding: 18 DCM1 blobs, exact manifest digest, dependency heads, exact DCM1 base ancestry, no .orchestration imports, no DELETE, overlay/core/registry/snapshot/current-controller bindings, generated_at_head authentication without hard-coded unknown SHA, and approved plan Task 3 Step 4 negative cases.",
+    "Refactor scripts/remaining_work_materialized_base.py into explicit unchanged E02 and narrow C03 profiles while preserving public function signatures. No generic fallback.",
+    "Before preflight implementation, add/run RED tests for authenticated C03 dependency projection and ordinary raw dependency ancestry, preserving packet_preflight and E02 tests.",
+    "Implement only the narrow AUTHENTICATED_PROJECTION exception in workspace_preflight after packet_preflight authenticates the exact C03 profile; ordinary tasks retain raw ancestor checks and failure codes.",
+    "Run required baseline suites with PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py.",
+    "Run focused suite commands from approved plan using the same interpreter and corrected PYTHONPATH.",
+    "Run git diff --check and inspect exact candidate changed-path list; no extra source/test/schema paths or .orchestration/remaining-work paths.",
+    "Before pushing product candidate, run scripts/verify-workspace.sh and record complete exit/result including existing allowlist/reference-pack findings; do not edit verifier or allowlist.",
+    "Before pushing, run effective gitleaks scan over exact DCM1-base-to-product-candidate commit range and record exit, commits/bytes scanned, and findings. Zero-byte scan is ineffective."
+  ],
+  "forbidden_scope": [
+    "No Task 4 or later authority mutation; no canonical Atlas/controller/contract-registry data writes under .orchestration/remaining-work/**.",
+    "No source allowlist/verifier edits, reference-pack mutations, C03 product implementation, C04/C05, canonical main integration, merge, cherry-pick, rebase, force push, reset, clean, or unrelated refactor.",
+    "No semantic change to E02 behavior or ordinary task dependency ancestry.",
+    "Only exact product write domain above and this unique terminal receipt may be changed."
+  ],
+  "terminal_contract": {
+    "statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "candidate_commit": "Commit product candidate first. Then write immutable terminal receipt in a separate commit, non-force push both candidate branch updates, and never modify the receipt after terminal commit.",
+    "receipt_must_include": ["worker_mode PEER_THREAD", "requested Luna/gpt-6-luna/Medium", "observed routing or NOT_EXPOSED", "exact base/candidate SHA/tree", "exact changed path list", "RED then GREEN commands/results", "all required test results", "workspace verifier findings", "effective secret scan evidence", "candidate and terminal push status"],
+    "completion_transport": "Remote candidate branch and immutable Git receipt only. Do not wait on chat for completion."
+  },
+  "created_at": "2026-10-06T03:22:00Z"
+}
