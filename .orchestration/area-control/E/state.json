@@ -159,7 +159,7 @@
     {
       "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCHED",
+      "status": "TERMINAL_DONE_GIT_RECONCILED_WRITER_QUIESCENT",
       "candidate_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
       "base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
       "base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
@@ -172,7 +172,12 @@
       "supersedes_generation": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G01",
       "thread_id": "01a110c1-c40b-7383-bed2-81fe39775654",
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
-      "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E03-successor-execution-dispatch-20261006-g02.json"
+      "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E03-successor-execution-dispatch-20261006-g02.json",
+      "terminal_candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "terminal_candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "remote_terminal_head": "37d7c6258928bb38674ac7a158bb77372f408427",
+      "terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-g02-terminal-reconciliation-20261006-g02.json",
+      "writer_quiescent": true
     },
     {
       "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
@@ -622,9 +627,10 @@
     ".orchestration/area-control/E/receipts/H3-E05-g10-postcandidate-gates-reconciliation-20261007-g11.json",
     ".orchestration/area-control/E/receipts/H3-E05-G12-product-writer-dispatch-20261007-g01.json",
     ".orchestration/area-control/E/receipts/H3-E05-G12-candidate-branch-precreation-20261007-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E05-G12-dispatch-worktree-checkpoint-20261007-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E05-G12-dispatch-worktree-checkpoint-20261007-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-g02-terminal-reconciliation-20261006-g02.json"
   ],
-  "updated_at": "2026-10-06T16:24:55.151978+00:00",
+  "updated_at": "2026-10-06T16:27:11.634525+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -1069,7 +1075,7 @@
     "durable_run_report": ".orchestration/remaining-work/runs/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/g02.json",
     "expected_standard_terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G02/g02.json",
     "standard_terminal_receipt_present": false,
-    "disposition": "PRESERVE_CANDIDATE; RECEIPT_COMPLETION_PEER_DISPATCHED; REVIEW_PEER_DISPATCHED; NO_ACCEPTANCE_UNTIL_GATES",
+    "disposition": "ACCEPTED_BY_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION; G02 WRITER TERMINAL AND QUIESCENT",
     "changed_product_paths": [
       "src/vip_fvs/real_plan.py",
       "tests/vip_fvs/unit/test_real_plan.py"
@@ -1085,7 +1091,8 @@
       "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-receipt-completion-reconciliation-20261006-g01.json",
       "push_field_note": "worker receipt records PENDING; fresh remote ref proves receipt commit pushed"
     },
-    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json"
+    "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    "terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-g02-terminal-reconciliation-20261006-g02.json"
   },
   "pending_lineage_successor_gates": {
     "receipt_completion": {
