@@ -44,6 +44,9 @@
   "push_proof": {
     "fresh_fetch": "PASS: fetched origin implementation/c04-journal-areaC-v3-0088, verify/c04-journal-areaC-v3-0090, and review/c04-journal-areaC-v3-0089; assigned 0092 ref was absent before publication",
     "non_force_push_required": true,
-    "remote_ref_after_push": "PENDING"
+    "command": "git push --set-upstream origin review/c04-journal-areaC-v3-0092",
+    "result": "PASS: branch created by non-force push",
+    "remote_ref_observed_after_push": "refs/heads/review/c04-journal-areaC-v3-0092",
+    "remote_sha_observed_after_initial_push": "e410eabf26a5e46f602f2088b09513193cb38c09"
   }
 }
