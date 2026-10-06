@@ -129,7 +129,9 @@ def reconcile_multi_source_manifests(
             continue
         try:
             detail = remove_location(op.locator)
-            outcomes.append(OperationDisposition(op.locator, op.kind, "REMOVED"))
+            removed = getattr(detail, "removed", None)
+            disposition = "ALREADY_ABSENT" if removed is False else "REMOVED"
+            outcomes.append(OperationDisposition(op.locator, op.kind, disposition))
         except Exception as exc:
             outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
 

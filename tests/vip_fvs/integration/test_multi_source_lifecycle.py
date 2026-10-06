@@ -214,3 +214,33 @@ def test_successful_reconciliation_removing_last_digest_location_supersedes_it(t
     assert conn.execute("SELECT state, active FROM source_objects WHERE source_sha256=?", (old_digest,)).fetchone()[:] == ("SUPERSEDED", 0)
     assert conn.execute("SELECT active FROM samples WHERE source_sha256=?", (old_digest,)).fetchone()[0] == 0
     conn.close()
+
+
+def test_repeated_real_index_removal_reports_already_absent(tmp_path, monkeypatch):
+    source = tmp_path / "present.bin"
+    source.write_bytes(b"synthetic source bytes")
+    replacement = tmp_path / "replacement.bin"
+    replacement.write_bytes(b"different synthetic bytes")
+    old = closed_manifest(source_entry(source, "rev-a", source.read_bytes()))
+    current = closed_manifest(source_entry(replacement, "rev-b", replacement.read_bytes()))
+    engine, space, embed = persistent_harness(monkeypatch)
+    root = tmp_path / "index"
+    index_multi_source_manifest(
+        old, index_root=root, engine=engine, semantic_space=space,
+        image_embedder=embed, authorize_source=lambda _entry: True,
+    )
+
+    first = reconcile_multi_source_index(
+        old, current, index_root=root, engine=engine, semantic_space=space,
+        image_embedder=embed, authorize_source=lambda _entry: True,
+    )
+    second = reconcile_multi_source_index(
+        old, current, index_root=root, engine=engine, semantic_space=space,
+        image_embedder=embed, authorize_source=lambda _entry: True,
+    )
+
+    removal_dispositions = [
+        next(item.disposition for item in result.dispositions if item.kind == "REMOVED")
+        for result in (first, second)
+    ]
+    assert removal_dispositions == ["REMOVED", "ALREADY_ABSENT"]
