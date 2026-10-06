@@ -1,0 +1,70 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-REPAIR-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "terminal_status": "DONE",
+  "TASK": "Repair the H3-E03 lineage successor implementation plan after independent review",
+  "STATUS": "DONE",
+  "BASE_SHA": "51cd81f640a78adfa11811180ecbc3a7045e08ec",
+  "BASE_TREE": "eb6fff152fc97bdfe8a37d349fadcc7ffc9fe58b",
+  "PLAN_COMMIT_SHA": "f177e0b26c1059025a5117ed70bce4937bca928d",
+  "PLAN_COMMIT_TREE": "15ae5e3473b872f3cd3de3030ba0b22be265988a",
+  "PLAN_BLOB_SHA1": "4fd966981c347d1c183787a213838b4ada73b429",
+  "CHANGED_PATHS": [
+    "docs/superpowers/plans/2026-10-06-h3-e03-lineage-provenance-successor-implementation-plan.md",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-REPAIR-20261006-G02/g02.json"
+  ],
+  "REPAIR_FINDINGS_ADDRESSED": [
+    "Owner authorization receipt, rather than the design overlay, is cited as product implementation authority.",
+    "Overlay implementation_authorized, implementation_plan_authorized, and dispatch_writer_authorized false values are stated explicitly; overlay remains design-only.",
+    "Pre-dispatch independent plan/contract review APPROVE and separate exact plan verification VERIFIED_PASS are required and bound to exact plan commit/tree/blob plus accepted core/overlay/identity pins.",
+    "Post-implementation independent code/contract review APPROVE and separate exact verification VERIFIED_PASS remain required before acceptance.",
+    "E04 remains blocked until accepted E03 v3 and is newly scoped."
+  ],
+  "AUTHORITY_AND_PINS": {
+    "owner_authorization_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "owner_authorization": "AUTHORIZE_VERSIONED_E03_SUCCESSOR",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f",
+    "overlay_authority_values": {
+      "implementation_authorized": false,
+      "implementation_plan_authorized": false,
+      "dispatch_writer_authorized": false
+    },
+    "accepted_design_candidate": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "accepted_design_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+    "core_json_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
+    "core_markdown_sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
+    "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c",
+    "product_launch_base": {
+      "branch": "execution/h3-e03-integrated-20261006-g01",
+      "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+      "source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+    }
+  },
+  "VERIFICATION": {
+    "product_tests": "NOT_RUN_BY_PLAN_REPAIR_TASK",
+    "git_diff_check": "PASS",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL_WITH_BASELINE_LIMITATIONS",
+      "failures": [
+        "local branch is not main (isolated planning repair branch)",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match"
+      ]
+    },
+    "secret_audit": {
+      "command": "git grep --cached -IlE '(sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)' -- ':!*.lock' ':!*.svg'",
+      "result": "PASS",
+      "matches": []
+    }
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "UNLOCKS": [],
+  "PUSH_STATUS": "PENDING_NON_FORCE_PUSH_AFTER_RECEIPT_COMMIT"
+}
