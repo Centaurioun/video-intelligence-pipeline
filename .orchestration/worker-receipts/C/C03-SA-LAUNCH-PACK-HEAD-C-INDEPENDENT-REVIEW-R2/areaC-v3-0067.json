@@ -1,0 +1,62 @@
+{
+  "schema_version": "area-worker-review-receipt.v1",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-INDEPENDENT-REVIEW-R3",
+  "worker_generation": "areaC-v3-20261006-0067",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "APPROVE",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": {
+    "family": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "effective_model": "NOT_OBSERVED",
+  "branch": "review/c03-task6-product-areaC-v3-0067",
+  "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "candidate": {
+    "branch": "launch/c03-shared-authority-head-c-areaC-v3-0056",
+    "content_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "content_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "terminal_branch_head": "89050bd5e7d474a88ae15b8555bd500d6ad1417a",
+    "terminal_receipt_blob": "cfbb498eb952c376495ef88a9283217cef7868d9",
+    "execution_base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "activation_head_B": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "manifest_sha256": "34029f8cd88e821f5c466ca4f5c129e9df7810fa35864215186932becfabcb24"
+  },
+  "support_context": {
+    "candidate_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+    "terminal_branch_head": "f0a5ccc7178a8e3dcf6c29e5e4fe96d12a1e3ae3",
+    "acceptance_record": ".orchestration/area-control/C/ledger/c03-task6-plan-test-verifier-conflict-support-acceptance-20261006.json",
+    "acceptance": "TEST_AND_TOOLING_SUPPORT_ACCEPTED_FOR_TASK6_REVIEW_AND_VERIFICATION_ONLY",
+    "independent_review": {
+      "generation": "areaC-v3-20261006-0063",
+      "result": "APPROVE",
+      "receipt_blob": "4770049e0ac345f16074dea17bba4b11da6418d0"
+    },
+    "exact_verification": {
+      "generation": "areaC-v3-20261006-0064",
+      "result": "VERIFIED_PASS",
+      "receipt_blob": "b2ea5779f6506b7dddc5b6ed8db26f097f8552a6",
+      "five_file_suite": "225 passed with accepted Task4 two-file support overlays",
+      "atlas": "PASS --require-prompt-metadata"
+    },
+    "scope": "Support evidence only; does not replace or alter the Task6 product candidate."
+  },
+  "review": {
+    "candidate_identity": "PASS; checkout HEAD and tree equal the packet's exact product candidate; candidate content was not modified.",
+    "execution_base_and_generated_head": "PASS; controller launch_base_sha is A=b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe; manifest generated_at_head is B=9296c5fd13ad3e09d020bc2d94d435959b70cdf2; A and B are distinct and match the reconciliation and packet evidence.",
+    "launch_pack": "PASS; manifest SHA256 matches packet and preflight record; exactly one entry selects H3-C03; H3-E02 is excluded; the prompt binds the exact C03 overlay.",
+    "controller_and_dispatch_boundary": "PASS; state remains BATCH_009_GENERATED_NOT_DISPATCHED; prompts_dispatched, current_launch_pack_dispatched, and C03_dispatched are false; preflight records H3-C04 and H3-C05 as PLANNED; no unlock or dispatch is authorized by this review.",
+    "prior_review_and_verification": "Prior 0057 APPROVE reviewed the exact candidate and documented its unresolved test/verifier failures; prior 0058 VERIFIED_FAIL recorded 222 passed, 1 failed and the verifier mismatch. Those failures were support-layer issues, not product-candidate changes.",
+    "support_repairs": "PASS; accepted support calls materialized-base classification with the exact overlay reference, and its tests cover A/B authentication, unauthenticated and stale records. Accepted Task4 tests encode distinct A/B provenance. The accepted independent support review and exact verification report 225 passed and Atlas PASS.",
+    "candidate_disposition": "APPROVE the unchanged generated launch-pack artifact under the accepted support context. This is a product-candidate review only; it does not declare dispatch readiness or authorize dispatch."
+  },
+  "open_findings": [
+    "The stored candidate preflight remains BLOCKED because it records the historical failures before the separately accepted support changes.",
+    "The pre-existing workspace-verifier findings in that preflight remain inherited and are outside this candidate artifact review."
+  ],
+  "approval_boundary": "Approval applies only to the exact batch-009 product artifact and its A/B provenance. Keep it GENERATED_NOT_DISPATCHED; no C03 dispatch or C04/C05 unlock follows from this receipt.",
+  "terminal_receipt_immutable": true,
+  "completion_transport": "Git receipt commit and fresh remote blob verification; no chat wait"
+}
