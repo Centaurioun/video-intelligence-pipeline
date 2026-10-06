@@ -1,0 +1,62 @@
+{
+  "schema_version": "b-aux-peer-worker-terminal-receipt-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "terminal_status": "DONE",
+  "review": "REVIEW=NEEDS_CHANGES",
+  "findings": [
+    {
+      "severity": "P1",
+      "summary": "The exact-digest-bearing T3 license record embeds owner_disposition.candidate_identity_sha256 and purpose, while the proposal requires that record not to contain final candidate_identity and also requires the owner disposition to bind final identity; no record split or non-circular cross-reference rule resolves this contradiction."
+    },
+    {
+      "severity": "P2",
+      "summary": "The owner decision packet does not state the G01-to-G02 architecture delta explicitly."
+    },
+    {
+      "severity": "P2",
+      "summary": "git diff --check reports trailing whitespace on memo lines 3-4."
+    }
+  ],
+  "review_base": {
+    "branch": "review/baux-identity-layered-design-20261006-g02",
+    "sha": "df2012358030223c564b47e3f23b357d6d316398",
+    "tree": "62e2be2cccaa82bd82da95b61c30f57438ad7233"
+  },
+  "subject_candidate": {
+    "branch": "planning/baux-identity-layered-design-20261006-g02",
+    "sha": "df2012358030223c564b47e3f23b357d6d316398",
+    "tree": "62e2be2cccaa82bd82da95b61c30f57438ad7233",
+    "terminal_branch_tip": "2ac23ec04bf56bbd921d8e490eb246a4d4739874",
+    "terminal_branch_tip_tree": "3bb0ee7ad16bf1461e485e7a8b2a05cfa82e51d1",
+    "writer_base_sha": "89270770d1f73dd4ffc918be340dddea1bd066cc",
+    "writer_base_tree": "f6fc93b1d75abf163e9fb8bbf59340ddfbbfd05f"
+  },
+  "controller_task_packet": {
+    "ref": "origin/controller/area/B-AUX",
+    "sha": "f2637a6cc83b13b7ea3137207b55f510e6164338"
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-review-g02.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G02/g02.json"
+  ],
+  "tests": "NONE_DOCUMENTATION_ONLY",
+  "candidate_224_identity_computed": false,
+  "candidate_admission_made": false,
+  "forbidden_activity": {
+    "subject_candidate_edited": false,
+    "product_test_schema_plan_or_authority_edited": false,
+    "implementation_planning_or_admission": false,
+    "model_execution_or_download": false,
+    "provider_cloud_or_external_evidence_call": false,
+    "protected_media": false,
+    "t4_or_t5_dispatch": false,
+    "atlas_main_or_coordination_mutation": false,
+    "helper_spawned": false
+  },
+  "push_status": "PENDING"
+}
