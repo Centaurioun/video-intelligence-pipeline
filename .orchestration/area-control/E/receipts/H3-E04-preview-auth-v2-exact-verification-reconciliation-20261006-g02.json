@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-e-independent-verification-reconciliation-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium"
+  },
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "status": "RECONCILED_VERIFIED_PASS",
+  "subject_candidate": {
+    "branch": "execution/h3-e04-preview-auth-v2-20261006-g02",
+    "sha": "e008ad4b8995506c4fa3cdf5804f360f24ca1ae2",
+    "tree": "13146aec830e9698a7b2ad68563fb43688e573ff",
+    "terminal_branch_head": "fce640a79e1716211cec5d536ae66fa3ffd0ba91",
+    "terminal_branch_tree": "020d18fffc1f265f9ac11cb236b57c2deef3c3bd",
+    "base_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "base_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+    "product_changed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/unit/test_local_preview.py"
+    ],
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json"
+  },
+  "verification_evidence": {
+    "result": "VERIFICATION=VERIFIED_PASS",
+    "focused_tests": "13 passed",
+    "v1_digest_compatibility": "PASS",
+    "five_v2_integer_boolean_rejection": "PASS",
+    "render_and_production_boundary": "PASS",
+    "diff_check": "PASS",
+    "verification_memo": ".orchestration/remaining-work/runs/H3-E04/verification/preview-auth-v2-g02.json",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02/g02.json"
+  },
+  "verification_branch": {
+    "branch": "verification/h3-e04-preview-auth-v2-20261006-g02",
+    "remote_head": "84112c6559a1562c41ec3ae27a0adf23c0524c27",
+    "remote_tree": "6007d0f6292ff4b34a7ba4691ffe2f845ee61cdb",
+    "parent": "bb821af427c280ff032025e9a69f9542b3e6e54d",
+    "remote_receipt_confirmed": true,
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-E04/verification/preview-auth-v2-g02.json",
+      ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02/g02.json"
+    ],
+    "receipt_push_status_field": "NON_FORCE_PUSH_PENDING",
+    "controller_observed_remote_status": "NON_FORCE_PUSH_CONFIRMED_AT_84112c6559a1562c41ec3ae27a0adf23c0524c27"
+  },
+  "packet_reconciliation": {
+    "packet_path": ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006-g02.json",
+    "packet_blob": "d9c7483f10e6ee29c264f329f00f9ca9872cef76",
+    "packet_blob_matches_controller_worktree": true,
+    "worker_reported_packet_commit_object_type": "blob",
+    "disposition": "Object is the exact packet blob, not a commit. Packet SHA matches the durable E controller task packet; classification does not alter candidate verification."
+  },
+  "disposition": "EXACT_CANDIDATE_VERIFIED_PASS; WAITING ONLY FOR INDEPENDENT REVIEW GATE",
+  "created_at": "2026-10-06T09:24:00+03:00"
+}
