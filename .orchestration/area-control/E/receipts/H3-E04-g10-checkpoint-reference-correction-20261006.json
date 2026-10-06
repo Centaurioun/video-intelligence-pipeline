@@ -1,0 +1,20 @@
+{
+  "schema_version": "area-e04-checkpoint-reference-correction.v1",
+  "receipt_id": "H3-E04-g10-checkpoint-reference-correction-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "corrects_receipt": ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reconciliation-20261006.json",
+  "correction": {
+    "invalid_reference_field": "evidence_refs[4] in the corrected receipt was formatted as controller/area/E@refs/heads/controller/area/E and is not a valid Git ref.",
+    "authoritative_references": [
+      "execution/h3-e04-multiplacement-preview-20261006-g10@79b2035bfb629c2bf740be97158c7460335544d1:.orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g10.json",
+      "execution/h3-e03-integrated-20261006-g01@9258dfcbb033e63d5658da49532879a28f3bec91:src/vip_fvs/real_plan.py",
+      "execution/h3-e03-integrated-20261006-g01@9258dfcbb033e63d5658da49532879a28f3bec91:src/vip_fvs/human_decision.py",
+      "execution/h3-e03-integrated-20261006-g01@9258dfcbb033e63d5658da49532879a28f3bec91:src/vip_fvs/review_bundle.py",
+      "refs/heads/controller/area/E@7bb500cb9348587b1c9bcea9f4f265b00589ffa4"
+    ],
+    "controller_e_sha_note": "Exact E coordination branch commit shown in authoritative_references."
+  },
+  "does_not_change_disposition": "G10 checkpoint remains durably at 79b2035; terminal receipt was absent at the checkpoint; provenance gap classification unchanged.",
+  "observed_at_utc": "2026-10-06T07:17:25.470686+00:00"
+}
