@@ -50,7 +50,7 @@
     }
   ],
   "active_tasks": [
-    "B-AUX-B05-V2-RECEIPT-REPAIR-001"
+    "B-AUX-B05-V2-FINAL-REVIEW-002"
   ],
   "dependency_waits": [
     {
@@ -226,7 +226,9 @@
     ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-FINAL-REVIEW-001.json",
     ".orchestration/area-control/B-AUX/receipts/b05-peer-dispatches-20261007-r7.json",
     ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-RECEIPT-REPAIR-001.json",
-    ".orchestration/area-control/B-AUX/receipts/b05-peer-dispatches-20261007-r8.json"
+    ".orchestration/area-control/B-AUX/receipts/b05-peer-dispatches-20261007-r8.json",
+    ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-FINAL-REVIEW-002.json",
+    ".orchestration/area-control/B-AUX/receipts/b05-peer-dispatches-20261007-r9.json"
   ],
   "updated_at": "2026-10-07T01:43:17+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",

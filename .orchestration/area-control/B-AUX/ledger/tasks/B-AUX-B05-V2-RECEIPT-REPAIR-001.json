@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-RECEIPT-REPAIR-001",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-RECEIPT-REPAIR-001",
   "worker_mode": "PEER_THREAD",
@@ -31,5 +31,14 @@
   ],
   "write_mode": "RECEIPT_ONLY",
   "scope": "Add exact hashes for every changed non-receipt artifact and correct historical review status wording; do not modify code or other files.",
-  "terminal": null
+  "terminal": {
+    "status": "COMPLETED_IDLE",
+    "receipt_only_commit": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "changed_paths": [
+      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-implementation-receipt.json"
+    ],
+    "hash_coverage": "32/32 non-receipt changed paths; exact key set and hashes match pinned code checkpoint",
+    "self_hash": "EXCLUDED",
+    "push": "NOT_RUN"
+  }
 }
