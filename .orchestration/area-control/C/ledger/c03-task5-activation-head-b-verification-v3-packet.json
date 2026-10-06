@@ -1,0 +1,88 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION-R3",
+  "worker_generation": "areaC-v3-20261006-0032",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "base_a_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "base_a_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+  },
+  "accepted_test_support": {
+    "task4": {
+      "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+      "paths": [
+        "tests/scripts/test_remaining_work_contracts.py",
+        "tests/scripts/test_contract_transition_ledger_schema.py"
+      ]
+    },
+    "task5": {
+      "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+      "path": "tests/scripts/test_verify_remaining_work_atlas.py",
+      "accepted_disposition": ".orchestration/area-control/C/ledger/c03-task5-test-support-acceptance-20261006.json"
+    }
+  },
+  "prior_exact_verification_generation": {
+    "generation": "areaC-v3-20261006-0031",
+    "branch": "verify/c03-activation-head-b-areaC-v3-0031",
+    "local_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0031.json",
+    "reported_result": "VERIFIED_FAIL",
+    "reported_cause": "workspace verifier failed on inherited/environment findings only; the five-file suite passed 223, canonical Atlas verifier passed, and all B-specific identity/scope checks passed. Preserve this receipt unchanged when its branch is pushed."
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0032.json"
+    ],
+    "read_only": [
+      "immutable B and accepted predecessor receipts",
+      "accepted test-support evidence and support receipts",
+      "Task5 writer packet and approved Task5 plan",
+      "Task4 A acceptance receipt with inherited workspace-verifier findings"
+    ],
+    "forbidden_scope": "No candidate, test, code, Atlas, controller, launch-pack, schema, script, allowlist, reference-pack, C04/C05, or other area-ref modifications."
+  },
+  "gate_classification": {
+    "task_requirement": "Task5 packet requires running scripts/verify-workspace.sh and recording inherited findings without modifying verifier/allowlist/reference-pack; it does not require altering scope or environment to make inherited findings disappear.",
+    "precedent": "Accepted Task4 A exact verification recorded workspace verifier FAIL with documented expected findings while its required combined suite, canonical Atlas verifier, and diff-check passed; the product verification disposition was VERIFIED_PASS.",
+    "known_inherited_findings": [
+      "branch-not-main for exact disposable verifier worktree",
+      "reference-pack source/map INPUT_NOT_AVAILABLE",
+      "src/vip_fvs/multi_source_index.py outside source allowlist",
+      "src/vip_fvs/semantic_index.py outside source allowlist"
+    ],
+    "classification_rule": "Run workspace verifier. Treat only the exact listed unchanged environmental findings as recorded inherited observations, not as a product-candidate failure. If any additional/different finding appears, report it precisely and assess whether B/support caused it. Do not edit workspace verifier, allowlist, or reference-pack."
+  },
+  "verification_steps": [
+    "Fresh-fetch exact B and accepted support refs; verify B is unchanged at exact SHA/tree.",
+    "In a disposable worktree at exact B, overlay only two Task4-supported tests from 1c3725039b0b844249d7273a4aed4ffaf3f1650e and one Task5-supported test from 09259fc83bf7ead39d2b666912d1bf25824f5c72. Never commit/push overlay into B.",
+    "Run exact five-file suite: PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py.",
+    "Run canonical Atlas verifier with --require-prompt-metadata.",
+    "Verify exact reconciliation/overlay SHA, manifest digest/counts, 18 target blobs, predecessor identities/correct B02 tree, indexer-only transition, no dependency control-plane import, v1.0.2/v1.0.3 semantic scope, exact four-path A-to-B diff, C03 READY and C04/C05 PLANNED.",
+    "Run git diff --check and effective Gitleaks over A..B. Run scripts/verify-workspace.sh and apply the gate_classification rule exactly.",
+    "Return VERIFIED_PASS if all candidate-specific required checks pass and workspace verifier has only the known inherited findings listed above; return VERIFIED_FAIL for any candidate-specific failure or any new unexplained workspace-verifier finding. Commit and non-force push only the unique receipt, then fresh-fetch confirm exact remote receipt SHA."
+  ],
+  "gate_branch": "verify/c03-activation-head-b-areaC-v3-0032",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0032.json",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "verification_result_required": "VERIFIED_PASS or VERIFIED_FAIL",
+    "completion_transport": "Git receipt; no chat wait."
+  },
+  "created_at": "2026-10-06T06:39:53Z"
+}
