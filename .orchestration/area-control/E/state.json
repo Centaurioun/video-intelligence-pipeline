@@ -287,17 +287,6 @@
     "classification": "BOUNDED_REMEDIATION_WITHIN_EXISTING_FROZEN_CORE"
   },
   "latest_e04_worker_generation": {
-    "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g03",
-    "worker_status": "NEEDS_CONTEXT",
-    "candidate_branch": "execution/h3-e04-real-preview-20261006-g03",
-    "candidate_head": "3607fc08af7c9ecfc37c5e07a659e816d3c2a6d6",
-    "candidate_tree": "4849b70d7115a3502d86440e1f8b55693b2604df",
-    "code_candidate": false,
-    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g03.json",
-    "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-g03-needs-context-reconciliation-20261006.json",
-    "classification": "BOUNDED_IMPLEMENTATION_DETAIL_WITHIN_FROZEN_CORE"
-  },
-  "latest_e04_worker_generation": {
     "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g04",
     "worker_status": "NEEDS_CONTEXT",
     "candidate_branch": "execution/h3-e04-real-preview-20261006-g04",
