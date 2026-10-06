@@ -5,24 +5,20 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:21:40+03:00",
   "coordination_ref": "refs/heads/controller/area/B-AUX",
-  "area_status": "RUNNING",
+  "area_status": "OWNER_ACTION_REQUIRED",
   "goal_ref": ".orchestration/area-control/goals/B-AUX-GOAL.md",
   "last_reconciled_authority_refs": [
     {
       "ref": "refs/heads/main",
-      "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+      "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
     },
     {
-      "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
-      "sha": "2cd6095587a957575f02c2b996e881ee26c6285a"
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df"
     },
     {
-      "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
-      "sha": "68315403d288f124892f03b6552fef7f1dd3f54"
-    },
-    {
-      "ref": "refs/heads/planning/baux-manifest-v2-t4-publication-protocol-reconciliation-20261006",
-      "sha": "8e800d4f6c7b93c5652134b74799ec0bd87685ca"
+      "ref": "refs/heads/controller/area/B-AUX",
+      "sha": "6c95e06f3f015d20289ad7066d9a4fd3384a9161"
     },
     {
       "ref": "refs/heads/controller/area/C",
@@ -35,18 +31,6 @@
     {
       "ref": "refs/heads/implementation/h3-b-minimal-plus-p0a-authority-bootstrap-20261005",
       "sha": "c0e46c8cc8cdef9ba1cd441c622966e271cc28df"
-    },
-    {
-      "ref": "refs/heads/planning/baux-processor-binding-design-repair-20261006-g02",
-      "sha": "6d37339082bed58369157c7fc7e105e6989c2e40"
-    },
-    {
-      "ref": "refs/heads/planning/baux-processor-binding-design-repair-20261006-g03",
-      "sha": "d7ea191dd38f683024fc45b2a31acd0229a44a21"
-    },
-    {
-      "ref": "refs/heads/review/baux-processor-binding-design-20261006-g04",
-      "sha": "040595638e31cb026cff6bf49e3b29ee1dba4b13"
     }
   ],
   "active_tasks": [],
@@ -55,6 +39,11 @@
       "node_id": "B-MINIMAL-PLUS-E02-VNEXT",
       "kind": "DEFERRED_SHARED_SEAM",
       "required_state": "P0A authority root now exists and P0A gates pass, but C/E controllers remain writer-claimed; E has active recorded lanes and overlapping ownership. No E02-vNext writer dispatched; recheck ownership after B05 handoff acceptance."
+    },
+    {
+      "node_id": "B05-V2-REMOTE-DURABLE-HANDOFF",
+      "kind": "CURRENT_AUTHORITY_SOURCE_ROOT",
+      "required_state": "The repeated owner decision SHA is durably recorded and authorizes the support package, but current_write_root=NONE and eight candidate source paths remain UNAUTHORIZED under the fixed workspace resolver. A separate authorized portfolio-authority writer must establish the supported exact root/task-packet/owner-expansion witness; B-AUX cannot mutate canonical main or the authoritative Remaining-Work root. Candidate branch push and Remaining-Work acceptance remain pending."
     }
   ],
   "open_outbound_request_ids": [],
@@ -230,7 +219,7 @@
     ".orchestration/area-control/B-AUX/receipts/OWNER_DECISION_B05_IDENTITY_PROCESSOR_V2_ADOPTION-20261007.txt",
     ".orchestration/area-control/B-AUX/receipts/owner-decision-b05-identity-processor-v2-adoption-20261007.json"
   ],
-  "updated_at": "2026-10-07T",
+  "updated_at": "2026-10-07T02:10:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
