@@ -1,0 +1,117 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-TOOLING-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0012",
+  "area": "C",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "requested_routing": {
+    "model": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "verification": {
+    "result": "VERIFIED_PASS",
+    "candidate": {
+      "branch": "integration/c03-tooling-20261006-areaC-v3-0002",
+      "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+      "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+      "base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+      "base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+      "base_is_ancestor": true,
+      "changed_product_paths_count": 9,
+      "changed_product_paths": [
+        "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+        "scripts/preflight-remaining-work-launch.py",
+        "scripts/remaining_work_contracts.py",
+        "scripts/remaining_work_materialized_base.py",
+        "tests/scripts/test_contract_transition_ledger_schema.py",
+        "tests/scripts/test_materialized_base_validation.py",
+        "tests/scripts/test_preflight_remaining_work_launch.py",
+        "tests/scripts/test_remaining_work_contracts.py",
+        "tests/scripts/test_verify_remaining_work_atlas.py"
+      ],
+      "all_paths_in_task_3_scope": true,
+      "canonical_authority_changes": [],
+      "H3_B05_assertion_refresh": {
+        "changed_assertions": 3,
+        "state": "VERIFIED",
+        "candidate_sha": "31c195f1437815b351a5a555927c9edf7a2fc4f1",
+        "verification_ref": ".orchestration/remaining-work/runs/H3-B05/primary-top-k-exact-verification/receipt.json",
+        "matches_base_atlas_and_accepted_verification_evidence": true
+      }
+    },
+    "ref_check": {
+      "packet_source": "origin/controller/area/C",
+      "packet_observed_sha_at_initial_fetch": "43bf8d129575df434bac3ca1a3df862af4a12b95",
+      "current_controller_coordination_ref": "53de9606070687555b2928fb2da876831f0a4633",
+      "packet_pin_pre_dispatch": "438041b8",
+      "coordination_ref_advance_assessment": "Operational-only review/verifier dispatch commits; exact candidate and integration identities unchanged.",
+      "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "integration_branch": "d24c3618ec9923965e086a60f0a3e44d2810765d",
+      "candidate_sha_and_tree_match_packet": true,
+      "terminal_base_sha_and_tree_match_packet": true,
+      "coordination_ref_name_on_server": "refs/heads/controller/area/C"
+    },
+    "worker_receipt": {
+      "path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0010.json",
+      "blob": "d95b0b65a2f8571e92fff05d5be3f09823946036",
+      "terminal_push_status_at_creation": "PENDING",
+      "candidate_commit_published_at_integration_ref": true,
+      "worker_receipt_published_at_integration_ref": true,
+      "receipt_commit_sha": "d24c3618ec9923965e086a60f0a3e44d2810765d",
+      "receipt_blob_matches_packet": true
+    }
+  },
+  "checks": {
+    "required_combined_suite": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "exit_status": 0,
+      "result": "223 passed in 126.96s"
+    },
+    "focused_ledger_suite": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py",
+      "exit_status": 0,
+      "result": "73 passed in 64.94s"
+    },
+    "focused_materialized_base_preflight_suite": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py",
+      "exit_status": 0,
+      "result": "85 passed in 42.83s"
+    },
+    "git_diff_check": {
+      "command": "git diff --check da993f1f009486d9b092fa6325db965882cc2e09 fc781ca969606a374ec306a1ec753026c4f60450",
+      "exit_status": 0,
+      "result": "PASS"
+    },
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "exit_status": 1,
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; this is not a verified match",
+        "unexpected source file exists outside authorized paths: \"src/vip_fvs/multi_source_index.py\"",
+        "unexpected source file exists outside authorized paths: \"src/vip_fvs/semantic_index.py\""
+      ],
+      "other_secret_check": "PASS: high-confidence secret scan has no tracked-file matches",
+      "summary": "Verification failed with 3 failure(s).",
+      "scope_assessment": "The verification checkout is intentionally on the assigned verification branch; reference-pack integrity is unavailable in this workspace; both unauthorized source files are present at the candidate base and unchanged by the candidate. None is a candidate-scope regression. Verifier and allowlist were not changed."
+    },
+    "effective_secret_scan": {
+      "command": "gitleaks git --log-opts='da993f1f009486d9b092fa6325db965882cc2e09..d24c3618ec9923965e086a60f0a3e44d2810765d' --redact=100",
+      "version": "8.30.1",
+      "exit_status": 0,
+      "commits_scanned": 3,
+      "bytes_scanned_approx": 43960,
+      "findings": []
+    }
+  },
+  "terminal_push": {
+    "branch": "verify/c03-tooling-20261006-areaC-v3-0012",
+    "push_mode": "non-force",
+    "status_at_receipt_creation": "PENDING",
+    "post_push_ref_and_receipt_verification_required": true
+  }
+}
