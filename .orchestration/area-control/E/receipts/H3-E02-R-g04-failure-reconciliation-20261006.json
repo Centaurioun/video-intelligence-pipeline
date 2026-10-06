@@ -1,0 +1,27 @@
+{
+  "schema_version": "peer-generation-failure-reconciliation-v1",
+  "receipt_id": "H3-E02-R-g04-failure-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E02-R-20261006-G04",
+  "terminal_status": "FAILED",
+  "worker_receipt": "implementation/h3-e02-r-20261006-g04:.orchestration/worker-receipts/E/H3-E02-R/g04.json",
+  "candidate_branch_tip": "52717955c2a000a6e6cb8f08809f48083f7e14fd",
+  "base": {
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+  },
+  "disposition": "BOUNDED_RETRY_WITH_MORE_COMPLETE_ACCEPTANCE_AND_TERMINAL_EVIDENCE_INSTRUCTIONS",
+  "observed": {
+    "product_candidate": false,
+    "changed_paths": [".orchestration/worker-receipts/E/H3-E02-R/g04.json"],
+    "test_evidence": "Expected RED: ReviewBundle.create accepted a payload whose evidence_artifact_ref points to a missing file. No implementation or GREEN run followed.",
+    "successor_fingerprint": "NOT_MEASURED",
+    "worktree_clean_after_terminal": true
+  },
+  "root_cause_status": "No behavioral implementation root cause was established. The observed RED is expected and load-bearing, not a failing post-fix test. The generation ended with incomplete work and no evidence that the authorized approach is impossible.",
+  "area_effect": "No E02-R acceptance; no E03 writer; E03 remains DIRTY_BY_CONTRACT_DELTA.",
+  "retry_packet": ".orchestration/area-control/E/tasks/H3-E02-R-20261006-g05.json",
+  "boundedness": "This is one incomplete generation, not three confirmed failed repair generations. No architecture change or scope widening is authorized."
+}
