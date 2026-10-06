@@ -1,0 +1,55 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0060",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "role": "test/tooling support only; not Task 6 product candidate",
+    "sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+    "tree": "f03e8e11ec437bf2e3223423e8c0aea02b24fe81",
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0059",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "changed_paths": [
+      "scripts/verify-remaining-work-atlas.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ]
+  },
+  "worker_branch": "review/c03-task6-plan-test-verifier-repair-areaC-v3-0060",
+  "worker_worktree": "/private/tmp/c03-task6-plan-test-verifier-review-areaC-v3-0060",
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-REVIEW/areaC-v3-20261006-0060.json"
+    ],
+    "read_only": [
+      "exact immutable support candidate source and tests",
+      "approved Task 6 plan",
+      "Task 6 exact product candidate fbd3ae9691441c1de832a8c923084d8127b5d52e and existing immutable gate receipts"
+    ],
+    "forbidden_scope": "Do not modify either support candidate source file or any other repository file; do not modify Task 6 candidate/product paths or any existing receipt; do not accept Task 6, dispatch C03, or unlock C04/C05."
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-REVIEW/areaC-v3-20261006-0060.json",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "immutable_receipt": true,
+    "commit_once_then_non_force_push": true
+  },
+  "task": "Independently review exact support candidate 87e54bd393be514fb0834a2b23198f30e6cfe4ad. Assess correctness of the A/B provenance assertions, exact overlay_ref materialized-base classification, fail-closed ordinary/stale/unauthenticated/wrong-ref controls, scope containment, and TDD evidence in writer receipt. Return APPROVE only if the candidate meets user authorization; otherwise REQUEST_CHANGES with actionable findings. This review is for support-candidate acceptance only and cannot accept/dispatch Task 6.",
+  "review_result_vocabulary": [
+    "APPROVE",
+    "REQUEST_CHANGES",
+    "NEEDS_CONTEXT"
+  ]
+}

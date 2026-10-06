@@ -22,13 +22,15 @@
     }
   ],
   "active_tasks": [
-    "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR/areaC-v3-20261006-0059"
+    "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR/areaC-v3-20261006-0059",
+    "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-REVIEW/areaC-v3-20261006-0060",
+    "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-EXACT-VERIFICATION/areaC-v3-20261006-0061"
   ],
   "dependency_waits": [
     {
       "node_id": "C03 Task6 launch-pack C",
       "kind": "HARD_VERIFY_DEPENDENCY",
-      "required_state": "Task6 candidate fbd3ae9691441c1de832a8c923084d8127b5d52e remains GENERATED_NOT_DISPATCHED and unaccepted. Owner authorized bounded support repair C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR/areaC-v3-20261006-0059 for only the stale A/B assertion and exact overlay_ref classifier input. Task6 acceptance remains locked until support review APPROVE + exact verification VERIFIED_PASS, then exact Task6 gates are rerun against unchanged candidate."
+      "required_state": "Support candidate 87e54bd393be514fb0834a2b23198f30e6cfe4ad (tree f03e8e11ec437bf2e3223423e8c0aea02b24fe81) is immutable and remotely present, with only the two authorized paths changed relative to Task6 candidate fbd3ae9691441c1de832a8c923084d8127b5d52e. Independent support review 0060 and exact verification 0061 are being dispatched concurrently. Task6 candidate remains unchanged, GENERATED_NOT_DISPATCHED, and unaccepted; no C03 dispatch/C04/C05 unlock."
     },
     {
       "node_id": "C05 B05 coordinator source availability",
@@ -54,6 +56,11 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c03-task6-support-candidate-checkpoint-0059-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-task6-support-review-v1-packet.json",
+    ".orchestration/area-control/C/ledger/c03-task6-support-review-v1-dispatch.json",
+    ".orchestration/area-control/C/ledger/c03-task6-support-verify-v1-packet.json",
+    ".orchestration/area-control/C/ledger/c03-task6-support-verify-v1-dispatch.json",
     ".orchestration/area-control/C/ledger/c03-task6-plan-test-verifier-conflict-authorization-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task6-plan-test-verifier-conflict-repair-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-task6-plan-test-verifier-conflict-repair-v1-dispatch.json",
@@ -326,7 +333,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-06T09:47:42Z",
+  "updated_at": "2026-10-06T10:00:21Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",

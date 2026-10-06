@@ -1,0 +1,25 @@
+{
+  "schema_version": "area-candidate-checkpoint.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0059",
+  "worker_mode": "PEER_THREAD",
+  "candidate_role": "test/tooling support only; does not replace Task 6 product candidate",
+  "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+  "candidate_sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+  "candidate_tree": "f03e8e11ec437bf2e3223423e8c0aea02b24fe81",
+  "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0059",
+  "remote_branch_head": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+  "changed_paths": [
+    "scripts/verify-remaining-work-atlas.py",
+    "tests/scripts/test_verify_remaining_work_atlas.py"
+  ],
+  "terminal_receipt_status": "NOT_YET_OBSERVED",
+  "task6_product_candidate": {
+    "sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "status": "GENERATED_NOT_DISPATCHED; UNACCEPTED"
+  },
+  "created_at": "2026-10-06T10:00:21Z"
+}
