@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-PREWRITER-EXACT-VERIFY-20261007-G03",
+  "task_type": "PREWRITER_EXACT_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "base": {
+    "sha": "9926f24349f14fbac3d232d30bc0fea0ec0ba431",
+    "tree": "4e4bafe10a51d5068df65f5eca5ea56b91a7406b",
+    "branch": "controller/area/E"
+  },
+  "candidate": {
+    "branch": "verification/h3-e05-prewriter-package-20261007-g03",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G03/g03.json"
+  },
+  "read_only_scope": [
+    ".orchestration/remaining-work/prompts/H3-E05/core.json",
+    ".orchestration/remaining-work/prompts/H3-E05/core.md",
+    ".orchestration/area-control/E/proposals/H3-E05-launch-overlay-20261007-g02.json",
+    ".orchestration/area-control/E/tasks/H3-E05-VERIFIER-QC-WRITER-20261007-G03.json",
+    ".orchestration/area-control/E/tasks/H3-E05-RECEIPT-WRITER-20261007-G03.json"
+  ],
+  "objective": "Independently exact-verify (VERIFIED_PASS/VERIFIED_FAIL) the exact E05 g03 packet generation. Confirm the accepted E03 tree pin from review g01 and receipt namespace correction from packet g02; verify exact core/overlay hashes, accepted E03/E04 dependencies, all six contract fingerprints, TDD/tests, disjoint write domains, and unique task/branch/receipt naming. No packet/product edits. Commit and non-force push unique terminal receipt, return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Git is completion transport; no chat waiting.",
+  "required_checks": [
+    "accepted E03 sha/tree/source blob exact",
+    "accepted E04 sha/tree exact",
+    "all consumed fingerprints match E04 candidate",
+    "exact g02 overlay SHA in g03 writer packets",
+    "task id, branch and receipt namespace all share G03",
+    "write domains disjoint",
+    "focused tests/TDD per frozen core",
+    "no Gate-3/shared authority scope change"
+  ],
+  "forbidden": [
+    "No product/test or packet edits",
+    "No shared authority or Atlas edits",
+    "No protected/archive media",
+    "No production/export",
+    "No canonical-main integration"
+  ],
+  "terminal_contract": {
+    "status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "receipt_commit_non_force_push_required": true
+  }
+}
