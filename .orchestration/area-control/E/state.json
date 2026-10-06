@@ -407,7 +407,9 @@
     ".orchestration/area-control/E/receipts/H3-E04-g17-consumer-fingerprint-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
     ".orchestration/area-control/E/receipts/AREA-WAITING-EXTERNAL-DEPENDENCY-H3-E05-G06-20261006.json",
-    ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json"
+    ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-review-dispatch.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-exact-verification-dispatch.json"
   ],
   "updated_at": "2026-10-06T13:33:04+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
@@ -1424,7 +1426,9 @@
       ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-review-g06-reconciliation.json",
       ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
       ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-writer-dispatch.json",
-      ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json"
+      ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-dispatch-failure-reconciliation.json",
+      ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-review-dispatch.json",
+      ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-exact-verification-dispatch.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
     "product_writers_dispatched": true,
@@ -1501,6 +1505,26 @@
         "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium"
+      },
+      {
+        "task_packet_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G07",
+        "worker_mode": "PEER_THREAD",
+        "branch": "review/h3-e05-integrated-repair-20261007-g07",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G07/g07.json",
+        "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-review-dispatch.json",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium",
+        "status": "DISPATCH_READY"
+      },
+      {
+        "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G07",
+        "worker_mode": "PEER_THREAD",
+        "branch": "verification/h3-e05-integrated-repair-20261007-g07",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G07/g07.json",
+        "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-g07-prewriter-exact-verification-dispatch.json",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium",
+        "status": "DISPATCH_READY"
       }
     ],
     "g06_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G06.json",
