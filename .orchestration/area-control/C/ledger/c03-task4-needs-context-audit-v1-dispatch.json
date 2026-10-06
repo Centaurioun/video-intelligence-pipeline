@@ -23,7 +23,17 @@
     "method": "projectless top-level thread with pre-created local worktree",
     "initial_create_thread_routing_override": "OMITTED",
     "substantive_work_allowed_before_corrective_routing": false,
-    "corrective_routing_required": "gpt-6-luna / medium"
+    "corrective_routing_required": "gpt-6-luna / medium",
+    "projectless_thread_id": "01a10f7f-4398-7b51-99c1-ba70fcdc9b8b",
+    "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-06/c03-task4-needs-context-audit/outputs",
+    "corrective_routing_sent": true,
+    "corrective_routing_accepted": true,
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED",
+    "substantive_work_may_begin": true
   },
-  "created_at": "2026-10-06T04:35:12Z"
+  "created_at": "2026-10-06T04:35:12Z",
+  "routing_corrected_at": "2026-10-06T04:36:18Z"
 }
