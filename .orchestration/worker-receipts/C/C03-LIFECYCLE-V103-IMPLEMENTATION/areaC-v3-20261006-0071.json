@@ -1,0 +1,56 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "TASK": "H3-C03",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "BASE_TREE": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+  "START_CHECKPOINT_SHA": "2eefb57a2fdc3ef0408183fe8d8f91f1372003f2",
+  "START_CHECKPOINT_TREE": "d20d4a79041373831631fd0c0f87d2b166177c3a",
+  "HEAD_SHA": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+  "HEAD_TREE": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0071-progress.json",
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py"
+  ],
+  "FOCUSED_TESTS": {
+    "packet_preflight": "PASS: scripts/preflight-remaining-work-launch.py packet --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json; run from accepted C fbd3ae9691441c1de832a8c923084d8127b5d52e; fingerprints MATCH; materialized base AUTHENTICATED",
+    "workspace_preflight": "PASS: same C cwd with --worktree /private/tmp/c03-shared-authority-workspace-A-g56; exact authorized branch/base and AUTHENTICATED_PROJECTION for H3-B02/H3-C02",
+    "pytest_command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "pytest_observed": "37 passed in 3.20s",
+    "git_diff_check": "PASS",
+    "workspace_verifier": "scripts/verify-workspace.sh ran and returned FAIL: branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE; source authority map flags the new packet-authorized multi_source_lifecycle.py and two pre-existing multi_source_index.py/semantic_index.py files. The verifier's high-confidence tracked-file secret scan reported PASS. No out-of-domain verifier/authority-map changes made.",
+    "staged_secret_scan": "PASS: git grep --cached high-confidence credential/private-key patterns over all three staged candidate paths returned no matches"
+  },
+  "TDD_RED_EVIDENCE": {
+    "pointer": ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0071-progress.json",
+    "observed": "The idempotence test failed before result-model correction because arbitrary callback objects made immutable results unequal. Initial implementation-behavior chronological RED was NOT_OBSERVED because the test file was introduced after initial coding; this limitation is recorded explicitly."
+  },
+  "CANDIDATE_GENERATION": {
+    "id": "areaC-v3-20261006-0071",
+    "candidate_sha": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+    "candidate_tree": "fb211f865e6adad03a8741ec7ccdbbb026d43b23"
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [
+    {
+      "id": "H3-C03-LEGACY-WORKSPACE-VERIFIER-SOURCE-AUTH-MAP",
+      "class": "VERIFIER_BASELINE_MISMATCH",
+      "details": [
+        "The required workspace verifier's legacy source-authority map does not include the new source path, although the accepted H3-C03 packet explicitly grants it in the write domain.",
+        "The same verifier reports branch-name, unavailable reference-pack integrity input, and two pre-existing VIP FVS source-map failures.",
+        "Focused task preflights, tests, diff check, and staged secret scan pass; no verifier, Atlas, controller, launch-pack, or source-authority-map changes were made."
+      ]
+    }
+  ],
+  "DURABLE_HANDOFF": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-IMPLEMENTATION/areaC-v3-20261006-0071.json",
+  "UNLOCKS": [],
+  "PUSH_STATUS": "PASS_NON_FORCE_FAST_FORWARD",
+  "WORKER_MODE": "PEER_THREAD",
+  "REQUESTED_ROUTING": {
+    "MODEL": "Luna",
+    "REASONING": "Medium"
+  },
+  "OBSERVED_ROUTING": "NOT_AVAILABLE_TO_WORKER",
+  "IMPLEMENTATION_SUMMARY": "Deterministic exact-locator manifest diff; additions and changes before removals; same-digest replacement gating; immutable outcome with plan, operation dispositions, deferred removals, manifest digests and generation/space identity; explicit adapter calls H3-C02 and H3-B02."
+}
