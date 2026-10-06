@@ -200,6 +200,27 @@ def test_multi_preview_rejects_alternate_sealed_decision_with_same_projection(tm
             ffprobe_executable=FFPROBE, ffmpeg_executable=FFMPEG)
 
 
+def test_multi_preview_rejects_alternate_bundle_record_with_same_dependency_projection(tmp_path: Path):
+    artifacts, selections, source_paths, authorization = _multi_plan_fixture(tmp_path)
+    original = selections[0]
+    altered_payload = original.bundle.payload
+    altered_payload["presentation"]["start_seconds"] = 0.041
+    alternate_bundle = ReviewBundle.create(altered_payload, run_id=altered_payload["run_id"],
+        bundle_id=altered_payload["bundle_id"], created_at=altered_payload["created_at"])
+    alternate_decision = create_human_decision(bundle=alternate_bundle,
+        decision_id=original.decision.payload["decision_id"], principal_kind="human",
+        principal_ref=original.decision.payload["principal_ref"], decision_class="ACCEPT",
+        rationale=original.decision.payload["rationale"], target_plan_revision=2)
+    assert alternate_bundle.dependency_digest == original.bundle.dependency_digest
+    assert alternate_bundle.record_digest != original.bundle.record_digest
+    assert alternate_decision.record_digest != original.decision.record_digest
+    supplied = [RealPlanSelection(alternate_bundle, alternate_decision, timeline_start_ticks=0), selections[1]]
+    with pytest.raises(PreviewRefusal, match="REAL_PLAN_LINEAGE_MISMATCH"):
+        LocalPreviewAdapter().render_plan_preview(artifacts, authorization=authorization,
+            source_paths=source_paths, selections=supplied, output_root=authorization.output_root,
+            ffprobe_executable=FFPROBE, ffmpeg_executable=FFMPEG)
+
+
 def test_multi_preview_rejects_authorization_record_pin_mismatch(tmp_path: Path):
     artifacts, selections, source_paths, authorization = _multi_plan_fixture(tmp_path)
     changed = replace(authorization, review_bundle_record_digests=("0" * 64, *authorization.review_bundle_record_digests[1:]),
