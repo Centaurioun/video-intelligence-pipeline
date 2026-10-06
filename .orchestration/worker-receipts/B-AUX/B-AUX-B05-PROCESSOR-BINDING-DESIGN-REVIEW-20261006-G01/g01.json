@@ -1,0 +1,90 @@
+{
+  "schema_version": "b-aux-peer-worker-receipt-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "base_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+  "review_branch": "review/baux-processor-binding-design-20261006-g01",
+  "terminal_sha": null,
+  "terminal_tree": null,
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G01/g01.json"
+  ],
+  "review_memo_path": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006.md",
+  "consumed_authority_refs": [
+    {
+      "ref": "B-AUX task packet",
+      "sha": "15989349cbedb79c5486996a561160c0fe899455"
+    },
+    {
+      "ref": "B-AUX evidence reconciliation and G02/G03 identity packets",
+      "sha": "1e1a96cef5dbc44fe9512c86c4cfee30470c1918"
+    },
+    {
+      "ref": "processor-binding proposal and reconciliation evidence",
+      "sha": "4af4c90d47eac0531191c11c76516c2590d70e37"
+    },
+    {
+      "ref": "G02 candidate identity proposal tip",
+      "sha": "2ac23ec04bf56bbd921d8e490eb246a4d4739874"
+    },
+    {
+      "ref": "G02 independent review tip",
+      "sha": "67dd6f163be240b4f7c84077a2a722adb7f4be3e"
+    },
+    {
+      "ref": "processor-binding certification anchor (Gen3)",
+      "sha": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d"
+    },
+    {
+      "ref": "accepted F4R candidate",
+      "sha": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb"
+    }
+  ],
+  "findings": [
+    {
+      "id": "PB-01",
+      "severity": "P1",
+      "summary": "Implementation digest schema does not establish closed loaded Python/native implementation artifacts or reconcile Manifest-v2 runtime implementation identity; NumPy/conversion scope is unresolved.",
+      "disposition": "REQUIRES_BOUNDED_REPAIR"
+    },
+    {
+      "id": "PB-02",
+      "severity": "P1",
+      "summary": "Nullable schema fields lack cross-field inapplicability rules, and duplicate-key/non-finite rejection is not specified as a strict pre-serialization validation step.",
+      "disposition": "REQUIRES_BOUNDED_REPAIR"
+    },
+    {
+      "id": "PB-03",
+      "severity": "P2",
+      "summary": "Processor digest placement and cross-check mapping into the G02/G03 subject identity is not explicit.",
+      "disposition": "REQUIRES_BOUNDED_REPAIR"
+    }
+  ],
+  "t1_processor_gate_status": "STILL_VERIFIED",
+  "future_candidate_identity_processor_binding_status": "INCOMPLETE",
+  "review_verdict": "REVIEW=NEEDS_CHANGES",
+  "memo_ready_for_owner_decision": false,
+  "no_identity_digest_computed": true,
+  "no_candidate_admission_decision": true,
+  "no_t4_t5_dispatch": true,
+  "no_model_execution_or_download": true,
+  "no_provider_or_cloud_call": true,
+  "no_external_evidence_retrieval": true,
+  "no_protected_media_access": true,
+  "no_coordination_ref_mutation": true,
+  "terminal_status": "DONE",
+  "push_status": "PENDING",
+  "verification": {
+    "memo_whitespace": "PASS: git diff --cached --check",
+    "receipt_json": "PASS: python3 -m json.tool",
+    "workspace_verifier": "FAIL_BASELINE_ONLY: exit 1 on review branch; reference-pack check failed; prototype .env.local absent; three source files classified unauthorized by baseline verifier",
+    "high_confidence_secret_scan": "PASS: zero staged-file matches",
+    "tests": "NOT_RUN: documentation-only review; no tests requested"
+  }
+}
