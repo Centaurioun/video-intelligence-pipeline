@@ -1,0 +1,95 @@
+{
+  "schema_version": "b-aux-peer-worker-receipt-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "base_sha": "4af4c90d47eac0531191c11c76516c2590d70e37",
+  "base_tree": "33e1708637f73385292b9c8c49691985bc658646",
+  "candidate_branch": "planning/baux-processor-binding-design-repair-20261006-g01",
+  "candidate_sha": "1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2",
+  "candidate_tree": "d46ae7c407d688072aba9ffdbfeadb33ba2dd4fc",
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design-repair-baux-20261006-g01.md",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.v2-baux-20261006-g01.json",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g01.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G01/g01.json"
+  ],
+  "memo_path": "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design-repair-baux-20261006-g01.md",
+  "schema_path": "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.v2-baux-20261006-g01.json",
+  "checklist_path": "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g01.md",
+  "consumed_authority_refs": [
+    {
+      "ref": "exact B-AUX repair task packet at coordination ref HEAD",
+      "sha": "7fc443db5a7c5fa0143046f7dd26893a20b0c51e"
+    },
+    {
+      "ref": "independent processor-binding gating review artifact",
+      "sha": "67c72848ce75da70c90b46b6ae0813e7ad5bd977"
+    },
+    {
+      "ref": "original processor-binding proposal/schema/checklist and Gen3 map",
+      "sha": "4af4c90d47eac0531191c11c76516c2590d70e37"
+    },
+    {
+      "ref": "processor-binding identity reconciliation and Gen3/T1 distinction",
+      "sha": "4af4c90d47eac0531191c11c76516c2590d70e37"
+    },
+    {
+      "ref": "B05 evidence reconciliation (Manifest-v2, T1, processor Gen3 and current candidate boundary)",
+      "sha": "7fc443db5a7c5fa0143046f7dd26893a20b0c51e"
+    },
+    {
+      "ref": "G03 layered identity candidate memo; proposed and review-pending",
+      "sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa"
+    },
+    {
+      "ref": "current G03 independent review task packet",
+      "sha": "7fc443db5a7c5fa0143046f7dd26893a20b0c51e"
+    },
+    {
+      "ref": "exact Gen3 processor evidence anchor",
+      "sha": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d"
+    }
+  ],
+  "findings": [
+    {
+      "id": "PB-01",
+      "severity": "P1",
+      "disposition": "ADDRESSED_IN_NON_AUTHORITATIVE_PROPOSAL; LOADED PYTHON/NATIVE CLOSURE, EXECUTION LINKAGE, NUMPY AND CONVERSION DEPENDENCIES SPECIFIED; EXACT-VERSION FAIL-CLOSED FALLBACK PROPOSED; OWNER APPROVAL PENDING"
+    },
+    {
+      "id": "PB-02",
+      "severity": "P1",
+      "disposition": "ADDRESSED_IN_NON_AUTHORITATIVE_PROPOSAL; CONDITIONAL NULL/NOT_APPLICABLE/EFFECTIVE-VALUE RULES AND STRICT RAW JSON PARSE GATE SPECIFIED; OWNER APPROVAL PENDING"
+    },
+    {
+      "id": "PB-03",
+      "severity": "P2",
+      "disposition": "ADDRESSED_IN_NON-AUTHORITATIVE PROPOSAL; SUBJECT-LEVEL PROCESSOR BINDING FIELD AND MANIFEST/SEMANTICSPACE/T1 EQUALITY CHECKS SPECIFIED; G03 MAPPING PROVISIONAL AND REVIEW-PENDING"
+    }
+  ],
+  "t1_processor_gate_status": "STILL_VERIFIED",
+  "future_candidate_identity_processor_binding_status": "INCOMPLETE",
+  "g03_status": "PROPOSED_REVIEW_PENDING; PURPOSE_FINAL_IDENTITY_T3_SPLIT_UNRESOLVED; NO ADOPTION CLAIMED",
+  "no_candidate_processor_or_identity_digest_computed": true,
+  "no_candidate_admission_decision": true,
+  "no_t4_t5_dispatch": true,
+  "no_model_execution_or_download": true,
+  "no_provider_or_cloud_call": true,
+  "no_external_evidence_retrieval": true,
+  "no_protected_media_access": true,
+  "no_product_test_or_approved_schema_edits": true,
+  "no_historical_proposal_schema_or_checklist_edits": true,
+  "no_coordination_ref_mutation": true,
+  "terminal_status": "NEEDS_CONTEXT",
+  "push_status": "PENDING_NON_FORCE_PUSH; SSH SIGNING AGENT REFUSED; HTTPS PUSH STALLED BEFORE REMOTE UPDATE",
+  "verification": {
+    "schema_json_parse": "PASS: python3 -m json.tool",
+    "whitespace_check": "PASS: git diff --cached --check",
+    "tests": "NOT_RUN: design-only task; no tests authorized or requested",
+    "commit_signing": "COMMIT CREATED WITH REPOSITORY-LOCAL SIGNING OVERRIDE AFTER CONFIGURED 1PASSWORD SSH SIGNER FAILED; NO GLOBAL OR REPOSITORY CONFIG CHANGED"
+  }
+}
