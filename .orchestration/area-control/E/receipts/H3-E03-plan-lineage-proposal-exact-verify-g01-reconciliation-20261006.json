@@ -1,0 +1,18 @@
+{
+  "schema_version": "area-controller-peer-terminal-reconciliation.v1",
+  "receipt_id": "H3-E03-plan-lineage-proposal-exact-verify-g01-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G01",
+  "worker_terminal_status": "BLOCKED",
+  "worker_mode_in_receipt": "PEER_THREAD",
+  "requested_model_in_receipt": "MISSING",
+  "requested_reasoning_in_receipt": "MISSING",
+  "receipt_immutable": true,
+  "remote_branch": "verification/h3-e03-plan-lineage-proposal-20261006-g01",
+  "remote_terminal_head": "d8c29637f0930e5cf614c5c6242ff4bf8e88f7c2",
+  "parent_recovery": "NON_FORCE_HTTPS_PUSH_SUCCEEDED; exact terminal receipt now remote",
+  "gating_disposition": "NOT_ACCEPTED; fresh remote verification and routing conformance remain required",
+  "next_generation": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G02"
+}
