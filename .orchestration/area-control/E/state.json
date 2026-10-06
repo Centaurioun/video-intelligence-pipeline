@@ -984,6 +984,8 @@
     "base_sha": "a8f1e084b7dc4405432fa212ec2fa038286d9ac4",
     "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
     "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
-    "status": "PREPARED"
+    "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E04-e03-v3-materialization-dispatch-20261006-g01.json",
+    "client_thread_id": "client-new-thread:c0279ce4-bebd-4cf9-9308-b2153f6025b0"
   }
 }
