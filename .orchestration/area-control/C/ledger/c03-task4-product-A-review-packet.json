@@ -1,0 +1,58 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "product_candidate": {
+    "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "terminal_branch_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "terminal_receipt_blob": "5614de8fc0eb46314a96416f914a0f58a50eda4d"
+  },
+  "test_support_evidence": {
+    "branch": "repair/c03-task4-test-support-areaC-v3-0015",
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "review": "APPROVE at d90f445d3e0440cdab732532b55da8731d735d8d",
+    "verification": "VERIFIED_PASS at 40a3837f72390549b267fd2222ba34308eba29c2",
+    "instruction": "support SHA is evidence only and never a replacement product SHA"
+  },
+  "repo_root": "/private/tmp/area-controller-c-main-20261005-2321",
+  "created_at": "2026-10-06T05:24:00Z",
+  "task_packet_id": "C03-SA-EXECUTION-BASE-A-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0021",
+  "gate_kind": "INDEPENDENT_REVIEW",
+  "candidate": {
+    "base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "base_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "branch": "review/c03-task4-product-A-areaC-v3-0021",
+    "worktree": "/private/tmp/c03-task4-product-review-20261006-g21",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A-INDEPENDENT-REVIEW/areaC-v3-20261006-0021.json"
+  },
+  "exclusive_write_paths": [
+    ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A-INDEPENDENT-REVIEW/areaC-v3-20261006-0021.json"
+  ],
+  "read_only": [
+    "product candidate exact SHA/tree and diff from accepted T",
+    "Task4 A immutable terminal receipt",
+    "test-support candidate and its review/verification receipts",
+    "approved plan and current authority"
+  ],
+  "required_result": "APPROVE",
+  "task": "Independently review the UNCHANGED Task4 A product candidate b2476d4c... under the corrected test-support evidence 1c372503... . Evaluate candidate product diff only against Task4 A authority and packet; inspect corrected tests as separate evidence. Verify the candidate identity remains b2476d4c... / tree 50ce2f... and test-support SHA is not substituted. Return APPROVE only if the product candidate and its required scope/invariants are acceptable under corrected suite evidence; otherwise REQUEST_CHANGES with precise file/line evidence. Do not modify either candidate.",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "required_result": "APPROVE",
+    "completion_transport": "Immutable Git receipt on review evidence branch; no chat dependency."
+  }
+}

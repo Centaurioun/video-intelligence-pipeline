@@ -1,0 +1,41 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK4-TEST-AUTHORITY-01",
+  "disposition": "TEST_SUPPORT_ACCEPTED_FOR_TASK4_A_REVIEW_AND_VERIFICATION_ONLY",
+  "support_candidate": {
+    "branch": "repair/c03-task4-test-support-areaC-v3-0015",
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "terminal_branch_head": "51ea4fe6b2bc7d51c4a78b2a2a7fe4a3863af83d",
+    "terminal_receipt_blob": "327c8c3b75017c425ba4f3184498bf3292322acb"
+  },
+  "support_gates": {
+    "independent_review": {
+      "generation": "areaC-v3-20261006-0020",
+      "branch": "review/c03-task4-test-support-areaC-v3-0020",
+      "head": "d90f445d3e0440cdab732532b55da8731d735d8d",
+      "receipt_blob": "f47d44bad792a2f0dd750a3a422b29e1ee046de1",
+      "result": "APPROVE"
+    },
+    "exact_verification": {
+      "generation": "areaC-v3-20261006-0019",
+      "branch": "verify/c03-task4-test-support-areaC-v3-0019",
+      "head": "40a3837f72390549b267fd2222ba34308eba29c2",
+      "receipt_blob": "de5f93c705e978777d9ea97e95cf3d527a66e87b",
+      "result": "VERIFIED_PASS"
+    },
+    "earlier_failed_verification_generation": "areaC-v3-20261006-0017",
+    "failed_receipt_blob": "d81bf823e06ecd717afff8111010aadb54fe55aa",
+    "preserved": true
+  },
+  "product_candidate": {
+    "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "status": "UNCHANGED",
+    "acceptance": "NOT_GRANTED"
+  },
+  "interpretation": "The test-support candidate is separate evidence only. This disposition does not change, replace, or accept Task 4 A. Product A must still independently receive APPROVE and VERIFIED_PASS under this corrected support environment; Task 5 activation remains locked until then.",
+  "created_at": "2026-10-06T05:24:00Z"
+}
