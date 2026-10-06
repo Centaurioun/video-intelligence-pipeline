@@ -1,0 +1,86 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C04-POST-ADOPTION-LAUNCH-OVERLAY-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0085",
+  "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
+  "task_id": "H3-C04-LAUNCH-OVERLAY",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "LAUNCH_OVERLAY_REPAIR",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_plan": {
+    "ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+  },
+  "canonical_authority": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb"
+  },
+  "accepted_C03": {
+    "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "execution_base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "activation_head_B": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "A_and_B_distinct": true,
+    "canonical_adoption_commit": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "prior_generation": {
+    "status": "NEEDS_CONTEXT",
+    "candidate_sha": "f9bd62db7aa5645f8daa79f2894dadd933a3e387",
+    "terminal_head": "faae9ee520313f138db227dffc980885ee9ccfde",
+    "receipt_path": ".orchestration/worker-receipts/C/C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING/areaC-v3-20261006-0084.json",
+    "preserved": true
+  },
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+    "version": "h3-c04-core-v1.0.0",
+    "sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+    "direct_consumed_contracts": {
+      "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    }
+  },
+  "candidate": {
+    "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "base_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "branch": "implementation/h3-c04-areaC-v3-0085",
+    "worktree": "/Users/yusuf/.codex/worktrees/c04-post-adoption-area-c/video-intelligence-pipeline",
+    "expected_overlay_path": ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C04-POST-ADOPTION-LAUNCH-OVERLAY-REPAIR/areaC-v3-20261006-0085.json"
+  },
+  "exact_write_domain": [
+    ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+    ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0085-overlay-repair-progress.json",
+    ".orchestration/worker-receipts/C/C04-POST-ADOPTION-LAUNCH-OVERLAY-REPAIR/areaC-v3-20261006-0085.json"
+  ],
+  "systematic_debugging": {
+    "root_cause": "Generation 0084 incorrectly treated locator_source_observation_semantics_v1, a C03 dependency/registry artifact, as a direct H3-C04 consumed contract. At exact canonical main, H3-C04 Atlas/core direct list contains only terminal, storage, resource policy. Read-only audit confirmed no H3-C04 contract delta.",
+    "evidence_path": ".orchestration/area-control/C/ledger/c04-overlay-contract-misclassification-audit-0084.json"
+  },
+  "required_actions": [
+    "Fresh-fetch; confirm exact base/tree and the approved C03 plan ref/SHA. Confirm branch 0085 is clean at exact main base and previous generation 0084 remains immutable and terminal.",
+    "Preserve both older overlay files/candidates/receipts unchanged. Create only the assigned versioned overlay v2 plus H3-C04 progress and this generation's terminal receipt.",
+    "Reconcile direct H3-C04 consumed contracts exactly against the C04 Frozen Core and Atlas: terminal 3a799..., storage c95c..., resource_policy_v5 4e6f...; do not include C03-only locator semantics as a C04 direct consumed-contract delta. Record any inherited C03 dependency facts in a separate provenance field if useful, not in H3-C04 contract_fingerprints.",
+    "Bind overlay base to canonical main edde2579..., dependency H3-C03 to exact accepted 59c23f3..., and record distinct C03 A= b2476d4... and B=9296c5f... identities unchanged.",
+    "Use empty contract_deltas if and only if exact direct fingerprints match. Set c04_product_execution_authorized=true per the owner authorization; separately set writer/gate readiness false until independent overlay review APPROVE and exact verification VERIFIED_PASS.",
+    "Record fresh allocated LIGHTWEIGHT_CPU_TEST lease count 4 for the planned four dependency-safe H4 lanes; do not copy other lease classes or claim a fixed v5 policy cap.",
+    "No C04 product/test code, no Atlas/main/plan/core edits, no old overlay or receipt rewrite, no C05, no C03 A/B change. If exact facts disagree, stop with NEEDS_CONTEXT and evidence.",
+    "Commit progress, candidate and terminal receipt; fetch before push; non-force push exact branch; return DONE, NEEDS_CONTEXT, BLOCKED or FAILED with exact SHA/tree/paths and truthful receipt push state."
+  ],
+  "required_checks": [
+    "new/old overlay JSON parse and field checks",
+    "old overlay/candidate/receipt immutability",
+    "exact canonical main/C03/core/dependency identities",
+    "direct consumed-contract equality and empty delta evidence",
+    "A/B distinct identity assertions",
+    "git diff --check"
+  ],
+  "forbidden_scope": "No implementation or test code, no main/Atlas/plan/core mutation, no C03/C05 dispatch, no C03 receipt rewrites, no product writer dispatch, no force push or unrelated files.",
+  "post_candidate_gates": "Fresh independent peer review APPROVE and exact peer verification VERIFIED_PASS on this exact immutable repaired overlay candidate, concurrently. Product writer remains locked until both gates pass."
+}
