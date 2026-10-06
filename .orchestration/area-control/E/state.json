@@ -2163,16 +2163,19 @@
   "prepared_g14": {
     "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
     "worker_mode": "PEER_THREAD",
-    "status": "PREDISPATCH_WORKTREE_ATTACHED_VERIFIED",
+    "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
     "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
     "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
     "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
     "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G14.json",
     "predispatch_attachment_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-predispatch-worktree-attachment-20261006.json",
     "predispatch_worktree": "/Users/yusuf/.codex/worktrees/h3-e05-g14-pre-dispatch/video-intelligence-pipeline",
-    "product_writer_dispatched": false,
+    "product_writer_dispatched": true,
     "requested_model": "gpt-6-luna",
     "requested_reasoning": "medium",
-    "observed_routing": "NOT_EXPOSED"
+    "observed_routing": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
+    "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-product-writer-dispatch-20261006.json",
+    "client_thread_id": "client-new-thread:b208630a-5183-4d16-b708-83169a6617aa",
+    "thread_id_role": "OPTIONAL_ACCELERATION_METADATA"
   }
 }

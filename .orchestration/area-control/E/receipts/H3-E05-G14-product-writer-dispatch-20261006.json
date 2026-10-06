@@ -1,0 +1,26 @@
+{
+  "schema_version": "area-controller-peer-dispatch-receipt-v1",
+  "receipt_id": "H3-E05-G14-PRODUCT-WRITER-DISPATCH-20261006",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
+  "worker_mode": "PEER_THREAD",
+  "dispatch_status": "ACCEPTED",
+  "client_thread_id": "client-new-thread:b208630a-5183-4d16-b708-83169a6617aa",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
+  "observed_reasoning": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
+  "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
+  "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+  "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+  "designated_writer_checkout": "/Users/yusuf/.codex/worktrees/h3-e05-g14-pre-dispatch/video-intelligence-pipeline",
+  "predispatch_attachment_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-predispatch-worktree-attachment-20261006.json",
+  "checkout_gate": "Worker must verify this exact path is clean, attached to the exact G14 branch, and at the exact base SHA/tree before any edit; otherwise stop NEEDS_CONTEXT without edits.",
+  "write_domain": [
+    "tests/vip_fvs/unit/test_real_preview_receipt.py",
+    ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+    ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
+  ],
+  "product_writer_dispatched": true,
+  "created_at_utc": "2026-10-06T18:38:47Z"
+}
