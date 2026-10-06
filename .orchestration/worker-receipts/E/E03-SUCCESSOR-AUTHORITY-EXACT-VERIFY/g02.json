@@ -83,5 +83,10 @@
     "base_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
     "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0"
   },
-  "push_status": "PENDING"
+  "push_status": {
+    "status": "PUSHED_AND_FRESH_FETCH_CONFIRMED",
+    "first_receipt_commit": "2a7886d6c45f9f1c0fdad8b0313df62f6e17c136",
+    "first_push_observed_remote_tip": "2a7886d6c45f9f1c0fdad8b0313df62f6e17c136",
+    "note": "This receipt revision records the successful non-force push and fresh-fetch confirmation of its preceding receipt commit; parent should fresh-fetch this terminal revision."
+  }
 }
