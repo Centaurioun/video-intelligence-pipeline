@@ -47,13 +47,14 @@
     ]
   },
   "validation": {
-    "identity_graph_and_owner_choices": "SPECIFIED_FROM_CONTROLLING_OWNER_DECISION",
-    "strict_parser_and_hash_domains": "SPECIFIED; SYNTHETIC_GOLDEN_VECTORS_REQUIRED_IN_IMPLEMENTATION",
+    "identity_graph_and_owner_choices": "PASS: specified from controlling owner decision",
+    "synthetic_golden_vectors": "REQUIRED_FOR_IMPLEMENTATION; not generated in design-only task",
     "candidate_224_identity_or_admission": "NOT_COMPUTED",
     "tests": "NOT_RUN_DESIGN_ONLY",
     "markdown_lint": "NOT_AVAILABLE (markdownlint and markdownlint-cli2 not found on PATH)",
     "git_diff_check": "PASS (staged git diff --check exit 0)",
-    "authorized_path_scope": "PASS (only the two assigned paths exist as task changes)"
+    "receipt_json": "PASS (python3 -m json.tool)",
+    "authorized_path_scope": "PASS (exactly the two assigned paths)"
   },
   "observed_routing_and_work": {
     "requested_model_reasoning": "Recorded separately above; runtime effective routing NOT_OBSERVED.",
@@ -64,5 +65,10 @@
     "network_or_model_activity": "NOT_PERFORMED"
   },
   "uncovered_architecture_question": "Authenticated same-execution processor evidence envelope trust mechanism/key provenance and complete dynamic/native dependency closure require a separately specified verifier-support contract. Until available, v1 processor closure fails closed.",
-  "push_status": "NOT_ATTEMPTED"
+  "push_status": "NOT_ATTEMPTED; no remote push performed in this peer turn",
+  "candidate_subject": {
+    "sha": "2cba2e1dd0045da2239973af8a93af1a53c1d0ba",
+    "tree": "e9d3e7d632a3f4b16ae49d13383e3f60a43a8fc8",
+    "meaning": "Versioned spec and initial receipt commit before receipt finalization; not an acceptance/review commit."
+  }
 }
