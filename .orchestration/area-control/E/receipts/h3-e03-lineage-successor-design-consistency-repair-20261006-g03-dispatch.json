@@ -1,0 +1,14 @@
+{
+  "schema_version": "area-controller-peer-dispatch-v2",
+  "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03",
+  "worker_mode": "PEER_THREAD",
+  "status": "PREPARED_FOR_PEER_CREATE",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate_branch": "design/h3-e03-lineage-successor-20261006-g03",
+  "base_sha": "4d51c051f58f021f7abf0ab95f7fbaa535369fbe",
+  "base_tree": "085087fe55093dba5e176e41615ccb506376d9cc",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03/g03.json",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03.json",
+  "created_at": "2026-10-06T09:32:27.053217+00:00"
+}

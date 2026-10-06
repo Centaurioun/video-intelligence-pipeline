@@ -1,0 +1,48 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03",
+  "task_type": "BOUNDED_DESIGN_PACKAGE_CONSISTENCY_REPAIR",
+  "worker_mode": "PEER_THREAD",
+  "base_sha": "4d51c051f58f021f7abf0ab95f7fbaa535369fbe",
+  "base_tree": "085087fe55093dba5e176e41615ccb506376d9cc",
+  "candidate_branch": "design/h3-e03-lineage-successor-20261006-g03",
+  "worktree": "/private/tmp/h3-e03-lineage-successor-design-20261006-g03",
+  "accepted_dependency": {
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "real_plan_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03/g03.json",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "reconciliation_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-design-g02-reconciliation-20261006.json",
+  "read_scope": [
+    "frozen design spec and core.md/core JSON/overlay/contract identity on this branch",
+    "g02 repair terminal receipt",
+    "accepted E03 core/overlay and three source blobs at exact SHA",
+    "E04 g11 receipt and source audit",
+    "g01 and g02 controller reconciliation receipts"
+  ],
+  "write_domain": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03/g03.json"
+  ],
+  "required_changes": [
+    "Update overlay.consumed_contracts to exactly match the accepted-E03-pinned list in core.prompt_core.consumed_contracts, preserving exact IDs/fingerprints and fingerprint-kind metadata where represented.",
+    "Make overlay.design_task_write_paths and contract_identity.write_domain accurately list the current versioned design package paths including sibling core.md and the new unique g03 terminal receipt; do not claim g01/g02 receipts will be rewritten.",
+    "Ensure the design spec's scope paragraph accurately includes core.md and current design package generation path semantics.",
+    "Record core.md path and exact raw UTF-8 SHA in contract identity, consistent with core.prompt_core.sha256. If core.md content changes, recompute and verify that hash.",
+    "Keep exact accepted E03 product_launch_base, design_package_base, v1/v2/Gate-3/ReviewBundle/HumanDecision boundaries and implementation authorization=false unchanged. Do not alter product/core contract behavior beyond package consistency."
+  ],
+  "prohibitions": [
+    "No implementation code/tests or implementation plan.",
+    "Do not modify accepted E03, E04, Gate-3 plan, schemas/registry/canonical contracts, Atlas/controller authority, or another area's ref.",
+    "No protected/archive media, provider/cloud, model changes/downloads, preview/render/export/Gate promotion, or canonical-main integration."
+  ],
+  "terminal_contract": "Commit durable package edits and one immutable terminal receipt; non-force push this branch; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Never amend the terminal receipt after commit.",
+  "status": "PREPARED_FOR_PEER_CREATE"
+}
