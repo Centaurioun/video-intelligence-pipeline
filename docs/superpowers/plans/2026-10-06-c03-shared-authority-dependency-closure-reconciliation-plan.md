@@ -1,6 +1,6 @@
 # H3-C03 Shared-Authority Dependency-Closure Reconciliation Implementation Plan
 
-**Status:** DRAFT_FOR_OWNER_REVIEW — revised after the approved workspace-preflight amendment.
+**Status:** READY_FOR_OWNER_REVIEW
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
