@@ -1,0 +1,62 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-AUTHORITY-FREEZE",
+  "worker_generation": "areaC-v3-20261006-0009",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "packet_source": {
+    "ref": "refs/remotes/origin/controller/area/C",
+    "path": ".orchestration/area-control/C/ledger/c03-sa-t1-authority-freeze-receipt-repair-packet.json",
+    "instruction": "Fetch origin and read the immutable packet from origin/controller/area/C; the assigned receipt branch is a frozen source candidate branch and will not contain this packet file."
+  },
+  "source_candidate": {
+    "branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0002",
+    "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "candidate_tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+    "terminal_branch_head": "d8d00b284815736a9218716fc58f02a6b8482120",
+    "terminal_branch_tree": "51393856d68565c6c1a0f6ec4f94e2879505d212",
+    "original_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0002.json",
+    "original_generation": "areaC-v3-20261006-0002",
+    "original_worker_mode_from_controller_dispatch": "PEER_THREAD"
+  },
+  "candidate": {
+    "base_sha": "d8d00b284815736a9218716fc58f02a6b8482120",
+    "base_tree": "51393856d68565c6c1a0f6ec4f94e2879505d212",
+    "branch": "planning/c03-sa-t1-receipt-conformance-20261006-areaC-v3-0001",
+    "worktree": "/private/tmp/c03-sa-t1-receipt-conformance-20261006-g01",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0009.json"
+  },
+  "write_domain": [
+    ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0009.json"
+  ],
+  "task": "Repair terminal receipt conformance for the already independently reviewed and verified Task1 candidate. Fresh-check the exact source candidate SHA/tree and original terminal receipt, then consult the C controller dispatch ledger to verify the original worker mode was PEER_THREAD. Do not modify or recreate the four Task1 artifacts or change the candidate commit. Write a new immutable receipt generation 0009 referring to candidate 0ac5348... / tree b09d83..., and clearly state the original generation 0002 receipt omitted worker_mode. This receipt records this new receipt-producing worker as PEER_THREAD and records source_worker_mode=PEER_THREAD based on the controller dispatch.",
+  "required_checks": [
+    "Original generation 0002 receipt is present at terminal branch head d8d00b284815736a9218716fc58f02a6b8482120 and binds candidate 0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf/tree b09d83b4df659b9534a23660be09955ec8fa8b55.",
+    "Original C dispatch ledger confirms generation 0002 was created as PEER_THREAD with requested Luna/gpt-6-luna and Medium.",
+    "Four Task1 artifact paths and candidate SHA/tree remain exact; no candidate content edits are permitted.",
+    "Terminal receipt includes status DONE, worker_mode PEER_THREAD, requested and observed routing separately, source_worker_mode PEER_THREAD, candidate SHA/tree, prior receipt path, and push_mode NON_FORCE."
+  ],
+  "forbidden_scope": [
+    "Do not edit original generation 0002 receipt or candidate artifact files.",
+    "Do not write outside the exact receipt path.",
+    "No Atlas/controller authority edits, product/test/schema changes, merges, force push, reset, clean, or receipt mutation after terminal commit."
+  ],
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "immutability": "Create one complete receipt in one terminal commit; non-force push once and never update it. Parent verifies remote branch and blob through Git.",
+    "completion_transport": "Git branch and immutable receipt; no chat reply required."
+  },
+  "created_at": "2026-10-06T06:30:00+03:00"
+}
