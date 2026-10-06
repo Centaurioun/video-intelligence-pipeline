@@ -1,0 +1,84 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "E03-SUCCESSOR-AUTHORITY-REVIEW-g01",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "model_identifier": "gpt-6-luna",
+    "reasoning": "Medium",
+    "thinking": "medium"
+  },
+  "task_type": "READ_ONLY_INDEPENDENT_AUTHORITY_REVIEW",
+  "base": {
+    "sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+    "tree": "c2b9563f39a3226aa98286e4031554def9994eac"
+  },
+  "authority_candidate_sha": "83f916605ae0af39ca53854cc39f641bd7b9260c",
+  "overlay_path": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+  "overlay_blob": "bfa76df687e8a48289504540b35d63bf01e507c0",
+  "candidate": {
+    "branch": "review/e03-successor-authority-review-20261006-g01",
+    "worktree": "/private/tmp/e03-successor-authority-review-20261006-g01"
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json"
+    ],
+    "read_only_paths": [
+      "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/review-packet.md",
+      ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+      "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/owner-authorization.json",
+      "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/authority-map.json",
+      "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/candidate-verification.json",
+      "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/reconciliation-receipt.json",
+      "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/response-to-E.json",
+      ".orchestration/remaining-work/prompts/H3-E03/core.json",
+      ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
+      "src/vip_fvs/review_bundle.py",
+      "src/vip_fvs/human_decision.py"
+    ],
+    "forbidden_paths": [
+      "canonical main",
+      "global contract registry",
+      "controller/area/E state",
+      "product files",
+      "all other area refs"
+    ]
+  },
+  "review_scope": "Fresh-fetch all refs and review exactly the candidate overlay/blob against the authoritative review packet. Return REVIEW=APPROVE only if all required checks pass; otherwise REVIEW=CHANGES_REQUIRED with exact blocking findings.",
+  "review_packet_path": "docs/agent-runs/run-20261006-e03-successor-fingerprint-authority-reconciliation/review-packet.md",
+  "required_checks": [
+    "candidate 83f916605ae0af39ca53854cc39f641bd7b9260c and overlay blob bfa76df687e8a48289504540b35d63bf01e507c0 match",
+    "exact E02-R successor blobs match specified fingerprints",
+    "frozen E03 core and old overlay remain unchanged",
+    "four unaffected consumed contracts remain exact",
+    "H3-E01 and H3-E02 exact dependency heads appropriate",
+    "task-local overlay does not widen global/product authority",
+    "new Goal transition prerequisite is reconciled against current E state; active E04 g02 task/worktree is explicitly noted, not silently declared terminal",
+    "Critical/Important authority ambiguity blocks approval"
+  ],
+  "terminal_contract": {
+    "allowed_result": [
+      "REVIEW=APPROVE",
+      "REVIEW=CHANGES_REQUIRED"
+    ],
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/E03-SUCCESSOR-AUTHORITY-REVIEW/g01.json",
+    "commit_durable_receipt": true,
+    "non_force_push_candidate_branch": true,
+    "do_not_wait_for_parent_chat": true
+  },
+  "allowed_actions": [
+    "read-only source inspection",
+    "write only the unique terminal receipt path",
+    "commit and non-force push this review branch"
+  ],
+  "prohibitions": [
+    "no product edits",
+    "no authority/coordination ref writes",
+    "no canonical main edits",
+    "no provider/model/protected-media/production/Gate actions"
+  ],
+  "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
+}
