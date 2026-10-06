@@ -731,7 +731,9 @@
     "accepted_predecessor_sha": "50065fd071c17b3d014c5e0990055511716dd374",
     "next_action": "PEER_READ_ONLY_CONSUMER_RECONCILIATION_BEFORE_NEW_OVERLAY_OR_WRITER",
     "reconciliation_task_packet": ".orchestration/area-control/E/tasks/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01.json",
-    "reconciliation_worker_branch": "reconciliation/h3-e04-v3-consumer-20261006-g01"
+    "reconciliation_worker_branch": "reconciliation/h3-e04-v3-consumer-20261006-g01",
+    "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-dispatch-20261006-g01.json",
+    "worker_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING"
   },
   "latest_e04_g10_checkpoint_reconciliation_correction": ".orchestration/area-control/E/receipts/H3-E04-g10-checkpoint-reference-correction-20261006.json",
   "latest_e04_g10_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-g10-terminal-reconciliation-20261006.json",

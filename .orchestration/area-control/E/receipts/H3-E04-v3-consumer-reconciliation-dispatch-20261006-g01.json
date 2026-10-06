@@ -1,0 +1,16 @@
+{
+  "task_packet_id": "H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "source_branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
+  "source_head": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+  "candidate_branch": "reconciliation/h3-e04-v3-consumer-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01/g01.json",
+  "create_thread_status": "ACCEPTED_PENDING_WORKTREE_SETUP",
+  "client_thread_id": "client-new-thread:87ff0c6e-4745-4691-9a1e-6edd4af64c17",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "completion_transport": "Git-only"
+}
