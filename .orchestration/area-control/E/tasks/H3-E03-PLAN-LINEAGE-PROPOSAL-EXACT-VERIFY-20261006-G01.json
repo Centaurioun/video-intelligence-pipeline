@@ -1,0 +1,58 @@
+{
+  "schema_version": "area-controller-peer-task-packet-v1",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G01",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "role": "exact_candidate_verifier",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "base": {
+    "ref": "refs/heads/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "tree": "45205440b31209afbf3498b793e6a6c7075c7a4e"
+  },
+  "candidate_branch": "verification/h3-e03-plan-lineage-proposal-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G01/g01.json",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-EXACT-VERIFY-20261006-G01/g01.json"
+  ],
+  "subject": {
+    "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "candidate_sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+    "candidate_tree": "988bb06840c3817545df786a2bb2165d26b83503",
+    "terminal_head_sha": "0e39619182eb66c0340694414a241c29787a3446",
+    "terminal_head_tree": "ce64c704cf7f90340d6c2d9f262d954c4e0c2f79",
+    "changed_paths": [
+      "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json",
+      ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01/g01.json"
+    ],
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01/g01.json",
+    "worker_receipt_status": "BLOCKED",
+    "parent_durability_recovery": "NON_FORCE_HTTPS_PUSH_SUCCEEDED; fresh fetch confirmed remote branch HEAD 0e39619182eb66c0340694414a241c29787a3446"
+  },
+  "required_checks": [
+    "fresh fetch confirms exact remote branch HEAD and candidate/terminal receipt commits",
+    "candidate commit SHA/tree match worker receipt; terminal head SHA/tree exact",
+    "diff from exact base contains exactly the two packet-authorized paths",
+    "proposal JSON and terminal receipt parse",
+    "proposal SHA references and authority paths match current fetched evidence; separate proposed/accepted claims correctly labeled",
+    "git diff --check",
+    "no product code/test/schema/core/overlay/shared-authority changes"
+  ],
+  "required_result": "VERIFIED_PASS|VERIFIED_FAIL|BLOCKED",
+  "required_actions": [
+    "verify exact immutable candidate SHA",
+    "do not edit proposal or any product/authority paths",
+    "commit and non-force push verification receipt",
+    "record actual PEER_THREAD mode, requested Luna/Medium, observed routing separately or NOT_EXPOSED"
+  ],
+  "forbidden_actions": [
+    "adopt proposal",
+    "edit canonical main/Atlas/shared authority/frozen cores/overlays",
+    "product/test/schema edits",
+    "dispatch an E03 writer",
+    "protected/archive media, providers/cloud, model downloads, production render/export, Gate promotion",
+    "wait for chat",
+    "force push"
+  ]
+}

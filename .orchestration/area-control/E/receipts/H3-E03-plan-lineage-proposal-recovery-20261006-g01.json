@@ -1,0 +1,41 @@
+{
+  "schema_version": "area-controller-peer-candidate-recovery.v1",
+  "receipt_id": "H3-E03-plan-lineage-proposal-recovery-20261006-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01",
+  "worker_terminal_status": "BLOCKED",
+  "worker_blocker": "SSH agent authentication failed; local candidate and terminal receipt committed, remote status unobserved by worker.",
+  "candidate": {
+    "branch": "proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "candidate_sha": "0b19a2861ddc05f8ce4364fe2e125dfdabe61859",
+    "candidate_tree": "988bb06840c3817545df786a2bb2165d26b83503",
+    "terminal_head_sha": "0e39619182eb66c0340694414a241c29787a3446",
+    "terminal_head_tree": "ce64c704cf7f90340d6c2d9f262d954c4e0c2f79",
+    "changed_paths": [
+      "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json",
+      ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01/g01.json"
+    ],
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-PLAN-LINEAGE-PROPOSAL-20261006-G01/g01.json",
+    "worker_receipt_status": "BLOCKED",
+    "parent_durability_recovery": "NON_FORCE_HTTPS_PUSH_SUCCEEDED; fresh fetch confirmed remote branch HEAD 0e39619182eb66c0340694414a241c29787a3446"
+  },
+  "parent_checks": {
+    "local_worktree_clean": true,
+    "exact_base_sha_tree": true,
+    "two_commits_ahead_of_base": true,
+    "changed_paths_inside_packet_write_domain": true,
+    "proposal_json_parse": "PASS",
+    "terminal_receipt_json_parse": "PASS",
+    "git_diff_check": "PASS",
+    "workspace_verifier": "EXIT_1: non-main branch, reference-pack input unavailable, prototype .env.local absent; high-confidence secret scan PASS",
+    "separate_secret_audit": "PASS_NO_STAGED_MATCHES"
+  },
+  "disposition": "Recovered exact terminal branch with non-force HTTPS push after worker terminal BLOCKED; preserve immutable worker receipt; independent review and exact verification required before adoption.",
+  "remote_evidence": {
+    "candidate_ref": "refs/heads/proposal/h3-e03-plan-lineage-provenance-20261006-g01",
+    "freshly_fetched_head": "0e39619182eb66c0340694414a241c29787a3446",
+    "main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  }
+}
