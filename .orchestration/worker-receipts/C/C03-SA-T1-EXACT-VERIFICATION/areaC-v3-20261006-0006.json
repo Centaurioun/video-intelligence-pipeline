@@ -34,8 +34,13 @@
     "git_diff_check_candidate_commit": "PASS: git diff --check 0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf^ 0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf"
   },
   "push_mode": "NON_FORCE",
-  "push_status": "PENDING",
-  "candidate_push": "NON_FORCE_PUSH_REQUIRED",
+  "push_status": "CONFIRMED_NON_FORCE",
+  "candidate_push": "CONFIRMED_NON_FORCE",
   "open_issues": [],
-  "created_at": "2026-10-06T09:00:00+03:00"
+  "created_at": "2026-10-06T05:13:33+03:00",
+  "push_proof": {
+    "remote_ref": "refs/heads/planning/c03-sa-t1-verify-20261006-areaC-v3-0002",
+    "pushed_receipt_commit": "212c491ceb2becfb0489ff51ca03e2af5c30c8ac",
+    "evidence": "git push (non-force) succeeded; git ls-remote returned the same SHA"
+  }
 }
