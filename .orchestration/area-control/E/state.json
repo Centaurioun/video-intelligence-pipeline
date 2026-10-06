@@ -1270,7 +1270,7 @@
       "integrated_repair_g06_review": "APPROVE_RECONCILED",
       "integrated_repair_g06_exact_verification": "VERIFIED_PASS_RECONCILED"
     },
-    "product_writer_dispatched": false,
+    "product_writer_dispatched": true,
     "canonical_main_modified": false,
     "dispatched_peer_tasks": [
       {
@@ -1415,7 +1415,8 @@
       ".orchestration/area-control/E/receipts/H3-E05-receipt-writer-g05-terminal-reconciliation.json",
       ".orchestration/area-control/E/receipts/H3-E05-verifier-qc-writer-g05-terminal-reconciliation.json",
       ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-review-g06-reconciliation.json",
-      ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json"
+      ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
+      ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-writer-dispatch.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-prewriter-acceptance.json",
     "product_writers_dispatched": true,
@@ -1441,9 +1442,21 @@
         "requested_model": "gpt-6-luna",
         "requested_reasoning": "medium",
         "status": "DISPATCHED"
+      },
+      {
+        "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G06",
+        "worker_mode": "PEER_THREAD",
+        "branch": "execution/h3-e05-integrated-repair-20261007-g06",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G06/g06.json",
+        "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-integrated-repair-g06-writer-dispatch.json",
+        "client_thread_id": "client-new-thread:df3f2764-4f15-496b-a31e-6f6f9a1cc7bb",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium",
+        "status": "DISPATCHED_GIT_RECONCILIATION_PENDING"
       }
     ],
-    "frontier": "G06 integrated product writer authorized; peer dispatch next",
+    "frontier": "H3-E05 integrated repair G06 PEER_THREAD active; reconcile candidate and terminal receipt through Git",
     "blocked_receipt_lane": {
       "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
       "candidate_sha": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
