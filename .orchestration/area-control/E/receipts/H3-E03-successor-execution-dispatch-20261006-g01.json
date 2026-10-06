@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-controller-peer-dispatch-v2",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "dispatch_primitive": "mcp__codex_app__create_thread",
+  "creation_path": "projectless top-level peer created with explicit Luna Medium and routed via send_message_to_thread to pre-provisioned isolated Git worktree",
+  "thread_id": "01a110b6-e93a-7e70-8ee4-b01219b20910",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G01.json",
+  "candidate_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g01",
+  "candidate_worktree": "/private/tmp/h3-e03-lineage-provenance-successor-20261006-g01",
+  "base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+  "plan_sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+  "plan_tree": "39be67c16936272ca6067b1f9471416d14ac6cd4",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR-EXECUTION-20261006-G01/g01.json",
+  "status": "DISPATCHED"
+}
