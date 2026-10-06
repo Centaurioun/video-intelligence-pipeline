@@ -1,0 +1,71 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW-R3",
+  "worker_generation": "areaC-v3-20261006-0030",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "base_a_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "base_a_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+  },
+  "accepted_test_support": {
+    "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+    "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "changed_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "terminal_branch_head": "d41856632a41621ce4b0c05fd8ad12d6ddbcb995",
+    "writer_receipt_blob": "47c6d8c17ee14557ec4becf0e5a8e2e83386982a"
+  },
+  "support_acceptance_path": ".orchestration/area-control/C/ledger/c03-task5-test-support-acceptance-20261006.json",
+  "owner_authority": {
+    "request_blob": "5ed1cebfb99d85a22184158c535cee443be53978",
+    "response_blob": "3c541859a295ee29befa95028f2ba4ba3e9676cf",
+    "selected_option": "A",
+    "status": "RESOLVED"
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW/areaC-v3-20261006-0030.json"
+    ],
+    "read_only": [
+      "exact immutable B and accepted A",
+      "accepted Task4 and Task5 test-support candidates/receipts",
+      "current C owner request/response and Task5 plan/packet"
+    ],
+    "forbidden_scope": "No candidate or test changes, no product code, Atlas/controller/launch authority, C04/C05, or other area refs."
+  },
+  "review_criteria": [
+    "Verify exact B SHA/tree, A parent and four-path scope.",
+    "Verify exact reconciliation SHA/overlay, manifest digest/counts, 18 target blobs, DCM1/T/A/C02/B02 identities with corrected B02 tree.",
+    "Verify only indexer transition to C02 edge 3/tip; no dependency control-plane import; source-adapter/search remain NOT_PROMOTED.",
+    "Verify owner response A resolves the successor-enumeration request while not authorizing READY/C04/C05.",
+    "Verify v1.0.3 exact scope, H3-C03 READY on B, C04/C05 PLANNED, no product implementation/launch-pack/controller-state changes.",
+    "Review under accepted test-support evidence above. Confirm prior exact-suite failure is resolved by independent VERIFIED_PASS receipt on the exact overlay; do not substitute the support SHA for product B."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-INDEPENDENT-REVIEW/areaC-v3-20261006-0030.json",
+  "gate_branch": "review/c03-activation-head-b-areaC-v3-0030",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "review_result_required": "APPROVE or REQUEST_CHANGES",
+    "completion_transport": "Git receipt; no chat wait."
+  },
+  "created_at": "2026-10-06T06:30:43Z"
+}

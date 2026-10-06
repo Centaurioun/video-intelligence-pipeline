@@ -1,0 +1,47 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT",
+  "disposition": "ACCEPTED_AS_TEST_SUPPORT_EVIDENCE_FOR_TASK5_B_GATES",
+  "product_candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "base_a_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "base_a_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+  },
+  "support_candidate": {
+    "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+    "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "changed_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "terminal_branch_head": "d41856632a41621ce4b0c05fd8ad12d6ddbcb995",
+    "writer_receipt_blob": "47c6d8c17ee14557ec4becf0e5a8e2e83386982a"
+  },
+  "independent_review": {
+    "generation": "areaC-v3-20261006-0028",
+    "branch": "review/c03-task5-atlas-test-support-areaC-v3-0028",
+    "head": "6980fd8c7dc755b6d50ed741f3e0b359cdf5c38e",
+    "receipt_blob": "a5c5f832ccb5c243bf2285a4f3b4b6a5da74f1df",
+    "result": "APPROVE"
+  },
+  "exact_verification": {
+    "generation": "areaC-v3-20261006-0029",
+    "branch": "verify/c03-task5-atlas-test-support-areaC-v3-0029",
+    "head": "f67b7f2df8c009f46c12aecc7880635b1bb2510f",
+    "receipt_blob": "55cc22a5d196832576385d8871db26a1c2ed8d0a",
+    "result": "VERIFIED_PASS",
+    "suite": "223 passed",
+    "canonical_atlas_verifier": "PASS --require-prompt-metadata",
+    "diff_check": "PASS"
+  },
+  "support_overlay": "Use two accepted files from Task4 support SHA 1c3725039b0b844249d7273a4aed4ffaf3f1650e and one file from this accepted support candidate only in disposable workspaces.",
+  "product_candidate_unchanged": true,
+  "task5_acceptance": "NOT_GRANTED; fresh product B gates required",
+  "task6_unlock": "NOT_AUTHORIZED",
+  "created_at": "2026-10-06T06:30:43Z"
+}

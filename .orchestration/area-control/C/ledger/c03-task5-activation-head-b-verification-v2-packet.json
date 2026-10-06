@@ -1,0 +1,73 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION-R2",
+  "worker_generation": "areaC-v3-20261006-0031",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "base_a_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "base_a_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+  },
+  "accepted_test_support": {
+    "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+    "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "changed_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "terminal_branch_head": "d41856632a41621ce4b0c05fd8ad12d6ddbcb995",
+    "writer_receipt_blob": "47c6d8c17ee14557ec4becf0e5a8e2e83386982a"
+  },
+  "prior_test_support": {
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ]
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0031.json"
+    ],
+    "read_only": [
+      "exact immutable B and accepted predecessors",
+      "accepted Task4 and Task5 test-support evidence",
+      "current Task5 packet and exact reconciliation/overlay"
+    ],
+    "forbidden_scope": "No candidate/test changes; no Atlas/controller authority, product implementation, launch-pack, C04/C05, or other area refs."
+  },
+  "verification_steps": [
+    "Fresh-fetch and verify exact B/A and support candidate identities; confirm B branch remains exact product SHA and support candidate remains separate evidence.",
+    "Create disposable worktree at exact B. Overlay only two Task4-supported test files from 1c3725039b0b844249d7273a4aed4ffaf3f1650e and one Task5-supported test file from 09259fc83bf7ead39d2b666912d1bf25824f5c72. Do not commit/push overlays into B.",
+    "Run exact five-file combined suite using Gate0 Python and existing jsonschema prereq: PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py.",
+    "Run canonical Atlas verifier: PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata.",
+    "Directly compare v1.0.2 and v1.0.3 core semantics; verify exact reconciliation/overlay SHA, manifest, 18 blobs, predecessor identities, indexer-only transition, no dependency control-plane import, B four-path boundary, H3-C03 READY and C04/C05 PLANNED.",
+    "Run git diff --check A..B, effective Gitleaks over exact candidate range, and scripts/verify-workspace.sh; record inherited findings without changing workspace verifier/allowlist/reference-pack.",
+    "Return VERIFIED_PASS only if all required exact checks pass; otherwise VERIFIED_FAIL. Commit and non-force push only unique terminal receipt; fresh-fetch exact receipt SHA."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0031.json",
+  "gate_branch": "verify/c03-activation-head-b-areaC-v3-0031",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "verification_result_required": "VERIFIED_PASS or VERIFIED_FAIL",
+    "completion_transport": "Git receipt; no chat wait."
+  },
+  "created_at": "2026-10-06T06:30:43Z"
+}
