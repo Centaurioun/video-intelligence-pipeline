@@ -184,7 +184,8 @@
     ".orchestration/worker-receipts/C/C-OWNER-C03-TASK4-TEST-AUTHORITY-01/areaC-v3-20261006-0015.json",
     ".orchestration/area-control/C/ledger/c03-task4-test-support-verification-r1-disposition.json",
     ".orchestration/area-control/C/ledger/c03-task4-test-support-v1-verification-r2-packet.json",
-    ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION/areaC-v3-20261006-0017.json"
+    ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION/areaC-v3-20261006-0017.json",
+    ".orchestration/area-control/C/ledger/c03-task4-test-support-v1-verification-r2-dispatch.json"
   ],
   "updated_at": "2026-10-06T05:36:00Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
