@@ -1,0 +1,71 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-T1-AUTHORITY-FREEZE",
+  "worker_generation": "areaC-v3-20261006-0001",
+  "goal_id": "C03_SHARED_AUTHORITY_RECONCILIATION_EXECUTION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "approved_package_tree": "2db622e766837a15009f7d381590e0494c9b62ca",
+  "authority": {
+    "integration_ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "integration_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "integration_tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a",
+    "main_ref": "refs/heads/main",
+    "main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "area_c_ref": "refs/heads/controller/area/C",
+    "area_c_sha": "232cbccac7e5f3cd84aa47f37bb05bfc6f1753ff",
+    "owner_decision": "A",
+    "owner_decision_ref": "refs/heads/controller/area/C:.orchestration/area-control/C/ledger/c03-successor-authority-owner-decision-20261006.json"
+  },
+  "candidate": {
+    "base_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "base_tree": "2db622e766837a15009f7d381590e0494c9b62ca",
+    "branch": "planning/c03-shared-authority-inputs-20261006-areaC-v3-20261006-0001",
+    "worktree": "/private/tmp/c03-sa-t1-authfreeze-20261006-g01",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0001.json"
+  },
+  "write_domain": [
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/authority-map.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/dcm1-materialization-manifest.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/contract-impact-audit.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/historical-authority-disposition.json",
+    ".orchestration/worker-receipts/C/C03-SA-T1-AUTHORITY-FREEZE/areaC-v3-20261006-0001.json"
+  ],
+  "task": "Freshly revalidate the approved reconciliation authority and freeze exactly the approved DCM1 v1 18-path manifest and contract-impact/historical-authority audits. This is an authority-input writer only; it must not materialize or edit product/test code.",
+  "required_results": [
+    "The exact integration root remains 2cd6095587a957575f02c2b996e881ee26c6285a; main remains 9f95b25f93cf6e5011b966209d882bc0fb2e60e6; runtime is 68315403d288f124892f03b6552fef7f1dd3f54e; owner decision A remains durable.",
+    "The exact accepted Atlas VERIFIED candidate SHAs and trees for H3-B01, H3-B02, H3-B03, H3-B04, H3-C01, and H3-C02 match the approved plan.",
+    "Manifest contains exactly 18 unique changed paths: 14 REPLACE, 4 ADD, 0 DELETE; every target blob equals its exact declared accepted owner candidate blob; each current integration source blob/ABSENT state is exact; no .orchestration/** path is included.",
+    "Contract impact is exactly vip_fvs_source_adapter=MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY; persistent_index_search=MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY; persistent_index_indexer=VERIFIED_PRODUCER_TRANSITION_REQUIRED. No other transition is introduced.",
+    "Historical authority disposition preserves registry authority for source_adapter/search and records the exact approved producer provenance without retroactive authority laundering.",
+    "Record canonical deterministic manifest SHA-256 and source/authority evidence refs; all JSON parses and a deterministic validator passes."
+  ],
+  "required_tests": [
+    "Run a deterministic read-only validator over the frozen authority refs, Atlas candidate identities, all 18 owner-candidate source blobs, exact current integration blobs, action counts, uniqueness, and forbidden .orchestration/** paths.",
+    "Run python3 -m json.tool on each produced JSON and git diff --check. No product regression suites are required for this manifest-only task."
+  ],
+  "forbidden_scope": [
+    "No product/test/schema/tooling code edits or DCM1 materialization.",
+    "No merge/cherry-pick/rebase, semantic reconstruction, formatting/normalization, deletion, or resolution of source differences.",
+    "No canonical Atlas/controller/contract-registry mutation; no source_adapter/search registry promotion; no H3-C03 core/overlay/READY mutation.",
+    "No C04/C05 launch, C03 product implementation, provider/cloud/archive/media/model/export/Gate work, canonical-main integration, force push, reset, or clean."
+  ],
+  "terminal_contract": {
+    "statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "done_requires": "Every required exact comparison passes; otherwise return BLOCKED or NEEDS_CONTEXT and do not freeze the manifest as valid.",
+    "commit_and_push": "Commit candidate, record exact SHA/tree and manifest digest, non-force push the candidate branch, then commit/non-force push one immutable terminal receipt with exact candidate identity."
+  },
+  "dispatch": {
+    "topology": "PROJECT_BOUND_PEER_THREAD_WHEN_SUPPORTED",
+    "projectless_recovery": "Bootstrap-only initial peer with model/reasoning omitted; only after real thread_id and successful corrective gpt-6-luna/medium routing may substantive work begin.",
+    "substantial_work_before_corrective_routing": false,
+    "native_subagent_fallback": false
+  },
+  "created_at": "2026-10-06T04:24:05+03:00"
+}
