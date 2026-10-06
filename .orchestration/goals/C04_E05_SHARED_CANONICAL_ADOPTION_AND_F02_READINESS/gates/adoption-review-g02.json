@@ -1,0 +1,146 @@
+{
+  "schema_version": "shared-canonical-adoption-review-receipt.v1",
+  "run_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "lane_id": "review-g02",
+  "terminal_status": "DONE",
+  "disposition": "APPROVE",
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_routing_observable": false,
+    "observation": "NOT_EXPOSED_BY_HARNESS"
+  },
+  "candidate": {
+    "sha": "8240a7a493043a8a4b41cd265c5574d90f169cbc",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "base_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "changed_paths": [
+      ".orchestration/area-control/E/receipts/E02-MAT1-freeze-20261006.json",
+      ".orchestration/area-control/E/receipts/E02-MAT1-review-acceptance-20261006.json",
+      ".orchestration/area-control/E/receipts/E02-MAT1-verifier-g01-provenance-reconciliation-20261006.json",
+      ".orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json",
+      ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+      ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+      ".orchestration/area-control/E/receipts/H3-E04-v3-accepted-dependency-pin-correction-20261006-g01.json",
+      ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/adoption-candidate.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/candidate-freeze-receipt.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/gates/adoption-review-g01.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/gates/exact-verification-g01.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/lanes/exact-g01.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/lanes/review-g01.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/owner-decision-packet-dependency-closure-v2.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/owner-decision-packet-dependency-closure-v3.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/owner-decision-packet-dependency-closure-v4.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/owner-decision-packet-dependency-closure-v5.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/problems/C04-E01-E02-BOUNDARY-COMPAT-001.json",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/remaining-work/atlas/progress.json",
+      ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+      ".orchestration/remaining-work/prompts/H3-E01/overlay-successor-002.json",
+      ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-004.json",
+      ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
+      ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+      ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+      ".orchestration/remaining-work/prompts/H3-E03/v1.0.1/core.json",
+      ".orchestration/remaining-work/prompts/H3-E03/v1.0.1/core.md",
+      ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-002.json",
+      ".orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.json",
+      ".orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.md",
+      ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json",
+      ".orchestration/worker-receipts/E/H3-E02-R-CANDIDATE-REVIEW/g01.json",
+      ".orchestration/worker-receipts/E/H3-E02-R-EXACT-VERIFY/g01.json",
+      ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
+      ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02/g02.json",
+      ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-EXACT-VERIFY-20261006-G01/g01.json",
+      ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-REVIEW-20261006-G01/g01.json",
+      ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+      "schemas/vip_fvs/review_bundle.v2.json",
+      "src/gate3/editorial.py",
+      "src/gate3/refinement.py",
+      "src/gate3/refinement_request.py",
+      "src/vip_fvs/human_decision.py",
+      "src/vip_fvs/local_preview.py",
+      "src/vip_fvs/multi_source_recovery.py",
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "src/vip_fvs/review_bundle.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/integration/test_editorial_resume.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      "tests/vip_fvs/integration/test_multi_source_recovery.py",
+      "tests/vip_fvs/unit/test_human_decision.py",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      "tests/vip_fvs/unit/test_real_plan.py",
+      "tests/vip_fvs/unit/test_real_preview_qc.py",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_review_bundle.py"
+    ]
+  },
+  "authority": {
+    "owner_packet": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/owner-decision-packet-dependency-closure-v6.json at 0561c580056e2982e54d43f395de1e044b84d49b",
+    "authorized_transition_count": 9,
+    "canonical_main_mutated": false,
+    "frozen_candidate": true
+  },
+  "reviewed_dimensions": {
+    "candidate_identity": "PASS: HEAD and tree exactly match the successor freeze receipt; base and base tree match canonical main. The changed-path manifest exactly matches the candidate range (67 paths).",
+    "accepted_roots": "PASS: all seven accepted root commits (C04, E01, E02-MAT1, E02-R, E03, E04, E05) exist and their tree IDs match the v6/freeze records.",
+    "authorized_transitions": "PASS: all nine user-authorized transitions are present in adoption manifest/registry; registry fingerprints match each transition successor. This includes gate3_refinement and vip_fvs_refinement_adapter under the v6 E01/MAT1 authorization.",
+    "accepted_product_blob_identities": "PASS: all nine transitioned producer blobs in the candidate match both their registry fingerprints and their accepted producer commit path blobs. C04/E05 source-service overlap is pinned to accepted C04 blob with E05 baseline preserved.",
+    "fixture_successor": "PASS: the declared E01 temporal-authority unit-test fixture is the sole behavior-bearing delta from the prior candidate. Blob is 41fbfb1c5e5e79222bd2fed200f4990a6eeb73d5; generated local bytes and accepted adapter provide the byte-bound setup. Product blobs and contract transitions are unchanged by this successor.",
+    "atlas_registry_ledger": "PASS: Atlas verifier succeeds; registry fingerprints match transitions. Existing contract-transition-ledger.v2 remains schema-valid and unchanged for its separate persistent-index contract.",
+    "prompt_metadata": "PASS: versioned E01/E02/E03/E04 core/overlay records point to accepted commits, authority fingerprints, and dependencies; Atlas verifier validates references.",
+    "f01_f02_readiness": "PASS: Atlas records F01 VERIFIED. F02 is READY with hard dependencies F01/C04/E05, each VERIFIED; readiness is dependency-derived.",
+    "historical_failure_preservation": "PASS: initial 6-failure/136-pass fixture evidence, G01 REQUEST_CHANGES review, and G01 exact-verification disposition are preserved in the Problem record; resolution is explicitly fixture-only and adds no product blobs or transitions.",
+    "combined_scope": "PASS: complete 67-path candidate range matches the freeze manifest and contains accepted lineage, transition/Atlas/registry/prompt metadata, supporting receipts/Problem, and the declared fixture successor.",
+    "canonical_main_boundary": "PASS: main and origin/main remain at declared base SHA; no canonical-main mutation."
+  },
+  "checks": {
+    "candidate_tree_and_freeze_identity": {
+      "result": "PASS",
+      "evidence": "git rev-parse HEAD / HEAD^{tree}; freeze receipt v2 read from post-freeze metadata commit 0561c580056e2982e54d43f395de1e044b84d49b"
+    },
+    "accepted_root_tree_identities": {
+      "result": "PASS",
+      "evidence": "git rev-parse <accepted root>^{tree} compared with adoption-candidate accepted_roots"
+    },
+    "transition_blob_identity": {
+      "result": "PASS",
+      "evidence": "candidate tree blob IDs match registry fingerprints and registry source commit blobs for all nine transitions"
+    },
+    "atlas_verifier": {
+      "result": "PASS",
+      "command": "PYTHONPATH=src:experiments python3 scripts/verify-remaining-work-atlas.py"
+    },
+    "E01_MAT1_fixture_compatibility": {
+      "result": "PASS",
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py --tb=short",
+      "observed": "142 passed in 0.28s"
+    },
+    "candidate_range_diff_check": {
+      "result": "PASS",
+      "command": "git diff --check edde2579e8eb3ccd8954685b267e379afd6a159f..8240a7a493043a8a4b41cd265c5574d90f169cbc"
+    },
+    "candidate_range_secret_scan": {
+      "result": "PASS",
+      "command": "gitleaks git . --log-opts='edde2579e8eb3ccd8954685b267e379afd6a159f..8240a7a493043a8a4b41cd265c5574d90f169cbc' --redact=100 --no-banner",
+      "observed": "8 commits scanned; no leaks"
+    },
+    "canonical_main_observation": {
+      "result": "PASS",
+      "observed": "main == origin/main == edde2579e8eb3ccd8954685b267e379afd6a159f"
+    }
+  },
+  "findings": [],
+  "review_boundary": "Read-only review; only the unique review-g02 receipt is written.",
+  "receipt_path": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/gates/adoption-review-g02.json"
+}
