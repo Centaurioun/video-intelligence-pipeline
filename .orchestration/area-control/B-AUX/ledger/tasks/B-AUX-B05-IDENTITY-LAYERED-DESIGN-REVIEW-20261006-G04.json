@@ -1,0 +1,59 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G04",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "INDEPENDENT_GATING_DESIGN_REVIEW_AFTER_AMENDMENT",
+  "base_sha": "b1597a9091139c548bc187e786efea10156f2ae4",
+  "base_tree": "4b56ae94ef5f4107537bd66375787f599a6d253b",
+  "candidate_subject_sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3",
+  "candidate_subject_tree": "f54461666e86df35f467521a2efffab307c955a7",
+  "candidate_branch": "review/baux-identity-layered-design-20261006-g04",
+  "candidate_worktree": "/private/tmp/baux-identity-layered-design-review-20261006-g04",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-review-g04.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G04/g04.json"
+  ],
+  "read_scope": [
+    "Exact G04 subject candidate memo 2f7e09b960ab4932753d289cb00e65aac2cbc4b3 and terminal receipt branch tip b1597a9091139c548bc187e786efea10156f2ae4",
+    "G03 independent review memo and receipt at 009523587a5e7b5122462af5343ce65f9f34dd6c; finding PURPOSE_AND_SPACE_ID_CONFLICT_NOT_EXPLICIT_IN_OWNER_PACKET",
+    "Prior candidate-identity independent architecture review 6ebc3f2744a6d2f6592b37d43626a6a13fdb6cb7",
+    "G02 proposal/review and G03 original proposal evidence; current B05/T1/T3/T5 authority cited in subject"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Independently review the exact G04 amended G03 owner decision packet and determine whether it fully resolves the stated P2 purpose/space_id conflict without choosing, silently modifying requirements, or obscuring authority status; confirm inherited G02 cycle resolution and all original authority/identity-computation boundaries remain intact.",
+  "review_requirements": [
+    "Check the corrected memo explicitly states purpose direct/transitive placement and space_id transitive placement in the G03 proposal.",
+    "Check alternatives clearly represent G03 binding versus the prior independent-review recommendation and a possible hybrid; verify the prior review is recommendation, not authority.",
+    "Check effects on reuse/equality, exact-purpose gates, trust/license bindings and T5 are represented without an incoherent option or unstated contract semantics.",
+    "Check whether the memo distinguishes current user objective, earlier peer recommendation, and owner approval authority accurately; it must not claim that a peer review adopts a contract.",
+    "Confirm G02 P1 cycle is still explicitly resolved only by proposed T3 v2 split; exact license-record digest meaning remains owner-approved choice, not contract.",
+    "Confirm T1 STILL_VERIFIED, future processor identity incompleteness, exact F4R scope, single-weight fail-closed boundary, no identity/admission computation, T5 locked and no execution authority.",
+    "Return exactly one disposition: APPROVE, APPROVE_WITH_AMENDMENTS, or NEEDS_CHANGES with severity-ranked findings; approval is only of the amended owner packet and never adopts authority."
+  ],
+  "forbidden": [
+    "No edits to candidate memo, product/test/schema or other files except review memo and receipt.",
+    "No candidate-224 identity/digest computation, admission, T4/T5 dispatch, model/provider/external/protected-media activity.",
+    "No canonical main, Atlas, contract-registry, or area coordination-ref mutation."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G04/g04.json",
+  "terminal_status_enum": [
+    "DONE",
+    "NEEDS_CONTEXT",
+    "BLOCKED",
+    "FAILED"
+  ],
+  "required_receipt_fields": [
+    "worker_mode=PEER_THREAD",
+    "requested and observed routing separately",
+    "exact base and subject candidate SHA/tree plus terminal SHA/tree",
+    "changed paths and review memo",
+    "authority refs",
+    "findings and disposition",
+    "no adoption/digest/admission computation; inherited boundary attestations",
+    "terminal status and non-force push status"
+  ],
+  "created_at": "2026-10-06T21:02:00+03:00"
+}
