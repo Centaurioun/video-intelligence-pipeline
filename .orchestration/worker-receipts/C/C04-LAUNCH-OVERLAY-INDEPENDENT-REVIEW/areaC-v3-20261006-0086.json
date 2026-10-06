@@ -1,0 +1,72 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "TASK": "H3-C04-LAUNCH-OVERLAY-INDEPENDENT-REVIEW",
+  "STATUS": "DONE",
+  "DISPOSITION": "APPROVE",
+  "WORKER_MODE": "PEER_THREAD",
+  "REQUESTED_ROUTING": {
+    "MODEL": "gpt-6-luna",
+    "REASONING": "medium"
+  },
+  "OBSERVED_MODEL_IDENTITY": "NOT_EXPOSED",
+  "CANDIDATE_SHA": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+  "CANDIDATE_TREE": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+  "CANDIDATE_BRANCH": "implementation/h3-c04-areaC-v3-0085",
+  "BASE_SHA": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "BASE_TREE": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+    ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0085-overlay-repair-progress.json"
+  ],
+  "REVIEW_SCOPE": "Read-only independent review of the exact immutable candidate; no product code or tests changed.",
+  "CHECKS": {
+    "candidate_identity_and_diff_scope": {
+      "status": "PASS",
+      "evidence": "Candidate SHA/tree/parent matched packet. Diff from base adds exactly the two listed overlay/progress paths. Fresh remote branch head 3da826d54a37e41426a8b82ccbb50a6484e99809 is one receipt-only commit whose parent is the reviewed candidate."
+    },
+    "canonical_authority_and_approved_plan": {
+      "status": "PASS",
+      "evidence": "Fresh fetch confirmed origin/main edde2579e8eb3ccd8954685b267e379afd6a159f with tree 8d5531678fbbb2ce269605457b5f752e7429d1fb and planning/c03-shared-authority-dependency-closure-reconciliation-20261006 at 1a53c0c03fc717df3d0057c1615cf6f1d1159787. Overlay canonical authority/base refs match."
+    },
+    "overlay_schema_and_refs": {
+      "status": "PASS",
+      "evidence": "Overlay parses as JSON and declares remaining-work-launch-overlay.v1; task H3-C04, version, base, branch, dependency head, empty open_problem_ids, and reconciliation head were checked against packet and authority objects."
+    },
+    "c03_provenance_and_a_b_distinctness": {
+      "status": "PASS",
+      "evidence": "Accepted C03 SHA/tree are 59c23f3dfd5922994c19919c809a2aab9485334b/da796ef5a1c1e345439fb5b560ca08415cc40810. Execution base A b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe and activation head B 9296c5fd13ad3e09d020bc2d94d435959b70cdf2 are distinct commits. Accepted C03 is not an ancestor of canonical main."
+    },
+    "frozen_core_and_direct_contracts": {
+      "status": "PASS",
+      "evidence": "Canonical main core.md SHA-256 is 09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7. Overlay frozen_core and consumed contract maps match core.json exactly for persistent_index_terminal=3a799fdc1c928a7b04a8f55c05ad098a80878bcd, persistent_index_storage=c95c180dc44abc59590249880d3162cc8aab7b56, and resource_policy_v5=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9. Canonical main atlas contract registry carries these same fingerprints; contract_deltas and direct_contract_delta are empty."
+    },
+    "c03_only_locator_contract_exclusion": {
+      "status": "PASS",
+      "evidence": "Canonical main atlas registry identifies locator_source_observation_semantics_v1=8dcbaaff709457652c9bc46ccf627f3854ae4f66; overlay classifies it as C03-only and excluded from direct H3-C04 consumed-contract delta."
+    },
+    "writer_dispatch_gate": {
+      "status": "PASS",
+      "evidence": "Overlay authorization sets c04_product_execution_authorized=true while product_writer_dispatch_authorized=false and writer_dispatch_ready=false; both independent overlay review APPROVE and exact candidate verification VERIFIED_PASS are stated prerequisites."
+    },
+    "generation_0084_preservation": {
+      "status": "PASS",
+      "evidence": "Fresh remote branch implementation/h3-c04-areaC-v3-0084 remains at faae9ee520313f138db227dffc980885ee9ccfde. Its candidate f9bd62db7aa5645f8daa79f2894dadd933a3e387 has tree 6b043bb8423ba6c662162e1948ea3531b64cd984 and terminal receipt remains NEEDS_CONTEXT. The reviewed candidate does not rewrite or include 0084 paths."
+    }
+  },
+  "EVIDENCE_COMMANDS": [
+    "git fetch origin implementation/h3-c04-areaC-v3-0085",
+    "git fetch origin main planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "git show -s --format='%H%n%T%n%P' 8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "git diff --name-status edde2579e8eb3ccd8954685b267e379afd6a159f 8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+    "git show origin/main:.orchestration/remaining-work/prompts/H3-C04/core.md | shasum -a 256",
+    "git show <candidate>:.orchestration/remaining-work/prompts/H3-C04/core.json",
+    "git show <candidate>:.orchestration/remaining-work/runs/H3-C04/c03-adoption-overlay-readiness-20261006.json",
+    "git ls-remote origin refs/heads/implementation/h3-c04-areaC-v3-0085 refs/heads/main refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006 refs/heads/implementation/h3-c04-areaC-v3-0084",
+    "git show <0084-candidate>:.orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0084-overlay-progress.json",
+    "git show <0084-terminal-head>:.orchestration/worker-receipts/C/C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING/areaC-v3-20261006-0084.json"
+  ],
+  "EXCLUSIVE_WRITE_PATH": ".orchestration/worker-receipts/C/C04-LAUNCH-OVERLAY-INDEPENDENT-REVIEW/areaC-v3-20261006-0086.json",
+  "WORKTREE": "/Users/yusuf/.codex/worktrees/c04-overlay-review-0086/video-intelligence-pipeline",
+  "BRANCH": "review/c04-launch-overlay-areaC-v3-0086",
+  "PUSH_STATUS": "PENDING_NON_FORCE_FAST_FORWARD"
+}
