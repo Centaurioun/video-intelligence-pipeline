@@ -1,0 +1,52 @@
+{
+  "task_packet_id": "H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01",
+  "task_type": "READ_ONLY_DEPENDENCY_CONSUMER_RECONCILIATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "write_mode": "RECEIPT_ONLY",
+  "exact_start": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
+    "head": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+    "tree": "1e9c26a061586480de6fba5b943075fb48864ee0"
+  },
+  "authority": {
+    "coordination_ref": "refs/remotes/origin/controller/area/E",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+    "frozen_core_path": ".orchestration/remaining-work/prompts/H3-E04/core.json",
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "frozen_core_md_blob": "1eb8c71cf85498bfa9d92f719213ef330e0b8f9a1",
+    "current_overlay_path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-001.json",
+    "current_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "accepted_e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "accepted_e03_v3_real_plan_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+  },
+  "prior_e04_evidence": {
+    "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11.json",
+    "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g11",
+    "candidate_sha": "cf3e4f29fdb67fee8b39721b03ce0ec89585063f",
+    "terminal_branch_head": "22d1bdebb0565e0afc20ce102fc0b088ae87f3dc",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g11/g11.json",
+    "problem_id": "H3-E04-MULTIPLACEMENT-PROVENANCE-001"
+  },
+  "questions": [
+    "Reconcile g11 exact failure evidence against accepted E03 v3; state exactly whether v3 binds ordered placement/refinement/decision identities plus ReviewBundle.record_digest, ReviewBundle.dependency_digest, HumanDecisionArtifact.record_digest inside RealPlanArtifacts.record_digest and exposes exact ordered selection rebind.",
+    "Compute/fix the exact new E04 consumed_contract fingerprint input for src/vip_fvs/real_plan.py; compare old frozen-core input 117d78eec5f01c315ba06a92e72ade8e4a917b9f and prior overlay transition to dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3. Confirm new source blob and whether it is the intended contract fingerprint.",
+    "Identify whether the existing frozen E04 core and authorized write paths suffice to consume E03 v3 without editing E03, Gate-3, schemas, registry, or the core; identify exact E04 write-domain paths and tests for the follow-on product task.",
+    "Specify how E04 must rebind ordered RealPlanSelection through the v3 API and rerun the g11 behavioral target plus frozen preview/output authorization checks, preserving generated/synthetic-only non-production limits and source-native PTS/timebase evidence.",
+    "Return a precise input to the controller for successor overlay versioning and task packet. No overlay/core/task-authority edits."
+  ],
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01/g01.json"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-V3-CONSUMER-RECONCILIATION-20261006-G01/g01.json",
+  "candidate_branch": "reconciliation/h3-e04-v3-consumer-20261006-g01",
+  "completion_transport": "Git branch and immutable terminal receipt; no chat dependency",
+  "prohibitions": [
+    "no product/test/schema/core/overlay/Atlas/controller writes",
+    "no protected/archive media, providers/cloud, model changes/downloads, preview/render/export, Gate promotion, canonical-main integration",
+    "no native subagents; do not dispatch other work"
+  ]
+}
