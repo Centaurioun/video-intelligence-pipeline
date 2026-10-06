@@ -1,0 +1,51 @@
+{
+  "schema_version": "b-aux-design-repair-receipt-v1",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "task_id": "B-AUX-B05-V2-DESIGN-REPAIR-001",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "status": "DONE_DESIGN_REPAIR",
+  "base": {
+    "sha": "1d464ae8bd9640e06ba48bfd1116834a17c43341",
+    "tree": "2b6356939ee55b6f508c3c9a849f7b0d494c89db"
+  },
+  "repaired_spec_candidate": {
+    "path": "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "sha": "045ee720aa139df94b80e292f158ef5024cafeab",
+    "tree": "7ec32bcf9d908a78c1a360842113cdd79ed65bc7",
+    "meaning": "Exact repaired specification revision before receipt finalization; its tree contains only the spec change relative to base. The receipt-bearing final commit and tree are supplied in the external handoff because a commit cannot contain its own identifier."
+  },
+  "changed_paths": [
+    "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-repair-receipt-001.json"
+  ],
+  "review_findings": {
+    "nested_types_and_gate_checks": "RESOLVED_IN_SPEC: field-level processor field types, enum/null rules and numeric bounds are specified; effective_defaults has exact parent-specific closed key inventories and typed entries; all four gate checks have exact closed boolean key sets and refusal/status mapping.",
+    "t1_t5_interfaces_and_compatibility": "RESOLVED_IN_SPEC: each surface identifies current contract/interface refs, exact v2 successor identifiers, dispatch boundary, consumed/produced records, refusal/status behavior and additive v1 reader/writer compatibility. T4 serial-node constraint is attributed to scheduler/DAG planning; T4 support remains owner-authorized. B-AUX canonical H3-B05/T5 dispatch remains explicitly prohibited.",
+    "receipt_provenance": "RESOLVED: receipt binds the exact repaired spec SHA/tree; final receipt-bearing head/tree is reported separately in handoff."
+  },
+  "checks": {
+    "base_sha_tree_match": "PASS",
+    "authorized_changed_paths_only": "PASS: exact two assigned paths",
+    "json_parse": "PASS",
+    "git_diff_check": "PASS",
+    "bounded_structural_assertions": "PASS: required schema keys, all four gate schemas, v2 successor identifiers, and T5 non-dispatch boundary present",
+    "secret_scan": "PASS: targeted high-confidence credential-pattern scan found no matches in changed files",
+    "tests": "NOT_RUN_DESIGN_ONLY"
+  },
+  "scope_and_authority": {
+    "candidate_224_identity_or_admission": "NOT_PERFORMED",
+    "canonical_h3_b05_or_t5_dispatch": "NOT_PERFORMED; B-AUX remains NOT_OWNED",
+    "t4_execution": "NOT_PERFORMED",
+    "main_atlas_controller_mutation": "NOT_PERFORMED",
+    "provider_download_protected_media_deploy_redistribution_gate_promotion": "NOT_PERFORMED",
+    "push": "NOT_ATTEMPTED"
+  }
+}

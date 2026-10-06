@@ -1,0 +1,60 @@
+{
+  "schema": "baux-b05-implementation-plan-repair-receipt.v1",
+  "task": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-REPAIR-001",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "source_base": {
+    "branch": "planning/baux-b05-v2-implementation-plan-repair-001",
+    "repair_base_commit": "0085fcf0511a5d2f5e8ecf73467434b6e703669e",
+    "repair_base_tree": "7a25d094ff0afb673024a1307bd79a629e4d4967",
+    "review_commit": "0814e7cfe70487f37c840ad843674b9fd2e8a86d"
+  },
+  "plan_only_checkpoint": {
+    "commit": "ccfc58466a239331c223d8780e4ed98e2532e12c",
+    "tree": "d3b4f3a7580f3e4d3ef3bc17510a97a67e62c3f8",
+    "path": "docs/superpowers/plans/2026-10-07-h3-b05-identity-processor-binding-v2-implementation-plan.md",
+    "sha256": "a90c792f3c9c0eb2f3bd70f07bd3c8e42aefbc9ab6c7f611d8440e1e316bf8cf"
+  },
+  "findings": [
+    {
+      "id": "B05-PLAN-REV-001",
+      "severity": "P1",
+      "disposition": "RESOLVED_IN_PLAN",
+      "resolution": "Defined validate_instance with jsonschema==4.26.0 Draft202012Validator and FormatChecker, schema check at registry load, stable sorted typed errors, parse/schema/cross-record/canonicalization call order, representative valid/invalid coverage for all 15 schemas and conditional branches, and BLOCKED/NOT_READY fail-closed behavior. Marked jsonschema test/development-only, not approved product runtime dependency. Current inspected Python 3.14 has no jsonschema; .venv-gate0 absent; future implementation follows resource-policy-v5 recovery."
+    },
+    {
+      "id": "B05-PLAN-REV-002",
+      "severity": "P1",
+      "disposition": "RESOLVED_IN_PLAN",
+      "resolution": "Added frozen shared types.py contract covering verifier, processor input, Manifest input seam, artifact inventory, processor/subject/final identity/gate/aggregation/refusal/T4/T5 results and discriminants. Added Task 1-4 consumes/produces blocks. Immutable Manifest plan at 734d85b9bbb7e975af231240488907135fbd2856 does not freeze a verifier result schema/version or fields, so ManifestVerifierResultV2 remains NOT_OBSERVED until the Manifest-owned API is frozen; no field mapping is guessed."
+    },
+    {
+      "id": "B05-PLAN-REV-003",
+      "severity": "P2",
+      "disposition": "RESOLVED_IN_PLAN",
+      "resolution": "Added exact synthetic test matrix targets for APPROVED/DECLINED/REVOKED timestamp and authority requirements; PENDING/UNRESOLVED timestamp rules; unknown attestation/gate fields; exact check sets for all four gates; PASS rejection for false/unobserved checks; identity-bound NOT_ADMITTED aggregation."
+    }
+  ],
+  "checks": {
+    "base_commit_tree_match": "PASS: exact packet plan candidate commit/tree checked before edits",
+    "current_schema_validator_availability": "NOT_AVAILABLE: /opt/homebrew/opt/python@3.14/bin/python3.14 has no importable jsonschema; .venv-gate0 absent in worktree",
+    "path_at_sha_references": "PASS: all immutable commit citations in repaired plan resolve as Git objects; Manifest plan path confirmed at 734d85b9bbb7e975af231240488907135fbd2856",
+    "plan_self_review": "PASS: all three findings mapped to plan changes; versioned Manifest API explicitly NOT_OBSERVED; B-AUX scope, v1 immutability, refusal/gate separation, T5 no-dispatch, and Manifest-owned paths preserved",
+    "diff_check": "PASS: git diff --check before plan checkpoint",
+    "tests": "NOT_RUN: plan-only repair",
+    "schema_instance_validation": "NOT_RUN: plan-only repair; validator unavailable in current environment",
+    "push": "NONE_PER_PACKET"
+  },
+  "changed_paths": [
+    "docs/superpowers/plans/2026-10-07-h3-b05-identity-processor-binding-v2-implementation-plan.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/implementation-plan-repair-receipt-001.json"
+  ],
+  "scope_boundary": "Plan and repair receipt only. No implementation, tests, identity/admission, T4/T5 execution or dispatch, authority/main edits, or push."
+}

@@ -1,0 +1,40 @@
+{
+  "schema": "baux-b05-implementation-plan-writer-receipt.v1",
+  "task": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-001",
+  "status": "PLAN_WRITTEN_CHECKS_PASS",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "source_base": {
+    "commit": "bf04ee5f461085adadbcc32b54aa5f40d6e64dc5",
+    "tree": "cf35ec85853dd70d3094c52af9c6a0e29b37247c",
+    "branch": "planning/baux-b05-v2-implementation-plan-001"
+  },
+  "deliverable": {
+    "path": "docs/superpowers/plans/2026-10-07-h3-b05-identity-processor-binding-v2-implementation-plan.md",
+    "sha256": "6e85a96d9f9eee231e9097de6ce01323ec1e2caf2623f281ad05290e275e90cb"
+  },
+  "checks": {
+    "plan_json_parse": "NOT_APPLICABLE",
+    "source_path_at_commit_validation": "PASS",
+    "placeholder_scan": "PASS",
+    "scope_audit": "PASS",
+    "git_diff_check": "PASS",
+    "project_tests": "NOT_RUN_PER_PACKET",
+    "receipt_json_parse": "PASS",
+    "plan_self_review": "PASS: spec sections 1-9 mapped to file/task/test ownership; exact signatures and digest domains cross-checked; v1 immutability and pre-identity refusal semantics retained"
+  },
+  "unresolved_fail_closed_items": [
+    "processor envelope signature/key trust and key provenance require a separately governed verifier contract; absent support remains NOT_OBSERVED/refused",
+    "complete dynamic/native dependency closure requires a separately specified verifier-support contract; no CLOSURE_COMPLETE inference",
+    "Manifest-v2 verifier API is owned by the exact existing Manifest-v2 plan; until frozen and available T4 input remains NOT_OBSERVED/refused",
+    "candidate-specific runtime inventory, Python version, effective defaults, enabled resize semantics, trust/license successor records, gate results, and T5 aggregate remain NOT_OBSERVED absent separately authorized evidence"
+  ],
+  "scope_boundary": "B-AUX versioned support only; no candidate-224 identity/admission computation, canonical H3-B05/T5 dispatch, Atlas/main/controller mutation, providers/downloads/protected media/deployment/redistribution/Gate promotion."
+}

@@ -1,0 +1,76 @@
+{
+  "schema_version": "b-aux-peer-writer-receipt-v1",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-DESIGN-SPEC-001",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "disposition": "DESIGN_SPEC_WRITTEN_PENDING_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "base": {
+    "ref": "refs/heads/controller/area/B-AUX",
+    "sha": "94626d7bc79194230703adcd9e806fe29bf8a4b2",
+    "tree": "e7295686ffd0ff47082523243be34c5b9c2ab796"
+  },
+  "candidate_branch": "codex/baux-b05-v2-design-001",
+  "candidate_worktree": "/private/tmp/baux-b05-v2-design-001",
+  "changed_paths": [
+    "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-writer-receipt.json"
+  ],
+  "consumed_refs": {
+    "owner_decision_base": "94626d7bc79194230703adcd9e806fe29bf8a4b2",
+    "identity_g03_proposal_subject": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3",
+    "identity_g04_candidate_terminal": "b1597a9091139c548bc187e786efea10156f2ae4",
+    "identity_g04_review_terminal": "e4e781bbff8b15942d2729d2aeb12c38c3a0c800",
+    "processor_binding_v4_g03_terminal": "d7ea191dd38f683024fc45b2a31acd0229a44a21",
+    "processor_binding_v4_g04_review_terminal": "040595638e31cb026cff6bf49e3b29ee1dba4b13",
+    "trust_license_owner_decision": "e94e1125630836ada8ef219305da47f9e6ba8b27",
+    "t1_policy_evidence": "cab6a51e9018330012c77d495ddcc9b0955a9e8f",
+    "t2_evidence": "007049681d9fb24133f9a1d8bd626eef58829053",
+    "t3_v1_evidence": "67a0a405c436395f9d38e767479d8b8bce3044e2",
+    "manifest_v2_design": "2cd4e7393c15b216ce155a7418c955963423d2f3",
+    "manifest_v2_plan": "734d85b9bbb7e975af231240488907135fbd2856",
+    "accepted_f4r": "5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+    "processor_gen3": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+    "canonical_json_paths": [
+      "src/gate0/canonical_json.py",
+      "src/gate0/identity.py",
+      "src/gate3/authority.py",
+      "src/gate3/runmanifest.py"
+    ]
+  },
+  "validation": {
+    "identity_graph_and_owner_choices": "PASS: specified from controlling owner decision",
+    "synthetic_golden_vectors": "REQUIRED_FOR_IMPLEMENTATION; not generated in design-only task",
+    "candidate_224_identity_or_admission": "NOT_COMPUTED",
+    "tests": "NOT_RUN_DESIGN_ONLY",
+    "markdown_lint": "NOT_AVAILABLE (markdownlint and markdownlint-cli2 not found on PATH)",
+    "git_diff_check": "PASS (staged git diff --check exit 0)",
+    "receipt_json": "PASS (python3 -m json.tool)",
+    "authorized_path_scope": "PASS (exactly the two assigned paths)",
+    "workspace_verifier": "FAIL_WITH_EXPECTED_LANE_LIMITS: local branch is not main; reference-pack source/map integrity status INPUT_NOT_AVAILABLE; verifier reported 0 unauthorized paths and no tracked-file secret matches",
+    "secret_scan": "PASS: verify-workspace high-confidence tracked-file secret scan reported no matches"
+  },
+  "observed_routing_and_work": {
+    "requested_model_reasoning": "Recorded separately above; runtime effective routing NOT_OBSERVED.",
+    "identity_computation": "NOT_PERFORMED",
+    "admission_or_gate_execution": "NOT_PERFORMED",
+    "t4_t5_dispatch": "NOT_PERFORMED",
+    "canonical_main_or_atlas_mutation": "NOT_PERFORMED",
+    "network_or_model_activity": "NOT_PERFORMED"
+  },
+  "uncovered_architecture_question": "Authenticated same-execution processor evidence envelope trust mechanism/key provenance and complete dynamic/native dependency closure require a separately specified verifier-support contract. Until available, v1 processor closure fails closed.",
+  "push_status": "NOT_ATTEMPTED: workspace verifier did not pass cleanly for this non-main isolated candidate lane; no remote branch mutation",
+  "candidate_subject": {
+    "sha": "2cba2e1dd0045da2239973af8a93af1a53c1d0ba",
+    "tree": "e9d3e7d632a3f4b16ae49d13383e3f60a43a8fc8",
+    "meaning": "Versioned spec and initial receipt commit before receipt finalization; not an acceptance/review commit."
+  }
+}
