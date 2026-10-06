@@ -51,7 +51,11 @@
       "task_packet_path": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-IDENTITY-RECONCILIATION-REVIEW-20261006-G01.json",
       "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-RECONCILIATION-REVIEW-20261006-G01/g01.json",
       "requested_model": "gpt-6-luna",
-      "requested_reasoning": "medium"
+      "requested_reasoning": "medium",
+      "thread_id": "01a11221-68d9-7ab0-8236-ed1177c0ca49",
+      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+      "observed_routing": "NOT_OBSERVED_AT_CREATE_THREAD_ACCEPTANCE",
+      "status": "DISPATCHED"
     }
   ],
   "dependency_waits": [
@@ -102,7 +106,7 @@
     ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-REVIEW-20261006/g02-20261006.json",
     ".orchestration/worker-receipts/B-AUX/B-AUX-F4R-VERIFY-20261006/g02-20261006.json"
   ],
-  "updated_at": "2026-10-06T19:49:30+03:00",
+  "updated_at": "2026-10-06T19:52:35+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
