@@ -1,0 +1,95 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0035",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "plan_path": "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+  "plan_section": "Task 4 activation-head B write domain; bounded repair of accepted B evidence bindings",
+  "authority_reconciliation": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin_controller_area_B_AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "origin_controller_area_C_before_dispatch": "4f4d4e8a6cce5dda5c22198de39baea70431577a",
+    "instruction": "Fresh-fetch and revalidate exact identities before any edit; stop before writing if any authority or accepted dependency changed."
+  },
+  "accepted_predecessors": {
+    "execution_base_A": {
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+      "acceptance_path": ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
+      "status": "ACCEPTED_FOR_TASK5_ACTIVATION_HEAD_B_ONLY"
+    },
+    "accepted_B_to_repair": {
+      "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+      "tree": "0ec7840356641d458640c55ae1841736059be07f",
+      "acceptance_path": ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-acceptance-20261006.json",
+      "status": "ACCEPTED; PRESERVE IMMUTABLY"
+    },
+    "task1_manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "dcm1": {
+      "sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+      "tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e"
+    },
+    "tooling_T": {
+      "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+      "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+      "status": "ACCEPTED_FOR_TASK4_EXECUTION_BASE_A_ONLY"
+    },
+    "task4_test_support": {
+      "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+      "status": "ACCEPTED_TEST_SUPPORT_ONLY"
+    },
+    "task5_test_support": {
+      "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+      "status": "ACCEPTED_TEST_SUPPORT_ONLY"
+    },
+    "H3_C02": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "H3_B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"
+  },
+  "candidate": {
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0035",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR/areaC-v3-20261006-0035.json"
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json",
+      ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR/areaC-v3-20261006-0035.json"
+    ],
+    "read_only": [
+      "all exact accepted predecessor paths/blobs/receipts listed above",
+      "approved reconciliation plan/spec and current authority refs",
+      "accepted Task4 and Task5 test-support candidates and receipts"
+    ],
+    "forbidden_scope": "No scripts, schemas, tests, product implementation, accepted candidate/receipt rewrite, atlas/Atlas authority, prompts/index, launch-pack/controller state, plan/spec, canonical main/integration/B-AUX/controller ref mutation, other-area ref, successor-enumeration, C03 dispatch, C04/C05 binding/unlock, source-adapter/search authority."
+  },
+  "task": "Create a new immutable activation-head B repair candidate from exact accepted B. Change only the reconciliation record and exact overlay binding. Preserve every accepted A/B candidate and receipt. Add the required top-level record fields `manifest_sha256` equal to task1_manifest.sha256 and `execution_base_sha` equal to accepted A SHA; preserve exact `dependency_heads`, DCM1, all 18 target blobs, candidate ancestry and other accepted evidence. Recompute the record SHA-256 and update the overlay reconciliation-ref SHA-256 accordingly. Do not change the overlay's base_sha (it remains A), dependency heads, Atlas state, prompt index, or any launch authority. This candidate repairs only the missing bindings; it does not resolve the separate canonical verifier scope issue. Do not hand-edit the canonical verifier or evade its required gate.",
+  "required_checks": [
+    "Fresh-fetch and exact-head/dependency checks before edit; stop if any specified authority changed.",
+    "Validate the repaired reconciliation record and overlay fields/digest chain against accepted manifest, DCM1, T, A, C02/B02, and all 18 target blobs.",
+    "Run the exact five-file Task4/Task5 combined regression suite with only accepted Task4 and Task5 test-support files overlaid in a disposable workspace, using the known compatible isolated Gate 0 environment.",
+    "Run canonical Atlas verifier with --require-prompt-metadata on the B repair candidate; report any failure exactly and do not modify verifier/allowlist to force a pass.",
+    "Run direct semantic comparison of C03 v1.0.2/v1.0.3 cores and verify only authorized differences.",
+    "Verify candidate diff is contained in the write domain, no product paths or Atlas/prompt-index paths changed, C04/C05 remain locked, and no launch pack or dispatch state is introduced.",
+    "Run git diff --check, Gitleaks over exact candidate range, and workspace verifier; preserve inherited findings without edits.",
+    "Commit candidate and immutable terminal receipt; non-force push branch; fresh-fetch verify candidate SHA/tree and receipt blob."
+  ],
+  "terminal_contract": {
+    "statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "receipt_fields": ["actual_mode=PEER_THREAD", "requested/observed model separate", "exact base/candidate SHA/tree", "changed paths", "checks/results", "push proof"],
+    "completion_transport": "Git candidate branch and terminal receipt; no chat wait. Independent review and exact verification follow only after the immutable candidate exists."
+  },
+  "created_at": "2026-10-06T10:33:15+03:00"
+}
