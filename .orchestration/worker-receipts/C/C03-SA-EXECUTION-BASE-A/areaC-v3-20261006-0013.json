@@ -1,0 +1,122 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-EXECUTION-BASE-A",
+  "worker_generation": "areaC-v3-20261006-0013",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "status": "NEEDS_CONTEXT",
+  "status_reason": "The exact authorized A-only candidate is prepared and pushed, but the packet-required regression suite has three failures in legacy assertions that assume the pre-transition ledger or a synthetic v2 ledger shape. Resolving them requires out-of-domain test changes or an owner-directed compatibility decision. Candidate is not accepted and remains non-launchable.",
+  "base": {
+    "sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83"
+  },
+  "candidate": {
+    "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "changed_paths": [
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json"
+    ],
+    "remote_push": {
+      "mode": "non-force",
+      "command": "git push origin HEAD:refs/heads/integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+      "status": "PUSHED_AND_FRESH_FETCH_VERIFIED",
+      "observed_remote_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+    }
+  },
+  "predecessor_reconciliation": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin_controller_area_B_AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "origin_controller_area_C_at_final_fetch": "c5623ca1db11857c0c014d0b848f2cc36bb0e6db",
+    "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "task1_manifest_candidate": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+    "task1_manifest_blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+    "task1_manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+    "task1_manifest_target_blobs": "18 of 18 verified present",
+    "dcm1_candidate": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "dcm1_ancestor_of_base": true,
+    "task3_acceptance": "ACCEPTED_FOR_TASK4_EXECUTION_BASE_A_ONLY",
+    "task3_candidate": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "task3_review": "481f77412605042574847bab0b07372ad86718e6 APPROVE",
+    "task3_verification": "b7cd0fda93cc52dfe1d574c815f4a91b6912a950 VERIFIED_PASS",
+    "h3_c02_candidate": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "h3_c02_indexer_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+  },
+  "required_checks": {
+    "focused_regression_suite": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "FAILED: 220 passed, 3 failed in 144.96s",
+      "environment_recovery": {
+        "requested_environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+        "initial_result": "Collection failed; jsonschema unavailable in that interpreter; no tests executed.",
+        "recovery": "Reused existing compatible project environment; no installation or network access.",
+        "used_environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+        "jsonschema": "4.26.0",
+        "pytest": "available"
+      },
+      "failures": [
+        {
+          "test": "tests/scripts/test_remaining_work_contracts.py::test_concrete_b01_b02_history",
+          "summary": "Legacy v1 schema assertion rejected the authorized remaining-work-contract-transition-ledger.v2 value; expected remaining-work-contract-transition-ledger.v1."
+        },
+        {
+          "test": "tests/scripts/test_remaining_work_contracts.py::test_valid_v3_ledger_with_v1_registry_refuses_with_tip_mismatch",
+          "summary": "Legacy assertion hardcodes the final edge result fingerprint as the B02 tip 8400a3fb52945a539995b041f72f1c1370f64d40; packet-authorized C02 edge correctly advances the current tip to 875122c70f9b35bd6fae2a68d734f602bb7aeb84."
+        },
+        {
+          "test": "tests/scripts/test_contract_transition_ledger_schema.py::test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot",
+          "summary": "The test's synthetic v2 fixture failed its is_valid(ledger) assertion under the checked-in v2 schema; the materialized candidate ledger itself validates against that schema and the atlas verifier passes."
+        }
+      ]
+    },
+    "atlas_verifier": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS"
+    },
+    "candidate_ledger_v2_schema": {
+      "result": "PASS; Draft202012Validator reports no errors for materialized v2 ledger"
+    },
+    "core_identity_and_semantics": {
+      "result": "PASS; v1.0.3 core content is semantically identical to v1.0.2 except authorized version, computed markdown SHA-256, and indexer fingerprint; JSON SHA-256 matches core.md"
+    },
+    "task1_manifest": {
+      "result": "PASS; exact manifest digest/count and all 18 target blobs verified"
+    },
+    "git_diff_check": "PASS",
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "exit_status": 1,
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; not a verified match",
+        "src/vip_fvs/multi_source_index.py exists outside authorized paths",
+        "src/vip_fvs/semantic_index.py exists outside authorized paths"
+      ],
+      "assessment": "Inherited and out of scope; no verifier, allowlist, or reference-pack edits made."
+    },
+    "effective_secret_scan": {
+      "command": "gitleaks git --log-opts='fc781ca969606a374ec306a1ec753026c4f60450..b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe' --redact=100",
+      "result": "PASS; 1 commit, approximately 21.18 KB scanned, no findings"
+    }
+  },
+  "scope_and_state": {
+    "contract_registry_and_atlas_mirror": "Only persistent_index_indexer advanced from 8400a3fb52945a539995b041f72f1c1370f64d40 to 875122c70f9b35bd6fae2a68d734f602bb7aeb84; source is H3-C02 candidate 44a7d4d931d5219efc781f8da54fab850ba8bcc1.",
+    "atlas_h3_c02": "Only produced_contracts adds persistent_index_indexer at 875122c70f9b35bd6fae2a68d734f602bb7aeb84; consumed contracts and candidate generation preserved.",
+    "ledger": "V1 snapshot digest and B01/B02 prefix preserved; v2 sequence 2 includes exact approved C02 edge and predecessor snapshot 2cd6095587a957575f02c2b996e881ee26c6285a / digest 2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f; v2 digest 6049b75ab8caaa7e99385340d6a766f2f1f2ec50913b05390c5de798bc18ec56.",
+    "h3_c03": "Remains DIRTY_BY_CONTRACT_DELTA and non-launchable; no candidate/overlay/READY/launch pack/C04/C05 authority created.",
+    "unpromoted_contracts": "source_adapter and persistent_index_search authority unchanged.",
+    "source_allowlist_and_reference_pack": "Open constraints preserved; neither is claimed resolved."
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A/areaC-v3-20261006-0013.json"
+}
