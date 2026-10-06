@@ -100,8 +100,10 @@
   ],
   "candidate_generation": "G04",
   "contract_deltas": [],
-  "problems": ["G04-WRITER-RECEIPT-ALLOWLIST-STALE"],
+  "problems": [
+    "G04-WRITER-RECEIPT-ALLOWLIST-STALE"
+  ],
   "durable_handoff": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G04/g04.json",
   "unlocks": [],
-  "push_status": "PENDING"
+  "push_status": "PUSHED_NON_FORCE; execution branch HEAD verified equal to origin branch HEAD after fetch."
 }
