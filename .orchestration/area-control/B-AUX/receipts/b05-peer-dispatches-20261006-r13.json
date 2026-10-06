@@ -1,0 +1,43 @@
+{
+  "schema_version": "b-aux-peer-dispatch-receipt-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "dispatches": [
+    {
+      "task_packet_id": "B-AUX-B05-V2-DESIGN-REPAIR-001",
+      "worker_mode": "PEER_THREAD",
+      "projectless_top_level_create_thread": "SUCCEEDED",
+      "thread_id": "01a112ba-a638-7662-834d-6c234a93c7f6",
+      "host_id": "local",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "candidate_branch": "planning/baux-b05-v2-design-repair-001",
+      "candidate_base_sha": "1d464ae8bd9640e06ba48bfd1116834a17c43341",
+      "candidate_terminal_sha": "648684d523db395f43806ee1b24eddcd1473131a",
+      "candidate_terminal_tree": "953cbf0a2d33c63af07c942558b4ba8c3051182d",
+      "candidate_worktree": "/private/tmp/baux-b05-v2-design-repair-001",
+      "task_packet_ref": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-DESIGN-REPAIR-001.json",
+      "dispatch_status": "TERMINAL_COMPLETED"
+    },
+    {
+      "task_packet_id": "B-AUX-B05-V2-DESIGN-REVIEW-002",
+      "worker_mode": "PEER_THREAD",
+      "projectless_top_level_create_thread": "SUCCEEDED",
+      "thread_id": "01a112bf-c7ab-7533-bdf0-05a26fdd7413",
+      "host_id": "local",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "candidate_branch": "planning/baux-b05-v2-design-repair-001",
+      "candidate_base_sha": "648684d523db395f43806ee1b24eddcd1473131a",
+      "candidate_base_tree": "953cbf0a2d33c63af07c942558b4ba8c3051182d",
+      "candidate_worktree": "REVIEWER_CREATES_ISOLATED_WORKTREE",
+      "task_packet_ref": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-DESIGN-REVIEW-002.json",
+      "dispatch_status": "DISPATCHED"
+    }
+  ],
+  "created_at": "2026-10-06T23:35:00+03:00"
+}
