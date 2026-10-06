@@ -1,0 +1,78 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-NEEDS-CONTEXT-AUDIT",
+  "worker_generation": "areaC-v3-20261006-0014",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_execution_package": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+  "base": {
+    "sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "tree": "c874b4f8790186a922b6a42a318c2cb36a7b3b3c",
+    "branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "product_candidate_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "product_candidate_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "task4_terminal_receipt_blob": "5614de8fc0eb46314a96416f914a0f58a50eda4d",
+    "task4_terminal_status": "NEEDS_CONTEXT"
+  },
+  "authority_refs": {
+    "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "origin_integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "origin_area_C_at_dispatch": "5a7fe95aa54ee645c2fabd2ebd4a54dd5f259c65",
+    "runtime_package": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "approved_plan_ref": "origin/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "approved_plan_commit": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+  },
+  "candidate": {
+    "branch": "analysis/c03-sa-execution-base-a-needs-context-areaC-v3-0014",
+    "worktree": "/private/tmp/c03-task4-needs-context-audit-20261006-g06",
+    "write_domain": [
+      ".orchestration/worker-receipts/C/C03-SA-NEEDS-CONTEXT-AUDIT/areaC-v3-20261006-0014.json"
+    ],
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-NEEDS-CONTEXT-AUDIT/areaC-v3-20261006-0014.json"
+  },
+  "task": "Perform a bounded read-only root-cause and authority audit of the three failures in Task 4 A's immutable NEEDS_CONTEXT receipt. Inspect only the exact candidate, its exact receipt, the approved execution package plan/spec, and the named tests/schema. Determine whether each failure is a legacy assertion mismatch, test-fixture defect, product/tooling defect, or other cause. Determine whether a test-only correction is authorized by the current approved package and existing Task 4 packet, or whether a new owner/controller ruling or packet amendment is required. If follow-up work is authorized, specify the smallest exact paths, base, required tests, and gate order; do not implement it. Do not begin Task 5 or report Task 4 accepted.",
+  "failure_inputs": [
+    {
+      "test": "tests/scripts/test_remaining_work_contracts.py::test_concrete_b01_b02_history",
+      "reported_failure": "Legacy v1 schema assertion rejected the authorized v2 ledger value."
+    },
+    {
+      "test": "tests/scripts/test_remaining_work_contracts.py::test_valid_v3_ledger_with_v1_registry_refuses_with_tip_mismatch",
+      "reported_failure": "Legacy assertion pins current tip to B02 fingerprint 8400a3fb... although authorized C02 edge advances it to 875122c7..."
+    },
+    {
+      "test": "tests/scripts/test_contract_transition_ledger_schema.py::test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot",
+      "reported_failure": "Synthetic v2 fixture fails is_valid(ledger); materialized candidate ledger itself validates against the checked-in schema."
+    }
+  ],
+  "required_evidence": [
+    "Exact source line/function and failing assertion for each test, checked against the exact b2476d4 candidate and the immutable terminal receipt.",
+    "Approved plan's exact allowed test/code paths and Step 7 acceptance requirements; distinguish plan authority from the narrower immutable Task 4 packet.",
+    "Whether each failure can be corrected solely in tests without changing the candidate product paths or altering historical v1/v2 contract guarantees.",
+    "Explicit recommendation: authorized bounded follow-up packet or OWNER_ACTION_REQUIRED with the minimum decision question."
+  ],
+  "forbidden_scope": [
+    "Do not modify product code, schemas, tests, plans/specs, Atlas/controller authority, any area coordination ref other than this unique terminal receipt branch, or another area's ref.",
+    "Do not run gating exact verification or independent acceptance review; this task is non-gating diagnosis.",
+    "Do not merge, cherry-pick, rebase, force-push, alter the Task 4 candidate, start Task 5, or make C03 launchable."
+  ],
+  "required_terminal_receipt_fields": [
+    "worker_mode PEER_THREAD",
+    "requested Luna/gpt-6-luna/Medium and observed routing separately or NOT_EXPOSED",
+    "exact base and candidate SHA/tree",
+    "exact read-only paths inspected",
+    "per-failure root cause and cited exact files/lines",
+    "authority disposition with plan/spec/packet citations",
+    "concrete bounded recommendation or exact owner question",
+    "non-force push proof"
+  ],
+  "terminal_statuses": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+  "completion_transport": "Remote branch and immutable Git terminal receipt; do not wait for parent chat.",
+  "created_at": "2026-10-06T04:28:17Z"
+}

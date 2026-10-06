@@ -22,7 +22,7 @@
     }
   ],
   "active_tasks": [
-    "C03-SA-EXECUTION-BASE-A:areaC-v3-20261006-0013"
+    "C03-SA-NEEDS-CONTEXT-AUDIT:areaC-v3-20261006-0014"
   ],
   "dependency_waits": [
     {
@@ -162,7 +162,10 @@
     ".orchestration/area-control/C/ledger/c03-task4-transition-precheck-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task4-execution-base-a-v1-packet.json",
     ".orchestration/area-control/C/ledger/c03-task4-execution-base-a-v1-dispatch.json",
-    ".orchestration/area-control/C/ledger/c03-task4-candidate-checkpoint-reconciliation-r1-20261006.json"
+    ".orchestration/area-control/C/ledger/c03-task4-candidate-checkpoint-reconciliation-r1-20261006.json",
+    ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A/areaC-v3-20261006-0013.json",
+    ".orchestration/area-control/C/ledger/c03-task4-needs-context-disposition-20261006.json",
+    ".orchestration/area-control/C/ledger/c03-task4-needs-context-audit-v1-packet.json"
   ],
   "updated_at": "2026-10-06T04:28:17Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",

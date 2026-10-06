@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-task-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-EXECUTION-BASE-A",
+  "worker_generation": "areaC-v3-20261006-0013",
+  "disposition": "NEEDS_CONTEXT_RECORDED; NOT_ACCEPTED",
+  "candidate_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "candidate_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+  "terminal_branch_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+  "terminal_receipt_blob": "5614de8fc0eb46314a96416f914a0f58a50eda4d",
+  "terminal_status": "NEEDS_CONTEXT",
+  "reason": "The exact approved combined regression suite has three failures. One failed assertion demands legacy v1 rather than the explicitly authorized v2 materialized ledger; one pins the indexer tip to B02 rather than the approved C02 successor; a synthetic v2 fixture also fails schema validation although the candidate ledger validates. The immutable Task 4 packet forbids test edits, so no test or product correction is inferred or applied.",
+  "gates": {
+    "candidate_scope": "PASS: five authorized product paths; no test or forbidden product paths changed",
+    "atlas_verifier": "worker receipt reports PASS",
+    "combined_regression": "FAIL: 220 passed, 3 failed",
+    "independent_review": "NOT_DISPATCHED",
+    "exact_verification": "NOT_DISPATCHED",
+    "task4_acceptance": "NOT_GRANTED",
+    "task5_activation_head_B": "LOCKED"
+  },
+  "next_action": "Run C03-SA-NEEDS-CONTEXT-AUDIT to decide whether the approved plan authorizes a narrowly scoped test follow-up or an owner/controller ruling is required. Preserve the original candidate and all exact identities."
+}
