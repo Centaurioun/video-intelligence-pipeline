@@ -70,8 +70,8 @@
   "BRANCH": "review/c04-launch-overlay-areaC-v3-0086",
   "PUSH_STATUS": "PASS_NON_FORCE_FAST_FORWARD",
   "PUSH_PROOF": {
-    "commit": "pending final receipt commit",
+    "remote_ref": "refs/heads/review/c04-launch-overlay-areaC-v3-0086",
     "command": "git push origin HEAD:refs/heads/review/c04-launch-overlay-areaC-v3-0086",
-    "result": "first non-force push created remote review branch; final receipt update is being pushed as a fast-forward"
+    "result": "non-force fast-forward push succeeded; subsequent git ls-remote confirmed the review branch ref at 71bc15f903db19caeac5e4e09d55732e9f5dce82"
   }
 }
