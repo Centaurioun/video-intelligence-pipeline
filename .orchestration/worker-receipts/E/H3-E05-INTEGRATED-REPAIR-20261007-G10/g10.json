@@ -1,0 +1,68 @@
+{
+  "schema_version": "area-controller-peer-worker-receipt-v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G10",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "base": {
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g10",
+    "product_sha": "65af9f7ef24473526b15ca4dbc69d28f3383f7a9",
+    "product_tree": "aee4c6da6948467591bfc0c739974fe6a0186432",
+    "changed_paths": [
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g10.json",
+      ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G10/g10.json"
+    ]
+  },
+  "tdd": {
+    "behavioral_red_on_exact_base": true,
+    "red_evidence": "The same-attempt falsifier failed before source edits with TypeError: TechnicalQC.evaluate() got an unexpected keyword argument 'attempt_id'. cli.py blob matched exact base before and after.",
+    "green": true
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "passed": 57,
+    "failed": 0,
+    "py_compile": "PASS",
+    "diff_check": "PASS"
+  },
+  "workspace_checks": {
+    "workspace_verifier": {
+      "result": "FAIL",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ]
+    },
+    "secret_scan": "PASS: high-confidence secret scan had no tracked-file matches",
+    "main_observation": {
+      "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "origin_main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+    }
+  },
+  "contract_deltas": [],
+  "open_problems": [],
+  "push_status": "PRODUCT_COMMIT_NON_FORCE_PUSHED; TERMINAL_RECEIPT_COMMITTED_AND_PUSHED",
+  "durable_handoff": {
+    "state_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g10.json",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G10/g10.json"
+  }
+}
