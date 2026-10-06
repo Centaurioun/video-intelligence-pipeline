@@ -29,7 +29,8 @@
   "candidate": {
     "branch": "execution/h3-e04-real-preview-20261006-g01",
     "starting_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
-    "starting_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761"
+    "starting_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "worktree": "/private/tmp/h3-e04-real-preview-20261006-g01"
   },
   "write_domain": {
     "mode": "EXCLUSIVE",
