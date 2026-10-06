@@ -1,0 +1,44 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-20261006-g02",
+  "task_id": "H3-E04-PREVIEW-AUTH-V2",
+  "area": "E",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "Luna", "model_identifier": "gpt-6-luna", "reasoning": "Medium", "thinking": "medium"},
+  "authority": {
+    "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+    "overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+    "architecture_review_head": "5a4a76b230d26c061d4882a6b7133a7c7b29d4c1",
+    "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af"
+  },
+  "base": {"sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e", "tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e"},
+  "candidate": {
+    "branch": "execution/h3-e04-preview-auth-v2-20261006-g02",
+    "worktree": "/private/tmp/h3-e04-preview-auth-v2-20261006-g02",
+    "starting_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "starting_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e"
+  },
+  "write_domain": {
+    "mode": "EXCLUSIVE",
+    "allowed_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      ".orchestration/remaining-work/runs/H3-E04/lanes/preview-auth-v2-g02.json",
+      ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json"
+    ],
+    "read_only_paths": [".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-reconciliation-20261006-g01.json", ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-exact-verification-reconciliation-20261006-g01.json"],
+    "forbidden_paths": ["renderer behavior", "integration test", "frozen core", "overlay", "Atlas", "global registry", "other area refs", "protected/archive media"]
+  },
+  "exact_review_finding": "P2 at the v2 PreviewArtifact measured output validation: Python bool passes integer type checks. Replace isinstance-style integer checks with type(value) is int for all v2 output integer fields (including stream_count, byte_count, timebase numerator/denominator and duration ticks); add bool rejection regression tests for each applicable field. Preserve singleton v1 digest preimage and render_preview behavior byte-for-byte.",
+  "tdd": "Add bool regression unit tests first and observe RED on this base; then apply strict type checks and demonstrate GREEN.",
+  "tests": ["PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py", "git diff --check"],
+  "prohibitions": ["No render/ffmpeg work", "No protected/archive media", "No provider/cloud/model download", "No production/export/promotion", "No canonical-main integration or shared authority edits", "No system-wide installation"],
+  "terminal_contract": {
+    "allowed_status": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+    "commit_and_non_force_push": true,
+    "unique_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006-g02/g02.json",
+    "immutable_after_terminal_commit": true,
+    "do_not_wait_for_parent_chat": true
+  }
+}

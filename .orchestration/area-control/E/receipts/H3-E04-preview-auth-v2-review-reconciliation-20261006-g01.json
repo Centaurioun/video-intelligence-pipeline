@@ -1,0 +1,31 @@
+{
+  "schema_version": "area-controller-peer-gate-reconciliation-v1",
+  "receipt_id": "H3-E04-preview-auth-v2-review-reconciliation-20261006-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006",
+  "result": "REVIEW=CHANGES_REQUIRED",
+  "subject_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+  "subject_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+  "review_branch": "review/h3-e04-preview-auth-v2-review-20261006-g01",
+  "review_branch_head": "a677d546770f0b84076a91aef3d10d1dfd530753",
+  "review_branch_tree": "282a732c4c1304c29a8aaf0c504833b5554e9b49",
+  "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006/g01.json",
+  "remote_contains_terminal_receipt": true,
+  "worktree_clean": true,
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/reviews/preview-auth-v2-g01.json",
+    ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006/g01.json"
+  ],
+  "finding": {
+    "severity": "P2",
+    "path": "src/vip_fvs/local_preview.py",
+    "line_hint": "405-409",
+    "detail": "v2 measured output integer fields accept bool values because Python bool is an int subclass; True can pass as video_stream_count=1.",
+    "required_fix": "Use strict type(value) is int checks for every v2 integer field and add regression tests covering bool values. Preserve v1 serialized digest compatibility."
+  },
+  "receipt_conformance": "Review receipt contained pending head/push placeholders; remote branch and clean worktree verified at exact head above. Review disposition is clear and retained; do not edit its immutable receipt.",
+  "area_disposition": "DO_NOT_ADVANCE_TO_RENDER_PHASE; DISPATCH BOUNDED G02 FIX AND FRESH REVIEW/VERIFICATION",
+  "created_at": "2026-10-06T09:15:00+03:00"
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-controller-peer-gate-reconciliation-v1",
+  "receipt_id": "H3-E04-preview-auth-v2-exact-verification-reconciliation-20261006-g01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006",
+  "result": "VERIFICATION=VERIFIED_PASS",
+  "subject_branch": "execution/h3-e04-preview-auth-v2-20261006-g01",
+  "subject_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+  "subject_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+  "subject_terminal_branch_head": "f1f89136de2198a3dd450e0c72d5ef16dd3a668a",
+  "verification_branch": "verification/h3-e04-preview-auth-v2-20261006-g01",
+  "verification_branch_head": "876553027ba8e79071c1782863c4205ec1e73f29",
+  "verification_branch_tree": "51772e45abd8d0042b7962e5c088b011ace66c8c",
+  "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006/g01.json",
+  "remote_contains_terminal_receipt": true,
+  "worktree_clean": true,
+  "tests": {"focused_unit_suite": "PASS: 8 passed", "git_diff_check": "PASS"},
+  "scope": "Exact phase candidate g01 only; does not override the independent review changes-required disposition or complete H3-E04.",
+  "area_disposition": "RETAIN VERIFICATION PASS; FIX REVIEW FINDING BEFORE CONTINUATION",
+  "created_at": "2026-10-06T09:15:00+03:00"
+}

@@ -21,26 +21,7 @@
       "sha": "35957c79959c8b17dbd67b23d94200e3f5ad42d9"
     }
   ],
-  "active_tasks": [
-    {
-      "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006",
-      "branch": "review/h3-e04-preview-auth-v2-review-20261006-g01",
-      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006/g01.json",
-      "worker_mode": "PEER_THREAD",
-      "status": "IN_FLIGHT",
-      "thread_id": "01a10fd2-f70e-78b2-94c4-8e37542e334e",
-      "thread_id_role": "OPTIONAL_OBSERVATIONAL_METADATA"
-    },
-    {
-      "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006",
-      "branch": "verification/h3-e04-preview-auth-v2-20261006-g01",
-      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006/g01.json",
-      "worker_mode": "PEER_THREAD",
-      "status": "IN_FLIGHT",
-      "thread_id": "01a10fd2-fe41-7d03-8d59-5291223d7e01",
-      "thread_id_role": "OPTIONAL_OBSERVATIONAL_METADATA"
-    }
-  ],
+  "active_tasks": [],
   "dependency_waits": [],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
@@ -146,9 +127,12 @@
     ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006.json",
     ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006.json",
     ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-exact-verify-dispatch-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-exact-verify-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-exact-verification-reconciliation-20261006-g01.json",
+    ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-20261006-g02.json"
   ],
-  "updated_at": "2026-10-06T09:08:00+03:00",
+  "updated_at": "2026-10-06T09:15:00+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -286,7 +270,7 @@
   },
   "authority_frontier": {
     "task_id": "H3-E04",
-    "status": "E04_PREVIEW_AUTH_V2_G01_INDEPENDENT_REVIEW_AND_EXACT_VERIFY_IN_FLIGHT",
+    "status": "E04_PREVIEW_AUTH_V2_G01_VERIFIED_BUT_REVIEW_CHANGES_REQUIRED; G02_BOOL_TYPE_FIX_PREPARED",
     "accepted_predecessor_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
     "old_consumed_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
     "proposed_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
@@ -320,7 +304,11 @@
     "candidate_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
     "terminal_branch_head": "f1f89136de2198a3dd450e0c72d5ef16dd3a668a",
     "worker_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006/g01.json",
-    "review_and_exact_verification": "IN_FLIGHT"
+    "review_and_exact_verification": "REVIEW_CHANGES_REQUIRED; VERIFICATION_VERIFIED_PASS",
+    "review_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006/g01.json",
+    "verification_receipt": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006/g01.json",
+    "review_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-review-reconciliation-20261006-g01.json",
+    "verification_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-preview-auth-v2-exact-verification-reconciliation-20261006-g01.json"
   },
   "prepared_e04_gate_packets": [
     ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-REVIEW-20261006.json",
@@ -336,5 +324,5 @@
     "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-ARCHITECTURE-REVIEW/g01.json",
     "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E04-architecture-reconsideration-reconciliation-20261006-g01.json"
   },
-  "next_e04_task_packet": ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-20261006.json"
+  "next_e04_task_packet": ".orchestration/area-control/E/tasks/H3-E04-PREVIEW-AUTH-V2-20261006-g02.json"
 }
