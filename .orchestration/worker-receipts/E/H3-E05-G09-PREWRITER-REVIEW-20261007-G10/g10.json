@@ -1,0 +1,69 @@
+{
+  "schema_version": "area-e-prewriter-review.v1",
+  "receipt_id": "H3-E05-G09-PREWRITER-REVIEW-20261007-G10",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-G09-PREWRITER-REVIEW-20261007-G10",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "reviewed_at": "2026-10-06",
+  "reviewer_base": {
+    "branch": "review/h3-e05-g09-prewriter-20261007-g10",
+    "sha": "e103a05394f44097183a503644b1d23386a0bdb4",
+    "tree": "55681cd81e0e7693f9d7e8adeb1de7d0632f9b42"
+  },
+  "subject": {
+    "writer_task": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    "writer_task_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+    "overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "candidate_remote_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_remote_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "g05_base_relation": "PASS_EXACT_G05_BASE; zero changed paths from bound base; no G09 product delta"
+  },
+  "current_gate_evidence": {
+    "g06_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "g06_reconciliation_sha256": "ddd1884c910b76f430ac2a993d88b5cc3f2eb4f5b42792aa763e802312a78af9",
+    "g06_disposition": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "g06_scope_effect": "Current authoritative G04 resolves stale G01 pointer without changing write domain.",
+    "e03_acceptance": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+    "e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "e03_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "e04_acceptance": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+    "e04_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "e04_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd"
+  },
+  "disposition": "NEEDS_WORK",
+  "checks": {
+    "task_overlay_exact_hashes_and_bounded_exclusive_write_domain": "PASS",
+    "candidate_remote_exact_sha_tree_and_g05_base_relation": "PASS",
+    "candidate_has_g09_product_delta": false,
+    "g06_current_quiescence_evidence": "PASS_G04_AUTHORITATIVE",
+    "accepted_e03_e04_dependency_pins": "PASS",
+    "protected_boundaries_and_existing_environment_constraints": "PASS_PACKET_DEFINED",
+    "fresh_g10_exact_verification_gate": "PENDING_NO_TERMINAL_RECEIPT_PRESENT",
+    "dispatch_ready": false
+  },
+  "findings": [
+    {
+      "id": "H3-E05-G09-REVIEW-G10-01",
+      "severity": "BLOCKING",
+      "finding": "The G04 controller reconciliation now establishes G06 terminal quiescence and the G09 candidate remote ref matches the exact authorized G05 base. However, this fresh gate set is still pending its paired G10 exact-verification result. No terminal exact-verification receipt is present in the reviewed checkout, and G09 requires both fresh prewriter gates to pass before writer dispatch. Therefore this review cannot approve dispatch readiness.",
+      "required_resolution": "Complete and reconcile the paired G10 exact-verification gate against the exact candidate and G04 evidence, then reconcile both fresh gate dispositions before dispatch."
+    }
+  ],
+  "scope_attestation": {
+    "read_only_review": true,
+    "product_source_or_tests_modified": false,
+    "product_code_executed": false,
+    "tests_run": false,
+    "external_calls_or_protected_media_used": false,
+    "controller_task_overlay_or_shared_authority_modified": false
+  },
+  "terminal_status": "DONE"
+}
