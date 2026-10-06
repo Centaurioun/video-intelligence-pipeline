@@ -1,0 +1,109 @@
+{
+  "schema_version": "h3-e04-worker-lane.v1",
+  "task_packet_id": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17",
+  "status": "DONE",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "effective_metadata": "NOT_EXPOSED_TO_PEER_THREAD"
+  },
+  "base": {
+    "branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+    "sha": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed"
+  },
+  "candidate_branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+  "candidate_generation": "g17 product candidate",
+  "candidate_head": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "candidate_remote_state": "PUSHED_TO_ORIGIN; local HEAD equaled remote at pre-receipt push",
+  "accepted_dependency": {
+    "e03_v3_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "e03_v3_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "real_plan_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "api": "vip_fvs.real_plan.rebind_real_plan_selections"
+  },
+  "problem_ids": [],
+  "pre_writer_gates": {
+    "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "adopted_overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "adoption_status": "ADOPTED_AFTER_REVIEW_AND_EXACT_VERIFICATION",
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS"
+  },
+  "preimplementation_red": {
+    "base_sha": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+    "base_tree": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+    "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+    "output": "F                                                                        [100%]\n>           raise _refuse(\"UNSUPPORTED_PLAN_LAYOUT\", \"only one contiguous video placement is supported\")\nE           vip_fvs.local_preview.PreviewRefusal: UNSUPPORTED_PLAN_LAYOUT: only one contiguous video placement is supported\nFAILED tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported\n1 failed in 0.17s",
+    "exit_code": 1,
+    "environment_failures_before_behavioral_red": [
+      "Initial exact command: zsh: .venv-gate0/bin/python: no such file or directory (exit 127); environment issue, not behavioral RED.",
+      "After Goal-local Python 3.11.15 venv and locked pytest installation: ModuleNotFoundError: numpy; environment issue, recovered under resource-policy v5.",
+      "After NumPy installation: ModuleNotFoundError: PIL; environment issue, recovered under resource-policy v5."
+    ]
+  },
+  "environment_enable": {
+    "environment": "Goal-local ignored .venv-gate0",
+    "python": "3.11.15",
+    "package_manager": "uv",
+    "lockfile": "requirements/gate0.lock",
+    "commands": [
+      "uv venv --python 3.11 .venv-gate0",
+      "uv pip install --python .venv-gate0/bin/python -r requirements/gate0.lock",
+      "uv pip install --python .venv-gate0/bin/python numpy",
+      "uv pip install --python .venv-gate0/bin/python pillow"
+    ],
+    "resolved_versions": {"pytest": "8.3.3", "numpy": "2.4.6", "pillow": "12.3.0"},
+    "public_registry_network_use": true
+  },
+  "implementation": {
+    "summary": "Added a multi-placement NON_PRODUCTION_PREVIEW consumer that rebinds exact ordered selections through E03 v3, revalidates sealed ReviewBundle and HumanDecisionArtifact records, pins exact ordered record/dependency/decision digests, checks source-native measured integer PTS and common timebase, probes generated sources and output independently, renders bounded private segments and concatenates by stream copy, rechecks source hashes, and atomically publishes without overwrite. Kept the single-placement v1 path and authorization preimage unchanged.",
+    "changed_product_paths": [
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+    ],
+    "public_interfaces_changed": ["LocalPreviewAdapter.render_plan_preview adds optional ordered selections for v2 multi-placement use"],
+    "shared_surfaces_touched": [],
+    "contract_deltas": [],
+    "open_problem_ids": []
+  },
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_two_placement_generated_plan_preview_is_supported",
+      "result": "PASS; 1 passed in 0.26s"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "result": "PASS; 15 passed in 0.07s"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      "result": "PASS; 13 passed in 1.30s; generated real-tool FFMPEG_HEAVY lease 2"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "workspace_verifier": {
+    "command": "./scripts/verify-workspace.sh",
+    "result": "FAIL with two environment/baseline findings: local branch is not main (expected on the assigned execution branch); reference-pack source/map integrity is INPUT_NOT_AVAILABLE. Other checks passed, including the high-confidence staged secret scan with no tracked-file matches.",
+    "task_mode": "NOT_RUN because available canonical-main worktrees were dirty and preserved without mutation under the synchronization protocol."
+  },
+  "post_writer_gates": {
+    "independent_review": "PENDING",
+    "exact_verification": "PENDING"
+  },
+  "resource_lease": {"FFMPEG_HEAVY": 2, "effective_concurrency": 1},
+  "changed_paths": [
+    "src/vip_fvs/local_preview.py",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    ".orchestration/remaining-work/runs/H3-E04/lanes/multiplacement-preview-g17.json",
+    ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json"
+  ],
+  "forbidden_paths_touched": [],
+  "required_terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json"
+}
