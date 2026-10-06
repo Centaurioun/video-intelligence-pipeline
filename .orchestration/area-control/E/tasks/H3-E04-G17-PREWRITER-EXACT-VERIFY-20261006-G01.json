@@ -15,7 +15,7 @@
   "overlay_blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
   "core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
   "consumer_reconciliation": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
-  "consumer_reconciliation_blob": null,
+  "consumer_reconciliation_blob": "35507233627f4936239dd2bebda7ebbb604a7420",
   "prior_pin_correction": ".orchestration/area-control/E/receipts/H3-E04-v3-accepted-dependency-pin-correction-20261006-g01.json",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
