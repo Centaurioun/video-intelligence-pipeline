@@ -1,0 +1,59 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "source_candidate": {
+    "branch": "repair/c03-task4-test-support-areaC-v3-0015",
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "base_sha": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "changed_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ],
+    "product_candidate_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "product_candidate_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+  },
+  "repository_access": {
+    "repo_root": "/private/tmp/area-controller-c-main-20261005-2321",
+    "packet_read": "Read this packet from the listed repo root; the projectless thread cwd is not a repository checkout."
+  },
+  "write_domain_policy": "Source candidate, test files and authority inputs are read-only. Write only the unique receipt path on the assigned evidence branch.",
+  "task_packet_id": "C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0019",
+  "gate_kind": "EXACT_VERIFICATION",
+  "candidate": {
+    "base_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "base_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "branch": "verify/c03-task4-test-support-areaC-v3-0019",
+    "worktree": "/private/tmp/c03-test-support-verification-20261006-g19",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION/areaC-v3-20261006-0019.json"
+  },
+  "exclusive_write_paths": [
+    ".orchestration/worker-receipts/C/C03-TASK4-TEST-SUPPORT-EXACT-VERIFICATION/areaC-v3-20261006-0019.json"
+  ],
+  "required_result": "VERIFIED_PASS",
+  "environment_recovery": {
+    "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "read_only_target": "/private/tmp/c03-task4-test-support-20261006-g15-prereqs",
+    "package": "jsonschema==4.26.0",
+    "instruction": "Verify the existing target is readable; do not mutate it or shared .venv-gate0."
+  },
+  "task": "Independently verify exact candidate SHA/tree, parent/base, write-domain boundary and invariants. Run `PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py`; run Atlas verifier --require-prompt-metadata and git diff --check d0..candidate. Prior verifier gen 0017 failed only because its environment lacked jsonschema; its immutable receipt remains preserved. Write only this generation terminal receipt, require VERIFIED_PASS, commit and non-force push.",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "required_result": "VERIFIED_PASS",
+    "completion_transport": "Immutable Git receipt; do not depend on chat."
+  },
+  "created_at": "2026-10-06T05:18:21Z"
+}

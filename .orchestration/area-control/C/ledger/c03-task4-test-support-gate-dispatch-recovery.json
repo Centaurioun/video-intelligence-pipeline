@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-gate-dispatch-recovery.v1",
+  "area": "C",
+  "candidate_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+  "candidate_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+  "observed_failures": [
+    {
+      "generation": "areaC-v3-20261006-0016",
+      "gate": "INDEPENDENT_REVIEW",
+      "result": "NO_GIT_RECEIPT",
+      "chat_observation": "Peer received path /private/tmp/c03-test-support-review-20261006-g16, which did not exist; correct prepared worktree is /private/tmp/c03-task4-test-support-review-20261006-g16. No candidate/source mutation and no evidence receipt."
+    },
+    {
+      "generation": "areaC-v3-20261006-0018",
+      "gate": "EXACT_VERIFICATION",
+      "result": "NO_GIT_RECEIPT",
+      "chat_observation": "Projectless peer could not find packet from its cwd and searched /Users; packet and repository are in /private/tmp/area-controller-c-main-20261005-2321. No candidate/source mutation and no evidence receipt."
+    }
+  ],
+  "disposition": "Dispatch fresh corrected reviewer/verifier generations with explicit repo root and exact prepared worktree paths. Candidate SHA/tree unchanged.",
+  "created_at": "2026-10-06T05:18:21Z"
+}
