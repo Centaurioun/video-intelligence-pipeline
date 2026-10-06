@@ -1,0 +1,32 @@
+{
+  "schema_version": "area-controller-peer-terminal-reconciliation-v1",
+  "receipt_id": "H3-E04-g03-needs-context-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g03",
+  "candidate_branch": "execution/h3-e04-real-preview-20261006-g03",
+  "launch_base_sha": "a7b62d433fc0bf1c710bbfa3639667c96fb89ccd",
+  "candidate_head": "3607fc08af7c9ecfc37c5e07a659e816d3c2a6d6",
+  "candidate_tree": "4849b70d7115a3502d86440e1f8b55693b2604df",
+  "worker_receipt_path": ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g03.json",
+  "worker_terminal_status": "NEEDS_CONTEXT",
+  "remote_candidate_contains_terminal_receipt": true,
+  "worktree": "/private/tmp/h3-e04-real-preview-20261006-g03",
+  "worktree_head": "3607fc08af7c9ecfc37c5e07a659e816d3c2a6d6",
+  "worktree_clean": true,
+  "remote_branch_head_matches_worktree": true,
+  "writer_quiescence": "NO_ACTIVE_WRITER_EVIDENCE; TERMINAL_GIT_RECEIPT_PRESENT; CLEAN_WORKTREE",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E04/lanes/real-preview/g03.json",
+    ".orchestration/worker-receipts/E/H3-E04-REAL-PREVIEW/g03.json"
+  ],
+  "code_candidate": false,
+  "tests": "NOT_RUN",
+  "classification": "BOUNDED_IMPLEMENTATION_DETAIL_WITHIN_FROZEN_CORE",
+  "frozen_core_blob": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+  "contract_basis": "Frozen H3-E04 core explicitly allows deterministic aggregate placement/mapping digests, requires exact source revision/digest pins, and authorizes contiguous video-only multi-placement preview with deterministic order. This generation's need for an exact in-code aggregation representation is implementation detail, not a missing authority grant.",
+  "next_scope": "Define canonical ordered source identities, placement/mapping aggregate digests, per-input measured PTS/timebase/stream evidence, aggregate authorization and artifact records, then implement and test contiguous video-only composition using generated fixtures. Preserve singleton compatibility and fail closed for gaps, overlaps, incompatible timebases, unsupported streams, ambiguous audio policy, digest mismatch, and source mutation.",
+  "area_disposition": "PRESERVE_NO_CODE_CHECKPOINT; CONTINUE_WITH_NEW_PEER_GENERATION",
+  "created_at": "2026-10-06T08:27:00+03:00"
+}
