@@ -1,0 +1,54 @@
+{
+  "TASK": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01",
+  "STATUS": "DONE",
+  "BASE_SHA": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+  "BASE_TREE": "45205440b31209afbf3498b793e6a6c7075c7a4e",
+  "HEAD_SHA": "5700fcd1f970696fc6b9de1e768404a8d02b7814",
+  "HEAD_TREE": "5e470849b69d13dd3fb7a31b6f69dab1ee8d96a1",
+  "BRANCH": "design/h3-e03-lineage-successor-20261006-g01",
+  "CANDIDATE_GENERATION": "g01 terminal design checkpoint",
+  "CHANGED_PATHS": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json"
+  ],
+  "FOCUSED_TESTS": [
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    },
+    {
+      "command": "python3 -m json.tool on core, overlay, contract identity",
+      "result": "PASS"
+    },
+    {
+      "command": "core/spec digest and overlay/dependency identity assertions",
+      "result": "PASS"
+    },
+    {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL with 3 repository-context checks: execution branch is not main (expected for task branch); reference-pack source/map integrity unavailable; prototype .env.local absent (local credential fixture). High-confidence tracked-file secret scan PASS. No task-owned file/path failure observed."
+    },
+    {
+      "command": "implementation test suites",
+      "result": "NOT RUN; design-only task prohibits implementation/tests"
+    }
+  ],
+  "DESIGN_DISPOSITION": "Separate vip_fvs.real_plan.v3 envelope with exact ordered per-placement lineage, outer canonical record_digest binding, explicit lineage builders/rebind API, unchanged Gate-3 plan_digest and v1/v2 digest/read rules; legacy lineage unavailable and rebind refuses.",
+  "AUTHORITY_RECONCILIATION": "Used accepted E03 core and overlay-successor-001 at accepted SHA. Proposal overlay pin was mismatched and recorded in contract identity; no coordination-ref overlay was used as project authority. Used main/base E04 core only.",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "DURABLE_HANDOFF": {
+    "candidate_commit": "5700fcd1f970696fc6b9de1e768404a8d02b7814",
+    "candidate_tree": "5e470849b69d13dd3fb7a31b6f69dab1ee8d96a1",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json",
+    "frozen_core": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    "overlay": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    "contract_identity": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json"
+  },
+  "UNLOCKS": "Design package is ready for owner/area disposition. No implementation writer is dispatched or authorized by this receipt.",
+  "PUSH_STATUS": "READY_FOR_FRESH_FETCH_AND_NON_FORCE_PUSH",
+  "WORKSPACE_VERIFIER_DISPOSITION": "Required pre-push workspace verifier was run. Its high-confidence secret scan passed. Three repository-wide checks failed outside this task write domain: canonical-main branch assumption, reference-pack integrity unavailable, and local prototype .env.local fixture absent. No files outside task write domain were changed."
+}
