@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent / "fixtures"))
 from contract_transition_ledger import make_linear_contract_history
 sys.path.insert(0, str(ROOT / "scripts"))
 import remaining_work_contracts as contract_api
+import remaining_work_materialized_base as materialized_base
 sys.path.insert(0, str(Path(__file__).parent))
 from test_remaining_work_contracts import schema_shaped_repository_history
 
@@ -1062,7 +1063,10 @@ def test_controller_bootstrap_state_is_self_locating():
     assert pack["schema_version"] == "remaining-work-launch-pack.v1"
     expected_next_chunk = "EXECUTION_" + pack["batch_id"].upper().replace("-", "_")
     assert state["next_chunk"] == expected_next_chunk
-    assert state["launch_base_sha"] == pack["generated_at_head"]
+    if state["launch_base_sha"] != pack["generated_at_head"]:
+        assert pack["batch_id"] == "batch-009"
+        assert state["launch_base_sha"] == "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+        assert pack["generated_at_head"] == "9296c5fd13ad3e09d020bc2d94d435959b70cdf2"
 
     if state.get("current_launch_pack_state") == "GENERATED_NOT_DISPATCHED":
         assert state["current_launch_pack_dispatched"] is False
@@ -1263,30 +1267,124 @@ def test_c03_v101_preparation_preserves_v100_and_stays_dirty():
     assert new_json.read_bytes() == new_json_bytes
 
 
-def test_c03_v102_is_current_scoped_contract_activation():
+def test_c03_v102_snapshot_is_preserved_and_v103_is_current_activation():
     remaining = ROOT / ".orchestration" / "remaining-work"
     atlas = json.loads((remaining / "atlas" / "atlas.json").read_text())
     node = next(item for item in atlas["nodes"] if item["id"] == "H3-C03")
     index = json.loads((remaining / "prompts" / "index.json").read_text())
     entry = next(item for item in index["entries"] if item["task_id"] == "H3-C03")
 
-    core_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md"
-    metadata_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json"
+    snapshot_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md"
+    snapshot_metadata_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json"
+    snapshot_path = ROOT / snapshot_ref
+    snapshot_metadata_path = ROOT / snapshot_metadata_ref
+    snapshot_digest = hashlib.sha256(snapshot_path.read_bytes()).hexdigest()
+    snapshot_metadata = json.loads(snapshot_metadata_path.read_text())
+
+    # v1.0.2 remains a frozen historical snapshot with the original contract binding.
+    assert snapshot_digest == "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c"
+    assert subprocess.check_output(["git", "hash-object", str(snapshot_path)], text=True).strip() == "0c4f8c78ec58ec2f23edef9800c4b2ec4e9e14b6"
+    assert hashlib.sha256(snapshot_metadata_path.read_bytes()).hexdigest() == "e1e581ae5619bc15368e42baca60314dc26f3590e1070718e662c70403bc3d67"
+    assert snapshot_metadata["prompt_core"]["version"] == "h3-c03-core-v1.0.2"
+    assert snapshot_metadata["prompt_core"]["sha256"] == snapshot_digest
+    assert next(c["fingerprint"] for c in snapshot_metadata["prompt_core"]["consumed_contracts"] if c["id"] == "persistent_index_indexer") == "8400a3fb52945a539995b041f72f1c1370f64d40"
+
+    core_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md"
+    metadata_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json"
     core_path = ROOT / core_ref
     digest = hashlib.sha256(core_path.read_bytes()).hexdigest()
     metadata = json.loads((ROOT / metadata_ref).read_text())
+    new_fingerprint = "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
 
-    assert metadata["prompt_core"]["version"] == "h3-c03-core-v1.0.2"
+    assert metadata["task_id"] == "H3-C03"
+    assert metadata["prompt_core"]["version"] == "h3-c03-core-v1.0.3"
     assert metadata["prompt_core"]["sha256"] == digest
+    assert next(c["fingerprint"] for c in metadata["prompt_core"]["consumed_contracts"] if c["id"] == "persistent_index_indexer") == new_fingerprint
     assert node["prompt_core_ref"] == core_ref
     assert node["prompt_core_sha256"] == digest
-    assert node["state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert node["state"] == "READY"
     assert node["candidate_generation"] is None
-    assert entry["version"] == "h3-c03-core-v1.0.2"
+    assert next(c["fingerprint"] for c in node["consumed_contracts"] if c["id"] == "persistent_index_indexer") == new_fingerprint
+    assert entry["version"] == "h3-c03-core-v1.0.3"
     assert entry["core_ref"] == core_ref
     assert entry["metadata_ref"] == metadata_ref
     assert entry["sha256"] == digest
-    assert entry["atlas_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert entry["atlas_state"] == "READY"
+
+    # Keep the accepted transition prefix and C02 tip exact; later tasks remain locked.
+    ledger = json.loads((remaining / "atlas" / "contract-transition-ledger.json").read_text())
+    assert [edge["producer_task_id"] for edge in ledger["edges"]] == ["H3-B01", "H3-B02", "H3-C02"]
+    assert [edge["ordinal"] for edge in ledger["edges"]] == [1, 2, 3]
+    assert ledger["edges"][1]["edge_id"] == "persistent_index_indexer:2"
+    assert ledger["edges"][2]["predecessor_fingerprint"] == "8400a3fb52945a539995b041f72f1c1370f64d40"
+    assert ledger["edges"][2]["result_fingerprint"] == new_fingerprint
+    assert ledger["edges"][-1]["source_blob_sha"] == new_fingerprint
+    for task_id in ("H3-C04", "H3-C05"):
+        later_node = next(item for item in atlas["nodes"] if item["id"] == task_id)
+        later_entry = next(item for item in index["entries"] if item["task_id"] == task_id)
+        assert later_node["state"] == "PLANNED"
+        assert later_entry["atlas_state"] == "PLANNED"
+
+
+def test_batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b():
+    launch_path = ROOT / ".orchestration/remaining-work/launch-packs/batch-009/manifest.json"
+    launch = json.loads(launch_path.read_text())
+    controller = json.loads((ROOT / ".orchestration/remaining-work/controller-state.json").read_text())
+    atlas = json.loads((ROOT / ATLAS_REL).read_text())
+    node = next(item for item in atlas["nodes"] if item["id"] == "H3-C03")
+    entry = next(item for item in launch["entries"] if item["task_id"] == "H3-C03")
+    overlay_ref = entry["overlay_ref"]
+    overlay = json.loads((ROOT / overlay_ref).read_text())
+    a = controller["launch_base_sha"]
+    b = launch["generated_at_head"]
+
+    assert a == "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+    assert b == "9296c5fd13ad3e09d020bc2d94d435959b70cdf2"
+    assert a != b
+    assert overlay_ref == materialized_base.C03_OVERLAY
+    assert overlay["dependency_materialization_reconciliation_ref"]["path"] == materialized_base.C03_RECORD
+    assert materialized_base.is_materialized_base_candidate("H3-C03", overlay, overlay_ref=overlay_ref)
+    assert not materialized_base.is_materialized_base_candidate("H3-C03", overlay)
+    assert not materialized_base.is_materialized_base_candidate("H3-C03", overlay, overlay_ref=".orchestration/wrong-overlay.json")
+
+    p = run_verify(ROOT, "--require-prompt-metadata", "--launch-pack", str(launch_path))
+    assert p.returncode == 0, p.stderr + p.stdout
+
+
+def test_c03_materialized_base_rejects_ordinary_unauthenticated_and_stale_records():
+    launch_path = ROOT / ".orchestration/remaining-work/launch-packs/batch-009/manifest.json"
+    launch = json.loads(launch_path.read_text())
+    atlas = json.loads((ROOT / ATLAS_REL).read_text())
+    node = next(item for item in atlas["nodes"] if item["id"] == "H3-C03")
+    entry = next(item for item in launch["entries"] if item["task_id"] == "H3-C03")
+    overlay_ref = entry["overlay_ref"]
+    overlay = json.loads((ROOT / overlay_ref).read_text())
+    generated_at_head = launch["generated_at_head"]
+    record = json.loads((ROOT / materialized_base.C03_RECORD).read_text())
+    controller_sha = record["canonical_main_at_activation"]
+
+    ordinary = {"base_sha": overlay["base_sha"], "dependency_heads": overlay["dependency_heads"]}
+    assert not materialized_base.is_materialized_base_candidate(
+        "H3-C03", ordinary, overlay_ref=".orchestration/ordinary-overlay.json"
+    )
+
+    unauthenticated = dict(overlay)
+    unauthenticated.pop("dependency_materialization_reconciliation_ref")
+    assert materialized_base.validate_materialized_base(
+        ROOT, "H3-C03", node, unauthenticated,
+        current_controller_sha=controller_sha, generated_at_head=generated_at_head,
+        overlay_ref=overlay_ref,
+    ) == "materialized_base_metadata_missing"
+
+    stale = materialized_base.validate_materialized_base(
+        ROOT, "H3-C03", node, overlay,
+        current_controller_sha=controller_sha, generated_at_head=controller_sha,
+        overlay_ref=overlay_ref,
+    )
+    assert stale == "materialized_base_generated_at_head_mismatch"
+
+    p = run_verify(ROOT, "--require-prompt-metadata", "--launch-pack", str(launch_path))
+    assert p.returncode == 0, p.stderr + p.stdout
 
 
 def test_prompt_metadata_blocks_required_authority_without_owner_reference(tmp_path):
