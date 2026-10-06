@@ -1,0 +1,43 @@
+{
+  "schema_version": "area-e-peer-product-dispatch-v1",
+  "receipt_id": "H3-E05-G09-PRODUCT-WRITER-DISPATCH-20261007-G01",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G09",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+  "task_packet_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+  "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+  "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+  "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+  "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+  "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+  "dispatch_gate": {
+    "g06": "G06_TERMINAL_NO_PRODUCT_PROGRESS / WRITER_QUIESCENT",
+    "receipt": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "fresh_g09_review": "APPROVE",
+    "fresh_g09_exact_verification": "VERIFIED_PASS"
+  },
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning_effort": "medium",
+  "observed_routing": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
+  "create_thread_status": "ACCEPTED_WORKTREE_SETUP_QUEUED",
+  "client_thread_id": "client-new-thread:646533e9-f782-46c3-ab16-b90e69c640d7",
+  "host_id": "local",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G09/g09.json",
+  "exclusive_write_domain_from_task_packet": true,
+  "worker_contract": "TDD first RED; exact focused tests; systematic debugging on unexpected failures; commit/push immutable candidate then unique terminal receipt; no chat dependency.",
+  "prohibitions": [
+    "protected/archive media",
+    "provider/cloud calls",
+    "model changes/downloads",
+    "production render/export",
+    "Gate promotion",
+    "canonical-main integration",
+    "Atlas/shared authority mutation",
+    "writes outside exact allowlist"
+  ],
+  "dispatched_at_utc": "2026-10-06T16:00:00Z"
+}
