@@ -1,0 +1,111 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "terminal_status": "DONE",
+  "TASK": "Exact verify repaired H3-E03 lineage provenance successor implementation plan",
+  "STATUS": "VERIFIED_PASS",
+  "VERDICT": "VERIFIED_PASS",
+  "VERIFIED_CANDIDATE": {
+    "sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+    "tree": "39be67c16936272ca6067b1f9471416d14ac6cd4",
+    "plan_path": "docs/superpowers/plans/2026-10-06-h3-e03-lineage-provenance-successor-implementation-plan.md",
+    "plan_blob": "4fd966981c347d1c183787a213838b4ada73b429",
+    "repair_commit": "f177e0b26c1059025a5117ed70bce4937bca928d",
+    "repair_tree": "15ae5e3473b872f3cd3de3030ba0b22be265988a",
+    "repair_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-REPAIR-20261006-G02/g02.json"
+  },
+  "BASE_SHA": "9258dfcbb033e63d5658da49532879a28f3bec91",
+  "BASE_TREE": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+  "CHANGED_PATHS_FROM_ACCEPTED_E03_BASE": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-20261006-G01/g01.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-IMPLEMENTATION-PLAN-REPAIR-20261006-G02/g02.json",
+    "docs/superpowers/plans/2026-10-06-h3-e03-lineage-provenance-successor-implementation-plan.md"
+  ],
+  "AUTHORITY_AND_PIN_CHECKS": {
+    "owner_authorization_receipt": {
+      "path": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+      "blob": "8ba24566d955c0afe5a194284c40aae5dbbd2c47",
+      "authorization": "AUTHORIZE_VERSIONED_E03_SUCCESSOR",
+      "result": "PASS"
+    },
+    "accepted_design_receipt": {
+      "path": ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-design-acceptance-20261006.json",
+      "blob": "3cbd9539817d397e36318a6c8fe99e4976b1651e",
+      "design_candidate": "5d923fa80938becea31a6db3370364f6f3a86b74",
+      "design_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+      "result": "PASS"
+    },
+    "design_package": {
+      "core_json_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
+      "core_markdown_sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
+      "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f",
+      "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c",
+      "overlay_implementation_authorized": false,
+      "overlay_implementation_plan_authorized": false,
+      "overlay_dispatch_writer_authorized": false,
+      "result": "PASS"
+    },
+    "product_launch_base": {
+      "branch": "execution/h3-e03-integrated-20261006-g01",
+      "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+      "real_plan_source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+      "result": "PASS"
+    },
+    "repair_receipt_binding": "PASS: repair receipt records plan commit f177e0b26c1059025a5117ed70bce4937bca928d, tree 15ae5e3473b872f3cd3de3030ba0b22be265988a, and plan blob 4fd966981c347d1c183787a213838b4ada73b429; all match Git objects."
+  },
+  "PLAN_CONTRACT_REVIEW": {
+    "pre_execution_gates": "PASS: requires both an independent plan/contract review APPROVE and a separate exact plan verification VERIFIED_PASS, each bound to the repaired plan blob, commit/tree, and accepted design pins before product writer dispatch.",
+    "post_implementation_gates": "PASS: requires fresh independent code/contract review APPROVE followed by separate exact verification VERIFIED_PASS, both bound to the same candidate commit/tree and terminal receipt before E03 acceptance.",
+    "scope_and_authority": "PASS: implementation authority correctly attributed to owner authorization; overlay explicitly design-only; product paths and exclusive PEER_THREAD Luna Medium writer ownership bounded; implementation-plan author prohibition on code/tests/product tests explicit.",
+    "api_and_behavior": "PASS: v3 lineage record/builders/rebind/save/load APIs are explicit; lineage derives only from validated typed selections after _validate_pins; position/order, cardinality, uniqueness, cross-links, closed keys, digest format and fail-closed behavior specified.",
+    "compatibility_and_digest": "PASS: exact v1/v2 fields/builders/readers/digest preimages retained; no synthetic legacy lineage; rebind refuses legacy; v3 canonical envelope digest covers ordered lineage; Gate-3 plan_digest and placement/mapping digests unchanged.",
+    "tests_and_commands": "PASS: phased TDD red/green commands cover ordering, typed construction, serialization/readback, mutations, rebind and compatibility; exact real-plan, ReviewBundle, HumanDecision, revision-binding pytest commands and git diff --check are specified for the product writer. Product tests were not run in this verification task.",
+    "prohibitions": "PASS: no changes to ReviewBundle/HumanDecision formats, shared contracts/registry/Atlas/controller, Gate-3 plan code, or E04; no protected/archive media, provider/cloud, model changes/downloads, preview/render/export, Gate promotion, or canonical-main integration.",
+    "acceptance_sequence": "PASS: acceptance waits for both durable post-implementation gates; E04 stays blocked until accepted E03 v3 and new E04 scoping."
+  },
+  "VERIFICATION_COMMANDS": [
+    {
+      "command": "git rev-parse HEAD && git rev-parse HEAD^{tree} && git rev-parse HEAD:docs/superpowers/plans/2026-10-06-h3-e03-lineage-provenance-successor-implementation-plan.md",
+      "result": "PASS; matched requested SHA/tree and plan blob"
+    },
+    {
+      "command": "git diff --name-status 9258dfcbb033e63d5658da49532879a28f3bec91..617dd6e23be2be4f891934598e22709d468e4c6b",
+      "result": "PASS; only the plan and its G01 author/G02 repair receipts are added"
+    },
+    {
+      "command": "git diff --check 9258dfcbb033e63d5658da49532879a28f3bec91..617dd6e23be2be4f891934598e22709d468e4c6b",
+      "result": "PASS; no output, exit 0"
+    },
+    {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL_WITH_BASELINE_LIMITATIONS; all substantive checks passed, with expected failures because this isolated lane is not main and reference-pack source/map integrity is INPUT_NOT_AVAILABLE (not verified match). No plan-specific failure observed."
+    },
+    {
+      "command": "git grep --cached -IlE '(sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)' -- ':!*.lock' ':!*.svg'",
+      "result": "PASS; no matches (grep exit 1 means no matching tracked secrets)"
+    },
+    {
+      "command": "git fetch --prune origin; git rev-parse origin/verification/h3-e03-lineage-provenance-plan-20261006-g02",
+      "result": "PASS; remote branch was at the verified candidate SHA before receipt commit, so receipt commit can be pushed as a fast-forward"
+    },
+    {
+      "command": "git status --porcelain=v1",
+      "result": "PASS; candidate worktree clean before writing this receipt"
+    }
+  ],
+  "PRODUCT_TESTS": "NOT_RUN_BY_EXACT_PLAN_VERIFICATION_TASK",
+  "DISCREPANCIES": [],
+  "ENVIRONMENTAL_BASELINE_LIMITATIONS": [
+    "Workspace verifier reports local branch is not main for this isolated verification lane.",
+    "Workspace verifier reports reference-pack source/map integrity as INPUT_NOT_AVAILABLE; this is not a verified match."
+  ],
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "UNLOCKS": [],
+  "PUSH_STATUS_AT_RECEIPT_CREATION": "PENDING_NON_FORCE_PUSH_AFTER_RECEIPT_COMMIT"
+}
