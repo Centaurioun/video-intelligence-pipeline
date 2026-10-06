@@ -1,0 +1,70 @@
+{
+  "schema_version": "area-e-terminal-reconciliation.v1",
+  "receipt_id": "AREA-E-WAITING-EXTERNAL-DEPENDENCY-20261006-01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "terminal_state": "WAITING_EXTERNAL_DEPENDENCY",
+  "created_at": "2026-10-06T13:53:01Z",
+  "preserved_accepted_progress": {
+    "E02": {
+      "sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+      "receipt": ".orchestration/area-control/E/receipts/E02-reconciled-launch-continuation-terminal-20261006.json"
+    },
+    "E03_v2": {
+      "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+      "status": "PRESERVED_UNCHANGED"
+    },
+    "E03_provenance_successor": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+      "status": "ACCEPTED"
+    },
+    "E04_g17": {
+      "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+      "status": "ACCEPTED_SYNTHETIC_NON_PRODUCTION"
+    }
+  },
+  "external_dependency": {
+    "task": "H3-E05 G06 integrated repair writer execution/quiescence",
+    "disposition": "QUIESCENCE_NOT_ESTABLISHED",
+    "reconciliation_task": "H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01",
+    "receipt_branch": "origin/reconciliation/e05-g06-quiescence-20261007-g01",
+    "receipt_commit": "ee4ec29a1b6bad6a4270cb702114d08b537a8bc9",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-G06-QUIESCENCE-RECONCILIATION-20261007-G01/g01.json",
+    "evidence": {
+      "g06_local_branch_head": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "required_g06_base": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+      "local_g06_writer_worktree": "ABSENT",
+      "remote_g06_execution_ref": "ABSENT",
+      "g06_terminal_receipt": "ABSENT",
+      "accepted_peer_terminality": "NOT_ESTABLISHED"
+    },
+    "reason": "Misbase and absent Git candidate/worktree/receipt do not establish accepted peer quiescence. No duplicate writer may be dispatched."
+  },
+  "e05_frontier": {
+    "g09_task_packet": "PREPARED_WITH_G06_QUIESCENCE_GATE",
+    "g09_candidate_branch": "origin/execution/h3-e05-integrated-repair-20261007-g09",
+    "g09_candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "g09_candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "g09_product_edits": "NONE",
+    "g09_review": "NEEDS_WORK",
+    "g09_exact_verification": "NEEDS_CONTEXT",
+    "g09_writer_dispatch": "PROHIBITED",
+    "next_safe_action": "At the next bounded Git reconciliation checkpoint, inspect for G06 terminal/quiescence evidence. If it appears, rerun fresh G09 prewriter review and exact verification against the now-present exact candidate ref; only dispatch the G09 writer after both pass and quiescence is reconciled."
+  },
+  "independent_work_remaining": "No other dependency-safe E product task remains: E02/E03/E04 are accepted and the only E05 writer domain is protected by the unresolved G06 ownership state.",
+  "boundaries_confirmed": [
+    "No B-Minimal+ E02-vNext mixing",
+    "No protected/archive media",
+    "No provider/cloud/model calls or downloads",
+    "No production render/export",
+    "No Gate promotion",
+    "No canonical-main integration",
+    "No shared Atlas mutation"
+  ],
+  "worker_receipt_conformance_note": "G06 audit was dispatched as PEER_THREAD with requested Luna Medium in controller dispatch receipts. Its terminal receipt omits an explicit worker_mode field; the controller dispatch record is the mode evidence. The disposition remains NEEDS_CONTEXT regardless.",
+  "no_chat_dependency": "Completion is determined from Git refs and terminal receipts; no chat wait or list_threads polling was used."
+}
