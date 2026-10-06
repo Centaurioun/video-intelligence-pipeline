@@ -1,0 +1,57 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G01",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "INDEPENDENT_GATING_DESIGN_REVIEW",
+  "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+  "base_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+  "candidate_branch": "review/baux-processor-binding-design-20261006-g01",
+  "candidate_worktree": "/private/tmp/baux-processor-binding-design-review-20261006-g01",
+  "write_domain": [
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/independent-review-baux-20261006.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G01/g01.json"
+  ],
+  "read_scope": [
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design.md",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.json",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist.md",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/gen3-coverage-map.json",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-identity-reconciliation/reconciliation.md",
+    "docs/agent-runs/run-20261005-h3-b05-candidate-identity-v1-amended-draft/owner-decision-checklist.md",
+    "docs/agent-runs/run-20261005-h3-b05-candidate-identity-independent-review/independent-architecture-review.md",
+    "Current B-AUX B05 evidence reconciliation, G02 identity proposal/review, and G03 repair task packet from coordination ref HEAD 1e1a96cef5dbc44fe9512c86c4cfee30470c1918"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "objective": "Independently review the current processor-binding digest v1 proposal as a non-authoritative owner-decision design. Determine whether its payload/schema, implementation-closure, version-scope, serialization, cross-check and evidence-sufficiency claims are internally complete, consistent with existing T1 evidence and compatible with the candidate-identity/T3 owner decision problem. Return a concrete disposition with severities, exact locations and required corrections, or approve with explicit residual owner decisions.",
+  "review_requirements": [
+    "Check proposed schema against prose for field completeness, closed types, null/absence rules, duplicate-key/unknown-key policy and digest projection consistency.",
+    "Check whether implementation digests can close over dynamic/native behavior and whether the proposal distinguishes evidence metadata from identity inputs without leaving candidate-affecting behavior unbound.",
+    "Check semver-line compatibility policy and patch-version exclusion against evidence; identify unproven assumptions without making new external calls.",
+    "Check exact serialization/domain separation and existing canonical_json compatibility; do not compute candidate-224 or processor-binding digests.",
+    "Check Gen3 coverage claims against the coverage map/reconciliation and preserve T1 PROCESSOR_BINDING=STILL_VERIFIED separately from future identity incompleteness.",
+    "Check interaction with current candidate identity/T3 owner-decision proposal; identify any unresolved cross-record ordering, purpose or digest semantics, but do not alter G03 work or claim owner approval.",
+    "State whether the memo is ready for an owner decision or requires a bounded repair, with a minimal decision packet and residual authority boundary."
+  ],
+  "forbidden": [
+    "No edits to the processor-binding proposal/schema/checklist or any product/test/schema implementation.",
+    "No candidate-224 identity or processor-binding digest computation/admission; no T4/T5 dispatch; no model execution/download, provider/cloud call, external evidence retrieval, or protected media.",
+    "No canonical main, Atlas, contract-registry, or other area coordination-ref mutation."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G01/g01.json",
+  "terminal_status_enum": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+  "required_receipt_fields": [
+    "worker_mode=PEER_THREAD",
+    "requested_model and requested_reasoning; observed separately or NOT_OBSERVED",
+    "exact base SHA/tree and review branch terminal SHA/tree",
+    "changed paths and review memo path",
+    "exact consumed authority refs/SHAs",
+    "review findings with severity and disposition",
+    "T1 verified status and future-identity incompleteness stated separately",
+    "no digest computation/admission and no forbidden activity",
+    "terminal status and non-force push status"
+  ],
+  "created_at": "2026-10-06T20:41:30+03:00"
+}
