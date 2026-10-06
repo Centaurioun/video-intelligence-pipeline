@@ -1,0 +1,76 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-EXECUTION-BASE-A-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0021",
+  "worker_mode": "PEER_THREAD",
+  "routing": {
+    "requested_model": "Luna",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "Medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "status": "DONE",
+  "result": "APPROVE",
+  "status_reason": "APPROVE. Independent review found no product-candidate findings under the approved Task 4 A packet. Candidate identity, exact five-path scope, contract edge, predecessor snapshot/prefix, unchanged non-launchable C03 authority, and separate corrected test-support evidence were checked. The exact combined five-file regression suite passed with support tests overlaid only in a disposable worktree; candidate SHA/tree were unchanged.",
+  "candidate": {
+    "branch": "review/c03-task4-product-A-areaC-v3-0021",
+    "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "product_branch": "integration/c03-shared-authority-execution-base-20261006-areaC-v3-0013",
+    "terminal_branch_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3",
+    "terminal_receipt_blob": "5614de8fc0eb46314a96416f914a0f58a50eda4d",
+    "changed_paths": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/remaining-work/atlas/contract-transition-ledger.json",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json",
+      ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md"
+    ]
+  },
+  "test_support_evidence": {
+    "branch": "repair/c03-task4-test-support-areaC-v3-0015",
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "review": "APPROVE at d90f445d3e0440cdab732532b55da8731d735d8d",
+    "verification": "VERIFIED_PASS at 40a3837f72390549b267fd2222ba34308eba29c2",
+    "relationship": "Separate test-only evidence candidate; verified as an ancestor of the current origin support branch; never substituted for product candidate."
+  },
+  "review_checks": {
+    "product_identity": {
+      "result": "PASS",
+      "evidence": "Review worktree HEAD/tree equal packet candidate b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe / 50ce2f1557e9d8cfff344ce8edb077945fd7537e."
+    },
+    "approved_scope": {
+      "result": "PASS",
+      "evidence": "Exact five changed paths match execution-base-A packet; no test-support paths are included in product candidate."
+    },
+    "contract_transition": {
+      "result": "PASS",
+      "evidence": "Registry/Atlas advance only persistent_index_indexer to blob 875122c70f9b35bd6fae2a68d734f602bb7aeb84 sourced from H3-C02 candidate 44a7d4d931d5219efc781f8da54fab850ba8bcc1. Ledger v2 sequence 2 preserves v1 snapshot 2cd6095587a957575f02c2b996e881ee26c6285a / digest 2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f and the exact B01/B02 prefix; edge 3 and digest match packet."
+    },
+    "c03_authority_boundary": {
+      "result": "PASS",
+      "evidence": "H3-C03 remains DIRTY_BY_CONTRACT_DELTA with no candidate/overlay/READY/launch pack or C04/C05 unlock; source_adapter and persistent_index_search authority remain unchanged."
+    },
+    "test_suite": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "PASS: 223 passed in 141.08s",
+      "method": "Disposable detached worktree at product SHA; overlaid only tests/scripts/test_remaining_work_contracts.py and tests/scripts/test_contract_transition_ledger_schema.py from support SHA. Product worktree was not modified."
+    },
+    "atlas_verifier": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS"
+    },
+    "git_diff_check": {
+      "command": "git diff --check fc781ca969606a374ec306a1ec753026c4f60450 b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "result": "PASS"
+    },
+    "terminal_receipt_binding": {
+      "result": "PASS",
+      "evidence": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3 contains the packet-declared Task 4 A terminal receipt blob 5614de8fc0eb46314a96416f914a0f58a50eda4d."
+    }
+  },
+  "findings": [],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-EXECUTION-BASE-A-INDEPENDENT-REVIEW/areaC-v3-20261006-0021.json"
+}
