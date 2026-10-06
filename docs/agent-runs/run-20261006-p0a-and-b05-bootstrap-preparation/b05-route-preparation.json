@@ -12,7 +12,7 @@
     "owner_decision_status": "ADOPTED_OPERATIONAL_AUTHORITY; VERSIONED_PACKAGE_IN_PROGRESS",
     "baux_state": ".orchestration/area-control/B-AUX/state.json",
     "baux_active_task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
-    "required_handoff_state": "Frozen coherent versioned identity and processor-binding package, independent review APPROVE, exact verification VERIFIED_PASS, and durable handoff to the Remaining-Work controller.",
+    "required_handoff_state": "Versioned package revised to resolve B05-V2-DR-001/002/003; independent review APPROVE and exact verification VERIFIED_PASS on same immutable candidate; durable READY handoff to Remaining-Work.",
     "canonical_h3_b05": "main@edde2579e8eb3ccd8954685b267e379afd6a159f has H3-B05=READY with no candidate/verification reference.",
     "canonical_h3_b05_core": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
     "exclusive_write_path": "src/vip_fvs/cli.py",
@@ -27,6 +27,28 @@
       "scope": "Design review only; approval does not establish owner adoption, exact verification, or handoff readiness.",
       "area_status": "RUNNING",
       "hard_dependency_still_open": "Freeze coherent versioned identity and processor-binding package; independently review APPROVE and exact verification VERIFIED_PASS before declaring READY_FOR_REMAINING_WORK_H3_B05_HANDOFF."
+    },
+    "latest_design_review": {
+      "candidate_sha": "1d464ae8bd9640e06ba48bfd1116834a17c43341",
+      "candidate_tree": "2b6356939ee55b6f508c3c9a849f7b0d494c89db",
+      "review_commit": "6eb337534c5b5914ad63a78a65a0696bb8815fcb",
+      "review_branch": "codex/baux-b05-v2-design-review-001",
+      "fresh_remote_branch_query": "ABSENT",
+      "local_commit_artifacts_preserved": [
+        "reviews/b05-versioned-package-design-review-001.md",
+        "reviews/b05-versioned-package-design-review-001-receipt.json"
+      ],
+      "disposition": "NEEDS_REVISION",
+      "findings": {
+        "important": 2,
+        "minor": 1
+      },
+      "required_corrections": [
+        "Complete normative processor nested types/enums/nullability/bounds, effective_defaults keys, and gate checks schemas or cite immutable normative schemas.",
+        "Identify current and successor T1-T5 interfaces, exact records/refusal/status/compatibility behavior, and authority for the T4 serial-node constraint.",
+        "Bind the writer receipt to the final reviewed candidate SHA/tree."
+      ],
+      "review_limits": "Design review only; no candidate identity/admission, tests, exact verification, or acceptance."
     }
   },
   "launch_gate": [
@@ -37,7 +59,7 @@
     "Retain exclusive ownership of src/vip_fvs/cli.py; reconcile Area C so C05 stays serialized behind accepted H3-B05 and is requalified afterward.",
     "Only then execute the owner-authorized bounded local-synthetic T4/T5 packet."
   ],
-  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION; B-AUX package handoff and P0A authority reconciliation are not complete.",
+  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION; P0A root selection is unresolved and the latest B-AUX design review returned NEEDS_REVISION.",
   "prohibited": [
     "No model download/acquisition.",
     "No provider/cloud calls or network retrieval of missing evidence.",

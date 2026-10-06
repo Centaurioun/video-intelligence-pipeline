@@ -1,0 +1,83 @@
+{
+  "schema_version": "b-aux-independent-design-review-receipt-v1",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-DESIGN-REVIEW-001",
+  "worker_mode": "PEER_THREAD",
+  "review_mode": "INDEPENDENT_GATING_REVIEW_NO_DESIGN_EDITS",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "sha": "1d464ae8bd9640e06ba48bfd1116834a17c43341",
+    "tree": "2b6356939ee55b6f508c3c9a849f7b0d494c89db",
+    "base_sha": "94626d7bc79194230703adcd9e806fe29bf8a4b2",
+    "review_branch": "codex/baux-b05-v2-design-review-001",
+    "review_worktree": "/private/tmp/baux-b05-v2-design-review-001"
+  },
+  "reviewed_paths": [
+    "docs/decisions/2026-10-06-b05-identity-processor-owner-decision.md",
+    "docs/superpowers/specs/2026-10-06-h3-b05-identity-processor-binding-v2-design.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-writer-receipt.json"
+  ],
+  "review_artifacts": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-independent-review-001.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-review-receipt-001.json"
+  ],
+  "disposition": "NEEDS_REVISION",
+  "severity_counts": {
+    "critical": 0,
+    "important": 2,
+    "minor": 1
+  },
+  "findings": [
+    {
+      "id": "B05-V2-DR-001",
+      "severity": "IMPORTANT",
+      "title": "Processor and gate nested types are not a complete normative schema",
+      "evidence": "Spec §§2.1, 4.1-4.2, lines 34-45 and 88-123",
+      "required_action": "Specify nested processor field types/enums/nullability/bounds, effective_defaults keys, and each gate checks schema, or cite exact normative schema artifacts by immutable path and digest."
+    },
+    {
+      "id": "B05-V2-DR-002",
+      "severity": "IMPORTANT",
+      "title": "T1-T5 interface and compatibility deltas do not identify the interfaces being versioned",
+      "evidence": "Spec §§1, 5, 8; owner decision Authority to produce package and T4/T5 execution authority",
+      "required_action": "Identify current and v2 contract/interface artifacts per surface, exact consumed/produced records and refusal/status behavior, compatibility dispatch, and authority for the T4 serial-node constraint."
+    },
+    {
+      "id": "B05-V2-DR-003",
+      "severity": "MINOR",
+      "title": "Writer receipt does not bind the final reviewed spec revision",
+      "evidence": "Writer receipt candidate_subject records SHA 2cba2e1dd0045da2239973af8a93af1a53c1d0ba/tree e9d3e7d632a3f4b16ae49d13383e3f60a43a8fc8; reviewed candidate is 1d464ae8bd9640e06ba48bfd1116834a17c43341/tree 2b6356939ee55b6f508c3c9a849f7b0d494c89db",
+      "required_action": "Record the finalized writer candidate SHA/tree in the writer receipt or a finalization record."
+    }
+  ],
+  "residual_authentication_question": {
+    "question": "Signature/key trust mechanism, identity-key provenance, and complete dynamic/native dependency discovery for authenticated same-execution processor evidence",
+    "status": "ALREADY_EXPLICITLY_FAIL_CLOSED_PENDING_SEPARATELY_GOVERNED_VERIFIER_SUPPORT_CONTRACT",
+    "requires_new_owner_decision": false,
+    "basis": "Owner decision §10 requires authenticated evidence and says fail closed when exact closure is unavailable; spec §§4.1 and 9 explicitly defer verifier support and prohibit inferred trust."
+  },
+  "checks": {
+    "candidate_sha_tree": "PASS_EXACT_VALUES_RECORDED",
+    "owner_decision_commit": "PASS_SHA_RECORDED_AND_PATH_READ",
+    "referenced_evidence_objects": "PASS_ALL_LISTED_COMMIT_IDS_RESOLVE; HISTORICAL_REFS_NOT_ANCESTORS_OF_CANDIDATE",
+    "candidate_224_identity_or_admission": "NOT_COMPUTED",
+    "tests": "NOT_RUN_DESIGN_REVIEW_ONLY",
+    "exact_verification_or_acceptance": "NOT_CLAIMED",
+    "reviewer_artifact_path_scope": "PASS_EXACTLY_TWO_ASSIGNED_PATHS",
+    "reviewer_artifact_diff_check": "PASS",
+    "receipt_json_parse": "PASS",
+    "secret_check": "PASS_NO_HIGH_CONFIDENCE_SECRET_PATTERN_MATCHES_IN_REVIEWER_ARTIFACTS"
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-independent-review-001.md",
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/design-review-receipt-001.json"
+  ],
+  "commit": "REPORTED_IN_HANDOFF; SELF_HASH_NOT_EMBEDDED"
+}

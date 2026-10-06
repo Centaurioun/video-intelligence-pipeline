@@ -141,7 +141,8 @@
   },
   "open_problem_ids": [
     "P0A-ROOT-INVENTORY-COMPLETENESS",
-    "H3-B05-VERSIONED-IDENTITY-PROCESSOR-HANDOFF-PENDING"
+    "H3-B05-VERSIONED-IDENTITY-PROCESSOR-HANDOFF-PENDING",
+    "H3-B05-V2-DESIGN-NEEDS-REVISION-AND-REMOTE-DURABILITY"
   ],
   "execution_sync": {
     "canonical_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
@@ -170,6 +171,12 @@
     "active_task": "B-AUX-B05-V2-DESIGN-REVIEW-001",
     "active_task_status": "DISPATCHED",
     "handoff_status": "NOT_READY; package still requires terminal design decision, independent exact-candidate review, exact verification, and durable READY handoff.",
-    "observed_at_utc": "2026-10-06T19:35:58Z"
+    "observed_at_utc": "2026-10-06T19:35:58Z",
+    "design_candidate_sha": "1d464ae8bd9640e06ba48bfd1116834a17c43341",
+    "design_candidate_tree": "2b6356939ee55b6f508c3c9a849f7b0d494c89db",
+    "independent_design_review": "NEEDS_REVISION",
+    "review_commit": "6eb337534c5b5914ad63a78a65a0696bb8815fcb",
+    "review_commit_remote_durability": "NOT_OBSERVED; refs/heads/codex/baux-b05-v2-design-review-001 absent on fresh origin query",
+    "review_receipt": "reviews/b05-versioned-package-design-review-001-receipt.json"
   }
 }
