@@ -1,0 +1,64 @@
+{
+  "TASK": "H3-E02-R",
+  "STATUS": "BLOCKED",
+  "BASE_SHA": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+  "BASE_TREE": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+  "HEAD_SHA": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+  "HEAD_TREE": "287e65f7c10e42f560b5f61ea39731c12daaeb33",
+  "PRODUCT_CANDIDATE": "UNCHANGED; no product candidate exists",
+  "CHANGED_PATHS": [],
+  "RECEIPT_PATH": ".orchestration/worker-receipts/E/H3-E02-R/g03.json",
+  "FOCUSED_TESTS": "NOT_RUN; feasibility gate blocked before implementation",
+  "CANDIDATE_GENERATION": "g03",
+  "CONTRACT_DELTAS": [],
+  "SUCCESSOR_FINGERPRINT": "NOT_MEASURED",
+  "PROBLEMS": [
+    {
+      "id": "H3-E02-R-CURRENT-E01-ARTIFACT-MISSING-001",
+      "severity": "BLOCKER",
+      "summary": "No concrete current-E01 refinement artifact for the ReviewBundle request under consideration is present in the pinned authority or candidate worktree.",
+      "missing_datum": "The exact request_identity plus its current-E01 byte-bound validation_results (including media_timescale and the named-bytes or resolved measurement-artifact reference) for the refinement consumed by this ReviewBundle.",
+      "why_scope_cannot_establish_it": "The E01 implementation deterministically constructs request_identity per RefinementRequest and records it in the C2 binding entry, but the concrete identity and measured denominator exist only in a per-run refinement record. That per-run record is absent. The E02 publisher at src/vip_fvs/real_source_service.py:490-530 emits a compact ReviewBundle refinement containing an evidence_artifact_ref but omits request_identity itself. The referenced runtime artifact cannot be inspected or validated without the actual run artifact and resolvable source bytes/artifact. The publisher is outside the authorized seven product/test paths. The bundle implementation could later consume and revalidate a supplied full artifact, but no exact current-E01 artifact is available here to demonstrate that the present request's identity and denominator are authoritative.",
+      "authority_path_needed": "Provide the exact current-E01 persisted refinement artifact named by the ReviewBundle refinement.evidence_artifact_ref, together with access to its named immutable source bytes or its resolved byte-measurement artifact, under an authorized evidence read path. Then verify the artifact digest, request identity, and media_timescale against the named bytes before binding.",
+      "evidence": [
+        {
+          "kind": "PINNED_E01_CODE",
+          "ref": "fe8bb575866522939d93a535ff1dab132bd25c4f:src/vip_fvs/refinement_adapter.py",
+          "blob": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+          "finding": "_request_identity serializes the exact RefinementRequest fields, and refine_requested_candidate passes it to Gate-3 refinement."
+        },
+        {
+          "kind": "PINNED_E01_CODE",
+          "ref": "fe8bb575866522939d93a535ff1dab132bd25c4f:src/gate3/refinement.py",
+          "blob": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+          "finding": "The C2 binding entry includes request_identity, media_timescale, and byte-authority references; is_binding_eligible revalidates named bytes or a resolved measurement artifact."
+        },
+        {
+          "kind": "PINNED_E01_RECONCILIATION",
+          "ref": "fe8bb575866522939d93a535ff1dab132bd25c4f:.orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation.json",
+          "blob": "1542948aa089c016b09927724230ab962f598774",
+          "finding": "Confirms request_identity is required for binding; records contract requirements, not a concrete per-run request or measured artifact."
+        },
+        {
+          "kind": "E02_PUBLISHER_CALLSITE",
+          "ref": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed:src/vip_fvs/real_source_service.py",
+          "blob": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+          "lines": "490-530",
+          "finding": "Persists the full authoritative refinement artifact, constructs a compact refinement object with only evidence_artifact_ref and evidence_digest, then calls ReviewBundle.create without request_identity."
+        },
+        {
+          "kind": "HISTORICAL_SCHEMA_GUARD",
+          "ref": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed:schemas/vip_fvs/review_bundle.json",
+          "blob": "040d19f2770795e19cc2d2452a4101e07245ac12",
+          "finding": "Historical v1 schema remains byte-identical to the required guard."
+        }
+      ]
+    }
+  ],
+  "DURABLE_HANDOFF": {
+    "path": ".orchestration/worker-receipts/E/H3-E02-R/g03.json",
+    "next_action": "Re-run the bounded feasibility gate after the exact current-E01 per-run refinement artifact and its byte authority are made available through an authorized read path. No product changes were made."
+  },
+  "UNLOCKS": [],
+  "PUSH_STATUS": "PENDING"
+}
