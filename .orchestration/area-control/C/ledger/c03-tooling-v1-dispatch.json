@@ -1,0 +1,30 @@
+{
+  "schema_version": "area-peer-dispatch-record.v2",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-SUPPORT",
+  "worker_generation": "areaC-v3-20261006-0009",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "observed_model": null,
+  "observed_reasoning": null,
+  "candidate_branch": "integration/c03-tooling-20261006-areaC-v3-0001",
+  "candidate_worktree": "/private/tmp/c03-tooling-20261006-g01",
+  "candidate_base_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+  "candidate_base_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-SUPPORT/areaC-v3-20261006-0009.json",
+  "dispatch_status": "ACCEPTED",
+  "peer_thread_id": "01a10f28-0ff7-75d3-9af2-33559d58d529",
+  "project_bound_attempt": {
+    "result": "ACCEPTED",
+    "thread_id": "01a10f28-0ff7-75d3-9af2-33559d58d529",
+    "host_id": "local",
+    "requested_model_id": "gpt-6-luna",
+    "requested_reasoning": "medium"
+  },
+  "packet_ref": "refs/heads/controller/area/C@0998bc95fbe6254943f581833d8b47ca6f1500ee",
+  "packet_path": ".orchestration/area-control/C/ledger/c03-tooling-v1-packet.json",
+  "consumed_dcm1_acceptance": ".orchestration/area-control/C/ledger/c03-dcm1-acceptance-20261006.json",
+  "accepted_at": "2026-10-06T03:00:50Z"
+}
