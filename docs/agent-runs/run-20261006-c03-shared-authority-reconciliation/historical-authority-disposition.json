@@ -1,0 +1,44 @@
+{
+  "dispositions": [
+    {
+      "authority": "historical registry remains authoritative; materialization alone does not promote it",
+      "contract": "vip_fvs_source_adapter",
+      "materialized_target_blob": "2d8798d97834b27c87965b98cde2fa52408f370f",
+      "producer_evidence": {
+        "atlas_state": "VERIFIED",
+        "candidate": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+        "task": "H3-C01",
+        "tree": "fe0e97ca12ad5855b595affd177afb2c8aa9b40e"
+      },
+      "registry_fingerprint": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"
+    },
+    {
+      "authority": "historical registry remains authoritative; materialization alone does not promote it",
+      "contract": "persistent_index_search",
+      "materialized_target_blob": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+      "producer_evidence": {
+        "atlas_state": "VERIFIED",
+        "candidate": "b73416b731b5332d780c56692ee5f42911d1fae8",
+        "task": "H3-B03",
+        "tree": "7ba284887657461793c249de16a263838d295d0c"
+      },
+      "registry_fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+    },
+    {
+      "authority": "exact approved producer provenance; transition requires subsequent authorized registry/ledger step; no retroactive laundering",
+      "contract": "persistent_index_indexer",
+      "predecessor_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "produced_fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "producer_evidence": {
+        "atlas_state": "VERIFIED",
+        "candidate": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+        "source_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+        "source_path": "experiments/persistent_local_index/indexer.py",
+        "task": "H3-C02",
+        "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5"
+      }
+    }
+  ],
+  "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+  "schema_version": "c03-historical-authority-disposition.v1"
+}

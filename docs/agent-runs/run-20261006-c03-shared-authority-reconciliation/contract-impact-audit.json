@@ -1,0 +1,41 @@
+{
+  "assertions": [
+    "No other contract transition is introduced.",
+    "No source_adapter or persistent_index_search registry promotion is authorized.",
+    "Only the exact indexer producer transition above is required."
+  ],
+  "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+  "registry_already_matching_seams": [
+    "vip_fvs_retrieval_adapter",
+    "vip_fvs_local_semantic",
+    "vip_fvs_semantic_index",
+    "vip_fvs_real_source_service",
+    "persistent_index_storage"
+  ],
+  "registry_authority": {
+    "persistent_index_indexer": {
+      "candidate": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "predecessor": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "producer": "H3-C02",
+      "result": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "source_path": "experiments/persistent_local_index/indexer.py",
+      "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5"
+    },
+    "persistent_index_search": {
+      "action": "preserve historical registry authority; do not promote materialized blob",
+      "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+      "source": "experiments/persistent_local_index/search.py@b73416b731b5332d780c56692ee5f42911d1fae8"
+    },
+    "vip_fvs_source_adapter": {
+      "action": "preserve historical registry authority; do not promote materialized blob",
+      "fingerprint": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
+      "source": "src/vip_fvs/source_adapter.py@c52b1b8089b2f903cab08ceb673913bab736d5d0"
+    }
+  },
+  "schema_version": "c03-contract-impact-audit.v1",
+  "transitions": {
+    "persistent_index_indexer": "VERIFIED_PRODUCER_TRANSITION_REQUIRED",
+    "persistent_index_search": "MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY",
+    "vip_fvs_source_adapter": "MATERIALIZED_WITH_HISTORICAL_CONTRACT_AUTHORITY"
+  }
+}
