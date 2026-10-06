@@ -1,0 +1,47 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-R2",
+  "worker_generation": "areaC-v3-20261006-0056",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "BLOCKED",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": {
+    "family": "Luna",
+    "model_id": "gpt-6-luna",
+    "reasoning": "Medium"
+  },
+  "effective_model": "NOT_OBSERVED",
+  "branch": "launch/c03-shared-authority-head-c-areaC-v3-0056",
+  "base_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+  "execution_base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+  "launch_pack_content_head": {
+    "sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad"
+  },
+  "launch_pack_manifest": {
+    "path": ".orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    "sha256": "34029f8cd88e821f5c466ca4f5c129e9df7810fa35864215186932becfabcb24"
+  },
+  "changed_paths": [
+    ".orchestration/remaining-work/controller-state.json",
+    ".orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    ".orchestration/remaining-work/launch-packs/batch-009/prompts/01-H3-C03.md",
+    ".orchestration/remaining-work/runs/H3-C03/shared-authority-launch-preflight-20261006.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/final-reconciliation-receipt.json",
+    "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/c-main-resume-handoff.md",
+    ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0056.json"
+  ],
+  "evidence": {
+    "packet_preflight": "PASS",
+    "workspace_preflight": "PASS_AUTHENTICATED_PROJECTION",
+    "five_file_suite": "222 passed, 1 failed (approved A/B versus legacy assertion conflict)",
+    "atlas_verifier": "FAIL (C03 materialized overlay base/generation mismatch)",
+    "workspace_verifier": "FAIL_WITH_INHERITED_FINDINGS",
+    "diff_check": "PASS",
+    "gitleaks_content_range": "PASS_NO_LEAKS"
+  },
+  "blocker": "Task-required verifier and five-file suite cannot reach PASS within the exclusive packet write domain; changing verifier/tests is forbidden by the packet. Batch remains GENERATED_NOT_DISPATCHED; no C03 dispatch or C04/C05 unlock.",
+  "push_status": "PENDING_AT_RECEIPT_COMMIT",
+  "terminal_receipt_immutable": true,
+  "completion_transport": "Git candidate and terminal receipt; no chat wait"
+}
