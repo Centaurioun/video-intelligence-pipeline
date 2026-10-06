@@ -1,0 +1,90 @@
+{
+  "schema_version": "b-aux-worker-receipt-v1",
+  "task_id": "B-AUX-B05-IDENTITY-RECONCILIATION-DESIGN-20261006-G01",
+  "goal_id": "B05_IDENTITY_TRUST_AUTHORITY_RECONCILIATION_AND_CONTINUATION",
+  "status": "DONE",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "base": {
+    "branch": "planning/baux-b05-identity-reconciliation-20261006-g01",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "candidate": {
+    "sha": "62783824236a2d4945eee30909861fc45c108df9",
+    "tree": "72d77b175c8ce90ae47cdadaad4920b0bff42660",
+    "meaning": "Documentation candidate commit containing the reconciliation memo; the terminal receipt is committed as its descendant."
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/identity-contract-reconciliation.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-RECONCILIATION-DESIGN-20261006-G01/g01.json"
+  ],
+  "source_refs": {
+    "task_packet": "87776e4c",
+    "runtime_package_adopted_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+    "runtime_package_fresh_head_observed": "68315403d288f124892f03b6552fef7f1dd3f54e",
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration_h3_a07": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "trust_license_plan": "e94e1125630836ada8ef219305da47f9e6ba8b27",
+    "processor_binding_gen3": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+    "candidate_admission_t1": "3f1ef28df62e9537d2d29939a14c301d00daf542",
+    "manifest_t5_preflight": "b7e08d26d88218788c4cefa38ec97f35efad5a15",
+    "trust_license_t4_matrix_and_readiness": "1a377e03db54098a862dccefd050bb4eb8399263",
+    "manifest_plan": "734d85b9bbb7e975af231240488907135fbd2856",
+    "p0a": "c0e46c8cc8cdef9ba1cd441c622966e271cc28df",
+    "candidate_identity_amended_draft": "ec45a8e5da43630a5076e00563930a8e75c08f04",
+    "candidate_identity_gap_proposal": "3fb7f88355e982354b16b1bbbf774cf6ddf72a88",
+    "processor_identity_reconciliation": "1cd4f3cd33c96b2b06bc4c341d7edd3889bd5177",
+    "baux_f4r_coordination": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc"
+  },
+  "findings": {
+    "candidate_identity_formula_approved": false,
+    "processor_binding_digest_formula_approved": false,
+    "fresh_requirement_trust_license_record_digests_and_purpose": "CONFLICTS_WITH_AMENDED_DRAFT_EXCLUSIONS; NOT_SETTLED_BY_CITED_APPROVED_AUTHORITY; OWNER_DECISION_REQUIRED",
+    "recommended_record_digest_placement": "Separate versioned immutable admission-evidence/aggregate binding, after records bind to candidate identity and exact purpose; proposal only.",
+    "manifest_v2_f4r": "VERIFIED_FOR_PUBLICATION_INTEGRITY_SCOPE_ONLY",
+    "trust_license_t4_split": "NOT_AUTHORIZED",
+    "manifest_v2_t5_dispatch": "LOCKED_PENDING_IDENTITY_AND_SEPARATE_AUTHORIZATION",
+    "four_independent_gates_preserved": true,
+    "candidate_224_identity_computed": false,
+    "candidate_224_admitted": false
+  },
+  "open_owner_decisions": [
+    "Choose whether exact purpose belongs in candidate identity or only in separate cross-record/admission binding.",
+    "Choose non-circular placement and exact versioned digest rules for trust-root and license-disposition record digests.",
+    "Approve or replace the exact candidate-identity payload, exclusions, and serialization.",
+    "Approve processor_binding_digest field closure, runtime policy, canonicalization, and formula.",
+    "Decide whether multi-weight identity remains unsupported in v1 and specify any future semantic projection.",
+    "Approve dependent T1/schema and single-node trust/license T4 plan reconciliation; authorize implementation and any T5 dispatch separately."
+  ],
+  "acceptance_gates": {
+    "independent_peer_review_required": true,
+    "independent_peer_review_status": "PENDING",
+    "owner_review_gate": "OPEN_DECISIONS_BLOCK_IMPLEMENTATION_PLANNING"
+  },
+  "verification": {
+    "cited_commit_path_references": "PASS: all 11 cited commit:path references resolved",
+    "git_diff_check": "PASS",
+    "product_or_test_changes": false,
+    "candidate_identity_computation": "NOT_PERFORMED",
+    "tests": "NOT_RUN; documentation-only task",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "status": "FAIL_UNRELATED_BASELINE",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ],
+      "relevant_checks": "PASS including high-confidence tracked-file secret scan with no matches"
+    },
+    "staged_secret_scan": "PASS: zero high-confidence matches in staged repository content"
+  },
+  "push_status": "PENDING_FETCH_AND_NON_FORCE_PUSH"
+}
