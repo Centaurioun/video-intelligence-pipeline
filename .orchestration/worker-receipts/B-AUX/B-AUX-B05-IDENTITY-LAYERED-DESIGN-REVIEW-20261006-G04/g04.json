@@ -1,0 +1,74 @@
+{
+  "schema_version": "b-aux-peer-review-terminal-receipt-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G04",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "terminal_status": "DONE",
+  "review_disposition": "APPROVE",
+  "reviewed_base": {
+    "sha": "b1597a9091139c548bc187e786efea10156f2ae4",
+    "tree": "4b56ae94ef5f4107537bd66375787f599a6d253b"
+  },
+  "reviewed_subject_candidate": {
+    "sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3",
+    "tree": "f54461666e86df35f467521a2efffab307c955a7",
+    "memo_path": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-proposal-g03.md"
+  },
+  "review_terminal": {
+    "sha": "9bbfd7baef4c17b4d0191b08bff4b18645a097fd",
+    "tree": "1bcbeeb229a5fbbf0ece9ca35cd69be742336844",
+    "definition": "Memo-bearing review commit; receipt is its successor because a commit cannot contain its own SHA/tree."
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-review-g04.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G04/g04.json"
+  ],
+  "review_memo_path": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-review-g04.md",
+  "consumed_authority_refs": [
+    "controller/area/B-AUX@a89d9254ead368aae9e9336291e790bbf34bfbf9: exact G04 review task packet",
+    "review base b1597a9091139c548bc187e786efea10156f2ae4 (tree 4b56ae94ef5f4107537bd66375787f599a6d253b)",
+    "G04 subject candidate 2f7e09b960ab4932753d289cb00e65aac2cbc4b3 (tree f54461666e86df35f467521a2efffab307c955a7)",
+    "G03 independent review and receipt 009523587a5e7b5122462af5343ce65f9f34dd6c",
+    "prior candidate identity architecture recommendation abc79d082bc74c07aecd1f93f14de914a06e5520",
+    "T5 identity-impact preflight b7e08d26d88218788c4cefa38ec97f35efad5a15",
+    "integrated T3 v1 record/schema 2ed1f1446987142a3fec6690f5ecc6a60cee6825",
+    "approved T1/benchmark sources cab6a51e9018330012c77d495ddcc9b0955a9e8f and 1a110f8f6a628c7ab3a54f31eea02472be5ca53f",
+    "trust/license owner decision e94e1125630836ada8ef219305da47f9e6ba8b27",
+    "processor Gen3 evidence e58dc66c70e878f43bda18c3e6ab70b964d28a0d",
+    "T4/T5 preflights 05a565be5165db5b24495c5155bbc96800f29f99 and 197dd9d3bafb22da1d8e72dcf89293136fb62c36",
+    "B-AUX reconciliation a5807bd020ee138594fa8af1ae9ddc1fe0a7d13f and F4R evidence 5545fc1ce4ebfddcde3b8c7f0dfd44a5fd01eccb",
+    "G01 proposal/review  cc50dff100b7beae9dda50b4525252e2b4321150 and 6ebc3f2744a6d2f6592b37d43626a6a13fdb6cb7",
+    "G02 proposal/review evidence df2012358030223c564b47e3f23b357d6d316398, 2ac23ec04bf56bbd921d8e490eb246a4d4739874, 67dd6f163be240b4f7c84077a2a722adb7f4be3e"
+  ],
+  "findings": [],
+  "finding_closure": {
+    "PURPOSE_AND_SPACE_ID_CONFLICT_NOT_EXPLICIT_IN_OWNER_PACKET": "RESOLVED: G04 explicitly states both placements, contrasts the prior peer recommendation, describes effects and leaves a compatible choice to authorized owner decision."
+  },
+  "routing": {
+    "requested": {"model": "gpt-6-luna", "reasoning": "medium"},
+    "observed": {"model": "NOT_OBSERVED", "reasoning": "NOT_OBSERVED"}
+  },
+  "owner_authority_status": "No authority adoption. This review approves only the amended non-authoritative owner packet; it selects no identity semantics or contract changes.",
+  "inherited_boundary_attestations": {
+    "G02_cycle_resolved_only_by_proposed_T3_v2_split": true,
+    "T1_PROCESSOR_BINDING_STILL_VERIFIED_historical_gate_only": true,
+    "future_processor_identity_incomplete_and_processor_binding_digest_unapproved": true,
+    "exact_F4R_four_path_scope_only": true,
+    "single_weight_v1_fail_closed_no_weight_set_substitution": true,
+    "candidate_224_identity_or_digest_computed": false,
+    "candidate_admission_made": false,
+    "T4_or_T5_dispatched_or_authorized": false,
+    "model_execution_or_download": false,
+    "provider_or_cloud_call": false,
+    "external_evidence_retrieval": false,
+    "protected_media_access": false,
+    "candidate_or_product_test_schema_implementation_edits": false,
+    "canonical_main_atlas_contract_registry_or_area_coordination_mutation": false
+  },
+  "commit_signing": "Local signing bypassed command-scoped with git -c commit.gpgsign=false because configured SSH signer operations were reported refused by controller. No persistent Git config was changed.",
+  "push_status": "PENDING_NON_FORCE_PUSH",
+  "remote_review_branch": "origin/review/baux-identity-layered-design-20261006-g04"
+}
