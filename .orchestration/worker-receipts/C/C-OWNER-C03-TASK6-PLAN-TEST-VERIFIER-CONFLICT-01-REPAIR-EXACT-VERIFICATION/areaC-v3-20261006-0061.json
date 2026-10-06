@@ -1,0 +1,75 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0061",
+  "status": "NEEDS_CONTEXT",
+  "verification_result": "NEEDS_CONTEXT",
+  "scope": "Exact verification of tooling/test support candidate only; no Task 6 acceptance or C03 dispatch authorization.",
+  "candidate": {
+    "sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+    "tree": "f03e8e11ec437bf2e3223423e8c0aea02b24fe81",
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0059",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "observed_checkout_sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+    "observed_checkout_tree": "f03e8e11ec437bf2e3223423e8c0aea02b24fe81",
+    "diff_paths": [
+      "scripts/verify-remaining-work-atlas.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "diff_exactly_authorized_paths": true
+  },
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "gpt-6-luna (routing-correction follow-up specified this runtime)",
+    "observed_reasoning": "medium (routing-correction follow-up specified this runtime)"
+  },
+  "environment_provenance": {
+    "workspace": "/private/tmp/c03-task6-plan-test-verifier-verify-areaC-v3-0061",
+    "worker_branch": "verify/c03-task6-plan-test-verifier-repair-areaC-v3-0061",
+    "python_executable": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "python_version": "3.11.9",
+    "jsonschema_available_in_required_interpreter": false,
+    "initial_git_status_clean": true
+  },
+  "commands": [
+    {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "FAIL_TO_COLLECT",
+      "exit_code": 2,
+      "detail": "Collection failed for three modules because ModuleNotFoundError: No module named 'jsonschema'. Pytest halted collection; five-file suite and its focused coverage are not verified."
+    },
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+      "result": "PASS",
+      "exit_code": 0,
+      "detail": "ATLAS-VERIFY status=PASS atlas=/private/tmp/c03-task6-plan-test-verifier-verify-areaC-v3-0061/.orchestration/remaining-work/atlas/atlas.json"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --name-only fbd3ae9691441c1de832a8c923084d8127b5d52e 87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+      "result": "PASS",
+      "exit_code": 0,
+      "detail": "Exactly scripts/verify-remaining-work-atlas.py and tests/scripts/test_verify_remaining_work_atlas.py; both are authorized candidate paths."
+    }
+  ],
+  "coverage_review": {
+    "focused_a_positive_and_b_positive": "NOT_EXECUTED; test collection blocked by missing jsonschema",
+    "ordinary_negative": "NOT_EXECUTED; test collection blocked by missing jsonschema",
+    "stale_negative": "NOT_EXECUTED; test collection blocked by missing jsonschema",
+    "unauthenticated_negative": "NOT_EXECUTED; test collection blocked by missing jsonschema",
+    "wrong_overlay_ref_negative": "NOT_EXECUTED; test collection blocked by missing jsonschema",
+    "source_test_names_inspected": [
+      "test_batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b",
+      "test_c03_materialized_base_candidate_requires_exact_overlay_identity",
+      "test_c03_materialized_base_rejects_unauthenticated_and_stale_overlays"
+    ]
+  },
+  "blocking_context": "The packet-specified interpreter is missing jsonschema, so the required five-file pytest suite cannot collect. No dependencies were installed and no candidate or product files were modified. Rerun in an environment with the declared test dependency available.",
+  "receipt_commit_and_push": "Pending"
+}
