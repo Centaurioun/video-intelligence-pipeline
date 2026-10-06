@@ -1,0 +1,38 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006",
+  "task_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY",
+  "area": "E",
+  "candidate_generation": "g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "gpt-6-luna", "reasoning": "medium"},
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "status": "DONE",
+  "result": "VERIFICATION=VERIFIED_PASS",
+  "candidate": {
+    "branch": "verification/h3-e04-preview-auth-v2-20261006-g01",
+    "sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e"
+  },
+  "subject": {
+    "branch": "execution/h3-e04-preview-auth-v2-20261006-g01",
+    "implementation_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "implementation_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+    "terminal_receipt_branch_head": "f1f89136de2198a3dd450e0c72d5ef16dd3a668a",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006/g01.json"
+  },
+  "verification_artifact": ".orchestration/remaining-work/runs/H3-E04/verification/preview-auth-v2-g01.json",
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+      "result": "PASS; 8 passed"
+    },
+    {"command": "git diff --check", "result": "PASS"}
+  ],
+  "push_status": {
+    "implementation_branch": "REMOTE_CONFIRMED_AT_f1f89136de2198a3dd450e0c72d5ef16dd3a668a",
+    "verification_branch": "NON_FORCE_PUSH_PENDING"
+  },
+  "phase_scope": "AUTHORIZATION_AND_ARTIFACT_DATA_MODEL_ONLY; H3-E04_RENDER_NOT_COMPLETE_OR_ACCEPTED",
+  "problems": []
+}

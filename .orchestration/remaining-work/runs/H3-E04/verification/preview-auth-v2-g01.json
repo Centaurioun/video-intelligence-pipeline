@@ -1,0 +1,50 @@
+{
+  "schema_version": "h3-e04-preview-auth-v2-verification-v1",
+  "task_packet_id": "H3-E04-PREVIEW-AUTH-V2-EXACT-VERIFY-20261006",
+  "verification": "VERIFIED_PASS",
+  "candidate": {
+    "branch": "verification/h3-e04-preview-auth-v2-20261006-g01",
+    "sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e"
+  },
+  "subject": {
+    "branch": "execution/h3-e04-preview-auth-v2-20261006-g01",
+    "implementation_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "implementation_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+    "terminal_receipt_sha": "f1f89136de2198a3dd450e0c72d5ef16dd3a668a",
+    "terminal_receipt_tree": "843e2df416a5eb910812d89eee6dcf3df7e2d7b5",
+    "terminal_receipt_parent": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-PREVIEW-AUTH-V2-20261006/g01.json",
+    "receipt_integrity": "PASS"
+  },
+  "ancestry_and_scope": {
+    "implementation_is_packet_base": true,
+    "packet_base_sha": "25584e3030548e569e13bc3a6dfec7c264bdb54e",
+    "packet_base_tree": "e56636a3588bebf9356b12f7a6a85af1b286b26e",
+    "implementation_parent": "b2c2226213d58a61c563e0a79e5e9b3618b488d0",
+    "implementation_parent_tree": "4c5e9650456b385e209ce52114cb7ac37832781e",
+    "implementation_descends_from_parent": true,
+    "changed_paths_from_parent": [
+      ".orchestration/remaining-work/runs/H3-E04/lanes/preview-auth-v2-g01.json",
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/unit/test_local_preview.py"
+    ],
+    "write_domain": "PASS"
+  },
+  "checks": {
+    "v1_digest_preimage_compatibility": "PASS: test_v1_authorization_digest_preimage_remains_byte_compatible",
+    "aggregate_digest_invariants": "PASS: canonical ordered placement-set; unique ordered source-set; contiguous video-only composition digest checks present and covered by focused suite",
+    "production_export_flags": "PASS: v2 authorization/artifact reject production_eligible or export_eligible true",
+    "render_phase_boundary": "PASS: this candidate adds data model and unit coverage only; no render behavior or produced artifact is claimed",
+    "diff_check": "PASS"
+  },
+  "focused_test": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_local_preview.py",
+    "result": "PASS; 8 passed in 0.16s"
+  },
+  "push_status": {
+    "implementation_branch_remote": "PASS; origin/execution/h3-e04-preview-auth-v2-20261006-g01 points to f1f89136de2198a3dd450e0c72d5ef16dd3a668a",
+    "verification_branch": "pending terminal receipt commit"
+  },
+  "completion_boundary": "AUTHORIZATION_AND_ARTIFACT_DATA_MODEL_ONLY; H3-E04 render deliverable is not complete or accepted"
+}
