@@ -1,0 +1,18 @@
+{
+  "schema_version": "area-controller-peer-dispatch-receipt-v1",
+  "receipt_id": "H3-E05-G14-EXACT-VERIFICATION-DISPATCH-20261006",
+  "task_packet_id": "H3-E05-G14-EXACT-VERIFICATION-20261006",
+  "worker_mode": "PEER_THREAD",
+  "dispatch_status": "ACCEPTED",
+  "client_thread_id": "client-new-thread:e9a73d4e-3f73-4a0e-9b13-dbc708ceab4a",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
+  "observed_reasoning": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
+  "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+  "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+  "gate_branch": "verification/h3-e05-g14-fixture-candidate-20261006",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+  "created_at_utc": "2026-10-06T18:41:21Z"
+}

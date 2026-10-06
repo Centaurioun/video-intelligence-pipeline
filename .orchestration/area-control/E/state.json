@@ -2185,6 +2185,14 @@
     ],
     "production_source_byte_identical": true,
     "review_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G14-INDEPENDENT-REVIEW-20261006.json",
-    "exact_verification_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G14-EXACT-VERIFICATION-20261006.json"
+    "exact_verification_task_packet": ".orchestration/area-control/E/tasks/H3-E05-G14-EXACT-VERIFICATION-20261006.json",
+    "review_status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+    "review_dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-independent-review-dispatch-20261006.json",
+    "review_client_thread_id": "client-new-thread:264b8510-c354-4831-b9aa-247b5cb496af",
+    "review_branch": "review/h3-e05-g14-fixture-candidate-20261006",
+    "exact_verification_status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+    "exact_verification_dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-exact-verification-dispatch-20261006.json",
+    "exact_verification_client_thread_id": "client-new-thread:e9a73d4e-3f73-4a0e-9b13-dbc708ceab4a",
+    "exact_verification_branch": "verification/h3-e05-g14-fixture-candidate-20261006"
   }
 }
