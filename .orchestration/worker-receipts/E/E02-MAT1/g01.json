@@ -1,0 +1,58 @@
+{
+  "task_packet_id": "E02-MAT1-IMPLEMENTATION-20261006-G01",
+  "terminal_status": "NEEDS_CONTEXT",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_reasoning": "Medium",
+  "observed_routing": "NOT_EXPOSED",
+  "base": {
+    "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
+    "sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "tree": "1db1e32f8d176849f11f91fdef0bc7ac8dabd30a"
+  },
+  "dependency": {
+    "task": "H3-E01",
+    "sha": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "tree": "63688e31fb063509ad23c64551dee519e2997b14"
+  },
+  "candidate": {
+    "branch": "implementation/e02-mat1-20261006-g01",
+    "sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "tree": "287e65f7c10e42f560b5f61ea39731c12daaeb33"
+  },
+  "operation": "EXACT_BLOB_REPLACEMENT_NO_MERGE",
+  "changed_paths": [
+    "src/gate3/functional_prototype.py",
+    "src/gate3/refinement.py",
+    "src/gate3/refinement_request.py",
+    "src/vip_fvs/refinement_adapter.py",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "checks": {
+    "fresh_integration_ref": "PASS exact required SHA/tree",
+    "authority_review": "PASS APPROVE for subject 35957c79959c8b17dbd67b23d94200e3f5ad42d9",
+    "root_and_E01_blob_guards": "PASS all seven root blobs and all seven pinned E01 blobs match materialization-blob-map.json",
+    "candidate_blob_identity": "PASS all seven candidate blobs equal the required E01 blobs",
+    "diff_check": "PASS git diff --check",
+    "required_pytest": {
+      "command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "result": "NOT RUN",
+      "reason": "The prescribed interpreter .venv/bin/python does not exist in the worktree; command exited 127 before pytest started. No dependencies were installed or downloaded."
+    }
+  },
+  "contract_deltas": [],
+  "problems": [
+    {
+      "id": "E02-MAT1-ENV-001",
+      "status": "OPEN",
+      "summary": "Focused pytest verification requires an available project environment at .venv/bin/python; test results remain unobserved."
+    }
+  ],
+  "push_facts": {
+    "candidate": "PASS non-force push created origin/implementation/e02-mat1-20261006-g01 at 08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+    "terminal_receipt": "PENDING receipt commit and non-force push"
+  }
+}
