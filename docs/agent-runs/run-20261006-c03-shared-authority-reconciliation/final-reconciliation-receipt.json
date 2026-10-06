@@ -1,0 +1,49 @@
+{
+  "schema_version": "c03-launch-pack-reconciliation-receipt.v1",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C",
+  "worker_generation": "areaC-v3-20261006-0034",
+  "status": "BLOCKED",
+  "readiness": "NOT_ESTABLISHED",
+  "actual_worker_mode": "PEER_THREAD",
+  "requested_model": {"family": "Luna", "model_id": "gpt-6-luna", "reasoning": "Medium"},
+  "observed_model": {"model_id": "NOT_EXPOSED_TO_WORKER", "reasoning": "NOT_EXPOSED_TO_WORKER"},
+  "identities": {
+    "dcm1_sha": "da993f1f009486d9b092fa6325db965882cc2e09",
+    "dcm1_tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e",
+    "tooling_candidate_sha": "fc781ca969606a374ec306a1ec753026c4f60450",
+    "tooling_candidate_tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83",
+    "execution_base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "execution_base_A_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "activation_head_B_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "activation_head_B_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "launch_pack_head_C_sha": "3f52d4bafb8e6413203fee62a286a41a099f4f61",
+    "launch_pack_head_C_tree": "f2b72f95dfced4ddfd917a7f9d91a2567eaf756c",
+    "terminal_branch_head_at_receipt_creation": "3f52d4bafb8e6413203fee62a286a41a099f4f61"
+  },
+  "launch_pack": {
+    "manifest_path": ".orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    "manifest_sha256": "8201d8728879eb2bb7b9ce63fd133eef663d1ee8387883b7f707cee2427e4d48",
+    "generated_at_head": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "entries": ["H3-C03"], "excluded": ["H3-E02"],
+    "state": "GENERATED_NOT_DISPATCHED", "prompts_dispatched": false, "current_launch_pack_dispatched": false
+  },
+  "preflights": {
+    "packet": "FAIL: materialized_base_reconciliation_evidence_mismatch",
+    "workspace": "FAIL: materialized_base_reconciliation_evidence_mismatch",
+    "negative_control": "PASS: invalid frozen reconciliation binding rejected by both packet and workspace paths"
+  },
+  "other_gates": {
+    "specified_regression_suite": "COLLECTION_ERROR: jsonschema unavailable in available .venv-gate0; no environment mutation",
+    "atlas_verifier": "FAIL: launch overlay base/generation mismatch for H3-C03",
+    "workspace_verifier": "FAIL: branch not main; reference-pack source/map integrity INPUT_NOT_AVAILABLE; pre-existing exact-B paths multi_source_index.py and semantic_index.py flagged unauthorized",
+    "git_diff_check": "PASS", "gitleaks_exact_candidate_range": "PASS"
+  },
+  "blockers": [
+    "The frozen dependency-closure reconciliation record lacks the manifest_sha256 binding required by the C03 materialized-base validator, preventing packet and workspace authentication.",
+    "The atlas verifier rejects the B generation head against the overlay base/generation relationship.",
+    "The required regression suite cannot collect because the available gate environment lacks jsonschema.",
+    "Workspace verifier reports pre-existing baseline and source-authority findings; no verifier, allowlist, or reference-pack edits were permitted."
+  ],
+  "scope": "No C03 product behavior, scripts, tests, canonical authority, other-area refs, dispatch state, C04/C05 unlock, or allowlists were changed.",
+  "created_at": "2026-10-06T07:10:36Z"
+}

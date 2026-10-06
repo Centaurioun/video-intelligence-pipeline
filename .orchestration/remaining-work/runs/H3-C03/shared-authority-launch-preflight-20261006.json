@@ -1,0 +1,67 @@
+{
+  "schema_version": "h3-c03-launch-preflight-evidence.v1",
+  "task_id": "H3-C03",
+  "candidate_head": "3f52d4bafb8e6413203fee62a286a41a099f4f61",
+  "status": "BLOCKED",
+  "packet_preflight": {
+    "status": "FAIL",
+    "checks": {
+      "dependencies": "MATCH",
+      "contract_fingerprints": "MATCH",
+      "contract_transition_ledger": "VALID",
+      "core_hash": "ecf688848892e4072f9f17324a6aa379c6c0a3fc8bf9947af87e49b462aa115a",
+      "lane": "BUILD"
+    },
+    "problems": [
+      "materialized_base_reconciliation_evidence_mismatch"
+    ],
+    "reason": "Frozen H3-C03 reconciliation record lacks required manifest_sha256 field and does not bind all fields expected by scripts/remaining_work_materialized_base.py."
+  },
+  "workspace_preflight": {
+    "status": "FAIL",
+    "worktree": "/private/tmp/c03-shared-authority-workspace-A-0033",
+    "head": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "problems": [
+      "materialized_base_reconciliation_evidence_mismatch"
+    ]
+  },
+  "negative_control": {
+    "status": "PASS_REJECTED_INVALID_RECONCILIATION",
+    "evidence": "Both packet and workspace preflight rejected the frozen record as materialized_base_reconciliation_evidence_mismatch because the record does not contain the required manifest_sha256 binding; workspace projection was not authenticated/applied."
+  },
+  "launch_pack": {
+    "manifest_path": ".orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    "manifest_sha256": "8201d8728879eb2bb7b9ce63fd133eef663d1ee8387883b7f707cee2427e4d48",
+    "generated_at_head": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "entries": [
+      "H3-C03"
+    ],
+    "excluded_in_flight_task_ids": [
+      "H3-E02"
+    ],
+    "prompt_sha256": "b4b48b928611d99bac85a80e0f98d72e34441c86bb5e6fd77caf9c778c5f6984"
+  },
+  "required_regression_suite": {
+    "status": "COLLECTION_ERROR",
+    "command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+    "observed_interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "error": "ModuleNotFoundError: No module named jsonschema; no environment changes made."
+  },
+  "atlas_verifier": {
+    "status": "FAIL",
+    "errors": [
+      "launch overlay base/generation mismatch for H3-C03"
+    ]
+  },
+  "workspace_verifier": {
+    "status": "FAIL",
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE",
+      "unauthorized source paths src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py (pre-existing exact-B product paths); verifier and allowlists left unchanged"
+    ]
+  },
+  "diff_check": "PASS",
+  "gitleaks": "PASS: 1 commit scanned, no leaks found",
+  "scope_note": "No C03 product implementation, verifier, test, canonical authority, or allowlist paths were changed."
+}
