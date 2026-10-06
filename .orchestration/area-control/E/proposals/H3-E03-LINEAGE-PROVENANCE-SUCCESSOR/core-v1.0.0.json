@@ -48,27 +48,33 @@
     "consumed_contracts": [
       {
         "id": "vip_fvs_real_plan_accepted_v2",
-        "fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+        "fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+        "fingerprint_kind": "git_blob_sha1"
       },
       {
         "id": "vip_fvs_review_bundle",
-        "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+        "fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+        "fingerprint_kind": "git_blob_sha1"
       },
       {
         "id": "vip_fvs_human_decision",
-        "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+        "fingerprint": "ab57eede1c435d8d209f3a6160338876152199e0",
+        "fingerprint_kind": "git_blob_sha1"
       },
       {
         "id": "gate3_plan",
-        "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f"
+        "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+        "fingerprint_kind": "git_blob_sha1"
       },
       {
         "id": "canonical_contracts",
-        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "fingerprint_kind": "git_blob_sha1"
       },
       {
         "id": "e04_frozen_core",
-        "fingerprint": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34"
+        "fingerprint": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+        "fingerprint_kind": "git_blob_sha1"
       }
     ],
     "prohibited_scope": [

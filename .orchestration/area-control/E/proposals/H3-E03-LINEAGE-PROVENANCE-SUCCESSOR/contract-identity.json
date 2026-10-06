@@ -37,43 +37,57 @@
       "id": "vip_fvs_real_plan_v1_v2",
       "ref": "9258dfcbb033e63d5658da49532879a28f3bec91",
       "path": "src/vip_fvs/real_plan.py",
-      "fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+      "fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+      "fingerprint_kind": "git_blob_sha1"
     },
     {
       "id": "vip_fvs_review_bundle",
-      "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "ref": "9258dfcbb033e63d5658da49532879a28f3bec91",
       "path": "src/vip_fvs/review_bundle.py",
-      "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+      "fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
+      "fingerprint_kind": "git_blob_sha1"
     },
     {
       "id": "vip_fvs_human_decision",
-      "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "ref": "9258dfcbb033e63d5658da49532879a28f3bec91",
       "path": "src/vip_fvs/human_decision.py",
-      "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+      "fingerprint": "ab57eede1c435d8d209f3a6160338876152199e0",
+      "fingerprint_kind": "git_blob_sha1"
     },
     {
       "id": "gate3_plan",
       "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
       "path": "src/gate3/plan.py",
-      "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f"
+      "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+      "fingerprint_kind": "git_blob_sha1"
     },
     {
       "id": "gate3_placement",
       "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
       "path": "src/gate3/placement.py",
-      "fingerprint": "edd5a90243a1b05a768e3f7f901ea5a9091fe154"
+      "fingerprint": "edd5a90243a1b05a768e3f7f901ea5a9091fe154",
+      "fingerprint_kind": "git_blob_sha1"
     },
     {
       "id": "canonical_contracts",
       "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
       "path": "docs/architecture/CANONICAL_CONTRACTS.md",
-      "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "fingerprint_kind": "git_blob_sha1"
     },
     {
       "id": "e04_core",
       "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
       "path": ".orchestration/remaining-work/prompts/H3-E04/core.json",
-      "fingerprint": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34"
+      "fingerprint": "257cbdf41407c1df461afc92cdd2c3d2dd3cae34",
+      "fingerprint_kind": "git_blob_sha1"
+    },
+    {
+      "id": "vip_fvs_local_preview_consumer",
+      "ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+      "path": "src/vip_fvs/local_preview.py",
+      "fingerprint": "65b99260c220ff9f0b8de132b1a104589572a43c",
+      "fingerprint_kind": "git_blob_sha1"
     }
   ],
   "digest_contract": {
@@ -111,5 +125,10 @@
     "proposal_path": "docs/agent-runs/run-20261006-h3-e03-lineage-provenance-authority-proposal/proposal.json",
     "observation": "Proposal records accepted E03 core blob correctly but names overlay blob bfa76df687e8a48289504540b35d63bf01e507c0, which is not present at accepted E03 SHA. Accepted SHA overlay-successor-001 is 7a737e235ce2836d58636bec19ebfbf200bb8f5a. Proposal also names E04 overlay blob 878cb1f94db3e405ec6ae085799f269884ef7d7c; no E04 overlay exists at main/base SHA. This design uses the accepted E03 core and overlay-successor-001 by exact accepted SHA, and main/base E04 core only. No coordination-ref overlay is treated as project authority.",
     "authority_effect": "Proposal remains architecture evidence only. The separately named owner authorization receipt is the authorization source."
+  },
+  "schema_authority": {
+    "path": "schemas/vip_fvs/real_plan.json",
+    "status": "NOT_PRESENT_AT_BASE_SHA",
+    "disposition": "No new or existing JSON schema is claimed as governing; format contract is frozen by this versioned design and serializer/readback contract."
   }
 }

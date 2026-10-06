@@ -37,7 +37,7 @@
     }
   ],
   "DESIGN_DISPOSITION": "Separate vip_fvs.real_plan.v3 envelope with exact ordered per-placement lineage, outer canonical record_digest binding, explicit lineage builders/rebind API, unchanged Gate-3 plan_digest and v1/v2 digest/read rules; legacy lineage unavailable and rebind refuses.",
-  "AUTHORITY_RECONCILIATION": "Used accepted E03 core and overlay-successor-001 at accepted SHA. Proposal overlay pin was mismatched and recorded in contract identity; no coordination-ref overlay was used as project authority. Used main/base E04 core only.",
+  "AUTHORITY_RECONCILIATION": "Used accepted E03 core and overlay-successor-001 at accepted SHA. Proposal overlay pin was mismatched and recorded in contract identity; no coordination-ref overlay was used as project authority. Used main/base E04 core only. Follow-up exact source map corrected ReviewBundle and HumanDecision fingerprints to accepted E03 SHA (dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3, a9864ca780cf0fb1022a4af66dffdd05fb0fba67, ab57eede1c435d8d209f3a6160338876152199e0); confirmed no real-plan schema exists at base and added no schema. Git blob fingerprints are explicitly labeled git_blob_sha1.",
   "CONTRACT_DELTAS": [],
   "PROBLEMS": [],
   "DURABLE_HANDOFF": {
@@ -46,9 +46,10 @@
     "terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-20261006-G01/g01.json",
     "frozen_core": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
     "overlay": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
-    "contract_identity": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json"
+    "contract_identity": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    "first_push_commit": "7e4a12fec7a67a7ac69d42fdf08ae83b73cb50ed"
   },
   "UNLOCKS": "Design package is ready for owner/area disposition. No implementation writer is dispatched or authorized by this receipt.",
-  "PUSH_STATUS": "READY_FOR_FRESH_FETCH_AND_NON_FORCE_PUSH",
+  "PUSH_STATUS": "NON_FORCE_PUSHED; origin/design/h3-e03-lineage-successor-20261006-g01 matched 7e4a12fec7a67a7ac69d42fdf08ae83b73cb50ed before this receipt reconciliation.",
   "WORKSPACE_VERIFIER_DISPOSITION": "Required pre-push workspace verifier was run. Its high-confidence secret scan passed. Three repository-wide checks failed outside this task write domain: canonical-main branch assumption, reference-pack integrity unavailable, and local prototype .env.local fixture absent. No files outside task write domain were changed."
 }
