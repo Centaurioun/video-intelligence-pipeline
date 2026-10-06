@@ -1,0 +1,100 @@
+{
+  "schema_version": "area-worker-terminal-receipt.v1",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2",
+  "worker_generation": "areaC-v3-20261006-0062",
+  "area": "C",
+  "terminal_status": "DONE",
+  "candidate": {
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "candidate_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "candidate_tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+    "remote_branch_sha_after_candidate_push": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "changed_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py",
+      "scripts/verify-remaining-work-atlas.py"
+    ],
+    "candidate_role": "tooling/test-support only; Task6 product candidate and prior receipts remain untouched"
+  },
+  "routing": {
+    "requested": {
+      "model_id": "gpt-6-luna",
+      "reasoning": "medium",
+      "source": "durable task packet and routing-correction follow-up"
+    },
+    "observed": {
+      "effective_model_id": "NOT_OBSERVED_BY_WORKER",
+      "effective_reasoning": "NOT_OBSERVED_BY_WORKER",
+      "note": "The worker received the correction specifying gpt-6-luna and medium; runtime telemetry exposing the effective model configuration was unavailable in this task context."
+    }
+  },
+  "environment": {
+    "python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "python_version": "Python 3.14.7",
+    "jsonschema_version": "4.26.0",
+    "gitleaks_version": "8.30.1",
+    "test_suite_overlay_worktree": "/private/tmp/c03-task6-plan-test-verifier-conflict-areaC-v3-0062-suite",
+    "test_suite_overlay_base_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "test_suite_overlay_paths": [
+      {
+        "path": "tests/scripts/test_remaining_work_contracts.py",
+        "source_commit": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "worktree_blob": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6",
+        "committed_in_candidate": false
+      },
+      {
+        "path": "tests/scripts/test_contract_transition_ledger_schema.py",
+        "source_commit": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "worktree_blob": "2c812a3a8722efb5627ab391541b7b8117bc4013",
+        "committed_in_candidate": false
+      }
+    ]
+  },
+  "evidence": {
+    "baseline_reproduction_before_test_edits": [
+      {
+        "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py -k \"controller_bootstrap_state_is_self_locating or batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b or c03_materialized_base\"",
+        "result": "FAIL: 1 failed, 64 deselected; controller launch_base_sha A=b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe differed from batch generated_at_head B=9296c5fd13ad3e09d020bc2d94d435959b70cdf2."
+      },
+      {
+        "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+        "result": "FAIL exit 2: two 'launch overlay base/generation mismatch for H3-C03' errors."
+      }
+    ],
+    "test_only_red_before_verifier_change": {
+      "test_worktree": "/private/tmp/c03-task6-plan-test-verifier-conflict-areaC-v3-0062-red",
+      "code_under_test": "scripts/verify-remaining-work-atlas.py from base fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py -k \"controller_bootstrap_state_is_self_locating or batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b or c03_materialized_base\"",
+      "result": "RED confirmed: 2 failed, 1 passed, 64 deselected. Both failures were the C03 canonical launch-verifier rejection ('launch overlay base/generation mismatch for H3-C03'); controller distinct-A/B binding and fail-closed checks passed."
+    },
+    "focused_green": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py -k \"controller_bootstrap_state_is_self_locating or batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b or c03_materialized_base\"",
+      "result": "GREEN: 3 passed, 64 deselected in 1.90s."
+    },
+    "full_required_five_file_suite": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "GREEN: 225 passed in 165.68s (0:02:45).",
+      "support_overlays": "Only the two specified Task4 files from 1c3725039b0b844249d7273a4aed4ffaf3f1650e were overlaid in the disposable worktree."
+    },
+    "canonical_atlas_verifier": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+      "result": "GREEN: exit 0; ATLAS-VERIFY status=PASS."
+    },
+    "diff_and_path_checks": {
+      "command": "git diff --check fbd3ae9691441c1de832a8c923084d8127b5d52e..HEAD; git diff-tree --no-commit-id --name-only -r HEAD",
+      "result": "GREEN: diff check clean; candidate commit contains exactly scripts/verify-remaining-work-atlas.py and tests/scripts/test_verify_remaining_work_atlas.py."
+    },
+    "secret_audit": {
+      "command": "gitleaks git --log-opts='fbd3ae9691441c1de832a8c923084d8127b5d52e..HEAD' --redact=100",
+      "result": "GREEN: 1 commit scanned, approximately 6905 bytes, no leaks found."
+    },
+    "remote_durability": {
+      "fetch_command": "git fetch --prune origin",
+      "push_command": "git push --set-upstream origin repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+      "result": "GREEN: new branch pushed without force; candidate local HEAD equals origin branch SHA 51bb7ee554bc1906d4f23ea48491f68d16128046."
+    }
+  },
+  "implementation_summary": "Both existing is_materialized_base_candidate calls in the launch verifier now receive the exact overlay_ref. Existing deep validation remains intact. Tests preserve the accepted frozen v1.0.2 snapshot and active v1.0.3 assertions, bind controller A and manifest B as distinct values, verify exact authenticated C03 materialization acceptance, and check ordinary, unauthenticated, stale, and wrong-overlay-ref rejection behavior.",
+  "created_at": "2026-10-06T13:16:00+03:00"
+}
