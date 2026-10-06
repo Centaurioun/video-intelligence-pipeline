@@ -935,6 +935,9 @@
     "verification_g02_verdict": "VERIFIED_FAIL_NOT_ADOPTED",
     "verification_g02_head": "7212b0eda3048fe7110107b0f5fad2b0d1db7482",
     "verification_g02_receipt": ".orchestration/worker-receipts/E/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G02/g02.json",
-    "verification_g03_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G03.json"
+    "verification_g03_task": ".orchestration/area-control/E/tasks/H3-E04-OVERLAY-SUCCESSOR-002-EXACT-VERIFY-20261006-G03.json",
+    "verification_g03_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "verification_g03_dispatch": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-verification-dispatch-20261006-g03.json",
+    "verification_g03_client_thread_id": "client-new-thread:b8245d14-3ce7-4d2a-b0e3-28d326e8dd8b"
   }
 }
