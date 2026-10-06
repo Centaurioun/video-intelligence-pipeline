@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:27:13+03:00",
   "coordination_ref": "refs/heads/controller/area/E",
-  "area_status": "RUNNING",
+  "area_status": "OWNER_ACTION_REQUIRED",
   "goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -322,7 +322,7 @@
     {
       "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G12",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+      "status": "TERMINAL_BLOCKED_AUTHORITY_PATH_WRITER_QUIESCENT",
       "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g12",
       "base_sha": "14eacfb15747928542a58060471eeac541f5860c",
       "base_tree": "cd45e4504e07039ccac73662b0ef56d7cdf28c8d",
@@ -340,7 +340,13 @@
       "task_packet_sha256": "9d7486c4f996fd4c1c18c207ad9dbd892cffed4dff7d9b2d5141db4e7ce936c8",
       "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-G12-product-writer-dispatch-20261007-g01.json",
       "client_thread_id": "client-new-thread:6de13d62-f3ee-481f-814e-11f155eb038c",
-      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA"
+      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+      "terminal_candidate_sha": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+      "terminal_candidate_tree": "066c21c669e3df4b69e04ae49ba6a9ab931061e4",
+      "remote_terminal_head": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+      "terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G12-terminal-reconciliation-20261007-G01.json",
+      "writer_quiescent": true,
+      "acceptance": "NOT_ACCEPTED"
     }
   ],
   "dependency_waits": [],
@@ -628,9 +634,11 @@
     ".orchestration/area-control/E/receipts/H3-E05-G12-product-writer-dispatch-20261007-g01.json",
     ".orchestration/area-control/E/receipts/H3-E05-G12-candidate-branch-precreation-20261007-g01.json",
     ".orchestration/area-control/E/receipts/H3-E05-G12-dispatch-worktree-checkpoint-20261007-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-g02-terminal-reconciliation-20261006-g02.json"
+    ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-g02-terminal-reconciliation-20261006-g02.json",
+    ".orchestration/area-control/E/receipts/H3-E05-G12-terminal-reconciliation-20261007-G01.json",
+    ".orchestration/area-control/E/receipts/OWNER-ACTION-E05-G12-RECEIPT-TEST-FIXTURES-20261007-G01.json"
   ],
-  "updated_at": "2026-10-06T16:27:11.634525+00:00",
+  "updated_at": "2026-10-06T16:29:38.828187+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -2068,5 +2076,14 @@
   },
   "latest_g06_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
   "latest_g09_postcandidate_gate_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g09-postcandidate-gates-reconciliation-20261007-g01.json",
-  "latest_g10_postcandidate_gate_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g10-postcandidate-gates-reconciliation-20261007-g11.json"
+  "latest_g10_postcandidate_gate_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g10-postcandidate-gates-reconciliation-20261007-g11.json",
+  "latest_g12_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G12-terminal-reconciliation-20261007-G01.json",
+  "latest_owner_action_packet": ".orchestration/area-control/E/receipts/OWNER-ACTION-E05-G12-RECEIPT-TEST-FIXTURES-20261007-G01.json",
+  "owner_action_required": {
+    "packet": ".orchestration/area-control/E/receipts/OWNER-ACTION-E05-G12-RECEIPT-TEST-FIXTURES-20261007-G01.json",
+    "minimum_decision": "Authorize or decline one versioned, test-only E05 remediation generation G13 from exact base c54bffa73d5975fcd641bb7b67b9a3bd742c298c that adds tests/vip_fvs/unit/test_real_preview_receipt.py to the exclusive write domain solely to update the two existing PASS fixtures with matching attempt_id and rerun the unchanged focused suite?",
+    "blocking_path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "g12_writer_quiescent": true,
+    "no_independent_e_tasks_remaining": true
+  }
 }

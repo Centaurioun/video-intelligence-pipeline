@@ -1,0 +1,43 @@
+{
+  "schema_version": "area-e-owner-action-packet-v1",
+  "receipt_id": "OWNER-ACTION-E05-G12-RECEIPT-TEST-FIXTURES-20261007-G01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "goal_id": "E03_SUCCESSOR_AUTHORITY_ADOPTION_AND_AREA_CONTINUATION",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "project_authority": {
+    "main_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "coordination_ref": "refs/heads/controller/area/E"
+  },
+  "preserved_dependencies": {
+    "E02": "accepted; prior terminal receipt unchanged",
+    "E03": "accepted successor 50065fd071c17b3d014c5e0990055511716dd374; accepted legacy candidate 9258dfcbb033e63d5658da49532879a28f3bec91 preserved",
+    "E04": "accepted candidate 85dff1cdf97c4981b0911b08690a0fdfd2cf6286; generated/synthetic and non-production"
+  },
+  "g12_terminal_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-G12-terminal-reconciliation-20261007-G01.json",
+  "current_blocker": {
+    "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G12",
+    "status": "BLOCKED; terminal and writer quiescent",
+    "product_candidate_sha": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+    "product_candidate_tree": "066c21c669e3df4b69e04ae49ba6a9ab931061e4",
+    "terminal_head": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "reason": "Two existing receipt unit tests fail because their PASS artifact fixtures lack attempt_id; changing those fixtures is outside the frozen E05 write domain."
+  },
+  "minimum_owner_decision": {
+    "question": "Authorize or decline one versioned, test-only E05 remediation generation G13 from exact base c54bffa73d5975fcd641bb7b67b9a3bd742c298c that adds tests/vip_fvs/unit/test_real_preview_receipt.py to the exclusive write domain solely to update the two existing PASS fixtures with matching attempt_id and rerun the unchanged focused suite?",
+    "if_authorized": "Only that test path may be added; keep production code and all other paths frozen, require fresh independent review and exact verification of the resulting immutable candidate, and preserve all current protected boundaries.",
+    "if_declined": "Stop E05 at this authority boundary; preserve G12 candidate and terminal evidence unchanged."
+  },
+  "protected_boundaries": [
+    "No protected/archive media",
+    "No provider/cloud calls",
+    "No model changes/downloads",
+    "No production render/export",
+    "No Gate promotion",
+    "No canonical-main integration",
+    "No shared Atlas mutation",
+    "No force push"
+  ],
+  "independent_e_tasks_remaining": "NONE; E02, E03, and E04 are already reconciled and accepted.",
+  "created_at_utc": "2026-10-06T16:29:38.828103+00:00"
+}

@@ -1,0 +1,54 @@
+{
+  "schema_version": "area-e-peer-terminal-reconciliation.v1",
+  "receipt_id": "H3-E05-G12-TERMINAL-RECONCILIATION-20261007-G01",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G12",
+  "reconciled_at_utc": "2026-10-06T16:29:38.827579+00:00",
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g12",
+    "base_sha": "14eacfb15747928542a58060471eeac541f5860c",
+    "base_tree": "cd45e4504e07039ccac73662b0ef56d7cdf28c8d",
+    "product_sha": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+    "product_tree": "066c21c669e3df4b69e04ae49ba6a9ab931061e4",
+    "terminal_head": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "terminal_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "changed_paths": [
+      "src/vip_fvs/real_preview_receipt.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g12.json",
+      ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G12/g12.json"
+    ]
+  },
+  "terminal_receipt": {
+    "path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G12/g12.json",
+    "status": "BLOCKED",
+    "worker_mode": "PEER_THREAD",
+    "remote_commit_contains_receipt": true,
+    "receipt_push_field": "TERMINAL_RECEIPT_PENDING_PUSH (stale; remote terminal head c54bffa confirms receipt is present)"
+  },
+  "verification_evidence": {
+    "tdd_red_on_exact_base": "PASS: both missing-attempt_id artifact omission cases failed to raise ValueError on exact G12 base before source edit",
+    "implementation": "Requires non-empty string attempt_id in each referenced verifier and technical_qc PASS artifact and exact equality with receipt attempt_id",
+    "focused_suite": "57 passed, 2 failed",
+    "failing_tests": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py::test_succeeded_receipt_requires_pass_attempt_agreement_and_artifact_digests",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py::test_succeeded_receipt_revalidates_output_and_root"
+    ],
+    "failure_cause": "Existing PASS artifact fixtures omit attempt_id and now conflict with fail-closed behavior",
+    "changed_product_paths_within_G12_write_domain": true
+  },
+  "authority_boundary": {
+    "G12_allowed_product_paths": [
+      "src/vip_fvs/real_preview_receipt.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ],
+    "required_test_path_outside_frozen_domain": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "G10_parent_task_write_domain_also_excludes_required_test_path": true,
+    "scope_widened": false
+  },
+  "writer_quiescent": true,
+  "candidate_acceptance": "NOT_ACCEPTED; G12 did not reach green",
+  "controller_disposition": "The implementation follows the blocking G11 review finding, but the full frozen suite requires updating two fixtures in an unauthorized test path. Do not modify that path or dispatch another writer until owner authority is explicit."
+}
