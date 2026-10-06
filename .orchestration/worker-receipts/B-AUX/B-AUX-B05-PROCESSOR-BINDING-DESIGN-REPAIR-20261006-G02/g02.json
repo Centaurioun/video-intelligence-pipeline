@@ -1,0 +1,85 @@
+{
+  "schema_version": "b-aux-peer-worker-receipt-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "gpt-6-luna", "reasoning": "medium"},
+  "observed_routing": {"model": "NOT_OBSERVED", "reasoning": "NOT_OBSERVED"},
+  "terminal_status": "DONE",
+  "base": {
+    "sha": "51eadb4f5dfb25f66394e09cba39832faa357b15",
+    "tree": "b7f52563458c4723f1edf22ac3f47176e1528d99"
+  },
+  "candidate": {
+    "branch": "planning/baux-processor-binding-design-repair-20261006-g02",
+    "sha": "472d27a44911773127559fe934d7784e857b5e2e",
+    "tree": "45cbfe00baf729820330cf53a97e3424bf8ccf72"
+  },
+  "changed_paths": [
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design-repair-baux-20261006-g02.md",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.v3-baux-20261006-g02.json",
+    "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g02.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REPAIR-20261006-G02/g02.json"
+  ],
+  "artifacts": {
+    "memo": "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/design-repair-baux-20261006-g02.md",
+    "schema": "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/schema.proposal.v3-baux-20261006-g02.json",
+    "checklist": "docs/agent-runs/run-20261005-h3-b05-processor-binding-v1-design/owner-decision-checklist-repair-baux-20261006-g02.md"
+  },
+  "authority_refs": [
+    {"ref": "task packet and B-AUX coordination HEAD", "sha": "1115921628c8e1e069cda0a961ff95b17e73adb2"},
+    {"ref": "exact v2 proposal memo/schema/checklist", "sha": "1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2"},
+    {"ref": "G02 independent processor-binding review memo and receipt", "sha": "6d0868e11a2a614c07e7980374ea74b963a763cf"},
+    {"ref": "G02 independent review receipt terminal artifact", "sha": "b669e7a457dd6713c28c6f4b20f3eb737919ce69"},
+    {"ref": "original v1 proposal/schema/Gen3 coverage map", "sha": "4af4c90d47eac0531191c11c76516c2590d70e37"},
+    {"ref": "processor repair G01 terminal reconciliation", "sha": "5dd2f0f80359b030c6a37fc8098e9ff6c8d2ff04"},
+    {"ref": "Manifest-v2 frozen schema", "sha": "a0d0977cefaa5e027510edc3bdf3dc9a23f871eb"},
+    {"ref": "G03 subject mapping proposal", "sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa"},
+    {"ref": "G04 amended identity owner packet", "sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3"},
+    {"ref": "G04 identity packet review", "sha": "9bbfd7baef4c17b4d0191b08bff4b18645a097fd"},
+    {"ref": "Gen3 processor evidence anchor", "sha": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d"},
+    {"ref": "T3 schema and record interface cited by G03/G04", "sha": "2ed1f1446987142a3fec6690f5ecc6a60cee6825"},
+    {"ref": "approved benchmark source refs cited by G04", "sha": "cab6a51e9018330012c77d495ddcc9b0955a9e8f; 1a110f8f6a628c7ab3a54f31eea02472be5ca53f"},
+    {"ref": "T4/T5 preflight refs cited by G04", "sha": "05a565be5165db5b24495c5155bbc96800f29f99; 197dd9d3bafb22da1d8e72dcf89293136fb62c36"}
+  ],
+  "finding_dispositions": {
+    "PB-01a": "ADDRESSED: enabled rescaling structurally requires a number; disabled requires explicit NOT_APPLICABLE; strict finite-number rejection is stated as a required parser invariant before schema validation/canonicalization.",
+    "PB-01b": "ADDRESSED STRUCTURALLY: closure status separates CLOSURE_COMPLETE and EXACT_VERSION_FALLBACK_INCOMPLETE; exact version, distribution/build identity, execution ID/reference and fallback incompleteness reason are represented. Authenticated same-execution linkage is required by prose; unauthenticated linkage or unsupported fallback fails closed. Owner authority remains pending.",
+    "PB-01c": "ADDRESSED PROVISIONALLY: deterministic selected_component_id selects exactly one fixed inventory component; exact four-field Manifest projection equality is stated; null/unobserved Manifest revision or implementation_digest fails closed. Mapping remains owner/versioned-authority bound.",
+    "PB-02": "ADDRESSED WITH OPEN VOCABULARY: tautological and duplicate padding conditions removed; enabled/disabled pad_to_multiple_of semantics stated. Resampling vocabulary is explicitly unresolved and enabled resize is inadmissible until owner/versioned authority closes it; no API values invented.",
+    "PB-03": "PRESERVED AS PROVISIONAL: subject-level placement and distinct projection equality checks remain pending independent G03/G04 owner review/adoption; no identity semantics selected."
+  },
+  "status_boundaries": {
+    "t1_PROCESSOR_BINDING": "STILL_VERIFIED",
+    "future_candidate_identity_processor_binding": "INCOMPLETE",
+    "gen3_establishes_implementation_closure": false
+  },
+  "forbidden_action_attestations": {
+    "candidate_identity_digest_computed": false,
+    "processor_binding_digest_computed": false,
+    "candidate_admission_decision_made": false,
+    "t4_t5_dispatched": false,
+    "model_execution_or_download": false,
+    "provider_cloud_or_external_evidence_activity": false,
+    "protected_media_access": false,
+    "canonical_main_atlas_contract_registry_or_coordination_ref_mutated": false,
+    "historical_v1_v2_or_approved_schema_product_test_code_edited": false
+  },
+  "verification": {
+    "exact_base_sha_tree": "PASS",
+    "candidate_proposal_commit_and_tree": "PASS",
+    "schema_json_parse": "PASS",
+    "targeted_structural_checks": "PASS: two rescale branches, two nonduplicate padding branches, and explicit closure statuses",
+    "schema_meta_validation": "NOT_RUN: Python jsonschema module unavailable",
+    "git_diff_check": "PASS",
+    "tests": "NOT_RUN: documentation/schema proposal only; no implementation or tests authorized",
+    "write_domain": "PASS: only the four packet-assigned paths"
+  },
+  "push": {
+    "status": "PENDING_NON_FORCE_PUSH",
+    "remote": "origin",
+    "method": "planned non-force push; if SSH authentication/signing fails, use only command-scoped HTTPS gh credential helper and command-scoped commit.gpgsign=false after signer failure",
+    "remote_head_sha": null,
+    "remote_head_tree": null
+  },
+  "created_at": "2026-10-06T21:30:00+03:00"
+}
