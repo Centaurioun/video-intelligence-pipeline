@@ -1,0 +1,40 @@
+{
+  "schema_version": "area-e-prewriter-history-reconciliation.v1",
+  "receipt_id": "H3-E05-prewriter-history-reconciliation-20261007-g02-g03",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "git_observed_outcomes": [
+    {
+      "generation": "G02_REVIEW",
+      "branch": "review/h3-e05-prewriter-package-20261007-g02",
+      "head": "b27781007dbf1dde03208c6c558ac0577bb3e589",
+      "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G02/g02.json",
+      "receipt_blob": "507c517de7c167c1a0596b7c211267d6cd91dace",
+      "observed_status": "NEEDS_WORK",
+      "controller_disposition": "receipt path absent from write allowlist"
+    },
+    {
+      "generation": "G03_REVIEW",
+      "branch": "review/h3-e05-prewriter-review-20261007-g03",
+      "head": "9295368153dcc9d9d96db4b1aeffb254eab7cb36",
+      "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-REVIEW-20261007-G03/g03.json",
+      "receipt_blob": "9326e2c0310816f42f6001dc11f8e6319918e442",
+      "observed_status": "APPROVE_SUPERSEDED",
+      "controller_disposition": "G03 writer packet later invalidated by exact G04 SHA-1 blob type check"
+    },
+    {
+      "generation": "G03_EXACT_VERIFY",
+      "branch": "verification/h3-e05-prewriter-package-20261007-g03",
+      "head": "0a45f85505ac456e8c8be4bfdedb0a83c71df9ef",
+      "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-PREWRITER-EXACT-VERIFY-20261007-G03/g03.json",
+      "receipt_blob": "e29dc685f28afb35212a9e54258132bff031d91c",
+      "observed_status": "VERIFIED_PASS_SUPERSEDED",
+      "controller_disposition": "did not distinguish SHA-256 content digest from Git blob ID; exact G04 verifier found false pin"
+    }
+  ],
+  "status": "RECONCILED_SUPERSEDED",
+  "current_gate": "G05",
+  "writer_dispatch": "NOT_AUTHORIZED_UNTIL_G05_EXACT_VERIFIED_PASS",
+  "note": "All worker outcomes are read from fetched remote branches and exact receipt blobs; older pass/review results apply only to their exact superseded packet generation."
+}
