@@ -1,0 +1,26 @@
+{
+  "TASK": "H3-E04-G17-PREWRITER-REVIEW-20261006-G01",
+  "STATUS": "DONE",
+  "DISPOSITION": "APPROVE",
+  "REVIEWED_PACKET_ID": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17",
+  "REVIEWED_PACKET_BLOB": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+  "REVIEW_BRANCH": "review/h3-e04-g17-prewriter-20261006-g01",
+  "REVIEW_BASE": "bc4286f77879d2d3afbad48e4812dff5645faf00",
+  "CANDIDATE_BRANCH": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "CANDIDATE_HEAD": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "CANDIDATE_TREE": "6ba350f3cad51d1c25984f035a476b5f1ed531ed",
+  "FINDINGS": [],
+  "CHECKS": {
+    "EXACT_PACKET_AND_BASE": "PASS: G17 packet blob is c372bbaab3b8eda62f115431b986bb0af17c29e7 at the pinned controller packet base; implementation base 3eb604b7ac609a176bba5663f72a76bf9e6997bc resolves to tree 6ba350f3cad51d1c25984f035a476b5f1ed531ed.",
+    "ACCEPTED_E03_LINEAGE": "PASS: accepted E03 v3 commit 50065fd071c17b3d014c5e0990055511716dd374 exists, its tree is a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b, it is an ancestor of the G17 integration base, and its src/vip_fvs/real_plan.py blob is d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df. The exact source exposes rebind_real_plan_selections.",
+    "CONSUMER_RECONCILIATION_SUCCESSOR": "PASS: G17 cites append-only G02 successor .orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json at blob 35507233627f4936239dd2bebda7ebbb604a7420. It binds the accepted E03 v3 SHA/tree/source blob and the vip_fvs_real_plan fingerprint transition dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3 -> d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df.",
+    "HISTORICAL_TYPO_AND_CORRECTION": "PASS: G02 explicitly supersedes G01 while preserving the historical mistyped SHA 50065fd071c17b3d5658da49532879a28f3bec91. The prior pin-correction receipt identifies that value and the correct accepted SHA/tree/source blob; G17 references G01 only as prior history and G02 as current reconciliation authority.",
+    "FROZEN_CORE_AND_OVERLAY": "PASS: frozen E04 core JSON blob is 257cbdf41407c1df461afc92cdd2c3d2dd3cae34. Successor overlay proposal/adopted overlay blob is d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd; the adoption receipt records ADOPTED_AFTER_REVIEW_AND_EXACT_VERIFICATION, matching accepted E03 v3 pins and unchanged core. G17 does not authorize core/overlay edits.",
+    "UNIQUE_EXCLUSIVE_PATHS": "PASS: G17 candidate branch, generation-specific lane record, generation-specific terminal receipt, and this review's unique receipt path are distinct. Its allowed write paths enumerate only the exact consumer code/test files plus the exact g17 lane/terminal receipt files; no directory grants or prior-generation lane/receipt paths are included. Forbidden paths preserve E03, schemas, frozen authority, Atlas/shared registry, other areas, canonical main, protected media, and production artifacts.",
+    "TESTS_AND_TDD": "PASS: required generated two-placement target, unit/synthetic regressions, generated real-tool integration suite, and diff check are explicit. Preimplementation RED is bound to the exact candidate base SHA/tree and says earlier g11/g12 evidence is insufficient. FFMPEG_HEAVY=2 is specified for generated real-tool integration.",
+    "PROHIBITIONS_AND_SCOPE": "PASS: task is limited to the frozen E04 multi-placement local NON_PRODUCTION_PREVIEW consumer. Provider/cloud, protected/archive media, model changes/downloads, production render/export, Gate promotion, shared Atlas mutation, upstream E03/schema changes, and Gate-3 plan_digest/EditPlanRevision semantic changes are prohibited.",
+    "G16_FAILURE_PRESERVED": "PASS: G17 records g16 review APPROVE, exact verification VERIFIED_FAIL_AUTHORITY_RECORD_INCONSISTENCY, and no candidate writer dispatch; its stated correction is the immutable G01 typo resolved by the append-only G02 successor. G17 supersedes rather than rewrites g16 evidence.",
+    "NO_PRODUCT_EDITS": "PASS: reviewer changed only this unique terminal review receipt."
+  },
+  "DURABLE_HANDOFF": "G17 prewriter review is approved. The independent exact-verification gate remains separately required by the G17 task. This receipt is immutable after terminal commit."
+}
