@@ -1,0 +1,17 @@
+{
+  "reconciliation_id": "H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-RECONCILIATION-20261006-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+  "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "review_branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
+  "review_branch_head": "010d3cc25b36e8fbb913a16b52816df18cf233b0",
+  "review_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
+  "review_verdict": "APPROVE",
+  "reviewer_worker_mode": "PEER_THREAD",
+  "changed_review_branch_path": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json"
+  ],
+  "review_worker_reran_tests": false,
+  "test_rerun_requirement": "EXACT_VERIFIER_MUST_RUN_FOCUSED_MODULES",
+  "disposition": "REVIEW_GATE_PASS; candidate remains unaccepted pending exact verification and consumer reconciliation"
+}

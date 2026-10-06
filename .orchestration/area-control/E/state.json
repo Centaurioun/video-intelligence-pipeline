@@ -838,15 +838,19 @@
       "worker_mode": "PEER_THREAD",
       "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
       "branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
-      "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
-      "client_thread_id": "client-new-thread:ec472cd5-8c33-4c63-9a73-548b93a2df84"
+      "status": "APPROVE_RECONCILED",
+      "client_thread_id": "client-new-thread:ec472cd5-8c33-4c63-9a73-548b93a2df84",
+      "review_head": "010d3cc25b36e8fbb913a16b52816df18cf233b0",
+      "review_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
+      "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-candidate-review-reconciliation-20261006-g01.json",
+      "review_reran_tests": false
     },
     "exact_verification": {
       "task_packet": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G01.json",
       "worker_mode": "PEER_THREAD",
       "branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g01",
       "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
-      "status": "PREPARED_AWAITING_COMPLETION_RECEIPT_AND_REVIEW_RECEIPT"
+      "status": "READY_FOR_DISPATCH"
     }
   }
 }
