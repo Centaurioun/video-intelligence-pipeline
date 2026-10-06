@@ -1,0 +1,27 @@
+{
+  "schema_version": "area-controller-gate-reconciliation-v1",
+  "task_id": "H3-E04-AUTHORITY-EXACT-VERIFY-20261006-g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_OBSERVED_BY_HARNESS",
+  "result": "VERIFICATION=VERIFIED_PASS",
+  "receipt_branch": "verification/h3-e04-successor-authority-20261006-g01",
+  "receipt_commit": "294b9f2ecac710c074a98973b2e9d269d44d9637",
+  "receipt_tree": "17e3eed1fda4e97d94a00890b4c274e411807a17",
+  "receipt_path": ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-EXACT-VERIFY/g01.json",
+  "subject_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+  "checks": {
+    "proposal_blob_identity": "PASS",
+    "accepted_E03_SHA_tree_and_output_blob": "PASS",
+    "H3_E04_frozen_core_blob_and_companion_digest_unchanged": "PASS",
+    "old_to_new_real_plan_fingerprint_exact": "PASS",
+    "all_other_consumed_fingerprints_preserved": "PASS",
+    "proposal_scope_and_no_launch_boundary": "PASS",
+    "no_global_or_product_mutation": "PASS"
+  },
+  "overlay_adopted": false,
+  "H3_E04_writer_dispatched": false,
+  "next_gate": "Independent task-local authority review",
+  "reconciled_at": "2026-10-06T04:30:20Z"
+}

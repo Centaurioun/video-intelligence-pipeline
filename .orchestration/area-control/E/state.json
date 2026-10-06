@@ -35,20 +35,6 @@
       "subject_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
       "thread_id": "01a10f76-b03f-7a51-9969-ea3e9b44e245",
       "observed_routing": "NOT_EXPOSED_BY_HARNESS"
-    },
-    {
-      "task_id": "H3-E04-AUTHORITY-EXACT-VERIFY-20261006-g01",
-      "role": "EXACT_OVERLAY_CANDIDATE_VERIFICATION",
-      "status": "DISPATCHED",
-      "worker_mode": "PEER_THREAD",
-      "candidate_branch": "verification/h3-e04-successor-authority-20261006-g01",
-      "task_packet": ".orchestration/area-control/E/tasks/H3-E04-AUTHORITY-EXACT-VERIFY-20261006-g01.json",
-      "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-EXACT-VERIFY/g01.json",
-      "requested_model": "gpt-6-luna",
-      "requested_reasoning": "medium",
-      "subject_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
-      "thread_id": "01a10f76-b44b-7341-8ebc-905e4e3530b0",
-      "observed_routing": "NOT_EXPOSED_BY_HARNESS"
     }
   ],
   "dependency_waits": [],
@@ -130,9 +116,10 @@
     ".orchestration/area-control/E/receipts/H3-E04-successor-authority-proposal-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-authority-review-dispatch-20261006-g01.json",
     ".orchestration/area-control/E/receipts/H3-E04-authority-verify-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E04-overlay-proposal-preflight-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E04-overlay-proposal-preflight-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E04-overlay-exact-verification-reconciliation-20261006-g01.json"
   ],
-  "updated_at": "2026-10-06T07:28:51+03:00",
+  "updated_at": "2026-10-06T07:30:20+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
@@ -203,6 +190,20 @@
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
       "observed_routing": "NOT_OBSERVED"
+    },
+    {
+      "task_id": "H3-E04-AUTHORITY-EXACT-VERIFY-20261006-g01",
+      "result": "VERIFICATION=VERIFIED_PASS",
+      "gate_status": "PASS",
+      "worker_mode": "PEER_THREAD",
+      "receipt_branch": "verification/h3-e04-successor-authority-20261006-g01",
+      "receipt_commit": "294b9f2ecac710c074a98973b2e9d269d44d9637",
+      "receipt_tree": "17e3eed1fda4e97d94a00890b4c274e411807a17",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E04-AUTHORITY-EXACT-VERIFY/g01.json",
+      "subject_overlay_blob": "878cb1f94db3e405ec6ae085799f269884ef7d7c",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_routing": "NOT_OBSERVED_BY_HARNESS"
     }
   ],
   "active_authority": {
@@ -229,7 +230,7 @@
   },
   "authority_frontier": {
     "task_id": "H3-E04",
-    "status": "SUCCESSOR_FINGERPRINT_RECONCILIATION_PENDING_INDEPENDENT_GATES",
+    "status": "EXACT_VERIFIED_PENDING_INDEPENDENT_REVIEW",
     "accepted_predecessor_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
     "old_consumed_fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
     "proposed_fingerprint": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
