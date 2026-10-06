@@ -531,7 +531,7 @@ Therefore `scripts/preflight-remaining-work-launch.py` may be amended narrowly:
 
 A materialized overlay that fails packet authentication must never receive this exception.
 
-### 9.3 Stale-base refusal
+### 9.4 Stale-base refusal
 
 If any of the following drift before launch:
 
