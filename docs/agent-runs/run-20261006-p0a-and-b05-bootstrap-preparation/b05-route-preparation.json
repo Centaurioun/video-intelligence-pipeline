@@ -20,7 +20,7 @@
     "area_c_state": "controller/area/C@6f99273782bc800f29940a4dad445a44db1b9947 remains WAITING_EXTERNAL_DEPENDENCY and has not reconciled response 0004.",
     "baux_current_ref_sha": "1829ff5c8011507c55ab46bbacef6ed8f6d0721d",
     "baux_current_state_observation": {
-      "last_confirmed_baux_ref_sha": "2b50ba63dfda27e0445929dbc9f9616f67d80549",
+      "last_confirmed_baux_ref_sha": "7bb1f5e720386795369e86cef2698a3ff4915b68",
       "last_confirmed_coordination_state": "B-AUX-B05-V2-DESIGN-VERIFY-001 dispatched; controller working tree subsequently recorded repair 006 dispatch",
       "verification_001": {
         "candidate_sha": "670cca979156cf5399d5d56491bb9d5aecb9546e",
@@ -41,7 +41,7 @@
         "durability": "Candidate and worker handoff now reconciled in B-AUX coordination history; exact candidate remains not accepted pending design repair.",
         "fresh_review": "REQUIRED_AFTER_REPAIR; not observed yet"
       },
-      "handoff_status": "NOT_READY; accepted design alone is not the required B-AUX package handoff.",
+      "handoff_status": "NOT_READY",
       "product_execution": "NOT_PERFORMED",
       "coordination_active_task": "B-AUX-B05-V2-DESIGN-REPAIR-006; remote task packet still DISPATCHED with no terminal record at inspected ref",
       "coordination_reconciliation_needed": "Update repair 006 packet/state with terminal candidate SHA/tree, then dispatch independent review and exact verification against the repaired immutable candidate.",
@@ -101,7 +101,7 @@
         "worker_lane_commit_local_clean": true,
         "conclusion": "B-AUX versioned design candidate has passed its exact review and design-only verification gates."
       },
-      "next_baux_phase": "Independently review the exact plan candidate; then execute its bounded T1-T5 support implementation with task-specific peer lanes, and complete exact review/verification before handoff.",
+      "next_baux_phase": "Repair the implementation plan against findings, obtain fresh independent plan review, then run authorized bounded support implementation with exact per-task verification and fresh feature-level review.",
       "implementation_plan": {
         "task": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-001",
         "candidate_sha": "0085fcf0511a5d2f5e8ecf73467434b6e703669e",
@@ -114,6 +114,20 @@
         "checks": "Source path-at-commit, placeholders, scope, plan self-review, JSON receipt, and git diff check passed; project tests not applicable/not run.",
         "durability": "Local isolated candidate worktree only; not yet integrated into B-AUX coordination ref.",
         "independent_review": "NOT_YET_OBSERVED"
+      },
+      "plan_review": {
+        "task": "B-AUX-B05-V2-IMPLEMENTATION-PLAN-REVIEW-001",
+        "candidate_sha": "0085fcf0511a5d2f5e8ecf73467434b6e703669e",
+        "candidate_tree": "7a25d094ff0afb673024a1307bd79a629e4d4967",
+        "review_commit": "0814e7cfe70487f37c840ad843674b9fd2e8a86d",
+        "disposition": "NEEDS_REVISION",
+        "findings": [
+          "Define an executable JSON Schema validator and validation entrypoint.",
+          "Define shared interface types/result variants, including the Manifest-v2 input seam and pre-identity versus identity-bound outcomes.",
+          "Name tests for owner attestation status/timestamp rules and gate-specific PASS checks."
+        ],
+        "plan_candidate_status": "not approved for implementation until revised and re-reviewed",
+        "tests_or_schema_validation": "NOT_RUN_BY_REVIEW_PACKET"
       }
     },
     "latest_design_review": {
@@ -137,7 +151,7 @@
     "Retain exclusive ownership of src/vip_fvs/cli.py; reconcile Area C so C05 stays serialized behind accepted H3-B05 and is requalified afterward.",
     "Only then execute the owner-authorized bounded local-synthetic T4/T5 packet."
   ],
-  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION. B-AUX design candidate bf04ee5f461085adadbcc32b54aa5f40d6e64dc5/tree cf35ec85853dd70d3094c52af9c6a0e29b37247c passed independent review APPROVE and exact design verification VERIFIED_PASS on that same candidate. A writer produced implementation-plan candidate 0085fcf0511a5d2f5e8ecf73467434b6e703669e with its checks passing; it remains in a local isolated worktree and awaits independent review. B-AUX support implementation, fresh candidate review/verification, and remotely durable READY handoff remain outstanding. P0A current-main root remains gated by A06/A07 incompatibility disposition.",
+  "current_disposition": "NO H3-B05 LAUNCH OVERLAY OR PRODUCT EXECUTION. The B-AUX design candidate bf04ee5f461085adadbcc32b54aa5f40d6e64dc5/tree cf35ec85853dd70d3094c52af9c6a0e29b37247c passed independent design review APPROVE and exact design verification VERIFIED_PASS. The implementation-plan candidate 0085fcf0511a5d2f5e8ecf73467434b6e703669e/tree 7a25d094ff0afb673024a1307bd79a629e4d4967 received independent plan review NEEDS_REVISION (validator entrypoint, shared interfaces/result variants, and attestation/gate test mapping). Repair and fresh plan review are required before implementation. B-AUX package implementation, its exact acceptance gates, and durable READY handoff remain outstanding. P0A root remains gated by A06/A07 incompatibility.",
   "prohibited": [
     "No model download/acquisition.",
     "No provider/cloud calls or network retrieval of missing evidence.",
