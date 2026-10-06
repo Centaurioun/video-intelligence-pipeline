@@ -10,29 +10,28 @@
     "sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
   },
   "fresh_authority": {
-    "main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
-    "B_AUX_coordination": "2ef562b59631fc58de0cf7f29baf5c82fd33fe06",
-    "C_coordination_before_terminal_commit": "babb08b51233a5bc10bd3be04f279966d7593797"
+    "main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "B_AUX_coordination": "3feecea879169bae8ec6676ba67160b887bae9ca",
+    "remaining_work_authority": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "C_coordination_before_refresh": "6f99273782bc800f29940a4dad445a44db1b9947"
   },
   "completed": {
     "C03": "ACCEPTED_AND_CANONICALLY_ADOPTED; successor-enumeration/snapshot remains excluded under owner decision A in c03-successor-authority-owner-decision-20261006.json.",
     "C04": "EXACT_CANDIDATE_ACCEPTED; product SHA 5d482a1016b97d663c57ad31d8bac21c19c8c799/tree 07d6fbb8480240147b4a71a894d2f28d83ab5399; review APPROVE at 6d374c8c29620d1b58d2b759f17d5c9b8e6e8a4e; exact verification VERIFIED_PASS at f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd."
   },
   "blocked_frontier": {
-    "C05": "LOCKED; hard dependencies H3-C04 and H3-B05. C04 is accepted. Current main atlas has H3-B05 READY with candidate_generation=null and verification_ref=null; no adopted H3-B05 candidate evidence exists on main.",
-    "cross_area_owner": "B-AUX ownership/execution route for H3-B05 is being reconciled by immutable request REQ-20261006-C-BAUX-0004.",
-    "shared_cli_seam": "SEAM-C-B-AUX-H3B05-C05-001 records serial ownership for src/vip_fvs/cli.py because both H3-B05 and H3-C05 write that path."
+    "C05": "LOCKED; H3-C04 is VERIFIED on current main at 5d482a1016b97d663c57ad31d8bac21c19c8c799; H3-B05 remains READY with no candidate/verification/adoption.",
+    "cross_area_owner": "B-AUX response RESP-20261006-C-BAUX-0004 is NOT_OWNED. The current Remaining-Work controller has no H3-B05 dispatched task; wait for authorized H3-B05 source-root/dispatch/acceptance.",
+    "shared_cli_seam": "SEAM-C-SEAM-H3B05-C05-002 records exact serial write ownership of src/vip_fvs/cli.py: H3-B05 first, then C05 query-multi only after H3-B05 acceptance and C05 requalification."
   },
   "independent_C_work_remaining": [],
   "canonical_project_mutations": [],
-  "open_outbound_request_ids": [
-    "REQ-20261006-C-BAUX-0004"
-  ],
+  "open_outbound_request_ids": [],
   "open_seam_ids": [
-    "SEAM-C-B-AUX-H3B05-C05-001"
+    "SEAM-C-SEAM-H3B05-C05-002"
   ],
   "next_resume_condition": "Resume C scheduling when fresh Git evidence provides an accepted/adopted H3-B05 source candidate, or B-AUX replies with the exact responsible owner and route. Then freshly reconcile exact accepted C04/B05 identities, C05 contracts, and the CLI seam before any C05 dispatch.",
-  "created_at": "2026-10-06T20:52:00+03:00",
+  "created_at": "2026-10-07T02:13:35+03:00",
   "B_AUX_request_observation": {
     "request_id": "REQ-20261006-C-BAUX-0004",
     "observed_on_ref": "refs/heads/controller/area/B-AUX@2ef562b59631fc58de0cf7f29baf5c82fd33fe06",
@@ -42,5 +41,13 @@
       "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G01"
     ],
     "H3_B05_main_evidence": "still absent; H3-B05 is READY without candidate/verification on origin/main edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "B_AUX_support_package": {
+    "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "remote_status": "NOT_PUBLISHED",
+    "authority_status": "OWNER_ACTION_REQUIRED; eight paths unauthorized; not current H3-B05 acceptance"
   }
 }

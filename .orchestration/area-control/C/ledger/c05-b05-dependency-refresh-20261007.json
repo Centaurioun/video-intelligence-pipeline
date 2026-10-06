@@ -1,0 +1,92 @@
+{
+  "schema_version": "area-dependency-refresh.v1",
+  "area": "C",
+  "checked_at": "2026-10-07T02:13:35+03:00",
+  "canonical_main": {
+    "ref": "refs/heads/main",
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+  },
+  "remaining_work_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "effect_on_h3_b05": "The ref exists and is current, but does not itself make the unassigned H3-B05 Atlas node accepted or provide the missing B-AUX source-root witness."
+  },
+  "current_atlas": {
+    "H3_B05": {
+      "state": "READY",
+      "candidate_generation": null,
+      "verification_ref": null,
+      "adopted_candidate": null,
+      "owner_dispatch": "NOT_DISPATCHED; controller-state stage RECONCILED_NEXT_PACK_GENERATED_UNDISPATCHED, prompts_dispatched=false, next_task_id=null"
+    },
+    "H3_C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "candidate_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+      "verification_ref": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json"
+    },
+    "H3_C05": {
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "hard_dependencies": [
+        "H3-C04",
+        "H3-B05"
+      ]
+    }
+  },
+  "b_aux_current": {
+    "coordination_ref": "refs/heads/controller/area/B-AUX",
+    "head": "3feecea879169bae8ec6676ba67160b887bae9ca",
+    "area_status": "OWNER_ACTION_REQUIRED",
+    "active_tasks": [],
+    "terminal_dependency": "B05-V2-REMOTE-DURABLE-HANDOFF; eight src/b05_identity_v2 paths remain UNAUTHORIZED under fixed resolver; current_write_root=NONE; candidate push and Remaining-Work acceptance pending.",
+    "response_to_c_request": {
+      "request_id": "REQ-20261006-C-BAUX-0004",
+      "response_id": "RESP-20261006-C-BAUX-0004",
+      "response_commit": "a20028802b2f7f9272b059e98d54ed0c1368df67",
+      "response_visible_at_ref_head": "3feecea879169bae8ec6676ba67160b887bae9ca",
+      "disposition": "NOT_OWNED",
+      "route": "Remaining-Work owner/controller; exact H3-B05 owner not dispatched/observed."
+    },
+    "support_package": {
+      "proposal_id": "B-AUX-B05-V2-HANDOFF-20261007",
+      "proposal_status": "VERIFIED_PACKAGE_PENDING_CURRENT_SOURCE_ROOT_AND_REMAINING_WORK_ACCEPTANCE",
+      "branch": "baux/b05-v2-implementation-001",
+      "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+      "code_checkpoint_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+      "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
+      "remote_branch_status": "NOT_PUBLISHED",
+      "review": "APPROVE (PEER_THREAD)",
+      "exact_verification": "VERIFIED_PASS (PEER_THREAD)",
+      "required_tests": "112 passed",
+      "source_authority": "FAIL: eight new src/b05_identity_v2 files not authorized by current source ledger",
+      "adoption_status": "PENDING; not an accepted current H3-B05 candidate"
+    },
+    "p0a_root": {
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df"
+    }
+  },
+  "exact_shared_cli_boundary": {
+    "path": "src/vip_fvs/cli.py",
+    "H3_B05": "exclusive write-domain member for local index/query CLI in canonical H3-B05 v1.0.1 core; current owner dispatch is absent.",
+    "H3_C05": "exclusive write-domain member for the query-multi extension in canonical H3-C05 v1.0.1 core; C05 must preserve query-local and extend the accepted H3-B05 CLI.",
+    "ordering": "STRICTLY SERIAL. No C05 writer may touch the path before current H3-B05 has an authorized candidate, exact acceptance, and current source/adoption evidence. Afterward refresh contracts and C04/B05 identities, then dispatch C05 on an exact requalified base.",
+    "current_concurrent_writer": "NONE_OBSERVED; B-AUX explicitly NOT_OWNED and H3-B05 remains undispatched."
+  },
+  "c05_contracts_current_on_main": {
+    "match_frozen_core": true,
+    "fingerprints": {
+      "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+    }
+  },
+  "dispatch_disposition": "C05_NOT_DISPATCHED_AND_REMAINS_LOCKED. The B-AUX b4f4367 support package is not H3-B05 and cannot satisfy the H3-C05 hard dependency.",
+  "canonical_mutations": [],
+  "next_requalification": "Wait for Remaining-Work authority to dispatch/authorize H3-B05, for its exact candidate to pass current source authorization and become remotely durable/adoptable, and for current Atlas evidence to accept it. Then refresh H3-C04/H3-B05 identities, contracts, and sequential cli.py ownership before any C05 packet."
+}

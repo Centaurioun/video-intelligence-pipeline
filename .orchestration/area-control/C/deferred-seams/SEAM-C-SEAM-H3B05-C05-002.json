@@ -1,0 +1,62 @@
+{
+  "schema_version": "deferred-seam-v1",
+  "seam_id": "SEAM-C-SEAM-H3B05-C05-002",
+  "affected_areas": [
+    "C",
+    "SEAM"
+  ],
+  "conflict_dimensions": [
+    "FILE_OVERLAP",
+    "DEPENDENCY_OVERLAP"
+  ],
+  "paths": [
+    "src/vip_fvs/cli.py"
+  ],
+  "contracts": [
+    "H3-B05 v1.0.1 local index/query CLI",
+    "H3-C05 v1.0.1 query-multi CLI extension"
+  ],
+  "authority_surfaces": [
+    "origin/main H3-B05/H3-C05 Atlas nodes at 3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "origin/main Remaining-Work controller-state at 3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "refs/heads/controller/remaining-work/authoritative@2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "refs/heads/controller/area/C",
+    "refs/heads/controller/area/B-AUX"
+  ],
+  "candidate_refs": [
+    {
+      "ref": "refs/heads/implementation/c04-journal-areaC-v3-0088",
+      "sha": "7ce0d9604aaa1a9c27494519093af1451209075d"
+    }
+  ],
+  "evidence_refs": [
+    ".orchestration/area-control/C/ledger/c05-b05-dependency-refresh-20261007.json",
+    "refs/heads/controller/area/B-AUX@3feecea879169bae8ec6676ba67160b887bae9ca:.orchestration/area-control/B-AUX/outbox/RESP-20261006-C-BAUX-0004.json",
+    "refs/heads/controller/area/B-AUX@3feecea879169bae8ec6676ba67160b887bae9ca:.orchestration/area-control/B-AUX/proposals/b05-v2-handoff-proposal-20261007.json",
+    "origin/main@3db8266985a900b0a8af562631b6c25f58ea8d0c:.orchestration/remaining-work/atlas/atlas.json#H3-B05=READY,H3-C05=PLANNED"
+  ],
+  "blocking_scope": [
+    "C05 remains locked; no C05 writer may edit src/vip_fvs/cli.py while H3-B05 is undispatched/unaccepted."
+  ],
+  "independent_work_allowed": [
+    "No remaining C product/gating work is authorized under current dependencies; C04 is VERIFIED and C05 awaits H3-B05."
+  ],
+  "required_tests": [
+    "H3-B05 frozen focused suite and current source-authority checks on exact authorized candidate.",
+    "After H3-B05 acceptance, C05 focused suite including query-multi CLI behavior while preserving query-local semantics."
+  ],
+  "requalification_requirements": [
+    "Fresh-fetch current main, Remaining-Work authority, C and B-AUX refs.",
+    "Require H3-B05 canonical Atlas candidate/verification/adoption evidence, not the B-AUX identity-v2 support package.",
+    "Recompute C05 frozen contract fingerprints against accepted H3-B05 and C04.",
+    "Assign cli.py serially: H3-B05 first, then C05 only after H3-B05 acceptance."
+  ],
+  "forbidden_scope": [
+    "Do not treat b4f4367806c63016dfd8256190807ce5df4c8096 as H3-B05 acceptance.",
+    "Do not modify canonical Atlas/main or C05/product paths.",
+    "Do not assign C05 cli.py before H3-B05 completes.",
+    "Do not edit B-AUX coordination ref or bypass source authorization."
+  ],
+  "seam_controller_recommendation": "H3-B05 owns the first exclusive cli.py write under the Remaining-Work authority. That task is not yet dispatched. Keep C05 blocked; after H3-B05 is accepted and its CLI state is durable, requalify C05 and then grant C05 serial CLI ownership.",
+  "created_at": "2026-10-07T02:13:35+03:00"
+}
