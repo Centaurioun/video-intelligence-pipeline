@@ -1,0 +1,35 @@
+{
+  "schema_version": "area-e-peer-dispatch-v1",
+  "receipt_id": "H3-E05-G13-PRODUCT-WRITER-DISPATCH-20261006",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G13",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G13.json",
+  "task_packet_sha256": "080d2db2ae9313a15608d622b9132d03ed87dd0ceca10f0801f5421cda5a5ffe",
+  "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g13",
+  "exact_base": {
+    "sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "tree": "f825077c77ef95ecc03350522faab0a2f9c73117"
+  },
+  "exclusive_product_test_write_domain": [
+    "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G13/g13.json",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "dispatch": {
+    "accepted": true,
+    "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+    "client_thread_id": "client-new-thread:797e4e53-9220-469f-b32e-67e0caee22b5",
+    "host_id": "local",
+    "thread_completion_is_dependency": false,
+    "completion_transport": "remote candidate branch and Git terminal receipt"
+  },
+  "no_other_e_product_writer_dispatched": true,
+  "dispatched_at_utc": "2026-10-06T16:41:15Z"
+}

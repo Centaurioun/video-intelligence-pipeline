@@ -355,7 +355,7 @@
     {
       "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G13",
       "worker_mode": "PEER_THREAD",
-      "status": "CANDIDATE_BRANCH_PRECREATED_READY_FOR_PEER_DISPATCH",
+      "status": "DISPATCHED_PEER_THREAD_GIT_RECONCILIATION_PENDING",
       "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g13",
       "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
       "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
@@ -369,7 +369,11 @@
       "requested_reasoning": "medium",
       "observed_routing": "NOT_OBSERVED",
       "candidate_branch_precreation_receipt": ".orchestration/area-control/E/receipts/H3-E05-G13-candidate-branch-precreation-20261006.json",
-      "remote_candidate_head": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c"
+      "remote_candidate_head": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+      "dispatch_receipt": ".orchestration/area-control/E/receipts/H3-E05-G13-product-writer-dispatch-20261006.json",
+      "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+      "thread_setup_reference": "client-new-thread:797e4e53-9220-469f-b32e-67e0caee22b5",
+      "thread_completion_is_dependency": false
     }
   ],
   "dependency_waits": [],
@@ -1493,7 +1497,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "G13_TEST_ONLY_REMEDIATION_AUTHORIZED",
+    "status": "G13_PRODUCT_WRITER_DISPATCHED_GIT_RECONCILIATION_PENDING",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -2116,5 +2120,6 @@
   },
   "latest_g13_authorization_adoption": ".orchestration/area-control/E/receipts/H3-E05-G13-owner-authorization-adoption-20261006.json",
   "latest_g13_task_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G13.json",
-  "latest_g13_candidate_branch_precreation": ".orchestration/area-control/E/receipts/H3-E05-G13-candidate-branch-precreation-20261006.json"
+  "latest_g13_candidate_branch_precreation": ".orchestration/area-control/E/receipts/H3-E05-G13-candidate-branch-precreation-20261006.json",
+  "latest_g13_product_writer_dispatch": ".orchestration/area-control/E/receipts/H3-E05-G13-product-writer-dispatch-20261006.json"
 }
