@@ -1453,8 +1453,22 @@
       "title": "Complete incremental add/change/remove and last-location reconciliation across multi-source runs",
       "parent_id": "H2-C2",
       "weight": 4,
-      "state": "PLANNED",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+        "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+        "prompt_core_version": "h3-c03-core-v1.0.3",
+        "overlay_version": "h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0",
+        "contract_fingerprints": {
+          "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+          "persistent_index_indexer": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+          "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+          "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+        },
+        "execution_base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+        "activation_head_B_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+        "activation_head_B_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528"
+      },
       "dependencies": [
         {
           "node_id": "H3-C02",
@@ -1472,11 +1486,15 @@
         },
         {
           "id": "persistent_index_indexer",
-          "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b"
+          "fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
         },
         {
           "id": "persistent_index_storage",
           "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        },
+        {
+          "id": "locator_source_observation_semantics_v1",
+          "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
         }
       ],
       "produced_contracts": [],
@@ -1491,10 +1509,10 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C03/core.md",
-      "prompt_core_sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
-      "overlay_ref": null,
-      "verification_ref": null,
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+      "prompt_core_sha256": "ecf688848892e4072f9f17324a6aa379c6c0a3fc8bf9947af87e49b462aa115a",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C03/canonical-adoption-evidence-20261006.json#exact_verification",
       "problem_ids": [],
       "unlocks": [
         "H3-C04"

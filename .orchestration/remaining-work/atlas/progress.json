@@ -1,18 +1,18 @@
 {
   "schema_version": "remaining-work-progress.v1",
-  "frozen_at": "2026-10-03",
+  "frozen_at": "2026-10-06",
   "baseline_total_weight": 100,
-  "build_green_weight": 40.0,
-  "verified_weight": 33.0,
+  "build_green_weight": 44.0,
+  "verified_weight": 37.0,
   "ready_weight": 14.0,
-  "planned_or_blocked_weight": 53.0,
+  "planned_or_blocked_weight": 49.0,
   "ready_h3_ids": [
     "H3-A03",
     "H3-B05",
     "H3-C02",
     "H3-E02"
   ],
-  "build_progress_percent": 40.0,
-  "verification_progress_percent": 33.0,
-  "note": "A02 exact candidate 49b62f2 adopted as VERIFIED under the 2026-10-03 owner authorization after current packet preflight; A03 dependency reconciliation binds future materialization to whole-file current-controller dispatch/handoff winners. Batch-005 remains immutable and undispatched; Batch-006 is generated separately with the maximum current independent frontier."
+  "build_progress_percent": 44.0,
+  "verification_progress_percent": 37.0,
+  "note": "A02 exact candidate 49b62f2 adopted as VERIFIED under the 2026-10-03 owner authorization after current packet preflight; A03 dependency reconciliation binds future materialization to whole-file current-controller dispatch/handoff winners. Batch-005 remains immutable and undispatched; Batch-006 is generated separately with the maximum current independent frontier. H3-C03 VERIFIED on exact accepted candidate 59c23f3dfd5922994c19919c809a2aab9485334b (tree da796ef5a1c1e345439fb5b560ca08415cc40810), with exact v1.0.3 core and A/B authority references recorded in canonical-adoption-evidence-20261006.json."
 }

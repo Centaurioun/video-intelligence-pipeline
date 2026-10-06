@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -148,6 +150,30 @@ def test_writer_lock_released_after_exit(paths: GenerationPaths):
         pass
 
 
+def test_writer_lock_excludes_a_separate_process(paths: GenerationPaths):
+    """The lock must coordinate independent processes, not only instances."""
+    code = (
+        "from persistent_local_index.storage import WriterLock\n"
+        "import sys\n"
+        "try:\n"
+        "    with WriterLock(sys.argv[1]): pass\n"
+        "except RuntimeError as exc:\n"
+        "    print(str(exc))\n"
+        "    raise SystemExit(0)\n"
+        "raise SystemExit(3)\n"
+    )
+    with WriterLock(paths.lock):
+        result = subprocess.run(
+            [sys.executable, "-c", code, str(paths.lock)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    assert result.returncode == 0, result.stderr
+    assert "CONCURRENT_WRITER" in result.stdout
+
+
 # --- append + commit authority --------------------------------------------
 
 
@@ -171,6 +197,26 @@ def test_append_advances_sqlite_commit_authority(paths: GenerationPaths):
     ).fetchone()
     assert tuple(row) == ("COMPLETE", 0, 3, 1)
     assert conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == 3
+    conn.close()
+
+
+def test_sqlite_committed_rows_and_bytes_match_persisted_vector_file(paths: GenerationPaths):
+    """Check the persisted commit ledger against independent file-size evidence."""
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="z" * 64, source_metadata=_meta(),
+        samples=_samples(2), normalized_vectors=_vectors(2, seed=150),
+    )
+    append_source_segment(
+        paths, conn, source_sha256="y" * 64, source_metadata=_meta(),
+        samples=_samples(3, start_pts=900000), normalized_vectors=_vectors(3, seed=160),
+    )
+    row_count, byte_count = conn.execute(
+        "SELECT committed_row_count, committed_vector_bytes FROM generation_state WHERE singleton=1"
+    ).fetchone()
+    assert row_count == conn.execute("SELECT COUNT(*) FROM samples WHERE active=1").fetchone()[0]
+    assert byte_count == row_count * ROW_WIDTH
+    assert paths.vectors.stat().st_size == byte_count
     conn.close()
 
 

@@ -19,8 +19,6 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
-from persistent_local_index.model_space import SemanticSpace
-
 from .retrieval_adapter import (
     RetrievalResult,
     fake_image_embedder,
@@ -28,6 +26,7 @@ from .retrieval_adapter import (
     fake_text_embedder,
     retrieve,
 )
+from .semantic_index import SemanticSpace
 
 
 EmbedImages = Callable[[Sequence[Path]], np.ndarray]

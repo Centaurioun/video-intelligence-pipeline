@@ -1,0 +1,39 @@
+{
+  "schema_version": "worker-terminal-receipt.v1",
+  "TASK": "H3-C03",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "3bd2e767cf4edf67a7dda834eaa72391c9c6777e",
+  "BASE_TREE": "fb211f865e6adad03a8741ec7ccdbbb026d43b23",
+  "HEAD_SHA": "59c23f3dfd5922994c19919c809a2aab9485334b",
+  "HEAD_TREE": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+  "CHANGED_PATHS": [
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+    ".orchestration/remaining-work/runs/H3-C03/areaC-v3-20261006-0074-progress.json",
+    ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-REMOVAL-DISPOSITION-REPAIR/areaC-v3-20261006-0074.json"
+  ],
+  "FOCUSED_TESTS": {
+    "behavioral_red": "PASS_OBSERVED: real B02 absent-path result was incorrectly reported as REMOVED before adapter change",
+    "green_and_focused_suite": "PASS: 38 passed in 2.78s",
+    "git_diff_check": "PASS"
+  },
+  "CANDIDATE_GENERATION": "areaC-v3-20261006-0074",
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "DURABLE_HANDOFF": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-REMOVAL-DISPOSITION-REPAIR/areaC-v3-20261006-0074.json",
+  "PUSH_STATUS": "PASS_NON_FORCE_FAST_FORWARD",
+  "WORKER_MODE": "PEER_THREAD",
+  "REQUESTED_ROUTING": {
+    "MODEL": "Luna",
+    "REASONING": "Medium"
+  },
+  "OBSERVED_ROUTING": "NOT_AVAILABLE_TO_WORKER",
+  "EVIDENCE": {
+    "initial_chronological_red_for_original_feature": "NOT_OBSERVED; preserved as historical deviation",
+    "worktree": "/private/tmp/c03-lifecycle-v103-removal-repair-areaC-v3-0074",
+    "branch": "repair/c03-lifecycle-v103-removal-disposition-areaC-v3-0074",
+    "packet_path": "/private/tmp/area-controller-c-main-20261005-2321/.orchestration/area-control/C/ledger/c03-lifecycle-v103-removal-repair-0074-packet.json",
+    "fetch_prune_origin": "PASS; candidate branch did not exist remotely before push"
+  },
+  "DURABLE_HANDOFF_COMMIT": "45b12af79c52ca2426dd84a4c6abf88adfffcf1f"
+}

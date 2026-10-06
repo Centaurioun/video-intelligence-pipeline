@@ -1,0 +1,110 @@
+{
+  "schema_version": "remaining-work-c03-canonical-adoption-evidence.v1",
+  "goal_id": "C03_CANONICAL_ADOPTION_AND_C04_AUTHORITY_RECONCILIATION",
+  "status": "C03_ACCEPTED_CANDIDATE_MATERIALIZED_ON_ISOLATED_CANONICAL_ADOPTION_BRANCH",
+  "canonical_base": {
+    "ref": "origin/main",
+    "sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"
+  },
+  "area_authority": {
+    "ref": "controller/area/C",
+    "head": "3158240aa2d7c10698f441d014519924876aa269"
+  },
+  "approved_plan": {
+    "ref": "planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+  },
+  "accepted_launch_pack_C": {
+    "sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e"
+  },
+  "dependency_closure": {
+    "execution_base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "execution_base_A_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "activation_head_B_sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "activation_head_B_tree": "08e11d8135f97b114113d56fdf493a1b7efd7528",
+    "reconciliation_ref": ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json",
+    "reconciliation_blob": "7b066e5e966d02881681b25d034782ed989088e6",
+    "materialized_product_blob_count": 18,
+    "materialized_target_blobs": {
+      "experiments/persistent_local_index/indexer.py": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "experiments/persistent_local_index/search.py": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
+      "experiments/persistent_local_index/tests/test_indexer.py": "63112f37840b8593db64b7fef69d2e3d173b78dd",
+      "experiments/persistent_local_index/tests/test_model_space.py": "4a2700d1a9e323bea928a96bd9b884e8f3e72dd8",
+      "experiments/persistent_local_index/tests/test_search.py": "637b65d320681d2f1ed59f3f9d7e7d8da26d4d96",
+      "experiments/persistent_local_index/tests/test_search_materialization.py": "a1b49b42e54837bee6918f90445defac26eb49ec",
+      "experiments/persistent_local_index/tests/test_source_lifecycle.py": "c5fc4cca11514b1fef239f195542b692d4cc9ea8",
+      "experiments/persistent_local_index/tests/test_storage.py": "c15d54d605c9ad6bdcca29f8c34c230003378bba",
+      "src/vip_fvs/local_semantic.py": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+      "src/vip_fvs/multi_source_index.py": "53779f9b45fdf7034666a5d28c0fae996180e865",
+      "src/vip_fvs/retrieval_adapter.py": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "src/vip_fvs/semantic_index.py": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "src/vip_fvs/source_adapter.py": "2d8798d97834b27c87965b98cde2fa52408f370f",
+      "tests/vip_fvs/integration/test_multi_source_indexing.py": "4b95a441665d06e71c343eef95d91c01e7900f65",
+      "tests/vip_fvs/unit/test_local_semantic.py": "8224b06fa1bac42d8e75f9db56703c368ddfc1ba",
+      "tests/vip_fvs/unit/test_retrieval_adapter.py": "229c8410e0c620c28e5706326b544b5558c59ced",
+      "tests/vip_fvs/unit/test_semantic_index.py": "b100b89964cde75a68a1b4eec8834e58acda39b7",
+      "tests/vip_fvs/unit/test_source_adapter.py": "e3f608c1d7c313c4dbc4924fb02760682d4d60b1"
+    },
+    "indexer_transition": {
+      "contract_id": "persistent_index_indexer",
+      "previous_fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "current_fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "producer": "H3-C02",
+      "target_blob": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+      "ledger_transition": "v2 appends the exact H3-C02 third edge while preserving the v1 prefix"
+    }
+  },
+  "frozen_core": {
+    "version": "h3-c03-core-v1.0.3",
+    "path": ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md",
+    "markdown_blob": "63576a3a804e7075a5f4c7881c58fdddde308338",
+    "metadata_blob": "0ec0196b9d88e07019371c2d92e1c25ba7240c91",
+    "sha256": "ecf688848892e4072f9f17324a6aa379c6c0a3fc8bf9947af87e49b462aa115a"
+  },
+  "reconciled_overlay": {
+    "path": ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+    "blob": "e468df103651132e8d98ff914c8b8f8f7cb92277",
+    "sha256": "e09158e469395725f0cd96bb3edf13948e155c78ef4d7c6e71a76f43e4aca747",
+    "version": "h3-c03-overlay-after-dependency-closure-reconciliation-v1.0.0"
+  },
+  "accepted_candidate": {
+    "sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "terminal_head": "2c54144fabab0ac048af17fc112770c870cadc22",
+    "base_A_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+  },
+  "accepted_gates": {
+    "initial_review": {
+      "status": "APPROVE_SUPPLEMENTED",
+      "head": "fc82cbfd911f8fc807681b275f69c04e8163ecdf",
+      "path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-INDEPENDENT-REVIEW-POST-AUTH/areaC-v3-20261006-0081.json",
+      "blob": "820c6e06cfdb97dddbacad74eaa7fe152e2d8f75"
+    },
+    "complete_scope_review": {
+      "status": "APPROVE",
+      "head": "75a60b42a97c4b892183d3c9aba7871b5bbeb0a6",
+      "path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083.json",
+      "blob": "b588dbe6c5d77add062203c234073928382bcdb1"
+    },
+    "exact_verification": {
+      "status": "VERIFIED_PASS",
+      "head": "17ae71299b7ed8b63ef110ff8f3bc236ff205d39",
+      "path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-POST-AUTH/areaC-v3-20261006-0082.json",
+      "blob": "d4fcd19fe3601630f7235248eb060f952265a8b1"
+    }
+  },
+  "successor_authority_boundary": {
+    "request_id": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01",
+    "status": "RESOLVED",
+    "selected_option": "A",
+    "decision_ref": "controller/area/C@3158240aa2d7c10698f441d014519924876aa269:.orchestration/area-control/C/ledger/c03-successor-authority-owner-decision-20261006.json",
+    "interpretation": "Successor-enumeration/snapshot authority is excluded from current C03 completion criteria and remains separate future work.",
+    "stale_proposal_reconciliation": "The historical canonical-adoption proposal still says this request is unresolved. That text is preserved unchanged as stale operational metadata; the authoritative owner decision above is RESOLVED Option A and controls this candidate."
+  },
+  "canonical_transition": {
+    "C03": "VERIFIED",
+    "C04": "PLANNED_NOT_LAUNCHED_PENDING_SEPARATE_CANONICAL_ADOPTION_ACCEPTANCE",
+    "C05": "PLANNED_LOCKED_PENDING_ACCEPTED_C04_AND_FRESH_B05_SOURCE_CONSUMER_AUTHORITY_RECONCILIATION"
+  },
+  "canonical_main_mutated": false
+}

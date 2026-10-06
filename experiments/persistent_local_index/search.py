@@ -223,10 +223,11 @@ def exact_top_k_indexed(
       exactly like unknown rows in the reference implementation;
     * row ids outside the committed prefix never participate.
 
-    Materialization contract: the winning row ids are selected from scores
-    alone, then ``fetch_metadata`` is called once for at most
-    ``top_k + (number of boundary ties)`` row ids, and ``SearchHit`` objects are
-    built only for the returned hits.
+    Materialization contract: candidate row ids are selected from scores alone
+    in descending cohorts that include every tie at each cohort boundary.
+    Metadata is fetched only for those candidates, expanding to lower cohorts
+    only when missing/inactive metadata leaves fewer than ``top_k`` hits.
+    ``SearchHit`` objects are built only for returned hits.
 
     ``scores`` may be supplied by a caller that already computed them (the
     multi-query path scores once and reuses), and must then be the exact output
@@ -242,33 +243,38 @@ def exact_top_k_indexed(
 
     if scores is None:
         scores = _scores_for(matrix, query_vector)
-    candidate_rows = _select_candidate_rows(scores, np.asarray(active, dtype=bool), top_k)
-    if not candidate_rows:
-        return ()
-
-    metadata = fetch_metadata(candidate_rows)
     candidates: list[SearchHit] = []
-    for row_id in candidate_rows:
-        meta = metadata.get(row_id)
-        if meta is None or not meta.active:
-            # unknown metadata is unsearchable, exactly as in the reference path
-            continue
-        candidates.append(
-            SearchHit(
-                query="",
-                rank=0,
-                score=float(scores[row_id]),
-                row_id=row_id,
-                source_path=meta.source_path,
-                source_sha256=meta.source_sha256,
-                pts=meta.pts,
-                timebase_num=meta.timebase_num,
-                timebase_den=meta.timebase_den,
-                timestamp_human=meta.timestamp_human,
-                thumbnail_path=meta.thumbnail_path,
-                thumbnail_status=meta.thumbnail_status,
+    remaining = np.asarray(active, dtype=bool).copy()
+    while np.any(remaining):
+        needed = top_k - len(candidates)
+        candidate_rows = _select_candidate_rows(scores, remaining, needed)
+        if not candidate_rows:
+            break
+        metadata = fetch_metadata(candidate_rows)
+        for row_id in candidate_rows:
+            remaining[row_id] = False
+            meta = metadata.get(row_id)
+            if meta is None or not meta.active:
+                # Unknown or inactive metadata cannot consume a result slot.
+                continue
+            candidates.append(
+                SearchHit(
+                    query="",
+                    rank=0,
+                    score=float(scores[row_id]),
+                    row_id=row_id,
+                    source_path=meta.source_path,
+                    source_sha256=meta.source_sha256,
+                    pts=meta.pts,
+                    timebase_num=meta.timebase_num,
+                    timebase_den=meta.timebase_den,
+                    timestamp_human=meta.timestamp_human,
+                    thumbnail_path=meta.thumbnail_path,
+                    thumbnail_status=meta.thumbnail_status,
+                )
             )
-        )
+        if len(candidates) >= top_k:
+            break
 
     candidates.sort(key=_sort_key)
     ordered = candidates[:top_k]
@@ -588,8 +594,20 @@ def query_generation(
         for row_ids in selected_per_query:
             union.update(row_ids)
 
-        # Pass 2: fetch full provenance once, for the union of candidates only.
+        # Fetch the first winner union together. If missing rows require a
+        # lower score cohort, cache every requested id (including missing
+        # metadata) and fetch only newly needed ids as the exact scan expands.
         metadata = fetch_sample_metadata(generation, committed_rows, sorted(union))
+        fetched = set(union)
+
+        def cached_fetch(row_ids: Sequence[int]) -> Mapping[int, SampleMeta]:
+            missing = sorted(set(row_ids) - fetched)
+            if missing:
+                metadata.update(
+                    fetch_sample_metadata(generation, committed_rows, missing)
+                )
+                fetched.update(missing)
+            return _metadata_lookup(metadata)(row_ids)
 
         results: dict[str, tuple[SearchHit, ...]] = {}
         for index, query_text in enumerate(queries):
@@ -597,7 +615,7 @@ def query_generation(
                 matrix,
                 query_matrix[index],
                 active_mask,
-                _metadata_lookup(metadata),
+                cached_fetch,
                 top_k,
                 scores=scores_per_query[index],
             )
