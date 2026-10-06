@@ -1062,7 +1062,11 @@ def test_controller_bootstrap_state_is_self_locating():
     assert pack["schema_version"] == "remaining-work-launch-pack.v1"
     expected_next_chunk = "EXECUTION_" + pack["batch_id"].upper().replace("-", "_")
     assert state["next_chunk"] == expected_next_chunk
-    assert state["launch_base_sha"] == pack["generated_at_head"]
+    launch_entry = next(item for item in pack["entries"] if item["task_id"] == "H3-C03")
+    overlay = json.loads((ROOT / launch_entry["overlay_ref"]).read_text())
+    assert state["launch_base_sha"] == overlay["base_sha"] == "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+    assert pack["generated_at_head"] == "9296c5fd13ad3e09d020bc2d94d435959b70cdf2"
+    assert state["launch_base_sha"] != pack["generated_at_head"]
 
     if state.get("current_launch_pack_state") == "GENERATED_NOT_DISPATCHED":
         assert state["current_launch_pack_dispatched"] is False
@@ -1074,6 +1078,127 @@ def test_controller_bootstrap_state_is_self_locating():
 
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
+
+
+def test_c03_batch009_materialized_launch_accepts_exact_authenticated_base_activation_pair(tmp_path):
+    pack_ref = ".orchestration/remaining-work/launch-packs/batch-009/manifest.json"
+    root = _clone_current_repository(tmp_path / "c03-repository")
+    _pin_c03_activation_main(root)
+    pack_path = root / pack_ref
+    pack = json.loads(pack_path.read_text())
+    state = json.loads((root / ".orchestration/remaining-work/controller-state.json").read_text())
+    entry = next(item for item in pack["entries"] if item["task_id"] == "H3-C03")
+    overlay = json.loads((root / entry["overlay_ref"]).read_text())
+
+    # A is the exact execution base; B is the activation head and must remain distinct.
+    assert overlay["base_sha"] == "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe"
+    assert state["launch_base_sha"] == overlay["base_sha"]
+    assert pack["generated_at_head"] == "9296c5fd13ad3e09d020bc2d94d435959b70cdf2"
+    assert state["launch_base_sha"] != pack["generated_at_head"]
+
+    result = run_verify(
+        root,
+        "--launch-pack",
+        str(pack_path),
+        "--require-prompt-metadata",
+    )
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "ATLAS-VERIFY status=PASS" in result.stdout
+
+
+def _rewrite_launch_prompt_overlay(root: Path, entry: dict, overlay: dict) -> None:
+    prompt_path = root / ".orchestration/remaining-work/launch-packs/batch-009" / entry["prompt_ref"]
+    text = prompt_path.read_text()
+    marker = "## Launch Overlay\n"
+    core_marker = "\n## Frozen Core"
+    before, remainder = text.split(marker, 1)
+    _old_overlay, after = remainder.split(core_marker, 1)
+    prompt_path.write_text(
+        before + marker + "\n```json\n"
+        + json.dumps(overlay, indent=2, sort_keys=True)
+        + "\n```\n" + core_marker + after
+    )
+
+
+def test_ordinary_launch_cannot_use_execution_base_activation_head_mismatch(tmp_path):
+    manifest_path = _write_launch_prompt_fixture(tmp_path)
+    manifest = json.loads(manifest_path.read_text())
+    entry = manifest["entries"][0]
+    overlay_path = tmp_path / entry["overlay_ref"]
+    overlay = json.loads(overlay_path.read_text())
+    overlay["base_sha"] = "d" * 40
+    write_json(tmp_path, entry["overlay_ref"], overlay)
+
+    prompt_path = manifest_path.parent / entry["prompt_ref"]
+    text = prompt_path.read_text()
+    marker, end = "## Launch Overlay\n", "\n## Frozen Core"
+    before, remainder = text.split(marker, 1)
+    _old_overlay, after = remainder.split(end, 1)
+    prompt_path.write_text(
+        before + marker + "\n```json\n" + json.dumps(overlay, indent=2, sort_keys=True)
+        + "\n```\n" + end + after
+    )
+
+    result = run_verify(tmp_path, "--launch-pack", str(manifest_path))
+    assert result.returncode == 2
+    assert "launch overlay base/generation mismatch for H3-A" in result.stderr
+
+
+def _c03_batch009_fixture_root(tmp_path: Path) -> tuple[Path, Path, dict]:
+    root = _clone_current_repository(tmp_path)
+    _pin_c03_activation_main(root)
+    manifest_path = root / ".orchestration/remaining-work/launch-packs/batch-009/manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    entry = next(item for item in manifest["entries"] if item["task_id"] == "H3-C03")
+    return root, manifest_path, entry
+
+
+def _pin_c03_activation_main(root: Path) -> None:
+    # Validate the packet against its recorded activation snapshot, not today's main tip.
+    subprocess.run(
+        ["git", "-C", str(root), "update-ref", "refs/remotes/origin/main",
+         "9f95b25f93cf6e5011b966209d882bc0fb2e60e6"],
+        check=True,
+        text=True,
+        capture_output=True,
+    )
+
+
+def test_c03_unauthenticated_reconciliation_cannot_authorize_materialized_launch(tmp_path):
+    root, manifest_path, entry = _c03_batch009_fixture_root(tmp_path)
+    overlay_path = root / entry["overlay_ref"]
+    overlay = json.loads(overlay_path.read_text())
+    overlay["dependency_materialization_reconciliation_ref"]["sha256"] = "0" * 64
+    write_json(root, entry["overlay_ref"], overlay)
+    _rewrite_launch_prompt_overlay(root, entry, overlay)
+
+    result = run_verify(root, "--launch-pack", str(manifest_path), "--require-prompt-metadata")
+    assert result.returncode == 2
+    assert "materialized_base_manifest_binding_mismatch for H3-C03" in result.stderr
+
+
+def test_c03_stale_activation_head_cannot_authorize_materialized_launch(tmp_path):
+    root, manifest_path, _entry = _c03_batch009_fixture_root(tmp_path)
+    manifest = json.loads(manifest_path.read_text())
+    manifest["generated_at_head"] = "0" * 40
+    write_json(root, manifest_path.relative_to(root), manifest)
+
+    result = run_verify(root, "--launch-pack", str(manifest_path), "--require-prompt-metadata")
+    assert result.returncode == 2
+    assert "materialized_base_generated_at_head_mismatch for H3-C03" in result.stderr
+
+
+def test_c03_wrong_overlay_ref_cannot_authorize_materialized_launch(tmp_path):
+    root, manifest_path, _entry = _c03_batch009_fixture_root(tmp_path)
+    manifest = json.loads(manifest_path.read_text())
+    manifest["entries"][0]["overlay_ref"] = (
+        ".orchestration/remaining-work/prompts/H3-C03/unrecognized-overlay.json"
+    )
+    write_json(root, manifest_path.relative_to(root), manifest)
+
+    result = run_verify(root, "--launch-pack", str(manifest_path), "--require-prompt-metadata")
+    assert result.returncode == 2
+    assert "launch overlay_ref mismatch for H3-C03" in result.stderr
 
 def test_h3_zero_weight_refuses(tmp_path):
     a = valid_atlas(tmp_path)
@@ -1263,30 +1388,62 @@ def test_c03_v101_preparation_preserves_v100_and_stays_dirty():
     assert new_json.read_bytes() == new_json_bytes
 
 
-def test_c03_v102_is_current_scoped_contract_activation():
+def test_c03_v102_snapshot_is_preserved_and_v103_is_current_activation():
     remaining = ROOT / ".orchestration" / "remaining-work"
     atlas = json.loads((remaining / "atlas" / "atlas.json").read_text())
     node = next(item for item in atlas["nodes"] if item["id"] == "H3-C03")
     index = json.loads((remaining / "prompts" / "index.json").read_text())
     entry = next(item for item in index["entries"] if item["task_id"] == "H3-C03")
 
-    core_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md"
-    metadata_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json"
+    snapshot_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md"
+    snapshot_metadata_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json"
+    snapshot_path = ROOT / snapshot_ref
+    snapshot_metadata_path = ROOT / snapshot_metadata_ref
+    snapshot_digest = hashlib.sha256(snapshot_path.read_bytes()).hexdigest()
+    snapshot_metadata = json.loads(snapshot_metadata_path.read_text())
+
+    # v1.0.2 remains a frozen historical snapshot with the original contract binding.
+    assert snapshot_digest == "b31eee142da0f4609d079e969904d5d27edf47b579edb420a645386456c4aa2c"
+    assert subprocess.check_output(["git", "hash-object", str(snapshot_path)], text=True).strip() == "0c4f8c78ec58ec2f23edef9800c4b2ec4e9e14b6"
+    assert hashlib.sha256(snapshot_metadata_path.read_bytes()).hexdigest() == "e1e581ae5619bc15368e42baca60314dc26f3590e1070718e662c70403bc3d67"
+    assert snapshot_metadata["prompt_core"]["version"] == "h3-c03-core-v1.0.2"
+    assert snapshot_metadata["prompt_core"]["sha256"] == snapshot_digest
+    assert next(c["fingerprint"] for c in snapshot_metadata["prompt_core"]["consumed_contracts"] if c["id"] == "persistent_index_indexer") == "8400a3fb52945a539995b041f72f1c1370f64d40"
+
+    core_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md"
+    metadata_ref = ".orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.json"
     core_path = ROOT / core_ref
     digest = hashlib.sha256(core_path.read_bytes()).hexdigest()
     metadata = json.loads((ROOT / metadata_ref).read_text())
+    new_fingerprint = "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
 
-    assert metadata["prompt_core"]["version"] == "h3-c03-core-v1.0.2"
+    assert metadata["task_id"] == "H3-C03"
+    assert metadata["prompt_core"]["version"] == "h3-c03-core-v1.0.3"
     assert metadata["prompt_core"]["sha256"] == digest
     assert node["prompt_core_ref"] == core_ref
     assert node["prompt_core_sha256"] == digest
-    assert node["state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert node["state"] == "READY"
     assert node["candidate_generation"] is None
-    assert entry["version"] == "h3-c03-core-v1.0.2"
+    assert next(c["fingerprint"] for c in node["consumed_contracts"] if c["id"] == "persistent_index_indexer") == new_fingerprint
+    assert entry["version"] == "h3-c03-core-v1.0.3"
     assert entry["core_ref"] == core_ref
     assert entry["metadata_ref"] == metadata_ref
     assert entry["sha256"] == digest
-    assert entry["atlas_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert entry["atlas_state"] == "READY"
+
+    # Keep the accepted transition prefix and C02 tip exact; later tasks remain locked.
+    ledger = json.loads((remaining / "atlas" / "contract-transition-ledger.json").read_text())
+    assert [edge["producer_task_id"] for edge in ledger["edges"]] == ["H3-B01", "H3-B02", "H3-C02"]
+    assert [edge["ordinal"] for edge in ledger["edges"]] == [1, 2, 3]
+    assert ledger["edges"][1]["edge_id"] == "persistent_index_indexer:2"
+    assert ledger["edges"][2]["predecessor_fingerprint"] == "8400a3fb52945a539995b041f72f1c1370f64d40"
+    assert ledger["edges"][2]["result_fingerprint"] == new_fingerprint
+    assert ledger["edges"][-1]["source_blob_sha"] == new_fingerprint
+    for task_id in ("H3-C04", "H3-C05"):
+        later_node = next(item for item in atlas["nodes"] if item["id"] == task_id)
+        later_entry = next(item for item in index["entries"] if item["task_id"] == task_id)
+        assert later_node["state"] == "PLANNED"
+        assert later_entry["atlas_state"] == "PLANNED"
 
 
 def test_prompt_metadata_blocks_required_authority_without_owner_reference(tmp_path):
