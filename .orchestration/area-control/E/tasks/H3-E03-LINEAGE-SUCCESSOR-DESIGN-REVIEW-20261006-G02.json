@@ -1,0 +1,66 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G02",
+  "task_type": "INDEPENDENT_DESIGN_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "base_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+  "base_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+  "candidate_branch": "review/h3-e03-lineage-successor-design-20261006-g02",
+  "worktree": "/private/tmp/h3-e03-lineage-successor-review-20261006-g02",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G02/g02.json",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "design_branch": "design/h3-e03-lineage-successor-20261006-g03",
+  "candidate_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+  "candidate_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+  "package_commit_sha": "6246ca602fd2edcf4ed786caf75225e1a7ccb503",
+  "package_commit_tree": "be2a56fff2e54388ff9de6960892f33f78f95b1f",
+  "artifacts": {
+    "spec": "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    "core": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    "core_markdown": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core.md",
+    "overlay": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    "identity": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    "repair_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03/g03.json"
+  },
+  "accepted_dependency": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "owner_authorization_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+  "g01_gate_reconciliation": ".orchestration/area-control/E/receipts/E03-lineage-successor-design-g01-gates-reconciliation-20261006.json",
+  "g02_reconciliation": ".orchestration/area-control/E/receipts/E03-lineage-successor-design-g02-reconciliation-20261006.json",
+  "read_scope": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03/g03.json",
+    ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "accepted E03 source files at 9258dfc",
+    "E04 g11 terminal receipt and acceptance/gate reconciliation receipts"
+  ],
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REVIEW-20261006-G02/g02.json"
+  ],
+  "review_scope": [
+    "review complete v3 envelope/rebind contract and error handling",
+    "ensure g01 order ambiguity resolved with nonsequential explicit values rejected; caller order preserved",
+    "ensure v1/v2 immutable reads and no synthesized lineage",
+    "ensure exact accepted E03 launch base and Gate-3 plan_digest boundary",
+    "check prompt core text, embedded metadata, and exact-byte core.md hash follow repository convention",
+    "check overlay/core/identity consumed contracts and write paths agree",
+    "check design/repair receipts, scope, no unsupported changes",
+    "independent review disposition APPROVE or NEEDS_WORK"
+  ],
+  "forbidden": [
+    "edit any candidate/design artifact",
+    "write outside unique terminal receipt",
+    "product code/tests, implementation plan",
+    "shared schema/registry/Atlas/other area refs, protected/archive/provider/model/render/export/Gate/main actions"
+  ],
+  "terminal_contract": "Write terminal JSON receipt once, commit once, non-force push, never amend; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Requested and observed routing must be distinct; never depend on chat reply."
+}

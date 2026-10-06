@@ -1,0 +1,73 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02",
+  "task_type": "EXACT_DESIGN_PACKAGE_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "base_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+  "base_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+  "candidate_branch": "verification/h3-e03-lineage-successor-design-20261006-g02",
+  "worktree": "/private/tmp/h3-e03-lineage-successor-verification-20261006-g02",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02/g02.json",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "design_branch": "design/h3-e03-lineage-successor-20261006-g03",
+  "candidate_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+  "candidate_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+  "package_commit_sha": "6246ca602fd2edcf4ed786caf75225e1a7ccb503",
+  "package_commit_tree": "be2a56fff2e54388ff9de6960892f33f78f95b1f",
+  "artifacts": {
+    "spec": "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    "core": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    "core_markdown": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core.md",
+    "overlay": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    "identity": ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    "repair_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03/g03.json"
+  },
+  "accepted_dependency": {
+    "branch": "execution/h3-e03-integrated-20261006-g01",
+    "sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "source_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "owner_authorization_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+  "g01_gate_reconciliation": ".orchestration/area-control/E/receipts/E03-lineage-successor-design-g01-gates-reconciliation-20261006.json",
+  "g02_reconciliation": ".orchestration/area-control/E/receipts/E03-lineage-successor-design-g02-reconciliation-20261006.json",
+  "read_scope": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03/g03.json",
+    ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "accepted E03 candidate and acceptance receipt",
+    "current project main and relevant scripts",
+    "E04 g11 receipt and controller gate reconciliations"
+  ],
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02/g02.json"
+  ],
+  "exact_checks": [
+    "verify candidate HEAD/tree/branch, ancestry, terminal receipt identity and immutability, nonforce-pushed exact branch",
+    "changed paths are only spec/core JSON/core.md/overlay/identity/unique g03 receipt",
+    "parse all JSON and run git diff --check",
+    "verify prompt_core.sha256 equals SHA256 of exact raw UTF-8 bytes of sibling core.md, per current renderer/preflight/Atlas verifier convention; do not hash prompt_core sans field",
+    "verify exact source fingerprints and product_launch_base SHA/tree/blob at accepted E03",
+    "run git merge-base --is-ancestor with exact ordered arguments and record actual exit/evidence; do not repeat prior inaccurate E03-to-E04 ancestry claim",
+    "verify core and overlay consumed_contracts exact equality",
+    "verify overlay.design_task_write_paths equals contract_identity.write_domain and includes only current package paths and g03 receipt",
+    "verify implementation_authorized, implementation_plan_authorized, dispatch_writer_authorized are false",
+    "verify exact scope and no schema, registry, shared contract, product, tests, E04 changes"
+  ],
+  "required_verdicts": [
+    "VERIFIED_PASS",
+    "VERIFIED_FAIL"
+  ],
+  "forbidden": [
+    "edit candidate",
+    "modify receipts on candidate",
+    "product code/tests, implementation plan",
+    "shared schema/registry/Atlas/other area refs, protected/archive/provider/model/render/export/Gate/main actions"
+  ],
+  "terminal_contract": "Write terminal JSON receipt once, commit once, non-force push, never amend; return DONE/NEEDS_CONTEXT/BLOCKED/FAILED. Requested and observed routing must be distinct; never depend on chat reply."
+}

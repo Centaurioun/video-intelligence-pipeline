@@ -1,0 +1,14 @@
+{
+  "schema_version": "area-controller-peer-dispatch-v2",
+  "task_packet_id": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "status": "PREPARED_FOR_PEER_CREATE",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "candidate_branch": "verification/h3-e03-lineage-successor-design-20261006-g02",
+  "base_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+  "base_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02/g02.json",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-SUCCESSOR-DESIGN-EXACT-VERIFY-20261006-G02.json",
+  "created_at": "2026-10-06T09:39:39.265442+00:00"
+}

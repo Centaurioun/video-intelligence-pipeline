@@ -1,0 +1,29 @@
+{
+  "schema_version": "area-controller-design-repair-reconciliation-v1",
+  "receipt_id": "E03-lineage-successor-design-g03-reconciliation-20261006",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "worker_task": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03",
+  "worker_status": "DONE",
+  "candidate": {
+    "branch": "design/h3-e03-lineage-successor-20261006-g03",
+    "package_commit": "6246ca602fd2edcf4ed786caf75225e1a7ccb503",
+    "package_tree": "be2a56fff2e54388ff9de6960892f33f78f95b1f",
+    "terminal_branch_head": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "terminal_branch_tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-CONSISTENCY-REPAIR-20261006-G03/g03.json"
+  },
+  "remote_durability": "fresh origin fetch shows branch exactly at 5d923fa; candidate worktree clean; g03 receipt unchanged",
+  "local_exact_checks": {
+    "git_diff_check": "PASS",
+    "JSON_parse": "PASS",
+    "core_md_raw_utf8_hash": "PASS",
+    "core_overlay_consumed_contracts_equality": "PASS",
+    "design_write_paths_match_contract_identity": "PASS",
+    "exact_accepted_E03_product_launch_base": "PASS",
+    "implementation_authorization": "FALSE"
+  },
+  "candidate_disposition": "FROZEN_FOR_G02_INDEPENDENT_DESIGN_REVIEW_AND_EXACT_VERIFICATION; NO IMPLEMENTATION PLAN OR PRODUCT WRITER BEFORE BOTH GATES PASS",
+  "observed_at_utc": "2026-10-06T09:39:39.265442+00:00"
+}
