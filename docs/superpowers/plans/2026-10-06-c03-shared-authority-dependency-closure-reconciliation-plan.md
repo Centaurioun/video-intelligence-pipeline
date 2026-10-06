@@ -1,5 +1,7 @@
 # H3-C03 Shared-Authority Dependency-Closure Reconciliation Implementation Plan
 
+**Status:** STALE_DRAFT_DO_NOT_EXECUTE — superseded by the workspace-preflight spec amendment; owner re-approval required before this plan is revised.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Produce an exact, independently reviewed/verified H3-C03 launch base that contains the accepted dependency product/test closure, advances only the required `persistent_index_indexer` contract authority through ledger v2, authenticates the composed base, and launches scope-identical C03 v1.0.3 without implementing C03 product behavior.
