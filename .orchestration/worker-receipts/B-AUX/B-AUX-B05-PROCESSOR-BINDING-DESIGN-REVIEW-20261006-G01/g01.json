@@ -79,7 +79,7 @@
   "no_protected_media_access": true,
   "no_coordination_ref_mutation": true,
   "terminal_status": "DONE",
-  "push_status": "PENDING",
+  "push_status": "PUSHED_NON_FORCE",
   "verification": {
     "memo_whitespace": "PASS: git diff --cached --check",
     "receipt_json": "PASS: python3 -m json.tool",
@@ -88,5 +88,12 @@
     "tests": "NOT_RUN: documentation-only review; no tests requested"
   },
   "review_artifact_commit_sha": "67c72848ce75da70c90b46b6ae0813e7ad5bd977",
-  "review_artifact_tree": "e179ae019099e52f770ebdb14a874976317ba477"
+  "review_artifact_tree": "e179ae019099e52f770ebdb14a874976317ba477",
+  "push_observation": {
+    "remote": "origin",
+    "branch": "review/baux-processor-binding-design-20261006-g01",
+    "observed_remote_sha": "2fe172efbd14d0798f26b3c800f798d38211f6cd",
+    "observed_remote_tree": "97def309679e907054af624b7de485324d8b9f78",
+    "method": "git push --no-force"
+  }
 }
