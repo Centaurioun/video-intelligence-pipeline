@@ -536,7 +536,7 @@ If final launch package eventually reaches `READY_FOR_C03_EXECUTION`:
 
 Current coordination ref at handoff:
 
-`controller/area/E@565e43c3a982d09e82e544dc6052e367afd704f2`
+`controller/area/E@5a94bb6d35c736b12ac283d3549f28b05f67ac73`
 
 Current Area status:
 
@@ -546,9 +546,9 @@ Active goal ID:
 
 `E02_RECONCILED_LAUNCH_AND_AREA_CONTINUATION`
 
-Current active peer task:
+Current active task according to Area-E state:
 
-`H3-E02-R-20261006-G04`
+`PEER_THREAD_IN_FLIGHT:H3-E02-R-20261006-G05`
 
 ### E02 launch reconciliation package
 
@@ -578,27 +578,36 @@ Gates:
 
 MAT1 is the exact base for H3-E02-R.
 
-### H3-E02-R generation g04
+### H3-E02-R generation g05
 
-Current task packet:
+g04 terminated `FAILED` **without a product candidate**. Its durable reconciliation records:
 
-`.orchestration/area-control/E/tasks/H3-E02-R-20261006-g04.json`
+- candidate remained the exact MAT1 base;
+- only its terminal receipt changed;
+- one expected RED was observed for a missing persisted artifact;
+- no implementation/GREEN run followed;
+- no successor fingerprint was measured;
+- the failure was classified as an incomplete generation, not evidence that the approved architecture is impossible.
+
+Current retry task packet:
+
+`.orchestration/area-control/E/tasks/H3-E02-R-20261006-g05.json`
 
 Candidate branch:
 
-`implementation/h3-e02-r-20261006-g04`
+`implementation/h3-e02-r-20261006-g05`
 
-Candidate worktree recorded:
+Candidate worktree:
 
-`/private/tmp/h3-e02-r-20261006-g04`
+`/private/tmp/h3-e02-r-20261006-g05`
 
-Exact base:
+Exact base remains:
 
 `08f90528a04aa0188ac6df6c66f2989abd8ea0ed`
 
-g04 is a bounded remediation after g03 concluded that a concrete current run artifact is **not** a prerequisite to implement the generic fail-closed artifact resolver.
+g05 explicitly requires the worker **not to stop after the expected RED**. It must complete the full authorized E02-R contract, run the exact focused suite after implementation, preserve v1 compatibility, and measure the actual successor fingerprint before DONE.
 
-The permitted approach:
+The permitted approach remains:
 
 - resolve the exact persisted E01 refinement artifact through the in-scope ReviewBundle layer;
 - cross-check evidence digest;
@@ -607,6 +616,8 @@ The permitted approach:
 - tests use generated local bytes/artifacts;
 - do not touch protected/archive media;
 - do not edit out-of-scope publisher/MAT1 paths.
+
+At the final handoff read, Area-E state listed g05 as in-flight and the g05 task packet was present, but a dedicated g05 dispatch receipt had not yet been observed. Fresh-fetch before inferring actual dispatch/worker progress.
 
 ### E02-R write domain
 
@@ -626,9 +637,9 @@ Historical v1 schema blob guard:
 
 `040d19f2770795e19cc2d2452a4101e07245ac12`
 
-### Current g04 peer dispatch
+### Recent peer-dispatch evidence
 
-Projectless compatibility path succeeded:
+g04 used the proven projectless compatibility path:
 
 - thread ID:
   `01a10ed6-85aa-7eb0-b550-bfecf4b66fa6`
@@ -640,7 +651,9 @@ Projectless compatibility path succeeded:
 - observed model/reasoning:
   not exposed.
 
-At the handoff snapshot, the remote g04 candidate branch was **not yet visible**. Fresh-fetch before deciding whether it remains in flight.
+g04 then terminated incomplete as described above.
+
+For g05, do not infer a new thread/dispatch identity from Area-E state alone. Read the exact g05 dispatch receipt/worker branch if and when it appears.
 
 ### After E02-R DONE
 
@@ -683,7 +696,7 @@ Verified at handoff creation:
 - `implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e`
 - `controller/area/B-AUX@d489ac16305e60210f063d6b04b5b4bf58f9a7fc`
 - `controller/area/C@5185699365d7341fecaea6f73afce1d32339cc8c`
-- `controller/area/E@565e43c3a982d09e82e544dc6052e367afd704f2`
+- `controller/area/E@5a94bb6d35c736b12ac283d3549f28b05f67ac73`
 - `planning/c03-shared-authority-dependency-closure-reconciliation-20261006@1a53c0c03fc717df3d0057c1615cf6f1d1159787`
 
 These are a snapshot, not permanent truth. Fresh-fetch before use.
@@ -825,7 +838,7 @@ It records the terminal-Goal rule: same Main Controller instance + new Goal afte
 It separates:
 - B terminal/deferred seams;
 - C active D→T→A→B→C reconciliation;
-- E active E02-R g04 after frozen MAT1.
+- E active E02-R g05 retry after g04 ended incomplete with no product candidate; MAT1 remains frozen.
 
 ### Cycle 5 — Methodology
 
