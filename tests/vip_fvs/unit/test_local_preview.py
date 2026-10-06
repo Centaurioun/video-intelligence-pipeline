@@ -9,12 +9,13 @@ import hashlib
 import json
 from pathlib import Path
 import tempfile
+from dataclasses import replace
 
 import pytest
 
 from tests.vip_fvs.unit.test_real_plan import _bundle
 from vip_fvs.human_decision import create_human_decision
-from vip_fvs.local_preview import (LocalPreviewAdapter, PreviewAuthorization, PreviewRefusal,
+from vip_fvs.local_preview import (LocalPreviewAdapter, PreviewArtifact, PreviewAuthorization, PreviewRefusal,
                                     tool_configuration_digest)
 from vip_fvs.local_preview import (PreviewSourcePin, canonical_digest, composition_digest,
                                     placement_set_digest, source_set_digest)
@@ -168,6 +169,31 @@ def test_ffmpeg_failure_preserves_bounded_diagnostic(monkeypatch, tmp_path: Path
     message = str(excinfo.value)
     assert "returncode=234" in message
     assert len(message) < 1400
+
+
+@pytest.mark.parametrize("field", [
+    "output_bytes", "output_video_stream_count", "output_timebase_num",
+    "output_timebase_den", "output_duration_ticks",
+])
+def test_v2_artifact_rejects_bool_output_integer_fields(field):
+    artifact = PreviewArtifact(
+        output_path=Path("/tmp/preview.mp4"), output_bytes=10, output_sha256="a" * 64,
+        source_sha256_before="b" * 64, source_sha256_after="b" * 64,
+        source_byte_count_before=20, source_byte_count_after=20, source_revision_id="rev-1",
+        selected_stream_index=0, source_timebase_num=1, source_timebase_den=1000,
+        source_start_pts=0, source_end_pts=10, plan_digest="c" * 64,
+        placement_digest="d" * 64, mapping_digest="e" * 64, authorization_digest="f" * 64,
+        ffprobe_argv=("ffprobe",), ffmpeg_argv=("ffmpeg",),
+        ffprobe_tool={"sha256": "1" * 64}, ffmpeg_tool={"sha256": "2" * 64},
+        schema_version="v2", ordered_inputs=({"source_revision_id": "rev-1"},),
+        placement_set_digest="3" * 64, source_set_digest="4" * 64,
+        composition_digest="5" * 64, tool_config_digest="6" * 64,
+        ffprobe_argv_digest="7" * 64, ffmpeg_argv_digest="8" * 64,
+        output_video_stream_count=1, output_timebase_num=1,
+        output_timebase_den=1000, output_duration_ticks=10,
+    )
+    with pytest.raises(ValueError, match="integer"):
+        replace(artifact, **{field: True, "record_digest": ""})
 
 
 def test_zero_code_invalid_output_preserves_temp_state_and_argv_digest(monkeypatch, tmp_path: Path):

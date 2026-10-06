@@ -404,6 +404,10 @@ class PreviewArtifact:
             _require_digest(self.ffmpeg_tool.get("sha256"), "ffmpeg_tool_digest")
             if self.output_bytes <= 0 or self.output_video_stream_count is None or self.output_timebase_num is None or self.output_timebase_den is None or self.output_duration_ticks is None:
                 raise ValueError("v2 artifact requires measured output type fields")
+            for name in ("output_bytes", "output_video_stream_count", "output_timebase_num",
+                         "output_timebase_den", "output_duration_ticks"):
+                if type(getattr(self, name)) is not int:
+                    raise ValueError(f"{name} must be an integer")
             if self.output_video_stream_count != 1 or min(self.output_timebase_num, self.output_timebase_den,
                                                           self.output_duration_ticks) <= 0:
                 raise ValueError("invalid v2 measured output fields")
