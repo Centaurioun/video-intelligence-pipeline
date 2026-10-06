@@ -1,0 +1,79 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G12",
+  "task_id": "H3-E05",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "base": {
+    "sha": "14eacfb15747928542a58060471eeac541f5860c",
+    "tree": "cd45e4504e07039ccac73662b0ef56d7cdf28c8d",
+    "branch": "execution/h3-e05-integrated-repair-20261007-g10"
+  },
+  "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g12",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G12/g12.json",
+  "lane_record_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g12.json",
+  "write_domain": [
+    "src/vip_fvs/real_preview_receipt.py",
+    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g12.json",
+    ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G12/g12.json"
+  ],
+  "source_candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g10",
+    "product_sha": "65af9f7ef24473526b15ca4dbc69d28f3383f7a9",
+    "product_tree": "aee4c6da6948467591bfc0c739974fe6a0186432",
+    "terminal_head": "14eacfb15747928542a58060471eeac541f5860c"
+  },
+  "authority": {
+    "original_writer_packet": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G10.json",
+    "original_writer_packet_sha256": "b3c7d00a9875b3bbbd8c324c8efdf394ae17ceff837b74543559e8c3e9ad09d8",
+    "overlay": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "g06_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
+    "g09_prewriter_gate_acceptance": ".orchestration/area-control/E/receipts/H3-E05-g09-prewriter-gates-acceptance-20261007-g01.json",
+    "g10_gate_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g10-postcandidate-gates-reconciliation-20261007-g11.json",
+    "accepted_dependencies": {
+      "E03": "50065fd071c17b3d014c5e0990055511716dd374",
+      "E04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+    }
+  },
+  "objective": "Remediate only H3-E05-G11-F1: for SUCCEEDED receipts, require each referenced verifier and technical_qc artifact to be readable, report PASS, and contain a non-empty attempt_id exactly equal to receipt attempt_id. Add fail-closed tests for missing attempt_id independently for both verifier and technical_qc referenced files. Preserve all existing attempt binding, receipt digest, source-native PTS/timebase and immutable artifact behavior. Do not touch cli.py or any unassigned paths.",
+  "required_tdd": [
+    "Before implementation, run the two targeted missing-attempt-id cases against exact base and record behavioral RED for both.",
+    "Implement the narrow equality/non-empty check.",
+    "Run focused unit/adversarial receipt and QC tests plus the G10 focused suite; run py_compile and git diff --check.",
+    "If unexpected failure occurs, use systematic-debugging and preserve evidence; do not broaden scope."
+  ],
+  "frozen_requirements": [
+    "No changes to ReviewBundle/HumanDecision or other contracts; no schema version change unless exact existing contract requires it, and stop if that would widen authority.",
+    "Preserve E03 SHA 50065fd071c17b3d014c5e0990055511716dd374 and E04 SHA 85dff1cdf97c4981b0911b08690a0fdfd2cf6286.",
+    "Freeze product candidate SHA/tree, non-force push candidate and unique terminal receipt.",
+    "Fresh independent Luna Medium review and exact verification required after candidate; no acceptance before both pass."
+  ],
+  "protected_prohibitions": [
+    "No protected/archive media",
+    "No provider/cloud calls",
+    "No model changes/downloads",
+    "No production render/export",
+    "No Gate promotion",
+    "No canonical-main integration",
+    "No shared Atlas mutation",
+    "No force push"
+  ],
+  "completion_contract": {
+    "terminal_status": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "git_receipt_required": true,
+    "chat_wait_dependency": false
+  }
+}

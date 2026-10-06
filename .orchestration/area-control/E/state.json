@@ -253,7 +253,7 @@
     {
       "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G10",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+      "status": "TERMINAL_DONE_GIT_RECONCILED_AWAITING_ACCEPTANCE",
       "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g10",
       "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
       "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
@@ -267,12 +267,15 @@
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
       "observed_routing": "NOT_EXPOSED_AT_CREATE_THREAD_ACCEPTANCE",
       "last_git_checkpoint": "CLEAN_EXACT_BASE_NO_REMOTE_CANDIDATE_OR_RECEIPT",
-      "writer_quiescent": false
+      "writer_quiescent": true,
+      "candidate_product_sha": "65af9f7ef24473526b15ca4dbc69d28f3383f7a9",
+      "candidate_product_tree": "aee4c6da6948467591bfc0c739974fe6a0186432",
+      "remote_terminal_head": "14eacfb15747928542a58060471eeac541f5860c"
     },
     {
       "task_packet_id": "H3-E05-G10-POSTCANDIDATE-REVIEW-20261007-G11",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+      "status": "TERMINAL_NEEDS_WORK",
       "candidate_branch": "review/h3-e05-g10-postcandidate-20261007-g11",
       "base_sha": "913417f2bea2c76cfd51df8bc29d2ab8e67c9337",
       "base_tree": "067342153db2d09c968928d786d91e9cdd0023d8",
@@ -286,12 +289,14 @@
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
-      "observed_routing": "NOT_OBSERVED_AT_CREATE_THREAD_ACCEPTANCE"
+      "observed_routing": "NOT_OBSERVED_AT_CREATE_THREAD_ACCEPTANCE",
+      "terminal_receipt_head": "70b6769d25972592de09012d3c7e7522131e0ba1",
+      "terminal_disposition": "NEEDS_WORK"
     },
     {
       "task_packet_id": "H3-E05-G10-POSTCANDIDATE-EXACT-VERIFY-20261007-G11",
       "worker_mode": "PEER_THREAD",
-      "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+      "status": "TERMINAL_VERIFIED_PASS",
       "candidate_branch": "verification/h3-e05-g10-postcandidate-20261007-g11",
       "base_sha": "913417f2bea2c76cfd51df8bc29d2ab8e67c9337",
       "base_tree": "067342153db2d09c968928d786d91e9cdd0023d8",
@@ -305,7 +310,28 @@
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
       "requested_model": "gpt-6-luna",
       "requested_reasoning": "medium",
-      "observed_routing": "NOT_OBSERVED_AT_CREATE_THREAD_ACCEPTANCE"
+      "observed_routing": "NOT_OBSERVED_AT_CREATE_THREAD_ACCEPTANCE",
+      "terminal_receipt_head": "8290be8ab7f104f68f3430b6ed1be32dab7afe38",
+      "terminal_disposition": "VERIFIED_PASS"
+    },
+    {
+      "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G12",
+      "worker_mode": "PEER_THREAD",
+      "status": "PREPARED_PENDING_DISPATCH",
+      "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g12",
+      "base_sha": "14eacfb15747928542a58060471eeac541f5860c",
+      "base_tree": "cd45e4504e07039ccac73662b0ef56d7cdf28c8d",
+      "task_packet_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G12.json",
+      "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G12/g12.json",
+      "lane_record_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g12.json",
+      "write_domain": [
+        "src/vip_fvs/real_preview_receipt.py",
+        "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+        ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g12.json",
+        ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G12/g12.json"
+      ],
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium"
     }
   ],
   "dependency_waits": [],
@@ -588,9 +614,10 @@
     ".orchestration/area-control/E/receipts/H3-E05-g10-product-writer-dispatch-20261007-g01.json",
     ".orchestration/area-control/E/receipts/H3-E05-g09-postcandidate-gates-reconciliation-20261007-g01.json",
     ".orchestration/area-control/E/receipts/h3-e05-g10-postcandidate-review-20261007-g11-dispatch.json",
-    ".orchestration/area-control/E/receipts/h3-e05-g10-postcandidate-exact-verify-20261007-g11-dispatch.json"
+    ".orchestration/area-control/E/receipts/h3-e05-g10-postcandidate-exact-verify-20261007-g11-dispatch.json",
+    ".orchestration/area-control/E/receipts/H3-E05-g10-postcandidate-gates-reconciliation-20261007-g11.json"
   ],
-  "updated_at": "2026-10-06T16:13:03.952842+00:00",
+  "updated_at": "2026-10-06T16:17:31.698384+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -2011,9 +2038,12 @@
     "g10_product_candidate_sha": "65af9f7ef24473526b15ca4dbc69d28f3383f7a9",
     "g10_product_candidate_tree": "aee4c6da6948467591bfc0c739974fe6a0186432",
     "g10_terminal_head": "14eacfb15747928542a58060471eeac541f5860c",
-    "g10_postcandidate_review_status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
-    "g10_postcandidate_exact_verify_status": "DISPATCHED_GIT_RECONCILIATION_PENDING"
+    "g10_postcandidate_review_status": "TERMINAL_NEEDS_WORK",
+    "g10_postcandidate_exact_verify_status": "TERMINAL_VERIFIED_PASS",
+    "g12_product_writer_status": "PREPARED_PENDING_DISPATCH",
+    "g12_authorized_base_sha": "14eacfb15747928542a58060471eeac541f5860c"
   },
   "latest_g06_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g06-terminal-quiescence-reconciliation-20261007-g04.json",
-  "latest_g09_postcandidate_gate_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g09-postcandidate-gates-reconciliation-20261007-g01.json"
+  "latest_g09_postcandidate_gate_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g09-postcandidate-gates-reconciliation-20261007-g01.json",
+  "latest_g10_postcandidate_gate_reconciliation": ".orchestration/area-control/E/receipts/H3-E05-g10-postcandidate-gates-reconciliation-20261007-g11.json"
 }

@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-e-postcandidate-gates-reconciliation.v1",
+  "receipt_id": "H3-E05-G10-POSTCANDIDATE-GATES-RECONCILIATION-20261007-G11",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "reconciled_at_utc": "2026-10-06T16:17:31.696493+00:00",
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g10",
+    "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "base_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "product_sha": "65af9f7ef24473526b15ca4dbc69d28f3383f7a9",
+    "product_tree": "aee4c6da6948467591bfc0c739974fe6a0186432",
+    "terminal_head": "14eacfb15747928542a58060471eeac541f5860c",
+    "terminal_tree": "cd45e4504e07039ccac73662b0ef56d7cdf28c8d",
+    "changed_product_paths": [
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ],
+    "writer_status": "DONE",
+    "writer_quiescent": true
+  },
+  "review": {
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "observed_routing": "NOT_OBSERVED",
+    "branch": "review/h3-e05-g10-postcandidate-20261007-g11",
+    "head": "70b6769d25972592de09012d3c7e7522131e0ba1",
+    "tree": "2b4973fb05ba88bc8dd2f0e42ce6e3e0d8763b6a",
+    "receipt": ".orchestration/worker-receipts/E/H3-E05-G10-POSTCANDIDATE-REVIEW-20261007-G11/g11.json",
+    "disposition": "NEEDS_WORK",
+    "blocking_finding": "H3-E05-G11-F1",
+    "finding": "SUCCEEDED receipt validation allows linked verifier/technical_qc artifact without attempt_id; require a non-empty exact attempt_id for each and test both omission cases.",
+    "actual_evidence_branch_parent": "aa399c545ff067aaff2e5dbbe48580cf70506f7b",
+    "packet_base": "913417f2bea2c76cfd51df8bc29d2ab8e67c9337",
+    "evidence_branch_base_mismatch": "Branch parent is older than packet base; reviewer receipt independently confirms fresh refs and exact candidate. Retain the identity discrepancy in this reconciliation."
+  },
+  "exact_verification": {
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "Luna",
+    "requested_reasoning": "Medium",
+    "observed_routing": "NOT_OBSERVED",
+    "branch": "verification/h3-e05-g10-postcandidate-20261007-g11",
+    "head": "8290be8ab7f104f68f3430b6ed1be32dab7afe38",
+    "tree": "329dc9953d3076778bd10ad3757e32c70a1dde40",
+    "receipt": ".orchestration/worker-receipts/E/H3-E05-G10-POSTCANDIDATE-EXACT-VERIFY-20261007-G11/g11.json",
+    "result": "VERIFIED_PASS",
+    "independently_reproduced_behavioral_red": true,
+    "focused_test_result": "57 passed",
+    "diff_check": "PASS"
+  },
+  "controller_disposition": "G10 candidate is NOT_ACCEPTED because the fresh independent review found a blocking attempt-binding defect. The exact verifier VERIFIED_PASS does not override the review finding. G10 writer is terminal and quiescent. Continue with one bounded G12 remediation restricted to real_preview_receipt.py and the existing adversarial receipt test; preserve G10 candidate and receipts unchanged.",
+  "preservation": "G10 product candidate 65af9f7 and all G10/G11 worker receipts remain immutable."
+}
