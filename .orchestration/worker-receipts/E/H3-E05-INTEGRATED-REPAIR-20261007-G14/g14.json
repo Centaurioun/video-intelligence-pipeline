@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-controller-peer-worker-receipt-v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "base": {
+    "sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "tree": "f825077c77ef95ecc03350522faab0a2f9c73117"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g14",
+    "product_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "product_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "product_changed_paths": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "bookkeeping_paths": [
+      ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+      ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
+    ]
+  },
+  "tdd": {
+    "behavioral_red_on_exact_base": true,
+    "red_evidence": "Exact-base required focused suite: 57 passed, 2 failed; both failures were the two intended PASS artifact fixtures missing artifact-level attempt_id.",
+    "green": true
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "result": "59 passed in 0.38s",
+    "diff_check": "PASS"
+  },
+  "workspace_checks": {
+    "workspace_verifier": "FAIL: local branch is not main; reference-pack source/map integrity is INPUT_NOT_AVAILABLE",
+    "tracked_secret_scan": "PASS: high-confidence tracked-file secret scan had no matches",
+    "production_source_identity": "PASS: src/vip_fvs/real_preview_receipt.py byte-identical to exact base"
+  },
+  "contract_deltas": [],
+  "open_problems": [],
+  "push_status": "PRODUCT_CANDIDATE_NON_FORCE_PUSHED; TERMINAL_RECEIPT_NON_FORCE_PUSH_PENDING",
+  "durable_handoff": {
+    "state_path": ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
+  },
+  "created_at_utc": "2026-10-06T18:39:45Z"
+}

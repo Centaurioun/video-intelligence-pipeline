@@ -1,0 +1,56 @@
+{
+  "schema_version": "remaining-work-lane-state.v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
+  "worker_mode": "PEER_THREAD",
+  "status": "DONE",
+  "base": {
+    "sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "tree": "f825077c77ef95ecc03350522faab0a2f9c73117"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g14",
+    "product_commit": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "product_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "product_changed_paths": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "bookkeeping_paths": [
+      ".orchestration/remaining-work/runs/H3-E05/lanes/integrated-repair-g14.json",
+      ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
+    ]
+  },
+  "implementation": {
+    "summary": "Updated only the two existing successful referenced verifier and technical-QC JSON fixtures to include status=PASS and attempt_id=attempt:a. Each fixture computes its artifact digest from the updated bytes. Production code is unchanged.",
+    "contract_deltas": [],
+    "resolved_problems": ["H3-E05-G12-P1"],
+    "preserved_fail_closed_coverage": [
+      "Missing artifact attempt_id cases for verifier and technical QC",
+      "Receipt/artifact attempt identity mismatch rejection"
+    ]
+  },
+  "tdd": {
+    "behavioral_red_on_exact_base": true,
+    "red_evidence": "The exact required focused command on base c54bffa73d5975fcd641bb7b67b9a3bd742c298c returned 57 passed and 2 failed; both failures were the two successful fixtures whose referenced artifacts omitted attempt_id.",
+    "green": true,
+    "green_evidence": "The exact required focused command after the test-only change returned 59 passed."
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "result": "59 passed in 0.38s",
+    "diff_check": "PASS"
+  },
+  "workspace_checks": {
+    "workspace_verifier": {
+      "result": "FAIL with two pre-existing/environment findings",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE"
+      ],
+      "tracked_secret_scan": "PASS: high-confidence tracked-file secret scan had no matches"
+    },
+    "production_source_identity": "PASS: src/vip_fvs/real_preview_receipt.py is byte-identical to base c54bffa73d5975fcd641bb7b67b9a3bd742c298c"
+  },
+  "push_status": "PRODUCT_CANDIDATE_NON_FORCE_PUSHED; TERMINAL_RECEIPT_NON_FORCE_PUSH_PENDING",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
+}
