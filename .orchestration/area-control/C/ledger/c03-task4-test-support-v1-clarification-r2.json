@@ -1,0 +1,17 @@
+{
+  "schema_version": "area-task-clarification.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK4-TEST-AUTHORITY-01",
+  "worker_generation": "areaC-v3-20261006-0015",
+  "based_on_clarification": ".orchestration/area-control/C/ledger/c03-task4-test-support-v1-clarification.json",
+  "authority": "Current user requires the exact Task 4 combined suite; runtime/environment recovery permits correcting test import search paths after the exact invocation is attempted.",
+  "clarification": "Run and report the exact approved-plan Task 4 Step 7 invocation using PYTHONPATH=src:. and .venv-gate0/bin/python. If it fails only during collection due test helper import-path resolution, also run the same exact five test files with PYTHONPATH=src:scripts:. and .venv-gate0/bin/python. Record both outcomes and the import-path rationale; the environment-corrected full suite must pass. Do not modify test configuration, scripts, or paths outside the two authorized test files and unique terminal receipt. This preserves the test suite and invocation result while allowing a non-source environment correction.",
+  "followup": {
+    "thread_id": "01a10f8a-a950-7da3-93e7-7eb0c1872470",
+    "routing_model": "gpt-6-luna",
+    "routing_reasoning": "medium",
+    "accepted": true,
+    "sent_at": "2026-10-06T04:58:05Z"
+  },
+  "created_at": "2026-10-06T04:58:05Z"
+}
