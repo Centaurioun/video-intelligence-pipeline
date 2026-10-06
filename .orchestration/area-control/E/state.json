@@ -23,23 +23,6 @@
   ],
   "active_tasks": [
     {
-      "task_id": "H3-E03-EDITORIAL-ASSEMBLY-20261006-g01",
-      "role": "H4_EDITORIAL_ASSEMBLY",
-      "status": "DISPATCHED",
-      "worker_mode": "PEER_THREAD",
-      "candidate_branch": "execution/h3-e03-editorial-assembly-20261006-g01",
-      "task_packet": ".orchestration/area-control/E/tasks/H3-E03-EDITORIAL-ASSEMBLY-20261006-g01.json",
-      "terminal_receipt": ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json",
-      "requested_model": "gpt-6-luna",
-      "requested_reasoning": "medium",
-      "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
-      "base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
-      "clientThreadId": "client-new-thread:f76a27ba-1164-484a-930b-aaad4a75095e",
-      "observed_model": "NOT_OBSERVED",
-      "observed_reasoning": "NOT_OBSERVED",
-      "remote_branch_head": "e18984fb747b1afba81bbd9eedf6c934aa47d240"
-    },
-    {
       "task_id": "H3-E03-REAL-PLAN-ASSEMBLY-20261006-g01",
       "role": "H4_REAL_PLAN_ASSEMBLY",
       "status": "DISPATCHED",
@@ -125,9 +108,10 @@
     ".orchestration/area-control/E/receipts/E03-successor-authority-gates-reconciliation-20261006-g02.json",
     ".orchestration/area-control/E/receipts/E03-successor-overlay-adoption-20261006-g02.json",
     ".orchestration/area-control/E/receipts/h4-editorial-assembly-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/h4-real-plan-assembly-dispatch-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/h4-real-plan-assembly-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/receipts/H3-E03-editorial-checkpoint-reconciliation-20261006-g01.json"
   ],
-  "updated_at": "2026-10-06T07:12:00+03:00",
+  "updated_at": "2026-10-06T07:08:57+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",

@@ -1,0 +1,56 @@
+{
+  "schema_version": "area-controller-worker-checkpoint-reconciliation-v1",
+  "task_id": "H3-E03-EDITORIAL-ASSEMBLY-20261006-g01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_HARNESS",
+  "worker_terminal_status": "DONE",
+  "candidate_branch": "execution/h3-e03-editorial-assembly-20261006-g01",
+  "base_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "base_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+  "candidate_sha": "474d008f8772ae1d2b80f3ce9aabd835b9bd92f5",
+  "candidate_tree": "aabdfb7a047441d77caf89fdf144f2bf7a648fb8",
+  "candidate_parent": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "candidate_is_exactly_pushed": true,
+  "worktree_clean_at_reconciliation": true,
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E03/lanes/editorial-assembly/g01.json",
+    ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json",
+    "src/vip_fvs/editorial_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan.py"
+  ],
+  "authorized_path_check": "PASS",
+  "worker_receipt_path": ".orchestration/worker-receipts/E/H3-E03-EDITORIAL-ASSEMBLY/g01.json",
+  "worker_receipt_immutability": "PRESERVED",
+  "worker_receipt_conformance": {
+    "reported_head_sha": null,
+    "reported_head_tree": null,
+    "reported_push_status": "PENDING",
+    "reconciliation": "Controller derives exact SHA/tree from the immutable branch commit and confirms the remote branch points to that commit. The worker receipt remains unchanged."
+  },
+  "test_efficacy_reconciliation": {
+    "worker_candidate_test_command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py",
+    "launch_base_with_base_tests": "PASS: 3 passed",
+    "launch_base_with_candidate_test_file": "EXPECTED_RED: 2 failed because EditorialSelection and build_editorial_plan are absent; 3 passed",
+    "exact_candidate_with_candidate_tests": "PASS: 5 passed",
+    "chronological_tdd_red": "NOT_OBSERVED"
+  },
+  "worker_reported_tests": [
+    {
+      "command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py",
+      "result": "COLLECTION_FAILED",
+      "cause": "persistent_local_index import was not available without experiments/ on PYTHONPATH"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py",
+      "result": "PASS: 5 passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "integration_disposition": "DURABLE_LANE_CHECKPOINT; H3-E03 COMBINED CANDIDATE, FEATURE REVIEW, EXACT VERIFICATION, AND ACCEPTANCE REMAIN PENDING",
+  "reconciled_at": "2026-10-06T04:08:57Z"
+}
