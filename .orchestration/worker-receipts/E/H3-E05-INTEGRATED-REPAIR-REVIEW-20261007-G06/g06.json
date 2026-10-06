@@ -1,0 +1,90 @@
+{
+  "schema_version": "area-e-candidate-review-receipt.v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G06",
+  "area": "E",
+  "status": "DONE",
+  "verdict": "APPROVE",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "reviewed_packet": {
+    "task_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G06.json",
+    "task_sha256": "52f47e14ff443b9b50b3486f53f0c2d2a18ef5887a31424f6e3239bafbf886d8",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g06.json",
+    "overlay_sha256": "4d7a5395d9fdbb9cfa1e1cca6fff3099b04b0e4b5b2dd99c98d4afff88954cc2",
+    "controller_dispatch_head": "1f03e64fb869c9b691d0488f10da44610d4017fe",
+    "declared_controller_base": "777b07e45797b9639fb6152b2a03b1eb0923e02a"
+  },
+  "reviewed_candidate": {
+    "branch": "execution/h3-e05-verifier-qc-20261007-g05",
+    "sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "remote_terminal_head": "254a91a5d2b5fe2c81caeb4ffbf77ea4ed2038b0"
+  },
+  "checks": {
+    "g05_candidate_sha_and_tree_match_review_receipt": "PASS",
+    "g05_blocking_verifier_finding_is_directly_addressed": "PASS",
+    "g05_receipt_writer_blocker_supports_integrated_verifier_qc_receipt_ownership": "PASS",
+    "g05_test_salvage_is_exact_and_test_only": "PASS",
+    "e03_e04_accepted_pins_match_acceptance_receipts": "PASS",
+    "all_coupled_verifier_qc_receipt_changes_have_one_exclusive_writer": "PASS",
+    "runtime_interpreter_pytest_and_import_path_observed_read_only": "PASS",
+    "tdd_red_and_focused_green_requirements_are_explicit": "PASS",
+    "authorized_domains_and_protected_boundaries_preserved": "PASS"
+  },
+  "evidence": {
+    "g05_review_finding": "H3-E05-REVIEW-01: G05 did not change real_preview_verifier.py and lacked independent lifecycle re-read plus generalized ordered multi-placement/source/decision/digest binding.",
+    "g05_reviewed_changed_paths": [
+      ".orchestration/remaining-work/runs/H3-E05/lanes/verifier-qc-g05.json",
+      "src/vip_fvs/real_preview_qc.py",
+      "tests/vip_fvs/unit/test_real_preview_qc.py"
+    ],
+    "g05_receipt_blocker": "H3-E05-G05-P1: receipt lineage and same-attempt requirements depended on verifier/QC interfaces excluded from the G05 receipt writer allowlist.",
+    "salvage_input": {
+      "commit": "cc2fdc15b362206e25563e2c68fc42d78eb4d0d7",
+      "test_path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "salvaged_test": "test_preview_verification_binds_ordered_multi_source_lineage",
+      "excluded_g05_lane_record": ".orchestration/remaining-work/runs/H3-E05/lanes/receipt-g05.json",
+      "excluded_g05_terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G05/g05.json"
+    },
+    "accepted_pins": {
+      "H3-E04": {
+        "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+        "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+        "receipt_status": "ACCEPTED_BY_INDEPENDENT_REVIEW_EXACT_VERIFICATION_AND_CONSUMER_RECONCILIATION"
+      },
+      "H3-E03": {
+        "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+        "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+        "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+        "receipt_status": "ACCEPTED_BY_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION"
+      }
+    },
+    "environment": {
+      "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+      "python_executable_observed": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+      "pytest_version": "8.3.3",
+      "import_path": "PYTHONPATH=src:experiments:.",
+      "persistent_local_index_import": "PASS",
+      "environment_mutation": false
+    },
+    "protected_boundaries": [
+      "generated/synthetic fixtures only",
+      "no protected/archive media",
+      "no provider/cloud/model API calls or downloads",
+      "no production render/export/publication",
+      "no Gate promotion",
+      "no canonical-main integration",
+      "no Gate-3 plan_digest/EditPlanRevision semantic change",
+      "no Atlas/shared authority mutation"
+    ]
+  },
+  "scope": "Read-only prewriter review of the exact G06 integrated repair task and overlay, G05 findings, accepted E03/E04 pins, salvage source, and environment recovery evidence. No source/test/task/overlay edits.",
+  "durable_handoff": {
+    "review_branch": "review/h3-e05-integrated-repair-20261007-g06",
+    "disposition": "APPROVE",
+    "unlocks": ["H3-E05-INTEGRATED-REPAIR-20261007-G06"],
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-REVIEW-20261007-G06/g06.json"
+  },
+  "push_status": "PENDING"
+}
