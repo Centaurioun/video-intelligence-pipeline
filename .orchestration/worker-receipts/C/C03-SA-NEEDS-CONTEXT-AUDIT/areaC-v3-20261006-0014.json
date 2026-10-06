@@ -127,6 +127,9 @@
   "remote_push": {
     "mode": "non-force",
     "command": "git push origin HEAD:refs/heads/analysis/c03-sa-execution-base-a-needs-context-areaC-v3-0014",
-    "status": "PENDING"
+    "status": "PUSHED_AND_FRESH_REMOTE_REF_VERIFIED",
+    "verified_receipt_commit": "c706d3369c9ab12df5d7aed720764b46c2ca9a38",
+    "verified_remote_sha": "c706d3369c9ab12df5d7aed720764b46c2ca9a38",
+    "verification": "The first receipt commit was non-force pushed and matched origin via git ls-remote; this final receipt update is committed and non-force pushed as a descendant."
   }
 }
