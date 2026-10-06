@@ -1,0 +1,47 @@
+{
+  "schema_version": "b-aux-peer-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G02",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "worker_mode": "PEER_THREAD",
+  "task_class": "GATING_INDEPENDENT_DESIGN_REVIEW",
+  "base_sha": "df2012358030223c564b47e3f23b357d6d316398",
+  "base_tree": "62e2be2cccaa82bd82da95b61c30f57438ad7233",
+  "subject_candidate_branch": "planning/baux-identity-layered-design-20261006-g02",
+  "subject_candidate_remote_tip": "2ac23ec04bf56bbd921d8e490eb246a4d4739874",
+  "review_branch": "review/baux-identity-layered-design-20261006-g02",
+  "review_worktree": "/private/tmp/baux-identity-layered-review-20261006-g02",
+  "write_domain": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/layered-identity-contract-review-g02.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G02/g02.json"
+  ],
+  "read_scope": [
+    "Exact immutable design memo at df2012358030223c564b47e3f23b357d6d316398 and G02 writer receipt at 2ac23ec04bf56bbd921d8e490eb246a4d4739874",
+    "G02 task packet at B-AUX coordination commit a5807bd020ee138594fa8af1ae9ddc1fe0a7d13f",
+    "Approved T1, T2/T3, source trust/license, Manifest-v2, processor evidence, T4/T5 authority at exact refs cited in the design and current B-AUX evidence reconciliation",
+    "Original full objective requirements in the B-AUX goal context; no reliance on worker conversation"
+  ],
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "review_questions": [
+    "Does the proposal satisfy every mandated identity input, including the exact trust-root content digest, exact license-disposition content digest, and exact purpose, without circularity or weakening 'exact record digest' to a projection?",
+    "Is the subject/final-admission identity split explicit, non-contradictory, and compatible with the requirement for all four independent gates and exact-purpose owner disposition to bind one final identity? In particular, can T3 owner disposition both avoid final-ID recursion and still meet the stated final-ID binding requirement?",
+    "Does the proposal correctly distinguish approved authority from evidence/proposal, preserve F4R, retain T5 fail-closed, and avoid treating Gen3 gate evidence as processor-binding digest authority?",
+    "Are schema, plan, cross-record, multi-weight, golden-vector, and T1/T4/T5 consequences complete and precise enough for an owner decision, without becoming an implementation plan?",
+    "Is the owner boundary truly a new architectural choice under existing approvals, and does the memo's minimum owner packet state exact contract, differences from G01, alternatives, T5 consequences, and whether new authority is required?",
+    "Verify exact candidate/base/tree, changed-path scope, receipt truthfulness, and remote durability. Return findings with severity and a final REVIEW=APPROVE or REVIEW=NEEDS_CHANGES; do not edit the subject candidate."
+  ],
+  "allowed_actions": [
+    "Read the exact candidate and governing Git objects.",
+    "Write only the assigned review memo and unique terminal receipt.",
+    "Commit and non-force push the review branch; report exact SHA/tree and remote tip."
+  ],
+  "forbidden": [
+    "Do not change the subject candidate or any product/test/schema/plan/authority files.",
+    "Do not compute identity, admit candidate 224, dispatch T4/T5, or authorize implementation.",
+    "No model execution/download, external evidence retrieval, provider/cloud calls, protected media, Atlas/main mutation, or helper spawn."
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-IDENTITY-LAYERED-DESIGN-REVIEW-20261006-G02/g02.json",
+  "terminal_status_enum": ["DONE", "NEEDS_CONTEXT", "BLOCKED", "FAILED"],
+  "created_at": "2026-10-06T20:26:21+03:00"
+}
