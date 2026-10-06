@@ -1,0 +1,12 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2-REVIEW",
+  "generation": "areaC-v3-20261006-0063",
+  "candidate_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+  "disposition": "APPROVE",
+  "branch": "review/c03-task6-plan-test-verifier-repair-r2-areaC-v3-0063",
+  "terminal_head": "2727bfe78f1b831b9c0f19e1a7ad0cfa5b1d31c9",
+  "receipt_blob": "4770049e0ac345f16074dea17bba4b11da6418d0",
+  "scope": "Fresh independent review of exact support candidate with writer TDD receipt and exact accepted support overlays; support acceptance only."
+}

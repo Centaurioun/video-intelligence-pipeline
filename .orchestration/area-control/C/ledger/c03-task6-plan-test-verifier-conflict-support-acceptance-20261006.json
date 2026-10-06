@@ -1,0 +1,57 @@
+{
+  "schema_version": "area-gate-disposition.v1",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR-R2",
+  "disposition": "TEST_AND_TOOLING_SUPPORT_ACCEPTED_FOR_TASK6_REVIEW_AND_VERIFICATION_ONLY",
+  "support_candidate": {
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0062",
+    "sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "tree": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+    "terminal_branch_head": "f0a5ccc7178a8e3dcf6c29e5e4fe96d12a1e3ae3",
+    "writer_receipt_blob": "a975cb390419e6464d28f480ed779db7d93bfb0a",
+    "changed_paths": [
+      "scripts/verify-remaining-work-atlas.py",
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ],
+    "role": "support evidence only; does not replace Task6 product candidate"
+  },
+  "support_gates": {
+    "independent_review": {
+      "generation": "areaC-v3-20261006-0063",
+      "result": "APPROVE",
+      "branch": "review/c03-task6-plan-test-verifier-repair-r2-areaC-v3-0063",
+      "head": "2727bfe78f1b831b9c0f19e1a7ad0cfa5b1d31c9",
+      "receipt_blob": "4770049e0ac345f16074dea17bba4b11da6418d0"
+    },
+    "exact_verification": {
+      "generation": "areaC-v3-20261006-0064",
+      "result": "VERIFIED_PASS",
+      "branch": "verify/c03-task6-plan-test-verifier-repair-r2-areaC-v3-0064",
+      "head": "9938e19ba68c30180b5021564bc8a37128a377bf",
+      "receipt_blob": "b2ea5779f6506b7dddc5b6ed8db26f097f8552a6",
+      "suite": "225 passed with accepted Task4 two-file support overlays",
+      "atlas": "PASS --require-prompt-metadata"
+    }
+  },
+  "test_support_context": {
+    "task4_support_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "task4_paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ],
+    "task5_support_sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "task5_path": "tests/scripts/test_verify_remaining_work_atlas.py",
+    "task5_update": "incorporated into accepted support candidate while preserving A/B regressions"
+  },
+  "task6_product_candidate": {
+    "sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "status": "UNCHANGED; GENERATED_NOT_DISPATCHED; UNACCEPTED"
+  },
+  "previous_support_checkpoint": {
+    "sha": "87e54bd393be514fb0834a2b23198f30e6cfe4ad",
+    "status": "PRESERVED_UNACCEPTED; gates 0060/0061 NEEDS_CONTEXT receipts remain unchanged"
+  },
+  "boundary": "Support acceptance only. Task6 must independently receive fresh APPROVE and VERIFIED_PASS against exact Task6 product SHA after applying this support context. No C03 dispatch/C04/C05 unlock.",
+  "created_at": "2026-10-06T10:30:51Z"
+}
