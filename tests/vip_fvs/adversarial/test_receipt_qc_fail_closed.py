@@ -10,6 +10,9 @@ import pytest
 from gate3.qc import QCReport
 from gate3.receipt import manifest_inventory_errors, verify_verifier_report
 from gate3.verify import VERIFIER_ID
+from vip_fvs.local_preview import PreviewArtifact
+from vip_fvs.real_preview_qc import TechnicalQC
+from vip_fvs.real_preview_verifier import verify_preview
 
 
 def _attestation(path: pathlib.Path, *, agreement="AGREE"):
@@ -77,6 +80,56 @@ def test_verifier_disagreement_cannot_be_consumed_as_receipt_evidence(tmp_path):
     assert accepted is None
     assert "VERIFIER_DID_NOT_AGREE" in errors
     assert any(error.startswith("MANDATORY_CHECK_NOT_PASS:attestation.agreement") for error in errors)
+
+
+def test_technical_qc_requires_same_explicit_attempt_as_verification(tmp_path):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source")
+    output.write_bytes(b"preview")
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    output_digest = hashlib.sha256(output.read_bytes()).hexdigest()
+    artifact = PreviewArtifact(
+        output, output.stat().st_size, output_digest, source_digest, source_digest,
+        source.stat().st_size, source.stat().st_size, "rev-1", 0, 1, 1000, 10, 40,
+        "a" * 64, "b" * 64, "c" * 64, "d" * 64, ("ffprobe",), ("ffmpeg",),
+        {"sha256": "b" * 64}, {"sha256": "c" * 64}, False, False, "MEASURED", "producer-attempt",
+    )
+    verification = verify_preview(artifact, source_path=source, attempt_id="verifier-attempt")
+    from dataclasses import replace
+    verification = replace(
+        verification, measured_output_streams=1, measured_output_timebase="1/1000",
+        measured_output_duration_ticks=30, expected_output_duration_ticks=30,
+    )
+
+    report = TechnicalQC.evaluate(verification, attempt_id="different-attempt")
+
+    assert report.status == "BLOCKED"
+    assert "ATTEMPT_MISMATCH" in report.reason_codes
+
+
+def test_v2_verifier_rejects_producer_manifest_without_sealed_authority(tmp_path):
+    source, output = tmp_path / "source.mp4", tmp_path / "preview.mp4"
+    source.write_bytes(b"source")
+    output.write_bytes(b"preview")
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    output_digest = hashlib.sha256(output.read_bytes()).hexdigest()
+    artifact = PreviewArtifact(
+        output, output.stat().st_size, output_digest, source_digest, source_digest,
+        source.stat().st_size, source.stat().st_size, "rev-1", 0, 1, 1000, 0, 30,
+        "a" * 64, "b" * 64, "c" * 64, "d" * 64, ("ffprobe",), ("ffmpeg",),
+        {"sha256": "b" * 64}, {"sha256": "c" * 64}, schema_version="v2",
+        ordered_inputs=({"order_index": 0, "source_revision_id": "rev-1",
+                         "source_sha256": source_digest, "byte_count": source.stat().st_size,
+                         "source_pts_start": 0, "source_pts_end_exclusive": 30},),
+        placement_set_digest="d" * 64, source_set_digest="e" * 64,
+        composition_digest="f" * 64, tool_config_digest="1" * 64,
+        ffprobe_argv_digest="2" * 64, ffmpeg_argv_digest="3" * 64,
+        output_video_stream_count=1, output_timebase_num=1,
+        output_timebase_den=1000, output_duration_ticks=30,
+    )
+    with pytest.raises(ValueError, match="SEALED_V2_AUTHORITY_REQUIRED"):
+        verify_preview(artifact, source_path=source, attempt_id="verifier-attempt",
+                       strict_artifact_digests=False)
 
 
 def test_qc_non_pass_is_not_promoted_by_a_valid_verifier(tmp_path, monkeypatch):

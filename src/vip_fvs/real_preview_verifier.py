@@ -198,6 +198,7 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
                    authorization: Any | None = None,
                    source_evidence_path: str | Path | None = None,
                    source_probe_runner: Any | None = None,
+                   source_paths: Mapping[str, str | Path] | None = None,
                    strict_artifact_digests: bool = True) -> PreviewVerification:
     """Re-read and verify one preview; raise a stable refusal on any mismatch."""
     if not isinstance(artifact, PreviewArtifact):
@@ -206,6 +207,116 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         raise ValueError("ATTEMPT_REQUIRED")
     if artifact.producer_attempt_id and artifact.producer_attempt_id == attempt_id:
         raise ValueError("ATTEMPT_MISMATCH")
+    if artifact.schema_version == "v2":
+        # V2 is a sealed multi-placement manifest. Re-derive its seal and
+        # re-read every named source and the output before accepting it.
+        if artifact.compute_digest() != artifact.record_digest:
+            raise ValueError("ARTIFACT_DIGEST_MISMATCH")
+        if plan_artifacts is None or authorization is None:
+            raise ValueError("SEALED_V2_AUTHORITY_REQUIRED")
+        if (getattr(plan_artifacts, "plan_digest", None) != getattr(plan_artifacts.plan, "digest", None)
+                or artifact.plan_digest != plan_artifacts.plan_digest
+                or authorization.plan_digest != plan_artifacts.plan_digest
+                or authorization.compute_digest() != authorization.record_digest
+                or artifact.authorization_digest != authorization.record_digest):
+            raise ValueError("V2_AUTHORITY_DIGEST_MISMATCH")
+        from .local_preview import (PreviewSourcePin, composition_digest,
+                                    placement_set_digest, source_set_digest)
+        placements = tuple(plan_artifacts.placements)
+        mappings = tuple(plan_artifacts.mappings)
+        if (not placements or len(placements) != len(mappings)
+                or len(placements) != len(artifact.ordered_inputs)
+                or tuple(item.get("order_index") for item in artifact.ordered_inputs) != tuple(range(len(placements)))):
+            raise ValueError("ORDERED_LINEAGE_INVALID")
+        placement_records = tuple({"order_index": i, "placement_digest": _canonical_digest(p.to_record()),
+                                   "mapping_digest": m.record_digest}
+                                  for i, (p, m) in enumerate(zip(placements, mappings)))
+        if (placement_set_digest(plan_artifacts.plan_digest, placement_records) != artifact.placement_set_digest
+                or artifact.placement_set_digest != authorization.placement_set_digest):
+            raise ValueError("PLACEMENT_SET_DIGEST_MISMATCH")
+        source_pins = tuple(PreviewSourcePin(item.get("source_revision_id"), item.get("source_sha256"),
+                                             item.get("byte_count")) for item in artifact.ordered_inputs)
+        if (source_set_digest(source_pins) != artifact.source_set_digest
+                or artifact.source_set_digest != authorization.source_set_digest
+                or tuple(source_pins) != tuple(authorization.ordered_source_pins)):
+            raise ValueError("SOURCE_SET_DIGEST_MISMATCH")
+        lineage = tuple(plan_artifacts.lineage)
+        if (len(lineage) != len(placements)
+                or tuple(x.order_index for x in lineage) != tuple(range(len(lineage)))
+                or tuple(x.review_bundle_record_digest for x in lineage) != tuple(authorization.review_bundle_record_digests)
+                or tuple(x.review_bundle_dependency_digest for x in lineage) != tuple(authorization.review_bundle_dependency_digests)
+                or tuple(x.human_decision_record_digest for x in lineage) != tuple(authorization.human_decision_digests)):
+            raise ValueError("ORDERED_REVIEW_DECISION_LINEAGE_MISMATCH")
+        composition = []
+        for i, (item, placement, mapping, pin) in enumerate(zip(artifact.ordered_inputs, placements, mappings, source_pins)):
+            refinement_id = mapping.source_refinement_id
+            refinement = plan_artifacts.plan.pinned_refinements.get(refinement_id)
+            if (refinement is None or item.get("source_revision_id") != pin.source_revision_id
+                    or item.get("source_pts_start") != refinement.get("source_pts_interval", {}).get("start")
+                    or item.get("source_pts_end_exclusive") != refinement.get("source_pts_interval", {}).get("end")):
+                raise ValueError("ORDERED_SOURCE_REFINEMENT_MISMATCH")
+            tb = _timebase(refinement.get("timebase"))
+            selected_stream = refinement.get("selected_stream_index")
+            composition.append({"order_index": i, "placement_id": placement.placement_id,
+                                "placement_digest": _canonical_digest(placement.to_record()),
+                                "mapping_digest": mapping.record_digest,
+                                "source_revision_id": pin.source_revision_id, "source_sha256": pin.source_sha256,
+                                "stream_index": selected_stream, "source_timebase": {"num": tb[0], "den": tb[1]},
+                                "source_pts_start": item["source_pts_start"],
+                                "source_pts_end_exclusive": item["source_pts_end_exclusive"],
+                                "timeline_start_ticks": placement.timeline_start_ticks,
+                                "timeline_end_ticks": placement.timeline_end_ticks})
+            evidence_ref = refinement.get("source_probe_artifact_ref") or refinement.get("evidence_artifact_ref")
+            evidence_digest = refinement.get("source_probe_digest", refinement.get("evidence_digest", ""))
+            if not evidence_ref:
+                raise ValueError("SOURCE_PTS_EVIDENCE_REQUIRED")
+            evidence, pts = _evidence_facts(Path(evidence_ref), evidence_digest, selected_stream)
+            start, end = item["source_pts_start"], item["source_pts_end_exclusive"]
+            following = [tick for tick in pts if tick > start]
+            if start not in pts or not following or following[0] != end:
+                raise ValueError("PTS_NOT_MEASURED")
+            source_path_for_item = dict(source_paths or {}).get(pin.source_revision_id)
+            if source_path_for_item is None and len(source_pins) == 1:
+                source_path_for_item = source_path
+            if source_path_for_item is None:
+                raise ValueError("SOURCE_LINEAGE_UNRESOLVED")
+            measured_stream, measured_tb = _probe_source(source=Path(source_path_for_item),
+                executable=Path(artifact.ffprobe_tool.get("path", "ffprobe")),
+                runner=source_probe_runner or probe_runner, selected_stream=selected_stream)
+            if measured_stream != selected_stream or measured_tb != f"{tb[0]}/{tb[1]}":
+                raise ValueError("SOURCE_STREAM_OR_TIMEBASE_MISMATCH")
+        domain = placements[0].timeline_domain
+        expected_composition = composition_digest(plan_artifacts.plan_digest,
+            {"domain_id": domain.domain_id, "time_base": {"num": domain.time_base.num, "den": domain.time_base.den}},
+            composition, authorization.audio_policy)
+        if expected_composition != artifact.composition_digest or expected_composition != authorization.composition_digest:
+            raise ValueError("COMPOSITION_DIGEST_MISMATCH")
+        supplied_sources = dict(source_paths or {})
+        if not supplied_sources and len(artifact.ordered_inputs) == 1:
+            supplied_sources[artifact.ordered_inputs[0].get("source_revision_id", "")] = source_path
+        if len(artifact.ordered_inputs) == 0:
+            raise ValueError("ORDERED_LINEAGE_REQUIRED")
+        indexes = [item.get("order_index") for item in artifact.ordered_inputs]
+        if indexes != list(range(len(indexes))):
+            raise ValueError("ORDERED_LINEAGE_INVALID")
+        for item in artifact.ordered_inputs:
+            revision = item.get("source_revision_id")
+            path = supplied_sources.get(revision)
+            if not revision or path is None:
+                raise ValueError("SOURCE_LINEAGE_UNRESOLVED")
+            nbytes, digest = _sha256(Path(path))
+            if digest != item.get("source_sha256") or nbytes != item.get("byte_count"):
+                raise ValueError("SOURCE_DIGEST_MISMATCH")
+        expected_duration = sum(item.get("source_pts_end_exclusive", 0) - item.get("source_pts_start", 0)
+                                for item in artifact.ordered_inputs)
+        if (artifact.output_video_stream_count != 1
+                or artifact.output_timebase_num <= 0 or artifact.output_timebase_den <= 0
+                or artifact.output_duration_ticks != expected_duration):
+            raise ValueError("OUTPUT_TIMING_MISMATCH")
+        if strict_artifact_digests:
+            for label, tool in (("FFPROBE", artifact.ffprobe_tool), ("FFMPEG", artifact.ffmpeg_tool)):
+                if _sha256(Path(str(tool.get("path", ""))))[1] != tool.get("sha256"):
+                    raise ValueError(f"{label}_TOOL_DIGEST_MISMATCH")
     for name, expected, actual in (
         ("PLAN_DIGEST_MISMATCH", expected_plan_digest, artifact.plan_digest),
         ("PLACEMENT_DIGEST_MISMATCH", expected_placement_digest, artifact.placement_digest),
@@ -291,6 +402,8 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
         raise ValueError("SOURCE_OUTPUT_COLLISION")
     source_size, source_digest = _sha256(source)
     output_size, output_digest = _sha256(output)
+    if artifact.schema_version == "v2" and (output_digest != artifact.output_sha256 or output_size != artifact.output_bytes):
+        raise ValueError("OUTPUT_DIGEST_MISMATCH")
     if plan_artifacts is not None:
         for label, tool in (("ffprobe", artifact.ffprobe_tool), ("ffmpeg", artifact.ffmpeg_tool)):
             tool_path = Path(str(tool.get("path", "")))
@@ -320,7 +433,10 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
     measured_streams = None
     measured_timebase = None
     measured_duration_ticks = None
-    expected_duration_ticks = artifact.source_end_pts - artifact.source_start_pts
+    expected_duration_ticks = (sum(item["source_pts_end_exclusive"] - item["source_pts_start"]
+                                   for item in artifact.ordered_inputs)
+                               if artifact.schema_version == "v2"
+                               else artifact.source_end_pts - artifact.source_start_pts)
     if probe_runner is not None:
         probe = Path(artifact.ffprobe_tool.get("path", "ffprobe"))
         argv = [str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(output)]
