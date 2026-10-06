@@ -1,0 +1,41 @@
+{
+  "schema_version": "area-candidate-checkpoint.v1",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "product_candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "test_support_candidate": {
+    "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+    "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "terminal_branch_head": "d41856632a41621ce4b0c05fd8ad12d6ddbcb995",
+    "terminal_receipt_blob": "47c6d8c17ee14557ec4becf0e5a8e2e83386982a",
+    "changed_paths_from_product": [
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ]
+  },
+  "prior_accepted_test_support": {
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ]
+  },
+  "writer_receipt_path": ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT/areaC-v3-20261006-0026.json",
+  "candidate_disposition": "AWAITING_INDEPENDENT_REVIEW_AND_EXACT_VERIFICATION",
+  "writer_checks": {
+    "focused": "PASS",
+    "five_file_combined_suite": "PASS; 223 passed using only prior two support files overlaid in disposable workspace",
+    "canonical_atlas_verifier": "PASS --require-prompt-metadata",
+    "diff_check": "PASS"
+  },
+  "product_replacement": false,
+  "task6_unlock": false,
+  "created_at": "2026-10-06T06:22:46Z"
+}

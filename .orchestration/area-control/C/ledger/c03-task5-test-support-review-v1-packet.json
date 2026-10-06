@@ -1,0 +1,69 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "task_packet_id": "C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT-INDEPENDENT-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0028",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "product_candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "test_support_candidate": {
+    "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+    "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "terminal_branch_head": "d41856632a41621ce4b0c05fd8ad12d6ddbcb995",
+    "terminal_receipt_blob": "47c6d8c17ee14557ec4becf0e5a8e2e83386982a",
+    "changed_paths_from_product": [
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ]
+  },
+  "prior_accepted_test_support": {
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ]
+  },
+  "writer_receipt_path": ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT/areaC-v3-20261006-0026.json",
+  "gate_branch": "review/c03-task5-atlas-test-support-areaC-v3-0028",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT-INDEPENDENT-REVIEW/areaC-v3-20261006-0028.json",
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT-INDEPENDENT-REVIEW/areaC-v3-20261006-0028.json"
+    ],
+    "read_only": [
+      "exact product B",
+      "exact test-support candidate and terminal receipt",
+      "Task5 plan/packet and owner response/request evidence"
+    ],
+    "forbidden_scope": "No changes to candidate, tests, product B, Atlas/controller, scripts/schemas, launch pack, C04/C05, or other area refs."
+  },
+  "review_criteria": [
+    "Candidate SHA/tree and exact parent B match packet.",
+    "B-to-support candidate changes only tests/scripts/test_verify_remaining_work_atlas.py; its later terminal-receipt commit is separate evidence only.",
+    "The test asserts immutable v1.0.2 snapshot, current v1.0.3 core/index binding and indexer fingerprint 875122c70f9b35bd6fae2a68d734f602bb7aeb84, historical B01/B02 prefix and C02 edge 3/tip, plus C04/C05 remain PLANNED.",
+    "Test change is specific and does not permit arbitrary versions/states or weaken the historical byte identity contract.",
+    "Writer receipt accurately records test/evidence and PEER_THREAD routing; do not treat the support candidate SHA as product B or accept B."
+  ],
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "review_result_required": "APPROVE or REQUEST_CHANGES",
+    "completion_transport": "Git receipt; no chat wait."
+  },
+  "created_at": "2026-10-06T06:22:46Z"
+}

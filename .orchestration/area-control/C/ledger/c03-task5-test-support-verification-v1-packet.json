@@ -1,0 +1,70 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "task_packet_id": "C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0029",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "area": "C",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "product_candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f"
+  },
+  "test_support_candidate": {
+    "branch": "repair/c03-task5-atlas-activation-test-areaC-v3-0026",
+    "sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+    "tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "terminal_branch_head": "d41856632a41621ce4b0c05fd8ad12d6ddbcb995",
+    "terminal_receipt_blob": "47c6d8c17ee14557ec4becf0e5a8e2e83386982a",
+    "changed_paths_from_product": [
+      "tests/scripts/test_verify_remaining_work_atlas.py"
+    ]
+  },
+  "prior_accepted_test_support": {
+    "sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+    "tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+    "paths": [
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py"
+    ]
+  },
+  "writer_receipt_path": ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT/areaC-v3-20261006-0026.json",
+  "gate_branch": "verify/c03-task5-atlas-test-support-areaC-v3-0029",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT-EXACT-VERIFICATION/areaC-v3-20261006-0029.json",
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/worker-receipts/C/C03-SA-TASK5-ATLAS-ACTIVATION-TEST-SUPPORT-EXACT-VERIFICATION/areaC-v3-20261006-0029.json"
+    ],
+    "read_only": [
+      "exact product B and exact support candidate",
+      "accepted Task4 test-support receipt/paths",
+      "Task5 support packet and writer receipt"
+    ],
+    "forbidden_scope": "No changes to candidate, tests, product B, Atlas/controller, scripts/schemas, launch pack, C04/C05, or other area refs."
+  },
+  "verification_steps": [
+    "Verify test-support candidate SHA/tree, exact parent B and one-file support diff; confirm support receipt is durably on its branch.",
+    "Create disposable workspace at exact B, overlay only the two already accepted Task4 test-support files from 1c3725039b0b844249d7273a4aed4ffaf3f1650e and the single updated test file from support candidate 09259fc83bf7ead39d2b666912d1bf25824f5c72. Do not commit/push any overlay into B.",
+    "Run exact five-file combined suite: PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py.",
+    "Run canonical Atlas verifier: PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata.",
+    "Run git diff --check for B-to-support candidate; verify historical snapshot B01/B02/C02 invariants and C04/C05 locks in resulting test evidence.",
+    "Return VERIFIED_PASS only if all required checks pass; otherwise VERIFIED_FAIL with exact evidence. Record effective routing separately from requested routing and actual mode PEER_THREAD. Commit/non-force push only the unique receipt branch and fresh-fetch confirm."
+  ],
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "verification_result_required": "VERIFIED_PASS or VERIFIED_FAIL",
+    "completion_transport": "Git receipt; no chat wait."
+  },
+  "created_at": "2026-10-06T06:22:46Z"
+}
