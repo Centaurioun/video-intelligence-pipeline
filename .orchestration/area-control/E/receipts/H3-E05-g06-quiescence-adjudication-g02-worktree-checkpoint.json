@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-e-peer-worktree-checkpoint.v1",
+  "receipt_id": "H3-E05-G06-QUIESCENCE-ADJUDICATION-G02-WORKTREE-CHECKPOINT",
+  "area": "E",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "captured_at": "2026-10-06T14:03:00Z",
+  "worker": {
+    "task_packet_id": "H3-E05-G06-QUIESCENCE-ADJUDICATION-20261007-G02",
+    "worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "thread_id": "01a11184-15fc-7930-bc76-91c320745908",
+    "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+    "worktree": "/private/tmp/h3-e05-g06-quiescence-g02",
+    "branch": "reconciliation/e05-g06-quiescence-adjudication-20261007-g02",
+    "head_sha": "b2bbb35d3e82d1043c96f5f8a89cda0603869f81",
+    "head_tree": "a8e121eafdfe2b1bccdc59f50d1dc83aea0dae14",
+    "status": "CLEAN"
+  },
+  "product_writer_dispatch": "NONE"
+}
