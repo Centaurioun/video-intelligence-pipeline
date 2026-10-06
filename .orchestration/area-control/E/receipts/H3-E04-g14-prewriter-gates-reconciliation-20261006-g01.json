@@ -1,0 +1,26 @@
+{
+  "reconciliation_id": "H3-E04-G14-PREWRITER-GATES-RECONCILIATION-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g14.json",
+  "task_packet_blob": "61c1ef6e7f543342adfd696a38a1071ba3eed5ee",
+  "review": {
+    "branch": "review/h3-e04-g14-prewriter-20261006-g01",
+    "head": "ebc3b2272ffaee7a5870b8a6917f74440a0c1000",
+    "tree": "a291351f741e94cb1977bf09b09cca8c8d5744d6",
+    "receipt": ".orchestration/worker-receipts/E/H3-E04-G14-PREWRITER-REVIEW-20261006-G01/g01.json",
+    "status": "NEEDS_WORK",
+    "findings": [
+      "G14-WRITE-DOMAIN-001: wrong allowed path names immutable g12 receipt and omits g14 receipt",
+      "G14-TDD-BASE-001: exact-base RED instruction incorrectly names g13 instead of exact pinned g14 base"
+    ]
+  },
+  "exact_verification": {
+    "branch": "verification/h3-e04-g14-prewriter-20261006-g01",
+    "head": "77b7f4866ca71a72454d3e677055113c1ec00c85",
+    "tree": "80b6f32720e2c0459da57594e47ffcfd1720fb88",
+    "receipt": ".orchestration/worker-receipts/E/H3-E04-G14-PREWRITER-EXACT-VERIFY-20261006-G01/g01.json",
+    "status": "VERIFIED_PASS"
+  },
+  "disposition": "G14_SUPERSEDED_BEFORE_WRITER; review NEEDS_WORK is blocking despite exact packet verification PASS; g14 remains immutable and no writer dispatched",
+  "next_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g15.json"
+}
