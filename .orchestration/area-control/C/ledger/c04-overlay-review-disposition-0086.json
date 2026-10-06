@@ -13,8 +13,8 @@
   "candidate_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
   "candidate_branch": "implementation/h3-c04-areaC-v3-0085",
   "terminal_receipt_path": ".orchestration/worker-receipts/C/C04-LAUNCH-OVERLAY-INDEPENDENT-REVIEW/areaC-v3-20261006-0086.json",
-  "terminal_head": "71bc15f903db19caeac5e4e09d55732e9f5dce82",
-  "remote_confirmation": "origin/review/c04-launch-overlay-areaC-v3-0086 equals terminal_head",
+  "terminal_head": "27ec1fca2b33679970c9293f5ef75bb2545b396c",
+  "remote_confirmation": "Fresh fetch confirms origin/review/c04-launch-overlay-areaC-v3-0086 at final receipt commit 27ec1fca2b33679970c9293f5ef75bb2545b396c; worker receipt finalization commit descends from initially confirmed receipt commit 71bc15f903db19caeac5e4e09d55732e9f5dce82.",
   "key_checks": [
     "exact candidate SHA/tree and two-path overlay scope",
     "fresh canonical main and approved plan identities",
