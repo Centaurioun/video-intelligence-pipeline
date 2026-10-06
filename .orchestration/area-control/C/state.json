@@ -66,7 +66,8 @@
       "requested_reasoning": "medium",
       "branch": "review/c03-lifecycle-v103-complete-scope-areaC-v3-0083",
       "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
-      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083.json"
+      "receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-COMPLETE-SCOPE-REVIEW/areaC-v3-20261006-0083.json",
+      "thread_id": "01a11156-d228-7cf3-ab0d-7aa73241a31b"
     }
   ],
   "dependency_waits": [
