@@ -1,0 +1,55 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G01",
+  "task_type": "INDEPENDENT_EXACT_CANDIDATE_VERIFICATION",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "exclusive_writer": true,
+  "subject": {
+    "candidate_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "candidate_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "launch_base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "launch_base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "expected_product_paths": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ]
+  },
+  "authority": {
+    "owner_authorization": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+    "accepted_design_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "accepted_plan_sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+    "plan_acceptance": ".orchestration/area-control/E/receipts/H3-E03-implementation-plan-acceptance-20261006-g02.json"
+  },
+  "required_receipts": {
+    "worker_completion_branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
+    "worker_completion_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01/g01.json",
+    "independent_review_branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
+    "independent_review_receipt": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json"
+  },
+  "verification_scope": [
+    "fresh fetch; exact remote candidate SHA/tree and ancestry from launch base",
+    "authorized changed paths and candidate immutability; ensure no unrelated code/schema/contract/Atlas/controller/Gate-3 changes",
+    "worker completion receipt binds exact candidate/base/path/test state and is committed/pushed on exact completion branch",
+    "independent review receipt binds exact candidate and returns APPROVE",
+    "re-read accepted authority/design/plan and compare implementation claims",
+    "independently run focused modules: tests/vip_fvs/unit/test_real_plan.py, test_review_bundle.py, test_human_decision.py, test_real_plan_revision_binding.py; preserve serial execution if shared synthetic fixtures race; record actual commands/results/environment",
+    "verify one/multi placement lineage, canonical v3 envelope digest coverage, exact typed source record digest/dependency digest, fail-closed rebind mutation matrix, alternate sealed-record refusal, v1/v2 read compatibility and legacy lineage-unavailable refusal",
+    "verify Gate-3 plan_digest/EditPlanRevision, ReviewBundle and HumanDecision formats unchanged; no synthetic lineage for legacy",
+    "git diff --check; report exact evidence and blocker/disposition"
+  ],
+  "required_disposition": "VERIFIED_PASS or VERIFIED_FAIL or BLOCKED",
+  "write_domain": [
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G01/g01.json"
+  ],
+  "candidate_branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G01/g01.json",
+  "prohibitions": [
+    "no product edits",
+    "no protected/archive media, providers/cloud, model downloads/changes, preview/render/export, Gate promotion, canonical-main integration",
+    "no chat wait or reliance; Git is completion transport"
+  ],
+  "terminal_contract": "Commit and non-force push unique terminal receipt; do not claim acceptance."
+}

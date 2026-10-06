@@ -830,6 +830,13 @@
       "branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
       "status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
       "client_thread_id": "client-new-thread:ec472cd5-8c33-4c63-9a73-548b93a2df84"
+    },
+    "exact_verification": {
+      "task_packet": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G01.json",
+      "worker_mode": "PEER_THREAD",
+      "branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g01",
+      "candidate_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "status": "PREPARED_AWAITING_COMPLETION_RECEIPT_AND_REVIEW_RECEIPT"
     }
   }
 }
