@@ -1,0 +1,40 @@
+{
+  "schema_version": "b-aux-area-terminal-disposition-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "coordination_ref": "refs/heads/controller/area/B-AUX",
+  "terminal_status": "OWNER_ACTION_REQUIRED",
+  "terminal_basis": "All independent B-AUX work that remains authorized and dependency-safe has been advanced or reconciled. Remaining B05 work needs explicit owner/versioned contract choices and separate execution authority. B-Minimal+ E02 is independently deferred behind unresolved P0A and current cross-area ownership authority.",
+  "completed_or_maximally_advanced": {
+    "manifest_v2_t4r": "F4R review, exact verification, and authorized T4R repair are complete. Accepted scope remains limited to four-path Manifest-v2 publication integrity.",
+    "processor_binding_design": {
+      "proposal_subject": "a39c0fa746b60e3410c50a42b3e988255421dde6",
+      "proposal_tree": "f36b076c93bd33ecbd3942e5713c98bdd1048b53",
+      "terminal_candidate": "d7ea191dd38f683024fc45b2a31acd0229a44a21",
+      "terminal_tree": "cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef",
+      "independent_review": "APPROVE; review terminal 040595638e31cb026cff6bf49e3b29ee1dba4b13/tree 7de479d25ac4a071f60fd37ef28148d821d8f581",
+      "authority_state": "NON_AUTHORITATIVE_DESIGN_ONLY; T1 PROCESSOR_BINDING STILL_VERIFIED; future candidate identity binding INCOMPLETE; no digest or admission computed."
+    },
+    "layered_identity": {
+      "proposal": "G03 two-record versioned T3 split and exact-record digest graph remain proposals only.",
+      "owner_packet": "G04 amended packet review APPROVE at 9bbfd7baef4c17b4d0191b08bff4b18645a097fd; this review approves packet clarity only, not identity semantics or adoption.",
+      "open_choice": "Purpose and space_id direct/transitive/adjacent equality treatments are compared; no option selected."
+    },
+    "cross_area_C": {"request": "REQ-20261006-C-BAUX-0004", "response": ".orchestration/area-control/B-AUX/outbox/RESP-20261006-C-BAUX-0004.json", "disposition": "NOT_OWNED: fresh main shows H3-B05 READY with no dispatched owner. Its canonical write domain includes src/vip_fvs/cli.py; C05 remains locked pending H3-B05 acceptance and requalification."},
+    "b_minimal_e02": "Read-only rechecked; not dispatched. P0A blockers remain and no canonical authoritative controller ref exists."
+  },
+  "minimum_owner_decision_packet": [
+    {
+      "decision": "Identity and processor contract",
+      "request": "Choose/revise the reviewed non-authoritative identity graph: subject versus final identity fields; purpose and space_id treatment; whether T3 v2 separates exact hashed license evidence/disposition from later owner attestation; processor_binding_digest authority, closure/fallback rules, deterministic Manifest component mapping, and resampling vocabulary. Issue compatible versioned T1/T2/T3/T4/T5 schema, verifier, and plan authority. G04 review approves the owner packet only; no option is adopted.",
+      "execution_authority": "Separately state whether implementation/T4 work and T5 execution are authorized. T5 remains LOCKED_PENDING_IDENTITY_AND_SEPARATE_AUTHORIZATION."
+    },
+    {
+      "decision": "B-Minimal+ P0A authority",
+      "request": "Resolve P0A-REMOTE-EXPECTED-OLD and P0A-ROOT-INVENTORY-COMPLETENESS in canonical authority, including accepted-root uniqueness and an authoritative controller ref. Then recheck current C/E ownership before authorizing E02 or any shared write."
+    }
+  ],
+  "forbidden_or_not_done": {"canonical_main_atlas_or_contract_registry_mutated": false, "candidate_identity_or_processor_digest_computed": false, "candidate_admitted": false, "t4_t5_dispatched": false, "protected_media_model_provider_or_cloud_activity": false, "b_minimal_e02_product_writer_dispatched": false},
+  "latest_reconciliations": [".orchestration/area-control/B-AUX/ledger/processor-binding-review-g04-terminal-reconciliation-20261006.json", ".orchestration/area-control/B-AUX/ledger/b-minimal-e02-read-only-reconciliation-20261006-r7.json"],
+  "created_at": "2026-10-06T23:05:00+03:00"
+}

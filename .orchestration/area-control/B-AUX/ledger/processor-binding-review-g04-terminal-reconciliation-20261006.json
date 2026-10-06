@@ -1,0 +1,32 @@
+{
+  "schema_version": "b-aux-terminal-reconciliation-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G04",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "base": {"sha": "d7ea191dd38f683024fc45b2a31acd0229a44a21", "tree": "cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef"},
+  "candidate_subject": {"sha": "a39c0fa746b60e3410c50a42b3e988255421dde6", "tree": "f36b076c93bd33ecbd3942e5713c98bdd1048b53"},
+  "candidate_terminal": {"sha": "d7ea191dd38f683024fc45b2a31acd0229a44a21", "tree": "cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef"},
+  "review_branch": "review/baux-processor-binding-design-20261006-g04",
+  "review_terminal": {"sha": "040595638e31cb026cff6bf49e3b29ee1dba4b13", "tree": "7de479d25ac4a071f60fd37ef28148d821d8f581"},
+  "review_receipt": ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G04/g04.json",
+  "disposition": "APPROVE",
+  "findings": {
+    "PB-RECEIPT-01": "RESOLVED: exact base-to-subject and base-to-terminal whitespace checks pass.",
+    "PB-RECEIPT-02": "RESOLVED: receipt identifies pre-receipt remote observation and disclaims self-attestation; parent records final remote tip/tree.",
+    "PB-02-RESAMPLE-GATE": "RESOLVED_BY_STATIC_SCHEMA_LOGIC_INSPECTION: unresolved status plus not clause rejects do_resize=true; disabled state requires size=null and resample=NOT_APPLICABLE."
+  },
+  "verification": {
+    "sha_tree": "PASS: exact supplied base, candidate, and review terminal verified.",
+    "proposal_and_receipt_json": "PASS",
+    "exact_git_diff_check": "PASS: base..proposal and base..terminal.",
+    "schema_meta_validation": "NOT_RUN: Python jsonschema and Node Ajv unavailable.",
+    "candidate_remote": "PASS: independent post-push ls-remote observed d7ea191dd38f683024fc45b2a31acd0229a44a21/tree cfcbb1ee95d9cbb741f3b1b775f6675a2b86d5ef, matching controller observation.",
+    "review_remote": "PASS: independent ls-remote observed 040595638e31cb026cff6bf49e3b29ee1dba4b13/tree 7de479d25ac4a071f60fd37ef28148d821d8f581.",
+    "tests": "NOT_RUN: non-authoritative design/schema review; implementation/tests not authorized."
+  },
+  "authority_boundary": "Review approval is evidence only; no contract adoption, implementation, digest/admission, T4/T5, provider/model/external or protected-media activity.",
+  "reconciled_at": "2026-10-06T23:05:00+03:00"
+}
