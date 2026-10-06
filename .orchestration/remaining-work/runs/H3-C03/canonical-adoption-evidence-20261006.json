@@ -139,7 +139,7 @@
         "source_commit": "113f3597d772d9eeecb2ddbea22cc794e23d4e6b"
       }
     },
-    "registry_scope": "Only the C03 consumed indexer transition and C03 consumed locator semantics entry were advanced; unrelated registry differences from Execution Base A were not adopted."
+    "registry_scope": "The canonical registry advances only persistent_index_indexer to the accepted H3-C02 result and adds the exact consumed locator semantics artifact; unrelated Execution Base A registry deltas remain excluded."
   },
   "historical_area_evidence_refs": {
     "candidate_acceptance": {
@@ -158,5 +158,47 @@
       "status": "RESOLVED",
       "selected_option": "A"
     }
+  },
+  "accepted_dependency_H3_C02": {
+    "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+    "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5",
+    "status": "VERIFIED",
+    "core_version": "h3-c02-core-v1.0.2",
+    "core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.2/core.md",
+    "core_sha256": "13f0a14c07dc2cfc631ac65f55af22bc365f5ab3fcdefa5c5ac02b5c7c3ca247",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json",
+    "verification_ref": ".orchestration/remaining-work/runs/H3-C02/verification/p008-staging-repair/verification-receipt.md",
+    "adoption_receipt_ref": ".orchestration/remaining-work/runs/H3-C02/controller-adoption-p008-verified-20261005.json",
+    "produced_indexer_fingerprint": "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+  },
+  "verification_support": {
+    "transition_and_preflight_implementation": {
+      "accepted_execution_base_A": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "files": {
+        "scripts/remaining_work_contracts.py": "d9514d155e853307cca627e2937e97a49094e0ba",
+        "scripts/verify-remaining-work-atlas.py": "a72ad0394a12370268ca273bb804d02f05e056d1",
+        "scripts/preflight-remaining-work-launch.py": "53715c1f9d0150e034807278e1d824a5da2ddb6b",
+        "scripts/remaining_work_materialized_base.py": "9cc6e71ed4d0dfed8b0fa8ef37261984dda63339",
+        "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json": "fe2cc771f4a4da933e488770cd8f9a84a9adf92a",
+        "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json": "00a700c4513cefdcffd2f54f1085d4335a45c20e",
+        "tests/scripts/fixtures/contract_transition_ledger.py": "b8c43dea3102dd1fd99c90979851fae37b5a83c0",
+        "tests/scripts/test_materialized_base_validation.py": "a6a74800dfc02381d964f627e425457ae5c3f9f1",
+        "tests/scripts/test_preflight_remaining_work_launch.py": "924eac18752dde69bd1bad0692155c70aa885c81"
+      }
+    },
+    "separately_accepted_test_support": {
+      "task4_candidate_sha": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "task4_tree": "5da0ac47a70033c362bc10d27ee5c16b754bd255",
+      "task4_files": {
+        "tests/scripts/test_contract_transition_ledger_schema.py": "2c812a3a8722efb5627ab391541b7b8117bc4013",
+        "tests/scripts/test_remaining_work_contracts.py": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6"
+      },
+      "task5_candidate_sha": "09259fc83bf7ead39d2b666912d1bf25824f5c72",
+      "task5_tree": "799956485b0b443dde0e5a9da02182da0b75e789",
+      "task5_files": {
+        "tests/scripts/test_verify_remaining_work_atlas.py": "2e5cf992d5a074475b2bd5f9ddc5a368235f31ea"
+      }
+    },
+    "why_required": "Canonical main verifier rejected the accepted historical B01/B02 indexer inputs and had no ordered-ledger validation. These exact accepted verifier/preflight changes and test-support candidates are required to represent and validate the accepted H3-C02-to-C03 authority chain; no generic Atlas architecture changes were added."
   }
 }
