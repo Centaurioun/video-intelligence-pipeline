@@ -1,0 +1,21 @@
+{
+  "schema_version": "area-peer-dispatch-receipt.v1",
+  "area": "E",
+  "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
+  "worker_mode": "CONTROLLER_INLINE",
+  "dispatch_worker_mode": "PEER_THREAD",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "accepted_base_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "accepted_base_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "candidate_branch": "execution/h3-e05-receipt-20261007-g05",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G05/g05.json",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED_BY_CREATE_THREAD",
+  "observed_reasoning": "NOT_EXPOSED_BY_CREATE_THREAD",
+  "client_thread_id": "client-new-thread:11480ae7-0931-4d26-8498-9963f32330d5",
+  "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+  "status": "DISPATCHED_GIT_RECONCILIATION_PENDING",
+  "completion_transport": "REMOTE_CANDIDATE_BRANCH_AND_UNIQUE_TERMINAL_RECEIPT",
+  "prewriter_gates_receipt": ".orchestration/area-control/E/receipts/H3-E05-prewriter-gates-acceptance-20261007-g05.json"
+}

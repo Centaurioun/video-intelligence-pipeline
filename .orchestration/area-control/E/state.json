@@ -1237,7 +1237,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "PREWRITER_GATES_ACCEPTED_WRITERS_UNLOCKED",
+    "status": "PRODUCT_LANES_DISPATCHED_GIT_RECONCILIATION_PENDING",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1388,6 +1388,31 @@
       ".orchestration/area-control/E/receipts/H3-E05-prewriter-history-reconciliation-20261007-g02-g03.json"
     ],
     "prewriter_acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-prewriter-gates-acceptance-20261007-g05.json",
-    "product_writers_dispatched": false
+    "product_writers_dispatched": true,
+    "dispatched_product_peers": [
+      {
+        "task_packet_id": "H3-E05-VERIFIER-QC-WRITER-20261007-G05",
+        "worker_mode": "PEER_THREAD",
+        "branch": "execution/h3-e05-verifier-qc-20261007-g05",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-VERIFIER-QC-WRITER-20261007-G05/g05.json",
+        "client_thread_id": "client-new-thread:32ed0519-a5b3-4d7a-935c-16519c1c6236",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium",
+        "status": "DISPATCHED"
+      },
+      {
+        "task_packet_id": "H3-E05-RECEIPT-WRITER-20261007-G05",
+        "worker_mode": "PEER_THREAD",
+        "branch": "execution/h3-e05-receipt-20261007-g05",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-RECEIPT-WRITER-20261007-G05/g05.json",
+        "client_thread_id": "client-new-thread:11480ae7-0931-4d26-8498-9963f32330d5",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium",
+        "status": "DISPATCHED"
+      }
+    ],
+    "frontier": "E05 verifier/QC and canonical receipt lanes active on disjoint paths"
   }
 }
