@@ -1,0 +1,60 @@
+{
+  "schema_version": "area-controller-peer-terminal-receipt-v1",
+  "receipt_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G09",
+  "area": "E",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G09",
+  "worker_mode": "PEER_THREAD",
+  "status": "NEEDS_CONTEXT",
+  "candidate": {
+    "branch": "verification/h3-e05-integrated-repair-20261007-g09",
+    "base_sha": "c12a859232b48deb522cb34f0b7aa6be5045bccd",
+    "base_tree": "01b6f4a81661565a249df3720f0634526fac79d5",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-EXACT-VERIFY-20261007-G09/g09.json"
+  },
+  "exact_verification": {
+    "writer_task_path": ".orchestration/area-control/E/tasks/H3-E05-INTEGRATED-REPAIR-20261007-G09.json",
+    "writer_task_sha256": "a191e99da9781c42a75add8b7f0afac3d00d49f0cf8007f48e4bb7d0c245d07c",
+    "writer_task_hash": "PASS",
+    "overlay_path": ".orchestration/area-control/E/proposals/H3-E05-integrated-repair-overlay-20261007-g09.json",
+    "overlay_sha256": "bb6f5ee6ea5a837fc3538e7d1d898d6e8ec8fd06fc8c21c93ad5dcc36e10a5c5",
+    "overlay_hash": "PASS",
+    "candidate_execution_branch": "execution/h3-e05-integrated-repair-20261007-g09",
+    "candidate_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "candidate_tree": "63988b2bace852ac3efc6619998cbbf6c1ab726c",
+    "candidate_ref": "PASS",
+    "accepted_e03": {
+      "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+      "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+      "receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+      "disposition": "PASS"
+    },
+    "accepted_e04": {
+      "sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+      "receipt": ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+      "disposition": "PASS"
+    },
+    "g06_quiescence": {
+      "required": true,
+      "disposition": "NOT_ESTABLISHED",
+      "named_reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E05-G06-quiescence-reconciliation-20261007-g01.json",
+      "receipt_presence": "ABSENT_FROM_FETCHED_CONTROLLER_HEAD",
+      "supporting_records": {
+        "g06_dispatch_failure_reconciliation": "PEER_THREAD_DISPATCH_BLOCKED; no terminal receipt, candidate worktree, or remote candidate observed",
+        "g06_execution_correction": "PEER_EXECUTION_UNOBSERVED; explicitly states misbased branch does not prove terminal state or quiescence",
+        "g08_pre-writer_reconciliation": "NEEDS_CONTEXT; writer quiescence NOT_ESTABLISHED; duplicate writer dispatch PROHIBITED"
+      },
+      "dispatch_gate": "FAIL_CLOSED"
+    }
+  },
+  "disposition": "NEEDS_CONTEXT",
+  "reason": "The exact G09 candidate and dependency pins validate, but the mandatory Git-backed G06 quiescence reconciliation receipt is absent and the available G06/G08 evidence explicitly leaves quiescence unestablished. Product writer dispatch remains prohibited until that evidence is durably reconciled.",
+  "scope_and_safety": {
+    "product_code_or_tests_changed": false,
+    "product_code_or_tests_run": false,
+    "external_calls_or_protected_media": false,
+    "controller_task_overlay_or_shared_authority_changed": false,
+    "only_terminal_receipt_written": true
+  }
+}
