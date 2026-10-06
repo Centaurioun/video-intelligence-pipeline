@@ -1,0 +1,37 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-E02",
+  "version": "h3-e02-overlay-authorized-e01-mat1-e02r-closure-001",
+  "base_sha": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed",
+  "candidate_sha": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+  "candidate_tree": "21804c960b27bd7a6e0102b0e965e4fa96bf6270",
+  "branch": "implementation/h3-e02-r-20261006-g05",
+  "dependency_heads": {
+    "H3-E01": "fe8bb575866522939d93a535ff1dab132bd25c4f",
+    "E02-MAT1": "08f90528a04aa0188ac6df6c66f2989abd8ea0ed"
+  },
+  "contract_fingerprints": {
+    "gate3_functional_candidate": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab",
+    "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+    "gate3_refinement": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
+    "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+    "vip_fvs_human_decision": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+    "vip_fvs_refinement_adapter": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+    "vip_fvs_review_bundle": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+  },
+  "produced_contracts": [
+    {
+      "id": "vip_fvs_review_bundle",
+      "fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67"
+    },
+    {
+      "id": "vip_fvs_human_decision",
+      "fingerprint": "ab57eede1c435d8d209f3a6160338876152199e0"
+    }
+  ],
+  "review_ref": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json#APPROVE",
+  "verification_ref": "origin/controller/area/E:.orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json#VERIFIED_PASS_56",
+  "owner_authorization": "owner-decision-packet-dependency-closure-v5.json",
+  "historical_core_ref": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA"
+}

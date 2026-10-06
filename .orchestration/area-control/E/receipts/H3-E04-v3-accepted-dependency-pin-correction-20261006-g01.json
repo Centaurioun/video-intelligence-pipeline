@@ -1,0 +1,14 @@
+{
+  "correction_id": "H3-E04-V3-ACCEPTED-DEPENDENCY-PIN-CORRECTION-20261006-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "supersedes_field": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-20261006-g01.json:accepted_e03_v3_sha",
+  "historical_value": "50065fd071c17b3d5658da49532879a28f3bec91",
+  "correct_value": "50065fd071c17b3d014c5e0990055511716dd374",
+  "verified_authority": ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json:accepted_successor.sha",
+  "verified_tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+  "verified_source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+  "remote_execution_branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+  "remote_execution_branch_head": "37d7c6258928bb38674ac7a158bb77372f408427",
+  "candidate_sha_exists": "PASS",
+  "disposition": "Correction applies only to controller reconciliation metadata and g01 gate packet pins. The E03 acceptance receipt, E03 candidate, E04 proposal overlay and g12 task packet already have the correct candidate SHA. Preserve incorrect historical receipt unchanged; all successor authority references use correct SHA."
+}

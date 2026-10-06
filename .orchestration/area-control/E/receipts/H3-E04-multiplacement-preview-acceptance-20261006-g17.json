@@ -1,0 +1,53 @@
+{
+  "acceptance_id": "H3-E04-MULTIPLACEMENT-PREVIEW-ACCEPTANCE-20261006-G17",
+  "worker_mode": "CONTROLLER_INLINE",
+  "status": "ACCEPTED_BY_INDEPENDENT_REVIEW_EXACT_VERIFICATION_AND_CONSUMER_RECONCILIATION",
+  "accepted_task_packet": ".orchestration/area-control/E/tasks/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17.json",
+  "accepted_task_packet_blob": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+  "candidate": {
+    "branch": "execution/h3-e04-multiplacement-preview-20261006-g17",
+    "candidate_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+    "candidate_tree": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+    "terminal_head": "acdd476de0eac2c521300222463b695f5397446f",
+    "terminal_tree": "3017bd63ef92df1f8072727f1340dc6df395bdb3",
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17/g17.json",
+    "terminal_receipt_blob": "22dd84160cb1f72701a07807411805604741035e"
+  },
+  "accepted_e03_dependency": {
+    "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+    "api": "vip_fvs.real_plan.rebind_real_plan_selections"
+  },
+  "overlay": {
+    "path": ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-002.json",
+    "blob": "d3487f7aacaf38a1211eaa8ce6d70565fbf11fbd",
+    "adoption_receipt": ".orchestration/area-control/E/receipts/H3-E04-overlay-successor-002-adoption-20261006-g01.json",
+    "status": "ADOPTED_AFTER_REVIEW_AND_EXACT_VERIFICATION"
+  },
+  "consumer_reconciliation": {
+    "path": ".orchestration/area-control/E/receipts/H3-E04-v3-consumer-reconciliation-successor-20261006-g02.json",
+    "blob": "35507233627f4936239dd2bebda7ebbb604a7420",
+    "fingerprint_receipt": ".orchestration/worker-receipts/E/H3-E04-G17-CONSUMER-FINGERPRINT-RECONCILIATION-20261006-G01/g01.json",
+    "fingerprint_branch": "reconciliation/h3-e04-g17-consumer-fingerprint-20261006-g01",
+    "fingerprint_head": "d2480309922b8fbea6992a4557c9d5e709548283",
+    "status": "RESOLVED"
+  },
+  "gates": {
+    "review_receipt": ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-REVIEW-20261006-G01/g01.json",
+    "review_branch": "review/h3-e04-g17-candidate-20261006-g01",
+    "review_head": "e1fc50d061bb028dbbb6f91e8ee8a7de7175256b",
+    "verdict": "VERIFIED_PASS",
+    "exact_verification_receipt": ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-EXACT-VERIFY-20261006-G01/g01.json",
+    "verification_branch": "verification/h3-e04-g17-candidate-20261006-g01",
+    "verification_head": "613ad069ac4e967aefdfeba591a691d1abd1be31"
+  },
+  "verified_tests": [
+    "generated two-placement preview target: 1 passed",
+    "local_preview unit and synthetic semantic tests: 15 passed",
+    "generated real-tool preview integration suite: 13 passed (FFMPEG_HEAVY=2; generated fixtures only)",
+    "git diff --check: PASS"
+  ],
+  "scope": "Generated/synthetic NON_PRODUCTION_PREVIEW only. No protected/archive media, provider/cloud/model operations, production render/export, Gate promotion, canonical-main integration, Atlas/shared schema/E03 changes, or Gate-3 plan_digest/EditPlanRevision semantic changes.",
+  "disposition": "H3-E04 accepted; H3-E05 dependency is unlocked for scoped planning and execution. Acceptance applies only to the exact candidate and packet above."
+}

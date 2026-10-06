@@ -1,0 +1,167 @@
+{
+  "schema_version": "area-worker-terminal-receipt-v1",
+  "task_id": "H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_routing": "NOT_EXPOSED_BY_RUNTIME",
+  "terminal_status": "DONE",
+  "TASK": "Independently verify exact H3-E03 lineage provenance candidate from exact-source checkout",
+  "STATUS": "VERIFIED_PASS",
+  "VERDICT": "VERIFIED_PASS",
+  "VERIFIED_CANDIDATE": {
+    "branch": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+    "sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "tree": "a5b30fbdffc833d8435cbde1ec2d375f3d4f8b9b",
+    "launch_base_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "launch_base_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "exact_source_worktree_start": {
+      "branch_expected": "execution/h3-e03-lineage-provenance-successor-20261006-g02",
+      "head": "37d7c6258928bb38674ac7a158bb77372f408427",
+      "tree": "8dfce806562e47e6bfe067d9dd3cebbc3ca17643",
+      "working_tree_clean": true
+    },
+    "remote_branch_head_at_verification": "37d7c6258928bb38674ac7a158bb77372f408427",
+    "remote_branch_head_descends_from_exact_candidate": true,
+    "exact_candidate_blobs": {
+      "src/vip_fvs/real_plan.py": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "tests/vip_fvs/unit/test_real_plan.py": "a05cf6c780cbadfbe121d80a212bd578a15c9b9a"
+    },
+    "exact_candidate_paths": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ],
+    "candidate_commit_changed_paths": [
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py"
+    ]
+  },
+  "AUTHORITY_AND_RECEIPTS": {
+    "owner_authorization": {
+      "path": ".orchestration/area-control/E/receipts/E03-lineage-successor-owner-authorization-20261006.json",
+      "authorization": "AUTHORIZE_VERSIONED_E03_SUCCESSOR",
+      "result": "PASS"
+    },
+    "accepted_design": {
+      "sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+      "tree": "faa1d837b45724c24df89e0620d692df2d0c7bfb",
+      "spec_blob": "4c7130a4eba7d4a0f8782b2f14d8b454f73c3c09",
+      "core_json_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
+      "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f",
+      "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c",
+      "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-design-acceptance-20261006.json",
+      "result": "PASS"
+    },
+    "plan_acceptance": {
+      "path": ".orchestration/area-control/E/receipts/H3-E03-implementation-plan-acceptance-20261006-g02.json",
+      "accepted_plan_sha": "617dd6e23be2be4f891934598e22709d468e4c6b",
+      "accepted_plan_tree": "39be67c16936272ca6067b1f9471416d14ac6cd4",
+      "plan_blob": "4fd966981c347d1c183787a213838b4ada73b429",
+      "accepted_design_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+      "pre_execution_review": "APPROVE",
+      "pre_execution_exact_verification": "VERIFIED_PASS",
+      "result": "PASS"
+    },
+    "worker_completion_receipt": {
+      "branch": "completion/h3-e03-lineage-provenance-receipt-20261006-g01",
+      "remote_head": "222ae9bba8cbb5b2de35ce3cadad9ceacc359330",
+      "path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-RECEIPT-COMPLETION-20261006-G01/g01.json",
+      "binds_candidate_base_tree_and_paths": true,
+      "result": "PASS"
+    },
+    "independent_review_receipt": {
+      "branch": "review/h3-e03-lineage-provenance-candidate-20261006-g01",
+      "remote_head": "010d3cc25b36e8fbb913a16b52816df18cf233b0",
+      "path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
+      "review_verdict": "APPROVE",
+      "binds_exact_candidate_and_authority": true,
+      "result": "PASS"
+    }
+  },
+  "CANDIDATE_SCOPE_AND_CONTRACT_CHECKS": {
+    "candidate_descends_from_launch_base": "PASS",
+    "exact_candidate_sha_and_tree": "PASS",
+    "exact_candidate_source_and_test_blobs_before_tests": "PASS",
+    "exact_candidate_source_and_test_blobs_after_each_test": "PASS",
+    "allowlisted_candidate_changed_paths_only": "PASS",
+    "protected_review_bundle_human_decision_gate3_schema_registry_controller_atlas_e04_paths_unchanged": "PASS",
+    "accepted_design_and_plan_constraints": "PASS: opt-in v3 ordered per-placement lineage; canonical record digest covers lineage; exact typed-source rebind fails closed; v1/v2 remain readable without synthesized lineage; existing Gate-3 plan digest semantics and ReviewBundle/HumanDecision formats are preserved.",
+    "git_diff_check": "PASS: git diff --check 9258dfcbb033e63d5658da49532879a28f3bec91 50065fd071c17b3d014c5e0990055511716dd374 exited 0 with no output."
+  },
+  "FOCUSED_TESTS": [
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan.py",
+      "cwd": "/Users/yusuf/.codex/worktrees/9c3b/video-intelligence-pipeline",
+      "head": "37d7c6258928bb38674ac7a158bb77372f408427",
+      "tree": "8dfce806562e47e6bfe067d9dd3cebbc3ca17643",
+      "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "test_blob": "a05cf6c780cbadfbe121d80a212bd578a15c9b9a",
+      "result": "PASS",
+      "summary": "36 passed"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py",
+      "cwd": "/Users/yusuf/.codex/worktrees/9c3b/video-intelligence-pipeline",
+      "head": "37d7c6258928bb38674ac7a158bb77372f408427",
+      "tree": "8dfce806562e47e6bfe067d9dd3cebbc3ca17643",
+      "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "test_blob": "a05cf6c780cbadfbe121d80a212bd578a15c9b9a",
+      "result": "PASS",
+      "summary": "21 passed"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_human_decision.py",
+      "cwd": "/Users/yusuf/.codex/worktrees/9c3b/video-intelligence-pipeline",
+      "head": "37d7c6258928bb38674ac7a158bb77372f408427",
+      "tree": "8dfce806562e47e6bfe067d9dd3cebbc3ca17643",
+      "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "test_blob": "a05cf6c780cbadfbe121d80a212bd578a15c9b9a",
+      "result": "PASS",
+      "summary": "31 passed"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+      "cwd": "/Users/yusuf/.codex/worktrees/9c3b/video-intelligence-pipeline",
+      "head": "37d7c6258928bb38674ac7a158bb77372f408427",
+      "tree": "8dfce806562e47e6bfe067d9dd3cebbc3ca17643",
+      "source_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
+      "test_blob": "a05cf6c780cbadfbe121d80a212bd578a15c9b9a",
+      "result": "PASS",
+      "summary": "29 passed"
+    }
+  ],
+  "ENVIRONMENT_RECOVERY": {
+    "initial_environment_failure": "The packet interpreter .venv-gate0/bin/python was absent. Python 3.14 system python had no pytest. Initial goal-local Python 3.12.13 attempts identified missing numpy, Pillow, and jsonschema during imports/tests; those failures were environment prerequisites, not behavioral RED.",
+    "recovery": "Created ignored task-local .venv-gate0 with Python 3.12.13; installed pinned pytest 8.3.3 and routine prerequisites numpy 2.5.3, Pillow 12.3.0, jsonschema 4.26.0 from the public package registry. Reran all four assigned modules serially; all passed.",
+    "network_use": "Public package registry access solely for routine test prerequisite retrieval; no provider/model requests, model downloads, or unrelated network activity.",
+    "environment_state": "Ignored goal-local environment only; tracked candidate files and refs unchanged."
+  },
+  "PROHIBITIONS_OBSERVED": [
+    "No product edits",
+    "No protected/archive media, provider/cloud, model changes/downloads, preview/render/export, Gate promotion, or canonical-main integration"
+  ],
+  "DISCREPANCIES": [],
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "UNLOCKS": [],
+  "PUSH_STATUS": {
+    "state": "NON_FORCE_PUSH_SUCCEEDED",
+    "branch": "verification/h3-e03-lineage-provenance-candidate-20261006-g02",
+    "first_receipt_commit": "7257bcdb",
+    "first_receipt_commit_remote_verified": true,
+    "current_receipt_update": "This status update is committed and included in the subsequent fast-forward push."
+  },
+  "PRE_PUSH_CHECKS": {
+    "receipt_json_parse": "PASS",
+    "high_confidence_secret_scan": "PASS: scripts/verify-workspace.sh reported no tracked-file matches",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "BASELINE_LIMITATIONS",
+      "failures": [
+        "local branch is not main (verification lane)",
+        "reference-pack source/map integrity is INPUT_NOT_AVAILABLE (not a verified match)"
+      ],
+      "other_reported_checks": "PASS, including high-confidence secret scan and zero unauthorized source paths"
+    }
+  }
+}

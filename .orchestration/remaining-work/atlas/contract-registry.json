@@ -124,9 +124,9 @@
     },
     {
       "id": "gate3_refinement",
-      "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "fingerprint": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
       "kind": "GIT_BLOB",
-      "source": "src/gate3/refinement.py@5a092cd27f7eebfa61c6e2736e537aa0f2899d24"
+      "source": "src/gate3/refinement.py@fe8bb575866522939d93a535ff1dab132bd25c4f"
     },
     {
       "id": "gate3_plan",
@@ -226,51 +226,51 @@
     },
     {
       "id": "vip_fvs_refinement_adapter",
-      "fingerprint": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+      "fingerprint": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/refinement_adapter.py@main"
+      "source": "src/vip_fvs/refinement_adapter.py@fe8bb575866522939d93a535ff1dab132bd25c4f"
     },
     {
       "id": "vip_fvs_review_bundle",
-      "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "fingerprint": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/review_bundle.py@main"
+      "source": "src/vip_fvs/review_bundle.py@e18984fb747b1afba81bbd9eedf6c934aa47d240"
     },
     {
       "id": "vip_fvs_human_decision",
-      "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "fingerprint": "ab57eede1c435d8d209f3a6160338876152199e0",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/human_decision.py@main"
+      "source": "src/vip_fvs/human_decision.py@e18984fb747b1afba81bbd9eedf6c934aa47d240"
     },
     {
       "id": "vip_fvs_real_plan",
-      "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "fingerprint": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/real_plan.py@main"
+      "source": "src/vip_fvs/real_plan.py@50065fd071c17b3d014c5e0990055511716dd374"
     },
     {
       "id": "vip_fvs_local_preview",
-      "fingerprint": "65b99260c220ff9f0b8de132b1a104589572a43c",
+      "fingerprint": "5164abaa2bd11e2d5640eb8702ffbbc841c30c10",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/local_preview.py@main"
+      "source": "src/vip_fvs/local_preview.py@85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
     },
     {
       "id": "vip_fvs_preview_verifier",
-      "fingerprint": "da5145cc94ccc7186978151113680b210d1a0e67",
+      "fingerprint": "693d65be313d7c5e7552a13e17ce136c3344fc90",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/real_preview_verifier.py@main"
+      "source": "src/vip_fvs/real_preview_verifier.py@e52b91d38a9f9c6651a4203eccbe59b03d908905"
     },
     {
       "id": "vip_fvs_preview_qc",
-      "fingerprint": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+      "fingerprint": "ac71d7aafe4c60af50ab163514a5eec22eace2be",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/real_preview_qc.py@main"
+      "source": "src/vip_fvs/real_preview_qc.py@e52b91d38a9f9c6651a4203eccbe59b03d908905"
     },
     {
       "id": "vip_fvs_preview_receipt",
-      "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+      "fingerprint": "95c4de3c2d86e6b696e1edb780fe2962d6174385",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/real_preview_receipt.py@main"
+      "source": "src/vip_fvs/real_preview_receipt.py@e52b91d38a9f9c6651a4203eccbe59b03d908905"
     },
     {
       "id": "gate2_protocol_candidate",

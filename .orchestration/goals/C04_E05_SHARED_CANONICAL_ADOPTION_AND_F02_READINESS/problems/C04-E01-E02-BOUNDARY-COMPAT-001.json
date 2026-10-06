@@ -1,0 +1,37 @@
+{
+  "schema_version": "goal-problem.v1",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "problem_id": "C04-E01-E02-BOUNDARY-COMPAT-001",
+  "status": "OPEN_BLOCKER",
+  "classification": "ACCEPTED_DEPENDENCY_COMPATIBILITY_FAILURE",
+  "observed_at": "2026-10-07",
+  "exact_candidate_frozen": false,
+  "summary": "Six accepted E01 real-source temporal-authority tests fail when the exact E02-R ReviewBundle v2 implementation is materialized with the combined source-service lineage. E02-R exact tests and downstream E03/E04/E05 suites pass. No product behavior was changed to mask the failure.",
+  "evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py --tb=short",
+    "result": "FAIL; 6 failed, 136 passed",
+    "failing_tests": [
+      "test_matching_measured_timebase_is_published_as_authority",
+      "test_measured_evidence_class_positive_guard",
+      "test_iter_lying_timebase_mapping_cannot_persist_a_divergent_timebase",
+      "test_timebase_values_are_persisted_exactly_as_validated",
+      "test_published_artifact_satisfies_gate3_evidence_digest",
+      "test_digest_values_are_never_silently_replaced[<the-record's-own-true-digest>]"
+    ],
+    "failure_point": "src/vip_fvs/review_bundle.py::_resolve_artifact_identity rejects persisted refinement at gate3.refinement.is_binding_eligible during prepare_real_source",
+    "exact_E01_test_blob": "2410e3779af50f69c02d2471150fd4a4225c53c6",
+    "exact_E02_candidate": "e18984fb747b1afba81bbd9eedf6c934aa47d240",
+    "exact_C04_source_service_blob": "bfacd059456145b33a93825b724a877dda853ff1",
+    "E02_R_exact_suite": "PASS; 56 passed",
+    "E03_exact_suite": "PASS; 117 passed",
+    "E04_generated_suite": "PASS; 13 passed",
+    "E05_exact_suite": "PASS; 59 passed",
+    "E04_unit_synthetic_and_generated": "PASS; 28 passed",
+    "C04_exact_suite": "PASS; 63 passed",
+    "atlas_verifier": "PASS",
+    "transition_ledger_schema": "PASS; 13 passed",
+    "E04_dependency_test_blob_materialized": "57ccf43960e98e8b6f2639dcab8fc071feab3897",
+    "E01_adversarial_test_blob_materialized": "6352733334ed671b992c1812968928800db8e8cf"
+  },
+  "disposition": "No repair attempted: changing accepted E01/E02/C04 product behavior or adding a new compatibility successor would exceed the current exact-candidate scope. Preserve as an owner decision blocker before candidate freeze or independent gates."
+}

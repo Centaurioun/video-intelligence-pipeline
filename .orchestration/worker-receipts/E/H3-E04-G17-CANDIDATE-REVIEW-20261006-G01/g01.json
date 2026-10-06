@@ -1,0 +1,25 @@
+{
+  "TASK": "H3-E04-G17-CANDIDATE-REVIEW-20261006-G01",
+  "STATUS": "DONE",
+  "DISPOSITION": "APPROVE",
+  "REVIEWED_PACKET_ID": "H3-E04-MULTIPLACEMENT-PREVIEW-20261006-g17",
+  "REVIEWED_PACKET_BLOB": "c372bbaab3b8eda62f115431b986bb0af17c29e7",
+  "REVIEW_BRANCH": "review/h3-e04-g17-candidate-20261006-g01",
+  "REVIEW_BASE": "acdd476de0eac2c521300222463b695f5397446f",
+  "CANDIDATE_BRANCH": "execution/h3-e04-multiplacement-preview-20261006-g17",
+  "CANDIDATE_HEAD": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+  "CANDIDATE_TREE": "65b5e09494093aef4ecd357a94beb52ecf53eecd",
+  "FINDINGS": [],
+  "CHECKS": {
+    "EXACT_CANDIDATE_PINS": "PASS: candidate commit 85dff1cdf97c4981b0911b08690a0fdfd2cf6286 resolves to the packet-pinned tree 65b5e09494093aef4ecd357a94beb52ecf53eecd; terminal review base is the packet-pinned branch head acdd476de0eac2c521300222463b695f5397446f and tree 3017bd63ef92df1f8072727f1340dc6df395bdb3.",
+    "CANDIDATE_WRITE_SCOPE": "PASS: candidate product diff from exact g17 base changes only src/vip_fvs/local_preview.py and tests/vip_fvs/integration/test_local_preview_real_tools_generated.py, both explicitly allowed by the g17 packet. No E03 source, schema, frozen core/overlay, shared registry, protected media, or production artifacts changed.",
+    "E03_V3_LINEAGE_REBIND": "PASS: multi-placement path revalidates ReviewBundle and HumanDecisionArtifact records, requires current E01 validation, and calls the pinned E03 v3 rebind_real_plan_selections API before deriving exact ordered sealed-record pins. Plan, placement, mapping, selection cardinality, order, and lineage cross-links are checked before rendering.",
+    "AUTHORIZATION_DIGEST_PINS": "PASS: v2 authorization is required for multiple placements. Ordered ReviewBundle record/dependency and HumanDecision record digests are compared with revalidated records; ordered placement/source sets, composition, tool/config identities, scope, expiry, and authorization digest are checked.",
+    "REFUSAL_COVERAGE": "PASS: generated integration tests cover missing, extra, duplicate, and reordered selections; mismatched placement/refinement/decision lineage; alternate decision and bundle records with matching projections but changed exact digests; authorization pin mismatch; and source bytes changed after authorization. The implementation also refuses source revision/cardinality, PTS evidence, mapping/timebase, source digest, tool, path, output, and layout mismatches.",
+    "SINGLE_PLACEMENT_COMPATIBILITY": "PASS: the existing single-placement path continues to call render_preview with the v1 authorization preimage and existing v1 rendering behavior; the new branch is selected only for multiple placements.",
+    "PTS_AND_OUTPUT_SOURCE_INTEGRITY": "PASS: multi-placement intervals use integer source-native half-open PTS and exact matching timebases; no seconds/FPS conversion is introduced. Rendering uses pinned local tools through non-shell argv, private staging, bounded output/timeout, independent output probing, source hashing before/after, and non-overwriting hard-link publication. Production/export eligibility is refused.",
+    "SYNTHETIC_SCOPE_AND_TEST_RECORD": "PASS: new multi-placement fixture is locally generated with ffmpeg testsrc and asserted as NON_PRODUCTION_PREVIEW. Candidate terminal receipt records the required focused tests as passing. Tests were not rerun by this review, as instructed.",
+    "TASK_AND_AUTHORITY_ALIGNMENT": "PASS: G17 allowed paths, frozen E04 authority, accepted E03 v3 source blob, overlay/core pins, and prohibited-scope boundaries match the reviewed candidate. No task write-scope expansion or contract delta observed."
+  },
+  "DURABLE_HANDOFF": "Independent feature-level review approves the exact g17 candidate. Candidate-reported focused test results were read from its pinned terminal receipt and were not rerun. This receipt is immutable after terminal commit."
+}

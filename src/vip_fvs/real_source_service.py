@@ -56,6 +56,57 @@ class RealSourcePreparationResult:
     probe: RealSourceProbeBinding
 
 
+def resume_multi_source_reconciliation(
+    journal_path: str | Path,
+    previous_manifest: Any,
+    current_manifest: Any,
+    *,
+    index_root: Path,
+    engine: Any,
+    semantic_space: Any,
+    image_embedder: Any,
+    authorize_source: Any,
+) -> Any:
+    """Resume a manifest pair through the existing SQLite-authoritative writer APIs.
+
+    The journal validates its manifest/generation/space binding before this
+    function invokes the established multi-source index and exact-removal path.
+    Those writers retain responsibility for reconciling uncommitted vector tails.
+    """
+    from .multi_source_recovery import start_or_resume
+    spec = engine.build_generation_spec(semantic_space)
+    journal = start_or_resume(
+        journal_path, previous_manifest, current_manifest,
+        generation_id=spec.generation_id, space_id=spec.space_id,
+    )
+    # Delegate each indexed entry through the same accepted one-entry manifest
+    # operation used by C03. It performs writer-tail reconciliation itself.
+    from .multi_source_index import index_multi_source_manifest
+    from .source_adapter import MultiSourceManifest
+    import hashlib
+    import json
+
+    def index_entry(entry: Any) -> Any:
+        body = {"locator": str(entry.source_path), "revision_id": entry.revision_id, "source_sha256": entry.source_sha256}
+        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        one = MultiSourceManifest((entry,), digest)
+        result = index_multi_source_manifest(
+            one, index_root=Path(index_root), engine=engine,
+            semantic_space=semantic_space, image_embedder=image_embedder,
+            authorize_source=authorize_source,
+        )
+        if len(result.results) != 1:
+            raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
+        return result.results[0]
+
+    from persistent_local_index.indexer import remove_source_location
+    journal.run(
+        index_entry,
+        lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
+    )
+    return journal
+
+
 def _sha(value: Any) -> str:
     raw = json.dumps(value, sort_keys=True, separators=(",", ":"), default=str).encode()
     return hashlib.sha256(raw).hexdigest()

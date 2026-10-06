@@ -1,0 +1,55 @@
+{
+  "schema_version": "area-controller-candidate-acceptance-v1",
+  "receipt_id": "H3-E05-G14-ACCEPTANCE-20261006-G01",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
+  "disposition": "ACCEPTED_VERIFIED",
+  "accepted_candidate": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "branch": "execution/h3-e05-integrated-repair-20261007-g14",
+    "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "product_paths": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+    "production_source_byte_identical": true
+  },
+  "review_gate": {
+    "disposition": "APPROVE",
+    "branch": "review/h3-e05-g14-fixture-candidate-20261006",
+    "head": "47c5233d8876f02f398bd8cd17cccf3c3968f9b5",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-G14-INDEPENDENT-REVIEW-20261006/g14.json",
+    "receipt_sha256": "63932acc4485021033a20766b82feda31cb93382cdc08d2340b705212b20edf7",
+    "candidate_pin_matches": true,
+    "only_gate_receipt_path_added": true,
+    "focused_suite": "59 passed",
+    "diff_check": "PASS"
+  },
+  "exact_verification_gate": {
+    "disposition": "VERIFIED_PASS",
+    "branch": "verification/h3-e05-g14-fixture-candidate-20261006",
+    "head": "b348e074b234a0506352e7e62e5dd050c96c2fd7",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+    "receipt_sha256": "3223927e29e29ce9f18f233897a84fdd6c371048a2fc3517cde546b537c174e3",
+    "candidate_pin_matches": true,
+    "only_gate_receipt_path_added": true,
+    "focused_suite": "59 passed",
+    "diff_check": "PASS",
+    "production_byte_identity": true,
+    "fail_closed_missing_and_mismatched_attempt_id": true
+  },
+  "writer_terminal": {
+    "status": "DONE",
+    "writer_quiescent": true,
+    "terminal_head": "1d2f70513765fe72ed8cc521485cae9ef5a2ba76",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G14/g14.json"
+  },
+  "reconciliation_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-writer-terminal-reconciliation-20261006.json",
+  "lineage": {
+    "preserved_g12_product_sha": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+    "g12_terminal_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "accepted_e03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+    "accepted_e04_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+  },
+  "atlas_mutated": false,
+  "accepted_at_utc": "2026-10-06T18:44:30Z"
+}
