@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW",
+  "worker_generation": "areaC-v3-20261006-0042",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "project_bound_attempt": "REJECTED_INVALID_ARGUMENTS",
+  "recovery": "PROJECTLESS_TOP_LEVEL_BOOTSTRAP_ONLY_THEN_ROUTING_CORRECTION_ACCEPTED",
+  "thread_id": "01a1103c-5bff-7713-adb9-35964c051e6a",
+  "host_id": "local",
+  "routing_correction": {"model": "gpt-6-luna", "reasoning": "medium", "accepted": true},
+  "candidate": {"branch": "activation/c03-shared-authority-head-b-areaC-v3-0035", "sha": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2", "tree": "08e11d8135f97b114113d56fdf493a1b7efd7528"},
+  "candidate_worktree": "/Users/yusuf/.codex/worktrees/c03-brepair-review/video-intelligence-pipeline",
+  "terminal_branch": "review/c03-activation-head-b-binding-repair-areaC-v3-0042",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-BINDING-REPAIR-REVIEW/areaC-v3-20261006-0042.json",
+  "dispatch_accepted": true,
+  "dispatched_at": "2026-10-06T11:02:00+03:00"
+}

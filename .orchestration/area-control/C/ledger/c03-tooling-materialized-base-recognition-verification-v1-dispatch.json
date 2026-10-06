@@ -1,0 +1,22 @@
+{
+  "schema_version": "area-worker-dispatch.v1",
+  "area": "C",
+  "task_packet_id": "C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0045",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "project_bound_attempt": "REJECTED_INVALID_ARGUMENTS",
+  "recovery": "PROJECTLESS_TOP_LEVEL_BOOTSTRAP_ONLY_THEN_ROUTING_CORRECTION_ACCEPTED",
+  "thread_id": "01a1103c-6fab-7283-b5ba-e3099c4110cd",
+  "host_id": "local",
+  "routing_correction": {"model": "gpt-6-luna", "reasoning": "medium", "accepted": true},
+  "candidate": {"branch": "repair/c03-materialized-base-recognition-areaC-v3-0036", "sha": "6689bc4828288750d1232f5a504ce35139a1d462", "tree": "2dbf953aff81ff38964e07ccef635be7701a45b9"},
+  "candidate_worktree": "/Users/yusuf/.codex/worktrees/c03-t2-verify/video-intelligence-pipeline",
+  "terminal_branch": "verify/c03-tooling-materialized-base-recognition-areaC-v3-0045",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-TOOLING-MATERIALIZED-BASE-RECOGNITION-EXACT-VERIFICATION/areaC-v3-20261006-0045.json",
+  "dispatch_accepted": true,
+  "dispatched_at": "2026-10-06T11:02:00+03:00"
+}
