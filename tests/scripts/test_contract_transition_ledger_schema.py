@@ -1,4 +1,6 @@
+import copy
 import json
+import subprocess
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -15,6 +17,7 @@ V1 = "b61db24259cf53f76b687ea572c24bee0037295b"
 V2 = "f5c936dc039890ad6411cde7218a82e0a2879dd7"
 V3 = "8400a3fb52945a539995b041f72f1c1370f64d40"
 SOURCE_PATH = "experiments/persistent_local_index/indexer.py"
+HISTORICAL_V1_COMMIT = "2cd6095587a957575f02c2b996e881ee26c6285a"
 
 
 def _sha(byte: str) -> str:
@@ -124,15 +127,25 @@ def test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot():
     schema = json.loads(path.read_text())
     Draft202012Validator.check_schema(schema)
     ledger = _ledger()
-    historical = json.loads((ROOT / ".orchestration/remaining-work/atlas/contract-transition-ledger.json").read_text())
+    historical = json.loads(subprocess.run(
+        ["git", "-C", str(ROOT), "show", f"{HISTORICAL_V1_COMMIT}:.orchestration/remaining-work/atlas/contract-transition-ledger.json"],
+        check=True, capture_output=True, text=True,
+    ).stdout)
+    assert historical["schema_version"] == "remaining-work-contract-transition-ledger.v1"
+    assert historical["sequence"] == 1
+    assert len(historical["edges"]) == 2
+    assert [(edge["ordinal"], edge["producer_task_id"]) for edge in historical["edges"]] == [
+        (1, "H3-B01"), (2, "H3-B02")
+    ]
+    assert historical["digest"] == "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f"
     ledger.update({
         "schema_version": "remaining-work-contract-transition-ledger.v2",
         "sequence": 2,
         "previous_snapshot": {
-            "commit_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
+            "commit_sha": HISTORICAL_V1_COMMIT,
             "digest": "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f",
         },
-        "edges": historical["edges"],
+        "edges": copy.deepcopy(historical["edges"]),
     })
     third = _edge(3, V3, "875122c70f9b35bd6fae2a68d734f602bb7aeb84", "4")
     third.update({
@@ -156,6 +169,11 @@ def test_v2_schema_requires_exact_third_edge_and_predecessor_snapshot():
         },
     })
     ledger["edges"].append(third)
+    assert len(ledger["edges"]) == 3
+    assert ledger["edges"][:2] == historical["edges"]
+    assert ledger["edges"][1]["ordinal"] == 2
+    assert ledger["edges"][2]["ordinal"] == 3
+    assert ledger["edges"][2]["result_fingerprint"] == "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
     assert Draft202012Validator(schema).is_valid(ledger)
 
     for field in ("predecessor_fingerprint", "result_fingerprint", "producer_task_id", "candidate_commit_sha", "candidate_tree_sha", "source_blob_sha"):

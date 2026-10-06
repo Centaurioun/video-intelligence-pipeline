@@ -79,11 +79,27 @@ def test_valid_v1_v2_v3_history_has_one_ordered_tip(tmp_path: Path) -> None:
 
 def test_exact_c03_v2_edge_three_validates_and_wrong_evidence_fails():
     root = Path(__file__).resolve().parents[2]
-    previous = json.loads(subprocess.run(
+    historical = json.loads(subprocess.run(
         ["git", "-C", str(root), "show", "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/contract-transition-ledger.json"],
         check=True, capture_output=True, text=True,
     ).stdout)
-    ledger = copy.deepcopy(previous)
+    assert historical["schema_version"] == "remaining-work-contract-transition-ledger.v1"
+    assert historical["sequence"] == 1
+    assert len(historical["edges"]) == 2
+    assert [(edge["ordinal"], edge["producer_task_id"]) for edge in historical["edges"]] == [
+        (1, "H3-B01"), (2, "H3-B02")
+    ]
+    assert historical["digest"] == "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f"
+    current = json.loads((root / ".orchestration/remaining-work/atlas/contract-transition-ledger.json").read_text())
+    assert current["edges"][:2] == historical["edges"]
+    assert current["edges"][1]["ordinal"] == 2
+    assert current["edges"][2]["ordinal"] == 3
+    assert current["edges"][2]["producer_task_id"] == "H3-C02"
+    assert current["edges"][2]["result_fingerprint"] == "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+    assert current["edges"][2]["source_blob_sha"] == "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+    assert current["edges"][-1] == current["edges"][2]
+
+    ledger = copy.deepcopy(historical)
     ledger.update({"schema_version": "remaining-work-contract-transition-ledger.v2", "sequence": 2,
                    "previous_snapshot": {"commit_sha": "2cd6095587a957575f02c2b996e881ee26c6285a",
                                          "digest": "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f"}})
@@ -879,30 +895,39 @@ def test_concrete_b01_b02_history() -> None:
     schema_path = (
         root / "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json"
     )
+    historical = json.loads(subprocess.run(
+        ["git", "-C", str(root), "show", "2cd6095587a957575f02c2b996e881ee26c6285a:.orchestration/remaining-work/atlas/contract-transition-ledger.json"],
+        check=True, capture_output=True, text=True,
+    ).stdout)
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(historical)
+    assert historical["schema_version"] == "remaining-work-contract-transition-ledger.v1"
+    assert historical["sequence"] == 1
+    assert historical["previous_snapshot"] is None
+    assert historical["contract_id"] == "persistent_index_indexer"
+    assert len(historical["edges"]) == 2
+    assert [(edge["ordinal"], edge["producer_task_id"]) for edge in historical["edges"]] == [
+        (1, "H3-B01"), (2, "H3-B02")
+    ]
+    assert historical["digest"] == "2e79189cf7f27b494d1912b90eec595fdadb90d84af0605dcd8ba3f78a07311f"
+
     ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
-
-    jsonschema.Draft202012Validator(schema).validate(ledger)
-
-    assert ledger["sequence"] == 1
-    assert ledger["previous_snapshot"] is None
-    assert ledger["contract_id"] == "persistent_index_indexer"
-    assert len(ledger["edges"]) == 2
-
-    # Projected V3 registry map (contract registry remains V1 in Task 11)
-    projected_registry = {
-        "persistent_index_indexer": {
-            "kind": "GIT_BLOB",
-            "fingerprint": "8400a3fb52945a539995b041f72f1c1370f64d40",
-            "source": "experiments/persistent_local_index/indexer.py@f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
-        }
-    }
+    assert ledger["edges"][:2] == historical["edges"]
+    assert ledger["edges"][1]["ordinal"] == 2
+    assert ledger["edges"][2]["ordinal"] == 3
+    assert ledger["edges"][2]["producer_task_id"] == "H3-C02"
+    assert ledger["edges"][2]["result_fingerprint"] == "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+    assert ledger["edges"][2]["source_blob_sha"] == "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
+    assert ledger["edges"][-1] == ledger["edges"][2]
 
     atlas_path = root / ".orchestration/remaining-work/atlas/atlas.json"
     atlas_data = json.loads(atlas_path.read_text(encoding="utf-8"))
     atlas_by_id = {node["id"]: node for node in atlas_data.get("nodes", [])}
 
-    assert contracts.validate_transition_ledger(root, ledger, projected_registry, atlas_by_id) == []
+    registry_path = root / ".orchestration/remaining-work/atlas/contract-registry.json"
+    registry_data = json.loads(registry_path.read_text(encoding="utf-8"))
+    registry_by_id = {item["id"]: item for item in registry_data.get("entries", [])}
+    assert contracts.validate_transition_ledger(root, ledger, registry_by_id, atlas_by_id) == []
 
 
 def test_historical_producer_output_authorizes_exact_b01_edge(tmp_path: Path) -> None:
@@ -973,7 +998,8 @@ def test_valid_v3_ledger_with_v1_registry_refuses_with_tip_mismatch() -> None:
     atlas_data = json.loads(atlas_path.read_text(encoding="utf-8"))
     atlas_by_id = {node["id"]: node for node in atlas_data.get("nodes", [])}
 
-    assert ledger["edges"][-1]["result_fingerprint"] == "8400a3fb52945a539995b041f72f1c1370f64d40"
+    assert ledger["edges"][1]["result_fingerprint"] == "8400a3fb52945a539995b041f72f1c1370f64d40"
+    assert ledger["edges"][2]["result_fingerprint"] == "875122c70f9b35bd6fae2a68d734f602bb7aeb84"
     v1_registry_by_id = copy.deepcopy(registry_by_id)
     v1_registry_by_id["persistent_index_indexer"] = {
         "kind": "GIT_BLOB",
