@@ -13,6 +13,7 @@
   "subject_tree": "eb6fff152fc97bdfe8a37d349fadcc7ffc9fe58b",
   "candidate_branch": "review/h3-e03-lineage-provenance-plan-20261006-g01",
   "candidate_worktree": "/private/tmp/h3-e03-lineage-plan-review-20261006-g01",
+  "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01.json",
   "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01/g01.json",
   "status": "DISPATCHED"
 }

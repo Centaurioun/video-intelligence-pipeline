@@ -55,6 +55,7 @@
       "base_sha": "51cd81f640a78adfa11811180ecbc3a7045e08ec",
       "base_tree": "eb6fff152fc97bdfe8a37d349fadcc7ffc9fe58b",
       "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01/g01.json",
+      "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01.json",
       "candidate_worktree": "/private/tmp/h3-e03-lineage-plan-review-20261006-g01",
       "thread_id": "01a110a5-b3a6-7003-980e-1b4be5463aa2",
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
@@ -70,6 +71,7 @@
       "base_sha": "51cd81f640a78adfa11811180ecbc3a7045e08ec",
       "base_tree": "eb6fff152fc97bdfe8a37d349fadcc7ffc9fe58b",
       "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G01/g01.json",
+      "task_packet_path": ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G01.json",
       "candidate_worktree": "/private/tmp/h3-e03-lineage-plan-verify-20261006-g01",
       "thread_id": "01a110a6-482f-7631-bb78-f4a60c2c6b4b",
       "thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
@@ -265,7 +267,9 @@
     ".orchestration/area-control/E/receipts/H3-E03-lineage-successor-design-acceptance-20261006.json",
     ".orchestration/area-control/E/receipts/h3-e03-lineage-successor-implementation-plan-g01-dispatch.json",
     ".orchestration/area-control/E/receipts/H3-E03-plan-review-dispatch-20261006-g01.json",
-    ".orchestration/area-control/E/receipts/H3-E03-plan-exact-verification-dispatch-20261006-g01.json"
+    ".orchestration/area-control/E/receipts/H3-E03-plan-exact-verification-dispatch-20261006-g01.json",
+    ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01.json",
+    ".orchestration/area-control/E/tasks/H3-E03-LINEAGE-PROVENANCE-PLAN-EXACT-VERIFY-20261006-G01.json"
   ],
   "updated_at": "2026-10-06T09:59:44+00:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",

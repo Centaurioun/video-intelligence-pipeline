@@ -1,0 +1,49 @@
+{
+  "task_packet_id": "H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01",
+  "task_type": "INDEPENDENT_PLAN_REVIEW",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "subject": {
+    "branch": "planning/h3-e03-lineage-successor-implementation-plan-20261006-g01",
+    "sha": "51cd81f640a78adfa11811180ecbc3a7045e08ec",
+    "tree": "eb6fff152fc97bdfe8a37d349fadcc7ffc9fe58b",
+    "plan_path": "docs/superpowers/plans/2026-10-06-h3-e03-lineage-provenance-successor-implementation-plan.md"
+  },
+  "accepted_design": {
+    "candidate_sha": "5d923fa80938becea31a6db3370364f6f3a86b74",
+    "spec_blob": "4c7130a4eba7d4a0f8782b2f14d8b454f73c3c09",
+    "core_blob": "62b0a0118172cb26b62091c86888c6b4d4f76451",
+    "core_markdown_sha256": "3d1844cd843efb11fbc01de9378fa347b7f7b2f942c832fa91e36793307c5515",
+    "overlay_blob": "943ae7f4be1210570af425472d6c8e3469e8551f",
+    "contract_identity_blob": "277f65fbfe443af6e539609895bbf9bc5e670c8c"
+  },
+  "product_dependency": {
+    "accepted_e03_sha": "9258dfcbb033e63d5658da49532879a28f3bec91",
+    "accepted_e03_tree": "346564f5bdf145d5d40fa3ef1c51e2bed2140761",
+    "real_plan_blob": "dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3"
+  },
+  "review_scope": [
+    "owner authorization and design consistency",
+    "API and schema/version boundaries",
+    "v1/v2 compatibility and Gate-3 digest preservation",
+    "order, lineage identity/digest, cardinality, alternate sealed-record mutation coverage",
+    "TDD sequence, exact tests, exclusive paths, prohibitions, and independent implementation gates"
+  ],
+  "candidate_lane": {
+    "branch": "review/h3-e03-lineage-provenance-plan-20261006-g01",
+    "worktree": "/private/tmp/h3-e03-lineage-plan-review-20261006-g01",
+    "base_sha": "51cd81f640a78adfa11811180ecbc3a7045e08ec",
+    "write_mode": "UNIQUE_REVIEW_RECEIPT_ONLY",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-PLAN-REVIEW-20261006-G01/g01.json"
+  },
+  "required_disposition": "APPROVE or NEEDS_CHANGES",
+  "prohibitions": [
+    "no plan or product-code edits",
+    "no product tests",
+    "no protected/archive media, provider/cloud, model changes/downloads, preview/render/export, Gate promotion, or canonical-main integration"
+  ],
+  "completion_transport": "Git candidate branch and immutable terminal receipt; no chat dependency",
+  "optional_thread_id": "01a110a5-b3a6-7003-980e-1b4be5463aa2"
+}
