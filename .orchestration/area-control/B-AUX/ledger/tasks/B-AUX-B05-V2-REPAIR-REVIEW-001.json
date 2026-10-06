@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-REPAIR-REVIEW-001",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-REPAIR-REVIEW-001",
   "worker_mode": "PEER_THREAD",
@@ -26,5 +26,15 @@
   },
   "write_mode": "READ_ONLY_CANDIDATE; RECEIPT_ONLY_IN_PROJECTLESS_OUTPUT_DIRECTORY",
   "scope": "Independent gating review of exact repaired implementation and previous R1-R3 findings against accepted authority. Check candidate receipt exact identity/provenance consistency.",
-  "terminal": null
+  "terminal": {
+    "status": "COMPLETED_IDLE",
+    "disposition": "NEEDS_WORK",
+    "candidate_sha": "c915c2d5c598250a0e9e240972f2d4af12725ad2",
+    "candidate_tree": "294f13ff488c8905c16a523d4678be23ac705d76",
+    "review_receipt": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-repair-review-001/outputs/b05-v2-independent-review.json",
+    "findings": [
+      "B05V2-R2 HIGH: processor_digest not equated to processor_binding_digest in subject graph",
+      "B05V2-PROVENANCE HIGH: implementation receipt lacks final candidate SHA/tree and has stale hashes"
+    ]
+  }
 }

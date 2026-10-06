@@ -1,0 +1,20 @@
+{
+  "schema": "baux-peer-dispatch-receipt.v1",
+  "task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "dispatch": {
+    "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-REPAIR-002.json",
+    "thread_id": "01a1136a-c85c-7e93-9241-27d29549a779",
+    "host_id": "local",
+    "project_context": "PROJECTLESS_TOP_LEVEL_THREAD",
+    "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-repair2-001/outputs",
+    "base_sha": "c915c2d5c598250a0e9e240972f2d4af12725ad2",
+    "base_tree": "294f13ff488c8905c16a523d4678be23ac705d76",
+    "purpose": "Repair processor-digest semantic identity edge and exact final implementation receipt provenance",
+    "status": "DISPATCHED_WAITING_FOR_REPAIR"
+  }
+}
