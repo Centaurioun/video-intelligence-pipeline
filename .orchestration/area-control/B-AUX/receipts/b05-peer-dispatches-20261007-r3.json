@@ -1,0 +1,20 @@
+{
+  "schema": "baux-peer-dispatch-receipt.v1",
+  "task": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "dispatch": {
+    "task_packet": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-IMPLEMENTATION-REVIEW-001.json",
+    "thread_id": "01a11361-14a9-7453-8805-995d6f941293",
+    "host_id": "local",
+    "project_context": "PROJECTLESS_TOP_LEVEL_THREAD",
+    "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-implementation-review-001/outputs",
+    "candidate_sha": "10f0c4a5cfb2413a4502e77a381d03e22d85bc79",
+    "candidate_tree": "960fb6077447cc91a93dfdf6a4474b8f201f6871",
+    "purpose": "Independent gating review of B05 v2 implementation exact candidate",
+    "status": "DISPATCHED_WAITING_FOR_REVIEW"
+  }
+}

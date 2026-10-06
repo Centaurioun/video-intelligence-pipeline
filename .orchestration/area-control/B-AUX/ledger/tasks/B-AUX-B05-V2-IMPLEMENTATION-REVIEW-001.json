@@ -1,0 +1,30 @@
+{
+  "schema_version": "b-aux-task-packet-v1",
+  "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-REVIEW-001",
+  "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "area": "B-AUX",
+  "status": "DISPATCHED",
+  "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "lane_id": "B05-V2-IMPLEMENTATION-REVIEW-001",
+  "worker_mode": "PEER_THREAD",
+  "worker": {
+    "thread_id": "01a11361-14a9-7453-8805-995d6f941293",
+    "host_id": "local",
+    "requested_family": "Luna",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_model": "NOT_OBSERVED",
+    "effective_reasoning": "NOT_OBSERVED"
+  },
+  "project_context": "PROJECTLESS_TOP_LEVEL_THREAD",
+  "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-implementation-review-001/outputs",
+  "exact_candidate": {
+    "sha": "10f0c4a5cfb2413a4502e77a381d03e22d85bc79",
+    "tree": "960fb6077447cc91a93dfdf6a4474b8f201f6871",
+    "branch": "baux/b05-v2-implementation-001",
+    "worktree": "/private/tmp/baux-b05-v2-implementation-001"
+  },
+  "write_mode": "READ_ONLY_CANDIDATE; RECEIPT_ONLY_IN_PROJECTLESS_OUTPUT_DIRECTORY",
+  "scope": "Independent gating review of exact implementation against accepted design and owner authority. Audit identity and processor contracts, canonicalization, schemas, vectors, tests, T4/T5 refusal, v1 preservation, and hard boundaries.",
+  "terminal": null
+}

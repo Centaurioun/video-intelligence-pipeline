@@ -3,7 +3,7 @@
   "task_packet_id": "B-AUX-B05-V2-IMPLEMENTATION-001",
   "task_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "area": "B-AUX",
-  "status": "DISPATCHED",
+  "status": "DONE",
   "run_id": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
   "lane_id": "B05-V2-IMPLEMENTATION-001",
   "worker_mode": "PEER_THREAD",
@@ -66,7 +66,18 @@
     "Implementation receipt records exact base/head/tree, paths, dependency environment/version, results, and explicit non-runs/open evidence",
     "Worker handoff includes actual worker mode, requested and observed routing separately, exact candidate, changed paths, test entrypoints/results, Problems and durable receipt path"
   ],
-  "terminal": null,
+  "terminal": {
+    "status": "COMPLETED_IDLE",
+    "candidate_sha": "10f0c4a5cfb2413a4502e77a381d03e22d85bc79",
+    "candidate_tree": "960fb6077447cc91a93dfdf6a4474b8f201f6871",
+    "changed_paths_count": 34,
+    "implementation_receipt": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-implementation-receipt.json",
+    "tests": {
+      "b05_v2": "81 passed",
+      "gate0_canonicalization_identity": "19 passed"
+    },
+    "push": "NOT_RUN"
+  },
   "project_context": "PROJECTLESS_TOP_LEVEL_THREAD_WITH_EXPLICIT_LOCAL_PROJECT_WORKTREE",
   "projectless_output_directory": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-implementation-001/outputs",
   "dispatched_at": "2026-10-07T01:08:17+03:00"
