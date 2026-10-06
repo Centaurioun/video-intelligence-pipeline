@@ -1,0 +1,17 @@
+{
+  "task_packet_id": "H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_EXPOSED",
+  "observed_reasoning": "NOT_EXPOSED",
+  "candidate_branch": "integration/h3-e04-e03-v3-dependency-20261006-g01",
+  "candidate_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
+  "integration_commit": "aaf4c980cac116a1560f7c83635fb0466ae8dbc0",
+  "verification_branch": "verification/h3-e04-e03-v3-dependency-20261006-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01/g01.json",
+  "create_thread_status": "ACCEPTED_PENDING_WORKTREE_SETUP",
+  "client_thread_id": "client-new-thread:0da53023-4dcb-4d49-9753-f01637c0b5df",
+  "thread_identity_role": "OPTIONAL_ACCELERATION_METADATA",
+  "completion_transport": "Git-only"
+}

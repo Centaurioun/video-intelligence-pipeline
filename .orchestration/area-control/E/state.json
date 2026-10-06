@@ -993,6 +993,9 @@
     "remote_branch_head": "3eb604b7ac609a176bba5663f72a76bf9e6997bc",
     "terminal_receipt": ".orchestration/worker-receipts/E/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-20261006-G01/g01.json",
     "verification_task_packet": ".orchestration/area-control/E/tasks/H3-E04-E03-V3-DEPENDENCY-MATERIALIZATION-EXACT-VERIFY-20261006-G01.json",
-    "verification_branch": "verification/h3-e04-e03-v3-dependency-20261006-g01"
+    "verification_branch": "verification/h3-e04-e03-v3-dependency-20261006-g01",
+    "verification_status": "CREATE_THREAD_ACCEPTED_GIT_RECONCILIATION_PENDING",
+    "verification_dispatch": ".orchestration/area-control/E/receipts/H3-E04-e03-v3-materialization-verification-dispatch-20261006-g01.json",
+    "verification_client_thread_id": "client-new-thread:0da53023-4dcb-4d49-9753-f01637c0b5df"
   }
 }
