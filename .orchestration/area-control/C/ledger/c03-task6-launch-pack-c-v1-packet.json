@@ -1,0 +1,112 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C",
+  "worker_generation": "areaC-v3-20261006-0033",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_plan": {
+    "ref": "origin/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "path": "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+    "status": "APPROVED; EXECUTION AUTHORIZED",
+    "task_section": "Task 5: Generate launch-pack head C and prove packet + workspace preflight"
+  },
+  "approved_spec": {
+    "ref": "origin/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+    "path": "docs/superpowers/specs/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-design.md",
+    "status": "APPROVED AFTER WORKSPACE-PREFLIGHT AMENDMENT"
+  },
+  "authority_refs": {
+    "main": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "integration": "2cd6095587a957575f02c2b996e881ee26c6285a",
+    "B_AUX": "d489ac16305e60210f063d6b04b5b4bf58f9a7fc",
+    "controller_area_C_before_dispatch": "92794047d77c95d0b415b0c023550431f5482355",
+    "activation_head_B_terminal_branch": "7884a857a85a7b1a8ebb92601e0bbdb2719b5f12"
+  },
+  "candidate": {
+    "base_sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "base_tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "base_role": "exact accepted activation-head B product candidate",
+    "base_branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "candidate_branch": "launch/c03-shared-authority-head-c-areaC-v3-0033",
+    "worktree": "/private/tmp/c03-launch-pack-head-c-20261006-g33",
+    "expected_launch_pack_head": "candidate commit containing the rendered pack and controller state; final terminal branch head may be a later receipt-only commit"
+  },
+  "predecessors": {
+    "execution_base_A": {
+      "sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+      "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e"
+    },
+    "activation_head_B": {
+      "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+      "tree": "0ec7840356641d458640c55ae1841736059be07f"
+    },
+    "H3_C02": {
+      "sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1",
+      "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5"
+    },
+    "H3_B02": {
+      "sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "tree": "bf65b439798ab9484b77135406fdbf36256f98aa"
+    },
+    "indexer_contract": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
+    "owner_decision": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01 = A; successor enumeration/snapshot is excluded"
+  },
+  "transition_precheck_ref": ".orchestration/area-control/C/ledger/c03-task6-launch-pack-c-transition-precheck-20261006.json",
+  "write_domain": {
+    "exclusive_paths": [
+      ".orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+      ".orchestration/remaining-work/launch-packs/batch-009/prompts/01-H3-C03.md",
+      ".orchestration/remaining-work/controller-state.json",
+      ".orchestration/remaining-work/runs/H3-C03/shared-authority-launch-preflight-20261006.json",
+      "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/final-reconciliation-receipt.json",
+      "docs/agent-runs/run-20261006-c03-shared-authority-reconciliation/c-main-resume-handoff.md",
+      ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0033.json"
+    ],
+    "read_only": [
+      "exact activation-head B and its overlay/core/reconciliation evidence",
+      "accepted execution-base A and DCM1/tooling receipts",
+      "current frozen project authority refs listed above",
+      "approved plan/spec on exact planning ref",
+      "accepted Task4/Task5 test-support receipts and Task5 review/verifier receipts"
+    ],
+    "forbidden_scope": "No C03 product implementation, schemas/scripts/tests edits, DCM1/A/B modification, canonical Atlas/controller/main/integration/B-AUX mutation, another area ref, C04/C05 binding or unlock, C03 dispatch/prompt dispatch, provider/media/Gate/production action."
+  },
+  "task": "From exact B, render batch-009 using the existing renderer with generated_at_head equal to B and --exclude-task H3-E02 (fresh-check all other launchable H3 entries; exclude all non-C03 entries). The manifest must contain H3-C03 exactly once, use the reconciled overlay, and remain GENERATED_NOT_DISPATCHED. Update only the candidate controller-state with current_launch_pack_ref=batch-009/manifest.json, current pack state GENERATED_NOT_DISPATCHED, launch_base_sha=A, last_reconciliation_ref exact B dependency-closure reconciliation, prompts_dispatched=false, current_launch_pack_dispatched=false, stage fields consistently BATCH_009_GENERATED_NOT_DISPATCHED. Do not hand-author the generated prompt. Create the plan-named launch-preflight report, final-reconciliation receipt, and C Main resume handoff. The final receipt/handoff must identify exact A/B, pack manifest path+SHA256, and the launch-pack head C commit without self-reference (make the launch-pack content commit first; then write receipt/handoff and a final receipt-only commit). Do not create a new Goal or dispatch C03; this Goal ends at READY_FOR_C03_EXECUTION after independent final gates.",
+  "required_commands": [
+    "PYTHONPATH=src:. .venv-gate0/bin/python scripts/render-remaining-work-launch-pack.py --batch-id batch-009 --generated-at-head 0b0ef0bf4787c5fb0281962e606f4ebac26e59a4 --output-dir .orchestration/remaining-work/launch-packs/batch-009 --exclude-task H3-E02",
+    "PYTHONPATH=src:. .venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    "PYTHONPATH=src:. .venv-gate0/bin/python scripts/preflight-remaining-work-launch.py packet --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+    "PYTHONPATH=src:. .venv-gate0/bin/python scripts/preflight-remaining-work-launch.py workspace --task-id H3-C03 --overlay .orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json --worktree /private/tmp/c03-shared-authority-workspace-A-0033",
+    "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+    "git diff --check",
+    "scripts/verify-workspace.sh",
+    "gitleaks git over exact candidate range"
+  ],
+  "required_evidence": [
+    "packet preflight PASS with lane BUILD, dependencies/contracts MATCH, ledger v2 VALID, materialized base AUTHENTICATED, core hash MATCH, no open problems/deltas, base A exact",
+    "workspace preflight PASS with clean isolated HEAD at exact A, authenticated projection, and exact dependency identities; demonstrate the negative control rejects invalid reconciliation/profile evidence",
+    "batch-009 contains H3-C03 exactly once with generated_at_head B, exact overlay and no other task; C04/C05 remain PLANNED and no dispatch flags set",
+    "full specified five-file regression suite PASS; canonical Atlas/launch-pack verifier PASS; diff-check and Gitleaks PASS; workspace verifier findings recorded with explanation and without edits to verifier/allowlist/reference-pack",
+    "current integration/main refs remain exact; B02/C02 heads and contract fingerprints fresh-match; no product implementation paths changed after DCM1",
+    "launch-pack content candidate SHA/tree and terminal branch HEAD recorded separately; final C03 readiness is not asserted until independent gates pass"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-LAUNCH-PACK-HEAD-C/areaC-v3-20261006-0033.json",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "completion_transport": "Commit and non-force push candidate, final receipt/handoff and immutable terminal receipt; no chat wait. Return DONE only when all writer-owned plan steps and required local preflights pass; independent final peer gates will follow."
+  },
+  "created_at": "2026-10-06T06:59:34Z"
+}
