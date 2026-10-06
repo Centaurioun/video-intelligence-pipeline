@@ -47,7 +47,7 @@
     "json_parse": "PASS for state and reconciliation ledger",
     "git_diff_check": "PASS",
     "workspace_verifier": {
-      "exit_code": 17,
+      "exit_code": 1,
       "findings": [
         "local branch is not main (expected for this coordination ref)",
         "reference-pack source/map integrity is INPUT_NOT_AVAILABLE",
