@@ -1,0 +1,64 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING",
+  "worker_generation": "areaC-v3-20261006-0084",
+  "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
+  "task_id": "H3-C04-LAUNCH-OVERLAY",
+  "status": "READY_TO_DISPATCH",
+  "gate_kind": "LAUNCH_OVERLAY_CANDIDATE",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "approved_plan": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "fresh_authority": {
+    "origin_main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "origin_main_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "accepted_C03": "59c23f3dfd5922994c19919c809a2aab9485334b",
+    "accepted_C03_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
+    "activation_head_B": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "integration_branch": "origin/integration/h3-a07-verified-adoption-20261005@2cd6095587a957575f02c2b996e881ee26c6285a",
+    "coordination_ref": "refs/heads/controller/area/C@3158240aa2d7c10698f441d014519924876aa269"
+  },
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+    "version": "h3-c04-core-v1.0.0",
+    "sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7"
+  },
+  "candidate": {
+    "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "base_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "branch": "implementation/h3-c04-areaC-v3-0084",
+    "worktree": "/Users/yusuf/.codex/worktrees/c04-post-adoption-area-c/video-intelligence-pipeline",
+    "expected_overlay_path": ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v1.json",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING/areaC-v3-20261006-0084.json"
+  },
+  "exact_write_domain": [
+    ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v1.json",
+    ".orchestration/remaining-work/runs/H3-C04/areaC-v3-20261006-0084-overlay-progress.json",
+    ".orchestration/worker-receipts/C/C04-POST-ADOPTION-LAUNCH-OVERLAY-AUTHORING/areaC-v3-20261006-0084.json"
+  ],
+  "required_actions": [
+    "Fresh-fetch and verify all authority identities and contract fingerprints against exact base before writing.",
+    "Preserve the pre-adoption overlay byte-for-byte.",
+    "Generate the exact versioned overlay only at the assigned path; bind base to canonical main edde2579..., dependency H3-C03 to accepted candidate 59c23f3..., core SHA256 to 09bd7709..., and current exact contract fingerprints.",
+    "Set product execution authorization true only because the separately authorized C04 task provides it; record canonical adoption edde2579... and A/B C03 provenance without changing the approved A/B identities.",
+    "Record branch/worktree, open Problems, contract deltas, current resource allocation, and Luna Medium identity; if any consumed contract differs from the Frozen Core, return DIRTY_BY_CONTRACT_DELTA rather than dispatch-ready.",
+    "Do not start any H3-C04 product or test writer; this task creates launch authority evidence only.",
+    "Commit candidate and terminal receipt; fetch before push; non-force push candidate branch; return one terminal status DONE, NEEDS_CONTEXT, BLOCKED, or FAILED with exact SHA/tree/paths."
+  ],
+  "required_checks": [
+    "python JSON parse/schema-shape validation for the new overlay and run evidence",
+    "verify old overlay hash unchanged",
+    "verify exact canonical main and accepted C03 identities",
+    "verify exact frozen-core SHA and consumed contract fingerprints",
+    "git diff --check"
+  ],
+  "forbidden_scope": "No product/test implementation, no edits to src/, tests/, plans/specs/Atlas/controller state, no canonical main mutation, no C04/C05 writer dispatch, no old overlay rewrite, no C03 receipt rewrite, no authority or dependency changes, no force push, no unrelated files.",
+  "completion_gate": "Overlay authoring alone does not authorize product writer dispatch. Fresh independent peer review APPROVE and exact peer verification VERIFIED_PASS are required on the immutable candidate."
+}
