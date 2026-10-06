@@ -1,0 +1,100 @@
+{
+  "schema_version": "exact-verification-receipt.v1",
+  "task_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01",
+  "status": "VERIFIED_FAIL",
+  "verification_generation": "areaC-v3-20261007-0079",
+  "verification_branch": "verify/c03-task6-plan-test-verifier-conflict-exact-20261007-0079",
+  "support_candidate": {
+    "base_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "head_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+    "tree_sha": "6bca94bce6a9d17a35148249eed74c789fce0e4f",
+    "changed_paths_from_base": [],
+    "verified_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py",
+      "scripts/verify-remaining-work-atlas.py"
+    ],
+    "candidate_files_modified": false
+  },
+  "product_candidate": {
+    "sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "tree_sha": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "disposition": "PRESERVED_UNCHANGED_UNACCEPTED"
+  },
+  "runtime": {
+    "os": "macOS arm64",
+    "python": "3.12.13",
+    "pytest": "9.1.1",
+    "jsonschema": "4.26.0",
+    "environment": "/tmp/vip-c03-verify-0079",
+    "dependency_recovery": "Created isolated uv environment; installed pytest and jsonschema from public package registry. No repository dependency/configuration files changed."
+  },
+  "baseline_red": {
+    "checkout_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "command": "PYTHONPATH=scripts:src /tmp/vip-c03-verify-0079/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    "result": "EXIT_2",
+    "stderr": [
+      "ATLAS-VERIFY error=launch overlay base/generation mismatch for H3-C03",
+      "ATLAS-VERIFY error=launch overlay base/generation mismatch for H3-C03"
+    ]
+  },
+  "focused_candidate_regression": {
+    "command": "PYTHONPATH=scripts:src /tmp/vip-c03-verify-0079/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py::test_batch_009_authenticated_c03_materialized_base_accepts_distinct_a_and_b tests/scripts/test_verify_remaining_work_atlas.py::test_c03_materialized_base_rejects_ordinary_unauthenticated_and_stale_records",
+    "environment_note": "Disposable shared-object clone checked out the exact support candidate and pinned refs/remotes/origin/main to recorded activation SHA 9f95b25f93cf6e5011b966209d882bc0fb2e60e6; no product or support candidate files changed.",
+    "result": "PASS: 2 passed in 1.83s",
+    "controls": [
+      "Distinct A and B values accepted only for authenticated C03 overlay identity",
+      "Ordinary overlay identity rejected as materialized-base candidate",
+      "Wrong overlay path rejected",
+      "Unauthenticated metadata rejected with materialized_base_metadata_missing",
+      "Stale generated-at head rejected with materialized_base_generated_at_head_mismatch"
+    ]
+  },
+  "five_file_suite": {
+    "command": "PYTHONPATH=scripts:src /tmp/vip-c03-verify-0079/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+    "task4_test_support_overlays": {
+      "source_commits": [
+        "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+        "1c3725039b0b844249d7273a4aed4ffaf3f1650e"
+      ],
+      "paths": [
+        "tests/scripts/test_contract_transition_ledger_schema.py",
+        "tests/scripts/test_remaining_work_contracts.py"
+      ],
+      "disposition": "Applied only in disposable verification clone; not committed or copied to candidate branch."
+    },
+    "activation_ref": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "result": "PASS: 225 passed in 207.46s",
+    "actual_checkout_without_overlays": "219 passed, 6 failed in 169.19s; missing Task 4 historical test-support overlays plus current canonical-main activation-base mismatch."
+  },
+  "canonical_atlas_verifier": {
+    "command": "PYTHONPATH=scripts:src /tmp/vip-c03-verify-0079/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    "actual_checkout_origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "recorded_activation_controller_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "actual_checkout_result": "EXIT_2: ATLAS-VERIFY error=launch materialized_base_controller_base_mismatch for H3-C03",
+    "activation_ref_fixture_result": "PASS: ATLAS-VERIFY status=PASS against batch-009 manifest when origin/main is pinned to the recorded activation SHA in the disposable clone."
+  },
+  "diff_check": {
+    "command": "git diff --check",
+    "result": "PASS on exact support candidate before receipt creation"
+  },
+  "pre_push_checks": {
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "FAIL_WITH_INHERITED_FINDINGS",
+      "findings": [
+        "local branch is not main",
+        "reference-pack source/map integrity INPUT_NOT_AVAILABLE",
+        "src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py reported unauthorized by source-auth verifier"
+      ]
+    },
+    "secret_audit": "PASS: high-confidence secret scan found no tracked-file matches; no tracked credential environment file is present",
+    "receipt_json_parse": "PASS: python3 -m json.tool",
+    "receipt_diff_check": "PASS: git diff --check"
+  },
+  "disposition": {
+    "verdict_basis": "Current canonical verifier rejects the authenticated C03 materialized base because current origin/main differs from the activation controller SHA recorded in its reconciliation evidence. Scoped regression tests pass when executed against the exact recorded activation context.",
+    "open_blocker": "Reconcile the authenticated materialized-base controller binding with current canonical-main state; no candidate source or test change is authorized by this verification task.",
+    "unlocks": [],
+    "push_status": "PENDING"
+  }
+}
