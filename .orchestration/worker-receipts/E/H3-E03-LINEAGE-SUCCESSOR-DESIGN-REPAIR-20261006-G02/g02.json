@@ -1,0 +1,54 @@
+{
+  "TASK": "H3-E03-LINEAGE-SUCCESSOR-DESIGN-REPAIR-20261006-G02",
+  "STATUS": "DONE",
+  "BASE_SHA": "ee9766794a2be15a17e4a7eb570ec35f492c1825",
+  "BASE_TREE": "f4c4c027fc56b45d6d5b7b185388d187c0364449",
+  "HEAD_SHA": "9736d5a7f42e3ffb18bc7c5a50eaa563af5b1a3d",
+  "HEAD_TREE": "0e287dfdcef924a3726e81c4b1a807da8d01a315",
+  "TERMINAL_RECEIPT_IMMUTABILITY": "This receipt is written once before its terminal commit; do not amend or rewrite it.",
+  "CHANGED_PATHS": [
+    "docs/superpowers/specs/2026-10-06-h3-e03-lineage-provenance-successor-design.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/core.md",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/overlay-v1.0.0.json",
+    ".orchestration/area-control/E/proposals/H3-E03-LINEAGE-PROVENANCE-SUCCESSOR/contract-identity.json",
+    ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REPAIR-20261006-G02/g02.json"
+  ],
+  "FOCUSED_TESTS": {
+    "git_diff_check": "PASS",
+    "core_md_raw_utf8_sha256_matches_prompt_core_sha256": "PASS: 7b1a0e649c3a0945e5e0a2d1c5ac7428c663abfe130b99f5e0e01a4e33ff0b34",
+    "product_launch_base_sha_tree_source_blob_pins": "PASS: 9258dfcbb033e63d5658da49532879a28f3bec91 / 346564f5bdf145d5d40fa3ef1c51e2bed2140761 / dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3",
+    "implementation_authorization_false": "PASS",
+    "implementation_or_tests_run": "NO; prohibited by task"
+  },
+  "CANDIDATE_GENERATION": 2,
+  "DURABLE_WORK_COMMIT": "9736d5a7f42e3ffb18bc7c5a50eaa563af5b1a3d",
+  "CONTRACT_DELTAS": [
+    "Frozen core now requires array order to be authoritative; None order_index resolves to sequence position, explicit values must equal that position, and mismatches reject before construction or rebind without sorting or normalization.",
+    "Focused verification now explicitly requires nonsequential order_index rejection and ordered rebind without sorting.",
+    "Added sibling core.md and set prompt_core.sha256 to the SHA-256 of its exact raw UTF-8 bytes, matching renderer, preflight, and Atlas verifier behavior.",
+    "Separated design package base main@9f95b25f93cf6e5011b966209d882bc0fb2e60e6/tree 45205440b31209afbf3498b793e6a6c7075c7a4e from future product launch base accepted E03@9258dfcbb033e63d5658da49532879a28f3bec91/tree 346564f5bdf145d5d40fa3ef1c51e2bed2140761/source blob dbeb2e9b0d86065dd4d30f3fee150d016d0d4dc3; future plan and task packet must bind one identical exact base or exact verified descendant.",
+    "Implementation, implementation plan, and writer dispatch remain unauthorized."
+  ],
+  "PROBLEMS": [
+    {
+      "id": "REPO_WIDE_VERIFIER_BASELINE_CONDITIONS",
+      "status": "NON_BLOCKING_FOR_BOUNDED_DESIGN_REPAIR",
+      "evidence": "scripts/verify-workspace.sh was run. Secret scan passed. Three checks failed: local branch is not main (this task requires its design branch), reference-pack source/map integrity check failed, and prototype .env.local is absent/not ignored. No failure concerns the scoped design files or task pins."
+    },
+    {
+      "id": "G01_RECEIPT_HISTORY",
+      "status": "PRESERVED_BY_REFERENCE",
+      "evidence": "The g01 terminal receipt mutations and the exact-verifier subclaims are recorded in the controller reconciliation receipt at refs/remotes/origin/controller/area/E; no g01 receipt was modified or rewritten."
+    }
+  ],
+  "DURABLE_HANDOFF": {
+    "branch": "design/h3-e03-lineage-successor-20261006-g02",
+    "design_commit": "9736d5a7f42e3ffb18bc7c5a50eaa563af5b1a3d",
+    "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E03-LINEAGE-SUCCESSOR-DESIGN-REPAIR-20261006-G02/g02.json",
+    "source_reconciliation_receipt": ".orchestration/area-control/E/receipts/E03-lineage-successor-design-g01-gates-reconciliation-20261006.json",
+    "receipt_lifecycle": "Unique g02 path; terminal receipt commit is intended exactly once and will not be amended."
+  },
+  "UNLOCKS": "Repaired design package is ready for review/acceptance. A separate future authorization, implementation task, and plan are required; any product launch must bind accepted E03 or an exact verified descendant as recorded in this package.",
+  "PUSH_STATUS": "NOT_YET_ATTEMPTED_AT_RECEIPT_CREATION; origin was fetched and the candidate branch did not yet exist remotely. Push the terminal commit with a non-force fast-forward push."
+}
