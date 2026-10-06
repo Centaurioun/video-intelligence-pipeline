@@ -1,0 +1,17 @@
+{
+  "schema_version": "area-peer-dispatch.v2",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0059",
+  "worker_mode": "PEER_THREAD",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "dispatch_status": "PREPARED_NOT_SENT",
+  "task_packet_path": ".orchestration/area-control/C/ledger/c03-task6-plan-test-verifier-conflict-repair-v1-packet.json",
+  "candidate_branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0059",
+  "candidate_base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+  "candidate_base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+  "worktree": "/private/tmp/c03-task6-plan-test-verifier-conflict-areaC-v3-0059",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR/areaC-v3-20261006-0059.json",
+  "created_at": "2026-10-06T09:47:42Z"
+}

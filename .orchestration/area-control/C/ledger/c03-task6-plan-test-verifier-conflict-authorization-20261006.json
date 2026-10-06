@@ -1,0 +1,20 @@
+{
+  "schema_version": "area-owner-action-response.v1",
+  "area": "C",
+  "owner_action_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01",
+  "status": "RESOLVED_WITH_BOUNDED_AUTHORIZATION",
+  "decision": "Approved plan governs. Keep launch_base_sha bound to exact accepted A and generated_at_head bound to exact accepted B; these identities remain distinct. Authorize one peer repair task limited to tests/scripts/test_verify_remaining_work_atlas.py and scripts/verify-remaining-work-atlas.py.",
+  "explicit_constraints": [
+    "Do not edit approved plan.",
+    "Preserve Task 6 candidate fbd3ae9691441c1de832a8c923084d8127b5d52e as GENERATED_NOT_DISPATCHED and unaccepted.",
+    "Do not rewrite existing Task 6 writer/review/verification receipts.",
+    "Repair candidate is test/tooling support only and cannot replace Task 6 candidate.",
+    "Require fresh independent review APPROVE and exact verification VERIFIED_PASS before rerunning Task 6 exact gates.",
+    "C03 dispatch requires actual Task 6 acceptance; C04 waits on full C03; C05 waits on C04."
+  ],
+  "authorized_write_paths": [
+    "tests/scripts/test_verify_remaining_work_atlas.py",
+    "scripts/verify-remaining-work-atlas.py"
+  ],
+  "received_at": "2026-10-06T09:47:42Z"
+}

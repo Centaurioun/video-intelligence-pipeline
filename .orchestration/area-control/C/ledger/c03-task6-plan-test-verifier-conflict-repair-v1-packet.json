@@ -1,0 +1,104 @@
+{
+  "schema_version": "area-task-packet.v2",
+  "area": "C",
+  "task_packet_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR",
+  "worker_generation": "areaC-v3-20261006-0059",
+  "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
+  "status": "READY_TO_DISPATCH",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "Luna",
+  "requested_model_id": "gpt-6-luna",
+  "requested_reasoning": "Medium",
+  "runtime_package": "implementation/area-controller-v1-rollout-20261005@68315403d288f124892f03b6552fef7f1dd3f54e",
+  "authorization": {
+    "owner_action_id": "C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01",
+    "received_at": "2026-10-06T09:47:42Z",
+    "plan_authoritative": true,
+    "launch_base_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "generated_at_head": "9296c5fd13ad3e09d020bc2d94d435959b70cdf2",
+    "A_and_B_must_remain_distinct": true,
+    "scope": "One bounded peer task may modify only tests/scripts/test_verify_remaining_work_atlas.py and scripts/verify-remaining-work-atlas.py; terminal receipt is required operational evidence."
+  },
+  "base": {
+    "sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "role": "unchanged Task 6 candidate used only as exact context for separate tooling/test-support candidate",
+    "branch": "launch/c03-shared-authority-head-c-areaC-v3-0056",
+    "terminal_branch_head": "89050bd5e7d474a88ae15b8555bd500d6ad1417a",
+    "product_candidate_sha_must_remain": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "product_candidate_must_remain_unaccepted_until_reverified": true
+  },
+  "candidate": {
+    "branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0059",
+    "worktree": "/private/tmp/c03-task6-plan-test-verifier-conflict-areaC-v3-0059",
+    "base_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+    "base_tree": "64be32181c2c12016c8cb2dcdbedc1db45c731ad",
+    "candidate_role": "tooling_and_test_support_only; not a replacement for Task 6 product candidate",
+    "expected_changed_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py",
+      "scripts/verify-remaining-work-atlas.py",
+      ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR/areaC-v3-20261006-0059.json"
+    ]
+  },
+  "write_domain": {
+    "exclusive_paths": [
+      "tests/scripts/test_verify_remaining_work_atlas.py",
+      "scripts/verify-remaining-work-atlas.py",
+      ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR/areaC-v3-20261006-0059.json"
+    ],
+    "read_only": [
+      "approved Task 6 plan and exact Task 6 candidate files",
+      "tests/scripts/test_remaining_work_contracts.py",
+      "tests/scripts/test_contract_transition_ledger_schema.py",
+      "tests/scripts/test_materialized_base_validation.py",
+      "tests/scripts/test_preflight_remaining_work_launch.py",
+      "materialized-base classifier and validator implementation",
+      "Task 6 predecessor reconciliation and immutable gate receipts"
+    ],
+    "forbidden_scope": "No other source/test/schema/script/plan/spec/Atlas/controller/product paths; no edits to Task 6 candidate product paths or any existing worker/review/verification receipt; no C03 dispatch, C04/C05, canonical main/integration, provider/media/Gate/production action."
+  },
+  "root_cause_evidence": {
+    "accepted_plan": {
+      "sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787",
+      "path": "docs/superpowers/plans/2026-10-06-c03-shared-authority-dependency-closure-reconciliation-plan.md",
+      "requirement": "launch_base_sha=A and generated_at_head=B are distinct exact accepted identities"
+    },
+    "stale_test": {
+      "path": "tests/scripts/test_verify_remaining_work_atlas.py",
+      "test": "test_controller_bootstrap_state_is_self_locating",
+      "line": 1065,
+      "incorrect_assertion": "state[launch_base_sha] == pack[generated_at_head]"
+    },
+    "verifier": {
+      "path": "scripts/verify-remaining-work-atlas.py",
+      "line": 826,
+      "defect": "is_materialized_base_candidate(task_id, embedded_overlay) omits the already available exact overlay_ref; exact overlay and validation follow later, but initial classification fails closed incorrectly."
+    },
+    "observed_task6_failure": {
+      "candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "five_file_suite": "222 passed, 1 failed",
+      "canonical_atlas_verifier": "FAIL: launch overlay base/generation mismatch for H3-C03"
+    }
+  },
+  "task": "Use systematic debugging and TDD. First reproduce the current Task 6 A/B materialized launch failure under the stale assertion/verifier behavior. Add focused tests proving launch_base_sha is exact A; generated_at_head is exact B; A != B is valid only when the exact authenticated materialized-base overlay/reconciliation chain binds them; ordinary launches do not receive the exception; unauthenticated, stale, and wrong-overlay-ref cases fail closed. Then make the minimal verifier change to pass exact overlay_ref into the existing is_materialized_base_candidate API. Do not weaken exact overlay validation and do not add any bypass option.",
+  "required_tests": [
+    "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_verify_remaining_work_atlas.py (focused RED then GREEN in isolated worktree)",
+    "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+    "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
+    "git diff --check"
+  ],
+  "terminal_branch": "repair/c03-task6-plan-test-verifier-conflict-areaC-v3-0059",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C-OWNER-C03-TASK6-PLAN-TEST-VERIFIER-CONFLICT-01-REPAIR/areaC-v3-20261006-0059.json",
+  "terminal_contract": {
+    "statuses": [
+      "DONE",
+      "NEEDS_CONTEXT",
+      "BLOCKED",
+      "FAILED"
+    ],
+    "immutable_receipt": true,
+    "commit_once_then_non_force_push": true,
+    "completion_transport": "Git candidate and terminal receipt; do not wait for chat."
+  },
+  "created_at": "2026-10-06T09:47:42Z"
+}
