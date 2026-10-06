@@ -1,0 +1,23 @@
+{
+  "schema_version": "area-controller-worktree-attachment-receipt-v1",
+  "receipt_id": "H3-E05-G14-PREDISPATCH-WORKTREE-ATTACHMENT-20261006",
+  "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
+  "worker_mode": "CONTROLLER_INLINE",
+  "disposition": "PREDISPATCH_BRANCH_ATTACHMENT_VERIFIED",
+  "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
+  "authorized_base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+  "authorized_base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+  "verified_worktree": "/Users/yusuf/.codex/worktrees/h3-e05-g14-pre-dispatch/video-intelligence-pipeline",
+  "worktree_registered": true,
+  "worktree_clean": true,
+  "branch_attached": true,
+  "branch_observed": "execution/h3-e05-integrated-repair-20261007-g14",
+  "head_sha_observed": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+  "tree_observed": "f825077c77ef95ecc03350522faab0a2f9c73117",
+  "tracking_ref": "origin/execution/h3-e05-integrated-repair-20261007-g14",
+  "tracking_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+  "branch_owner_check": "Before attachment, complete worktree inventory contained no worktree checked out on the G14 branch. The branch ref existed at the exact authorized base. After switch, exactly this registered worktree held the branch.",
+  "scope_note": "This receipt proves the controller-created isolated G14 worktree attachment only. Peer execution checkout must independently satisfy the task packet's branch/base/tree/clean gate before product edits.",
+  "product_writer_dispatched": false,
+  "created_at_utc": "2026-10-06T18:37:59Z"
+}
