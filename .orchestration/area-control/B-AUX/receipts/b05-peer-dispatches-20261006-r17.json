@@ -1,0 +1,26 @@
+{
+  "schema_version": "b-aux-peer-dispatch-receipt-v1",
+  "area": "B-AUX",
+  "controller_generation": "baux-main-01a10db3-e4f4-7fd1-a643-be43e6744cc5",
+  "dispatches": [
+    {
+      "task_packet_id": "B-AUX-B05-V2-DESIGN-REPAIR-003",
+      "worker_mode": "PEER_THREAD",
+      "thread_id": "01a112c9-a9b9-7482-95e5-3b24e827c69a",
+      "host_id": "local",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": "NOT_OBSERVED",
+      "observed_reasoning": "NOT_OBSERVED",
+      "initial_turn": "BLOCKED_NO_REPOSITORY_CHECKOUT_IN_PROJECTLESS_DIRECTORY; NO CHANGES",
+      "root_cause": "peer execution began in projectless output folder without the source repository; exact candidate commit was available to controller but not checkout supplied to worker",
+      "recovery": "controller created explicit clean worktree at exact base and sent the path to the same peer thread",
+      "recovered_worktree": "/private/tmp/baux-b05-v2-design-repair-003",
+      "branch": "planning/baux-b05-v2-design-repair-003",
+      "base_sha": "d6983bc14c36f937fb591f75b22a5da9b29cd86d",
+      "followup_status": "DISPATCHED_RECOVERED",
+      "task_packet_ref": ".orchestration/area-control/B-AUX/ledger/tasks/B-AUX-B05-V2-DESIGN-REPAIR-003.json"
+    }
+  ],
+  "created_at": "2026-10-07T01:02:00+03:00"
+}
