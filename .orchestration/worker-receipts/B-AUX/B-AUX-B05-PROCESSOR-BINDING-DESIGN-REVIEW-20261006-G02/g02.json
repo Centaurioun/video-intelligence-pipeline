@@ -1,0 +1,118 @@
+{
+  "schema_version": "b-aux-peer-worker-receipt-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G02",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED",
+  "coordination_ref": "5dd2f0f80359b030c6a37fc8098e9ff6c8d2ff04",
+  "base_sha": "51eadb4f5dfb25f66394e09cba39832faa357b15",
+  "base_tree": "b7f52563458c4723f1edf22ac3f47176e1528d99",
+  "subject_candidate_sha": "1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2",
+  "subject_candidate_tree": "d46ae7c407d688072aba9ffdbfeadb33ba2dd4fc",
+  "review_branch": "review/baux-processor-binding-design-20261006-g02",
+  "terminal_sha": "b669e7a457dd6713c28c6f4b20f3eb737919ce69",
+  "terminal_tree": "bfa0c4266ec90cdc0e276b14185fe2002531b356",
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006-g02.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G02/g02.json"
+  ],
+  "review_memo_path": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006-g02.md",
+  "authority_refs": [
+    {
+      "ref": "task packet and B-AUX coordination HEAD",
+      "sha": "5dd2f0f80359b030c6a37fc8098e9ff6c8d2ff04"
+    },
+    {
+      "ref": "exact repair subject proposal (memo, schema, checklist)",
+      "sha": "1c78c1c278cdefa2a9280d7f63fdaea87f59d4f2"
+    },
+    {
+      "ref": "original v1 proposal and Gen3 coverage map",
+      "sha": "4af4c90d47eac0531191c11c76516c2590d70e37"
+    },
+    {
+      "ref": "prior processor binding review PB-01/PB-02/PB-03",
+      "sha": "a5e6b2846c80c567f6e10c865b91feb6f4f9cc58"
+    },
+    {
+      "ref": "processor repair terminal reconciliation",
+      "sha": "5dd2f0f80359b030c6a37fc8098e9ff6c8d2ff04"
+    },
+    {
+      "ref": "Manifest-v2 frozen schema with runtime implementation projection",
+      "sha": "a0d0977cefaa5e027510edc3bdf3dc9a23f871eb"
+    },
+    {
+      "ref": "Gen3 processor evidence anchor",
+      "sha": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d"
+    },
+    {
+      "ref": "G03 subject mapping proposal",
+      "sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa"
+    },
+    {
+      "ref": "G04 amended identity owner packet",
+      "sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3"
+    },
+    {
+      "ref": "G04 identity packet review",
+      "sha": "9bbfd7baef4c17b4d0191b08bff4b18645a097fd"
+    }
+  ],
+  "findings": [
+    {
+      "id": "PB-01a",
+      "severity": "P1",
+      "summary": "Enabled rescaling accepts NOT_APPLICABLE; schema does not require a finite numeric effective rescale factor."
+    },
+    {
+      "id": "PB-01b",
+      "severity": "P1",
+      "summary": "Incomplete-closure fallback and execution evidence linkage are not structurally auditable or exact-version/build constrained."
+    },
+    {
+      "id": "PB-01c",
+      "severity": "P1",
+      "summary": "Manifest runtime projection lacks deterministic component selection; null revision/digest source disposition is unspecified."
+    },
+    {
+      "id": "PB-02",
+      "severity": "P2",
+      "summary": "Redundant padding conditionals and open resample strings leave some accepted payload semantics unclear."
+    },
+    {
+      "id": "PB-03",
+      "severity": "RESOLVED_WITH_BOUNDARY",
+      "summary": "Subject-level placement and distinct projection checks are proposed; G03/G04 remain provisional and do not confer authority."
+    }
+  ],
+  "review_disposition": "NEEDS_CHANGES",
+  "t1_processor_gate_status": "STILL_VERIFIED",
+  "future_candidate_identity_processor_binding_status": "INCOMPLETE",
+  "no_candidate_identity_digest_computed": true,
+  "no_processor_binding_digest_computed": true,
+  "no_candidate_admission_decision": true,
+  "no_t4_t5_dispatch": true,
+  "no_model_execution_or_download": true,
+  "no_provider_or_cloud_call": true,
+  "no_external_evidence_retrieval": true,
+  "no_protected_media_access": true,
+  "no_canonical_main_atlas_contract_registry_or_coordination_ref_mutation": true,
+  "terminal_status": "DONE",
+  "push_status": "PENDING",
+  "commit_route": {
+    "signing": "configured signer did not complete; command-scoped -c commit.gpgsign=false used for memo commit; persistent Git config unchanged",
+    "push": "pending"
+  },
+  "verification": {
+    "subject_sha_tree": "PASS exact packet SHA/tree",
+    "schema_json_parse": "PASS",
+    "schema_meta_validation": "NOT_RUN jsonschema module unavailable",
+    "memo_and_receipt_diff_check": "PENDING",
+    "tests": "NOT_RUN documentation-only review; not requested"
+  },
+  "review_artifact_commit_sha": "b669e7a457dd6713c28c6f4b20f3eb737919ce69",
+  "review_artifact_tree": "bfa0c4266ec90cdc0e276b14185fe2002531b356"
+}
