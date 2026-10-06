@@ -1237,7 +1237,7 @@
   "e05_dependency_state": "UNLOCKED_AFTER_ACCEPTED_E04",
   "e05_launch": {
     "task_id": "H3-E05",
-    "status": "G05_VERIFIER_QC_CANDIDATE_PENDING_GATING",
+    "status": "G05_VERIFIER_QC_CANDIDATE_GATING_IN_PROGRESS",
     "frozen_core_version": "h3-e05-core-v1.0.0",
     "frozen_core_json_blob": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
     "frozen_core_md_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
@@ -1265,8 +1265,8 @@
       "g05_exact_verification": "VERIFIED_PASS_RECONCILED",
       "receipt_writer_g05": "BLOCKED_RECONCILED_TERMINAL_INACTIVE",
       "verifier_qc_g05_writer": "DONE_GIT_RECONCILED",
-      "verifier_qc_g05_review": "PREPARED",
-      "verifier_qc_g05_exact_verification": "PREPARED"
+      "verifier_qc_g05_review": "DISPATCHED",
+      "verifier_qc_g05_exact_verification": "DISPATCHED"
     },
     "product_writer_dispatched": false,
     "canonical_main_modified": false,
@@ -1434,6 +1434,28 @@
       "terminal_status": "DONE_GIT_RECONCILED_PENDING_REVIEW_VERIFICATION",
       "review_task_packet": ".orchestration/area-control/E/tasks/H3-E05-CANDIDATE-REVIEW-20261007-G05.json",
       "verify_task_packet": ".orchestration/area-control/E/tasks/H3-E05-CANDIDATE-EXACT-VERIFY-20261007-G05.json"
-    }
+    },
+    "dispatched_gate_peers": [
+      {
+        "task_packet_id": "H3-E05-CANDIDATE-REVIEW-20261007-G05",
+        "worker_mode": "PEER_THREAD",
+        "branch": "review/h3-e05-candidate-20261007-g05",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-CANDIDATE-REVIEW-20261007-G05/g05.json",
+        "client_thread_id": "client-new-thread:78f7a017-05f7-409b-bdeb-6c92555ffde8",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium"
+      },
+      {
+        "task_packet_id": "H3-E05-CANDIDATE-EXACT-VERIFY-20261007-G05",
+        "worker_mode": "PEER_THREAD",
+        "branch": "verification/h3-e05-candidate-20261007-g05",
+        "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-CANDIDATE-EXACT-VERIFY-20261007-G05/g05.json",
+        "client_thread_id": "client-new-thread:56969ae6-bf51-4148-aec4-ef6de26c5ba8",
+        "client_thread_id_role": "OPTIONAL_ACCELERATION_METADATA",
+        "requested_model": "gpt-6-luna",
+        "requested_reasoning": "medium"
+      }
+    ]
   }
 }
