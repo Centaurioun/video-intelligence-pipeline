@@ -1,0 +1,112 @@
+{
+  "schema_version": "area-exact-verification-receipt.v1",
+  "area": "C",
+  "task_packet_id": "C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION",
+  "worker_generation": "areaC-v3-20261006-0025",
+  "status": "DONE",
+  "result": "VERIFIED_FAIL",
+  "worker_mode": {
+    "requested": "PEER_THREAD",
+    "actual": "PEER_THREAD",
+    "evidence": "This execution ran in the separately created Codex peer thread; no sub-agent execution is claimed."
+  },
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_EXPOSED",
+    "observed_reasoning": "NOT_EXPOSED"
+  },
+  "candidate": {
+    "branch": "activation/c03-shared-authority-head-b-areaC-v3-0023",
+    "sha": "0b0ef0bf4787c5fb0281962e606f4ebac26e59a4",
+    "tree": "0ec7840356641d458640c55ae1841736059be07f",
+    "base_a_sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe",
+    "base_a_tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e",
+    "verification_branch": "verify/c03-activation-head-b-areaC-v3-0025"
+  },
+  "changed_paths_from_a": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/prompts/H3-C03/overlay-after-dependency-closure-reconciliation-001.json",
+    ".orchestration/remaining-work/prompts/index.json",
+    ".orchestration/remaining-work/runs/H3-C03/dependency-closure-reconciliation-20261006.json"
+  ],
+  "checks": {
+    "combined_pytest": {
+      "command": "PYTHONPATH=src:scripts:.:/private/tmp/c03-task4-test-support-20261006-g15-prereqs /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "worktree": "/private/tmp/c03-activation-b-verify-combined-20261006-g25",
+      "overlay_only": [
+        "tests/scripts/test_remaining_work_contracts.py",
+        "tests/scripts/test_contract_transition_ledger_schema.py"
+      ],
+      "test_support_commit": "1c3725039b0b844249d7273a4aed4ffaf3f1650e",
+      "summary": "FAILED: 1 failed, 222 passed in 136.40s",
+      "failure": {
+        "test": "tests/scripts/test_verify_remaining_work_atlas.py::test_c03_v102_is_current_scoped_contract_activation",
+        "assertion": "node['prompt_core_ref'] == '.orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md'",
+        "observed": "Exact B candidate Atlas points H3-C03 at .orchestration/remaining-work/prompts/H3-C03/v1.0.3/core.md.",
+        "classification": "Required suite failure; no test or candidate changes made."
+      }
+    },
+    "canonical_atlas_verifier": {
+      "command": "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "result": "PASS",
+      "output": "ATLAS-VERIFY status=PASS"
+    },
+    "frozen_core_semantic_comparison": {
+      "result": "PASS",
+      "details": "Direct prompt_core comparison of frozen v1.0.2 and v1.0.3 matched after allowing only version, SHA, and persistent_index_indexer fingerprint differences."
+    },
+    "reconciliation_and_dependencies": {
+      "result": "PASS",
+      "reconciliation_sha256": "c8ba21790ba8e4af514388fe144760a2a720874a1b5114a0f18f00ad921f1c34",
+      "overlay_reconciliation_sha256": "c8ba21790ba8e4af514388fe144760a2a720874a1b5114a0f18f00ad921f1c34",
+      "task1_manifest": {
+        "candidate_sha": "0ac5348d3ce2ce2b3730b9c80e996f8db2634cdf",
+        "tree": "b09d83b4df659b9534a23660be09955ec8fa8b55",
+        "manifest_blob": "97be49142221ecef65b67a4e69a54a9b0a222beb",
+        "manifest_sha256": "f7051945248b5a1e02cd7b6f5c31302a5ada4fc130de6df0f84105e863d8de5a",
+        "unique_target_paths": 18,
+        "action_counts": {"REPLACE": 14, "ADD": 4, "DELETE": 0},
+        "all_target_blobs_match_exact_b": true
+      },
+      "predecessor_identities": {
+        "DCM1": {"sha": "da993f1f009486d9b092fa6325db965882cc2e09", "tree": "cbcb32e238e4befe2747b4d2660d73b5fdf78b4e"},
+        "tooling_T": {"sha": "fc781ca969606a374ec306a1ec753026c4f60450", "tree": "68a999ca47d3d9a524239da2cfbec84e320f4c83", "terminal_branch_head": "d24c3618ec9923965e086a60f0a3e44d2810765d"},
+        "accepted_A": {"sha": "b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe", "tree": "50ce2f1557e9d8cfff344ce8edb077945fd7537e", "terminal_branch_head": "d0d14c77d9ece805ded50b81af6c33ecc22fabe3"},
+        "H3-C02": {"sha": "44a7d4d931d5219efc781f8da54fab850ba8bcc1", "tree": "5206b1f5c326596a02ec2295202db374f8d42ce5"},
+        "H3-B02": {"sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc", "tree": "bf65b439798ab9484b77135406fdbf36256f98aa", "tree_binding": "corrected predecessor reconciliation r2"}
+      },
+      "dependency_control_plane_imported": false,
+      "registry_transition": "persistent_index_indexer only; source_adapter and persistent_index_search retained as NOT_PROMOTED"
+    },
+    "path_boundary_and_locks": {
+      "result": "PASS",
+      "atlas_states": {"H3-C03": "READY", "H3-C04": "PLANNED", "H3-C05": "PLANNED"},
+      "launch_pack_controller_state_or_product_implementation_changes": false,
+      "diff_check_A_to_B": "PASS"
+    },
+    "gitleaks": {
+      "command": "gitleaks git --log-opts='b2476d4cd9ca0ba7c014b7e1e30ed5760e7514fe..0b0ef0bf4787c5fb0281962e606f4ebac26e59a4' --redact=100",
+      "result": "PASS",
+      "summary": "1 commit scanned; no leaks found"
+    },
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "result": "FAIL_INHERITED_FINDINGS",
+      "exit_code": 1,
+      "findings": [
+        "Local branch is not main (this is the authorized verification branch).",
+        "reference-pack source/map integrity status is INPUT_NOT_AVAILABLE; match is not verified.",
+        "Two pre-existing files are classified unauthorized by source authorization: src/vip_fvs/multi_source_index.py and src/vip_fvs/semantic_index.py (unauthorized-count=2)."
+      ],
+      "other_secret_check": "High-confidence secret scan reported no tracked-file matches."
+    }
+  },
+  "authority_and_scope": {
+    "receipt_only_write_on_verification_branch": true,
+    "product_candidate_modified": false,
+    "test_support_committed": false,
+    "plan_file_observation": "The packet-referenced plan path was absent from the available controller checkout; verification criteria were taken from the durable task packet and reconciliation records."
+  },
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-SA-ACTIVATION-HEAD-B-EXACT-VERIFICATION/areaC-v3-20261006-0025.json"
+}
