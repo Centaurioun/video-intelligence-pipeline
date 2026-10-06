@@ -1,0 +1,39 @@
+{
+  "schema_version": "area-owner-decision-response.v1",
+  "area": "C",
+  "request_id": "C-OWNER-C03-SUCCESSOR-AUTHORITY-01",
+  "status": "RESOLVED",
+  "owner_decision": {
+    "selected_option": "A",
+    "decision": "Exclude successor-enumeration/snapshot authority work from current H3-C03 completion criteria and reconcile H3-C03 against the existing frozen v1.0.2 scope.",
+    "authorized_effects": [
+      "Close C-OWNER-C03-SUCCESSOR-AUTHORITY-01 as an owner blocker.",
+      "Treat successor-enumeration/snapshot authority as separate future work outside current H3-C03 completion criteria.",
+      "Permit future C03 reconciliation to use the frozen h3-c03-core-v1.0.2 success criteria without adding successor-enumeration/snapshot deliverables."
+    ],
+    "explicitly_not_authorized": [
+      "Mark H3-C03 READY, verified, accepted, or complete.",
+      "Launch H3-C04 or H3-C05.",
+      "Resolve or bypass the shared-authority persistent_index_indexer contract/composition blocker.",
+      "Mutate canonical Remaining-Work Atlas/controller/contract registry/frozen core.",
+      "Adopt B-Minimal+ successor authority.",
+      "Protected/archive execution, provider/cloud calls, model changes, Gate promotion, canonical-main integration."
+    ]
+  },
+  "evidence_basis": [
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.md",
+    ".orchestration/remaining-work/prompts/H3-C03/v1.0.2/core.json",
+    ".orchestration/remaining-work/runs/H3-C03/c02-dependency-reconciliation-20261005.json",
+    ".orchestration/area-control/C/ledger/owner-action-refresh-20261006-r1.json"
+  ],
+  "rationale": [
+    "Frozen H3-C03 v1.0.2 goal/deliverables/tests cover deterministic manifest add/change/remove lifecycle reconciliation and do not include successor-enumeration/snapshot authority as a completion criterion.",
+    "The C02 dependency reconciliation explicitly records successor enumeration/snapshot contract work as separately pending and forbids adopting an enumeration-authority design during that reconciliation."
+  ],
+  "remaining_blocker": {
+    "id": "C03-SHARED-AUTHORITY-CONTRACT-COMPOSITION",
+    "status": "UNRESOLVED",
+    "description": "C03 still lacks an authorized exact composed base and reconciled consumed-contract authority for the indexer lineage. Option A does not resolve this."
+  },
+  "created_at": "2026-10-06T03:20:00+03:00"
+}
