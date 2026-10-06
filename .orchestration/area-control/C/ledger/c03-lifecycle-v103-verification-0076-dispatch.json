@@ -6,7 +6,7 @@
   "worker_mode": "PEER_THREAD",
   "requested_model_id": "gpt-6-luna",
   "requested_reasoning": "medium",
-  "dispatch_status": "PREPARED_NOT_SENT",
+  "dispatch_status": "TASK_ACCEPTED",
   "task_packet_path": ".orchestration/area-control/C/ledger/c03-lifecycle-v103-verification-0076-packet.json",
   "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
   "candidate_tree": "da796ef5a1c1e345439fb5b560ca08415cc40810",
@@ -14,5 +14,9 @@
   "worker_branch": "verify/c03-lifecycle-v103-removal-areaC-v3-0076",
   "worker_worktree": "/private/tmp/c03-lifecycle-v103-removal-verify-areaC-v3-0076",
   "terminal_receipt_path": ".orchestration/worker-receipts/C/C03-LIFECYCLE-V103-EXACT-VERIFICATION-R2/areaC-v3-20261006-0076.json",
-  "created_at": "2026-10-06T11:47:00Z"
+  "created_at": "2026-10-06T11:47:00Z",
+  "peer_thread_id": "01a1110a-a3e6-7672-abf2-6353990f6c2d",
+  "peer_host_id": "local",
+  "peer_model_requested": "gpt-6-luna",
+  "peer_reasoning_requested": "medium"
 }

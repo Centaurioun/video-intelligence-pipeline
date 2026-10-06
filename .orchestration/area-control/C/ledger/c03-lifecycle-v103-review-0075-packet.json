@@ -5,7 +5,7 @@
   "worker_generation": "areaC-v3-20261006-0075",
   "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
   "task_id": "H3-C03",
-  "status": "READY_TO_DISPATCH",
+  "status": "DISPATCHED_TO_PEER",
   "gate_kind": "INDEPENDENT_REVIEW",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
@@ -65,5 +65,10 @@
     "APPROVE",
     "REQUEST_CHANGES",
     "NEEDS_CONTEXT"
-  ]
+  ],
+  "thread_id": "01a1110a-9b80-7e01-83c2-ea7b82d5f0bb",
+  "host_id": "local",
+  "dispatch_accepted": true,
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED"
 }
