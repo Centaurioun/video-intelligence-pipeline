@@ -1,0 +1,76 @@
+{
+  "schema_version": "area-controller-peer-review-receipt-v1",
+  "task_id": "H3-E05",
+  "task_packet_id": "H3-E05-G10-POSTCANDIDATE-REVIEW-20261007-G11",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "status": "NEEDS_WORK",
+  "requested_routing": {
+    "model": "Luna",
+    "reasoning": "Medium",
+    "model_id": "gpt-6-luna",
+    "reasoning_effort": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "review_base": {
+    "branch": "controller/area/E",
+    "sha": "aa399c545ff067aaff2e5dbbe48580cf70506f7b",
+    "tree": "22ae38b8f07a8969c60c419d82d057a06588b81b"
+  },
+  "candidate": {
+    "branch": "execution/h3-e05-integrated-repair-20261007-g10",
+    "base_sha": "76e3649eb2f403da3fcdf81769e4581a5e7e3011",
+    "product_sha": "65af9f7ef24473526b15ca4dbc69d28f3383f7a9",
+    "product_tree": "aee4c6da6948467591bfc0c739974fe6a0186432",
+    "terminal_head": "14eacfb15747928542a58060471eeac541f5860c",
+    "terminal_tree": "cd45e4504e07039ccac73662b0ef56d7cdf28c8d",
+    "changed_product_paths": [
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+    ],
+    "terminal_receipt": ".orchestration/worker-receipts/E/H3-E05-INTEGRATED-REPAIR-20261007-G10/g10.json"
+  },
+  "checks": {
+    "fresh_fetch_and_refs": "PASS",
+    "product_ancestry_from_exact_g05_base": "PASS",
+    "product_and_terminal_tree_identity": "PASS",
+    "paths_within_g10_allowlist": "PASS",
+    "cli_py_unchanged": {
+      "result": "PASS",
+      "base_blob": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+      "product_blob": "821bcd239baa60d5feae77bf55db2aa8489a07c3"
+    },
+    "tdd_and_focused_test_receipt": {
+      "result": "RECEIPT_CONSISTENT; EXECUTION_NOT_REPEATED",
+      "red_claim": "Same-attempt falsifier reports TypeError on exact base; cli.py base blob claim independently confirmed by comparing base and product blobs.",
+      "green_claim": "57 passed, 0 failed for the packet-listed focused suite; diff_check PASS",
+      "note": "Review task prohibited running product code or tests."
+    },
+    "accepted_dependency_pins": {
+      "E03": "50065fd071c17b3d014c5e0990055511716dd374",
+      "E04": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286",
+      "result": "PASS; task, overlay, and candidate base pins agree"
+    },
+    "protected_boundaries": "PASS; no evidence of protected media, provider/cloud calls, model downloads, production render/export, Gate promotion, or canonical-main integration"
+  },
+  "findings": [
+    {
+      "id": "H3-E05-G11-F1",
+      "severity": "BLOCKING",
+      "path": "src/vip_fvs/real_preview_receipt.py",
+      "lines": "164-166",
+      "evidence": "For a SUCCEEDED receipt the referenced verifier and technical_qc files must parse and report status PASS, but their attempt_id is compared only when the key is present. A file with no attempt_id therefore passes this check even though the surrounding receipt claims those bytes attest to its top-level attempt.",
+      "impact": "The receipt does not prove that both referenced PASS artifacts attest to the exact successful attempt; an unbound/legacy PASS artifact can be accepted under another attempt's receipt.",
+      "required_resolution": "Require each referenced evidence object to contain a non-empty attempt_id exactly equal to the receipt attempt_id, and cover missing attempt_id for both verifier and technical_qc with a fail-closed receipt test."
+    }
+  ],
+  "disposition": "NEEDS_WORK",
+  "review_scope": "Immutable G10 candidate, task, overlay, receipts, diff, dependency pins, evidence claims, and protected boundaries only; no product code or tests executed.",
+  "review_branch": "review/h3-e05-g10-postcandidate-20261007-g11",
+  "push_status": "PENDING"
+}
