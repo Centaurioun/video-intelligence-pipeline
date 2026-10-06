@@ -150,10 +150,22 @@
     "execution_branch": "execution/remaining-work-authority-bootstrap-20261006-p0a-b05-preparation",
     "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
     "status": "PUSHED_EXECUTION_BRANCH",
-    "last_pushed_sha": "de5a9224c0ac9eec1446061bd8d93114d436a7c3",
+    "last_pushed_sha": "1840e9a9ce1d4eb31fb27ed92543d18fa1f38748",
     "push_mode": "ordinary_non_force_git_push",
     "pushed_ref": "refs/heads/execution/remaining-work-authority-bootstrap-20261006-p0a-b05-preparation",
-    "push_result": "CREATED_REMOTE_BRANCH"
+    "push_result": "CREATED_REMOTE_BRANCH",
+    "latest_remote_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "local_main_sha_observed": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "canonical_main_sync_disposition": "FAST_FORWARD_BLOCKED_TO_PRESERVE_DIRTY_LINKED_MAIN_WORKTREES",
+    "canonical_main_sync_evidence": {
+      "remote_is_descendant_of_local_main": true,
+      "checked_main_worktrees": [
+        "/private/tmp/workspace-verifier-canonical-20261003",
+        "/Users/yusuf/.codex/worktrees/pre-dispatch-sync-20261003/video-intelligence-pipeline"
+      ],
+      "worktree_state": "Both linked main worktrees have extensive pre-existing staged changes; no merge, reset, checkout, or ref move was performed.",
+      "latest_remote_main_snapshot": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+    }
   },
   "workspace_verifier": {
     "status": "FAILED_WITH_RECORDED_BASELINE_FINDINGS; TRACKED_SECRET_SCAN_PASS",
