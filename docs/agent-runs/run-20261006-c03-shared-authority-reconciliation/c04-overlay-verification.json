@@ -1,0 +1,85 @@
+{
+  "schema_version": "c04-overlay-exact-verification.v1",
+  "result": "VERIFIED_PASS",
+  "lane": "C04-VERIFY",
+  "candidate": {
+    "sha": "3c397ab214aae7cb0ea7811212561b83c330bd7e",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "base_sha": "9f95b25f93cf6e5011b966209d882bc0fb2e60e6",
+    "clean_at_verification": true
+  },
+  "accepted_c03_candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+  "overlay": {
+    "path": ".orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json",
+    "blob": "5ef96e4666ab896c98366440b099a129e04ff184",
+    "sha256": "c970952e9b353800930850b2f1b7d09cd80ef8454c90c4c0811999857b26f86e",
+    "schema_version": "remaining-work-launch-overlay.v1",
+    "version": "h3-c04-overlay-after-c03-canonical-adoption-v1.0.0",
+    "adoption_base_sha": "28f2801a872fd58c169de27bc440b215f809829b",
+    "reconciled_at_head": "28f2801a872fd58c169de27bc440b215f809829b",
+    "c03_canonical_adoption_commit": "28f2801a872fd58c169de27bc440b215f809829b",
+    "launch_disposition": "NOT_LAUNCHED_WAITING_FOR_CANONICAL_ADOPTION_ACCEPTANCE",
+    "c04_product_execution_authorized": false
+  },
+  "frozen_c04_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+    "blob": "4f29d1b2b2cf8f56091a0ded50b87146b3c18d2c",
+    "sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7"
+  },
+  "consumed_contracts": {
+    "persistent_index_terminal": {
+      "overlay": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "registry": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "match": true
+    },
+    "persistent_index_storage": {
+      "overlay": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "registry": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "match": true
+    },
+    "resource_policy_v5": {
+      "overlay": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "registry": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "match": true
+    }
+  },
+  "atlas_disposition": {
+    "H3-C04_state": "PLANNED",
+    "H3-C04_candidate_generation": null,
+    "H3-C04_verification_ref": null,
+    "H3-C05_state": "PLANNED",
+    "H3-C05_candidate_generation": null,
+    "H3-C05_verification_ref": null,
+    "C05_locked_pending": [
+      "accepted H3-C04",
+      "fresh B05 source/consumer authority reconciliation"
+    ],
+    "B05_reconciled_in_this_goal": false
+  },
+  "checks": [
+    {
+      "command": "git rev-parse HEAD HEAD^{tree} && git merge-base HEAD origin/main && git status --short --branch",
+      "result": "PASS: exact candidate SHA/tree/base matched; worktree clean"
+    },
+    {
+      "command": "git rev-parse HEAD:.orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json; sha256 of git-show bytes",
+      "result": "PASS: blob 5ef96e4666ab896c98366440b099a129e04ff184; SHA256 c970952e9b353800930850b2f1b7d09cd80ef8454c90c4c0811999857b26f86e"
+    },
+    {
+      "command": "python3 structural assertions over candidate overlay JSON, C04 core bytes, Atlas nodes and embedded contract_registry",
+      "result": "PASS: all required identities, three consumed fingerprints, accepted C03 binding, adoption base, unlaunched disposition, C04/C05 states and null refs matched"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:tests:scripts:. python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-C04 --overlay .orchestration/remaining-work/prompts/H3-C04/overlay-after-c03-canonical-adoption-20261006.json",
+      "exit_code": 2,
+      "result": "EXPECTED_FAIL_CLOSED: {\"checks\": {}, \"problems\": [\"task_not_launchable:PLANNED\"], \"recommended_state\": \"BLOCKED\", \"status\": \"FAIL\", \"task_id\": \"H3-C04\"}"
+    },
+    {
+      "command": "git diff --name-only 9f95b25f93cf6e5011b966209d882bc0fb2e60e6..HEAD | rg 'multi_source_recovery|test_multi_source_recovery|runs/H3-C04|persistent_local_index/(indexer|storage|tests/test_source_lifecycle)'",
+      "result": "PASS: only C04 readiness evidence and C03-owned indexer/source-lifecycle files matched; no C04 recovery implementation, C04 recovery test, or C04 execution-run artifact exists"
+    }
+  ],
+  "limitations": [
+    "No standalone remaining-work-launch-overlay JSON schema exists in this candidate; structural validation used JSON parsing, candidate Atlas binding checks, and the production packet-preflight implementation. Packet preflight stops at task_not_launchable:PLANNED, as required, so it does not proceed to launch checks."
+  ]
+}
