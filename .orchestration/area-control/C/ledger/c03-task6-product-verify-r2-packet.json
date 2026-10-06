@@ -4,7 +4,7 @@
   "task_packet_id": "C03-SA-LAUNCH-PACK-HEAD-C-EXACT-VERIFICATION-R2",
   "worker_generation": "areaC-v3-20261006-0066",
   "goal_id": "C03_SHARED_AUTHORITY_DEPENDENCY_CLOSURE_RECONCILIATION",
-  "status": "READY_TO_DISPATCH",
+  "status": "DISPATCHED_TO_PEER",
   "worker_mode": "PEER_THREAD",
   "requested_model": "Luna",
   "requested_model_id": "gpt-6-luna",
@@ -52,5 +52,9 @@
     "PYTHONPATH=src:scripts:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_remaining_work_contracts.py tests/scripts/test_contract_transition_ledger_schema.py tests/scripts/test_materialized_base_validation.py tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_verify_remaining_work_atlas.py",
     "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-009/manifest.json",
     "git diff --check"
-  ]
+  ],
+  "thread_id": "01a110c9-3fd0-7be2-ae2e-115273ed291c",
+  "host_id": "local",
+  "observed_model": "NOT_OBSERVED",
+  "observed_reasoning": "NOT_OBSERVED"
 }
