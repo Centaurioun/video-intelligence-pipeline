@@ -1,0 +1,405 @@
+{
+  "schema_version": "shared-canonical-adoption-owner-decision.v1",
+  "goal_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "status": "OWNER_DECISION_REQUIRED_NO_ADOPTION_CANDIDATE_FROZEN",
+  "canonical_authority": {
+    "ref": "refs/heads/main",
+    "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "origin_main_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f"
+  },
+  "candidate_lineages": {
+    "H3-C04": {
+      "accepted_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "accepted_tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+      "base_sha": "8c3e78263794a1efcf5e6cc4b9a38d6bf2ebf002",
+      "base_tree": "91936a945638aa72aa2ef46c51fc4664fd69f88f",
+      "branch": "implementation/c04-journal-areaC-v3-0088",
+      "product_paths": [
+        {
+          "path": "src/vip_fvs/multi_source_recovery.py",
+          "canonical_blob": null,
+          "accepted_blob": "355c3c6386484bcc74de0ccfaae9f8c4fa132fc8"
+        },
+        {
+          "path": "src/vip_fvs/real_source_service.py",
+          "canonical_blob": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+          "accepted_blob": "bfacd059456145b33a93825b724a877dda853ff1"
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_multi_source_recovery.py",
+          "canonical_blob": null,
+          "accepted_blob": "68c57302f5a53ecde92374a557201d72b14f6ebb"
+        }
+      ],
+      "review": {
+        "disposition": "APPROVE",
+        "head": "6d374c8c29620d1b58d2b759f17d5c9b8e6e8a4e",
+        "branch": "review/c04-journal-areaC-v3-0092"
+      },
+      "exact_verification": {
+        "disposition": "VERIFIED_PASS",
+        "head": "f663aff69808ff1ffbd1132b64f2ecaeeefe5fcd",
+        "branch": "verify/c04-journal-areaC-v3-0090",
+        "focused_suite": "63 passed"
+      }
+    },
+    "H3-E05": {
+      "accepted_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "accepted_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+      "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+      "branch": "execution/h3-e05-integrated-repair-20261007-g14",
+      "g14_declared_product_paths": [
+        "tests/vip_fvs/unit/test_real_preview_receipt.py"
+      ],
+      "full_candidate_product_path_count": 49,
+      "full_candidate_product_paths": [
+        {
+          "path": "schemas/orchestration/remaining-work-contract-transition-ledger.v2.schema.json",
+          "canonical_blob": "00a700c4513cefdcffd2f54f1085d4335a45c20e",
+          "accepted_blob": null
+        },
+        {
+          "path": "schemas/vip_fvs/review_bundle.v2.json",
+          "canonical_blob": null,
+          "accepted_blob": "8b96cf47ec689848c56e24ff6d76167184f0dc63"
+        },
+        {
+          "path": "src/gate3/editorial.py",
+          "canonical_blob": "2570e60a1b5d9738f8b3e44e49865e2973f8e6a2",
+          "accepted_blob": "ebedccf4094a34636cb4a93f0a5614ff8fa62b6a"
+        },
+        {
+          "path": "src/gate3/functional_prototype.py",
+          "canonical_blob": "ae2d27df265c0d90aeac4298334cf123e898b97f",
+          "accepted_blob": "87c066aa9614616446bff05a4707ae66c191979f"
+        },
+        {
+          "path": "src/gate3/refinement.py",
+          "canonical_blob": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4",
+          "accepted_blob": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044"
+        },
+        {
+          "path": "src/gate3/refinement_request.py",
+          "canonical_blob": "eb0854b0f4c3e8eeb2c7472869ea253d5e61163e",
+          "accepted_blob": "b2512a0b04427815f0b96a3ecb5cc2ac5192dd43"
+        },
+        {
+          "path": "src/vip_fvs/editorial_plan.py",
+          "canonical_blob": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+          "accepted_blob": "45e46bf61a8c478cd001a1d149abed7b2b973fd1"
+        },
+        {
+          "path": "src/vip_fvs/human_decision.py",
+          "canonical_blob": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+          "accepted_blob": "ab57eede1c435d8d209f3a6160338876152199e0"
+        },
+        {
+          "path": "src/vip_fvs/local_preview.py",
+          "canonical_blob": "65b99260c220ff9f0b8de132b1a104589572a43c",
+          "accepted_blob": "5164abaa2bd11e2d5640eb8702ffbbc841c30c10"
+        },
+        {
+          "path": "src/vip_fvs/local_semantic.py",
+          "canonical_blob": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+          "accepted_blob": "851b18616d0b2e338e8221728bcfa5b423462156"
+        },
+        {
+          "path": "src/vip_fvs/multi_source_index.py",
+          "canonical_blob": "53779f9b45fdf7034666a5d28c0fae996180e865",
+          "accepted_blob": null
+        },
+        {
+          "path": "src/vip_fvs/multi_source_lifecycle.py",
+          "canonical_blob": "1a23cb2fd3758b3b0c147bb3863c7fbe1d5bf5c1",
+          "accepted_blob": null
+        },
+        {
+          "path": "src/vip_fvs/real_plan.py",
+          "canonical_blob": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+          "accepted_blob": "d1ac6091d9dc17f6491e7d0c7f7436cb69d5c5df"
+        },
+        {
+          "path": "src/vip_fvs/real_preview_qc.py",
+          "canonical_blob": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+          "accepted_blob": "ac71d7aafe4c60af50ab163514a5eec22eace2be"
+        },
+        {
+          "path": "src/vip_fvs/real_preview_receipt.py",
+          "canonical_blob": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+          "accepted_blob": "95c4de3c2d86e6b696e1edb780fe2962d6174385"
+        },
+        {
+          "path": "src/vip_fvs/real_preview_verifier.py",
+          "canonical_blob": "da5145cc94ccc7186978151113680b210d1a0e67",
+          "accepted_blob": "693d65be313d7c5e7552a13e17ce136c3344fc90"
+        },
+        {
+          "path": "src/vip_fvs/refinement_adapter.py",
+          "canonical_blob": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+          "accepted_blob": "e9b83ef1550ad4e57e1ce07479c58be675178fb6"
+        },
+        {
+          "path": "src/vip_fvs/retrieval_adapter.py",
+          "canonical_blob": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+          "accepted_blob": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+        },
+        {
+          "path": "src/vip_fvs/review_bundle.py",
+          "canonical_blob": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+          "accepted_blob": "a9864ca780cf0fb1022a4af66dffdd05fb0fba67"
+        },
+        {
+          "path": "src/vip_fvs/semantic_index.py",
+          "canonical_blob": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+          "accepted_blob": null
+        },
+        {
+          "path": "src/vip_fvs/source_adapter.py",
+          "canonical_blob": "2d8798d97834b27c87965b98cde2fa52408f370f",
+          "accepted_blob": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"
+        },
+        {
+          "path": "tests/scripts/fixtures/h3-e02-dependency-materialization-reconciliation.json",
+          "canonical_blob": null,
+          "accepted_blob": "1058def53e3ad84b7ae3e2316695a6a722be17a3"
+        },
+        {
+          "path": "tests/scripts/test_contract_transition_fixtures.py",
+          "canonical_blob": null,
+          "accepted_blob": "1548a518eb20c40a2c2819e2943bf1f817954f4a"
+        },
+        {
+          "path": "tests/scripts/test_contract_transition_ledger_schema.py",
+          "canonical_blob": "2c812a3a8722efb5627ab391541b7b8117bc4013",
+          "accepted_blob": "8e1b3e80c786ea6f72136cc0c81d5f2fdd265cba"
+        },
+        {
+          "path": "tests/scripts/test_controller_reconciliation_wave_008.py",
+          "canonical_blob": null,
+          "accepted_blob": "27d9d2b622c9c386e68eefc0c360b1c5d8f9c3e2"
+        },
+        {
+          "path": "tests/scripts/test_materialized_base_validation.py",
+          "canonical_blob": null,
+          "accepted_blob": "ef6aabd479ea33beca1e3362bb48c94a4be27a90"
+        },
+        {
+          "path": "tests/scripts/test_preflight_remaining_work_launch.py",
+          "canonical_blob": "11e0781b33dfa1b3c5565927a48529839a019762",
+          "accepted_blob": "4bf68446923d6241ffaa6503ebb378c80f5ba3ee"
+        },
+        {
+          "path": "tests/scripts/test_remaining_work_contracts.py",
+          "canonical_blob": "72ab3938a1d0899fc58309be7d6bb4aef0e02da6",
+          "accepted_blob": "f6ef5abf15d71908ad96c64a1a519929b00a05f9"
+        },
+        {
+          "path": "tests/scripts/test_verify_remaining_work_atlas.py",
+          "canonical_blob": "cafabc363ded07ebc9a09255097b9bc52599d6f7",
+          "accepted_blob": "47312b829a7e8d82a396a93bf68c8a26d5c2fa49"
+        },
+        {
+          "path": "tests/scripts/test_verify_workspace_modes.py",
+          "canonical_blob": null,
+          "accepted_blob": "d79b15cf9ca2ecdddab65a70055b2b2b793745fc"
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+          "canonical_blob": "1fb9866f00caa3886876044341847def0736ba41",
+          "accepted_blob": "b8af094de31961306c49455be88229c3f81fe8bb"
+        },
+        {
+          "path": "tests/vip_fvs/adversarial/test_temporal_authority.py",
+          "canonical_blob": "dc31507393bc276dea695c9b3ef7de9765061d58",
+          "accepted_blob": "6352733334ed671b992c1812968928800db8e8cf"
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_editorial_resume.py",
+          "canonical_blob": "1cd969a904fa3bebf4723d1c02170da74402c68e",
+          "accepted_blob": "f4eceff698fb5645dc1c1f0a67b761b917f7a768"
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+          "canonical_blob": "5c969071f062f1f105d3b0f3cdc8d16949154ff8",
+          "accepted_blob": "4d442b14b59306ad871399288b8037fb23da5df9"
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_multi_source_indexing.py",
+          "canonical_blob": "4b95a441665d06e71c343eef95d91c01e7900f65",
+          "accepted_blob": null
+        },
+        {
+          "path": "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+          "canonical_blob": "2f4106bf3b49d7f26c2b0faa9d4655e0fd5939c4",
+          "accepted_blob": null
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_editorial_plan.py",
+          "canonical_blob": "7f78f4eac5cdc511322ba2c5f3db803636c6af41",
+          "accepted_blob": "12463cb247c187803f470193fce0e95ad06f8d1c"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_human_decision.py",
+          "canonical_blob": "4be4b5abbc4df12a3c4f18cbef8f52af8ccbca1d",
+          "accepted_blob": "b5c11e86156e56e690158ec9b989951d47d3119f"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_local_preview.py",
+          "canonical_blob": "b4619b32a151d99b1840d6b671e8b8268c9b391c",
+          "accepted_blob": "57ccf43960e98e8b6f2639dcab8fc071feab3897"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_local_semantic.py",
+          "canonical_blob": "8224b06fa1bac42d8e75f9db56703c368ddfc1ba",
+          "accepted_blob": "f6b21122d3338b4f0a99f046de7953f62ec22cd8"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_real_plan.py",
+          "canonical_blob": "6343e0b5012dee7d1be551d9403e18bfa59378eb",
+          "accepted_blob": "a05cf6c780cbadfbe121d80a212bd578a15c9b9a"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_real_preview_qc.py",
+          "canonical_blob": null,
+          "accepted_blob": "1cb9e403049ec079516fdedbe9640f1312ddfa71"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+          "canonical_blob": "9c00b6538c7faadf761d1f6b89cb12d5a9d1a43b",
+          "accepted_blob": "f4413e7dd152970233e3b0dc0d75b947f016bdf6"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+          "canonical_blob": "ba6e35c0c6ff90ea86947d36867c5fd94bdcc7f1",
+          "accepted_blob": "2410e3779af50f69c02d2471150fd4a4225c53c6"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_refinement_adapter.py",
+          "canonical_blob": "6d00afecd7e27e146cf68c734aed2988b54044f5",
+          "accepted_blob": "543c46adab0c5d4fbf8bdfb36068cfcec39e0f38"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_retrieval_adapter.py",
+          "canonical_blob": "229c8410e0c620c28e5706326b544b5558c59ced",
+          "accepted_blob": "a963d0d502b2273285d420c8636723c8ce5499be"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_review_bundle.py",
+          "canonical_blob": "ae0f4909c965e17eea91e5b5f3cad2b005385953",
+          "accepted_blob": "e16f8b37938759973d0101bd72139a39080d32a5"
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_semantic_index.py",
+          "canonical_blob": "b100b89964cde75a68a1b4eec8834e58acda39b7",
+          "accepted_blob": null
+        },
+        {
+          "path": "tests/vip_fvs/unit/test_source_adapter.py",
+          "canonical_blob": "e3f608c1d7c313c4dbc4924fb02760682d4d60b1",
+          "accepted_blob": "8e16c9f265210242c2b2f53c06318b1fd8e3001b"
+        }
+      ],
+      "review": {
+        "disposition": "APPROVE",
+        "head": "47c5233d8876f02f398bd8cd17cccf3c3968f9b5",
+        "branch": "review/h3-e05-g14-fixture-candidate-20261006"
+      },
+      "exact_verification": {
+        "disposition": "VERIFIED_PASS",
+        "head": "b348e074b234a0506352e7e62e5dd050c96c2fd7",
+        "branch": "verification/h3-e05-g14-fixture-candidate-20261006",
+        "focused_suite": "59 passed"
+      },
+      "terminal_bookkeeping_head": "1d2f70513765fe72ed8cc521485cae9ef5a2ba76",
+      "preserved_lineage": {
+        "G12_product_sha": "451b3e991f749afb61b1a2226daeeb6ebb5e081b",
+        "G12_terminal_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+        "accepted_E03_sha": "50065fd071c17b3d014c5e0990055511716dd374",
+        "accepted_E04_sha": "85dff1cdf97c4981b0911b08690a0fdfd2cf6286"
+      }
+    }
+  },
+  "contract_delta": {
+    "contract_id": "vip_fvs_preview_receipt",
+    "canonical_fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+    "accepted_E05_tree_blob": "95c4de3c2d86e6b696e1edb780fe2962d6174385",
+    "candidate_consumed_fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+    "produced_contracts_declared": [],
+    "finding": "The accepted E05 tree changes this consumed-contract path relative to canonical main without a produced-contract delta; materializing the full tree would silently change a consumed contract."
+  },
+  "atlas_state_at_base": {
+    "H3-C03": "VERIFIED",
+    "H3-E02": "READY",
+    "H3-E03": "DIRTY_BY_CONTRACT_DELTA",
+    "H3-E04": "PLANNED",
+    "H3-E05": "PLANNED",
+    "H3-F01": "VERIFIED",
+    "H3-F02": "PLANNED",
+    "F02_hard_dependencies": [
+      "H3-F01",
+      "H3-C04",
+      "H3-E05"
+    ]
+  },
+  "six_cycle_findings": [
+    {
+      "cycle": 1,
+      "dimension": "authority_traceability",
+      "finding": "C04 and E05 acceptance receipts pin exact candidate identities and remotely durable gate refs. E05 G14 declares one product path and production byte identity only against c54, not current main."
+    },
+    {
+      "cycle": 2,
+      "dimension": "implementation_correctness",
+      "finding": "G14 exact candidate carries cumulative E03/E04 source and test state. The preserved E03/E04 accepted candidates are not VERIFIED in the canonical Atlas."
+    },
+    {
+      "cycle": 3,
+      "dimension": "verification_adversarial_strength",
+      "finding": "The 59-pass E05 suite verifies e52 against its branch base. It does not establish that a selective G14 test-only materialization is semantically equivalent to the accepted full candidate."
+    },
+    {
+      "cycle": 4,
+      "dimension": "architecture_integration",
+      "finding": "The accepted tree changes src/vip_fvs/real_preview_receipt.py from canonical blob 846a5a9c065e50bf7a823bc795d3f180c260c260 to 95c4de3c2d86e6b696e1edb780fe2962d6174385, conflicting with the consumed fingerprint and absent produced-contract delta."
+    },
+    {
+      "cycle": 5,
+      "dimension": "repository_operational_readiness",
+      "finding": "C04/E05 candidate, review, and verification commits are present on fetched origin refs. Existing dirty integration checkout remains untouched; no combined adoption candidate or combined gate receipts exist."
+    },
+    {
+      "cycle": 6,
+      "dimension": "strategic_refinement",
+      "finding": "Do not import G09/G10/G12/G13 superseded source authority through a G14 fixture-only approval. Resolve the exact E lineage adoption boundary and contract treatment before computing readiness."
+    }
+  ],
+  "owner_decision": {
+    "question": "Should canonical adoption include the E05 accepted-tree production blob 95c4de3c2d86e6b696e1edb780fe2962d6174385 and its cumulative E03/E04 materialization, despite G14 declaring only the fixture test and the canonical consumed fingerprint remaining 846a5a9c065e50bf7a823bc795d3f180c260c260?",
+    "options": [
+      {
+        "id": "AUTHORIZE_CUMULATIVE_E_LINEAGE",
+        "effect": "Authorize explicit E02-E05 source/test/schema and Atlas-state reconciliation, including a contract registry/transition decision, then build and gate a combined candidate."
+      },
+      {
+        "id": "LIMIT_TO_G14_FIXTURE_DELTA",
+        "effect": "Materialize only the G14-declared test path and treat the prior source blob as non-authoritative; independently validate the resulting combined candidate and derive readiness."
+      },
+      {
+        "id": "REQUIRE_FRESH_E05_CANDIDATE",
+        "effect": "Defer E05 adoption and request a new separately authorized E05 candidate based on fresh canonical main, with fresh review and exact verification."
+      }
+    ],
+    "recommended": "REQUIRE_FRESH_E05_CANDIDATE",
+    "reason": "This preserves the explicit instruction not to promote superseded G09/G10/G12/G13 source evidence while avoiding an unannounced consumed-contract transition."
+  },
+  "gates": {
+    "combined_adoption_review": "NOT_DISPATCHED",
+    "combined_exact_verification": "NOT_DISPATCHED",
+    "candidate_sha": null,
+    "candidate_tree": null
+  },
+  "canonical_main_mutated": false,
+  "created_at": "2026-10-06"
+}
