@@ -1,0 +1,134 @@
+{
+  "schema_version": "b-aux-peer-worker-receipt-v1",
+  "task_packet_id": "B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G03",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "observed_routing": {
+    "model": "NOT_OBSERVED",
+    "reasoning": "NOT_OBSERVED"
+  },
+  "terminal_status": "DONE",
+  "base": {
+    "sha": "51eadb4f5dfb25f66394e09cba39832faa357b15",
+    "tree": "b7f52563458c4723f1edf22ac3f47176e1528d99"
+  },
+  "candidate_subject": {
+    "sha": "472d27a44911773127559fe934d7784e857b5e2e",
+    "tree": "45cbfe00baf729820330cf53a97e3424bf8ccf72"
+  },
+  "candidate_terminal": {
+    "sha": "6d37339082bed58369157c7fc7e105e6989c2e40",
+    "tree": "94b211509e4d329f733d53cd5746a34e4299c832"
+  },
+  "review_branch": "review/baux-processor-binding-design-20261006-g03",
+  "changed_paths": [
+    "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006-g03.md",
+    ".orchestration/worker-receipts/B-AUX/B-AUX-B05-PROCESSOR-BINDING-DESIGN-REVIEW-20261006-G03/g03.json"
+  ],
+  "review_memo_path": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/processor-binding-design-review-baux-20261006-g03.md",
+  "authority_refs": [
+    {
+      "ref": "review task packet at controller B-AUX ref",
+      "sha": "bfdf9f514a2093cdad841d756653e4011ff44e1a"
+    },
+    {
+      "ref": "amended worker-mode runtime policy",
+      "sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8"
+    },
+    {
+      "ref": "exact v3 repair proposal and schema",
+      "sha": "472d27a44911773127559fe934d7784e857b5e2e"
+    },
+    {
+      "ref": "exact terminal repair receipt",
+      "sha": "6d37339082bed58369157c7fc7e105e6989c2e40"
+    },
+    {
+      "ref": "prior independent PB-01a/b/c and PB-02/PB-03 review",
+      "sha": "6d0868e11a2a614c07e7980374ea74b963a763cf"
+    },
+    {
+      "ref": "Manifest-v2 schema",
+      "sha": "a0d0977cefaa5e027510edc3bdf3dc9a23f871eb"
+    },
+    {
+      "ref": "G03 layered identity proposal",
+      "sha": "e3a6612e2c7d99749350c49f8d75b45a6dbc2bfa"
+    },
+    {
+      "ref": "G04 amended identity owner packet",
+      "sha": "2f7e09b960ab4932753d289cb00e65aac2cbc4b3"
+    },
+    {
+      "ref": "G04 owner-packet review (approval is packet-only)",
+      "sha": "9bbfd7baef4c17b4d0191b08bff4b18645a097fd"
+    },
+    {
+      "ref": "Gen3 processor evidence anchor",
+      "sha": "e58dc66c70e878f43bda18c3e6ab70b964d28a0d"
+    }
+  ],
+  "findings": [
+    {
+      "id": "PB-RECEIPT-01",
+      "severity": "P1",
+      "summary": "Terminal G02 receipt reports git diff --check PASS, but direct exact-candidate checks fail on trailing whitespace in proposal memo/checklist."
+    },
+    {
+      "id": "PB-RECEIPT-02",
+      "severity": "P1",
+      "summary": "Terminal G02 receipt does not record the exact final remote SHA/tree; structured push fields and later observation name older ancestors, while live origin is at terminal SHA/tree."
+    },
+    {
+      "id": "PB-02-RESAMPLE-GATE",
+      "severity": "P2",
+      "summary": "Schema accepts enabled resize with arbitrary resample while vocabulary status is unresolved; prose prohibition needs an executable schema or mandatory semantic gate."
+    }
+  ],
+  "pb_dispositions": {
+    "PB-01a": "ADDRESSED_WITH_STRICT_PARSER_REQUIREMENT",
+    "PB-01b": "ADDRESSED_STRUCTURALLY; AUTHENTICATION_AND_FALLBACK_AUTHORITY_PENDING",
+    "PB-01c": "ADDRESSED_AS_PROPOSED_SEMANTIC_MAPPING; OWNER_AUTHORITY_PENDING",
+    "PB-02": "MATERIALLY_ADDRESSED; RESAMPLING_BLOCK_NOT_MACHINE_ENFORCED",
+    "PB-03": "PROVISIONAL_ONLY; NO_PLACEMENT_OR_PROJECTION_AUTHORITY_ADOPTED"
+  },
+  "status_boundaries": {
+    "t1_PROCESSOR_BINDING": "STILL_VERIFIED",
+    "future_candidate_identity_processor_binding": "INCOMPLETE",
+    "owner_authority_adopted": false
+  },
+  "verification": {
+    "base_sha_tree": "PASS exact packet base and tree",
+    "proposal_subject_sha_tree": "PASS exact packet subject and tree",
+    "terminal_candidate_sha_tree": "PASS exact packet terminal and tree",
+    "proposal_schema_json_parse": "PASS",
+    "terminal_repair_receipt_json_parse": "PASS",
+    "proposal_diff_check": "FAIL: git diff --check base..proposal exits 2; trailing whitespace in memo lines 3-8 and checklist lines 3-5",
+    "terminal_diff_check": "FAIL: git diff --check base..terminal exits 2 on the same trailing whitespace",
+    "terminal_receipt_consistency": "FAIL: false diff-check PASS and final remote SHA/tree absent from receipt",
+    "live_remote_head": "PASS at review observation: exact candidate branch resolves to terminal SHA 6d37339082bed58369157c7fc7e105e6989c2e40 / tree 94b211509e4d329f733d53cd5746a34e4299c832",
+    "tests": "NOT_RUN: design review only; no implementation or test execution authorized",
+    "observed_model": "NOT_OBSERVED: routing is not exposed",
+    "workspace_verifier": "FAIL with 2 baseline/context checks: local branch is not main; reference-pack source/map integrity status INPUT_NOT_AVAILABLE. Built-in high-confidence tracked-file secret scan PASS (no matches). No verifier changes made."
+  },
+  "forbidden_action_attestations": {
+    "candidate_identity_digest_computed": false,
+    "processor_binding_digest_computed": false,
+    "candidate_admission_decision_made": false,
+    "t4_t5_dispatched": false,
+    "model_execution_or_download": false,
+    "provider_cloud_or_external_evidence_activity": false,
+    "protected_media_access": false,
+    "canonical_main_atlas_contract_registry_or_coordination_ref_mutated": false,
+    "candidate_or_product_test_schema_authority_files_edited": false
+  },
+  "review_disposition": "NEEDS_CHANGES",
+  "push": {
+    "status": "PENDING",
+    "method": "non-force HTTPS push to the unique review branch using the task-specified command"
+  },
+  "created_at": "2026-10-06T22:20:00+03:00"
+}
