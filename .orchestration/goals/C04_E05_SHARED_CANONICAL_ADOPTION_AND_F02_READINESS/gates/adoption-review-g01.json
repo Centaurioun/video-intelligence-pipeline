@@ -1,0 +1,131 @@
+{
+  "schema_version": "shared-canonical-adoption-review-receipt.v1",
+  "run_id": "C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS",
+  "lane_id": "review-g01",
+  "terminal_status": "DONE",
+  "disposition": "REQUEST_CHANGES",
+  "routing": {
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "effective_routing_observable": false,
+    "observation": "NOT_EXPOSED_BY_HARNESS"
+  },
+  "candidate": {
+    "sha": "5e60f332f2c1d8be39a4c7f9250a901dad24ed11",
+    "tree": "7031d7f065055b0fcfa5bed4ec46851810a8421c",
+    "base_sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "base_tree": "8d5531678fbbb2ce269605457b5f752e7429d1fb",
+    "changed_paths": [
+      ".orchestration/area-control/E/receipts/E02-MAT1-freeze-20261006.json",
+      ".orchestration/area-control/E/receipts/E02-MAT1-review-acceptance-20261006.json",
+      ".orchestration/area-control/E/receipts/E02-MAT1-verifier-g01-provenance-reconciliation-20261006.json",
+      ".orchestration/area-control/E/receipts/H3-E02-R-acceptance-20261006-g05.json",
+      ".orchestration/area-control/E/receipts/H3-E03-lineage-provenance-successor-acceptance-20261006-g02.json",
+      ".orchestration/area-control/E/receipts/H3-E04-multiplacement-preview-acceptance-20261006-g17.json",
+      ".orchestration/area-control/E/receipts/H3-E04-v3-accepted-dependency-pin-correction-20261006-g01.json",
+      ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/adoption-candidate.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/owner-decision-packet-dependency-closure-v2.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/owner-decision-packet-dependency-closure-v3.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/owner-decision-packet-dependency-closure-v4.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/owner-decision-packet-dependency-closure-v5.json",
+      ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/problems/C04-E01-E02-BOUNDARY-COMPAT-001.json",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/contract-registry.json",
+      ".orchestration/remaining-work/atlas/progress.json",
+      ".orchestration/remaining-work/prompts/H3-C04/overlay-post-canonical-adoption-20261006-v2.json",
+      ".orchestration/remaining-work/prompts/H3-E01/overlay-successor-002.json",
+      ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-004.json",
+      ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.json",
+      ".orchestration/remaining-work/prompts/H3-E02/v1.0.1/core.md",
+      ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-002.json",
+      ".orchestration/remaining-work/prompts/H3-E03/v1.0.1/core.json",
+      ".orchestration/remaining-work/prompts/H3-E03/v1.0.1/core.md",
+      ".orchestration/remaining-work/prompts/H3-E04/overlay-successor-002.json",
+      ".orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.json",
+      ".orchestration/remaining-work/prompts/H3-E04/v1.0.1/core.md",
+      ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json",
+      ".orchestration/worker-receipts/E/H3-E02-R-CANDIDATE-REVIEW/g01.json",
+      ".orchestration/worker-receipts/E/H3-E02-R-EXACT-VERIFY/g01.json",
+      ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-CANDIDATE-REVIEW-20261006-G01/g01.json",
+      ".orchestration/worker-receipts/E/H3-E03-LINEAGE-PROVENANCE-EXACT-VERIFY-20261006-G02/g02.json",
+      ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-EXACT-VERIFY-20261006-G01/g01.json",
+      ".orchestration/worker-receipts/E/H3-E04-G17-CANDIDATE-REVIEW-20261006-G01/g01.json",
+      ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+      "schemas/vip_fvs/review_bundle.v2.json",
+      "src/gate3/editorial.py",
+      "src/gate3/refinement.py",
+      "src/gate3/refinement_request.py",
+      "src/vip_fvs/human_decision.py",
+      "src/vip_fvs/local_preview.py",
+      "src/vip_fvs/multi_source_recovery.py",
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "src/vip_fvs/review_bundle.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/integration/test_editorial_resume.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      "tests/vip_fvs/integration/test_multi_source_recovery.py",
+      "tests/vip_fvs/unit/test_human_decision.py",
+      "tests/vip_fvs/unit/test_local_preview.py",
+      "tests/vip_fvs/unit/test_real_plan.py",
+      "tests/vip_fvs/unit/test_real_preview_qc.py",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_review_bundle.py"
+    ]
+  },
+  "authority": {
+    "user_authorized_transition_count": 9,
+    "packet": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/owner-decision-packet-dependency-closure-v5.json",
+    "candidate_manifest": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/adoption-candidate.json",
+    "canonical_main_mutated": false
+  },
+  "reviewed_dimensions": {
+    "candidate_identity": "PASS: exact candidate commit and tree match task packet; base is canonical main edde2579e8eb3ccd8954685b267e379afd6a159f.",
+    "accepted_roots": "PASS: all seven referenced accepted commits exist locally and their tree IDs match the user packet: C04, E01, E02-MAT1, E02-R, E03, E04, E05.",
+    "transition_lineage": "PASS: all nine authorized transitions are reflected in contract registry and producer/consumer versioned records. Registry source refs point to accepted producer commits for E01 (two), E02-R (two), E03 (real_plan), E04 (local_preview), and E05 (three preview outputs). E02-R consumes the exact accepted E01 outputs; versioned E03 consumes E02-R outputs.",
+    "versioned_prompt_records": "PASS: E01/E02/E03/E04 successor records preserve versioned cores/overlays and Atlas metadata; the Atlas verifier validates references/fingerprints.",
+    "source_service_overlap": "PASS: candidate real_source_service blob is bfacd059456145b33a93825b724a877dda853ff1, matching accepted C04; accepted E05 baseline is f90ec1430a83e125f42e88d8a76e7c9d4910fb0f. The delta is the C04 resume_multi_source_reconciliation addition and does not overwrite the E05 baseline body.",
+    "atlas_and_f02": "PASS with limitation: Atlas verifier returns PASS; C04/E01/E02/E03/E04/E05/F01 states are VERIFIED and F02 is mechanically READY on its declared hard dependencies. F02 readiness remains an Atlas dependency calculation and does not establish integrated E01/E02 compatibility.",
+    "path_scope": "PASS: reviewed complete 62-path diff; no unexpected source, schema, or orchestration files beyond the candidate's C04/E-lineage closure and its receipts, versioned records, manifest, and open Problem evidence.",
+    "legacy_e01_fixture_discrepancy": "BLOCKING: independently reran exact accepted E01 real-source authority fixture suites against the candidate. Result: 6 failed, 136 passed. Each failure is raised by E02-R ReviewBundle v2 revalidation rejecting the persisted refinement with \"persisted refinement is not currently byte-authoritative\" / \"persisted refinement failed current E01 revalidation\". This breaks accepted E01 positive-path and digest tests, so the combined dependency closure is not safe to accept. No in-scope fix is authorized by the current transition decisions."
+  },
+  "checks": {
+    "accepted_commit_tree_identities": "PASS",
+    "atlas_verifier": {
+      "result": "PASS",
+      "command": "PYTHONPATH=src:experiments python3 scripts/verify-remaining-work-atlas.py"
+    },
+    "exact_e01_mat1_compatibility": {
+      "result": "FAIL",
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py --tb=short",
+      "observed": "6 failed, 136 passed",
+      "failing_tests": [
+        "test_matching_measured_timebase_is_published_as_authority",
+        "test_measured_evidence_class_positive_guard",
+        "test_iter_lying_timebase_mapping_cannot_persist_a_divergent_timebase",
+        "test_timebase_values_are_persisted_exactly_as_validated",
+        "test_published_artifact_satisfies_gate3_evidence_digest",
+        "test_digest_values_are_never_silently_replaced[<the-record's-own-true-digest>]"
+      ]
+    },
+    "diff_check": "PASS: git diff --check base candidate"
+  },
+  "findings": [
+    {
+      "id": "ADOPT-001",
+      "severity": "BLOCKER",
+      "title": "Accepted E01 positive-path fixtures fail under exact E02-R v2 revalidation",
+      "evidence": "Independent exact rerun reproduced 6 failures / 136 passes in E01 temporal-authority suites. Stack traces converge at src/vip_fvs/review_bundle.py::_resolve_artifact_identity called from src/vip_fvs/real_source_service.py::prepare_real_source. The current candidate manifest records the same failure and open Problem C04-E01-E02-BOUNDARY-COMPAT-001.",
+      "required_resolution": "An owner-authorized compatibility successor or other explicitly authorized resolution, followed by exact reruns of the affected E01/E02 and downstream suites, is required before this combined candidate can be approved."
+    }
+  ],
+  "review_boundary": "Read-only review; no product, Atlas, schema, registry, progress, overlay, or frozen-candidate edits.",
+  "receipt_path": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/gates/adoption-review-g01.json"
+}
