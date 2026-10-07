@@ -1,0 +1,82 @@
+{
+  "schema_version": "area-controller-candidate-requalification-acceptance-v1",
+  "receipt_id": "H3-E05-V1.0.1-REQUALIFICATION-ACCEPTANCE-20261007-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "task_id": "H3-E05",
+  "problem_id": "H3-G02-E05-SCOPE-001",
+  "problem_disposition": "RESOLVED",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "authority": {
+    "portfolio_ref": "refs/heads/controller/remaining-work/authoritative",
+    "portfolio_sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
+    "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+    "core_json_ref": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.json",
+    "core_markdown_ref": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.md",
+    "core_version": "h3-e05-core-v1.0.1",
+    "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+    "atlas_node_reconciled": true,
+    "authorized_addition": "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  },
+  "candidate": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "branch": "execution/h3-e05-integrated-repair-20261007-g14",
+    "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
+    "parent_matches_base": true,
+    "changed_product_test_paths": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+    "changed_path_inside_v1_0_1_write_domain": true,
+    "candidate_identity_preserved": true
+  },
+  "fixture_scope_audit": {
+    "only_two_existing_succeeded_pass_fixtures_changed": true,
+    "actual_referenced_verifier_and_qc_json_add_matching_attempt_id": "attempt:a",
+    "artifact_digest_recalculated_from_actual_bytes": true,
+    "artifact_bytes": "{\"status\":\"PASS\",\"attempt_id\":\"attempt:a\"}\n",
+    "artifact_sha256_each": "51d372da3664fcb77eba57674a8859af2475e71799248794a07d8e6828f85c68",
+    "production_receipt_blob_base": "95c4de3c2d86e6b696e1edb780fe2962d6174385",
+    "production_receipt_blob_candidate": "95c4de3c2d86e6b696e1edb780fe2962d6174385",
+    "production_behavior_modified": false,
+    "missing_and_mismatched_artifact_attempt_id_remains_fail_closed": true
+  },
+  "fresh_gates": {
+    "review": {
+      "disposition": "APPROVE",
+      "result": "NO_BLOCKING_FINDINGS",
+      "branch": "review/h3-e05-v101-candidate-20261007-g01",
+      "remote_head": "688d168737e878fa76498cd5e66515412ea4501e",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E05-V101-FEATURE-REVIEW-20261007-G01/g01.json",
+      "worker_mode": "PEER_THREAD"
+    },
+    "exact_verification": {
+      "disposition": "VERIFIED_PASS",
+      "branch": "verification/h3-e05-v101-candidate-20261007-g01",
+      "remote_head": "02d4f6fd720f0477072fe2195bebaa9e6c80880c",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E05-V101-EXACT-VERIFICATION-20261007-G01/g01.json",
+      "worker_mode": "PEER_THREAD"
+    },
+    "same_candidate_sha_tree": true,
+    "review_and_verification_independent": true
+  },
+  "focused_suite": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py",
+    "exact_candidate_controller_result": "59 passed in 0.42s",
+    "independent_review_result": "59 passed in 0.48s",
+    "independent_exact_verification_result": "59 passed in 0.45s"
+  },
+  "diff_path_secret_audit": {
+    "diff_check": "PASS",
+    "candidate_path_delta": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+    "candidate_high_confidence_secret_scan": "PASS_NO_LEAKS",
+    "area_packet_high_confidence_secret_scan": "PASS_NO_LEAKS",
+    "repository_workspace_verifier": "FAIL_PREEXISTING_BASELINE_RECORDED_IN_H3-E05-V101-PRE-GATE-RECONCILIATION-20261007-G01"
+  },
+  "acceptance": "ACCEPTED_VERIFIED_REQUALIFIED_UNDER_V1.0.1",
+  "canonical_main_mutation": false,
+  "shared_atlas_mutation": false,
+  "production_or_export_authority_granted": false,
+  "protected_media_used": false,
+  "gate_promotion": false,
+  "recorded_at_utc": "2026-10-07T18:04:40Z"
+}

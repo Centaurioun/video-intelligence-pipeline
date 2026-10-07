@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:27:13+03:00",
   "coordination_ref": "refs/heads/controller/area/E",
-  "area_status": "OWNER_ACTION_REQUIRED",
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
   "goal_ref": ".orchestration/area-control/goals/E-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -419,15 +419,49 @@
     {
       "task_packet_id": "H3-G02-E05-SCOPE-001",
       "worker_mode": "PEER_THREAD",
-      "status": "TERMINAL_OWNER_SCOPE_AMENDMENT_REQUIRED",
+      "status": "RESOLVED_AFTER_V1_0_1_REQUALIFICATION",
       "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
       "terminal_head": "2087215105ddf8fbdf6a09b166d34ddc0a84eaf9",
       "receipt_path": ".orchestration/worker-receipts/E/H3-G02-E05-SCOPE-001/g01.json",
       "requested_model": "gpt-6-luna",
-      "requested_reasoning": "medium"
+      "requested_reasoning": "medium",
+      "resolution_receipt": ".orchestration/area-control/E/receipts/H3-E05-v1.0.1-requalification-acceptance-20261007-G01.json",
+      "handoff_event": ".orchestration/area-control/E/outbox/HANDOFF-20261007-E-G02-E05-SCOPE-001-RESOLVED-G01.json"
+    },
+    {
+      "task_packet_id": "H3-E05-V101-FEATURE-REVIEW-20261007-G01",
+      "worker_mode": "PEER_THREAD",
+      "status": "TERMINAL_APPROVE_NO_BLOCKING_FINDINGS",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "terminal_head": "688d168737e878fa76498cd5e66515412ea4501e",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E05-V101-FEATURE-REVIEW-20261007-G01/g01.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_routing": "NOT_OBSERVED"
+    },
+    {
+      "task_packet_id": "H3-E05-V101-EXACT-VERIFICATION-20261007-G01",
+      "worker_mode": "PEER_THREAD",
+      "status": "TERMINAL_VERIFIED_PASS",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "terminal_head": "02d4f6fd720f0477072fe2195bebaa9e6c80880c",
+      "receipt_path": ".orchestration/worker-receipts/E/H3-E05-V101-EXACT-VERIFICATION-20261007-G01/g01.json",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_routing": "NOT_OBSERVED"
     }
   ],
-  "dependency_waits": [],
+  "dependency_waits": [
+    {
+      "task_id": "H3-E05-SHARED-ATLAS-ADOPTION",
+      "status": "WAITING_EXTERNAL_DEPENDENCY",
+      "owner": "Portfolio/G serialized shared-authority controller",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "handoff_event": ".orchestration/area-control/E/outbox/HANDOFF-20261007-E-G02-E05-SCOPE-001-RESOLVED-G01.json"
+    }
+  ],
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
@@ -722,9 +756,11 @@
     ".orchestration/area-control/E/receipts/H3-G02-E05-SCOPE-001-dispatch-20261007.json",
     ".orchestration/area-control/E/receipts/H3-G02-E05-SCOPE-001-reconciliation-20261007.json",
     ".orchestration/area-control/E/receipts/OWNER-ACTION-H3-G02-E05-SCOPE-001-20261007.json",
-    ".orchestration/area-control/E/receipts/H3-G02-E05-SCOPE-001-area-g-reconciliation-20261007.json"
+    ".orchestration/area-control/E/receipts/H3-G02-E05-SCOPE-001-area-g-reconciliation-20261007.json",
+    ".orchestration/area-control/E/receipts/H3-E05-V101-pre-gate-reconciliation-20261007-G01.json",
+    ".orchestration/area-control/E/receipts/H3-E05-v1.0.1-requalification-acceptance-20261007-G01.json"
   ],
-  "updated_at": "2026-10-07T12:06:10Z",
+  "updated_at": "2026-10-07T18:04:40Z",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
@@ -934,8 +970,11 @@
   },
   "authority_frontier": {
     "task_id": "H3-E05",
-    "status": "ACCEPTED_VERIFIED; downstream recalculation awaits serialized shared Atlas adoption",
-    "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905"
+    "status": "ACCEPTED_VERIFIED_REQUALIFIED_UNDER_V1.0.1; waiting for serialized shared-authority adoption and downstream recalculation",
+    "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "core_version": "h3-e05-core-v1.0.1",
+    "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4"
   },
   "latest_e04_reconciliation": {
     "task_packet_id": "H3-E04-REAL-PREVIEW-20261006-g02",
@@ -2200,7 +2239,7 @@
   "prepared_g14": {
     "task_packet_id": "H3-E05-INTEGRATED-REPAIR-20261007-G14",
     "worker_mode": "PEER_THREAD",
-    "status": "ACCEPTED_VERIFIED_ATLAS_PROPOSAL_PREPARED",
+    "status": "REQUALIFIED_V1_0_1_ACCEPTED_VERIFIED",
     "candidate_branch": "execution/h3-e05-integrated-repair-20261007-g14",
     "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
     "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117",
@@ -2242,11 +2281,15 @@
     "acceptance_receipt": ".orchestration/area-control/E/receipts/H3-E05-G14-acceptance-20261006-G01.json",
     "atlas_adoption_proposal": ".orchestration/area-control/E/proposals/H3-E05-G14-atlas-adoption-proposal-20261006.json",
     "review_head": "47c5233d8876f02f398bd8cd17cccf3c3968f9b5",
-    "exact_verification_head": "b348e074b234a0506352e7e62e5dd050c96c2fd7"
+    "exact_verification_head": "b348e074b234a0506352e7e62e5dd050c96c2fd7",
+    "requalification_receipt": ".orchestration/area-control/E/receipts/H3-E05-v1.0.1-requalification-acceptance-20261007-G01.json",
+    "core_version": "h3-e05-core-v1.0.1",
+    "fresh_review_head": "688d168737e878fa76498cd5e66515412ea4501e",
+    "fresh_exact_verification_head": "02d4f6fd720f0477072fe2195bebaa9e6c80880c"
   },
   "portfolio_g02_scope_audit": {
     "task_packet_id": "H3-G02-E05-SCOPE-001",
-    "status": "RECONCILED_OWNER_SCOPE_AMENDMENT_REQUIRED",
+    "status": "RESOLVED_AFTER_V1_0_1_REQUALIFICATION",
     "worker_mode": "PEER_THREAD",
     "requested_model": "gpt-6-luna",
     "requested_reasoning": "medium",
@@ -2269,11 +2312,21 @@
     "area_g_review_disposition": "REVISE",
     "area_g_review_finding": "G02-E05-REVIEW-001",
     "area_g_reconciliation": ".orchestration/area-control/E/receipts/H3-G02-E05-SCOPE-001-area-g-reconciliation-20261007.json",
-    "removing_out_of_domain_path_viable": false
+    "removing_out_of_domain_path_viable": false,
+    "current_core_version": "h3-e05-core-v1.0.1",
+    "current_core_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+    "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "review_head": "688d168737e878fa76498cd5e66515412ea4501e",
+    "exact_verification_disposition": "VERIFIED_PASS",
+    "exact_verification_head": "02d4f6fd720f0477072fe2195bebaa9e6c80880c",
+    "requalification_receipt": ".orchestration/area-control/E/receipts/H3-E05-v1.0.1-requalification-acceptance-20261007-G01.json",
+    "review_disposition_after_requalification": "APPROVE / NO_BLOCKING_FINDINGS"
   },
   "current_owner_action": {
-    "status": "OWNER_DECISION_REQUIRED",
+    "status": "RESOLVED",
     "packet": ".orchestration/area-control/E/receipts/OWNER-ACTION-H3-G02-E05-SCOPE-001-20261007.json",
-    "minimum_decision": "Authorize or decline a versioned H3-E05 Frozen Core and Atlas write_domain amendment adding exactly tests/vip_fvs/unit/test_real_preview_receipt.py for the two attempt_id PASS fixture corrections before any successor writer."
+    "resolution": "The owner-authorized H3-E05 v1.0.1 exact test-scope amendment is authoritative; the existing e52 candidate was freshly reviewed and exact-verified under that core.",
+    "resolution_receipt": ".orchestration/area-control/E/receipts/H3-E05-v1.0.1-requalification-acceptance-20261007-G01.json",
+    "handoff_event": ".orchestration/area-control/E/outbox/HANDOFF-20261007-E-G02-E05-SCOPE-001-RESOLVED-G01.json"
   }
 }
