@@ -1,0 +1,81 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-b05-v2-identity-support",
+  "goal_id": "goal-20261007-b05-v2-identity-support",
+  "root_base_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+  "base_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+  "root_initial_head_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+  "root_initial_tree_sha": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+  "root_branch": "baux/b05-v2-implementation-001",
+  "worktree_path": "/private/tmp/baux-b05-v2-implementation-001",
+  "launch_state": "OWNER_AUTHORIZED_SOURCE_AUTHORITY_EXPANSION",
+  "current_phase": "EXACT_SOURCE_AUTHORITY_ONLY",
+  "implementation_authorized": false,
+  "review_authorized": false,
+  "authorized_by_owner_on": "2026-10-07",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-b05-v2-identity-support-authorization-20261007-v1.json",
+  "authorization_scope_statement": "Represent the already-approved and independently verified B05 v2 identity/processor-binding support package in the fixed workspace source-authorization mechanism for later Remaining-Work consumption. This root authorizes no product implementation or execution.",
+  "package_identity": {
+    "branch": "baux/b05-v2-implementation-001",
+    "code_checkpoint_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
+    "final_candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "final_candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "implementation_base_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "implementation_base_tree": "24510c19195c67762fc9f87cda1c06157ce1c9e9"
+  },
+  "baux_owner_decision": {
+    "identity": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+    "decision_file": "docs/decisions/2026-10-06-b05-identity-processor-owner-decision.md",
+    "decision_file_blob": "bafddf7df9627ae07e6bd9591fe6987c4290010e",
+    "decision_sha256": "3f5f47d0ac344791bfdb0a14e6698c6bafea5ed2b6a2b57f3fbef40283338e3d",
+    "adoption_receipt": ".orchestration/area-control/B-AUX/receipts/b05-owner-decision-adoption-20261006.json",
+    "adoption_receipt_blob": "e86ed527bf44b465ac0518398044aab29db75a62"
+  },
+  "baux_independent_evidence": {
+    "review": {
+      "result": "APPROVE",
+      "task_id": "B-AUX-B05-V2-FINAL-REVIEW-002",
+      "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+      "evidence_file": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-final-review-002/outputs/b05-v2-final-review.json",
+      "evidence_sha256": "4584dc7722e098a1a852df885e89222cba204d06c4f05eed20b26dbc6465f0f6"
+    },
+    "exact_verification": {
+      "result": "VERIFIED_PASS",
+      "task_id": "B-AUX-B05-V2-EXACT-VERIFICATION-001",
+      "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+      "assigned_suite_result": "112 passed",
+      "evidence_file": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-exact-verification-001/outputs/b05-v2-exact-verification.json",
+      "evidence_sha256": "731d7b496b1cd4fa291e343de0e64960f59fdf1f53f7cf688e7d2a2d9016959c"
+    }
+  },
+  "exclusive_write_paths_or_domains": [
+    "src/b05_identity_v2/__init__.py",
+    "src/b05_identity_v2/canonical.py",
+    "src/b05_identity_v2/preflight.py",
+    "src/b05_identity_v2/processor_binding.py",
+    "src/b05_identity_v2/records.py",
+    "src/b05_identity_v2/schema_validation.py",
+    "src/b05_identity_v2/strict_json.py",
+    "src/b05_identity_v2/types.py"
+  ],
+  "expected_test_entrypoints": [
+    "tests/scripts/test_verify_workspace_source_authorization.py",
+    "scripts/verify-workspace.sh source-authorization resolver"
+  ],
+  "prohibited_scope": [
+    "any product-code edit",
+    "any test, schema, B-AUX, C, E, F, or CLI path grant",
+    "T4 or T5 execution or dispatch",
+    "candidate-224 identity computation or admission",
+    "canonical-main integration or mutation",
+    "Remaining-Work Atlas or authoritative-ref mutation",
+    "Gate promotion",
+    "provider/cloud calls, model downloads, protected/archive media, force push, destructive Git"
+  ],
+  "terminal_success_state": "B05_V2_SOURCE_AUTHORITY_EXPANSION_COMPLETE",
+  "required_handoff_statement": "B-AUX MAY NOW NON-FORCE PUBLISH EXACT CANDIDATE b4f4367806c63016dfd8256190807ce5df4c8096 FOR REMAINING-WORK HANDOFF"
+}

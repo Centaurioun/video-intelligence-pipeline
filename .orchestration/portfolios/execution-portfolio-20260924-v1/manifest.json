@@ -4305,6 +4305,64 @@
         ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/handoff.json"
       ],
       "write_globs": []
+    },
+    {
+      "schema_version": "execution-root-task-packet.v1",
+      "portfolio_id": "execution-portfolio-20260924-v1",
+      "root_id": "root-b05-v2-identity-support",
+      "goal_id": "goal-20261007-b05-v2-identity-support",
+      "root_branch": "baux/b05-v2-implementation-001",
+      "branch": "baux/b05-v2-implementation-001",
+      "worktree_path": "/private/tmp/baux-b05-v2-implementation-001",
+      "root_base_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+      "base_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+      "substantive_base_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+      "root_initial_head_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "initial_head_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "current_phase": "EXACT_SOURCE_AUTHORITY_ONLY",
+      "launch_state": "OWNER_AUTHORIZED_SOURCE_AUTHORITY_EXPANSION",
+      "implementation_authorized": true,
+      "review_authorized": false,
+      "direct_product_mutation_authorized": false,
+      "parallel_class": "INDEPENDENT",
+      "dependency_class": "INDEPENDENT",
+      "dependencies": [],
+      "exclusive_write_paths_or_domains": [
+        "src/b05_identity_v2/__init__.py",
+        "src/b05_identity_v2/canonical.py",
+        "src/b05_identity_v2/preflight.py",
+        "src/b05_identity_v2/processor_binding.py",
+        "src/b05_identity_v2/records.py",
+        "src/b05_identity_v2/schema_validation.py",
+        "src/b05_identity_v2/strict_json.py",
+        "src/b05_identity_v2/types.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261007-b05-v2-identity-support/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261007-b05-v2-identity-support/task-packet.json",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-b05-v2-identity-support-authorization-20261007-v1.json",
+      "product_paths": [
+        "src/b05_identity_v2/__init__.py",
+        "src/b05_identity_v2/canonical.py",
+        "src/b05_identity_v2/preflight.py",
+        "src/b05_identity_v2/processor_binding.py",
+        "src/b05_identity_v2/records.py",
+        "src/b05_identity_v2/schema_validation.py",
+        "src/b05_identity_v2/strict_json.py",
+        "src/b05_identity_v2/types.py"
+      ],
+      "test_paths": [],
+      "prohibited_scope": [
+        "any product-code edit",
+        "any test, schema, B-AUX, C, E, F, or CLI path grant",
+        "T4 or T5 execution or dispatch",
+        "candidate-224 identity computation or admission",
+        "canonical-main integration or mutation",
+        "Remaining-Work Atlas or authoritative-ref mutation",
+        "Gate promotion",
+        "provider/cloud calls, model downloads, protected/archive media, force push, destructive Git"
+      ],
+      "terminal_success_state": "B05_V2_SOURCE_AUTHORITY_EXPANSION_COMPLETE"
     }
   ],
   "root_topology": [
@@ -5430,5 +5488,24 @@
     "write_globs": [],
     "terminal_success_state": "REMEDIATION_CANDIDATE_READY_FOR_SEPARATE_RECERTIFICATION",
     "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-recert-001-authority-boundary-remediation-v1-authorization-20260926-v4.json"
+  },
+  "owner_authorization_ref_root_b05_v2_identity_support_20261007": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-b05-v2-identity-support-authorization-20261007-v1.json",
+  "root_b05_v2_identity_support_20261007": {
+    "status": "OWNER_AUTHORIZED",
+    "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-b05-v2-identity-support-authorization-20261007-v1.json",
+    "record_schema_version": "portfolio-root-expansion-authorization.v1",
+    "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+    "record_id": "root-b05-v2-identity-support-authorization-20261007-v1",
+    "root_id": "root-b05-v2-identity-support",
+    "goal_id": "goal-20261007-b05-v2-identity-support",
+    "root_branch": "baux/b05-v2-implementation-001",
+    "root_base_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261007-b05-v2-identity-support/task-packet.json",
+    "task_packet_blob": "485af869e85f0933960977db567ec90c3d4f3ae7",
+    "authorization_record_blob": "6cef6190f6edb04dabf1f672d4cb03f1ce85a047",
+    "additive": true,
+    "rewrites_previous_authority": false,
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false
   }
 }

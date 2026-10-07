@@ -1,0 +1,83 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "record_id": "root-b05-v2-identity-support-authorization-20261007-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-10-07",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "032ff5a01ba16fe73b76fec5ddda4c461c71d22c",
+  "authorization_source": "Explicit owner authorization in B05_V2_SOURCE_AUTHORITY_EXPANSION for the exact source-root expansion, with B-AUX owner decision and exact candidate/review/verification identities bound by the dedicated task packet.",
+  "additive": true,
+  "rewrites_previous_authority": false,
+  "previous_admin_authority_preserved": true,
+  "root_id": "root-b05-v2-identity-support",
+  "goal_id": "goal-20261007-b05-v2-identity-support",
+  "root_branch": "baux/b05-v2-implementation-001",
+  "worktree_path": "/private/tmp/baux-b05-v2-implementation-001",
+  "root_base_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+  "base_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+  "root_initial_head_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+  "root_initial_tree_sha": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+  "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261007-b05-v2-identity-support/task-packet.json",
+  "root_package": {
+    "branch": "baux/b05-v2-implementation-001",
+    "code_checkpoint_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
+    "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4"
+  },
+  "purpose": "B05 versioned identity / processor-binding support package publication for Remaining-Work consumption.",
+  "product_paths": [
+    "src/b05_identity_v2/__init__.py",
+    "src/b05_identity_v2/canonical.py",
+    "src/b05_identity_v2/preflight.py",
+    "src/b05_identity_v2/processor_binding.py",
+    "src/b05_identity_v2/records.py",
+    "src/b05_identity_v2/schema_validation.py",
+    "src/b05_identity_v2/strict_json.py",
+    "src/b05_identity_v2/types.py"
+  ],
+  "authorization_flags": {
+    "exact_source_paths_authorized": true,
+    "wildcard_source_grants_authorized": false,
+    "product_implementation_authorized_in_this_goal": false,
+    "candidate_224_identity_or_admission_authorized": false,
+    "t4_execution_authorized": false,
+    "t5_execution_or_dispatch_authorized": false,
+    "canonical_main_integration_authorized": false,
+    "remaining_work_atlas_mutation_authorized": false,
+    "gate_promotion_authorized": false,
+    "force_push_authorized": false
+  },
+  "baux_owner_decision_identity": "B-AUX-B05-VERSIONED-AUTHORITY-PACKAGE-20261006",
+  "task_packet_schema": "execution-root-task-packet.v1",
+  "task_packet_blob": "485af869e85f0933960977db567ec90c3d4f3ae7",
+  "authority_boundary": "This grant is exact-path bounded. It authorizes only the eight listed source files on the exact root branch after fixed-ref resolution. No src/** or package wildcard is granted.",
+  "roots": [
+    {
+      "root_id": "root-b05-v2-identity-support",
+      "goal_id": "goal-20261007-b05-v2-identity-support",
+      "branch": "baux/b05-v2-implementation-001",
+      "root_base_sha": "fca324988f201e04ea3c768ac16c4a7864084f17",
+      "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261007-b05-v2-identity-support/task-packet.json",
+      "task_packet_blob": "485af869e85f0933960977db567ec90c3d4f3ae7",
+      "product_paths": [
+        "src/b05_identity_v2/__init__.py",
+        "src/b05_identity_v2/canonical.py",
+        "src/b05_identity_v2/preflight.py",
+        "src/b05_identity_v2/processor_binding.py",
+        "src/b05_identity_v2/records.py",
+        "src/b05_identity_v2/schema_validation.py",
+        "src/b05_identity_v2/strict_json.py",
+        "src/b05_identity_v2/types.py"
+      ],
+      "implementation_authorized": true,
+      "t4_execution_authorized": false,
+      "t5_execution_or_dispatch_authorized": false,
+      "candidate_224_identity_or_admission_authorized": false
+    }
+  ]
+}
