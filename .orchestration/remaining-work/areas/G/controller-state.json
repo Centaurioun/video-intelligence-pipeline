@@ -251,7 +251,7 @@
   "g01_matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
   "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
   "g02_launch": {
-    "status": "PREPARED_FOR_PREFLIGHT",
+    "status": "PREFLIGHT_READY",
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "base_ref": "refs/remotes/origin/main",
     "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
@@ -259,5 +259,6 @@
     "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/launch-overlay.json",
     "blocked_root": "H3-E05 exact feature review unobserved; dispatch/obtain review before integrating E05",
     "canonical_main_mutated": false
-  }
+  },
+  "g01_candidate_sha": "eb8a632dcfb3230fabc301b948cd9e8a20b219d9"
 }
