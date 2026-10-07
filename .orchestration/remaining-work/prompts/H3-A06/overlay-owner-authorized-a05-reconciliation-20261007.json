@@ -4,7 +4,7 @@
   "version": "h3-a06-owner-authorized-a05-reconciliation-20261007-v1.0.0",
   "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
   "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
-  "branch": "execution/h3-a06-a05-reconciled-20261007",
+  "branch": "execution/h3-a06-owner-refresh-20261007",
   "worktree": null,
   "candidate_sha": null,
   "candidate_tree": null,
