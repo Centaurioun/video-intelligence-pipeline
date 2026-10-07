@@ -1,0 +1,48 @@
+{
+  "schema_version": "area-portfolio-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-PORTFOLIO-WATCH-20261007-0006",
+  "area": "C",
+  "created_at": "2026-10-07T06:12:20Z",
+  "current_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "79965646fa3328a216f2290b26580372fe5e65be",
+    "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "C05": {
+    "state": "VERIFIED",
+    "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "candidate_identity_unchanged": true,
+    "portfolio_disposition": "VERIFIED in current authoritative Atlas"
+  },
+  "cross_area_watch": {
+    "H3_D05": {
+      "state": "VERIFIED",
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3_A07": {
+      "state": "PARKED",
+      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001"
+    },
+    "portfolio_controller": {
+      "thread_id": "01a1145c-1bc1-7663-bb2c-8b2350bda530",
+      "state": "ACTIVE; D05 acceptance committed; now requests owner authorization for an A06 successor before A07 requalification"
+    }
+  },
+  "G_convergence_watch": {
+    "controller_ref": "refs/heads/controller/area/G",
+    "controller_sha": "d1164cb9dbce3d9494ae4a2296b298fa476e2f60",
+    "watch_ref": "refs/heads/controller/remaining-work/authoritative",
+    "watch_sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "last_observed_at_utc": "2026-10-07T05:31:10Z",
+    "disposition": "G has not yet reconciled the current authority 79965646; its prior state still records D05 READY and A07 PARKED. Area-C convergence-clean remains NOT_DECLARED."
+  },
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "persistent_goal_status": "RUNNING",
+  "product_code_work": false,
+  "canonical_main_mutated": false,
+  "global_authority_mutated": false,
+  "next_action": "Remain available; continue watching current authority and G disposition. Do not start D02 or perform C product work without a bounded repair request."
+}
