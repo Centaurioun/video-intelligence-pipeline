@@ -6,18 +6,20 @@
   "controller_ref": "refs/heads/controller/area/A",
   "controller_base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
   "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
-  "portfolio_authority_sha_observed": "79965646fa3328a216f2290b26580372fe5e65be",
+  "portfolio_authority_sha_observed": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
   "canonical_main_observation": {
     "local_main_ref_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
     "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "disposition": "local main ref is behind; canonical main worktrees are dirty (258 and 280 porcelain entries); preserve without fast-forward"
+    "disposition": "origin/main remains 1bdf57b423ae84034184b8c4d2c441616c78301f; preserve dirty canonical-main worktrees without fast-forward."
   },
   "execution_branch": {
-    "ref": "refs/heads/execution/area-a-continuous-successor-chain-20261007",
-    "head_sha": "f8b2d16afe98e5960bdddba8e737c2b60f271e4e",
-    "remote_fetch_back_sha": "f8b2d16afe98e5960bdddba8e737c2b60f271e4e",
+    "ref": "refs/heads/execution/h3-a06-a05-successor-20261007",
+    "head_sha": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
+    "remote_fetch_back_sha": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
     "working_tree": "clean",
-    "disposition": "Await fresh Portfolio-published H3-A06 overlay before establishing new candidate base."
+    "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+    "disposition": "A06 test/support candidate and compact Portfolio handoff are remotely durable; awaiting Portfolio acceptance and A07 overlay."
   },
   "frontier": {
     "H3-A03": {
@@ -37,19 +39,23 @@
       "portfolio_authority_sha": "79965646fa3328a216f2290b26580372fe5e65be"
     },
     "H3-A06": {
-      "state": "OWNER_AUTHORIZED_WAITING_FRESH_PORTFOLIO_OVERLAY",
-      "candidate_sha": null,
-      "candidate_tree": null,
-      "problem_id": "H3-A06-PREDECESSOR-COMPAT-001",
+      "state": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE",
+      "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+      "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+      "authority_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+      "execution_branch_head": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
+      "review": "ACCEPT; lanes/feature-review-generation-3.json",
+      "focused_tests": "294 passed in 132.91s",
+      "problems": [],
       "historical_candidate_rejected": "1d53b3ece46c93bb02dac64298087b55febd30cb"
     },
     "H3-A07": {
-      "state": "OWNER_AUTHORIZED_WAITING_FOR_NEW_A06",
+      "state": "OWNER_AUTHORIZED_WAITING_PORTFOLIO_ACCEPTANCE_AND_FRESH_OVERLAY",
       "historical_candidate": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
       "problem_id": "H3-A07-PREDECESSOR-COMPAT-001"
     }
   },
   "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
-  "next_action": "Portfolio Controller to publish fresh H3-A06 overlay/authority bound to accepted A05 bf7e68e856cc64ddc5ca86be8172331320f77e74 (tree 5653314ba59daa818394f78cc17248478fdf9e5b); then dispatch Task-9 and Task-10 H4 lanes concurrently. Continue to A07 after Portfolio accepts new A06.",
+  "next_action": "Portfolio Controller: record exact A06 candidate a459657051bbd5fb5290be25ee82c44a5ab142f8 as accepted/current, reconcile A07, and publish its fresh executable overlay; Area-A then requalifies the historical A07 candidate and executes Tasks 11->12 if needed.",
   "authority_snapshot_reported_by_owner": "67c15a90a656c8b2470737c0096f248be82e2936"
 }
