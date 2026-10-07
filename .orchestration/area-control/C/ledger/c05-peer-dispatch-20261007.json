@@ -1,0 +1,120 @@
+{
+  "schema_version": "c05-peer-dispatch.v1",
+  "area": "C",
+  "recorded_at": "2026-10-07T07:04:54+03:00",
+  "task_packet_id": "H3-C05-EXECUTION-AREA-C-20261007",
+  "worker_mode": "PEER_THREAD",
+  "peer": {
+    "thread_id": "01a11485-dd00-7d10-bc27-d3244c8a632a",
+    "host_id": "local",
+    "creation": "PROJECTLESS_TOP_LEVEL_BOOTSTRAP_ONLY",
+    "initial_model_override": "OMITTED",
+    "routing_correction_sent": true,
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": null,
+    "observed_reasoning": null,
+    "completion_transport": "Git candidate branch and terminal receipt; no chat waiting"
+  },
+  "candidate": {
+    "branch": "execution/h3-c05-current-main-20261007",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-c05-areac-20261007/video-intelligence-pipeline",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/H3-C05-EXECUTION/areaC-20261007-0001.json"
+  },
+  "dispatch_status": "DISPATCH_ACCEPTED_GIT_RECONCILIATION_PENDING",
+  "read_only_helpers": [
+    {
+      "task": "c05_provenance_contract_audit",
+      "mode": "SUBAGENT",
+      "status": "COMPLETED_READ_ONLY",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": null,
+      "observed_reasoning": null,
+      "findings": [
+        "Bind each hit by exact locator and source_sha256 to exactly one manifest entry.",
+        "Identical digest at distinct locators keeps separate occurrence/revision/content identity; ambiguity fails closed.",
+        "Candidate remains MATCHED and non-binding; PTS/timebase only locator provenance.",
+        "retrieval_adapter.retrieve indexes before query; C05 must use query-only semantic-index seam."
+      ]
+    },
+    {
+      "task": "c05_query_purity_audit",
+      "mode": "SUBAGENT",
+      "status": "COMPLETED_READ_ONLY",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": null,
+      "observed_reasoning": null,
+      "findings": [
+        "Existing lower-level query API is read-only and opens SQLite/vector storage read-only.",
+        "Existing tests cover some storage and media side-effect negatives, but C05 needs operation-level spies and unchanged-state assertions for its new path.",
+        "Do not call retrieval_adapter.retrieve because it invokes index_source before query."
+      ]
+    },
+    {
+      "task": "c05_determinism_order_audit",
+      "mode": "SUBAGENT",
+      "status": "COMPLETED_READ_ONLY",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": null,
+      "observed_reasoning": null,
+      "findings": [
+        "Existing query sort is score descending then source SHA UTF-8, exact rational PTS, row id; top-k cutoff ties are expanded then sliced deterministically.",
+        "Preserve generation_id and space_id; test deterministic JSON and equal-score ties.",
+        "query_generation result mapping collapses duplicate identical query strings; define deterministic handling or document this interface behavior."
+      ]
+    },
+    {
+      "task": "c05_cli_contract_audit",
+      "mode": "SUBAGENT",
+      "status": "COMPLETED_READ_ONLY",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": null,
+      "observed_reasoning": null,
+      "findings": [
+        "Add distinct query-multi and preserve query-local.",
+        "Use existing local runtime resolver and compact sorted JSON/error envelope.",
+        "Require persisted manifest, query, no source path, no reindex; add CLI-specific positive and fail-closed tests."
+      ]
+    },
+    {
+      "task": "c05_service_consumer_audit",
+      "mode": "SUBAGENT",
+      "status": "COMPLETED_READ_ONLY",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": null,
+      "observed_reasoning": null,
+      "findings": [
+        "C05 can stay in multi_source_retrieval.py plus CLI; real_source_service hook is conditional only.",
+        "Do not mix query retrieval into preparation/recovery service because those seams probe/refine/index/remove.",
+        "Use semantic-index query seam directly."
+      ]
+    },
+    {
+      "task": "c05_temporal_evidence_critic",
+      "mode": "SUBAGENT",
+      "status": "COMPLETED_READ_ONLY",
+      "requested_model": "gpt-6-luna",
+      "requested_reasoning": "medium",
+      "observed_model": null,
+      "observed_reasoning": null,
+      "findings": [
+        "PTS/timebase and timestamp_human remain locator/display evidence only; never create exact interval/cut/frame boundary or MEASURED semantic claim.",
+        "Locator observation at T_obs is not source content identity/current-path authority; verified digest-bound bytes are required for content authority.",
+        "Suggested negative tests for semantic time-window conversion, timestamp_human promotion, VFR no-FPS conversion, and digest-distinct occurrence identity."
+      ]
+    }
+  ],
+  "constraints": [
+    "No D02 start",
+    "No canonical main mutation",
+    "No global Remaining-Work authority mutation",
+    "No other C05 product writer overlaps candidate worktree"
+  ]
+}

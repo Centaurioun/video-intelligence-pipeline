@@ -1,0 +1,20 @@
+{
+  "schema_version": "c05-h4-readonly-summary.v1",
+  "area": "C",
+  "task_id": "H3-C05",
+  "recorded_at": "2026-10-07T07:04:54+03:00",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "authority_sha": "4fb65f5ed2c6276d40a57b927dc6bf0c4112f2d9",
+  "helper_mode": "SUBAGENT",
+  "all_helpers_completed_read_only": true,
+  "writes_or_tests_performed": false,
+  "findings": {
+    "provenance": "Exact locator + source_sha256 must resolve exactly one manifest entry; duplicate digest at distinct locators preserves occurrence identity; ambiguous/out-of-manifest/path-digest mismatch fails closed.",
+    "query_seam": "Do not use retrieval_adapter.retrieve; it calls index_source before query. Use the semantic-index query-only seam.",
+    "query_purity": "Add operation spies and unchanged-state assertions for C05 path; lower-level tests do not prove full C05 composition purity.",
+    "ordering": "Preserve score-descending, source SHA, rational PTS, row-id tie order and top-k tie behavior; test stable JSON and generation/space IDs. Duplicate identical query text collapses in underlying keyed mapping and needs explicit deterministic handling.",
+    "cli": "Add separate query-multi; preserve query-local; require persisted manifest and no source path/reindex; use existing runtime resolver and compact sorted JSON/error envelope.",
+    "service": "real_source_service hook is conditional; avoid mixing read-only retrieval with preparation/recovery paths that probe/refine/index/remove.",
+    "temporal": "PTS/timebase and timestamp_human remain locator/display evidence only, never exact interval/cut/frame boundary or MEASURED semantic claim; locator observation does not establish content authority."
+  }
+}
