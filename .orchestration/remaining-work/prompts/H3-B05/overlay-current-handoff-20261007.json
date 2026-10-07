@@ -1,0 +1,70 @@
+{
+  "base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "branch": "execution/h3-b05-current-handoff-20261007",
+  "contract_deltas": [],
+  "dependency_heads": {
+    "H3-B04": "73959e08ce962d9d21d294b29a703afc69e54009"
+  },
+  "open_problem_ids": [],
+  "reconciled_at_head": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "reconciled_contract_deltas": [
+    {
+      "contract_ids": [
+        "vip_fvs_retrieval_adapter",
+        "vip_fvs_semantic_index"
+      ],
+      "problem_id": "H3-B04-CD-001",
+      "status": "RECONCILED_TO_VERSIONED_CORE"
+    }
+  ],
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_leases": {
+    "ENV_ADMIN": 1,
+    "FFMPEG_HEAVY": 2,
+    "HEAVY_CPU": 2,
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "MIXED_HEAVY": 1,
+    "MODEL_MPS": 2
+  },
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-B05",
+  "version": "h3-b05-current-main-baux-handoff-overlay-v1.0.0-20261007",
+  "worktree": null,
+  "authority_reconciliation": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+    "tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b",
+    "h3_b05_state": "READY",
+    "h3_b04_state": "VERIFY_READY",
+    "h3_b04_candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "h3_b04_dependency_kind": "HARD_BUILD_DEPENDENCY",
+    "launch_gate": "PASS per current Atlas dependency semantics"
+  },
+  "accepted_baux_handoff": {
+    "controller_ref": "refs/heads/controller/area/B-AUX",
+    "controller_head": "55f8aa08c1d6e8b591e3ff74224e22690608f292",
+    "proposal_ref": ".orchestration/area-control/B-AUX/proposals/b05-v2-handoff-proposal-20261007.json",
+    "handoff_ref": ".orchestration/area-control/B-AUX/receipts/b05-v2-remote-durable-handoff-20261007.json",
+    "source_authority_receipt_ref": ".orchestration/area-control/B-AUX/receipts/b05-v2-source-authority-verification-20261007.json",
+    "package_ref": "refs/heads/baux/b05-v2-implementation-001",
+    "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "portfolio_authority_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "portfolio_authority_head": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "portfolio_authority_candidate_sha": "2d3eee599941f965f88dbfe1506ddc65f26c8302",
+    "source_authorization": "8 exact paths AUTHORIZED_CURRENT; unauthorized-count=0",
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "assigned_tests": "112 passed",
+    "candidate_224": "NOT_RUN",
+    "T4_T5": "NOT_EXECUTED"
+  },
+  "handoff_scope_boundary": {
+    "frozen_h3_b05_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+    "frozen_h3_b05_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+    "baux_candidate_product_merge": "NOT_PART_OF_H3-B05_WRITE_DOMAIN",
+    "canonical_main_mutation": "PROHIBITED",
+    "c05": "REMAINS_LOCKED",
+    "exclusive_path": "src/vip_fvs/cli.py"
+  }
+}

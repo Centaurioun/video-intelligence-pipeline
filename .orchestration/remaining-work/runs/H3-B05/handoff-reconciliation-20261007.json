@@ -1,0 +1,71 @@
+{
+  "schema_version": "remaining-work-b05-handoff-reconciliation.v1",
+  "status": "READY_FOR_INDEPENDENT_LAUNCH_PACKET_GATES",
+  "authority_base": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+    "tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b"
+  },
+  "canonical_main": {
+    "ref": "refs/heads/main",
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "unchanged": true
+  },
+  "baux_package": {
+    "ref": "refs/heads/baux/b05-v2-implementation-001",
+    "sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4"
+  },
+  "baux_handoff": {
+    "controller_ref": "refs/heads/controller/area/B-AUX",
+    "head": "55f8aa08c1d6e8b591e3ff74224e22690608f292",
+    "proposal_status": "READY_FOR_REMAINING_WORK_H3_B05_HANDOFF",
+    "receipt": ".orchestration/area-control/B-AUX/receipts/b05-v2-remote-durable-handoff-20261007.json"
+  },
+  "portfolio_source_authority": {
+    "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "sha": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "candidate_sha": "2d3eee599941f965f88dbfe1506ddc65f26c8302",
+    "authorized_paths": 8,
+    "unlisted_source_paths_authorized": 0,
+    "independent_review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS"
+  },
+  "atlas_gate_reconciliation": {
+    "H3-B04": {
+      "state": "VERIFY_READY",
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "hard_build_dependency_satisfied": true
+    },
+    "H3-B05": {
+      "state": "READY",
+      "launched": false
+    },
+    "H3-C05": {
+      "state": "PLANNED",
+      "locked": true
+    }
+  },
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+    "sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+    "contract_deltas": []
+  },
+  "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json",
+  "launch_overlay_sha256": "ff8631254e00596e84dfec913b2e166f8d2c32e54c5090bcf6a94d298bf66da5",
+  "launch_review_and_exact_verification": "REQUIRED_ON_SAME_FROZEN_CANDIDATE",
+  "scope": {
+    "B_AUX_candidate_integrated_into_H3_B05_product_candidate": false,
+    "canonical_main_mutation": false,
+    "H3_B05_launch_authorized_pending_gates": false,
+    "C05_unlocked": false
+  },
+  "sync_observation": {
+    "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "local_main": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+    "local_main_is_ancestor": true,
+    "local_main_fast_forward_deferred": "main is checked out in other linked worktrees; preserve those worktrees; origin/main remains authoritative current-main input"
+  },
+  "f03_execution_started": false
+}
