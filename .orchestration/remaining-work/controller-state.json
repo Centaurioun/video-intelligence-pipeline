@@ -18,6 +18,19 @@
     "refresh_evidence_sha256": "dd352657948740c2bcfc1fdb44e59288f3e327ed2a9724facf6609f3fe004203",
     "resolution_plan_sha256": "df794d14a41e88a3e4387638791a3d1535daaaf5aac3ba0697670ecb87f80a2e"
   },
+  "g01_gen015_pre_push_checks": {
+    "git_diff_check": "PASS",
+    "new_G01_scope_finding": "NONE_OBSERVED; diff is limited to .orchestration/remaining-work control-plane artifacts",
+    "secret_audit": "PASS_NO_TRACKED_HIGH_CONFIDENCE_MATCHES",
+    "workspace_verifier": "FAIL_ON_INHERITED_BASELINE_FINDINGS",
+    "workspace_verifier_exit_code": 1,
+    "workspace_verifier_findings": [
+      "active worktree branch is not canonical main (controller/area/G is the authorized execution branch)",
+      "reference-pack source/map integrity baseline failure",
+      "prototype .env.local absent or not ignored baseline failure",
+      "four inherited unauthorized src/vip_fvs paths: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py"
+    ]
+  },
   "g02_fresh_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "g02_prior_head_diagnostic_only": "424496b90187d87360a0ae43b428501f2737a1ed",
   "g02_status": "PARKED_PENDING_G01_GEN015_REVIEW_VERIFY_AND_FRESH_PREFLIGHT",
