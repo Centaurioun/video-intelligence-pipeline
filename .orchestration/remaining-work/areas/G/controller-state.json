@@ -23,7 +23,7 @@
     "g01_gen012_lanes": "6/6 independent read-only lanes complete; no G02 product readiness claim; G02 remains parked with three Problems; G03 locked.",
     "g01_gen013_draft": "PASS: 34 exact D05 dependency-closure path/blob matches verified against D01/D03/accepted-D04-successor/D05; hash bindings, JSON parse and diff check pass.",
     "g01_gen013_lanes": "7/7 independent read-only Gen013 lanes complete; 34-path D05 effective closure is bound; no product mutation",
-    "g01_pointer_reconciliation": "PASS: all active G01 aliases point to Gen013; Gen012 receipt explicitly historical and superseded for G02 resume.",
+    "g01_pointer_reconciliation": "PASS: active G01 aliases point to Gen013; Gen009/Gen012 records explicitly historical and superseded for G02 resume.",
     "g01_review": "APPROVE_WITH_LIMITATIONS on exact e8bd134496dca8c692e7ed740c12c82318831b96 / dda38b8f7dbf9b5583880f720a1d94ad4cd6340c; no blocking findings; G02 remains parked",
     "g01_terminal_receipt": "Gen012 control-plane candidate e8bd134496dca8c692e7ed740c12c82318831b96/dda38b8f7dbf9b5583880f720a1d94ad4cd6340c verified; G02 PARKED; G03 LOCKED; no product integration authorized in G01.",
     "g02_a07_focused_collection": "FAILED_EXIT_2_COLLECTION_ERRORS: exact authorized closure still misses macos_stage_b_evidence_constants and macos_stage_b_evidence_seal; diagnostic only, no behavioral result; temporary trial files removed.",
@@ -184,6 +184,7 @@
     "parent_recheck": "Six root commit diffs total 19 unique paths; no pairwise shared changed paths. The lane handoff count of 14 was corrected by direct Git recomputation.",
     "status": "ALL_SIX_READ_ONLY_LANES_COMPLETE"
   },
+  "g01_gen009_terminal_receipt_historical": "Gen009 VERIFIED; exact same candidate 8aca634b7729c23de86471af4125e80e562ec2d4/tree 205a6a2debcfb2242a63e28a8d7e6a736066ae48; review APPROVE_WITH_LIMITATIONS; exact verification VERIFIED_PASS; G02 may begin fresh launch-overlay reconciliation and bounded owner-authorized closure only; G03 LOCKED. Historical only; superseded for current G02 resume by Gen013.",
   "g01_gen010_historical_disposition": {
     "authority_sha": "c97ea074965cf26fa25748e7115568a679d10431",
     "candidate_sha": "844db3437c27dda6f3529642ea9655eba3050e9b",
@@ -324,7 +325,18 @@
   "g01_matrix_sha256": "e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea",
   "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/resolution-plan.json",
   "g01_resolution_sha256": "879fb3713d0cda413c803ac2ddc4f70c48930ae9006b6aa1b2f9744364df87a3",
-  "g01_terminal_receipt": "Gen009 VERIFIED; exact same candidate 8aca634b7729c23de86471af4125e80e562ec2d4/tree 205a6a2debcfb2242a63e28a8d7e6a736066ae48; review APPROVE_WITH_LIMITATIONS; exact verification VERIFIED_PASS; G02 may begin fresh launch-overlay reconciliation and bounded owner-authorized closure only; G03 LOCKED.",
+  "g01_terminal_receipt": {
+    "candidate_sha": null,
+    "candidate_tree": null,
+    "disposition": "CURRENT_GEN013_TERMINAL_PENDING_SAME_CANDIDATE_GATES",
+    "g02_status": "PARKED",
+    "g03_status": "LOCKED",
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/convergence-matrix.json",
+    "review": "PENDING",
+    "run_id": "H3-G01-20261008-GEN-013",
+    "status": "VERIFYING",
+    "verification": "PENDING"
+  },
   "g01_terminal_status": "GEN013_VERIFYING; G02_PARKED; G03_LOCKED",
   "g02_gen008": {
     "area_e_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
