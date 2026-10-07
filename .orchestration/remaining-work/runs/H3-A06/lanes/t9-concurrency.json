@@ -1,0 +1,43 @@
+{
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "lane_id": "H3-A06-T9-CONCURRENCY-ORACLE-20261007",
+  "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+  "verdict": "PARTIAL_CONCURRENCY_COVERAGE_SLOT_POISONING_GAP",
+  "concurrency": {
+    "status": "SUPPORTED_BY_CODE_AND_TEST",
+    "evidence": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py:296-340: one _REGISTRY_LOCK critical section validates and consumes the shared record; invalid exact-handoff checks precede mutation; N4B clears slot 5 without reading it.",
+      "tests/gate0/unit/test_evidence_boundary.py:617-646: legacy-first blocks N4B, N4B-first blocks legacy, N4B slot-reader trap, and terminal record assertions.",
+      "tests/gate0/unit/test_evidence_boundary.py:649-685: barrier-started legacy/N4B direct-helper race asserts exactly one success and exact result by claimant."
+    ],
+    "limitation": "Race exercises the shared helper rather than concurrent seal_n4b end-to-end; claim linearization/one-success property is directly tested."
+  },
+  "invalid_claim_non_consumption": {
+    "status": "SUPPORTED_FOR_NAMED_HANDOFF_IMPOSTORS",
+    "evidence": [
+      "tests/gate0/unit/test_evidence_boundary.py:520-545 copied and reconstructed value-equal handoffs refuse, then the original succeeds.",
+      "tests/gate0/unit/test_evidence_boundary.py:548-564 dead weak referent refuses; legacy claimant still retrieves the original primitive.",
+      "tests/gate0/unit/test_evidence_boundary.py:567-602 stale-generation and unrelated value-equal handoffs refuse without consuming the current original.",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py:330-340 exact weak referent check precedes used-bit/slot mutation."
+    ]
+  },
+  "slot_poisoning": {
+    "status": "GAP",
+    "evidence": [
+      "docs/superpowers/plans blob 5770a349b2b052e201d9c49b78092cb41bb38d39, Task 9 steps 207-210, explicitly names test_slot_poisoning_does_not_change_n4b_primitive_bytes and requires all attacks refuse without consuming the valid original.",
+      "tests/gate0/unit/test_evidence_boundary.py:649-685 has a direct race but no compatibility-slot poisoning test.",
+      "rg scan of tests/gate0/unit/test_evidence_boundary.py, test_evidence_projection.py, test_evidence_seal.py and corresponding source found only slot-5 inspection/clear assertions, no poisoned-slot scenario or assertion that emitted S9 bytes stay bound to handoff.measured_primitive."
+    ],
+    "code_assessment": "seal_n4b claims using the handoff at src/gate0/feasibility/macos_stage_b_evidence_seal.py:73-75 and serializes projection from handoff at :88-89; boundary claim at :329-340 does not read record[5]. Binding checks handoff primitive identity against slot 5 at boundary.py:283, so poison after binding is the relevant falsifier. This supports likely correct behavior but does not replace the missing regression test."
+  },
+  "test_execution": {
+    "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "result": "NOT_RUN: .venv-gate0/bin/pytest does not exist in this worktree; python3 -m pytest also unavailable (No module named pytest). No installation attempted."
+  },
+  "worktree": "/private/tmp/h3-a06-t9-concurrency-20261007",
+  "branch": "agent/area-a/h3-a06-t9-concurrency",
+  "head_before_memo": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "tree_before_memo": "5653314ba59daa818394f78cc17248478fdf9e5b",
+  "memo_path": ".orchestration/remaining-work/runs/H3-A06/lanes/t9-concurrency.json"
+}
