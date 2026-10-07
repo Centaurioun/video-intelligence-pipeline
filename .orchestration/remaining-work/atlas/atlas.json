@@ -16,11 +16,11 @@
     "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
     "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
     "persistent_index_indexer": "875122c70f9b35bd6fae2a68d734f602bb7aeb84",
-    "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+    "persistent_index_search": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87",
     "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
     "vip_fvs_local_semantic": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
     "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
-    "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+    "vip_fvs_coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
     "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
     "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
     "gate3_refinement": "78d6c3b26ee877e11cfadc94a4ba0643a4ad8044",
@@ -35,7 +35,7 @@
     "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
     "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
     "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
-    "vip_fvs_cli": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+    "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
     "vip_fvs_source_adapter": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
     "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
     "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
@@ -724,8 +724,20 @@
       "title": "Implement Task-5 byte-exact SignedImageProjection materialization",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "BUILD_GREEN",
+      "candidate_generation": {
+        "sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+        "tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+        "prompt_core_version": "h3-a03-core-v1.0.0",
+        "overlay_version": "h3-a03-overlay-authority-reconciliation-001-v1.0.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        },
+        "evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-watch-20261007.json#candidate"
+      },
       "dependencies": [
         {
           "node_id": "H3-A02",
@@ -779,7 +791,7 @@
       "title": "Implement Task-6 verifier-controlled same-flow association and N4A handoff wiring",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "PLANNED",
+      "state": "PARKED",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -817,9 +829,11 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/core.md",
       "prompt_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-post-a03-build-green-20261007.json",
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-A04-AUTH-001"
+      ],
       "unlocks": [
         "H3-A05"
       ],
@@ -893,8 +907,20 @@
       "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PLANNED",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+        "tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+        "prompt_core_version": "h3-a06-core-v1.0.0",
+        "overlay_version": "h3-a06-overlay-after-a05-verified-v1.0.0-20261005",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A05",
@@ -934,7 +960,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
       "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "overlay_ref": null,
-      "verification_ref": null,
+      "verification_ref": "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a06-exact-verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A07"
@@ -951,8 +977,21 @@
       "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PLANNED",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+        "tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+        "prompt_core_version": "h3-a07-core-v1.0.0",
+        "overlay_version": "h3-a07-overlay-after-a06-verified-v1.0.0-20261005",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-after-a06-verified-20261005.json",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A06",
@@ -993,7 +1032,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A07/core.md",
       "prompt_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
       "overlay_ref": null,
-      "verification_ref": null,
+      "verification_ref": "docs/agent-runs/run-20261007-p0a-current-main-successor/historical-evidence/a07-exact-verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-G01",
@@ -1166,7 +1205,12 @@
           "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
         }
       ],
-      "produced_contracts": [],
+      "produced_contracts": [
+        {
+          "id": "persistent_index_search",
+          "fingerprint": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87"
+        }
+      ],
       "write_domain": [
         "experiments/persistent_local_index/search.py",
         "experiments/persistent_local_index/tests/test_search.py",
@@ -1190,18 +1234,18 @@
       "title": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "VERIFY_READY",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
         "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
-        "prompt_core_version": "h3-b04-core-v1.0.0",
-        "overlay_version": "h3-b04-overlay-v1.0.0",
+        "prompt_core_version": "h3-b04-core-v1.0.1",
+        "overlay_version": "h3-b04-overlay-contract-delta-003-v1.0.0",
         "contract_fingerprints": {
           "vip_fvs_local_semantic": "851b18616d0b2e338e8221728bcfa5b423462156",
           "vip_fvs_retrieval_adapter": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
           "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
           "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
-          "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+          "persistent_index_search": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87"
         }
       },
       "dependencies": [
@@ -1233,7 +1277,7 @@
         },
         {
           "id": "persistent_index_search",
-          "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+          "fingerprint": "c6159ddd1ddecd79948c7a8d858b52bf2e505c87"
         }
       ],
       "produced_contracts": [
@@ -1261,10 +1305,10 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
-      "prompt_core_sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
-      "verification_ref": null,
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B04/v1.0.1/core.md",
+      "prompt_core_sha256": "e30f84039cb96a98fccf0a56230ff5a38fdc40274fdedab76bcec6879e917901",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-contract-delta-003.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-contract-delta-003/verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-B05",
@@ -1277,8 +1321,22 @@
       "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+        "prompt_core_version": "h3-b05-core-v1.0.1",
+        "overlay_version": "h3-b05-current-main-baux-handoff-overlay-v1.0.0-20261007",
+        "contract_fingerprints": {
+          "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+          "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+          "vip_fvs_cli": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+          "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        },
+        "execution_candidate_sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+        "canonical_adoption_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json"
+      },
       "dependencies": [
         {
           "node_id": "H3-B04",
@@ -1307,7 +1365,16 @@
           "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
         }
       ],
-      "produced_contracts": [],
+      "produced_contracts": [
+        {
+          "id": "vip_fvs_coordinator",
+          "fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5"
+        },
+        {
+          "id": "vip_fvs_cli",
+          "fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
+        }
+      ],
       "write_domain": [
         "src/vip_fvs/cli.py",
         "src/vip_fvs/coordinator.py",
@@ -1318,8 +1385,8 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
       "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
-      "verification_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED",
       "problem_ids": [],
       "unlocks": [
         "H3-C05",
@@ -1606,8 +1673,26 @@
       "title": "Complete product-facing natural-language retrieval across the multi-source index with provenance-rich non-binding candidates",
       "parent_id": "H2-C3",
       "weight": 3,
-      "state": "PLANNED",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+        "prompt_core_version": "h3-c05-core-v1.0.4",
+        "overlay_version": "h3-c05-overlay-contract-delta-004-v1.0.0",
+        "contract_fingerprints": {
+          "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+          "vip_fvs_coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+          "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+          "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+          "vip_fvs_cli_multi_source_query": "25af12177acb56f7a1cc6e431726003038b29fa4",
+          "vip_fvs_multi_source_retrieval": "0e0487815de35efb4050bde6577c6db324148c2e"
+        },
+        "execution_candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "feature_review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
+        "temporal_review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/temporal-evidence-critic-20261007.json"
+      },
       "dependencies": [
         {
           "node_id": "H3-C04",
@@ -1625,7 +1710,7 @@
         },
         {
           "id": "vip_fvs_coordinator",
-          "fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e"
+          "fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5"
         },
         {
           "id": "canonical_contracts",
@@ -1634,9 +1719,26 @@
         {
           "id": "vip_fvs_semantic_index",
           "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        },
+        {
+          "id": "locator_source_observation_semantics_v1",
+          "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+        },
+        {
+          "id": "vip_fvs_cli",
+          "fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
         }
       ],
-      "produced_contracts": [],
+      "produced_contracts": [
+        {
+          "id": "vip_fvs_cli_multi_source_query",
+          "fingerprint": "25af12177acb56f7a1cc6e431726003038b29fa4"
+        },
+        {
+          "id": "vip_fvs_multi_source_retrieval",
+          "fingerprint": "0e0487815de35efb4050bde6577c6db324148c2e"
+        }
+      ],
       "write_domain": [
         "src/vip_fvs/multi_source_retrieval.py",
         "src/vip_fvs/real_source_service.py",
@@ -1646,10 +1748,10 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md",
-      "prompt_core_sha256": "f1bf779439bb640a2411e73b11bbd35958371504922b4089e68495e196e38843",
-      "overlay_ref": null,
-      "verification_ref": null,
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
+      "prompt_core_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-D02",
@@ -2223,8 +2325,24 @@
       "title": "Build bounded synthetic/generated workload, fault, restart, and recovery apparatus against current index/FVS surfaces",
       "parent_id": "H2-F2",
       "weight": 2,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+        "prompt_core_version": "h3-f02-core-v1.0.0",
+        "overlay_version": "h3-f02-launch-overlay-v3",
+        "contract_fingerprints": {
+          "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+          "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+          "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+          "gate2_faults_candidate": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+          "gate2_workload_candidate": "07a009b09890f7bede1087874e9242e064d8aacb",
+          "gate2_model_candidate": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+          "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-F01",
@@ -2292,7 +2410,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F02/core.md",
       "prompt_core_sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
       "overlay_ref": null,
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F02/verification/candidate-generation-2/verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-F03"
@@ -2304,8 +2422,27 @@
       "title": "Produce bounded scale/restart/performance evidence and mechanism decision without preselecting ANN/queue/cache services",
       "parent_id": "H2-F2",
       "weight": 2,
-      "state": "PLANNED",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+        "prompt_core_version": "h3-f03-core-v1.0.0",
+        "overlay_version": "h3-f03-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+          "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+          "gate2_decision_candidate": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e",
+          "gate2_verify_candidate": "a692e5036a8d5c75251b1c2416bbafda5ead2368",
+          "gate2_cli_candidate": "ce1004bca5a5912dc08abc29f2ea4609fda58d87",
+          "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+          "gate2_discrimination_candidate": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3",
+          "gate2_disposition_schema_candidate": "c2052f28b8bd6e9e12eae0903269cc095d264e9e"
+        },
+        "evidence_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#candidate"
+      },
       "dependencies": [
         {
           "node_id": "H3-F02",
@@ -2375,7 +2512,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F03/core.md",
       "prompt_core_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
       "overlay_ref": null,
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED",
       "problem_ids": [],
       "unlocks": [
         "H3-G01",
@@ -2555,8 +2692,26 @@
       "title": "Add an explicit retrieval query-modality envelope and future image/video-reference seams without provider/model expansion",
       "parent_id": "H2-D1",
       "weight": 2,
-      "state": "PLANNED",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+        "prompt_core_version": "h3-d02-core-v1.0.1",
+        "overlay_version": "h3-d02-current-main-c05-materialized-overlay-v1.0.0-20261007",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+          "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+          "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+          "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62",
+          "vip_fvs_query_modality": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+          "vip_fvs_retrieval_adapter_query_envelope": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+          "vip_fvs_cli_query_modality": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+        },
+        "execution_candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "feature_review_ref": ".orchestration/remaining-work/runs/H3-D02/reviews/final-feature-review-20261007.json",
+        "temporal_review_ref": ".orchestration/remaining-work/runs/H3-D02/reviews/temporal-evidence-critic-20261007.json"
+      },
       "dependencies": [
         {
           "node_id": "H3-C05",
@@ -2585,7 +2740,20 @@
           "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
       ],
-      "produced_contracts": [],
+      "produced_contracts": [
+        {
+          "id": "vip_fvs_query_modality",
+          "fingerprint": "7db721771a0cadfa0961ef6ce1f6386c17604878"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter_query_envelope",
+          "fingerprint": "0f0268d83da4ff6c06c45ad54d85070071d6e155"
+        },
+        {
+          "id": "vip_fvs_cli_query_modality",
+          "fingerprint": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+        }
+      ],
       "write_domain": [
         "src/vip_fvs/retrieval_adapter.py",
         "src/vip_fvs/query_modality.py",
@@ -2597,8 +2765,8 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md",
       "prompt_core_sha256": "cc4a963c8c57eb88429be78eaa4b418fd8747682feebde305d62e6e4d3b3baf0",
-      "overlay_ref": null,
-      "verification_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D02/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-D02/fresh-verification-20261007/verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-D05"
@@ -2745,7 +2913,7 @@
       "title": "Build benchmark-ready local harness on synthetic/generated fixtures only; no real benchmark or winner claim",
       "parent_id": "H2-D2",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -2799,7 +2967,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
       "prompt_core_sha256": "4e9428b31f108edbcc2ebdbd9da276d8978f66266d9499cd7327405f82523bbd",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -2807,5 +2975,13 @@
         "H3-G03"
       ]
     }
-  ]
+  ],
+  "contract_fingerprints": {
+    "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+    "vip_fvs_multi_source_retrieval": "0e0487815de35efb4050bde6577c6db324148c2e",
+    "vip_fvs_cli_multi_source_query": "25af12177acb56f7a1cc6e431726003038b29fa4",
+    "vip_fvs_query_modality": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+    "vip_fvs_retrieval_adapter_query_envelope": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+    "vip_fvs_cli_query_modality": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+  }
 }
