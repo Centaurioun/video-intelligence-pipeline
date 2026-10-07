@@ -1,0 +1,50 @@
+{
+  "schema_version": "area-g-final-handoff.v1",
+  "handoff_id": "AREA-G-H3-G02-A07-IMPORT-BOUNDARY-GEN008-20261007-001",
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "status": "PARKED_OWNER_BOUNDARY",
+  "recorded_at_utc": "2026-10-07T19:42:16Z",
+  "current_portfolio_authority_sha": "cb398e65e7cc065cf3577007797575fa23526e13",
+  "current_portfolio_authority_tree": "10dcafff9d5c5fdd6f985bd28149c7259417b8c0",
+  "g01": {
+    "generation": "H3-G01-20261007-GEN-008",
+    "candidate_sha": "6398fb2a5b80a62e077c8f524d63b057ce998cc6",
+    "candidate_tree": "92a0b97532203bac934660c85c9824be9024439c",
+    "matrix_sha256": "10cb06443d4e693302839171335076b9324e5a4c8f88de173897d218a6e3071a",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "authority_sha": "cb398e65e7cc065cf3577007797575fa23526e13",
+    "gen007_superseded_for_resume": true
+  },
+  "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+  "owner_boundary_blob_oid": "05a67fb1fde841c207fa18ec234ff47d506f76f5",
+  "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
+  "exact_unresolved_paths": [
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
+    }
+  ],
+  "g02": {
+    "status": "PARKED",
+    "branch": "execution/h3-g02-integration-gen2-20261007",
+    "head": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+    "product_candidate": null,
+    "last_trial": "COLLECTION_EXIT_2_MISSING_IMPORTS; temporary paths removed; no behavioral result"
+  },
+  "g03": {
+    "status": "LOCKED",
+    "reason": "G02 is not VERIFIED and Portfolio marks G02 PARKED."
+  },
+  "area_g_disposition": {
+    "do_not_resume_g02_or_g03_before_owner_resolution": true,
+    "no_path_set_widening": true,
+    "canonical_main_mutated": false,
+    "gate_promotion": false
+  },
+  "next_action": "Wait for owner resolution of the exact path/blob boundary. After resolution, create a current G01 authority refresh with fresh review and exact verification before resuming G02."
+}

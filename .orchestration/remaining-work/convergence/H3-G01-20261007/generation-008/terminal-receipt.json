@@ -1,0 +1,41 @@
+{
+  "schema_version": "h3-g01-terminal-receipt.v1",
+  "run_id": "H3-G01-20261007-GEN-008",
+  "status": "VERIFIED_CONTROL_PLANE_REFRESH; G02_PARKED_OWNER_BOUNDARY; G03_LOCKED",
+  "candidate_sha": "6398fb2a5b80a62e077c8f524d63b057ce998cc6",
+  "candidate_tree": "92a0b97532203bac934660c85c9824be9024439c",
+  "base_sha": "113a912c80e13d05cfa4095bbf0c16b108667e0b",
+  "authority_sha": "cb398e65e7cc065cf3577007797575fa23526e13",
+  "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/convergence-matrix.json",
+  "matrix_sha256": "10cb06443d4e693302839171335076b9324e5a4c8f88de173897d218a6e3071a",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/launch-overlay.json",
+  "launch_overlay_sha256": "8e8045ccb3d5bd0e87a2a5ac942cf126a111fb4ad3fcfb5aa48069b3ce0f13bc",
+  "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/resolution-plan.json",
+  "resolution_plan_sha256": "04418fd2ced3a4874d7322745af1f90572ce6a9f7d6ed8dd7be458d7e5f7210c",
+  "refresh_evidence_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/refresh-evidence.json",
+  "refresh_evidence_sha256": "4c7972639b85c5603a4dd24c643ae2058cc26bb9122b508349c910497e876e89",
+  "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/fresh-review.json",
+  "review": "APPROVE",
+  "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/exact-verification.json",
+  "verification": "VERIFIED_PASS",
+  "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+  "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
+  "owner_boundary_blob_oid": "05a67fb1fde841c207fa18ec234ff47d506f76f5",
+  "missing_a07_blobs": [
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
+    }
+  ],
+  "g02": "PARKED_OWNER_BOUNDARY; no product integration candidate",
+  "g03": "LOCKED_HARD_BUILD_G02",
+  "canonical_main_mutated": false,
+  "product_paths_changed": false,
+  "gate_promotion": false,
+  "next_action": "Wait for owner resolution of exact A07 path/blob boundary. Only after resolution refresh G01 against new authority, obtain new review and exact verification, then consider resuming G02."
+}

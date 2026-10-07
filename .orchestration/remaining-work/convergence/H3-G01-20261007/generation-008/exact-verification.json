@@ -1,0 +1,38 @@
+{
+  "schema_version": "h3-g01-exact-verification.v1",
+  "run_id": "H3-G01-20261007-GEN-008",
+  "disposition": "VERIFIED_PASS",
+  "candidate_sha": "6398fb2a5b80a62e077c8f524d63b057ce998cc6",
+  "candidate_tree": "92a0b97532203bac934660c85c9824be9024439c",
+  "authority_sha": "cb398e65e7cc065cf3577007797575fa23526e13",
+  "main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "artifact_sha256": {
+    "convergence-matrix.json": "10cb06443d4e693302839171335076b9324e5a4c8f88de173897d218a6e3071a",
+    "launch-overlay.json": "8e8045ccb3d5bd0e87a2a5ac942cf126a111fb4ad3fcfb5aa48069b3ce0f13bc",
+    "resolution-plan.json": "04418fd2ced3a4874d7322745af1f90572ce6a9f7d6ed8dd7be458d7e5f7210c",
+    "refresh-evidence.json": "4c7972639b85c5603a4dd24c643ae2058cc26bb9122b508349c910497e876e89"
+  },
+  "checks": {
+    "four_json_artifacts_parse": true,
+    "resolution_matrix_raw_sha256_matches": true,
+    "resolution_overlay_raw_sha256_matches": true,
+    "overlay_matrix_raw_sha256_matches": true,
+    "all_six_root_sha_tree_objects_match_current_atlas_verified_entries": true,
+    "all_six_active_atlas_authority_refs_use_cb398e65": true,
+    "owner_boundary_blob_and_raw_sha256_match": true,
+    "owner_application_blob_and_sha256_match_atlas_root_and_g02_node": true,
+    "two_exact_missing_a07_blob_oids_match_boundary": true,
+    "gen007_superseded_for_resume": true,
+    "g02_parked_g03_locked": true,
+    "all_eight_integration_steps_deferred": true,
+    "changed_paths_are_only_four_gen008_control_plane_json_files": true,
+    "no_src_tests_schemas_paths_changed": true,
+    "origin_main_unchanged": true,
+    "git_diff_check": "PASS"
+  },
+  "tests_run": false,
+  "verification_lane_id": "G01-GEN008-EXACT-VERIFY",
+  "verifier_model": "gpt-6-luna",
+  "reasoning": "medium",
+  "verification_notes": "24/24 exact checks passed; artifact/provenance verification only, no product tests or mutations."
+}
