@@ -1,0 +1,147 @@
+"""Deterministic, fail-closed validation for F03 evidence envelopes."""
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import Counter
+from typing import Any, Mapping
+
+_EVIDENCE_CLASSES = {
+    "MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED",
+    "EDITORIAL_INFERENCE", "NOT_OBSERVED",
+}
+_CONTRACT_FIELDS = {"dependency_heads", "preregistration_digest", "freeze_digest", "workload_digest", "config_digest",
+                    "fault_schedule_digest", "metric_definitions", "decision_digest", "candidate"}
+
+
+def canonical_digest(value: Any) -> str:
+    """SHA-256 of canonical UTF-8 JSON (sorted keys, compact separators)."""
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                         allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate identity, carriers and decision binding; any defect rejects the envelope."""
+    errors: list[str] = []
+    if not isinstance(evidence, Mapping) or not isinstance(expected_contract, Mapping):
+        errors.append("evidence and expected_contract must be objects")
+        return _result(errors)
+    if set(expected_contract) != _CONTRACT_FIELDS:
+        errors.append("expected contract is incomplete or has unknown fields")
+    for key in ("preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest"):
+        value = expected_contract.get(key)
+        if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+            errors.append(f"invalid {key}")
+    deps = expected_contract.get("dependency_heads")
+    if not isinstance(deps, Mapping) or set(deps) != {"F01", "F02"} or any(
+        not isinstance(v, Mapping) or len(v.get("sha", "")) != 40 or len(v.get("tree", "")) != 40
+        for v in deps.values()
+    ):
+        errors.append("invalid dependency heads")
+    candidate = expected_contract.get("candidate")
+    if not isinstance(candidate, Mapping) or any(
+        not isinstance(candidate.get(k), str) or len(candidate[k]) != 40 or any(c not in "0123456789abcdef" for c in candidate[k])
+        for k in ("sha", "tree")
+    ):
+        errors.append("invalid candidate identity")
+    digest = expected_contract.get("decision_digest")
+    if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+        errors.append("invalid expected decision digest")
+    metrics = expected_contract.get("metric_definitions")
+    if not isinstance(metrics, Mapping) or not metrics:
+        errors.append("invalid metric definitions")
+    else:
+        for name, definition in metrics.items():
+            if not isinstance(definition, Mapping):
+                errors.append(f"invalid definition for {name}")
+                continue
+            unit = definition.get("unit")
+            if not isinstance(unit, str) or not unit:
+                errors.append(f"invalid unit for {name}")
+            reps = definition.get("repetitions")
+            if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1:
+                errors.append(f"invalid repetitions for {name}")
+            limits = [definition.get(k) for k in ("min", "max") if k in definition]
+            if not limits or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in limits):
+                errors.append(f"invalid numeric bounds for {name}")
+    for key in ("dependency_heads", "preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest", "metric_definitions"):
+        if evidence.get(key) != expected_contract.get(key):
+            errors.append(f"{key} identity mismatch")
+    observations = evidence.get("observations")
+    if not isinstance(observations, list):
+        errors.append("observations must be an array")
+        observations = []
+    counts: Counter[str] = Counter()
+    repetitions_seen: dict[str, set[int]] = {}
+    for item in observations:
+        if not isinstance(item, Mapping):
+            errors.append("observation must be an object")
+            continue
+        metric = item.get("metric_id")
+        definition = metrics.get(metric) if isinstance(metrics, Mapping) else None
+        if not isinstance(definition, Mapping):
+            errors.append("unknown metric carrier")
+            continue
+        counts[metric] += 1
+        if item.get("unit") != definition.get("unit"):
+            errors.append(f"carrier unit mismatch for {metric}")
+        if item.get("status") not in {"MEASURED", "NOT_OBSERVED"}:
+            errors.append(f"invalid evidence status for {metric}")
+        if item.get("evidence_class") is not None and item.get("evidence_class") not in _EVIDENCE_CLASSES:
+            errors.append(f"invalid evidence class for {metric}")
+        if item.get("status") == "MEASURED" and item.get("evidence_class") != "MEASURED":
+            errors.append(f"non-measured evidence class for measured carrier {metric}")
+        if item.get("status") == "NOT_OBSERVED" and item.get("evidence_class") is not None:
+            errors.append(f"NOT_OBSERVED must not claim an evidence class for {metric}")
+        for key in ("preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest"):
+            if item.get(key) != expected_contract.get(key):
+                errors.append(f"carrier {key} mismatch for {metric}")
+        if item.get("dependency_heads") != expected_contract.get("dependency_heads"):
+            errors.append(f"carrier dependency heads mismatch for {metric}")
+        if item.get("candidate") != expected_contract.get("candidate"):
+            errors.append(f"candidate identity mismatch for {metric}")
+        dependency_id = item.get("dependency_id")
+        carrier_path = item.get("carrier_path")
+        if isinstance(dependency_id, str) and "attempt4" in dependency_id.lower().replace("-", "").replace("_", ""):
+            errors.append(f"historical Attempt-4 cannot provide a current carrier for {metric}")
+        if isinstance(carrier_path, str) and "attempt-4" in carrier_path.lower():
+            errors.append(f"historical Attempt-4 path cannot provide a current carrier for {metric}")
+        if item.get("status") == "MEASURED":
+            carrier_hash = item.get("carrier_sha256")
+            if not isinstance(item.get("carrier_path"), str) or not isinstance(carrier_hash, str) or len(carrier_hash) != 64 or any(c not in "0123456789abcdef" for c in carrier_hash):
+                errors.append(f"measured carrier provenance missing for {metric}")
+        elif "value" in item or item.get("carrier_path") is not None or item.get("carrier_sha256") is not None:
+            errors.append(f"NOT_OBSERVED carrier contains measured value/provenance for {metric}")
+        value = item.get("value")
+        if item.get("status") == "MEASURED" and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            errors.append(f"missing numeric carrier for {metric}")
+        if isinstance(item.get("repetition"), bool) or not isinstance(item.get("repetition"), int):
+            errors.append(f"invalid repetition index for {metric}")
+        elif not isinstance(definition.get("repetitions"), int) or item["repetition"] < 0 or item["repetition"] >= definition["repetitions"]:
+            errors.append(f"repetition index outside contract for {metric}")
+        else:
+            seen = repetitions_seen.setdefault(metric, set())
+            if item["repetition"] in seen:
+                errors.append(f"duplicate repetition index for {metric}")
+            seen.add(item["repetition"])
+    if isinstance(metrics, Mapping):
+        for metric in metrics:
+            reps = metrics[metric].get("repetitions", 0)
+            if counts[metric] != reps:
+                errors.append(f"carrier repetition count mismatch for {metric}")
+    if evidence.get("decision_digest") != expected_contract.get("decision_digest"):
+        errors.append("decision digest mismatch")
+    if evidence.get("version") != "f03-evidence.v1":
+        errors.append("unsupported evidence envelope version")
+    return _result(errors)
+
+
+def _result(errors: list[str]) -> dict[str, Any]:
+    return {
+        "verified": not errors,
+        "errors": errors,
+        "production_eligible": False,
+        "gate_promotion": False,
+        "mechanism_adopted": False,
+    }
