@@ -6,13 +6,14 @@ import json
 import math
 from collections import Counter
 from pathlib import Path
+from pathlib import Path
 from typing import Any, Mapping
 
 _EVIDENCE_CLASSES = {
     "MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED",
     "EDITORIAL_INFERENCE", "NOT_OBSERVED",
 }
-_CONTRACT_FIELDS = {"dependency_heads", "preregistration_digest", "freeze_digest", "workload_digest", "config_digest",
+_CONTRACT_FIELDS = {"dependency_heads", "preregistration_path", "preregistration_digest", "freeze_digest", "workload_digest", "config_digest",
                     "fault_schedule_digest", "metric_definitions", "decision_digest", "candidate"}
 
 
@@ -47,6 +48,8 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
         for k in ("sha", "tree")
     ):
         errors.append("invalid candidate identity")
+    elif isinstance(deps, Mapping) and candidate != deps.get("F02"):
+        errors.append("candidate must match the pinned F02 head")
     digest = expected_contract.get("decision_digest")
     if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
         errors.append("invalid expected decision digest")
@@ -67,16 +70,58 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
             limits = [definition.get(k) for k in ("min", "max") if k in definition]
             if not limits or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in limits):
                 errors.append(f"invalid numeric bounds for {name}")
-    for key in ("dependency_heads", "preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest", "metric_definitions"):
+    root = Path(carrier_root).resolve() if carrier_root is not None else None
+    prereg_path_value = expected_contract.get("preregistration_path")
+    if not isinstance(prereg_path_value, str) or not prereg_path_value:
+        errors.append("invalid preregistration path")
+    elif root is None:
+        errors.append("carrier root required to verify preregistration")
+    else:
+        relative_prereg = Path(prereg_path_value)
+        resolved_prereg = (root / relative_prereg).resolve()
+        if relative_prereg.is_absolute() or not resolved_prereg.is_relative_to(root):
+            errors.append("preregistration path escapes evidence root")
+        else:
+            try:
+                prereg_bytes = resolved_prereg.read_bytes()
+                if hashlib.sha256(prereg_bytes).hexdigest() != expected_contract.get("preregistration_digest"):
+                    errors.append("preregistration digest does not match carrier")
+                preregistration = json.loads(prereg_bytes)
+                repetitions = preregistration.get("workload", {}).get("repetitions")
+                prereg_metrics = preregistration.get("metrics")
+                if isinstance(repetitions, bool) or not isinstance(repetitions, int) or repetitions < 1 or not isinstance(prereg_metrics, list):
+                    errors.append("preregistration workload or metrics are invalid")
+                else:
+                    derived: dict[str, dict[str, Any]] = {}
+                    for item in prereg_metrics:
+                        if not isinstance(item, Mapping) or not isinstance(item.get("metric_id"), str):
+                            errors.append("preregistration metric definition is invalid")
+                            continue
+                        metric_id = item["metric_id"]
+                        definition: dict[str, Any] = {
+                            "unit": item.get("unit"), "min": item.get("bound_min", 0),
+                            "max": item.get("bound_max"), "repetitions": repetitions,
+                        }
+                        if "deficit_class" in item:
+                            definition["deficit_class"] = item["deficit_class"]
+                        if metric_id in derived:
+                            errors.append(f"duplicate preregistration metric {metric_id}")
+                        derived[metric_id] = definition
+                    if derived != metrics:
+                        errors.append("metric definitions are not preregistration-derived")
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+                errors.append("preregistration unavailable or invalid JSON")
+    for key in ("dependency_heads", "preregistration_path", "preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest", "metric_definitions"):
         if evidence.get(key) != expected_contract.get(key):
             errors.append(f"{key} identity mismatch")
+    if evidence.get("candidate") != expected_contract.get("candidate"):
+        errors.append("candidate identity mismatch")
     observations = evidence.get("observations")
     if not isinstance(observations, list):
         errors.append("observations must be an array")
         observations = []
     counts: Counter[str] = Counter()
     repetitions_seen: dict[str, set[int]] = {}
-    root = Path(carrier_root).resolve() if carrier_root is not None else None
     for item in observations:
         if not isinstance(item, Mapping):
             errors.append("observation must be an object")

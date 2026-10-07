@@ -18,15 +18,16 @@ for item in prereg["metrics"]:
     metric_rows = [row for row in measurements if row["metric_id"] == item["metric_id"]]
     metric_definitions[item["metric_id"]] = {
         "unit": item["unit"],
-        "min": 0,
+        "min": item.get("bound_min", 0),
         "max": item["bound_max"],
-        "repetitions": len(metric_rows),
+        "repetitions": prereg["workload"]["repetitions"],
     }
 
 candidate = receipt["dependencies"]["F02"]
 contract = {
     "dependency_heads": receipt["dependencies"],
     "candidate": candidate,
+    "preregistration_path": "preregistration.json",
     "preregistration_digest": preregistration_digest,
     "freeze_digest": receipt["preregistration"]["freeze_digest"],
     "workload_digest": receipt["workload_digest"],
@@ -37,7 +38,10 @@ contract = {
 }
 observations = []
 for measurement in measurements:
-    observations.append({
+    repeat_count = metric_definitions[measurement["metric_id"]]["repetitions"]
+    repetitions = range(1, repeat_count + 1) if measurement["status"] == "NOT_OBSERVED" else (measurement["repetition"],)
+    for repetition in repetitions:
+        observations.append({
         "metric_id": measurement["metric_id"],
         "status": measurement["status"],
         "value": measurement["value"],
@@ -48,7 +52,7 @@ for measurement in measurements:
         "dependency_id": measurement["dependency_id"],
         "candidate_sha": candidate["sha"],
         "candidate_tree": candidate["tree"],
-        "repetition": measurement["repetition"],
+        "repetition": repetition,
         "dependency_heads": receipt["dependencies"],
         "candidate": candidate,
         "preregistration_digest": preregistration_digest,

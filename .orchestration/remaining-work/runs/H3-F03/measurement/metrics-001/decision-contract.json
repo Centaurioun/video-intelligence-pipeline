@@ -33,13 +33,13 @@
     "materialization_latency": {
       "max": 30000,
       "min": 0,
-      "repetitions": 1,
+      "repetitions": 2,
       "unit": "milliseconds"
     },
     "peak_memory": {
       "max": 100000000,
       "min": 0,
-      "repetitions": 1,
+      "repetitions": 2,
       "unit": "bytes"
     },
     "restart_recovery_wall_time": {
@@ -50,5 +50,6 @@
     }
   },
   "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+  "preregistration_path": "preregistration.json",
   "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
 }

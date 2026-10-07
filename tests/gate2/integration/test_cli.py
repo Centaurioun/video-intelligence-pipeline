@@ -23,17 +23,23 @@ def _fixtures(tmp_path: Path, *, extra_evidence: dict | None = None) -> tuple[Pa
         "F01": {"sha": "1" * 40, "tree": "2" * 40},
         "F02": {"sha": "3" * 40, "tree": "4" * 40},
     }
-    candidate = {"sha": "5" * 40, "tree": "6" * 40}
+    candidate = dependencies["F02"]
     definitions = {
         "restart_recovery_wall_time": {
             "unit": "milliseconds", "min": 0, "max": 30_000,
             "repetitions": 2, "deficit_class": "C5-recovery-time",
         },
     }
+    preregistration_path = tmp_path / "preregistration.json"
+    preregistration = {"workload": {"repetitions": 2}, "metrics": [
+        {"metric_id": "restart_recovery_wall_time", "unit": "milliseconds", "bound_max": 30_000},
+    ]}
+    preregistration_path.write_text(json.dumps(preregistration), encoding="utf-8")
     contract = {
         "dependency_heads": dependencies,
         "candidate": candidate,
-        "preregistration_digest": "a" * 64,
+        "preregistration_path": "preregistration.json",
+        "preregistration_digest": hashlib.sha256(preregistration_path.read_bytes()).hexdigest(),
         "freeze_digest": "b" * 64,
         "workload_digest": "c" * 64,
         "config_digest": "d" * 64,

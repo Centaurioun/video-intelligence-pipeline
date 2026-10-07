@@ -39,6 +39,7 @@ def cmd_decide(args: argparse.Namespace) -> int:
     contract = _read_json(args.contract)
     allowed_evidence = {
         "version", "dependency_heads", "preregistration_digest", "freeze_digest",
+        "preregistration_path",
         "workload_digest", "config_digest", "fault_schedule_digest",
         "metric_definitions", "decision_digest", "candidate", "observations",
     }

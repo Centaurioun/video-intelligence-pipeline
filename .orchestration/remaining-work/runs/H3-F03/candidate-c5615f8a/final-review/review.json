@@ -1,0 +1,50 @@
+{
+  "schema_version": "h3-f03-feature-review.v1",
+  "task": "H3_F03_SCALE_RESTART_MECHANISM_DISPOSITION_EXECUTION",
+  "lane_id": "H3-F03-FINAL-FEATURE-REVIEW-C5615F8-20261007",
+  "candidate": {
+    "sha": "c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca",
+    "tree": "4e4dfe32312d284bcd292dc802f4b72a59dbf405",
+    "worktree": "/private/tmp/h3-f03-review-c5615f8",
+    "working_tree_before_memo": "CLEAN"
+  },
+  "disposition": "REJECT",
+  "findings": [
+    {
+      "id": "H3-F03-REVIEW-C5615F8-001",
+      "severity": "HIGH",
+      "path": "src/gate2/cli.py",
+      "lines": "37-72,84-95",
+      "finding": "The CLI takes the expected contract as an arbitrary caller-provided JSON file, and verify_evidence only checks that preregistration_digest is a 64-character hex value equal across that file and the envelope. It never reads or hashes the preregistration artifact, nor verifies that metric_definitions and deficit_class are derived from the artifact whose digest is named. The CLI then uses each contract-provided deficit_class as the decision classification. A caller can therefore provide a self-consistent fabricated contract and carrier set, select a mapped class, cross its bound, and obtain BR-8 eligibility without any preregistration binding. This defeats the frozen preregistration/classification authority required by the decision path.",
+      "required_action": "Bind verification to the actual preregistration artifact bytes (and derive/check definitions and classification from that verified artifact), or accept only a trusted frozen contract identity sourced from the authorized run receipt. Add a negative CLI test proving a caller cannot change class/bounds while retaining a nominal preregistration digest and reach BR-8."
+    },
+    {
+      "id": "H3-F03-REVIEW-C5615F8-002",
+      "severity": "MEDIUM",
+      "path": "src/gate2/verify.py",
+      "lines": "70-72",
+      "finding": "The envelope-level candidate field is never compared to expected_contract.candidate. Per-observation candidate identities are checked, so this does not change the current disposition, but verify can return verified=true for an envelope whose declared top-level candidate contradicts every verified observation and the frozen contract.",
+      "required_action": "Require evidence.candidate to equal expected_contract.candidate and cover a mismatched top-level candidate in the verifier tests."
+    }
+  ],
+  "checks": {
+    "frozen_core_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+    "frozen_core_hash_result": "MATCH",
+    "dependency_heads": {
+      "F01": {"sha": "cf8567cbbba321e79059b5e029e58c326dee9d01", "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"},
+      "F02": {"sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee", "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"}
+    },
+    "current_receipt_cli_decide": "BR-7; notes report one or more preregistered metric carriers absent",
+    "current_receipt_cli_verify": "verified=true",
+    "not_observed": "peak_memory and materialization_latency remain null NOT_OBSERVED and lead to BR-7",
+    "adoption_and_promotion": "all nine mechanism rows adopted=false; production_eligible=false; gate_promotion=false",
+    "carrier_checks": "actual raw carrier file bytes, hashes, values, units, repetitions, and root containment are verified",
+    "closed_schema": "schemas/gate2/disposition.json is closed; current serialized BR-7 output conforms"
+  },
+  "tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_decision.py tests/gate2/unit/test_verify.py tests/gate2/integration/test_cli.py tests/gate2/integration/test_scale_restart_decision.py",
+    "result": "36 passed",
+    "qualification": "The current receipt-to-CLI path was also run directly and returned BR-7 with all safety flags false. Existing tests do not establish that contract metric definitions/classifications originate in the named preregistration artifact."
+  },
+  "memo_path": ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-review/review.json"
+}

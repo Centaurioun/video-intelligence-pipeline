@@ -14,16 +14,24 @@ def _digest(value):
 
 @pytest.fixture
 def bound_pair(tmp_path):
+    preregistration = {
+        "workload": {"repetitions": 3},
+        "metrics": [{"metric_id": "startup_ms", "unit": "ms", "bound_max": 1000}],
+    }
+    preregistration_path = tmp_path / "preregistration.json"
+    preregistration_path.write_text(json.dumps(preregistration), encoding="utf-8")
+    preregistration_digest = hashlib.sha256(preregistration_path.read_bytes()).hexdigest()
     contract = {
         "dependency_heads": {"F01": {"sha": "a" * 40, "tree": "b" * 40}, "F02": {"sha": "c" * 40, "tree": "d" * 40}},
-        "preregistration_digest": "e" * 64,
+        "preregistration_path": "preregistration.json",
+        "preregistration_digest": preregistration_digest,
         "freeze_digest": "f" * 64,
         "workload_digest": "1" * 64,
         "config_digest": "2" * 64,
         "fault_schedule_digest": "3" * 64,
         "metric_definitions": {"startup_ms": {"unit": "ms", "min": 0, "max": 1000, "repetitions": 3}},
         "decision_digest": "4" * 64,
-        "candidate": {"sha": "6" * 40, "tree": "7" * 40},
+        "candidate": {"sha": "c" * 40, "tree": "d" * 40},
     }
     observations = []
     for i in range(1, 4):
@@ -143,3 +151,31 @@ def test_dependency_source_must_be_pinned_or_a_pinned_composite(bound_pair):
     result = verify_evidence(evidence, contract, carrier_root=root)
     assert result["verified"] is False
     assert any("unknown dependency source" in error for error in result["errors"])
+
+
+def test_rejects_forged_contract_bounds_or_classes_even_when_envelope_matches(bound_pair):
+    contract, evidence, root = bound_pair
+    for field_value in ({"max": 999999}, {"deficit_class": "C5-recovery-time"}):
+        forged = copy.deepcopy(contract)
+        forged["metric_definitions"]["startup_ms"].update(field_value)
+        forged_evidence = copy.deepcopy(evidence)
+        forged_evidence["metric_definitions"] = copy.deepcopy(forged["metric_definitions"])
+        result = verify_evidence(forged_evidence, forged, carrier_root=root)
+        assert result["verified"] is False
+        assert any("preregistration-derived" in error for error in result["errors"])
+
+
+def test_rejects_envelope_top_level_candidate_mismatch(bound_pair):
+    contract, evidence, root = bound_pair
+    evidence["candidate"] = {"sha": "8" * 40, "tree": "9" * 40}
+    result = verify_evidence(evidence, contract, carrier_root=root)
+    assert result["verified"] is False
+    assert any("candidate identity mismatch" in error for error in result["errors"])
+
+
+def test_preregistration_bytes_must_match_pinned_digest(bound_pair):
+    contract, evidence, root = bound_pair
+    (root / "preregistration.json").write_text("{}", encoding="utf-8")
+    result = verify_evidence(evidence, contract, carrier_root=root)
+    assert result["verified"] is False
+    assert any("preregistration digest does not match" in error for error in result["errors"])
