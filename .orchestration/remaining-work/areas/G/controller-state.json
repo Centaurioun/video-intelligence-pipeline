@@ -9,7 +9,7 @@
     "a07_owner_support_recheck": "PASS: current authority 5925 authorization SHA256 daee6da057b39359b8ccbd79aa5d572192358f3f77cc75076842a2f4028584a3; all 8 exact blob OIDs match A05/A06/A07 and are absent from G02 base 2188c5a.",
     "area_e_fresh_ref": "PASS: fetched origin/controller/area/E; current ref contains H3-E05 v1.0.1 acceptance HANDOFF-20261007-E-G02-E05-SCOPE-001-RESOLVED-G01; exact candidate e52b91d38a9f9c6651a4203eccbe59b03d908905/tree 890816e1cd1913fed7f745bf798957c7873d816f; APPROVE/NO_BLOCKING_FINDINGS and VERIFIED_PASS.",
     "canonical_main_mutated": false,
-    "execution_branch_sync": "PASS: Gen012 receipts committed/pushed as 052a6444357cada09ccd3f477ca54eccf3bed680; G02 Gen008 overlay/manifest/preflight committed/pushed as 3900dbeea284fcb53a4a1f564a798efd56952682; product mutation not yet started.",
+    "execution_branch_sync": "PASS: Gen015 receipts and G -> Portfolio handoff at e4fef8a3f933755cafb61705fc65f80e4fd5767d equals origin/controller/area/G; origin/main remains 1bdf57b423ae84034184b8c4d2c441616c78301f.",
     "f03_isolated_stage_proof": "PASS exact owner-authorized six F02 prerequisite + eight F03 delta blob parity across 14 paths; no src/vip_fvs delta; G02 unchanged; G03 locked.",
     "g01_exact_verification": "VERIFIED_PASS on exact e8bd134496dca8c692e7ed740c12c82318831b96 / dda38b8f7dbf9b5583880f720a1d94ad4cd6340c; current authority 5925aea2a796211af32563b8a834e9ff8be16afc; no product tests run",
     "g01_gen006_exact_verification": "VERIFIED_PASS same exact candidate/tree; matrix/overlay hashes verified",
@@ -726,9 +726,9 @@
   "watch_sha_remote_verified": true,
   "current_turn_sync": {
     "active_branch": "controller/area/G",
-    "active_local_head": "018237e53e7c94711b95403460ff04951b20b488",
-    "active_remote_head": "018237e53e7c94711b95403460ff04951b20b488",
-    "active_relation": "IN_SYNC_BEFORE_THIS_RECEIPT_CHECKPOINT",
+    "active_local_head": "e4fef8a3f933755cafb61705fc65f80e4fd5767d",
+    "active_remote_head": "e4fef8a3f933755cafb61705fc65f80e4fd5767d",
+    "active_relation": "IN_SYNC; Gen015 review/verification/handoff checkpoint e4fef8a is pushed on controller/area/G",
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
     "local_main_disposition": "BEHIND_ONLY_BY_2; dirty/unsafe local main preserved; no mutation",
@@ -740,7 +740,7 @@
     "g02_fresh_base": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "g02_previous_partial_disposition": "DIAGNOSTIC_ONLY_DO_NOT_CONTINUE",
     "g02_previous_partial_head": "424496b90187d87360a0ae43b428501f2737a1ed",
-    "observed_at_utc": "2026-10-07T23:09:00Z"
+    "observed_at_utc": "2026-10-07T23:10:19Z"
   },
   "g01_gen015": {
     "core": "h3-g01-core-v1.0.0",

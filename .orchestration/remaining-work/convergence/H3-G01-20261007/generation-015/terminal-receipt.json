@@ -16,5 +16,5 @@
   ],
   "DURABLE_HANDOFF": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/terminal-receipt.json",
   "UNLOCKS": "Gen015 G01 control-plane candidate is review-approved and exactly verified. G02 remains parked until Portfolio consumes Gen015, current authority permits fresh preflight, and the required exact isolated preflight passes. G03 remains locked.",
-  "PUSH_STATUS": "Prior immutable candidate dc3ae92 is on controller/area/G; receipt checkpoint pending this turn."
+  "PUSH_STATUS": "Gen015 review, verification, lane adjudication, and Portfolio consumption handoff committed/pushed on controller/area/G at e4fef8a3f933755cafb61705fc65f80e4fd5767d; current Portfolio authority has not consumed Gen015."
 }
