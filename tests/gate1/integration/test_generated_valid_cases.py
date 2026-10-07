@@ -8,6 +8,7 @@ import pytest
 
 from gate1.artifacts import load_artifact_root
 from gate1.verify import verify_artifact_set
+from tests.gate1.fixtures.generated_cases import get_case
 
 
 VALID_CASES = (
@@ -35,6 +36,19 @@ def _run(case_id: str, tmp_path: Path) -> tuple[Path, dict[str, object]]:
 @pytest.mark.parametrize("case_id", VALID_CASES)
 def test_generated_valid_cases_emit_closed_verifiable_synthetic_artifacts(case_id, tmp_path):
     _, candidate = _run(case_id, tmp_path)
+    expected = get_case(case_id)["expected"]
+
+    assert candidate["benchmark_report.json"] == expected["benchmark_report"]
+
+    ranked_by_arm_candidate = {}
+    for row in candidate["ranked_candidates.jsonl"]:
+        ranked_by_arm_candidate.setdefault(row["arm_id"], {})[row["candidate_id"]] = {
+            "score": row["score"],
+            "rank": row["rank"],
+            "tie_key": row["tie_key"],
+            "coverage_status": row["coverage_status"],
+        }
+    assert ranked_by_arm_candidate == expected["ranked_candidates"]
 
     assert candidate["run_manifest.json"]["execution_mode"] == "SYNTHETIC"
     assert candidate["synthetic_receipt.json"]["real_benchmark_executed"] is False

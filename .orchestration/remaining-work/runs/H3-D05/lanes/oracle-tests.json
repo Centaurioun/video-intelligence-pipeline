@@ -1,0 +1,20 @@
+{
+  "lane_id": "H3-D05-ORACLE-TESTS-20261007",
+  "status": "RED_AWAITING_FIXTURE_ORACLE",
+  "base_sha": "7cca72e76501eb867c254b4acc77b4743821999b",
+  "base_tree": "25f427808bf14d54cdb99b710074e74754ce11a1",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "owned_paths": [
+    "tests/gate1/integration/test_generated_valid_cases.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/oracle-tests.json"
+  ],
+  "test_command": "PYTHONPATH=src /private/tmp/h3-frontier-a05-e02-venv/bin/python -m pytest -q tests/gate1/integration/test_generated_valid_cases.py",
+  "red_evidence": {
+    "result": "5 failed, 5 passed",
+    "failure": "All five parametrized valid-case tests fail with KeyError: 'benchmark_report' at expected['benchmark_report']; the fixture oracle does not yet provide the required exact report and ranked-candidate fields.",
+    "environment": "Existing /private/tmp/h3-frontier-a05-e02-venv Python 3.12 environment with pytest; no environment changes made."
+  },
+  "contract": "Exact benchmark_report equality and nested arm_id -> candidate_id -> {score, rank, tie_key, coverage_status} equality for generated rows.",
+  "open_dependency": "Fixture lane must add independent expected['benchmark_report'] and expected['ranked_candidates'] values; rerun this test after integration."
+}
