@@ -1,0 +1,74 @@
+{
+  "schema_version": "area-convergence-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-CONVERGENCE-WATCH-20261007-0013",
+  "area": "C",
+  "observed_at_utc": "2026-10-07T09:19:31Z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority": {
+    "main": {
+      "ref": "refs/heads/main",
+      "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    },
+    "remaining_work": {
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "589b4655a99b12820d400522ce755e00af2cca58"
+    },
+    "area_c_prior_checkpoint": {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "8c43920fbf94409b555b47a093f576d438dcd159"
+    },
+    "area_g": {
+      "ref": "refs/heads/controller/area/G",
+      "sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a"
+    },
+    "area_a": {
+      "ref": "refs/heads/controller/area/A",
+      "sha": "a1e683f416399b978a08bfc410b64438de339839"
+    }
+  },
+  "portfolio_authority": {
+    "H3-A06": {
+      "state": "VERIFIED",
+      "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+      "tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525"
+    },
+    "H3-A07": {
+      "state": "READY_COMPATIBILITY_FIRST",
+      "candidate": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-owner-authorized-a06-successor-20261007.json",
+      "base_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+      "historical_compatibility": "INCOMPATIBLE; fresh non-mutating requalification required"
+    },
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f"
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799"
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "handoff_ref": ".orchestration/area-control/C/ledger/c05-areaC-portfolio-handoff-20261007-0002.json"
+    }
+  },
+  "g_convergence": {
+    "controller_ref": "refs/heads/controller/area/G",
+    "controller_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "watch_authority_sha": "589b4655a99b12820d400522ce755e00af2cca58",
+    "last_observed_at_utc": "2026-10-07T09:18:15Z",
+    "gate_result": "NOT_READY",
+    "blocking_root": "H3-A07; READY but not VERIFIED and no immutable candidate yet",
+    "area_c_convergence_clean": "NOT_DECLARED"
+  },
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "product_code_work": false,
+  "d02_dispatched_by_area_c": false,
+  "canonical_main_mutated": false,
+  "global_remaining_work_authority_mutated": false,
+  "historical_receipts_modified": false,
+  "next_action": "Wait for Area-A-owned H3-A07 fresh compatibility requalification, then Portfolio/G current reconciliation. Keep C available for bounded convergence repair only."
+}
