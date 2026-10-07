@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "79965646fa3328a216f2290b26580372fe5e65be",
+  "watch_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T06:16:16Z",
+  "last_observed_at_utc": "2026-10-07T06:24:20Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -30,8 +30,8 @@
       "candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
       "problem_id": "H3-A07-PREDECESSOR-COMPAT-001",
       "problem_ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
-      "owner_action_required": true,
-      "bounded_next_action": "Wait for owner-authorized H3-A06 reconciliation, then requalify A07 against that exact candidate."
+      "owner_action_required": false,
+      "bounded_next_action": "Wait for Area-A Main Controller to produce the owner-authorized H3-A06 successor from accepted A05; then freshly requalify A07 against that exact candidate."
     },
     "H3-B05": {
       "state": "VERIFIED",
@@ -79,8 +79,8 @@
     }
   },
   "gate_result": "NOT_READY",
-  "gate_reason": "Current authority 79965646 records H3-D05 VERIFIED at exact remote candidate 766a04213d95b1aba22dd09146471bbf30801635 with both D05 Problems resolved. H3-A07 remains PARKED under H3-A07-PREDECESSOR-COMPAT-001 because its historical candidate does not descend from accepted A05; owner-authorized A06 reconciliation and A07 requalification are required. A07 is the sole unresolved G01 hard dependency.",
-  "next_action": "Continue low-cost periodic fetches and re-read the exact A07 Problem and requalification receipts. Do not launch G01 until H3-A07 is current VERIFIED with an immutable qualifying candidate and all six roots satisfy current dependency semantics.",
+  "gate_reason": "Current authority 24f633604a14d80f4cd5e67e3d96b4bd101d9bc8 records H3-A06 READY with owner authorization to create a reconciled successor from accepted A05 bf7e68e856cc64ddc5ca86be8172331320f77e74; the Area-A Main Controller owns implementation. H3-A07 remains PARKED pending accepted A06 and fresh exact compatibility requalification. A07 is still the sole unresolved G01 hard dependency.",
+  "next_action": "Continue periodic fetches. Observe the Area-A-owned H3-A06 successor candidate, then require fresh A07 compatibility requalification and current VERIFIED status. Do not launch G01 until H3-A07 and all six roots have current qualifying immutable candidates.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
   "excluded_scope": {
@@ -120,5 +120,16 @@
       "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json#d05_candidate"
     }
   },
-  "portfolio_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007.json"
+  "portfolio_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r4.json",
+  "observed_upstream_a_chain": {
+    "H3-A06": {
+      "state": "READY",
+      "candidate_sha": null,
+      "accepted_base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "accepted_base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+      "implementation_owner": "Area-A Main Controller",
+      "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+      "owner_authorization_sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+    }
+  }
 }
