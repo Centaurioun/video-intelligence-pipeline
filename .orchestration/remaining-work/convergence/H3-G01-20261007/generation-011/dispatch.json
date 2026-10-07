@@ -1,0 +1,55 @@
+{
+  "authority_sha": "0de4e7771d9a0e6138dc0a9823c881ba161e8481",
+  "base_sha": "844db3437c27dda6f3529642ea9655eba3050e9b",
+  "branch": "refs/heads/controller/area/G",
+  "lanes": [
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-011/lanes/path_overlap.json",
+      "lane_id": "G01-GEN011-PATH-OVERLAP",
+      "purpose": "Compute exact changed path/blob overlaps among six unchanged roots plus eight authorized closure blobs.",
+      "read_scope": "Exact current authority 0de4, Gen011 launch/snapshot, six root candidates, frozen G01/G02 cores and exact owner/closure receipts.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-011/lanes/contract_delta.json",
+      "lane_id": "G01-GEN011-CONTRACT-DELTA",
+      "purpose": "Reconcile consumed/produced contract changes and authority invalidations from c97 to 0de4.",
+      "read_scope": "Exact current authority 0de4, Gen011 launch/snapshot, six root candidates, frozen G01/G02 cores and exact owner/closure receipts.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-011/lanes/problem_verify_audit.json",
+      "lane_id": "G01-GEN011-PROBLEM-VERIFY-AUDIT",
+      "purpose": "Audit current roots, open G02 Problems, and exact eight-blob owner authorization.",
+      "read_scope": "Exact current authority 0de4, Gen011 launch/snapshot, six root candidates, frozen G01/G02 cores and exact owner/closure receipts.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-011/lanes/integration_order.json",
+      "lane_id": "G01-GEN011-INTEGRATION-ORDER",
+      "purpose": "Falsify deterministic G02 order/scope under current owner closure and frozen cores.",
+      "read_scope": "Exact current authority 0de4, Gen011 launch/snapshot, six root candidates, frozen G01/G02 cores and exact owner/closure receipts.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-011/lanes/predecessor_closure.json",
+      "lane_id": "G01-GEN011-PREDECESSOR-CLOSURE",
+      "purpose": "Verify exact eight A05/A06/A07 blobs and F02/F03 closure proof limits.",
+      "read_scope": "Exact current authority 0de4, Gen011 launch/snapshot, six root candidates, frozen G01/G02 cores and exact owner/closure receipts.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-011/lanes/adversarial_critic.json",
+      "lane_id": "G01-GEN011-ADVERSARIAL-CRITIC",
+      "purpose": "Try to falsify current authority freshness, closure scope, root verification, G02/G03 gates.",
+      "read_scope": "Exact current authority 0de4, Gen011 launch/snapshot, six root candidates, frozen G01/G02 cores and exact owner/closure receipts.",
+      "write_domain": "NONE"
+    }
+  ],
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "run_id": "H3-G01-20261007-GEN-011",
+  "schema_version": "h3-g01-readonly-dispatch.v1",
+  "worktree": "/private/tmp/area-controller-g-20261007",
+  "write_mode": "READ_ONLY_NO_MUTATION; parent records unique memos after handoff"
+}
