@@ -5049,6 +5049,24 @@ INTERFACE_MANIFEST = json.loads(r'''{
 }''')
 
 
+# Successor Task-9 downstream compatibility contract (spec §9, §3, Task-10).
+# This is explicit plan-owned truth; implementation output must not generate it.
+INTERFACE_MANIFEST["successor_task10_compatibility"] = {
+    "changed_downstream_tasks": (10, 11, 12, 13, 14, 16),
+    "task15_behavior_delta": None,
+    "s9_inventory": (
+        ("executable_code_region", "executable-code-region.bin"),
+        ("info_plist", "Info.plist"),
+        ("code_resources", "CodeResources"),
+        ("superblob_index", "superblob-index.bin"),
+        ("code_directory", "CodeDirectory"),
+        ("entitlements_blob", "Entitlements.blob"),
+        ("der_entitlements_blob", "DER-Entitlements.blob"),
+        ("identity", "identity.json"),
+    ),
+}
+
+
 # ---------------------------------------------------------------------------
 # Task-3 protocol-shape test support (V7 §5.4 / §6).  The frozen blob above is
 # the plan truth and is never edited to match implementation output.

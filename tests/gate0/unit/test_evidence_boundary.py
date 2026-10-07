@@ -584,6 +584,50 @@ def test_stale_generation_handoff_refuses_without_consuming_new_capability():
     assert old_context.generation_identity != new_context.generation_identity
 
 
+def test_cross_context_handoff_refuses_without_consuming_registered_original():
+    boundary = _boundary()
+    context, _, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    other_context = replace(context, _registration_token=object())
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            capability, other_context, claimant="n4b_seal", handoff=handoff,
+        )
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="n4b_seal", handoff=handoff,
+    ) is None
+
+
+def test_handoff_from_other_n4a_invocation_refuses_without_consuming_origin():
+    boundary = _boundary()
+    context, primitive, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    other_primitive = replace(primitive, renderer_input_sha256="9" * 64)
+    other_capability = N4ASealCapability(
+        context.generation_identity, context._registration_token, object(), object(),
+    )
+    other_application = N4ATransientApplication(
+        context.generation_identity, Path("/synthetic/other-invocation.app"),
+        context._registration_token, object(), object(),
+    )
+    other_handoff = N4ASealHandoff(
+        other_primitive, other_capability, handoff.projection, other_application,
+    )
+    boundary._register(other_application, context, context.generation_identity,
+                       "transient-app", lifecycle_token=other_application._lifecycle_token)
+    boundary._register(other_capability, context, context.generation_identity,
+                       "seal-capability", primitive=other_primitive,
+                       lifecycle_token=other_capability._lifecycle_token)
+    boundary._bind_n4a_handoff(other_capability, other_handoff)
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            capability, context, claimant="n4b_seal", handoff=other_handoff,
+        )
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="n4b_seal", handoff=handoff,
+    ) is None
+
+
 def test_unrelated_value_equal_handoff_refuses_without_consuming_original():
     boundary = _boundary()
     context, _, capability, handoff = _direct_n4a_handoff(boundary)
