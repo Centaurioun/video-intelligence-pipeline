@@ -1,0 +1,31 @@
+{
+  "A07_support_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
+  "A07_support_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
+  "A07_support_path_count": 9,
+  "D05_effective_dependency_closure_ref": "d05-effective-dependency-closure.json",
+  "D05_effective_dependency_closure_sha256": "9065d2f3090fd205e0816e5b1fa980e7943ffb1e56e8402dadd270e493029bf6",
+  "E05_v1_0_1_current": true,
+  "G02": "PARKED_PENDING_GEN015_SAME_CANDIDATE_REVIEW_VERIFY_AND_FRESH_G02_PREFLIGHT",
+  "G03": "PLANNED_LOCKED_UNTIL_PORTFOLIO_G02_VERIFIED_AND_G03_READY",
+  "atlas_blob_oid": "7509df5bc983ad6a915fbd9d6fb530223dcce426",
+  "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json",
+  "atlas_sha256": "923b6330e7bae04732dc5285f3f38756b6f9a281e8c8f93137779637f577b2b5",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "authority_snapshot_ref": "authority-snapshot.json",
+  "authority_snapshot_sha256": "78e184c0ff96ebd225cec362979c92dc78005012e4dcd20a9fe7955dd13f0fc3",
+  "authority_tree": "a34153988293f85485a16cb9178ef3f38b8acdd0",
+  "d05_effective_dependency_closure_sha256": "85e65cc095b9212a15023633731b2ee93796e746ba963e2cf375b8afc52c1ea3",
+  "launch_overlay_ref": "launch-overlay.json",
+  "launch_overlay_sha256": "ae31a96fabe99c7c3ac6509ae187af3f807704f3e21af9260b98f15951e69dae",
+  "matrix_ref": "convergence-matrix.json",
+  "matrix_sha256": "07603568d9fff67d1b687325da388e21d8e90cd1ac4112a9d55663b22c404b35",
+  "resolution_plan_ref": "resolution-plan.json",
+  "resolution_plan_sha256": "df794d14a41e88a3e4387638791a3d1535daaaf5aac3ba0697670ecb87f80a2e",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "schema_version": "h3-g01-authority-refresh.v1",
+  "six_roots_verified": true,
+  "status": "GEN015_DRAFT_RECONCILED; REVIEW_AND_EXACT_VERIFICATION_PENDING",
+  "supersedes": [
+    "H3-G01-20261008-GEN-013"
+  ]
+}

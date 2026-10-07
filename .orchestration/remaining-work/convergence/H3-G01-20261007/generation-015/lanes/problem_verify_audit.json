@@ -1,0 +1,13 @@
+{
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+  "finding": "Current authority retains G02 predecessor-closure and F02/F03 closure Problems as pending integration checks; all six root candidates remain VERIFIED with no root Problems. G02 stays parked pending fresh G01 same-candidate review/verification and fresh preflight; G03 stays locked behind Portfolio G02 VERIFIED/G03 READY.",
+  "lane": "problem_verify_audit",
+  "lane_id": "g015_problem_verify_audit",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "schema_version": "h3-g01-read-only-lane.v1",
+  "source": "completed child handoff in current Goal context",
+  "status": "PASS_READ_ONLY",
+  "write_mode": "READ_ONLY"
+}

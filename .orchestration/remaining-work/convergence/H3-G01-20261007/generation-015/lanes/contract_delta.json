@@ -1,0 +1,13 @@
+{
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+  "finding": "The current owner direction clears the prior G02 A07 closure boundary for exact A06 predecessor closure in frozen domains. The v4 nine-blob set is a minimum, not a cap. Gen014 is stale only for authority binding; G02 remains parked and G03 remains locked.",
+  "lane": "contract_delta",
+  "lane_id": "g015_contract_delta",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "schema_version": "h3-g01-read-only-lane.v1",
+  "source": "completed child handoff in current Goal context",
+  "status": "PASS_READ_ONLY",
+  "write_mode": "READ_ONLY"
+}

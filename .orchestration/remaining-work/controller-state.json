@@ -1,22 +1,27 @@
 {
-  "schema_version": "remaining-work-controller-state.v1",
-  "stage": "RECONCILED_NEXT_PACK_GENERATED_UNDISPATCHED",
-  "current_resource_policy_ref": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
-  "design_ref": "docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md",
-  "implementation_plan_ref": "docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md",
   "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+  "active_recovery_prompt_refs": [],
   "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json",
-  "current_launch_pack_ref": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
-  "prompt_library_state": "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN",
-  "progress_summary_ref": ".orchestration/remaining-work/atlas/progress.json",
-  "open_problem_refs": [],
-  "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
-  "next_chunk": "EXECUTION_BATCH_006",
-  "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
-  "contract_registry_ref": ".orchestration/remaining-work/atlas/contract-registry.json",
   "authority_backlog_ref": ".orchestration/remaining-work/atlas/authority-backlog.json",
+  "contract_registry_ref": ".orchestration/remaining-work/atlas/contract-registry.json",
+  "current_launch_pack_dispatched": false,
+  "current_launch_pack_ref": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+  "current_launch_pack_state": "GENERATED_NOT_DISPATCHED",
+  "current_resource_policy_ref": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
   "derivation_evidence_ref": ".orchestration/remaining-work/atlas/derivation-evidence.json",
-  "prompt_index_ref": ".orchestration/remaining-work/prompts/index.json",
+  "design_ref": "docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md",
+  "g01_gen015_hashes": {
+    "authority_snapshot_sha256": "78e184c0ff96ebd225cec362979c92dc78005012e4dcd20a9fe7955dd13f0fc3",
+    "d05_closure_sha256": "9065d2f3090fd205e0816e5b1fa980e7943ffb1e56e8402dadd270e493029bf6",
+    "matrix_sha256": "07603568d9fff67d1b687325da388e21d8e90cd1ac4112a9d55663b22c404b35",
+    "overlay_sha256": "ae31a96fabe99c7c3ac6509ae187af3f807704f3e21af9260b98f15951e69dae",
+    "refresh_evidence_sha256": "dd352657948740c2bcfc1fdb44e59288f3e327ed2a9724facf6609f3fe004203",
+    "resolution_plan_sha256": "df794d14a41e88a3e4387638791a3d1535daaaf5aac3ba0697670ecb87f80a2e"
+  },
+  "g02_fresh_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "g02_prior_head_diagnostic_only": "424496b90187d87360a0ae43b428501f2737a1ed",
+  "g02_status": "PARKED_PENDING_G01_GEN015_REVIEW_VERIFY_AND_FRESH_PREFLIGHT",
+  "g03_status": "PLANNED_LOCKED_UNTIL_PORTFOLIO_G02_VERIFIED_AND_G03_READY",
   "generated_prompt_chapters": [
     "H1-A",
     "H1-B",
@@ -26,14 +31,81 @@
     "H1-F",
     "H1-G"
   ],
-  "prompts_dispatched": false,
-  "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
-  "launch_base_sha": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
-  "phase9_status": "BATCH_005_PRESERVED_BATCH_006_GENERATED_NOT_DISPATCHED",
+  "implementation_plan_ref": "docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md",
+  "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
+  "last_area_e_ref": "refs/remotes/origin/controller/area/E",
+  "last_area_e_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "last_area_g_g01_candidate_root_vector": {
+    "H3-A07": {
+      "open_root_problems": [],
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "state": "VERIFIED",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "open_root_problems": [],
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "state": "VERIFIED",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "open_root_problems": [],
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "state": "VERIFIED",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "open_root_problems": [],
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "state": "VERIFIED",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "open_root_problems": [],
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "state": "VERIFIED",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "open_root_problems": [],
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "state": "VERIFIED",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "last_area_g_g01_generation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015",
+  "last_authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "last_authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "last_authority_tree": "a34153988293f85485a16cb9178ef3f38b8acdd0",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
-  "current_launch_pack_dispatched": false,
   "last_reconciliation_ref": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json",
-  "active_recovery_prompt_refs": [],
+  "launch_base_sha": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "next_chunk": "AREA_G_G01_GEN015_REVIEW_VERIFY_THEN_FRESH_ISOLATED_G02_GEN2_PREFLIGHT_FROM_CURRENT_MAIN",
+  "open_problem_refs": [],
+  "phase9_status": "BATCH_005_PRESERVED_BATCH_006_GENERATED_NOT_DISPATCHED",
+  "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
+  "progress_summary_ref": ".orchestration/remaining-work/atlas/progress.json",
+  "prompt_index_ref": ".orchestration/remaining-work/prompts/index.json",
+  "prompt_library_state": "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN",
+  "prompts_dispatched": false,
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
-  "current_launch_pack_state": "GENERATED_NOT_DISPATCHED"
+  "schema_version": "remaining-work-controller-state.v1",
+  "stage": "H3_G01_GEN015_DRAFT_PENDING_SAME_CANDIDATE_REVIEW_AND_EXACT_VERIFICATION",
+  "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
+  "turn_boundary_sync": {
+    "active_controller_branch": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+    "active_controller_remote": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+    "area_e_controller": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "g02_fresh_base": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "g02_previous_partial_disposition": "DIAGNOSTIC_ONLY_DO_NOT_CONTINUE",
+    "g02_previous_partial_head": "424496b90187d87360a0ae43b428501f2737a1ed",
+    "local_main_ref": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "local_main_relation": "BEHIND_ONLY_BY_2_COMMITS; FAST_FORWARD_AVAILABLE",
+    "local_main_sync": "BLOCKED_BY_EXPLICIT_NO_CANONICAL_MAIN_MUTATION_SCOPE",
+    "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "original_checkout": "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "original_checkout_state": "DIRTY_LINKED_WORKTREE; READ_ONLY_PRESERVED",
+    "portfolio_authority": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+    "sync_evidence_ref": "current-turn-observations; exact refs recorded in this controller state"
+  }
 }
