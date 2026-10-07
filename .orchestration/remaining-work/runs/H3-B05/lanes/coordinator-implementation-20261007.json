@@ -36,7 +36,10 @@
     }
   ],
   "verification_boundary": "No real source or model execution was performed. Real index calls without the existing source-bound authorization context fail closed. Query's bounded source-free caller-selection authority is the interpretation confirmed by the root controller for this H3 task.",
-  "candidate_generation": null,
+  "candidate_generation": {
+    "commit_sha": "41869966be5ba2a9701523156fd355baa58d33c9",
+    "tree_sha": "e1e4ea4c232e058c15e53c44dec160438f95ead0"
+  },
   "durable_handoff": "This lane memo plus the coordinator commit; parent must integrate against the exact recorded candidate commit and re-run cross-lane product tests.",
   "unlocks": [],
   "push_status": "NOT_PUSHED"
