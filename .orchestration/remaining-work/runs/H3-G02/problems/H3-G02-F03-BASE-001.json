@@ -15,7 +15,7 @@
     "H3-G02",
     "H3-G03"
   ],
-  "bounded_next_action": "Area-F03 owner to verify exact lineage and permitted convergence input; no integration until exact receipt.",
+  "bounded_next_action": "Area-G to materialize the six exact accepted F02 prerequisite blobs, derive and apply the full F02-to-F03 delta over the eight authorized F03 product/test/schema paths, and record exact blob parity plus preserved BR-7 and negative-claim values; no broader tree imports or src/vip_fvs changes.",
   "owner_action_required": false,
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",

@@ -15,7 +15,7 @@
     "H3-G02",
     "H3-G03"
   ],
-  "bounded_next_action": "Area-C to confirm the exact path is authorized or provide a bounded witness under existing authority; do not change authorization rules.",
+  "bounded_next_action": "Publish the exact additive root-expansion/task-packet/manifest witness on the source-authority admin ref after independent review and exact verification; prove only src/vip_fvs/multi_source_retrieval.py becomes AUTHORIZED_CURRENT on execution/h3-g02-integration-gen2-20261007 and no unrelated src path gains authorization.",
   "owner_action_required": false,
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",

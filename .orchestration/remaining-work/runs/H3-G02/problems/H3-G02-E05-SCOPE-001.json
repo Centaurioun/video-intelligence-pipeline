@@ -15,7 +15,7 @@
     "H3-G02",
     "H3-G03"
   ],
-  "bounded_next_action": "Area-E to determine whether an in-scope successor/removal is possible; otherwise request explicit owner scope authority before changing scope.",
+  "bounded_next_action": "Area-E to freshly review and exactly verify the unchanged accepted candidate under authorized H3-E05 core v1.0.1; close this Problem only after both fresh receipts bind the exact candidate and core digest.",
   "owner_action_required": false,
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
