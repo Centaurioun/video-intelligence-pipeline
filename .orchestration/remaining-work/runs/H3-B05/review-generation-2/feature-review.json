@@ -1,0 +1,69 @@
+{
+  "schema_version": "h3-b05-feature-review.v1",
+  "run_id": "H3-B05-review-generation-2-20261007",
+  "lane_id": "H3-B05-REVIEW-G2",
+  "status": "COMPLETE",
+  "verdict": "NEEDS_WORK",
+  "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+  "candidate_sha": "ddd0e287e80a73f8325475b7ae99d66a1033fbb7",
+  "candidate_tree": "31bf0ebb5510f8fe6c3ef056e98c4471d012a673",
+  "candidate_parent_sha": "854abad5cfe5591930d6556f370a5305c06b0e71",
+  "worktree": "/private/tmp/h3-b05-review-g02-20261007",
+  "branch": "review/h3-b05-feature-g02-20261007",
+  "write_mode": "UNIQUE_REVIEW_RECEIPT_ONLY",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/lanes/auth-expiry-repair-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/cli-implementation-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator-implementation-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/review-generation-1/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-1/verification.json",
+    ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-2/verification.json",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "findings": [
+    {
+      "id": "B05-FR-G02-001",
+      "priority": "BLOCKER",
+      "title": "Malformed truthy revoked values bypass the coordinator lifecycle check",
+      "evidence": [
+        "src/vip_fvs/coordinator.py:73 checks getattr(authorization, 'revoked', False) is True, so integer 1 is not rejected even though it is truthy and denotes revoked state.",
+        "Reproduced against the frozen candidate: a source-bound PilotAuthorization(revoked=1) passed require_index_local_authorization without exception.",
+        "index_local_source calls require_index_local_authorization immediately before engine.index_source, so this malformed revoked object can reach source indexing through the public coordinator API.",
+        "The new regression tests cover revoked=True and invalid expiry values, but do not cover non-boolean revoked values."
+      ],
+      "why": "The repair is intended to fail closed on revoked or malformed authorization. The identity comparison accepts non-boolean revoked values such as 1; callers that construct/pass the authorization object directly can bypass the revocation gate and proceed to engine use.",
+      "suggestion": "Validate that revoked is exactly a bool and reject any other value as malformed before runtime construction and again before engine.index_source; add direct coordinator and CLI regressions for malformed revoked values."
+    }
+  ],
+  "review_checks": {
+    "prior_finding_B05-FR-G01-001": "NOT_CLOSED: revoked=True and expiry lifecycle checks were added, but malformed non-boolean revoked values still pass through coordinator authorization validation.",
+    "authorization_before_runtime_and_engine": "PARTIAL: CLI checks source-bound authorization and lifecycle before _real_runtime; coordinator revalidates before engine.index_source, but its revoked type check is fail-open for integer 1.",
+    "T4_T5": "NOT_EXECUTED: current handoff overlay records B-AUX T4/T5 as NOT_EXECUTED. This review did not run T4/T5 and does not reinterpret them as H3-B05 evidence.",
+    "separate_index_and_query_apis": "PASS: index_local_source invokes index_source; query_local_index accepts no source path and invokes query only.",
+    "checked_runtime_and_semantic_space": "PASS by code inspection: both coordinator APIs require CheckedLocalSemanticRuntime and exact SemanticSpace match; generation identity is checked before engine use.",
+    "explicit_fake_mode_and_no_fallback": "PASS by code inspection and focused CLI test: fake mode is opt-in; real-mode omissions fail before dispatch; no fake fallback is present.",
+    "downstream_stage_isolation": "PASS by code inspection: index-local dispatch does not enter refinement/editorial/render/QC stages.",
+    "candidate_scope": "PASS: product changes are limited to cli.py, coordinator.py, and test_product_index_query.py; receipts are under the H3-B05 run path.",
+    "contract_delta": "NONE observed in candidate diff.",
+    "forbidden_side_effects": "NONE observed: tests use synthetic fixtures/injected engine; no model/media/provider execution or T4/T5 run occurred.",
+    "canonical_main_or_authority_refs": "NOT_TOUCHED by this review lane."
+  },
+  "verification": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "result": "PASS: 38 passed in 0.66s"
+    },
+    {
+      "command": "synthetic direct call to require_index_local_authorization with valid source binding and revoked=1",
+      "result": "FAIL_OPEN_REPRODUCED: helper returned without exception"
+    },
+    {
+      "command": "git diff --check 74773c74974ca606975ab606e27ce4ccbbead411 HEAD",
+      "result": "PASS"
+    }
+  ],
+  "problems": ["B05-FR-G02-001"],
+  "push_status": "NOT_PUSHED"
+}
