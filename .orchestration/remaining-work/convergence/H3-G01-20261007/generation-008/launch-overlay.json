@@ -37,7 +37,7 @@
       "verification_state": "PASS; exact candidate tree summarized in acceptance",
       "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
       "additional_receipts": {},
-      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-A07"
+      "authority_atlas_ref": "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/atlas/atlas.json#H3-A07"
     },
     {
       "id": "H3-B05",
@@ -55,7 +55,7 @@
       "verification_state": "VERIFIED_PASS",
       "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED",
       "additional_receipts": {},
-      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-B05"
+      "authority_atlas_ref": "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/atlas/atlas.json#H3-B05"
     },
     {
       "id": "H3-C05",
@@ -72,7 +72,7 @@
       "verification_state": "VERIFIED_PASS",
       "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
       "additional_receipts": {},
-      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-C05"
+      "authority_atlas_ref": "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/atlas/atlas.json#H3-C05"
     },
     {
       "id": "H3-D05",
@@ -89,7 +89,7 @@
       "verification_state": "VERIFIED; exact tree/provenance reconciliation",
       "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation",
       "additional_receipts": {},
-      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-D05"
+      "authority_atlas_ref": "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/atlas/atlas.json#H3-D05"
     },
     {
       "id": "H3-E05",
@@ -108,7 +108,7 @@
         "acceptance_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json",
         "handoff_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json"
       },
-      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-E05"
+      "authority_atlas_ref": "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/atlas/atlas.json#H3-E05"
     },
     {
       "id": "H3-F03",
@@ -132,7 +132,7 @@
       "verification_state": "VERIFIED_PASS",
       "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED",
       "additional_receipts": {},
-      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-F03"
+      "authority_atlas_ref": "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/atlas/atlas.json#H3-F03"
     }
   ],
   "g02_authority_gates": {
@@ -194,7 +194,7 @@
     "application_index_digest_match": true,
     "decision_application_authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
     "g02_node_index_digest_match": false,
-    "g02_node_indexed_sha256": "c1e2f490bfb814e96a9586d2759e16a0943e8cb4137a8dd2e1c032325c6a435a",
+    "g02_node_indexed_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
     "application_sha256_atlas_index": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
     "application_index_matches": true,
     "g02_node_index_matches": true,
@@ -212,5 +212,5 @@
   },
   "status": "CURRENT_AUTHORITY_REFRESH; G02_PARKED_OWNER_BOUNDARY; G03_LOCKED",
   "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/convergence-matrix.json",
-  "g01_matrix_sha256": "c359fb970121110ccf3e8b19460cba2824639485cfd0378f1758a7be35b054f2"
+  "g01_matrix_sha256": "eacd4f70b72fdb3b1013b2ce62a63535eb1fec0b9ea9dd41c361e1dfcb6afc59"
 }

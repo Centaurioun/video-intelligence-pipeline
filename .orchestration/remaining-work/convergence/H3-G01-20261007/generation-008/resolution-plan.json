@@ -5,9 +5,9 @@
   "amendment_base_sha": "36c68d68d0620a47743041329006028e0e02c933",
   "authority_sha": "cb398e65e7cc065cf3577007797575fa23526e13",
   "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/convergence-matrix.json",
-  "matrix_sha256": "c359fb970121110ccf3e8b19460cba2824639485cfd0378f1758a7be35b054f2",
+  "matrix_sha256": "eacd4f70b72fdb3b1013b2ce62a63535eb1fec0b9ea9dd41c361e1dfcb6afc59",
   "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/launch-overlay.json",
-  "launch_overlay_sha256": "a6971c84d48e309747cc43b4cce80906163b3831ca484a45c1395740dbfe4c60",
+  "launch_overlay_sha256": "a7f30eef0ee55b7220ff0974a60bb39278fed0927aeaf8bd62e25521c5ec25da",
   "canonical_main_mutated": false,
   "status": "PARKED_OWNER_BOUNDARY; G02/G03 PRODUCT WORK STOPPED",
   "six_root_order": [
