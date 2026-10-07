@@ -9,5 +9,5 @@
   "ready_h3_ids": [],
   "build_progress_percent": 92,
   "verification_progress_percent": 95,
-  "note": "H3-E05 v1.0.1 and H3-G01 Gen007 are freshly verified. Area G executed the exact authorized A05->A06 and A06->A07 closure trial; collection exits 2 on missing constants and seal imports, with behavioral results NOT_OBSERVED and no product candidate. Exact missing A07 blob identities are recorded in the Portfolio owner-boundary packet. G02 remains blocked pending owner decision; G03 locked. Portfolio did no product integration; canonical main unchanged."
+  "note": "Area G Gen008 is freshly reviewed APPROVE and exactly VERIFIED_PASS against current Portfolio authority cb398e65; all six roots are bound to exact candidate/tree identities. G02 remains PARKED on exact A07 dependency path/blob owner boundary, and G03 remains locked. Portfolio has consumed the Area-G control-plane handoff; no G02 product integration, canonical-main mutation, or Gate promotion."
 }

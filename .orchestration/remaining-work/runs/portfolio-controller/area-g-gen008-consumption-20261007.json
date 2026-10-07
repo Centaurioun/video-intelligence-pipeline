@@ -1,0 +1,36 @@
+{
+  "schema_version": "portfolio-area-handoff-consumption.v1",
+  "record_id": "PORTFOLIO-CONSUMED-H3-G01-GEN008-20261007",
+  "recorded_at_utc": "2026-10-07T22:45:00Z",
+  "area_G_controller_head": "53bc098b4213b1e484b4ddcdf249e34f8976a829",
+  "portfolio_authority": "cb398e65e7cc065cf3577007797575fa23526e13",
+  "candidate_sha": "6398fb2a5b80a62e077c8f524d63b057ce998cc6",
+  "candidate_tree": "92a0b97532203bac934660c85c9824be9024439c",
+  "run_id": "H3-G01-20261007-GEN-008",
+  "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/fresh-review.json",
+  "review_disposition": "APPROVE",
+  "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/exact-verification.json",
+  "verification_disposition": "VERIFIED_PASS",
+  "terminal_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/terminal-receipt.json",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/convergence-matrix.json",
+  "matrix_sha256": "10cb06443d4e693302839171335076b9324e5a4c8f88de173897d218a6e3071a",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/launch-overlay.json",
+  "launch_overlay_sha256": "8e8045ccb3d5bd0e87a2a5ac942cf126a111fb4ad3fcfb5aa48069b3ce0f13bc",
+  "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/resolution-plan.json",
+  "resolution_plan_sha256": "04418fd2ced3a4874d7322745af1f90572ce6a9f7d6ed8dd7be458d7e5f7210c",
+  "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+  "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
+  "preconditions": {
+    "six_root_vectors_exact": true,
+    "current_authority_bound": true,
+    "node_level_owner_application_digest_matches": true
+  },
+  "disposition": {
+    "H3-G01": "VERIFIED_CURRENT_CONTROL_PLANE_GEN008",
+    "H3-G02": "PARKED_OWNER_BOUNDARY",
+    "H3-G03": "LOCKED"
+  },
+  "canonical_main_mutated": false,
+  "product_paths_changed": false,
+  "gate_promotion": false
+}
