@@ -5,7 +5,7 @@
   "lane_id": "RW-H3-B05-PRODUCT-TESTS-RED-20261007",
   "task": "Add contract-driven product integration tests for separate local index/query orchestration.",
   "status": "TEST_RED_OBSERVED",
-  "base_sha": "b96f0965fb6b0193b3032ee43b59b0c9c78d09c5",
+  "base_sha": "43a4183a36992511882c61ad1b41f712a4bced0f",
   "changed_paths": [
     "tests/vip_fvs/integration/test_product_index_query.py",
     ".orchestration/remaining-work/runs/H3-B05/lanes/product-tests-red-20261007.json"
@@ -53,15 +53,23 @@
     "indexing does not query; repeated query does not re-index, decode, or image-embed",
     "query accepts no source path and uses text embedding only",
     "stable generation, semantic-space, hit ranking, source digest, and measured PTS provenance",
-    "deterministic JSON-compatible summaries"
+    "deterministic JSON-compatible summaries",
+    "runtime.semantic_space is supplied explicitly; index and query reject an unequal semantic_space before invoking the engine",
+    "index-local/query-local parser requirements, explicit synthetic mode, fail-closed real-mode omission, fake dispatch, and legacy command parser compatibility"
   ],
   "contract_ambiguities": [
-    "Frozen Core specifies operation names and inputs conceptually but does not freeze Python positional/keyword signatures or summary key names. Tests currently express a proposed contract: index_local_source(source, index_root, runtime=..., engine=...) and query_local_index(index_root, query, runtime=..., engine=..., top_k=...)."
+    "Frozen Core does not specify CLI flag spellings or summary key names. Tests propose --source/--index-root for index-local, --query/--index-root for query-local, explicit --fake-embedder for synthetic mode, and JSON generation_id/space_id/count/hit fields. Coordinator tests require semantic_space explicitly alongside runtime."
   ],
+  "latest_test_run": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py",
+    "result": "EXPECTED_BEHAVIORAL_API_AND_CLI_RED",
+    "exit_code": 1,
+    "summary": "5 failed, 1 passed in 0.28s; three API tests fail because coordinator.index_local_source is absent, and two CLI tests fail because index-local is absent from the parser. The legacy command parser compatibility test passes. Failures occur after collection and are contract assertions/argparse unknown-command behavior, not environment or import failures."
+  },
   "contract_deltas": [],
   "problems": [],
   "candidate_generation": null,
-  "durable_handoff": "This memo records the parent-observed behavioral/API RED on the unchanged implementation base. The initial local interpreter lookup failed, then the parent recovered the existing shared project environment without mutation and collected the tests successfully.",
+  "durable_handoff": "This memo records the focused behavioral/API and CLI RED on base 43a4183a36992511882c61ad1b41f712a4bced0f. Initial local interpreter lookup failed; the existing shared project environment was used without mutation for successful collection and failing assertions.",
   "unlocks": [],
   "push_status": "NOT_PUSHED"
 }

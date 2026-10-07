@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Sequence
 
 import numpy as np
+import pytest
 from vip_fvs.semantic_index import GenerationSpec, IndexSummary, SearchHit, SemanticSpace
 
 
@@ -66,7 +67,7 @@ def _runtime():
         return np.ones((len(texts), 2), dtype=np.float32)
 
     return checked_runtime(image_embedder=image_embedder, text_embedder=text_embedder,
-                           semantic_space=_space(), runtime_identity="fixture-runtime")
+                           semantic_space=_space(), fake=True, runtime_identity="fixture-runtime")
 
 
 def test_index_and_query_are_separate_and_queries_reuse_generation(tmp_path: Path) -> None:
@@ -83,7 +84,8 @@ def test_index_and_query_are_separate_and_queries_reuse_generation(tmp_path: Pat
     engine = CountingEngine()
     runtime = _runtime()
 
-    indexed = index(source, root, runtime=runtime, engine=engine)
+    indexed = index(source, root, runtime=runtime, semantic_space=runtime.semantic_space,
+                    engine=engine)
     assert indexed["generation_id"] == engine.spec.generation_id
     assert indexed["space_id"] == engine.spec.space_id
     assert indexed["indexed"] == 1
@@ -94,8 +96,10 @@ def test_index_and_query_are_separate_and_queries_reuse_generation(tmp_path: Pat
 
     # Query calls intentionally receive no source path. Repetition is read-only:
     # it must not decode, image-embed, or re-index the source.
-    first = query(root, "harbor", runtime=runtime, engine=engine, top_k=1)
-    second = query(root, "harbor", runtime=runtime, engine=engine, top_k=1)
+    first = query(root, "harbor", runtime=runtime, semantic_space=runtime.semantic_space,
+                  engine=engine, top_k=1)
+    second = query(root, "harbor", runtime=runtime, semantic_space=runtime.semantic_space,
+                   engine=engine, top_k=1)
     assert len(engine.index_calls) == 1
     assert len(engine.query_calls) == 2
     assert all(call[3] is runtime.text_embedder for call in engine.query_calls)
@@ -120,12 +124,120 @@ def test_product_summaries_are_compact_deterministic_json(tmp_path: Path) -> Non
     source.write_bytes(b"synthetic")
     engine = CountingEngine()
     runtime = _runtime()
-    indexed = index(source, tmp_path / "index", runtime=runtime, engine=engine)
-    result = query(tmp_path / "index", "harbor", runtime=runtime, engine=engine, top_k=1)
+    indexed = index(source, tmp_path / "index", runtime=runtime,
+                    semantic_space=runtime.semantic_space, engine=engine)
+    result = query(tmp_path / "index", "harbor", runtime=runtime,
+                   semantic_space=runtime.semantic_space, engine=engine, top_k=1)
     # Summaries must be plain JSON-compatible values and stable for equal inputs.
     assert json.dumps(indexed, sort_keys=True, separators=(",", ":"))
     assert json.dumps(result, sort_keys=True, separators=(",", ":"))
-    again = query(tmp_path / "index", "harbor", runtime=runtime, engine=engine, top_k=1)
+    again = query(tmp_path / "index", "harbor", runtime=runtime,
+                  semantic_space=runtime.semantic_space, engine=engine, top_k=1)
     assert json.dumps(result, sort_keys=True, separators=(",", ":")) == json.dumps(
         again, sort_keys=True, separators=(",", ":")
     )
+
+
+def test_coordinator_rejects_semantic_space_mismatch_before_engine_use(tmp_path: Path) -> None:
+    import vip_fvs.coordinator as coordinator
+
+    index = getattr(coordinator, "index_local_source", None)
+    query = getattr(coordinator, "query_local_index", None)
+    assert callable(index), "coordinator must expose index_local_source"
+    assert callable(query), "coordinator must expose query_local_index"
+    engine = CountingEngine()
+    runtime = _runtime()
+    other_space = dataclasses.replace(runtime.semantic_space, frozen_revision="other-revision")
+    source = tmp_path / "synthetic-source"
+    source.write_bytes(b"opaque synthetic bytes")
+
+    with pytest.raises((ValueError, RuntimeError)):
+        index(source, tmp_path / "index", runtime=runtime, semantic_space=other_space,
+              engine=engine)
+    with pytest.raises((ValueError, RuntimeError)):
+        query(tmp_path / "index", "harbor", runtime=runtime, semantic_space=other_space,
+              engine=engine, top_k=1)
+    assert engine.index_calls == []
+    assert engine.query_calls == []
+
+
+def test_index_local_and_query_local_cli_parser_contract() -> None:
+    from vip_fvs.cli import _parser
+
+    parser = _parser()
+    index_args = parser.parse_args([
+        "index-local", "--source", "synthetic.mp4", "--index-root", "index",
+        "--fake-embedder",
+    ])
+    assert index_args.command == "index-local"
+    assert index_args.source == "synthetic.mp4"
+    assert index_args.fake_embedder is True
+
+    query_args = parser.parse_args([
+        "query-local", "--query", "harbor", "--index-root", "index", "--fake-embedder",
+    ])
+    assert query_args.command == "query-local"
+    assert query_args.query == "harbor"
+    assert not hasattr(query_args, "source"), "query-local must not require a source path"
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["index-local", "--index-root", "index", "--fake-embedder"])
+
+
+def test_product_cli_fake_dispatch_and_fail_closed_real_mode(monkeypatch, capsys, tmp_path: Path) -> None:
+    import vip_fvs.cli as cli
+    import vip_fvs.coordinator as coordinator
+
+    runtime = _runtime()
+    calls: list[tuple[str, tuple, dict]] = []
+
+    def index_stub(*args, **kwargs):
+        calls.append(("index", args, kwargs))
+        return {"generation_id": "g", "space_id": "s", "indexed": 1}
+
+    def query_stub(*args, **kwargs):
+        calls.append(("query", args, kwargs))
+        return {"generation_id": "g", "space_id": "s", "query_count": 1, "hits": []}
+
+    monkeypatch.setattr(coordinator, "index_local_source", index_stub, raising=False)
+    monkeypatch.setattr(coordinator, "query_local_index", query_stub, raising=False)
+    monkeypatch.setattr(cli, "_fake_runtime", lambda: runtime, raising=False)
+
+    assert cli.main(["index-local", "--source", str(tmp_path / "source"),
+                     "--index-root", str(tmp_path / "index"), "--fake-embedder"]) == 0
+    first_output = json.loads(capsys.readouterr().out)
+    assert first_output["generation_id"] == "g"
+    assert calls[-1][0] == "index"
+    assert calls[-1][2]["semantic_space"] == runtime.semantic_space
+
+    assert cli.main(["query-local", "--query", "harbor", "--index-root",
+                     str(tmp_path / "index"), "--fake-embedder"]) == 0
+    second_output = json.loads(capsys.readouterr().out)
+    assert second_output["generation_id"] == "g"
+    assert calls[-1][0] == "query"
+    assert "source" not in calls[-1][2]
+
+    calls.clear()
+    assert cli.main(["index-local", "--source", str(tmp_path / "source"),
+                     "--index-root", str(tmp_path / "index")]) != 0
+    error_output = json.loads(capsys.readouterr().out)
+    assert error_output.get("error")
+    assert calls == [], "missing real-mode authorization/runtime inputs must fail before dispatch"
+
+
+def test_existing_cli_commands_remain_parseable() -> None:
+    from vip_fvs.cli import _parser
+
+    parser = _parser()
+    assert parser.parse_args(["run", "--source", "s", "--query", "q", "--index-root", "i",
+                              "--fake-embedder"]).command == "run"
+    assert parser.parse_args(["prepare-real", "--source", "s", "--query", "q", "--index-root", "i",
+                              "--output-root", "o", "--run-dir", "r", "--source-revision-id", "rev",
+                              "--attempt-id", "a", "--pilot-authorization", "auth", "--model-root", "m",
+                              "--model-identity", "id", "--model-revision", "r1", "--weights-sha256", "0" * 64,
+                              "--probe-executable", "probe"]).command == "prepare-real"
+    assert parser.parse_args(["resume-real", "--bundle", "b", "--decision", "d", "--output-root", "o",
+                              "--run-id", "r", "--attempt-id", "a"]).command == "resume-real"
+    assert parser.parse_args(["preview-real", "--plan", "p", "--authorization", "a", "--source", "s",
+                              "--output-root", "o", "--ffprobe", "probe", "--ffmpeg", "ffmpeg",
+                              "--run-id", "r", "--attempt-id", "a"]).command == "preview-real"
