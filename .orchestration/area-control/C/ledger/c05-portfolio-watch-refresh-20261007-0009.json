@@ -1,0 +1,53 @@
+{
+  "schema_version": "area-portfolio-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-PORTFOLIO-WATCH-20261007-0009",
+  "area": "C",
+  "created_at": "2026-10-07T08:48:41Z",
+  "current_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+    "canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "C05": {
+    "state": "VERIFIED",
+    "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "candidate_identity_unchanged": true
+  },
+  "A06_checkpoint": {
+    "branch": "refs/heads/execution/h3-a06-after-a05-verified-20261005",
+    "sha": "5c0215980d78a789efc4a1172cf9d947c45309dc",
+    "tree": "ee6cd37efe7f40939e686213918ad54454ddcea3",
+    "status": "DURABLE_CHECKPOINT_NOT_ACCEPTED; exact review and verification/Atlas acceptance not observed"
+  },
+  "G_convergence_watch": {
+    "controller_ref": "refs/heads/controller/area/G",
+    "controller_sha": "4a93bdb06f82aec0bbe8b9baf5849fc61cfdf189",
+    "watch_ref": "refs/heads/controller/remaining-work/authoritative",
+    "watch_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "last_observed_at_utc": "2026-10-07T08:33:35Z",
+    "watch_health": "RECOVERED; manual fetch PASS; existing watcher remains live",
+    "H3_D05": {
+      "state": "VERIFIED",
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3_A06": {
+      "state": "READY",
+      "candidate_sha": null
+    },
+    "H3_A07": {
+      "state": "PARKED",
+      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001"
+    },
+    "gate_result": "NOT_READY",
+    "area_c_convergence_clean": "NOT_DECLARED"
+  },
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "persistent_goal_status": "RUNNING",
+  "product_code_work": false,
+  "canonical_main_mutated": false,
+  "global_authority_mutated": false,
+  "next_action": "Continue observing fresh Portfolio authority and G disposition; wait for A06 acceptance and A07 requalification."
+}
