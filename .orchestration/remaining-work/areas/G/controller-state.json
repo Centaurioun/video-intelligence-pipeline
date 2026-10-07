@@ -9,8 +9,8 @@
     "canonical_main_mutated": false,
     "git_diff_check": "PASS",
     "matrix_structural_validation": "PASS (6 exact roots, 15 pair rows unique, parent delta paths recomputed, all intersections empty, exact base/authority rechecked)",
-    "workspace_verifier": "FAILED_WITH_4_EXISTING_BASELINE_CATEGORIES; latest log /tmp/area-g-verifier-0d2d.log; high-confidence tracked-secret scan PASS_NO_MATCHES",
-    "execution_branch_sync": "PASS local HEAD equals origin/controller/area/G at a06c89a312cbffc69efcef5ec1f3b4d58b80c6b2"
+    "workspace_verifier": "FAILED_WITH_4_EXISTING_BASELINE_CATEGORIES; latest log /tmp/area-g-verifier-0d2d-recovery.log; high-confidence tracked-secret scan PASS_NO_MATCHES",
+    "execution_branch_sync": "PASS local HEAD equals origin/controller/area/G at 63bdc4d22f91d5a8743e31ea6de5c8e0219f3dcd before health checkpoint"
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -241,7 +241,7 @@
   "gate_reason": "Portfolio authority 0d2d3903562ee48dc85917529600e2c886fe66aa accepts H3-G01 GEN-004 VERIFIED and records four routed G02 Problems. G02 remains PLANNED pending durable area-owner/authority dispositions; no integration launch until all four exact gates are dispositioned and revalidated.",
   "gate_result": "G01_VERIFIED_WITH_NAMED_G02_BLOCKERS",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T12:10:44Z",
+  "last_observed_at_utc": "2026-10-07T16:52:20Z",
   "next_action": "WAIT_FOR_PORTFOLIO_ROOT_OWNER_DISPOSITIONS; poll authoritative Git and keep G02 integration paused while any of the four exact Problem IDs remains open.",
   "observed_roots": {
     "H3-A07": {
@@ -396,12 +396,13 @@
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",
-    "failure": "SSH agent signing/connection failures during watcher fetches",
-    "fresh_manual_fetch": "PASS",
+    "failure": "Transient SSH-agent communication/signing failure during one fetch; retry succeeded.",
+    "fresh_manual_fetch": "PASS after one transient SSH-agent signing/connection failure",
     "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
     "status": "RECOVERED",
     "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z",
-    "last_manual_fetch_utc": "2026-10-07T12:10:44Z"
+    "last_manual_fetch_utc": "2026-10-07T16:52:20Z",
+    "latest_recovery_utc": "2026-10-07T16:52:20Z"
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
