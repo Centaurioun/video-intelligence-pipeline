@@ -1,0 +1,24 @@
+{
+  "schema_version": "h3-g01-gen009-lane-memo.v1",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "lane_id": "G01-GEN009-CONTRACT-DELTA",
+  "base_sha": "3a26796c0204dcd474f6c1416b942fe422c742a3",
+  "authority": {"ref": "refs/heads/controller/remaining-work/authoritative", "sha": "e832704a445696cb5f4efd5f229633f22c43f419", "status": "CURRENT"},
+  "status": "COMPLETE_CURRENT",
+  "root_vector": {
+    "H3-A07": {"sha": "a7f57f08d8b3755a81751627a9566088633129f3", "tree": "b2f32c8908ed57be92494b9603168817269bca61", "state": "VERIFIED"},
+    "H3-B05": {"sha": "7daf80e7acac7ef33ff5958dde753415992e578f", "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941", "state": "VERIFIED"},
+    "H3-C05": {"sha": "8058309f465d87cb2b468e830cdb711a20ad59b4", "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a", "state": "VERIFIED"},
+    "H3-D05": {"sha": "766a04213d95b1aba22dd09146471bbf30801635", "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab", "state": "VERIFIED"},
+    "H3-E05": {"sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "tree": "890816e1cd1913fed7f745bf798957c7873d816f", "state": "VERIFIED"},
+    "H3-F03": {"sha": "c9973e1e59217c0b51d52d58422d8908219e2a77", "tree": "99676eb6187809ce28ae7829b19246e52288caec", "state": "VERIFIED"}
+  },
+  "transitions": [
+    {"sequence": ["H3-B05", "H3-C05", "H3-D02", "H3-D05"], "classification": "MECHANICAL_ORDER_ONLY", "cli_blobs": {"B05": "6e5bcb6295416c1e8975a7f275807e16480f39d8", "C05": "25af12177acb56f7a1cc6e431726003038b29fa4", "D02": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc", "D05": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"}, "assessment": "C05 consumes B05's exact coordinator/CLI outputs; D02 extends modality CLI; D05 preserves D02's CLI blob. No active contract mismatch evidenced."},
+    {"transition": "E05 v1.0.1", "candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "acceptance": "ACCEPTED_VERIFIED_REQUALIFIED_UNDER_V1.0.1", "authority_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json", "review": "APPROVE / NO_BLOCKING_FINDINGS", "verification": "VERIFIED_PASS", "evidence_note": "Fresh Area-E ref 0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7 was fetched; the path is in current Portfolio authority, while Area-E keeps its durable task/receipt record under .orchestration/area-control/E/receipts."},
+    {"transition": "F02 to F03", "F02": "83bfb1732e18d58688a008fae27785c9f6c6e4ee", "F03": "c9973e1e59217c0b51d52d58422d8908219e2a77", "proof_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json", "consumption_sha256": "df60a065d006ce0730be8cd8486f4c2bd6f161af8af277ec53e92e5a367b7a46", "status": "ISOLATED_PROOF_PASS_G02_STILL_PARKED", "assessment": "Exact 14-path staging proof consumed; no src/vip_fvs delta; final G02 parity still pending."}
+  ],
+  "G02": {"state": "PARKED", "open_problems": ["H3-G02-A07-BASE-001", "H3-G02-A07-BASE-002", "H3-G02-F03-BASE-001"]},
+  "G03": {"state": "PLANNED_LOCKED", "unlock": "Portfolio records G02 VERIFIED and G03 READY after final G02 verification"},
+  "blockers": []
+}

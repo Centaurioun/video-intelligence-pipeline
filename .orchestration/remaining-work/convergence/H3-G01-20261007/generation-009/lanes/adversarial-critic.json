@@ -1,0 +1,19 @@
+{
+  "schema_version": "h3-g01-gen009-lane-memo.v1",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "lane_id": "G01-GEN009-ADVERSARIAL-CRITIC",
+  "base_sha": "3a26796c0204dcd474f6c1416b942fe422c742a3",
+  "authority": {"ref": "refs/heads/controller/remaining-work/authoritative", "expected_sha": "e832704a445696cb5f4efd5f229633f22c43f419", "observed_sha": "e832704a445696cb5f4efd5f229633f22c43f419", "tree": "7f81999827f959577a11ac5530762852b8ef1477", "status": "MATCH"},
+  "status": "SUPPORTED_FOR_READ_ONLY_REFRESH_ONLY",
+  "roots_verified": true,
+  "hard_G02_problems": [
+    {"id": "H3-G02-A07-BASE-001", "status": "AUTHORIZED_CONVERGENCE_CLOSURE_PENDING_AREA_G"},
+    {"id": "H3-G02-A07-BASE-002", "status": "AUTHORIZED_EXACT_A05_SUPPORT_CLOSURE_PENDING_AREA_G"},
+    {"id": "H3-G02-F03-BASE-001", "status": "AUTHORIZED_ISOLATED_CLOSURE_PROOF_PASS_PENDING_G02_APPLICATION"}
+  ],
+  "scope_limits": {"A05_support": "exact two owner-authorized paths only; no whole-tree import", "F03_proof": "14-path isolated parity only; target G02 parity pending", "G02_product_mutation": "blocked until same-candidate Gen009 review APPROVE and exact verification VERIFIED_PASS", "canonical_main": "NOT_AUTHORIZED", "gate_promotion": "NOT_AUTHORIZED", "provider_cloud_protected_media": "NOT_AUTHORIZED"},
+  "G03": {"status": "LOCKED", "reason": "unmet HARD_BUILD_DEPENDENCY on G02; Atlas currently marks node PLANNED"},
+  "blockers": ["Gen009 review pending", "Gen009 exact verification pending", "three G02 closure Problems remain"],
+  "disposition": "G01 control-plane refresh may continue; no G02 product mutation or G03 work is unlocked.",
+  "verification": "Read-only Git/ref and artifact inspection; no tests and no files changed."
+}

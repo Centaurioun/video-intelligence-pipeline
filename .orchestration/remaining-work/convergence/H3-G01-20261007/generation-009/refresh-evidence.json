@@ -1,0 +1,27 @@
+{
+  "schema_version": "h3-g01-authority-refresh.v1",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+  "authority_tree": "7f81999827f959577a11ac5530762852b8ef1477",
+  "atlas_blob_oid": "460106ac6311566a0ca01ab3ebb1009d34546b4d",
+  "atlas_sha256": "47cc4be0ac8d6ddbbc6855720ddb544de6cdf4660dc5171b8014a38234b051cd",
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+  "source_authority_admin_ref": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "source_authority_admin_base": "fadd9685f7e492ca7245d2f46947389f4b438232",
+  "fetched_remote_refs": {
+    "origin/controller/area/G": "3a26796c0204dcd474f6c1416b942fe422c742a3",
+    "origin/controller/area/E": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "origin/main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "execution/h3-g02-integration-gen2-20261007": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06"
+  },
+  "six_roots_verified": true,
+  "E05_v1_0_1_current": true,
+  "A07_exact_two_support_paths_authorized": true,
+  "F03_isolated_proof_consumed_but_target_parity_pending": true,
+  "G02": "PARKED; do not mutate until G01 exact review and verification pass and current frozen launch gates are rebound",
+  "G03": "LOCKED until Portfolio says G02 VERIFIED and G03 READY",
+  "matrix_sha256": "36c82f3b0dc86f052d11f9e294581016d5197655f733861f9d1b0b0a25b0dfe4",
+  "launch_overlay_sha256": "52d3ada325f096c409946adc680b8b07fcca2a19e08f390eb3b64ca868dd6edf",
+  "status": "CURRENT_AUTHORITY_REFRESH_COMPLETE; CONTROL_PLANE_ONLY"
+}

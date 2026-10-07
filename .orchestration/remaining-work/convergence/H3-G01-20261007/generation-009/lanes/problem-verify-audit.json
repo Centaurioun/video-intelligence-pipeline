@@ -1,0 +1,25 @@
+{
+  "schema_version": "h3-g01-gen009-lane-memo.v1",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "lane_id": "G01-GEN009-PROBLEM-VERIFY-AUDIT",
+  "base_sha": "3a26796c0204dcd474f6c1416b942fe422c742a3",
+  "authority": {"ref": "refs/heads/controller/remaining-work/authoritative", "sha": "e832704a445696cb5f4efd5f229633f22c43f419", "tree": "7f81999827f959577a11ac5530762852b8ef1477", "status": "CURRENT"},
+  "status": "COMPLETE_WITH_G02_PROBLEMS_RETAINED",
+  "roots": {
+    "H3-A07": {"sha": "a7f57f08d8b3755a81751627a9566088633129f3", "tree": "b2f32c8908ed57be92494b9603168817269bca61", "state": "VERIFIED", "open_problems": []},
+    "H3-B05": {"sha": "7daf80e7acac7ef33ff5958dde753415992e578f", "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941", "state": "VERIFIED", "open_problems": []},
+    "H3-C05": {"sha": "8058309f465d87cb2b468e830cdb711a20ad59b4", "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a", "state": "VERIFIED", "open_problems": []},
+    "H3-D05": {"sha": "766a04213d95b1aba22dd09146471bbf30801635", "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab", "state": "VERIFIED", "review": "APPROVE_NO_BLOCKING_FINDINGS; adversarial NO_BLOCKING_FINDINGS", "verification": "compileall and diff-check PASS; Gate-1 120 passed; retrieval/query 11 passed; workspace verifier baseline findings; scoped secret scan clean", "open_problems": []},
+    "H3-E05": {"sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "tree": "890816e1cd1913fed7f745bf798957c7873d816f", "state": "VERIFIED", "review": "APPROVE / NO_BLOCKING_FINDINGS", "verification": "VERIFIED_PASS; v1.0.1 acceptance; 59 focused tests", "open_problems": []},
+    "H3-F03": {"sha": "c9973e1e59217c0b51d52d58422d8908219e2a77", "tree": "99676eb6187809ce28ae7829b19246e52288caec", "state": "VERIFIED", "evidence": "accepted fresh-authority reconciliation and consumed isolated F02/F03 stage proof", "open_problems": []}
+  },
+  "G02_open_problems": ["H3-G02-A07-BASE-001", "H3-G02-A07-BASE-002", "H3-G02-F03-BASE-001"],
+  "receipts": {
+    "A07_support_authorization": {"ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-20261007.json", "sha256": "b0eb876a86f9e03250307e520a34663b7fa575c4469c7a0c70d8abb829bfb83d", "scope": "exact two A05 support blobs; no whole-tree import or main integration"},
+    "F03_consumption": {"ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json", "sha256": "df60a065d006ce0730be8cd8486f4c2bd6f161af8af277ec53e92e5a367b7a46", "disposition": "14 path isolated proof consumed; final G02 application/parity NOT_YET_OBSERVED"},
+    "Gen008_consumption": {"ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-gen008-consumption-20261007.json", "sha256": "f45270784a03ca1a21a22231336e2a078f05c09adbc33df5f8a22a504c74ab3a", "disposition": "historical under cb398e65 only; does not satisfy e832704a"}
+  },
+  "limitations": ["No individual standalone A07 verification pointer surfaced in the read, although the authority snapshot and acceptance summarize exact candidate verification.", "G01 root VERIFIED status does not establish target-G02 branch parity or clear the three G02 Problems."],
+  "G03": {"state": "PLANNED_LOCKED", "start_permitted": false},
+  "blockers": []
+}

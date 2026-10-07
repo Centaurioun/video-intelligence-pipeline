@@ -115,7 +115,7 @@
   },
   "g01_current_generation": {
     "run_id": "H3-G01-20261007-GEN-009",
-    "status": "IN_PROGRESS_READ_ONLY_AUTHORITY_REFRESH",
+    "status": "CANDIDATE_READY_FOR_REVIEW_AND_EXACT_VERIFICATION",
     "base_sha": "03622473f4de0bc189405afe6008f3456ac82ffd",
     "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
     "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/launch-overlay.json",
@@ -124,7 +124,12 @@
     "exact_verification": "PENDING",
     "g02_product_mutation_authorized": false,
     "g03_unlocked": false,
-    "resume_gate": "Fresh Gen009 control-plane candidate, independent review, and exact verification required before any G02 product action."
+    "resume_gate": "Fresh Gen009 control-plane candidate, independent review, and exact verification required before any G02 product action.",
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/convergence-matrix.json",
+    "matrix_sha256": "36c82f3b0dc86f052d11f9e294581016d5197655f733861f9d1b0b0a25b0dfe4",
+    "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/resolution-plan.json",
+    "resolution_plan_sha256": "0b4467cc3b420431f2398ca1c2c72748e8b1e6fae5a79f706b6f30f9168e4db2",
+    "refresh_evidence_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/refresh-evidence.json"
   },
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -258,7 +263,7 @@
   "gate_result": "G01_GEN007_VERIFIED; G02_CLOSURE_TRIAL_ONLY; G03_LOCKED",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "last_observed_at_utc": "2026-10-07T20:08:56.602587Z",
-  "next_action": "Complete G01 Gen009 matrix on authority e832704a; obtain fresh independent review and exact verification; only then consider G02 under frozen core and exact current owner decisions.",
+  "next_action": "Run bounded workspace verifier/secret audit, commit and safely checkpoint the Gen009 control-plane candidate; obtain fresh independent review and exact verification on the same SHA/tree before G02 consideration.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -514,5 +519,42 @@
     "product_candidate_commit_created": false,
     "a07_support_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-20261007.json"
   },
-  "g01_terminal_receipt": "H3-G01 Gen006 verified at exact 0d873402958e966eda105427493f5b08a4cc5e03/tree 17a72c888de2a14bcd66f08f951a14054858bb08; fresh review APPROVE; exact verification VERIFIED_PASS; G02 preflight only and blocked on A07 dependency authority."
+  "g01_terminal_receipt": "H3-G01 Gen006 verified at exact 0d873402958e966eda105427493f5b08a4cc5e03/tree 17a72c888de2a14bcd66f08f951a14054858bb08; fresh review APPROVE; exact verification VERIFIED_PASS; G02 preflight only and blocked on A07 dependency authority.",
+  "g01_gen009_lane_disposition": {
+    "status": "ALL_SIX_READ_ONLY_LANES_COMPLETE",
+    "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+    "lane_refs": [
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/path-overlap.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/contract-delta.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/problem-verify-audit.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/integration-order.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/predecessor-closure.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/adversarial-critic.json"
+    ],
+    "parent_recheck": "Six root commit diffs total 19 unique paths; no pairwise shared changed paths. The lane handoff count of 14 was corrected by direct Git recomputation.",
+    "g02_open_problems": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
+      "H3-G02-F03-BASE-001"
+    ],
+    "g02_status": "PARKED",
+    "g03_status": "PLANNED_LOCKED"
+  },
+  "precheckpoint_validation": {
+    "json_parse": "PASS all Gen009 JSON",
+    "matrix_path_pair_count": 15,
+    "matrix_changed_path_union_count": 19,
+    "matrix_shared_changed_paths": 0,
+    "matrix_plan_refresh_digests": "PASS",
+    "git_diff_check": "PASS",
+    "scoped_gitleaks": "PASS_NO_LEAKS",
+    "workspace_verifier": "FAILED_WITH_4_PREEXISTING_BASELINE_CATEGORIES",
+    "workspace_verifier_baseline_categories": [
+      "branch is not main",
+      "reference-pack source/map integrity",
+      "prototype .env.local absent/not ignored",
+      "four existing unauthorized src/vip_fvs paths: multi_source_index.py, multi_source_lifecycle.py, multi_source_recovery.py, semantic_index.py"
+    ],
+    "new_findings": "none observed in Gen009 scope"
+  }
 }

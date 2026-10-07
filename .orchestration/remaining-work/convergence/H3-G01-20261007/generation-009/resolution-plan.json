@@ -1,0 +1,49 @@
+{
+  "schema_version": "h3-g01-resolution-plan.v1",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "base_sha": "03622473f4de0bc189405afe6008f3456ac82ffd",
+  "amendment_base_sha": "3a26796c0204dcd474f6c1416b942fe422c742a3",
+  "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/convergence-matrix.json",
+  "matrix_sha256": "36c82f3b0dc86f052d11f9e294581016d5197655f733861f9d1b0b0a25b0dfe4",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/launch-overlay.json",
+  "launch_overlay_sha256": "52d3ada325f096c409946adc680b8b07fcca2a19e08f390eb3b64ca868dd6edf",
+  "proposed_order": [
+    "A07 exact A05 support blobs",
+    "A05-to-A06 exact three paths",
+    "A06-to-A07 exact two paths",
+    "B05",
+    "C05",
+    "D02 intermediate",
+    "D05",
+    "E05 v1.0.1 exact accepted delta or verified already-present no-op",
+    "F02 exact six prerequisite blobs",
+    "F03 exact eight authorized product/test/schema paths"
+  ],
+  "allowed_actions": [
+    "apply only explicitly enumerated exact blobs/paths on isolated G02 generation branch",
+    "preserve current B05 CLI/coordinator blobs through C05/D02/D05",
+    "stop on additional dependency paths outside authorization",
+    "run focused collection and verify target blob parity",
+    "run final unchanged source-authority verifier and cross-system verification on final G02 candidate"
+  ],
+  "required_preintegration_gates": [
+    "fresh Gen009 review APPROVE for exact same G01 candidate/tree",
+    "fresh Gen009 exact verification VERIFIED_PASS for exact same G01 candidate/tree",
+    "fresh G02 launch overlay binds current authority, matrix digest, six root heads, and current execution branch/base",
+    "Area-E v1.0.1 acceptance/review/verification remains applicable",
+    "A07/F03 exact closures and target parity established",
+    "no G03 until Portfolio records G02 VERIFIED and G03 READY"
+  ],
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "G02_mutation_authorized": false,
+  "G03_unlocked": false,
+  "canonical_main_mutation": false,
+  "gate_promotion": false,
+  "scope": "G01 control-plane only until exact same-candidate review and verification pass; G02 remains parked pending frozen gates and closure work",
+  "status": "DRAFT_FOR_REVIEW_AND_EXACT_VERIFICATION"
+}

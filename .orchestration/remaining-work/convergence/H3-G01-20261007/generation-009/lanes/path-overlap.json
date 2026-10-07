@@ -1,0 +1,31 @@
+{
+  "schema_version": "h3-g01-gen009-lane-memo.v1",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "lane_id": "G01-GEN009-PATH-OVERLAP",
+  "base_sha": "3a26796c0204dcd474f6c1416b942fe422c742a3",
+  "authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "expected_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+    "observed_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+    "status": "MATCH"
+  },
+  "status": "COMPLETE_WITH_PARENT_ARITHMETIC_CORRECTION",
+  "root_commit_changed_paths": {
+    "H3-A07": ["tests/gate0/unit/test_evidence_projection.py", "tests/gate0/unit/test_evidence_seal.py"],
+    "H3-B05": ["src/vip_fvs/cli.py", "src/vip_fvs/coordinator.py", "tests/vip_fvs/integration/test_product_index_query.py"],
+    "H3-C05": ["src/vip_fvs/multi_source_retrieval.py", "tests/vip_fvs/integration/test_multi_source_retrieval.py"],
+    "H3-D05": [".orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json", ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"],
+    "H3-E05": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+    "H3-F03": [".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-review/review.json", ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-verification/verification.json", ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/decision-contract.json", ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/evidence-envelope.json", ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/prepare_disposition.py", "src/gate2/cli.py", "src/gate2/verify.py", "tests/gate2/integration/test_cli.py", "tests/gate2/unit/test_verify.py"]
+  },
+  "parent_recheck": {
+    "method": "git diff-tree --root --no-commit-id --name-only -r <candidate> for each exact root commit",
+    "candidate_paths_per_root": {"H3-A07": 2, "H3-B05": 3, "H3-C05": 2, "H3-D05": 2, "H3-E05": 1, "H3-F03": 9},
+    "union_unique_path_count": 19,
+    "shared_changed_paths": [],
+    "correction": "The lane handoff said 14 distinct paths, which conflicts with its enumerated lists. Parent recomputation gives 19 paths and still no overlaps; use 19 as the verified count."
+  },
+  "predecessor_delta_overlaps": "Not asserted by this root-commit pairwise comparison; A05/A06 and F02/F03 closure paths are separately enumerated in predecessor-closure.json.",
+  "evidence": ["git show -s --format=%H%P <candidate>", "git diff-tree --root --no-commit-id --name-only -r <candidate>"],
+  "blockers": []
+}

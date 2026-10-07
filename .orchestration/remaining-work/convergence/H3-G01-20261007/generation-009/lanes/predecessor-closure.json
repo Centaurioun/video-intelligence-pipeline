@@ -1,0 +1,34 @@
+{
+  "schema_version": "h3-g01-gen009-lane-memo.v1",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "lane_id": "G01-GEN009-PREDECESSOR-CLOSURE",
+  "base_sha": "3a26796c0204dcd474f6c1416b942fe422c742a3",
+  "authority": {"expected_sha": "e832704a445696cb5f4efd5f229633f22c43f419", "observed_sha": "e832704a445696cb5f4efd5f229633f22c43f419", "tree": "7f81999827f959577a11ac5530762852b8ef1477", "status": "MATCH"},
+  "status": "PASS_WITH_TARGET_PARITY_GATES",
+  "A_lineage": {
+    "A05": {"sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74", "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"},
+    "A06": {"sha": "e81afeff19362c2e39a6b39d991f5843988910bd", "tree": "8653cc1487ff4cccf296018f1bba03388e56f879"},
+    "A07": {"sha": "a7f57f08d8b3755a81751627a9566088633129f3", "tree": "b2f32c8908ed57be92494b9603168817269bca61"},
+    "A05_to_A06_exact_paths": ["tests/gate0/unit/evidence_dag_interface_manifest.py", "tests/gate0/unit/test_evidence_boundary.py", "tests/gate0/unit/test_evidence_seal.py"],
+    "A06_to_A07_exact_paths": ["tests/gate0/unit/test_evidence_projection.py", "tests/gate0/unit/test_evidence_seal.py"],
+    "owner_authorized_support": ["src/gate0/feasibility/macos_stage_b_evidence_constants.py@ae684e98223c5de3c13da3f8aa9d47659af546f7", "src/gate0/feasibility/macos_stage_b_evidence_seal.py@be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"],
+    "support_parity": "both exact blobs equal A05/A06/A07 and absent from G02 base 2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+    "authorization_limits": {"additional_paths": 2, "whole_tree_import": false, "canonical_main": false, "gate_promotion": false},
+    "target_branch_materialization_parity": "PENDING"
+  },
+  "F_lineage": {
+    "F02": {"sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee", "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"},
+    "F03": {"sha": "c9973e1e59217c0b51d52d58422d8908219e2a77", "tree": "99676eb6187809ce28ae7829b19246e52288caec"},
+    "F02_to_F03_ancestor": true,
+    "F02_prerequisite_paths": ["src/gate2/workload.py", "src/gate2/faults.py", "src/gate2/recovery.py", "tests/gate2/unit/test_workload.py", "tests/gate2/unit/test_faults.py", "tests/gate2/integration/test_recovery_apparatus.py"],
+    "F03_eight_paths": ["src/gate2/decision.py", "src/gate2/verify.py", "src/gate2/cli.py", "schemas/gate2/disposition.json", "tests/gate2/unit/test_decision.py", "tests/gate2/unit/test_verify.py", "tests/gate2/integration/test_cli.py", "tests/gate2/integration/test_scale_restart_decision.py"],
+    "proof_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/f03-isolated-stage-proof-001.json",
+    "proof_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7",
+    "consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json",
+    "consumption_sha256": "df60a065d006ce0730be8cd8486f4c2bd6f161af8af277ec53e92e5a367b7a46",
+    "proof": "PASS_EXACT_14_BLOB_PARITY; no src/vip_fvs delta; no product mutation or G02 unlock",
+    "final_target_parity": "PENDING"
+  },
+  "inconsistencies": [],
+  "blockers": []
+}

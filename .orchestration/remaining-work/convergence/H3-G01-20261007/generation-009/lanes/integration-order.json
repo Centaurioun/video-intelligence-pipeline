@@ -1,0 +1,27 @@
+{
+  "schema_version": "h3-g01-gen009-lane-memo.v1",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "lane_id": "G01-GEN009-INTEGRATION-ORDER",
+  "base_sha": "3a26796c0204dcd474f6c1416b942fe422c742a3",
+  "authority": {"expected_sha": "e832704a445696cb5f4efd5f229633f22c43f419", "observed_sha": "e832704a445696cb5f4efd5f229633f22c43f419", "status": "CURRENT"},
+  "status": "ORDER_DERIVED_G02_MUTATION_NOT_UNLOCKED",
+  "integration_order": [
+    {"step": 1, "action": "Bind the fresh G02 Launch Overlay to current G01 matrix digest, six accepted roots, current owner authority and current G02 branch/base before mutation."},
+    {"step": 2, "action": "Apply exactly the two owner-authorized A05 support blobs, the exact three A05-to-A06 paths, then the exact two A06-to-A07 paths; verify final Area-A blobs against accepted A07 and run focused Gate-0 regressions. Stop on any further missing import or path."},
+    {"step": 3, "action": "Integrate B05 -> C05 -> D02 intermediate -> D05 with audited deltas only; preserve B05 producer blobs and C05 semantics; do not treat D02 as a seventh terminal root or import D05 whole tree."},
+    {"step": 4, "action": "Integrate only E05 v1.0.1 accepted candidate delta, after current authority/review/verification applicability; check if exact path already matches target and record empty/already-present disposition when applicable."},
+    {"step": 5, "action": "Apply six exact F02 prerequisite blobs then eight authorized F03 product/test/schema paths; consume isolated staging proof and prove target parity. No src/vip_fvs paths from F03."},
+    {"step": 6, "action": "Rerun unchanged source-authority verifier on final G02 candidate, requiring only src/vip_fvs/multi_source_retrieval.py newly AUTHORIZED_CURRENT and no unrelated new authorization; run required cross-system verification; freeze candidate SHA/tree; fresh same-candidate review and exact verification; durable Portfolio handoff."}
+  ],
+  "exact_paths": {
+    "A05_support_blobs": ["src/gate0/feasibility/macos_stage_b_evidence_constants.py@ae684e98223c5de3c13da3f8aa9d47659af546f7", "src/gate0/feasibility/macos_stage_b_evidence_seal.py@be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"],
+    "A05_to_A06": ["tests/gate0/unit/evidence_dag_interface_manifest.py", "tests/gate0/unit/test_evidence_boundary.py", "tests/gate0/unit/test_evidence_seal.py"],
+    "A06_to_A07": ["tests/gate0/unit/test_evidence_projection.py", "tests/gate0/unit/test_evidence_seal.py"],
+    "F02_prerequisite_blobs": ["src/gate2/workload.py@dcba4d5163f36a118a2095b198b4310b17f9899a", "src/gate2/faults.py@77927bf1e243dce448585b4823db5c5aa672026e", "src/gate2/recovery.py@a13fedb5776f08371fcf653157fccd27d130279d", "tests/gate2/unit/test_workload.py@f1c4273976f15035090af5f44dcfc7fd6ae5ee13", "tests/gate2/unit/test_faults.py@1dbe31b580c084c999e5bd22989bfc04f714fa72", "tests/gate2/integration/test_recovery_apparatus.py@98f4b5c4aa30db3e3f5ebaeecceaa7abd00bdeba"],
+    "F03_delta": ["src/gate2/decision.py", "src/gate2/verify.py", "src/gate2/cli.py", "schemas/gate2/disposition.json", "tests/gate2/unit/test_decision.py", "tests/gate2/unit/test_verify.py", "tests/gate2/integration/test_cli.py", "tests/gate2/integration/test_scale_restart_decision.py"]
+  },
+  "preserved_negatives": ["No whole A05/A06/A07 or F02/F03 imports.", "No path widening; stop on unresolved dependencies.", "No src/vip_fvs delta from F03.", "No canonical-main mutation, Gate promotion, provider/cloud activity, or protected-media execution."],
+  "G02_gates": {"state": "PARKED", "open_problems": ["H3-G02-A07-BASE-001", "H3-G02-A07-BASE-002", "H3-G02-F03-BASE-001"]},
+  "G03": {"state": "PLANNED_LOCKED", "unlock": "Portfolio records G02 VERIFIED and G03 READY after final verification"},
+  "verification": "Read-only analysis; no tests run and no mutation authorized by this memo."
+}
