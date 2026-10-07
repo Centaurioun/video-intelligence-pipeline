@@ -1,0 +1,60 @@
+{
+  "run_id": "H3-A06-FEATURE-REVIEW-G3-20261007",
+  "task": "H3-A06",
+  "review_type": "independent_feature_review",
+  "reviewed_candidate": {
+    "sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+    "base_a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74"
+  },
+  "review_basis": [
+    ".orchestration/remaining-work/prompts/H3-A06/core.md",
+    ".orchestration/remaining-work/prompts/H3-A06/core.json",
+    "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md@blob=d3d7a4611e375317e651049bceb345fe0d879744",
+    "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md@blob=5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md@blob=bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "prior review .orchestration/remaining-work/runs/H3-A06/lanes/feature-review-generation-2.json"
+  ],
+  "candidate_identity": {
+    "tree_verified": true,
+    "observed_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+    "diff_paths_from_a05": [
+      ".orchestration/remaining-work/runs/H3-A06/dispatch.json",
+      ".orchestration/remaining-work/runs/H3-A06/lanes/t10-oracle.json",
+      ".orchestration/remaining-work/runs/H3-A06/lanes/t9-concurrency.json",
+      ".orchestration/remaining-work/runs/H3-A06/lanes/t9-context.json",
+      ".orchestration/remaining-work/runs/H3-A06/lanes/t9-lifetime.json",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "product_source_changes": false
+  },
+  "g2_findings_reassessment": {
+    "race_worker_unexpected_exceptions": "RESOLVED: workers classify BaseException as unexpected_exception; parent thread asserts two outcomes and no unexpected exceptions before checking one success and one expected refusal.",
+    "task15_independent_comparison": "RESOLVED: test compares existence and git blob identity of all three Task-15-owned source/test paths against exact accepted A05 SHA, in addition to checking the frozen spec and manifest declaration."
+  },
+  "core_coverage": {
+    "registered_referent_and_lifetime": "Covered by exact weakref identity, copy, reconstructed value-equal, dead, stale-generation and unrelated-value-equal cases; each rejected claim is followed by claim through the original or valid capability.",
+    "cross_context": "Covered by lifecycle context mismatch and public seal_n4b foreign application/projection splice; public case then seals the valid original.",
+    "cross_invocation": "Covered at lifecycle helper level by a separately registered N4A invocation handoff rejected against the original capability, followed by successful original claim.",
+    "consumer_orders_and_concurrency": "Public seal_n4b and legacy consumer cover both orders; barrier race classifies both worker outcomes, rejects unexpected exceptions, and proves one winner with the correct result.",
+    "slot_poisoning_and_bytes": "Public seal_n4b runs with compatibility-slot reader poisoned and checks serialized identity bytes and primitive fields against the exact handoff primitive.",
+    "task10_subject_and_p19_p20": "Assertions pin transient application type/consumer argument, reference classes, retention modes and the exact two measurement-only digest keys.",
+    "s9_inventory": "Named eight-member Task-10 compatibility assertion pins the mapping; existing public synthetic seal test asserts exact emitted S9 paths and compares every emitted member blob to the corresponding handoff projection bytes.",
+    "task15": "Source/test paths are independently blob-bound to accepted A05 and Task15 is excluded from declared changed downstream tasks."
+  },
+  "findings": [],
+  "limitations": [
+    "Copy/dead/stale/cross-invocation rejection cases invoke the lifecycle helper directly; the public API tests separately exercise context, slot poisoning, consumer orders and a mixed-consumer race. This is consistent with testing the atomic claim invariant at its owning helper, with public-path coverage on complementary falsifiers."
+  ],
+  "tests_executed_by_reviewer": {
+    "status": "NOT_RUN",
+    "reason": "Review-only lane; parent owns exact candidate test and verification runs."
+  },
+  "disposition": "ACCEPT",
+  "reviewer": {
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  }
+}
