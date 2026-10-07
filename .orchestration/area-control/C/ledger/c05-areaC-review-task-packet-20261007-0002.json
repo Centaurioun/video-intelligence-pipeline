@@ -1,0 +1,66 @@
+{
+  "area": "C",
+  "task_id": "H3-C05",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "base_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+  "base_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+  "candidate_under_review_or_verification": {
+    "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "branch": "execution/h3-c05-integration-20261007",
+    "original_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "governing_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "089c17f8fdc5fba7256085ebf00ef3387cc14b0e",
+    "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json#H3-C05",
+    "core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
+    "core_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json"
+  },
+  "dependencies": {
+    "H3-B05": "7daf80e7acac7ef33ff5958dde753415992e578f",
+    "H3-C04": "5d482a1016b97d663c57ad31d8bac21c19c8c799"
+  },
+  "write_domain": "Only the unique terminal receipt path; no product, test, plan, Atlas, main, or Area-C state changes.",
+  "candidate_integrity": "Do not amend, rebase, merge, or replace candidate 8058309f465d87cb2b468e830cdb711a20ad59b4. Create the exact task branch from that commit and add only the terminal receipt.",
+  "terminal_statuses": [
+    "DONE",
+    "NEEDS_CONTEXT",
+    "BLOCKED",
+    "FAILED"
+  ],
+  "receipt_requirements": [
+    "Record worker_mode=PEER_THREAD truthfully.",
+    "Record requested model/reasoning as given; observed model/reasoning separately, using NOT_OBSERVED if unavailable.",
+    "Bind exact candidate SHA/tree and base SHA/tree.",
+    "Commit receipt and non-force push the predetermined task branch before terminal return."
+  ],
+  "schema_version": "area-peer-task-packet.v2",
+  "task_packet_id": "H3-C05-AREA-C-INDEPENDENT-REVIEW-20261007-0002",
+  "worker_generation": "areaC-20261007-0002-review",
+  "candidate_branch": "review/h3-c05-areaC-20261007-0002",
+  "worktree": "/Users/yusuf/.codex/worktrees/c05-area-c-review-20261007-0002/video-intelligence-pipeline",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/H3-C05-AREA-C-INDEPENDENT-REVIEW/areaC-20261007-0002.json",
+  "review_scope": [
+    "Review exact diff from 1bdf57b423ae84034184b8c4d2c441616c78301f to 8058309f465d87cb2b468e830cdb711a20ad59b4.",
+    "Check current H3-C05 v1.0.4 core and overlay delta-004, H3-B05 canonical adoption and CLI ownership release, H3-C04 VERIFIED state, consumed/produced fingerprints, write-domain scope, query purity, exact manifest binding, deterministic CLI behavior, and non-binding temporal semantics.",
+    "Inspect timestamp_human and PTS/timebase representation against the non-binding locator-only requirement. Resolve any previously nonblocking clarity suggestions as blocking or nonblocking with explicit reasoning."
+  ],
+  "expected_changed_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/multi_source_retrieval.py",
+    "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+  ],
+  "required_disposition": [
+    "APPROVE",
+    "REQUEST_CHANGES"
+  ],
+  "forbidden": [
+    "Do not run a writer task or edit product/test code.",
+    "Do not change shared project authority or canonical main.",
+    "Do not depend on chat completion; Git receipt is terminal transport."
+  ]
+}

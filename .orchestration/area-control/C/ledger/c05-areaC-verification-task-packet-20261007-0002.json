@@ -1,0 +1,72 @@
+{
+  "area": "C",
+  "task_id": "H3-C05",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "base_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+  "base_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+  "candidate_under_review_or_verification": {
+    "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "branch": "execution/h3-c05-integration-20261007",
+    "original_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "governing_authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "089c17f8fdc5fba7256085ebf00ef3387cc14b0e",
+    "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json#H3-C05",
+    "core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
+    "core_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json"
+  },
+  "dependencies": {
+    "H3-B05": "7daf80e7acac7ef33ff5958dde753415992e578f",
+    "H3-C04": "5d482a1016b97d663c57ad31d8bac21c19c8c799"
+  },
+  "write_domain": "Only the unique terminal receipt path; no product, test, plan, Atlas, main, or Area-C state changes.",
+  "candidate_integrity": "Do not amend, rebase, merge, or replace candidate 8058309f465d87cb2b468e830cdb711a20ad59b4. Create the exact task branch from that commit and add only the terminal receipt.",
+  "terminal_statuses": [
+    "DONE",
+    "NEEDS_CONTEXT",
+    "BLOCKED",
+    "FAILED"
+  ],
+  "receipt_requirements": [
+    "Record worker_mode=PEER_THREAD truthfully.",
+    "Record requested model/reasoning as given; observed model/reasoning separately, using NOT_OBSERVED if unavailable.",
+    "Bind exact candidate SHA/tree and base SHA/tree.",
+    "Commit receipt and non-force push the predetermined task branch before terminal return."
+  ],
+  "schema_version": "area-peer-task-packet.v2",
+  "task_packet_id": "H3-C05-AREA-C-EXACT-VERIFICATION-20261007-0002",
+  "worker_generation": "areaC-20261007-0002-verify",
+  "candidate_branch": "verify/h3-c05-areaC-20261007-0002",
+  "worktree": "/Users/yusuf/.codex/worktrees/c05-area-c-verify-20261007-0002/video-intelligence-pipeline",
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json",
+  "required_tests": [
+    "PYTHONPATH=experiments:src:. .venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+    "PYTHONPATH=experiments:src:. .venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py",
+    "PYTHONPATH=experiments:src:. .venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py tests/vip_fvs/integration/test_multi_source_recovery.py tests/vip_fvs/integration/test_multi_source_lifecycle.py"
+  ],
+  "required_checks": [
+    "Prove exact branch HEAD begins at candidate SHA and remains unchanged except the receipt.",
+    "Verify expected changed paths against base 1bdf57b423ae84034184b8c4d2c441616c78301f.",
+    "Run py_compile for src/vip_fvs/multi_source_retrieval.py, src/vip_fvs/cli.py, and tests/vip_fvs/integration/test_multi_source_retrieval.py.",
+    "Run git diff --check against the exact product candidate diff.",
+    "Run a scoped high-confidence secret scan over candidate changed paths.",
+    "Run scripts/verify-workspace.sh and record exact output/failures if feasible; do not alter verifier or unrelated files.",
+    "Check consumed and produced contract fingerprints against current authority."
+  ],
+  "environment_recovery": "If the named venv is unavailable, use existing compatible environments first. Routine package recovery may follow resource-policy-v5; do not use sudo/system package managers or provider/model downloads. Environment collection/import failure is not behavioral RED.",
+  "required_verdicts": [
+    "VERIFIED_PASS",
+    "VERIFIED_FAIL",
+    "NEEDS_CONTEXT"
+  ],
+  "forbidden": [
+    "Do not edit product, tests, plan, Atlas, main, or C state.",
+    "Do not run a writer task or modify the candidate.",
+    "Do not depend on chat completion; Git receipt is terminal transport."
+  ]
+}

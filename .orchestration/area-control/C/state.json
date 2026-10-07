@@ -5,7 +5,7 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:23:09+03:00",
   "coordination_ref": "refs/heads/controller/area/C",
-  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "area_status": "RUNNING",
   "goal_ref": ".orchestration/area-control/goals/C-GOAL.md",
   "last_reconciled_authority_refs": [
     {
@@ -54,14 +54,15 @@
     }
   ],
   "active_tasks": [
-    "H3-C05-EXECUTION-AREA-C-20261007"
+    "H3-C05-AREA-C-INDEPENDENT-REVIEW-20261007-0002",
+    "H3-C05-AREA-C-EXACT-VERIFICATION-20261007-0002"
   ],
   "dependency_waits": [],
   "open_outbound_request_ids": [],
-  "open_seam_ids": [
-    "SEAM-C-SEAM-H3B05-C05-002"
-  ],
+  "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c05-areaC-verification-task-packet-20261007-0002.json",
+    ".orchestration/area-control/C/ledger/c05-areaC-review-task-packet-20261007-0002.json",
     ".orchestration/area-control/C/ledger/c-final-state-metadata-cleanup-20261007.json",
     ".orchestration/area-control/C/ledger/c05-h4-readonly-audit-summary-20261007.json",
     ".orchestration/area-control/C/ledger/c05-peer-dispatch-20261007.json",
@@ -429,7 +430,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-07T07:15:29+03:00",
+  "updated_at": "2026-10-07T07:32:44+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
@@ -730,14 +731,16 @@
     "C03": "ACCEPTED and canonically adopted; exact A/B identities preserved.",
     "C03_Task6": "ACCEPTED_FOR_C03_DISPATCH_READINESS_ONLY; product candidate fbd3ae9691441c1de832a8c923084d8127b5d52e remains GENERATED_NOT_DISPATCHED and unchanged; support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046 accepted for test/tooling support only.",
     "C04": "VERIFIED and current-compatible: exact C04 product paths are present on current main; consumed fingerprints match current authority.",
-    "C05": "BUILD_DISPATCHED: peer task H3-C05-EXECUTION-AREA-C-20261007 is running from current launch base 1bdf57b423ae84034184b8c4d2c441616c78301f on execution/h3-c05-current-main-20261007. Read-only H4 audits completed; no product writes outside peer lane.",
+    "C05": "Current authority candidate 8058309f465d87cb2b468e830cdb711a20ad59b4 is VERIFIED; exact C-area peer review and exact verification are running against the immutable SHA/tree before the Portfolio handoff.",
     "open_owner_boundary_ids": [],
     "superseded_task6_peer_reconciliation_ref": ".orchestration/area-control/C/ledger/c-task6-supersession-reconciliation-20261007.json",
     "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-launch-requalification-20261007.json",
     "c05_task_packet_ref": ".orchestration/area-control/C/ledger/c05-execution-task-packet-20261007.json",
     "c05_dispatch_branch": "execution/h3-c05-current-main-20261007",
     "c05_dispatch_ref": ".orchestration/area-control/C/ledger/c05-peer-dispatch-20261007.json",
-    "c05_h4_readonly_summary_ref": ".orchestration/area-control/C/ledger/c05-h4-readonly-audit-summary-20261007.json"
+    "c05_h4_readonly_summary_ref": ".orchestration/area-control/C/ledger/c05-h4-readonly-audit-summary-20261007.json",
+    "c05_area_review_packet_ref": ".orchestration/area-control/C/ledger/c05-areaC-review-task-packet-20261007-0002.json",
+    "c05_area_verification_packet_ref": ".orchestration/area-control/C/ledger/c05-areaC-verification-task-packet-20261007-0002.json"
   },
   "open_owner_boundary_ids": []
 }
