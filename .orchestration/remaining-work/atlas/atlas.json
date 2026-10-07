@@ -858,7 +858,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -934,7 +934,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -1015,7 +1015,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -2204,7 +2204,7 @@
       "title": "Close technical/editorial QC, verifier, and digest-bound receipt flow across the generalized local-first pipeline",
       "parent_id": "H2-E2",
       "weight": 3,
-      "state": "VERIFIED",
+      "state": "VERIFY_READY",
       "candidate_generation": {
         "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
         "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
@@ -2274,20 +2274,32 @@
         "src/vip_fvs/real_preview_receipt.py",
         "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
         ".orchestration/remaining-work/runs/H3-E05/",
-        "tests/vip_fvs/unit/test_real_preview_qc.py"
+        "tests/vip_fvs/unit/test_real_preview_qc.py",
+        "tests/vip_fvs/unit/test_real_preview_receipt.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E05/core.md",
-      "prompt_core_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.md",
+      "prompt_core_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
       "overlay_ref": null,
-      "verification_ref": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+      "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
         "H3-F02",
         "H3-G01",
         "H3-G03"
-      ]
+      ],
+      "previous_verification_ref": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+      "requalification": {
+        "required": true,
+        "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+        "candidate_original_core_version": "h3-e05-core-v1.0.0",
+        "current_core_version": "h3-e05-core-v1.0.1",
+        "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+        "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+        "execution_owner": "Area-E"
+      }
     },
     {
       "id": "H3-F01",
@@ -2694,7 +2706,9 @@
       ],
       "unlocks": [
         "H3-G03"
-      ]
+      ],
+      "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+      "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b"
     },
     {
       "id": "H3-G03",

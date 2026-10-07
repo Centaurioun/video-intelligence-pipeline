@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-G02-F03-BASE-001",
   "task_id": "H3-G02",
-  "status": "ROUTED_TO_AREA_OWNER",
+  "status": "AUTHORIZED_F02_CLOSURE_PENDING_AREA_G",
   "severity": "STALE_PREDECESSOR_LINEAGE",
   "classification": "G02_CURRENT_AUTHORITY_PREFLIGHT_GATE",
   "summary": "F03 candidate parent differs from G02 main-derived base; exact delta/base authority needed while preserving B05 coordinator/CLI blobs.",
@@ -16,5 +16,8 @@
     "H3-G03"
   ],
   "bounded_next_action": "Area-F03 owner to verify exact lineage and permitted convergence input; no integration until exact receipt.",
-  "owner_action_required": false
+  "owner_action_required": false,
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+  "last_authority_reconciliation": "OWNER_DECISIONS-H3-G02-CONVERGENCE-20261007-001"
 }

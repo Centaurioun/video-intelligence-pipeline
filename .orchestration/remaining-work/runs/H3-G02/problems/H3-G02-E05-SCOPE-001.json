@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-G02-E05-SCOPE-001",
   "task_id": "H3-G02",
-  "status": "ROUTED_TO_AREA_OWNER",
+  "status": "AUTHORIZED_E05_REQUALIFICATION_PENDING_AREA_E",
   "severity": "WRITE_DOMAIN_MISMATCH",
   "classification": "G02_CURRENT_AUTHORITY_PREFLIGHT_GATE",
   "summary": "Exact E05 candidate review is REVISE because the sole changed test path is outside E05 Frozen Core/write domain.",
@@ -16,5 +16,8 @@
     "H3-G03"
   ],
   "bounded_next_action": "Area-E to determine whether an in-scope successor/removal is possible; otherwise request explicit owner scope authority before changing scope.",
-  "owner_action_required": true
+  "owner_action_required": false,
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+  "last_authority_reconciliation": "OWNER_DECISIONS-H3-G02-CONVERGENCE-20261007-001"
 }
