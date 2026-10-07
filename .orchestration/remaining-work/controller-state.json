@@ -211,7 +211,8 @@
     "verification": "VERIFIED_PASS",
     "g02_status": "PARKED_PENDING_PORTFOLIO_CONSUMPTION_AND_FRESH_PREFLIGHT",
     "g03_status": "LOCKED",
-    "receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/terminal-receipt.json"
+    "receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/terminal-receipt.json",
+    "durability_status": "PUSHED_NON_FORCE_FAST_FORWARD; first handoff checkpoint 918503ee021346196e9401af58fe11667272a485"
   },
   "next_action": "Checkpoint Gen016 same-candidate gates and handoff to Portfolio; await current authoritative consumption before any G02 product mutation."
 }

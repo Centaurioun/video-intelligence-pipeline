@@ -10,7 +10,7 @@
     "a07_owner_support_recheck": "PASS: current authority 5925 authorization SHA256 daee6da057b39359b8ccbd79aa5d572192358f3f77cc75076842a2f4028584a3; all 8 exact blob OIDs match A05/A06/A07 and are absent from G02 base 2188c5a.",
     "area_e_fresh_ref": "PASS: fetched origin/controller/area/E; current ref contains H3-E05 v1.0.1 acceptance HANDOFF-20261007-E-G02-E05-SCOPE-001-RESOLVED-G01; exact candidate e52b91d38a9f9c6651a4203eccbe59b03d908905/tree 890816e1cd1913fed7f745bf798957c7873d816f; APPROVE/NO_BLOCKING_FINDINGS and VERIFIED_PASS.",
     "canonical_main_mutated": false,
-    "execution_branch_sync": "Gen016 candidate/review/verification/Portfolio handoff checkpoint pending on controller/area/G; origin/main unchanged at 1bdf57b423ae84034184b8c4d2c441616c78301f.",
+    "execution_branch_sync": "PASS: Gen016 G -> Portfolio handoff and receipts pushed non-force to controller/area/G; first durable handoff checkpoint 918503ee021346196e9401af58fe11667272a485; origin/main remains 1bdf57b423ae84034184b8c4d2c441616c78301f.",
     "f03_isolated_stage_proof": "PASS exact owner-authorized six F02 prerequisite + eight F03 delta blob parity across 14 paths; no src/vip_fvs delta; G02 unchanged; G03 locked.",
     "g01_exact_verification": "VERIFIED_PASS on exact e8bd134496dca8c692e7ed740c12c82318831b96 / dda38b8f7dbf9b5583880f720a1d94ad4cd6340c; current authority 5925aea2a796211af32563b8a834e9ff8be16afc; no product tests run",
     "g01_gen006_exact_verification": "VERIFIED_PASS same exact candidate/tree; matrix/overlay hashes verified",
@@ -53,7 +53,8 @@
     "g01_gen016_exact_verification": "VERIFIED_PASS same exact candidate/tree/base/authority; all bindings, JSON, six root identities/statuses and exact 17-path scope verified; git diff --check clean; no product tests claimed.",
     "g01_gen015_scope_failure": "Preserved historical candidate; exact frozen-base diff 18 paths, not nine; two controller-state paths outside G01 convergence write domain. Gen015 not current acceptance.",
     "g01_gen016_pre_push_checks": "PASS git diff --check; PASS JSON parse (21 files); PASS_NO_LEAKS scoped gitleaks; workspace verifier exit 1 with four inherited categories (non-main, reference-pack source/map, prototype .env.local, four pre-existing src/vip_fvs files). G02 target source authority remains unobserved until exact Gen2 candidate is checked with unmodified verifier.",
-    "g01_gen016_pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/pre-push-checks.json"
+    "g01_gen016_pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/pre-push-checks.json",
+    "portfolio_handoff_status": "PUSHED in generation-016/portfolio-handoff.json; latest fetched authoritative ref still 60ab5b42616d1460d1ee25066bd57c74a2233062 and has not consumed Gen016, so G02 remains parked."
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
