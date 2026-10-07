@@ -1,0 +1,36 @@
+{
+  "PUSH_STATUS": "PUSHED_ON_CONTROLLER_AREA_G; remote verified at 85863848",
+  "REVIEW": "APPROVE",
+  "VERIFICATION": "VERIFIED_PASS",
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "base_sha": "e5ad17e564e0f4329f58acb25c842ff6062a5af5",
+  "candidate_generation": "H3-G01-20261008-GEN-013",
+  "candidate_sha": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",
+  "candidate_tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
+  "canonical_main_mutated": false,
+  "changed_paths": [
+    ".orchestration/remaining-work/areas/G/controller-state.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/"
+  ],
+  "durable_handoff": ".orchestration/remaining-work/areas/G/controller-state.json",
+  "focused_tests": "No behavioral/product tests in G01. Verified Gen013 JSON parse; exact linked artifact hashes; six root SHA/tree identities; D05 34-path closure blob membership; ordered C05\u2192D02 intermediate\u2192accepted D02 transitions; state alias reconciliation; git diff --check. Workspace verifier reported four pre-existing check categories on non-main controller branch. Scoped gitleaks scans of Gen013 and controller-state passed.",
+  "g02_product_integration_in_g01": false,
+  "gate_promotion": false,
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/convergence-matrix.json",
+  "matrix_sha256": "e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea",
+  "problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "push_status": "PUSHED_ON_CONTROLLER_AREA_G; remote verified at 85863848",
+  "review": "APPROVE",
+  "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/fresh-review.json",
+  "run_id": "H3-G01-20261008-GEN-013",
+  "schema_version": "h3-g01-terminal-receipt.v1",
+  "status": "VERIFIED",
+  "task": "H3-G01",
+  "unlocks": "G02 may refresh its exact overlay/preflight against current authority and base using the Gen013 matrix; this G01 does not itself authorize product mutation. G03 remains locked until Portfolio records G02 VERIFIED and G03 READY.",
+  "verification": "VERIFIED_PASS",
+  "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/exact-verification.json"
+}

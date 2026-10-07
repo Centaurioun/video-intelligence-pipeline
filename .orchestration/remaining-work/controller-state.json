@@ -33,14 +33,14 @@
   "prompts_dispatched": true,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-  "phase9_status": "F02_F03_ISOLATED_STAGE_PROOF_PASS; H3_G01_READY_FOR_AREA_G_REFRESH; G02_PARKED_PENDING_AREA_G_G01_AND_A07_CLOSURE; G03_LOCKED",
+  "phase9_status": "H3_G01_VERIFIED_GEN013; H3_G02_READY_OWNER_AUTHORIZED_FRESH_PREFLIGHT_REQUIRED; H3_G03_PLANNED_PENDING_G02_VERIFIED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
   "current_launch_pack_dispatched": true,
-  "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-20261007.json",
-  "frontier_readiness_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen013-consumption-20261008.json",
+  "frontier_readiness_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen013-consumption-20261008.json",
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-20261007/verification.json",
-  "current_launch_pack_state": "F02_F03_ISOLATED_STAGE_PROOF_PASS; H3_G01_READY_FOR_AREA_G_REFRESH; G02_PARKED_PENDING_AREA_G_G01_AND_A07_CLOSURE; G03_LOCKED",
+  "current_launch_pack_state": "H3_G01_VERIFIED_GEN013; H3_G02_READY_OWNER_AUTHORIZED_FRESH_PREFLIGHT_REQUIRED; H3_G03_PLANNED_PENDING_G02_VERIFIED",
   "turn_boundary_sync": {
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
@@ -60,5 +60,6 @@
   "last_area_e05_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-20261007.json",
   "last_area_e05_authority_candidate_review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-e05-v101-portfolio-consumption-review-20261007.json",
   "last_area_e05_authority_candidate_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-e05-v101-portfolio-consumption-exact-verification-20261007.json",
-  "area_g_refresh_required_authority_head": "6db5cf20493681341327a517f98791b33872b060"
+  "area_g_refresh_required_authority_head": "PENDING_POST_CONSUMPTION_AUTHORITY_PUBLICATION",
+  "last_area_g_g01_gen013_consumption_sha256": "fe4b97310b7fbc62526788d896cb3ce169ab81dc73a11bfdf1fab066daba2cd7"
 }

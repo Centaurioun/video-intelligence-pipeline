@@ -1,0 +1,26 @@
+{
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "blocking_findings": [],
+  "candidate_sha": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",
+  "candidate_tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
+  "checks": [
+    "active G01 aliases all Gen013",
+    "Gen009/Gen012 historical receipts explicitly superseded",
+    "Gen008 preflight explicitly stale",
+    "Gen013 D05 closure has exact 34 paths and source dependency identities",
+    "matrix/overlay/resolution plan digests match",
+    "G02 parked and G03 locked"
+  ],
+  "limitations": [
+    "G02 still needs a fresh overlay/preflight bound to Gen013; review does not itself authorize product mutation.",
+    "G03 remains locked until Portfolio records G02 VERIFIED and G03 READY."
+  ],
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/convergence-matrix.json",
+  "matrix_sha256": "e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "reviewer_lane": "g013_fresh_review",
+  "run_id": "H3-G01-20261008-GEN-013",
+  "schema_version": "h3-g01-fresh-review.v1",
+  "verdict": "APPROVE"
+}

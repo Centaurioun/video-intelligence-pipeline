@@ -1,0 +1,32 @@
+{
+  "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "candidate_sha": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",
+  "candidate_tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
+  "checks": [
+    "six exact root SHA/tree pairs match current snapshot",
+    "authority and snapshot run identities agree",
+    "matrix/overlay/plan/refresh/receipt/snapshot/D05 closure hash bindings pass",
+    "D05 exact effective dependency closure is 34 paths; every final blob matches exact accepted dependency tree",
+    "C05 to D02 intermediate to accepted D02 path/blob transitions match",
+    "no product paths changed in candidate",
+    "all Gen013 JSON parses",
+    "git diff --check passes",
+    "G02 remains parked and unauthorized; G03 locked",
+    "Gen008 explicitly stale; Gen009/Gen012 receipts historical/superseded",
+    "active G01 state pointers consistently target Gen013"
+  ],
+  "commands": [
+    "git rev-parse candidate and tree",
+    "git diff --name-only",
+    "git diff --check",
+    "JSON parse of all Gen013 artifacts",
+    "SHA-256 cross-file binding verification",
+    "git ls-tree blob checks across all 34 D05 closure paths and D02 transition paths"
+  ],
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "run_id": "H3-G01-20261008-GEN-013",
+  "schema_version": "h3-g01-exact-verification.v1",
+  "verdict": "VERIFIED_PASS",
+  "verifier_lane": "g013_exact_verification"
+}

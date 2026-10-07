@@ -1,0 +1,115 @@
+{
+  "area_g_controller": {
+    "branch": "refs/heads/controller/area/G",
+    "head": "9e343727ef43a128b4cdb374708661745e8e0b91"
+  },
+  "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "canonical_main_mutated": false,
+  "dependency_derivation": {
+    "H3-G01": {
+      "after": "VERIFIED",
+      "before": "READY",
+      "reason": "six accepted roots remain VERIFIED and Area-G Gen013 is freshly reviewed and exactly verified"
+    },
+    "H3-G02": {
+      "after": "READY",
+      "before": "PARKED",
+      "reason": "HARD_BUILD H3-G01 is VERIFIED; exact A07 and F02/F03 convergence routes and source-auth path are owner-authorized"
+    },
+    "H3-G03": {
+      "after": "PLANNED",
+      "before": "PLANNED",
+      "reason": "HARD_BUILD H3-G02 is not VERIFIED; all other hard-verify dependencies remain VERIFIED"
+    }
+  },
+  "g01": {
+    "all_final_blobs_match_accepted_dependency_trees": true,
+    "candidate_sha": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",
+    "candidate_tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
+    "d02_ordered_transition": "C05 -> D02 intermediate -> accepted D02 path/blob transitions",
+    "effective_d05_closure_paths": 34,
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/convergence-matrix.json",
+    "matrix_sha256": "e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea",
+    "product_paths_changed": false,
+    "review": "APPROVE",
+    "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/fresh-review.json",
+    "run_id": "H3-G01-20261008-GEN-013",
+    "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/terminal-receipt.json",
+    "verification": "VERIFIED_PASS",
+    "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/exact-verification.json"
+  },
+  "gate_promotion": false,
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "next_action": "Area-G must publish a fresh G02 overlay/selective manifest/preflight bound to the resulting Portfolio authority and Gen013 matrix, and pass all exact closure/parity/source-authorization gates before product-path mutation. Area-G owns the serialized G02 integration and G03.",
+  "open_g02_problems": [
+    {
+      "id": "H3-G02-A07-BASE-001",
+      "status": "AUTHORIZED_CONVERGENCE_CLOSURE_PENDING_AREA_G"
+    },
+    {
+      "id": "H3-G02-A07-BASE-002",
+      "status": "AUTHORIZED_EXACT_A06_PREDECESSOR_CLOSURE_PENDING_AREA_G"
+    },
+    {
+      "id": "H3-G02-F03-BASE-001",
+      "status": "AUTHORIZED_ISOLATED_CLOSURE_PROOF_PASS_PENDING_G02_APPLICATION"
+    }
+  ],
+  "owner_authority": {
+    "a07_exact_support_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json",
+    "a07_exact_support_authorization_sha256": "daee6da057b39359b8ccbd79aa5d572192358f3f77cc75076842a2f4028584a3",
+    "application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
+    "application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+    "decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b"
+  },
+  "portfolio_authority_base": "5925aea2a796211af32563b8a834e9ff8be16afc",
+  "portfolio_prepublication_checks": {
+    "atlas_verifier": "PASS: PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py",
+    "git_diff_check": "PASS",
+    "high_confidence_secret_scan": "PASS_NO_LEAKS on Atlas, prompt index, controller state, Gen013 artifacts, and consumption handoff",
+    "json_parse": "PASS: Atlas, prompt index, Gen013 receipt, and consumption handoff",
+    "workspace_verifier": "FAIL on known baseline: non-main branch, reference-pack source/map integrity, prototype .env.local presence/ignore, and four pre-existing unauthorized src files; no new product/src paths in this Portfolio candidate"
+  },
+  "provider_cloud_model_download_protected_media": false,
+  "record_id": "AREA-G-G01-GEN013-CONSUMPTION-20261008-001",
+  "schema_version": "portfolio-area-g-gen013-consumption.v1",
+  "verified_root_vector": [
+    {
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "id": "H3-A07",
+      "state": "VERIFIED",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    {
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "id": "H3-B05",
+      "state": "VERIFIED",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    {
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "id": "H3-C05",
+      "state": "VERIFIED",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    {
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "id": "H3-D05",
+      "state": "VERIFIED",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    {
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "id": "H3-E05",
+      "state": "VERIFIED",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    {
+      "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "id": "H3-F03",
+      "state": "VERIFIED",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  ]
+}

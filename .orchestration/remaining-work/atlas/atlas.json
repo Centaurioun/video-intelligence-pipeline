@@ -858,7 +858,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -934,7 +934,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -1015,7 +1015,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -2598,8 +2598,34 @@
       "title": "Analyze actual completed-root overlap and contract deltas; produce convergence/resolution matrix",
       "parent_id": "H2-G1",
       "weight": 2,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",
+        "tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
+        "artifact_commit_sha": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",
+        "artifact_commit_tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
+        "prompt_core_version": "h3-g01-core-v1.0.0",
+        "overlay_version": "g01-launch-overlay-20261008-gen013",
+        "area_controller_branch": "refs/heads/controller/area/G",
+        "area_controller_head": "85863848a3f4cb7d9c3cd224eb4a2e962bd0ab4f",
+        "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+        "run_id": "H3-G01-20261008-GEN-013",
+        "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/convergence-matrix.json",
+        "matrix_sha256": "e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea",
+        "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/launch-overlay.json",
+        "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/resolution-plan.json",
+        "fresh_review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/fresh-review.json",
+        "review": "APPROVE",
+        "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/exact-verification.json",
+        "verification": "VERIFIED_PASS",
+        "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/terminal-receipt.json",
+        "disposition": "VERIFIED_CONTROL_PLANE; G02_FRESH_PREFLIGHT_REQUIRED; G03_LOCKED",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "execution_portfolio_design": "ab92ab94584978e4c5d71450724b5b932ac80188",
+          "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-A07",
@@ -2648,8 +2674,8 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
       "prompt_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
-      "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/launch-overlay.json",
-      "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/exact-verification.json",
+      "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/launch-overlay.json",
+      "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/exact-verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-G02"
@@ -2674,8 +2700,8 @@
           "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644"
         }
       },
-      "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/fresh-review.json",
-      "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/terminal-receipt.json",
+      "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/fresh-review.json",
+      "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/terminal-receipt.json",
       "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-gen008-consumption-20261007.json",
       "portfolio_consumption_sha256": "f45270784a03ca1a21a22231336e2a078f05c09adbc33df5f8a22a504c74ab3a",
       "previous_accepted_candidate_generation": {
@@ -2707,7 +2733,7 @@
       "title": "Assemble reconciled integration candidate and run cross-system regression on an isolated integration branch",
       "parent_id": "H2-G1",
       "weight": 2,
-      "state": "PARKED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
