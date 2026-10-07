@@ -82,6 +82,33 @@ def test_task15_has_no_successor_behavior_delta():
         cwd=repository, check=True, stdout=subprocess.PIPE,
     ).stdout
     assert b"Task 15 has no behavior or authority change." in successor_spec
+    # Task-15-owned files from the frozen predecessor plan must remain byte-identical
+    # to accepted A05; this compares source/test inputs, not this candidate's metadata.
+    task15_paths = (
+        "scripts/stage-b-build-app.sh",
+        "tests/gate0/unit/test_stage_b_evidence_build_boundary.py",
+        ".gitignore",
+    )
+    for path in task15_paths:
+        baseline_exists = subprocess.run(
+            ("git", "cat-file", "-e", f"bf7e68e856cc64ddc5ca86be8172331320f77e74:{path}"),
+            cwd=repository, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ).returncode == 0
+        current_exists = subprocess.run(
+            ("git", "cat-file", "-e", f"HEAD:{path}"), cwd=repository,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ).returncode == 0
+        assert current_exists == baseline_exists, path
+        if baseline_exists:
+            baseline = subprocess.run(
+                ("git", "rev-parse", f"bf7e68e856cc64ddc5ca86be8172331320f77e74:{path}"),
+                cwd=repository, check=True, text=True, stdout=subprocess.PIPE,
+            ).stdout.strip()
+            current = subprocess.run(
+                ("git", "rev-parse", f"HEAD:{path}"), cwd=repository, check=True,
+                text=True, stdout=subprocess.PIPE,
+            ).stdout.strip()
+            assert current == baseline, path
     contract = INTERFACE_MANIFEST["successor_task10_compatibility"]
     assert contract["changed_downstream_tasks"] == (10, 11, 12, 13, 14, 16)
     assert 15 not in contract["changed_downstream_tasks"]

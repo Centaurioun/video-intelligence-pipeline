@@ -1400,11 +1400,13 @@ def test_concurrent_claim_race_allows_at_most_one_public_consumer(n4a_lineage, m
                          result.seal_capability, n4a_lineage["context"],
                      ))
         except EvidenceDagError:
-            success, value = False, None
+            outcome = (kind, "expected_refusal", None)
+        except BaseException as exc:
+            outcome = (kind, "unexpected_exception", repr(exc))
         else:
-            success = True
+            outcome = (kind, "success", value)
         with outcome_lock:
-            outcomes.append((kind, success, value))
+            outcomes.append(outcome)
 
     workers = [threading.Thread(target=consume, args=(kind,)) for kind in ("legacy", "seal")]
     for worker in workers:
@@ -1413,8 +1415,11 @@ def test_concurrent_claim_race_allows_at_most_one_public_consumer(n4a_lineage, m
     for worker in workers:
         worker.join(timeout=15)
         assert not worker.is_alive()
-    winners = [row for row in outcomes if row[1]]
+    assert len(outcomes) == 2
+    assert all(row[1] != "unexpected_exception" for row in outcomes), outcomes
+    winners = [row for row in outcomes if row[1] == "success"]
     assert len(winners) == 1
+    assert sum(row[1] == "expected_refusal" for row in outcomes) == 1
     if winners[0][0] == "legacy":
         assert winners[0][2] is result.primitive
     else:
