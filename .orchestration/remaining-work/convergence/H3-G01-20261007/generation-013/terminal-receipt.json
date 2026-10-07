@@ -1,5 +1,5 @@
 {
-  "PUSH_STATUS": "PUSHED_ON_CONTROLLER_AREA_G_E3FD0BCE",
+  "PUSH_STATUS": "PUSHED_ON_CONTROLLER_AREA_G; remote verified at 85863848",
   "REVIEW": "APPROVE",
   "VERIFICATION": "VERIFIED_PASS",
   "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
@@ -23,7 +23,7 @@
     "H3-G02-A07-BASE-002",
     "H3-G02-F03-BASE-001"
   ],
-  "push_status": "PUSHED_ON_CONTROLLER_AREA_G_E3FD0BCE",
+  "push_status": "PUSHED_ON_CONTROLLER_AREA_G; remote verified at 85863848",
   "review": "APPROVE",
   "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/fresh-review.json",
   "run_id": "H3-G01-20261008-GEN-013",

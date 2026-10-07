@@ -28,6 +28,7 @@
     "g01_pointer_reconciliation": "PASS: all active G01 aliases under root and current_authority_reconciliation point to Gen013; Gen009/Gen012 records explicitly historical/superseded; Gen013 gates pending.",
     "g01_review": "APPROVE_WITH_LIMITATIONS on exact e8bd134496dca8c692e7ed740c12c82318831b96 / dda38b8f7dbf9b5583880f720a1d94ad4cd6340c; no blocking findings; G02 remains parked",
     "g01_terminal_receipt": "Gen012 control-plane candidate e8bd134496dca8c692e7ed740c12c82318831b96/dda38b8f7dbf9b5583880f720a1d94ad4cd6340c verified; G02 PARKED; G03 LOCKED; no product integration authorized in G01.",
+    "g01_terminal_receipt_consistency": "PASS: terminal receipt uppercase/lowercase gate fields agree; exact review APPROVE and verification VERIFIED_PASS; exact Gen013 candidate/tree bound; product behavior tests not claimed.",
     "g02_a07_focused_collection": "FAILED_EXIT_2_COLLECTION_ERRORS: exact authorized closure still misses macos_stage_b_evidence_constants and macos_stage_b_evidence_seal; diagnostic only, no behavioral result; temporary trial files removed.",
     "g02_base": "Fresh origin/main SHA 1bdf57b423ae84034184b8c4d2c441616c78301f; exact branch execution/h3-g02-integration-gen2-20261007 created cleanly.",
     "g02_execution_branch_sync": "PASS: exact branch execution/h3-g02-integration-gen2-20261007 local HEAD equals origin execution branch at 2188c5afb57b2caef86f8ac2caae1bda7fd99c06; blocker artifacts durable; no product candidate.",
@@ -501,7 +502,7 @@
   },
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "last_observed_at_utc": "2026-10-07T21:00:00Z",
-  "next_action": "On the isolated G02 gen2 branch, fetch current Portfolio and Area-E refs; create Gen009 launch overlay, selective manifest, and preflight bound to exact G01 Gen013 candidate a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e/tree 8b5f32459627516b86294fcf632e14c6c3daad5e and matrix e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea. Reconcile current Atlas G01 identity status explicitly; keep product paths untouched until all fresh authority, A07 exact-closure, E05 no-op, D02 ordering, F02/F03, and source-authority preflight gates pass. Then use the single serial integration writer. G03 remains locked.",
+  "next_action": "On the isolated G02 gen2 branch, fetch current Portfolio and Area-E refs; create Gen009 overlay, selective manifest and preflight bound to exact G01 Gen013 candidate a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e/tree 8b5f32459627516b86294fcf632e14c6c3daad5e and matrix e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea. Reconcile Atlas G01\u2019s generic READY state with the exact current candidate receipt; keep product paths untouched until fresh authority, A07 exact closure, E05 no-op, D02 ordering, F02/F03, and source-authority gates pass. Then use one serial integration writer. G03 remains locked.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
