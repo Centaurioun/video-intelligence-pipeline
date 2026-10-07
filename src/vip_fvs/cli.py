@@ -114,7 +114,8 @@ def _parser() -> argparse.ArgumentParser:
     index_local.add_argument("--weights-sha256", default=None)
     index_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     query_local = subparsers.add_parser("query-local", help="query an existing local semantic generation")
-    query_local.add_argument("--query", required=True, help="natural-language query")
+    query_local.add_argument("--query", default=None, help="natural-language query (required for text modality)")
+    _add_query_modality_arguments(query_local)
     query_local.add_argument("--index-root", required=True, help="local semantic index root")
     query_local.add_argument("--top-k", type=_positive_int, default=5)
     query_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
@@ -125,7 +126,8 @@ def _parser() -> argparse.ArgumentParser:
     query_local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     query_multi = subparsers.add_parser("query-multi", help="query an existing multi-source generation")
     query_multi.add_argument("--manifest", required=True, help="persisted multi-source manifest JSON")
-    query_multi.add_argument("--query", required=True, help="natural-language query")
+    query_multi.add_argument("--query", default=None, help="natural-language query (required for text modality)")
+    _add_query_modality_arguments(query_multi)
     query_multi.add_argument("--index-root", required=True, help="existing local semantic index root")
     query_multi.add_argument("--top-k", type=_positive_int, default=5)
     query_multi.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
@@ -169,6 +171,60 @@ def _parser() -> argparse.ArgumentParser:
     preview.add_argument("--attempt-id", required=True)
     preview.add_argument("--receipt-path", default=None)
     return parser
+
+
+def _add_query_modality_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the closed query envelope inputs to read-only query commands."""
+    parser.add_argument("--modality", choices=("text", "image-reference", "video-reference"),
+                        default="text", help="query input modality")
+    parser.add_argument("--reference-id", default=None, help="opaque query reference identifier")
+    parser.add_argument("--provenance-ref", default=None, help="reference provenance record")
+    parser.add_argument("--source-revision-ref", default=None, help="referenced source revision")
+    parser.add_argument("--interval-start-seconds", type=float, default=None,
+                        help="optional coarse reference interval start; not a source timestamp")
+    parser.add_argument("--interval-end-seconds", type=float, default=None,
+                        help="optional coarse reference interval end; not a source timestamp")
+
+
+def _query_envelope(args: Any) -> Any:
+    """Parse query arguments into a typed envelope before opening any runtime."""
+    from .query_modality import (
+        CoarseReferenceInterval,
+        QueryEnvelope,
+        QueryModality,
+        ReferenceQuery,
+    )
+
+    modality_by_cli = {
+        "text": QueryModality.TEXT,
+        "image-reference": QueryModality.IMAGE_REFERENCE,
+        "video-reference": QueryModality.VIDEO_REFERENCE,
+    }
+    modality = modality_by_cli[args.modality]
+    if modality is QueryModality.TEXT:
+        if any((args.reference_id, args.provenance_ref, args.source_revision_ref,
+                args.interval_start_seconds is not None, args.interval_end_seconds is not None)):
+            raise ValueError("TEXT_QUERY_CANNOT_INCLUDE_REFERENCE_FIELDS")
+        envelope = QueryEnvelope.from_text(args.query or "")
+    else:
+        if args.query is not None:
+            raise ValueError("REFERENCE_QUERY_CANNOT_INCLUDE_TEXT")
+        interval = None
+        start, end = args.interval_start_seconds, args.interval_end_seconds
+        if (start is None) != (end is None):
+            raise ValueError("COARSE_REFERENCE_INTERVAL_REQUIRES_BOTH_ENDPOINTS")
+        if start is not None:
+            interval = CoarseReferenceInterval(start_seconds=start, end_seconds=end)
+        reference = ReferenceQuery(
+            reference_id=args.reference_id,
+            provenance_ref=args.provenance_ref,
+            source_revision_ref=args.source_revision_ref,
+            interval=interval,
+        )
+        envelope = QueryEnvelope.from_reference(modality, reference)
+    if not envelope.executable:
+        raise ValueError(f"QUERY_MODALITY_NOT_EXECUTABLE:{envelope.modality.value}")
+    return envelope
 
 
 def _positive_int(value: str) -> int:
@@ -366,6 +422,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))
             return 0 if result.get("status") == "PASS" else 1
         if args.command in {"index-local", "query-local", "query-multi"}:
+            # Parse and gate the complete query envelope before constructing a
+            # model runtime or opening the index. Reference modalities are
+            # intentionally declared only; they never fall back to text.
+            query_envelope = _query_envelope(args) if args.command in {"query-local", "query-multi"} else None
             from . import coordinator
             from .semantic_index import PersistentLocalSemanticIndexEngine
             index_operation = args.command == "index-local"
@@ -392,7 +452,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             elif args.command == "query-local":
                 result = coordinator.query_local_index(
-                    Path(args.index_root), args.query, runtime=runtime,
+                    Path(args.index_root), query_envelope.text, runtime=runtime,
                     semantic_space=runtime.semantic_space, engine=engine,
                     top_k=args.top_k,
                 )
@@ -404,7 +464,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
                 manifest = load_multi_source_manifest(Path(args.manifest))
                 result = asdict(retrieve_multi_source(
-                    Path(args.index_root), manifest, args.query,
+                    Path(args.index_root), manifest, query_envelope.text,
                     runtime=runtime, semantic_space=runtime.semantic_space,
                     engine=engine, top_k=args.top_k,
                 ))
