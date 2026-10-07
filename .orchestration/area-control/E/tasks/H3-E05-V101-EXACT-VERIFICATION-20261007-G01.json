@@ -1,0 +1,38 @@
+{
+  "schema_version": "area-controller-peer-task-v1",
+  "task_packet_id": "H3-E05-V101-EXACT-VERIFICATION-20261007-G01",
+  "task_id": "H3-E05-V101-EXACT-VERIFICATION",
+  "area": "E",
+  "worker_mode": "PEER_THREAD",
+  "requested_routing": {"model": "Luna", "reasoning": "Medium", "model_id": "gpt-6-luna", "reasoning_effort": "medium"},
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "authority": {
+    "portfolio_ref": "refs/heads/controller/remaining-work/authoritative",
+    "portfolio_sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524",
+    "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "problem_id": "H3-G02-E05-SCOPE-001",
+    "core_json": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.json",
+    "core_markdown": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.md",
+    "core_version": "h3-e05-core-v1.0.1",
+    "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+    "only_scope_addition": "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  },
+  "candidate": {"sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "tree": "890816e1cd1913fed7f745bf798957c7873d816f", "original_branch": "execution/h3-e05-integrated-repair-20261007-g14"},
+  "base": {"sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c", "tree": "f825077c77ef95ecc03350522faab0a2f9c73117"},
+  "verification_branch": "verification/h3-e05-v101-candidate-20261007-g01",
+  "terminal_receipt_path": ".orchestration/worker-receipts/E/H3-E05-V101-EXACT-VERIFICATION-20261007-G01/g01.json",
+  "write_domain": [".orchestration/worker-receipts/E/H3-E05-V101-EXACT-VERIFICATION-20261007-G01/g01.json"],
+  "required_disposition": "VERIFIED_PASS",
+  "verification_scope": [
+    "Independently fetch/reconcile exact candidate SHA/tree and parent/base; use v1.0.1 authority only after validating exact core markdown digest and Atlas node path/domain.",
+    "Confirm changed product/test path set is exactly tests/vip_fvs/unit/test_real_preview_receipt.py and no other path is required or changed.",
+    "Confirm the only candidate changes are two PASS fixture artifact-byte corrections: both actual referenced JSON bytes include matching attempt_id=attempt:a, with digests recalculated from those bytes.",
+    "Byte-compare src/vip_fvs/real_preview_receipt.py to base; prove missing and mismatched artifact attempt_id are still rejected by production code and existing adversarial/regression coverage.",
+    "Run the complete unchanged focused E05 suite: PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_real_preview_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/integration/test_real_preview_cli.py; require 59 passed.",
+    "Run git diff --check and a high-confidence secret scan scoped to candidate changed paths; record exact commands and output/evidence."
+  ],
+  "independence": "Fresh independent exact verification. Do not rely on prior G14 gates, writer/reviewer claims, or the review peer conclusion.",
+  "candidate_pin_rule": "Verify only the exact SHA/tree above even if the original execution branch has advanced.",
+  "prohibitions": ["no product/test path edits", "no protected/archive media", "no provider/cloud calls", "no model changes/downloads", "no production render/export", "no Gate promotion", "no canonical-main integration", "no shared Atlas mutation", "no force push", "no destructive Git"],
+  "terminal_statuses": ["VERIFIED_PASS", "VERIFIED_FAIL", "NEEDS_CONTEXT", "FAILED"]
+}

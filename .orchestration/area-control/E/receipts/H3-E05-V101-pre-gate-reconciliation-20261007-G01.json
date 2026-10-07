@@ -1,0 +1,21 @@
+{
+  "schema_version": "area-controller-e05-v101-reconciliation-v1",
+  "receipt_id": "H3-E05-V101-PRE-GATE-RECONCILIATION-20261007-G01",
+  "worker_mode": "CONTROLLER_INLINE",
+  "runtime_package_sha": "1c0070525142fb18cb14c95e10a0823e3c95a4af",
+  "portfolio_authority": {"ref": "refs/heads/controller/remaining-work/authoritative", "sha": "9f483d99a6676ef497efa7d4fe81a6bd9bf40524", "core_version": "h3-e05-core-v1.0.1", "core_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4"},
+  "candidate": {"sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905", "tree": "890816e1cd1913fed7f745bf798957c7873d816f", "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c", "base_tree": "f825077c77ef95ecc03350522faab0a2f9c73117", "parent_matches_base": true},
+  "scope": {"only_changed_product_test_path": "tests/vip_fvs/unit/test_real_preview_receipt.py", "path_inside_v1_0_1_write_domain": true, "production_receipt_blob_base": "95c4de3c2d86e6b696e1edb780fe2962d6174385", "production_receipt_blob_candidate": "95c4de3c2d86e6b696e1edb780fe2962d6174385", "production_byte_identical": true},
+  "fixture_diff_summary": ["two existing SUCCEEDED/PASS fixtures add matching attempt_id=attempt:a to actual verifier and technical-QC artifact bytes", "artifact digests are computed from the changed bytes", "no other fixture semantics changed"],
+  "fail_closed": {"production_requires_pass_nonempty_matching_artifact_attempt_id": true, "prior adversarial evidence retained_for_fresh_gate": true},
+  "gates": {"review_packet": ".orchestration/area-control/E/tasks/H3-E05-V101-FEATURE-REVIEW-20261007-G01.json", "verification_packet": ".orchestration/area-control/E/tasks/H3-E05-V101-EXACT-VERIFICATION-20261007-G01.json", "terminal_dispositions": "pending"},
+  "pre_gate_checks": {
+    "candidate_diff_check": {"command": "git diff --check c54bffa73d5975fcd641bb7b67b9a3bd742c298c e52b91d38a9f9c6651a4203eccbe59b03d908905", "result": "PASS"},
+    "candidate_secret_scan": {"command": "git show e52b91d38a9f9c6651a4203eccbe59b03d908905:tests/vip_fvs/unit/test_real_preview_receipt.py | gitleaks detect --pipe --redact", "result": "PASS_NO_LEAKS"},
+    "area_packet_secret_scan": {"command": "gitleaks dir --no-banner over the two gate task packets and this reconciliation receipt", "result": "PASS_NO_LEAKS"},
+    "workspace_verifier": {"command": "scripts/verify-workspace.sh", "result": "FAIL_PREEXISTING_BASELINE", "findings": ["current checkout is controller/area/E rather than main", "reference-pack source/map integrity is INPUT_NOT_AVAILABLE", "existing tracked .orchestration/area-control/E/receipts/H3-E05-stale-prepared-g09-gate-entry-reconciliation-20261007-g01.json matches the repo high-confidence token-pattern scan"], "changed_files_implicated": false}
+  },
+  "canonical_main_mutated": false,
+  "canonical_main_sync": {"origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f", "local_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c", "status": "BLOCKED_DIRTY_MAIN_WORKTREES", "detail": "main is checked out in other worktrees that are dirty; preserved their state without fast-forward. Area-E coordination ref is clean and exactly synchronized at ca3a43a3de301047b12bf355034087db93698223."},
+  "recorded_at_utc": "2026-10-07T17:56:04Z"
+}
