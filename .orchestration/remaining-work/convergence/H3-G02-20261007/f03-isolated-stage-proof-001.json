@@ -1,0 +1,231 @@
+{
+  "authority": {
+    "owner_decision_blob": "39ad33808b32b821c2e4f46b595b2112176cc20d",
+    "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "65221214a05d59f112bca1454e557321cb588239",
+    "tree": "1d0fc387665e9626e6dd103efbe535158a3ba177"
+  },
+  "authorization": {
+    "F02": {
+      "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+    },
+    "F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    },
+    "authorization": "AUTHORIZE_G02_EXACT_F02_DEPENDENCY_CLOSURE_FOR_ACCEPTED_F03",
+    "problem_id": "H3-G02-F03-BASE-001",
+    "route": "exact predecessor closure; no new F03 candidate; no whole F02 or F03 tree import"
+  },
+  "blob_parity": {
+    "entries": [
+      {
+        "accepted_f03_blob": "dcba4d5163f36a118a2095b198b4310b17f9899a",
+        "f02_blob": "dcba4d5163f36a118a2095b198b4310b17f9899a",
+        "parity": "PASS",
+        "path": "src/gate2/workload.py",
+        "staged_blob": "dcba4d5163f36a118a2095b198b4310b17f9899a"
+      },
+      {
+        "accepted_f03_blob": "77927bf1e243dce448585b4823db5c5aa672026e",
+        "f02_blob": "77927bf1e243dce448585b4823db5c5aa672026e",
+        "parity": "PASS",
+        "path": "src/gate2/faults.py",
+        "staged_blob": "77927bf1e243dce448585b4823db5c5aa672026e"
+      },
+      {
+        "accepted_f03_blob": "a13fedb5776f08371fcf653157fccd27d130279d",
+        "f02_blob": "a13fedb5776f08371fcf653157fccd27d130279d",
+        "parity": "PASS",
+        "path": "src/gate2/recovery.py",
+        "staged_blob": "a13fedb5776f08371fcf653157fccd27d130279d"
+      },
+      {
+        "accepted_f03_blob": "f1c4273976f15035090af5f44dcfc7fd6ae5ee13",
+        "f02_blob": "f1c4273976f15035090af5f44dcfc7fd6ae5ee13",
+        "parity": "PASS",
+        "path": "tests/gate2/unit/test_workload.py",
+        "staged_blob": "f1c4273976f15035090af5f44dcfc7fd6ae5ee13"
+      },
+      {
+        "accepted_f03_blob": "1dbe31b580c084c999e5bd22989bfc04f714fa72",
+        "f02_blob": "1dbe31b580c084c999e5bd22989bfc04f714fa72",
+        "parity": "PASS",
+        "path": "tests/gate2/unit/test_faults.py",
+        "staged_blob": "1dbe31b580c084c999e5bd22989bfc04f714fa72"
+      },
+      {
+        "accepted_f03_blob": "98f4b5c4aa30db3e3f5ebaeecceaa7abd00bdeba",
+        "f02_blob": "98f4b5c4aa30db3e3f5ebaeecceaa7abd00bdeba",
+        "parity": "PASS",
+        "path": "tests/gate2/integration/test_recovery_apparatus.py",
+        "staged_blob": "98f4b5c4aa30db3e3f5ebaeecceaa7abd00bdeba"
+      },
+      {
+        "accepted_f03_blob": "83e2260d5c00f504169d6e377be6a842ad36af5a",
+        "f02_blob": null,
+        "parity": "PASS",
+        "path": "src/gate2/decision.py",
+        "staged_blob": "83e2260d5c00f504169d6e377be6a842ad36af5a"
+      },
+      {
+        "accepted_f03_blob": "9fa4a0ef05c5495ed2b2a16fbfc1362a3e5e8e35",
+        "f02_blob": null,
+        "parity": "PASS",
+        "path": "src/gate2/verify.py",
+        "staged_blob": "9fa4a0ef05c5495ed2b2a16fbfc1362a3e5e8e35"
+      },
+      {
+        "accepted_f03_blob": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593",
+        "f02_blob": null,
+        "parity": "PASS",
+        "path": "src/gate2/cli.py",
+        "staged_blob": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593"
+      },
+      {
+        "accepted_f03_blob": "b0d8781755d5e6b3ab9cd52852f44a9defcd51f4",
+        "f02_blob": null,
+        "parity": "PASS",
+        "path": "schemas/gate2/disposition.json",
+        "staged_blob": "b0d8781755d5e6b3ab9cd52852f44a9defcd51f4"
+      },
+      {
+        "accepted_f03_blob": "51821a193ccf70691595ce324b55bd849d6ce1fc",
+        "f02_blob": null,
+        "parity": "PASS",
+        "path": "tests/gate2/unit/test_decision.py",
+        "staged_blob": "51821a193ccf70691595ce324b55bd849d6ce1fc"
+      },
+      {
+        "accepted_f03_blob": "13d1496f341771e4280906dfedd966d8d52b96eb",
+        "f02_blob": null,
+        "parity": "PASS",
+        "path": "tests/gate2/unit/test_verify.py",
+        "staged_blob": "13d1496f341771e4280906dfedd966d8d52b96eb"
+      },
+      {
+        "accepted_f03_blob": "18e4141f47e7bc5d9de37a147e3fd05dc68f0045",
+        "f02_blob": null,
+        "parity": "PASS",
+        "path": "tests/gate2/integration/test_cli.py",
+        "staged_blob": "18e4141f47e7bc5d9de37a147e3fd05dc68f0045"
+      },
+      {
+        "accepted_f03_blob": "81e7490a9b6b4450a196bd8b43bcfb70fa183b6b",
+        "f02_blob": null,
+        "parity": "PASS",
+        "path": "tests/gate2/integration/test_scale_restart_decision.py",
+        "staged_blob": "81e7490a9b6b4450a196bd8b43bcfb70fa183b6b"
+      }
+    ],
+    "union_count": 14
+  },
+  "created_at_utc": "2026-10-07T19:58:42.220992Z",
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "parked_scope": {
+    "G02_branch": "refs/remotes/origin/execution/h3-g02-integration-gen2-20261007",
+    "G02_candidate_created": false,
+    "G02_head_before_and_after": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+    "G02_product_mutation": false,
+    "G03": "LOCKED",
+    "canonical_main_mutated": false,
+    "disposition": "F03 prerequisite proof complete in isolation only; G02 remains parked pending A07 boundary and current G01 resumption gates."
+  },
+  "preservation": {
+    "B05_C05_surface_identities": {
+      "B05": [
+        {
+          "accepted_root_blob": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+          "parked_G02_blob": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+          "path": "src/vip_fvs/cli.py"
+        },
+        {
+          "accepted_root_blob": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+          "parked_G02_blob": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+          "path": "src/vip_fvs/coordinator.py"
+        },
+        {
+          "accepted_root_blob": "d96c60a99a34b4fc0bd0902cd056d568a3b6ab10",
+          "parked_G02_blob": "d96c60a99a34b4fc0bd0902cd056d568a3b6ab10",
+          "path": "tests/vip_fvs/integration/test_product_index_query.py"
+        }
+      ],
+      "C05": [
+        {
+          "accepted_root_blob": "0e0487815de35efb4050bde6577c6db324148c2e",
+          "parked_G02_blob": null,
+          "path": "src/vip_fvs/multi_source_retrieval.py"
+        },
+        {
+          "accepted_root_blob": "cd741a5aa16fda3c6551f082ab95fee16c0c9865",
+          "parked_G02_blob": null,
+          "path": "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+        }
+      ]
+    },
+    "B05_C05_surfaces_modified_by_proof": false,
+    "F02_to_F03_src_vip_fvs_delta_paths": [],
+    "accepted_F03_verification_status": "VERIFIED_PASS",
+    "delta_overlaps_B05_C05_surfaces": false,
+    "immutable_F03_claim_evidence": [
+      {
+        "blob": "67d76bdbff95c3f785bf16e08e8b32884fcd8b90",
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/measurement.json",
+        "sha256": "749e4045fd527148e5501a607cad546c70edf109db35553fa4c9f558cec5c6d7"
+      },
+      {
+        "blob": "6ada06f529d074c85d07fa3b08d87c2384058b43",
+        "path": ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/disposition.json",
+        "sha256": "f6608f72bbeac1d777b092e25c51cc96f4a5c73b83ff78ecdeeb2a1491560179"
+      },
+      {
+        "blob": "a6f76ef8ddfaae7f38905d8d2f0394a0bf9af5ae",
+        "path": ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-verification/verification.json",
+        "sha256": "f8785323d37f153cfdf151698e12c9db07c5596d546c71677f17acc0b01601b5"
+      }
+    ],
+    "recorded_negative_claims": {
+      "BR-7": true,
+      "all_mechanisms_adopted_false": true,
+      "gate_promotion": false,
+      "materialization_latency": "NOT_OBSERVED",
+      "mechanism_adopted": false,
+      "mechanism_eligible": false,
+      "peak_memory": "NOT_OBSERVED",
+      "production_eligible": false
+    }
+  },
+  "proof_method": {
+    "all_resulting_blobs_equal_accepted_F03": true,
+    "applied_authorized_delta_count": 8,
+    "applied_authorized_delta_paths": [
+      "src/gate2/decision.py",
+      "src/gate2/verify.py",
+      "src/gate2/cli.py",
+      "schemas/gate2/disposition.json",
+      "tests/gate2/unit/test_decision.py",
+      "tests/gate2/unit/test_verify.py",
+      "tests/gate2/integration/test_cli.py",
+      "tests/gate2/integration/test_scale_restart_decision.py"
+    ],
+    "materialized_prerequisite_count": 6,
+    "materialized_prerequisite_paths": [
+      "src/gate2/workload.py",
+      "src/gate2/faults.py",
+      "src/gate2/recovery.py",
+      "tests/gate2/unit/test_workload.py",
+      "tests/gate2/unit/test_faults.py",
+      "tests/gate2/integration/test_recovery_apparatus.py"
+    ],
+    "patch_sha256": "2885e70caa9384cf1bf8398c2594d7f2c91bb17ff2f70a31810c8419f7b2f0fc",
+    "root": "accepted F02 exact commit/tree",
+    "runtime_tests_run": false,
+    "staging_view_file_count": 14,
+    "staging_view_removed": true
+  },
+  "schema_version": "h3-g02-f03-isolated-stage-proof.v1",
+  "status": "ISOLATED_F02_F03_STAGE_PROOF_PASS_G02_STILL_PARKED"
+}
