@@ -1,0 +1,81 @@
+{
+  "schema_version": "h3-g01-contract-delta-lane.v1",
+  "status": "ANALYSIS_COMPLETE",
+  "BASE_SHA": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+  "authority": "refs/remotes/origin/controller/remaining-work/authoritative@65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "inputs": {
+    "contract_registry": ".orchestration/remaining-work/atlas/contract-registry.json",
+    "candidate_heads": {
+      "H3-A07": {"sha":"b18fdb0b58c462d88f02ba3970309eb933f6cd14","tree":"d61170a249b2d65662098740d720c2d34bbd1b1b","receipt":".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-20261007.json"},
+      "H3-B05": {"sha":"7daf80e7acac7ef33ff5958dde753415992e578f","tree":"bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941","receipt":".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json"},
+      "H3-C05": {"sha":"8058309f465d87cb2b468e830cdb711a20ad59b4","tree":"3c44fb9e5d87229bc365543cd0329b5ab070ae3a","receipt":".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"},
+      "H3-D05": {"sha":"766a04213d95b1aba22dd09146471bbf30801635","tree":"1e46eb8996a8b38d1ee99e0137efe5bc2903bbab","receipt":".orchestration/remaining-work/atlas/atlas.json#H3-D05"},
+      "H3-E05": {"sha":"e52b91d38a9f9c6651a4203eccbe59b03d908905","tree":"890816e1cd1913fed7f745bf798957c7873d816f","receipt":".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json"},
+      "H3-F03": {"sha":"c9973e1e59217c0b51d52d58422d8908219e2a77","tree":"99676eb6187809ce28ae7829b19246e52288caec","receipt":".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"}
+    }
+  },
+  "findings": [
+    {
+      "root":"H3-A07",
+      "consumed":"canonical_contracts=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b; gate0_rev18_plan_v7=aad90adfedd616eee25b8302ce4f937130462bd6; gate0_projection_successor_spec=d3d7a4611e375317e651049bceb345fe0d879744; gate0_projection_successor_plan=5770a349b2b052e201d9c49b78092cb41bb38d39; gate0_task4_successor_amendment=bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "produced":[],"registry_result":"all consumed fingerprints equal registry; no published contract delta",
+      "changed_paths":["tests/gate0/unit/test_evidence_boundary.py","tests/gate0/unit/test_evidence_projection.py"],
+      "disposition":"NO_CONTRACT_RECONCILIATION"
+    },
+    {
+      "root":"H3-B05",
+      "consumed":"vip_fvs_coordinator=a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e; vip_fvs_cli=821bcd239baa60d5feae77bf55db2aa8489a07c3; vip_fvs_retrieval_adapter=348bf9979e5c2e0a77e338e7cb5ff84910db2ad6; vip_fvs_semantic_index=e81fd15ee243b59b02bace14131c9d6b39b66701; resource_policy_v5=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "produced":["vip_fvs_coordinator=18ce7f476a6d3e2ce8565645f57724b291a19ac5 (src/vip_fvs/coordinator.py)","vip_fvs_cli=6e5bcb6295416c1e8975a7f275807e16480f39d8 (src/vip_fvs/cli.py)"],
+      "registry_result":"all consumed fingerprints matched launch registry; produced fingerprints now match current registry blobs",
+      "changed_paths":["src/vip_fvs/cli.py","src/vip_fvs/coordinator.py","tests/vip_fvs/integration/test_product_index_query.py"],
+      "disposition":"REAL_PRODUCER_TRANSITION_CLOSED",
+      "evidence":".orchestration/remaining-work/runs/H3-B05/contract-transition-reconciliation-20261007.json; .orchestration/remaining-work/runs/H3-B05/problems/H3-B05-CD-002.json",
+      "impacted_descendants":[{"id":"H3-C05","reason":"consumed coordinator and CLI blobs changed","resolution":"v1.0.3 was stale; v1.0.4/overlay-contract-delta-004 consumes exact new coordinator+CLI blobs and exact B05 generation; candidate 8058309f... fresh verification reports all MATCH; problem H3-C05-CD-001 RESOLVED"}],
+      "unaffected_descendants":"No other supplied root consumes these changed contracts."
+    },
+    {
+      "root":"H3-C05",
+      "consumed":"vip_fvs_coordinator=18ce7f476a6d3e2ce8565645f57724b291a19ac5; vip_fvs_cli=6e5bcb6295416c1e8975a7f275807e16480f39d8; vip_fvs_retrieval_adapter=348bf9979e5c2e0a77e338e7cb5ff84910db2ad6; vip_fvs_semantic_index=e81fd15ee243b59b02bace14131c9d6b39b66701; canonical_contracts=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b; locator_source_observation_semantics_v1=8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "produced":["vip_fvs_cli_multi_source_query=25af12177acb56f7a1cc6e431726003038b29fa4","vip_fvs_multi_source_retrieval=0e0487815de35efb4050bde6577c6db324148c2e"],
+      "registry_result":"all six consumed values match exact frozen base blobs; both published output fingerprints match candidate blobs",
+      "changed_paths":["src/vip_fvs/multi_source_retrieval.py","tests/vip_fvs/integration/test_multi_source_retrieval.py"],
+      "disposition":"CONTRACTS_MATCH; B05_IS_ANCESTOR (git ancestry confirmed)",
+      "evidence":".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json; .orchestration/remaining-work/runs/H3-C05/problems/H3-C05-CD-001.json"
+    },
+    {
+      "root":"H3-D05",
+      "consumed":"gate1_synthetic_candidate=2db80cdc666ef28e00e078db53d107b00a2bd41c; vip_fvs_retrieval_adapter=348bf9979e5c2e0a77e338e7cb5ff84910db2ad6; canonical_contracts=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b; gate1_benchmark_spec=0ee6fee4851a8087f63aba12f626b513c5563915; gate1_synthetic_plan=6910b3c74278255b533f74ebc0af413e44ea63e5; execution_bootstrap_handoff=ce96d0cead988a48fa3b3387fac029309f8baf62",
+      "produced":[],"registry_result":"atlas launch fingerprint map matches registry; launch reconciliation says consumed_contract_deltas=[]",
+      "changed_paths":[".orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json",".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"],
+      "disposition":"NO_CONTRACT_DELTA; governance/receipt changes only",
+      "evidence":"candidate 766a042...:.orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json"
+    },
+    {
+      "root":"H3-E05",
+      "consumed":"gate3_qc=e9161a659625dea00fb2b2cb5d269c2cc56de5af; gate3_reconciliation=a2e524da259598a8252185df41ea94e023947f80; real_source_fvs_reconciliation=18f4817073e24a24661bdb8e8f49fb0c5fdf2d22; vip_fvs_preview_verifier=da5145cc94ccc7186978151113680b210d1a0e67; vip_fvs_preview_qc=9b42e82439318fbbe1a0372eba8d1793d33a5442; vip_fvs_preview_receipt=846a5a9c065e50bf7a823bc795d3f180c260c260",
+      "produced":["vip_fvs_preview_verifier=693d65be313d7c5e7552a13e17ce136c3344fc90","vip_fvs_preview_qc=ac71d7aafe4c60af50ab163514a5eec22eace2be","vip_fvs_preview_receipt=95c4de3c2d86e6b696e1edb780fe2962d6174385"],
+      "registry_result":"candidate head changes only tests/vip_fvs/unit/test_real_preview_receipt.py; G14 proves production receipt bytes identical to base. Produced interfaces predate this test-only candidate and are already current registry entries.",
+      "changed_paths":["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+      "disposition":"NO_DELTA_FROM_THIS_CANDIDATE; interface publication is not a new delta",
+      "evidence":".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json"
+    },
+    {
+      "root":"H3-F03",
+      "consumed":"gate2_synthetic_candidate=88bff2e1be00bf3717a48c00a3529cabce3d16b5; persistent_index_attempt4=279c585d62becee5d369077c063d634fe54524a5; resource_policy_v5=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9; canonical_contracts=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b; gate2_reconciliation=063ae16e9ae6122bd5a460e80a4b167aa0d60a4e; gate2_decision_candidate=061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e; gate2_verify_candidate=a692e5036a8d5c75251b1c2416bbafda5ead2368; gate2_cli_candidate=ce1004bca5a5912dc08abc29f2ea4609fda58d87; gate2_experiments_candidate=0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c; gate2_discrimination_candidate=c78ad0b63693d73d22ed4faacf0858a8cfdc03d3; gate2_disposition_schema_candidate=c2052f28b8bd6e9e12eae0903269cc095d264e9e",
+      "produced":[],"registry_result":"fresh-authority-reconciliation says all consumed fingerprints exactly match registry; candidate alters Gate-2 CLI/verify and run artifacts, no supplied-root consumer uses these outputs",
+      "changed_paths":[".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-review/review.json",".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-verification/verification.json",".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/decision-contract.json",".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/evidence-envelope.json",".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/prepare_disposition.py","src/gate2/cli.py","src/gate2/verify.py","tests/gate2/integration/test_cli.py","tests/gate2/unit/test_verify.py"],
+      "disposition":"NO_CONTRACT_DELTA_TO_OTHER_SUPPLIED_ROOTS",
+      "evidence":".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+    }
+  ],
+  "cross_root_contract_findings": {
+    "actual_shared_delta":"H3-B05 changes vip_fvs_coordinator and vip_fvs_cli only; H3-C05 is the sole affected supplied consumer and has already rebound to exact outputs.",
+    "published_interfaces_only":"C05 published multi-source query/retrieval contracts and E05 preview verifier/QC/receipt contracts are outputs already represented in current registry; publication alone does not invalidate peers.",
+    "equal_fingerprints":"All other consumed fingerprints equal registry; H3-C05 inputs equal B05's produced contract blobs; H3-E05 candidate is test-only and its production receipt bytes equal base.",
+    "path_overlap":"B05 and C05 both touch src/vip_fvs/cli.py in their full verified development lineage, but B05 is an ancestor of C05 and exact C05 verification binds B05's new CLI blob. This is dependency order, not unresolved semantic conflict.",
+    "other_roots":"No contract path/value delta links A07, D05, E05, or F03 to another supplied root."
+  },
+  "unresolved_mismatches": [],
+  "blockers": [],
+  "conclusion":"No unresolved contract mismatch. One real producer transition (B05 coordinator/CLI) caused C05 v1.0.3 to become stale; it was narrowly repaired by C05 v1.0.4 and exact fresh verification. Do not mark remaining roots dirty by contract delta. This is contract analysis only, not an integration/readiness claim."
+}

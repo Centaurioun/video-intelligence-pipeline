@@ -1,0 +1,58 @@
+{
+  "schema_version": "h3-g01-adversarial-critic.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "run_id": "H3-G01-20261007",
+  "lane_id": "G01-H4-ADVERSARIAL-CRITIC",
+  "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+  "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "status": "COUNTEREXAMPLE_FOUND",
+  "findings": [
+    {
+      "id": "G01-CRITIC-001",
+      "severity": "BLOCKING_FOR_WHOLE_TREE_MERGE",
+      "claim_falsified": "The H3-B05 and H3-F03 candidate surfaces can be treated as NO_OVERLAP / mechanically order-only without accounting for their shared VIP-FVS CLI/coordinator generation.",
+      "evidence": [
+        "B05 candidate 7daf80e7acac7ef33ff5958dde753415992e578f tree bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941; B05-CD-002 records authorized producer transition and exact outputs: cli.py blob 6e5bcb6295416c1e8975a7f275807e16480f39d8, coordinator.py blob 18ce7f476a6d3e2ce8565645f57724b291a19ac5; affected consumer H3-C05.",
+        "At current canonical merge 1bdf57b423ae84034184b8c4d2c441616c78301f, those same two paths have B05 blobs 6e5bcb6295416c1e8975a7f275807e16480f39d8 and 18ce7f476a6d3e2ce8565645f57724b291a19ac5.",
+        "F03 exact candidate c9973e1e59217c0b51d52d58422d8908219e2a77 tree 99676eb6187809ce28ae7829b19246e52288caec instead has pre-transition blobs cli.py 821bcd239baa60d5feae77bf55db2aa8489a07c3 and coordinator.py a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e.",
+        "F03 fresh-authority reconciliation records exact verification against base bb2e05840ad7c2d89a3c61f7b2ea8730bbed6283 and confirms its consumed Gate-2/canonical fingerprints, but does not list VIP-FVS CLI/coordinator in consumed contracts. Current B05 transition evidence is .orchestration/remaining-work/runs/H3-B05/problems/H3-B05-CD-002.json; C05 resolution is .orchestration/remaining-work/runs/H3-C05/problems/H3-C05-CD-001.json and C05 fresh verification confirms B05 dependency 7daf80e7acac7ef33ff5958dde753415992e578f."
+      ],
+      "interpretation": "A whole-tree merge/materialization of F03's exact candidate over current canonical B05 state would restore two superseded contract blobs and invalidate the accepted B05 producer transition (and C05 consumer pin). This is a genuine shared-surface/stale-generation hazard. If G02 integrates only the narrowly scoped F03 commit delta onto current main, that may avoid overwriting these paths, but it requires an explicit patch-level integration plan and proof that the old VIP-FVS blobs are not imported; the candidate head itself is not a safe whole-tree source."
+    },
+    {
+      "id": "G01-CRITIC-002",
+      "severity": "NONBLOCKING_AFTER_EXPLICIT_ORDER",
+      "claim_falsified": "B05-C05 are independent NO_OVERLAP.",
+      "evidence": [
+        "H3-B05-CD-002 explicitly lists affected_consumers=[H3-C05] and says C05 v1.0.4 consumes the exact coordinator/CLI outputs.",
+        "H3-C05-CD-001 records resolution by upgrading C05 to v1.0.4, and fresh-verification-20261007/verification.json records dependency H3-B05=7daf80e7acac7ef33ff5958dde753415992e578f."
+      ],
+      "interpretation": "This is a real producer-consumer contract dependency, not NO_OVERLAP. The exact C05 generation already reconciles it, so B05-before-C05 is a safe mechanical ordering constraint if that reconciliation is retained; it is not an unresolved contract blocker on these receipts."
+    }
+  ],
+  "other_pairwise_check": {
+    "candidate_commit_path_sets": {
+      "A07": ["tests/gate0/unit/test_evidence_boundary.py", "tests/gate0/unit/test_evidence_projection.py"],
+      "B05": ["src/vip_fvs/cli.py", "src/vip_fvs/coordinator.py", "tests/vip_fvs/integration/test_product_index_query.py"],
+      "C05": ["src/vip_fvs/multi_source_retrieval.py", "tests/vip_fvs/integration/test_multi_source_retrieval.py"],
+      "D05": [".orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json", ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"],
+      "E05": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+      "F03": ["schemas/gate2/disposition.json", "src/gate2/cli.py", "src/gate2/verify.py", "tests/gate2/integration/test_cli.py", "tests/gate2/unit/test_verify.py", "plus F03 evidence artifacts"]
+    },
+    "qualification": "These are commit-local path sets only. F03's full candidate tree/base lineage is not equivalent to its top-commit path set; the B05 shared-blob counterexample above is computed from exact tree blobs."
+  },
+  "review_and_problem_state": {
+    "A07": "VERIFIED; candidate acceptance records no Problems, no contract deltas; review and exact verification refs are listed in area-a07-acceptance-20261007.json.",
+    "B05": "VERIFIED; CD-002 CLOSED as authorized producer transition; exact review/verification recorded there.",
+    "C05": "VERIFIED_PASS; CD-001 RESOLVED; feature review APPROVE_WITH_NONBLOCKING_SUGGESTION and temporal review APPROVE_WITH_SUGGESTION in current controller state.",
+    "D05": "VERIFIED; D05 acceptance reports feature/adversarial review no blocking findings and resolved D05 contract/oracle Problems; workspace verifier had inherited baseline findings.",
+    "E05": "Exact candidate provided, but this critic did not locate/read a terminal acceptance/review artifact sufficient to independently attest its status in authority SHA.",
+    "F03": "VERIFIED in fresh-authority reconciliation; review APPROVE and verification VERIFIED_PASS. The reconciliation's consumed list does not cover the conflicting VIP-FVS blobs identified here."
+  },
+  "blockers": [
+    "G02 must not wholesale merge/materialize F03 tree c9973e1 on top of canonical B05 state without resolving the two VIP-FVS blob regressions. Selective application of Gate-2-only changes may be viable but needs exact path/commit audit and re-verification against current canonical state.",
+    "E05 terminal acceptance/review evidence was not independently confirmed in the authority snapshot during this lane; require exact receipt before claiming review debt closed."
+  ],
+  "conclusion": "The universal NO_OVERLAP / MECHANICAL_ORDER_ONLY characterization is falsified. B05-C05 has a reconciled order dependency; B05-F03 has a substantive stale-base shared-tree hazard on src/vip_fvs/cli.py and src/vip_fvs/coordinator.py. Do not integrate F03 as a whole-tree candidate until the reconciliation boundary is made explicit."
+}

@@ -9,13 +9,13 @@
     "concrete_model": "gpt-6-luna",
     "reasoning": "medium"
   },
-  "status": "WAITING_EXTERNAL_DEPENDENCY",
+  "status": "G01_BUILD_GREEN_G02_PREFLIGHT",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
   "watch_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T09:42:24Z",
+  "last_observed_at_utc": "2026-10-07T09:55:13Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -84,7 +84,7 @@
   },
   "gate_result": "READY_FOR_G01_DISPATCH",
   "gate_reason": "Current authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a records all six H3-G01 HARD_BUILD dependencies VERIFIED with exact immutable candidate SHAs/trees; the current portfolio handoff r6 mechanically recomputes G01 READY. Exact candidate/receipt references are frozen in the G01 Launch Overlay.",
-  "next_action": "Dispatch five independent read-only G01 H4 lanes concurrently under the frozen core and Launch Overlay; aggregate evidence before writing the canonical convergence matrix/resolution plan.",
+  "next_action": "Start isolated G02 from freshly synchronized origin/main after dispatching read-only preflight lanes; obtain exact E05 feature review before its integration; apply root deltas only and preserve B05 contract blobs.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
   "excluded_scope": {
@@ -155,7 +155,7 @@
     "action": "Existing watcher remains live; no restart required."
   },
   "g01_launch": {
-    "status": "PREPARED_FOR_DISPATCH",
+    "status": "COMPLETED_BUILD_GREEN",
     "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
     "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
     "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/launch-overlay.json",
@@ -216,6 +216,48 @@
         "worktree": "/private/tmp/area-controller-g-20261007",
         "durable_state_path": null
       }
+    ],
+    "matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
+    "lane_results": [
+      {
+        "lane_id": "G01-H4-PATH-OVERLAP",
+        "status": "PARTIAL_BLOCKED",
+        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-PATH-OVERLAP.json"
+      },
+      {
+        "lane_id": "G01-H4-CONTRACT-DELTA",
+        "status": "ANALYSIS_COMPLETE",
+        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-CONTRACT-DELTA.json"
+      },
+      {
+        "lane_id": "G01-H4-PROBLEM-VERIFY-AUDIT",
+        "status": "ANALYSIS_ALLOWED_WITH_REVIEW_DEBT",
+        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-PROBLEM-VERIFY-AUDIT.json"
+      },
+      {
+        "lane_id": "G01-H4-INTEGRATION-ORDER",
+        "status": "READY_WITH_G02_PREFLIGHT_GATES",
+        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-INTEGRATION-ORDER.json"
+      },
+      {
+        "lane_id": "G01-H4-ADVERSARIAL-CRITIC",
+        "status": "COUNTEREXAMPLE_FOUND",
+        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-ADVERSARIAL-CRITIC.json"
+      }
     ]
+  },
+  "g01_terminal_status": "BUILD_GREEN",
+  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+  "g01_matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
+  "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
+  "g02_launch": {
+    "status": "PREPARED_FOR_PREFLIGHT",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "base_ref": "refs/remotes/origin/main",
+    "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
+    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/launch-overlay.json",
+    "blocked_root": "H3-E05 exact feature review unobserved; dispatch/obtain review before integrating E05",
+    "canonical_main_mutated": false
   }
 }
