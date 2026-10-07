@@ -1,0 +1,53 @@
+{
+  "schema_version": "portfolio-owner-exception-reconciliation.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "authorization_id": "AUTHORIZE_AREA_A_SUCCESSOR_PREDECESSOR_LINEAGE_EXECUTION",
+  "status": "H3-A04_READY_CANDIDATE_VERIFIED",
+  "current_canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "old_authority_head": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+  "new_authority_head": "successor authority commit introducing this reconciliation; controller branch publication receipt binds the exact fetch-back SHA",
+  "area_a_controller_head": "655298844628cff36eb9cf8abb07fc80dfe31966",
+  "a03_candidate": {
+    "sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede"
+  },
+  "authorized_execution_base": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+  "a04_candidate": {
+    "sha": "23662520feb16043ef912532fcca2cd462c23d69",
+    "tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+    "direct_parent": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc"
+  },
+  "frozen_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+  "resolved_problems": {
+    "H3-A04-AUTH-001": {
+      "status": "RESOLVED",
+      "reason": "Owner explicitly authorized isolated predecessor-lineage launch; no canonical main integration."
+    },
+    "H3-A04-SOURCE-001": {
+      "status": "RESOLVED",
+      "reason": "Prior 73-path deficiency was specific to rejected e665 base. Exact Frozen Core source paths are present on d9 base; no arbitrary restoration."
+    }
+  },
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-owner-authorized-predecessor-lineage-20261007.json",
+  "review_ref": ".orchestration/remaining-work/runs/H3-A04/reviews/VERIFY-H3-A04-OWNER-01.json",
+  "verification_ref": ".orchestration/remaining-work/runs/H3-A04/verification-owner-authorized-lineage-20261007.json",
+  "canonical_area_a_integration": false,
+  "gate_promotion": false,
+  "source_integrity": {
+    "rejected_base": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
+    "missing_paths_not_restored": 73,
+    "required_paths_present_at_authorized_base": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py"
+    ]
+  },
+  "a04_status": "READY",
+  "a05_forward_authority": {
+    "status": "READY",
+    "base_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+    "predecessor_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-owner-authorized-predecessor-lineage-20261007.json"
+  }
+}

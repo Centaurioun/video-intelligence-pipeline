@@ -1,0 +1,76 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A05",
+  "version": "h3-a05-overlay-owner-authorized-predecessor-lineage-20261007-v1.0.0",
+  "base_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+  "branch": "execution/h3-a05-owner-lineage-20261007",
+  "worktree": null,
+  "candidate_sha": null,
+  "candidate_tree": null,
+  "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A05/core.md",
+  "prompt_core_version": "h3-a05-core-v1.0.0",
+  "prompt_core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+  "dependency_heads": {
+    "H3-A04": "23662520feb16043ef912532fcca2cd462c23d69"
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "reconciled_at_head": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "executor_mode": "PARALLEL_PORTFOLIO",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MIXED_HEAVY": 1,
+    "MODEL_MPS": 2,
+    "ENV_ADMIN": 1
+  },
+  "owner_launch_base_exception": {
+    "authorization_id": "AUTHORIZE_AREA_A_SUCCESSOR_PREDECESSOR_LINEAGE_EXECUTION",
+    "owner_decision": "APPROVE_MATERIALIZED_LAUNCH_BASE_EXCEPTION",
+    "owner_authorization_path": "/Users/yusuf/.codex/attachments/aefd4f61-246a-40fc-91e5-d3447b0d22f5/Pasted text.txt",
+    "approved_task_scope": [
+      "H3-A04",
+      "H3-A05"
+    ],
+    "execution_base_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+    "predecessor_candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+    "predecessor_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+    "accepted_predecessors": {
+      "H3-A04": {
+        "sha": "23662520feb16043ef912532fcca2cd462c23d69",
+        "tree": "ae06de28070fad0002523893eedbe652f1f6f9cf"
+      }
+    },
+    "canonical_main_at_reconciliation": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "canonical_main_integration": false,
+    "gate_promotion": false,
+    "source_integrity_resolution": {
+      "source_integrity_complete": true,
+      "checked_paths": [
+        "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_seal.py"
+      ]
+    }
+  },
+  "materialized_dependencies": {
+    "H3-A04": {
+      "accepted_candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+      "accepted_candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+      "source_integrity_complete": true,
+      "canonical_main_integration": false
+    }
+  }
+}

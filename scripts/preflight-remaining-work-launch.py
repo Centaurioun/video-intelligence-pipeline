@@ -76,6 +76,65 @@ def _paths_overlap(a: str, b: str) -> bool:
     return aa == bb or aa.startswith(bb + "/") or bb.startswith(aa + "/")
 
 
+def _authorized_area_a_predecessor_lineage_exception(
+    root: Path, task_id: str, base_sha: str, dependency_heads: dict, overlay: dict,
+) -> bool:
+    """Honor only the owner's exact H3-A04 isolated-lineage launch exception."""
+    exception = overlay.get("owner_launch_base_exception")
+    if not isinstance(exception, dict):
+        return False
+    if (
+        task_id not in {"H3-A04", "H3-A05"}
+        or exception.get("authorization_id") != "AUTHORIZE_AREA_A_SUCCESSOR_PREDECESSOR_LINEAGE_EXECUTION"
+        or exception.get("owner_decision") != "APPROVE_MATERIALIZED_LAUNCH_BASE_EXCEPTION"
+        or exception.get("approved_task_scope") != ["H3-A04", "H3-A05"]
+        or exception.get("canonical_main_integration") is not False
+        or exception.get("gate_promotion") is not False
+    ):
+        return False
+    if task_id == "H3-A04":
+        predecessor = "db7b5c665e985727913f991621b105f5ac5a615e"
+        expected_base = "d9f66303ac57f2c19697aac116aa4a857e7e3cbc"
+        expected_tree = "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede"
+        source_paths = (
+            "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+            "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+            "tests/gate0/unit/evidence_dag_interface_manifest.py",
+            "tests/gate0/unit/test_evidence_boundary.py",
+        )
+    else:
+        predecessor = (overlay.get("dependency_heads") or {}).get("H3-A04")
+        expected_base = predecessor
+        expected_tree = (exception.get("accepted_predecessors") or {}).get("H3-A04", {}).get("tree")
+        source_paths = (
+            "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+            "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+            "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+            "tests/gate0/unit/test_evidence_boundary.py",
+            "tests/gate0/unit/test_evidence_seal.py",
+        )
+    if (
+        not predecessor or base_sha != expected_base
+        or exception.get("execution_base_sha") != expected_base
+        or exception.get("predecessor_candidate_sha") != predecessor
+        or exception.get("predecessor_tree") != expected_tree
+        or dependency_heads.get("H3-A03" if task_id == "H3-A04" else "H3-A04") != predecessor
+    ):
+        return False
+    tree = _git(root, "show", "-s", "--format=%T", predecessor, check=False)
+    ancestry = _git(root, "merge-base", "--is-ancestor", predecessor, base_sha, check=False)
+    present = all(
+        _git(root, "cat-file", "-e", f"{base_sha}:{path}", check=False).returncode == 0
+        for path in source_paths
+    )
+    return (
+        tree.returncode == 0
+        and tree.stdout.strip() == expected_tree
+        and ancestry.returncode == 0
+        and present
+    )
+
+
 def _resolve_current_main(root: Path) -> tuple[str, str]:
     origin = _git(root, "rev-parse", "--verify", "origin/main", check=False)
     if origin.returncode == 0:
@@ -422,7 +481,12 @@ def packet_preflight(
     from remaining_work_materialized_base import validate_materialized_base
     has_materialized_metadata = materialized_candidate
     materialized_base = False
+    predecessor_lineage_exception = False
     base_is_main_ancestor = _git(root, "merge-base", "--is-ancestor", base_sha, current_main_sha, check=False).returncode == 0
+    if not base_is_main_ancestor:
+        predecessor_lineage_exception = _authorized_area_a_predecessor_lineage_exception(
+            root, task_id, base_sha, dependency_heads, overlay,
+        )
     if has_materialized_metadata:
         materialized_error = validate_materialized_base(
             root, task_id, node, overlay,
@@ -434,10 +498,10 @@ def packet_preflight(
             return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=[materialized_error])
         materialized_base = True
         checks["materialized_base"] = "AUTHENTICATED"
-    if not materialized_base and not base_is_main_ancestor:
+    if not materialized_base and not base_is_main_ancestor and not predecessor_lineage_exception:
         return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=["base_not_ancestor_of_current_main"])
 
-    if not materialized_base and base_sha != current_main_sha:
+    if not materialized_base and base_sha != current_main_sha and not predecessor_lineage_exception:
         diff = _git(root, "diff", "--name-only", f"{base_sha}..{current_main_sha}", check=False)
         if diff.returncode != 0:
             return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["cannot_diff_base_to_main"])
@@ -464,7 +528,10 @@ def packet_preflight(
                 checks=checks,
                 problems=["task_relevant_main_delta:" + ",".join(sorted(relevant))],
             )
-    checks["base_to_main_relevant_delta"] = "NONE" if not materialized_base else "CONTROLLER_BASE_EXACT"
+    checks["base_to_main_relevant_delta"] = (
+        "OWNER_AUTHORIZED_PREDECESSOR_LINEAGE_EXCEPTION" if predecessor_lineage_exception
+        else "NONE" if not materialized_base else "CONTROLLER_BASE_EXACT"
+    )
 
     return _result(
         task_id,

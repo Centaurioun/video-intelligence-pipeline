@@ -102,6 +102,7 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
             "resource_class": "LIGHTWEIGHT_CPU_TEST",
             "prompt_core_ref": core_ref,
             "prompt_core_sha256": digest,
+            "overlay_ref": ".orchestration/remaining-work/prompts/H3-X01/overlay.json",
         }],
     }
     (repo / ".orchestration/remaining-work/atlas/atlas.json").write_text(json.dumps(atlas))
@@ -512,6 +513,81 @@ def test_packet_preflight_rejects_valid_nonancestor_base_as_stale(tmp_path):
     assert got["status"] == "FAIL"
     assert got["recommended_state"] == "STALE_IN_FLIGHT"
     assert "base_not_ancestor_of_current_main" in got["problems"]
+
+
+def test_area_a_lineage_exception_requires_exact_authorized_a04_binding(tmp_path, monkeypatch):
+    m = load_mod()
+    expected_candidate = "db7b5c665e985727913f991621b105f5ac5a615e"
+    expected_base = "d9f66303ac57f2c19697aac116aa4a857e7e3cbc"
+    expected_tree = "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede"
+    present_paths = {
+        "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+        "tests/gate0/unit/evidence_dag_interface_manifest.py",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_seal.py",
+    }
+
+    def fake_git(root, *args, check=True):
+        if args[:3] == ("show", "-s", "--format=%T"):
+            return subprocess.CompletedProcess(args, 0, expected_tree + "\n", "")
+        if args[:2] == ("merge-base", "--is-ancestor"):
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if args[:2] == ("cat-file", "-e"):
+            return subprocess.CompletedProcess(args, 0 if args[-1].split(":", 1)[1] in present_paths else 1, "", "")
+        raise AssertionError(args)
+
+    monkeypatch.setattr(m, "_git", fake_git)
+    overlay = {
+        "owner_launch_base_exception": {
+            "authorization_id": "AUTHORIZE_AREA_A_SUCCESSOR_PREDECESSOR_LINEAGE_EXECUTION",
+            "owner_decision": "APPROVE_MATERIALIZED_LAUNCH_BASE_EXCEPTION",
+            "approved_task_scope": ["H3-A04", "H3-A05"],
+            "execution_base_sha": expected_base,
+            "predecessor_candidate_sha": expected_candidate,
+            "predecessor_tree": expected_tree,
+            "canonical_main_integration": False,
+            "gate_promotion": False,
+        }
+    }
+    assert m._authorized_area_a_predecessor_lineage_exception(
+        tmp_path, "H3-A04", expected_base, {"H3-A03": expected_candidate}, overlay,
+    )
+    assert not m._authorized_area_a_predecessor_lineage_exception(
+        tmp_path, "H3-A05", expected_base, {"H3-A03": expected_candidate}, overlay,
+    )
+    overlay["owner_launch_base_exception"]["execution_base_sha"] = "f" * 40
+    assert not m._authorized_area_a_predecessor_lineage_exception(
+        tmp_path, "H3-A04", expected_base, {"H3-A03": expected_candidate}, overlay,
+    )
+
+    a04_candidate = "23662520feb16043ef912532fcca2cd462c23d69"
+    a04_tree = "ae06de28070fad0002523893eedbe652f1f6f9cf"
+    overlay["owner_launch_base_exception"].update({
+        "execution_base_sha": a04_candidate,
+        "predecessor_candidate_sha": a04_candidate,
+        "predecessor_tree": a04_tree,
+        "accepted_predecessors": {"H3-A04": {"sha": a04_candidate, "tree": a04_tree}},
+    })
+    monkeypatch.setattr(m, "_git", lambda root, *args, check=True: (
+        subprocess.CompletedProcess(args, 0, a04_tree + "\n", "")
+        if args[:3] == ("show", "-s", "--format=%T")
+        else subprocess.CompletedProcess(args, 0, "", "")
+        if args[:2] == ("merge-base", "--is-ancestor")
+        else subprocess.CompletedProcess(args, 0 if args[-1].split(":", 1)[1] in present_paths else 1, "", "")
+    ))
+    a05_overlay = {
+        "owner_launch_base_exception": overlay["owner_launch_base_exception"],
+        "dependency_heads": {"H3-A04": a04_candidate},
+    }
+    assert m._authorized_area_a_predecessor_lineage_exception(
+        tmp_path, "H3-A05", a04_candidate, {"H3-A04": a04_candidate}, a05_overlay,
+    )
+    assert not m._authorized_area_a_predecessor_lineage_exception(
+        tmp_path, "H3-A05", expected_base, {"H3-A04": a04_candidate}, a05_overlay,
+    )
 
 
 def test_packet_preflight_rejects_dependency_head_mismatch_as_stale(tmp_path):

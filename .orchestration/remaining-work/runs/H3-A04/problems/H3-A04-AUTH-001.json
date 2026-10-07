@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-A04-AUTH-001",
   "task_id": "H3-A04",
-  "status": "OPEN_OWNER_AUTHORITY_REQUIRED",
+  "status": "RESOLVED_OWNER_AUTHORIZED_ISOLATED_LINEAGE",
   "severity": "AUTHORITY_BOUNDARY",
   "summary": "H3-A04 depends on accepted H3-A03 candidate db7b5c66, but the candidate is not an ancestor of current canonical main. The current fail-closed launch preflight rejects a candidate-based launch because base_not_ancestor_of_current_main.",
   "evidence": {
@@ -16,6 +16,12 @@
     "isolated_materialization_branch": "execution/remaining-work-ready-frontier-20261007",
     "materialized_candidate_base": "e665f4534df4602c8d7218bfd15b6cdfd6f26212"
   },
-  "bounded_next_action": "Owner must explicitly authorize canonical main integration of the exact H3-A03 candidate, or provide an approved launch-base exception for H3-A04. Do not dispatch H3-A04 until then.",
-  "owner_action_required": true
+  "bounded_next_action": "Launch H3-A05 only from the exact verified H3-A04 candidate under the same owner exception.",
+  "owner_action_required": false,
+  "owner_resolution": {
+    "authorization_id": "AUTHORIZE_AREA_A_SUCCESSOR_PREDECESSOR_LINEAGE_EXECUTION",
+    "execution_base_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+    "canonical_main_integration": false,
+    "receipt_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-owner-exception-reconciliation-20261007.json"
+  }
 }

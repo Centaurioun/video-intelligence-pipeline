@@ -7,7 +7,7 @@
     "area_a": {
       "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-watch-20261007.json",
       "candidate": "H3-A03 db7b5c665e985727913f991621b105f5ac5a615e BUILD_GREEN accepted as hard build dependency",
-      "current_disposition": "H3-A04 remains PARKED by H3-A04-AUTH-001: A03 is not an ancestor of current main; Area A READY recommendation did not authorize main integration or launch-base exception."
+      "current_disposition": "H3-A04 is VERIFIED at 23662520 after exact owner-authorized d9f66303 predecessor-lineage base, fresh 280-test suite, and candidate-bound APPROVED_NO_FINDINGS review; H3-A05 is READY on that exact A04 candidate/tree. H3-A04-AUTH-001 and H3-A04-SOURCE-001 resolved."
     },
     "area_c": {
       "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-c-watch-20261007.json",
@@ -74,5 +74,34 @@
     "g03_blocker": "H3-D05 is the only unresolved hard-verify dependency after current verified handoffs.",
     "canonical_main_mutated_this_reconciliation": false
   },
-  "conclusion": "All explicit B04, B05, and F03 items are evidenced complete. Area A/C/D/G handoffs have been consumed against current main/Atlas state. No independent READY H3 work remains; continue after owner resolution of A04 launch authority and/or D05 D03-D04 omission semantics."
+  "conclusion": "B04, B05, F03, and A04 evidence is reconciled. H3-A05 is the next READY Area-A node; H3-D05 remains DIRTY_BY_CONTRACT_DELTA under its separate omission-semantics Problem. No Area-A canonical-main integration or Gate promotion occurred.",
+  "turn_boundary_sync": {
+    "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "local_main_ref": "refs/heads/main",
+    "local_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "local_main_behind_by": 2,
+    "advance_commits": [
+      "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    ],
+    "checked_out_worktrees": [
+      {
+        "path": "/private/tmp/workspace-verifier-canonical-20261003",
+        "staged_tracked_changes": 258,
+        "staged_deletions": 208,
+        "staged_modifications": 50
+      },
+      {
+        "path": "/Users/yusuf/.codex/worktrees/pre-dispatch-sync-20261003/video-intelligence-pipeline",
+        "staged_tracked_changes": 280,
+        "staged_deletions": 229,
+        "staged_modifications": 51
+      }
+    ],
+    "local_main_fast_forward": "NOT_SAFE_WITHOUT_DISTURBING_PREEXISTING_STAGED_STATE; no stash/reset/update-ref performed",
+    "authoritative_origin_main_used_for_reconciliation": true,
+    "controller_branch_head": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+    "origin_controller_branch_head": "8258bb30a0917a69a9225af80a4c9e93fe721fb3"
+  },
+  "area_a_owner_exception_receipt_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-owner-exception-reconciliation-20261007.json"
 }

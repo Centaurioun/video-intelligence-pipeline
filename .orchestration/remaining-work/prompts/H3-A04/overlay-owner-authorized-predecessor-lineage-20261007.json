@@ -1,0 +1,79 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A04",
+  "version": "h3-a04-overlay-owner-authorized-predecessor-lineage-20261007-v1.0.0",
+  "base_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+  "branch": "execution/h3-a04-from-ready-frontier-20261007",
+  "worktree": null,
+  "candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+  "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+  "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/core.md",
+  "prompt_core_version": "h3-a04-core-v1.0.0",
+  "prompt_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+  "dependency_heads": {
+    "H3-A03": "db7b5c665e985727913f991621b105f5ac5a615e"
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+  },
+  "open_problem_ids": [],
+  "reconciled_at_head": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "executor_mode": "PARALLEL_PORTFOLIO",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MIXED_HEAVY": 1,
+    "MODEL_MPS": 2,
+    "ENV_ADMIN": 1
+  },
+  "materialized_dependencies": {
+    "H3-A03": {
+      "accepted_candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+      "materialization_commit": "6dfa83d2",
+      "paths": {
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+        "tests/gate0/unit/evidence_dag_fixtures.py": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+        "tests/gate0/unit/test_evidence_projection.py": "6a10f80b23b8d5db6df50b541d982a1f29d3bcef"
+      },
+      "all_candidate_blobs_equal_execution_base": true
+    }
+  },
+  "implementation_authorization_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "owner_launch_base_exception": {
+    "authorization_id": "AUTHORIZE_AREA_A_SUCCESSOR_PREDECESSOR_LINEAGE_EXECUTION",
+    "owner_decision": "APPROVE_MATERIALIZED_LAUNCH_BASE_EXCEPTION",
+    "owner_authorization_path": "/Users/yusuf/.codex/attachments/aefd4f61-246a-40fc-91e5-d3447b0d22f5/Pasted text.txt",
+    "approved_task_scope": [
+      "H3-A04",
+      "H3-A05"
+    ],
+    "execution_base_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+    "predecessor_candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "predecessor_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "canonical_main_at_reconciliation": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "canonical_main_integration": false,
+    "gate_promotion": false,
+    "source_integrity_resolution": {
+      "prior_materialized_base": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
+      "reported_missing_path_count": 73,
+      "restoration_performed": false,
+      "exact_frozen_core_paths_present_at_authorized_base": [
+        "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+        "tests/gate0/unit/evidence_dag_interface_manifest.py",
+        "tests/gate0/unit/test_evidence_boundary.py"
+      ]
+    }
+  },
+  "candidate_evidence_status": "PRESERVED_AND_FRESHLY_REVIEWED_VERIFIED"
+}

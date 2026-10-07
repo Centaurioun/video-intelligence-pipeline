@@ -1,0 +1,19 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-A04-SOURCE-001",
+  "task_id": "H3-A04",
+  "status": "RESOLVED_OWNER_AUTHORIZED_PREDECESSOR_LINEAGE",
+  "severity": "SOURCE_INTEGRITY",
+  "summary": "The 73 missing paths were observed only on the rejected materialized base e665f4534df4602c8d7218bfd15b6cdfd6f26212. The exact owner-authorized execution base d9f66303ac57f2c19697aac116aa4a857e7e3cbc contains the Frozen Core source/test prerequisites.",
+  "resolution": {
+    "missing_path_restoration_performed": false,
+    "verified_required_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py"
+    ],
+    "authorization_id": "AUTHORIZE_AREA_A_SUCCESSOR_PREDECESSOR_LINEAGE_EXECUTION",
+    "receipt_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-owner-exception-reconciliation-20261007.json"
+  }
+}

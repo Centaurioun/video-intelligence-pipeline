@@ -1,0 +1,24 @@
+{
+  "schema_version": "remaining-work-exact-verification.v1",
+  "task_id": "H3-A04",
+  "status": "VERIFIED_PASS",
+  "base_sha": "d9f66303ac57f2c19697aac116aa4a857e7e3cbc",
+  "head_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+  "tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+  "frozen_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+  "focused_hooks": {
+    "result_shape": true,
+    "interface_manifest": true,
+    "exact_aliases": true,
+    "single_measurement_same_object": true,
+    "no_duplicate_constructor_or_measurement_path": true
+  },
+  "focused_hook_command": "PYTHONPATH=.:src pytest -q tests/gate0/unit/test_evidence_boundary.py -k n4a_frozen_hooks",
+  "focused_hook_result": "5 passed, 127 deselected",
+  "broader_suite_command": "PYTHONPATH=.:src pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py",
+  "broader_suite_result": "280 passed in 123.85s",
+  "diff_check": "PASS",
+  "review_ref": ".orchestration/remaining-work/runs/H3-A04/reviews/VERIFY-H3-A04-OWNER-01.json",
+  "canonical_main_integration": false,
+  "gate_promotion": false
+}

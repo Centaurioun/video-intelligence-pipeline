@@ -54,10 +54,10 @@
       "sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
       "core_ref": ".orchestration/remaining-work/prompts/H3-A04/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-A04/core.json",
-      "atlas_state": "PARKED",
+      "atlas_state": "VERIFIED",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-post-a03-build-green-20261007.json"
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A04/overlay-owner-authorized-predecessor-lineage-20261007.json"
     },
     {
       "task_id": "H3-A05",
@@ -66,9 +66,10 @@
       "sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
       "core_ref": ".orchestration/remaining-work/prompts/H3-A05/core.md",
       "metadata_ref": ".orchestration/remaining-work/prompts/H3-A05/core.json",
-      "atlas_state": "PLANNED",
+      "atlas_state": "READY",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-owner-authorized-predecessor-lineage-20261007.json"
     },
     {
       "task_id": "H3-A06",
