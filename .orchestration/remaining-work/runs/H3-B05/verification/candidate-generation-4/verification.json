@@ -1,0 +1,64 @@
+{
+  "schema_version": "h3-b05-exact-verification.v1",
+  "run_lane_id": "H3-B05-EXACT-VERIFY-G4",
+  "generation": 4,
+  "candidate": {
+    "ref": "origin/execution/h3-b05-current-handoff-20261007",
+    "sha": "9041a6d49b7480a54dfdf4adeb54e6159c97f031",
+    "tree": "c3934777e892d85cc11693fe531a9e80c4a9f8e8",
+    "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+    "base_tree": "13492ccb3fee1bb6f2c30de456df3d42a1e37c1c",
+    "candidate_parent_sha": "fe2327269b7bdf3e6d34e8946e1017a6819a375f",
+    "verification_worktree": "/private/tmp/h3-b05-exact-verify-g4",
+    "preflight_worktree": "/private/tmp/h3-b05-current-handoff-20261007"
+  },
+  "verdict": "VERIFIED_PASS",
+  "checks": {
+    "exact_candidate_identity": {
+      "status": "PASS",
+      "output": "Candidate SHA and tree match the frozen assignment; origin/execution/h3-b05-current-handoff-20261007 fetched before verification."
+    },
+    "focused_tests": {
+      "status": "PASS",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "output": "44 passed in 0.84s"
+    },
+    "compileall": {
+      "status": "PASS",
+      "command": "python3 -m compileall -q src/vip_fvs"
+    },
+    "diff_check": {
+      "status": "PASS",
+      "command": "git diff --check 74773c74974ca606975ab606e27ce4ccbbead411 9041a6d49b7480a54dfdf4adeb54e6159c97f031"
+    },
+    "atlas_verifier": {
+      "status": "PASS",
+      "command": "PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "output": "ATLAS-VERIFY status=PASS"
+    },
+    "b05_launch_preflight": {
+      "status": "PASS",
+      "command": "PYTHONPATH=src:experiments:scripts python3 scripts/preflight-remaining-work-launch.py workspace --root /private/tmp/p0a-f02-authority-reconciliation-20261007 --task-id H3-B05 --overlay .orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json --worktree /private/tmp/h3-b05-current-handoff-20261007",
+      "output": "status=PASS; task_id=H3-B05; base_sha=3db8266985a900b0a8af562631b6c25f58ea8d0c; head_sha=9041a6d49b7480a54dfdf4adeb54e6159c97f031; branch=execution/h3-b05-current-handoff-20261007; lane=BUILD; dependency_materialization H3-B04=73959e08ce962d9d21d294b29a703afc69e54009; problems=[]"
+    }
+  },
+  "state_and_boundary_checks": {
+    "fresh_fetched_canonical_main": {
+      "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "status": "UNCHANGED"
+    },
+    "atlas_states": {
+      "H3-B05": "READY",
+      "H3-C05": "PLANNED_LOCKED",
+      "H3-F03": "READY_DEPENDENCY_DERIVED_NOT_EXECUTED"
+    },
+    "cli_exclusive_ownership": "PASS: H3-B05 overlay names src/vip_fvs/cli.py as its exclusive path; candidate changed only this CLI plus coordinator.py, its focused product test, and H3-B05 run receipts.",
+    "baux_product_source_merge": "NONE: candidate diff has no B-AUX source path; only H3-B05 product paths and in-scope H3-B05 run receipts are changed.",
+    "c05": "LOCKED: Atlas remains PLANNED with candidate_generation null; no C05 launch/promotion is evidenced.",
+    "f03": "NOT_EXECUTED: F03 handoff records readiness only; Atlas READY is dependency-derived. No H3-F03 run artifact is part of candidate.",
+    "f02_evidence_boundary": "Preserved: real Gate-2 workload outcome, M4 readiness, Gate promotion, and archive-scale readiness remain NOT_OBSERVED; F02 apparatus is synthetic/generated evidence only.",
+    "review_gate": "Independent feature review for this frozen generation is external to this verification memo; prior generation-2 review was NEEDS_WORK and must not be treated as approval of this candidate.",
+    "memo_only_change": true
+  },
+  "push_status": "NOT_PUSHED"
+}
