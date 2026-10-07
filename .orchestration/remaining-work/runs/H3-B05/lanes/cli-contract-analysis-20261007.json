@@ -1,0 +1,52 @@
+{
+  "schema_version": "remaining-work-lane-analysis.v1",
+  "portfolio_id": "Remaining-Work Atlas H3",
+  "goal_id": "REMAINING_WORK_AUTHORITY_BOOTSTRAP_P0A_AND_B05_PREPARATION",
+  "lane_id": "RW-H3-B05-CLI-CONTRACT-ANALYSIS-20261007",
+  "task_id": "H3-B05",
+  "status": "ANALYSIS_COMPLETE",
+  "base_sha": "b96f0965fb6b0193b3032ee43b59b0c9c78d09c",
+  "changed_paths": [".orchestration/remaining-work/runs/H3-B05/lanes/cli-contract-analysis-20261007.json"],
+  "read_only_scope": true,
+  "findings": {
+    "current_cli": "_parser defines run, prepare-real, resume-real, preview-real. main dispatches the three real subcommands before run. run real mode requires pilot authorization, model root, model identity, model revision, and weights SHA256 before constructing local_config; runtime_factory lazily opens the already-local runtime. coordinator.run_vertical_slice validates authorization before source validation/runtime construction and rejects fake runtime.",
+    "authorization_boundary": "pilot_authorization.require_pilot_authorization binds source path and digest, model root/revision/weights digest, index root, and output root. require_prepare_authorization additionally binds source revision, query digest, semantic space, exact extended authorization record, expiry/revocation/local-only state, and required stages. Do not route new commands around these validators or construct a runtime before the relevant authorization succeeds.",
+    "minimal_cli_shape": {
+      "index-local": ["--source (required)", "--index-root (required)", "--fake-embedder (explicit test-only mode) OR real-mode authorization/model fields"],
+      "query-local": ["--query (required)", "--index-root (required)", "--top-k (bounded positive integer)", "--fake-embedder (explicit test-only mode) OR real-mode checked model/runtime identity fields"],
+      "dispatch": "Add two explicit main branches before the legacy run-only path; each calls its coordinator API once and emits exactly one compact sorted JSON summary. Do not delegate to run_vertical_slice, whose path always executes editorial/refinement/render/QC stages. Keep existing command branches and semantics intact."
+    },
+    "test_assertions": [
+      "Parser accepts each new command and enforces source only for index-local; query-local must accept no source argument.",
+      "Missing source authorization/model/runtime inputs in real index mode fail before runtime factory, decoder, embedder, or index mutation; missing/mismatched query semantic runtime/space fails before embedder/query execution.",
+      "Explicit fake/test injection is observable as fake and cannot be selected implicitly when real arguments are absent or invalid.",
+      "query-local calls only query on the injected SemanticIndexEngine; assert no source access, index_source, decode, image embedding, or generation mutation.",
+      "index-local calls only index_source; assert no text query and no refinement/editorial/render/QC stages.",
+      "Existing run, prepare-real, resume-real, preview-real parser/dispatch regression assertions remain valid; deterministic JSON includes generation/space identity, counts/hits, and provenance."
+    ],
+    "bypass_risks": [
+      "Constructing/opening a local model before authorization validation (including digesting model assets early).",
+      "Using a default fake embedder/runtime after missing or failed real authorization.",
+      "Implementing index/query through run_vertical_slice or SyntheticVerticalSliceServices, which includes downstream editorial/render/QC work.",
+      "Making query-local require or open a source path, or letting it re-index on cache miss.",
+      "Trusting CLI-supplied model identity alone instead of comparing checked runtime semantic-space identity with the stored generation spec.",
+      "Allowing fake/test mode flags together with real authorization fields to silently change execution mode; reject ambiguous combinations or make the chosen mode explicit and reported.",
+      "Argparse defaults that make absent model/auth fields appear present, broad exception handling that continues after auth failure, or a direct subcommand dispatch path that skips coordinator validation."
+    ],
+    "open_assumptions": [
+      "Frozen Core requires fail-closed explicit real authorization/runtime semantics, but does not define a query-only authorization envelope. Existing pilot authorization binds a source and output root; query-local is expressly source-path-free. The B05 builder must define/query-check an index-generation/semantic-space authorization or document that authorized local possession of an existing index plus explicit checked local model runtime is the intended boundary; do not reuse source-bound authorization by inventing a source path.",
+      "`--fake-embedder` is current CLI vocabulary; whether new commands use it or a clearer `--test-fake-embedder` flag is an API choice, but fake execution must remain explicit and output visibly synthetic.",
+      "The assignment's base SHA differs from the historical H3-B05 overlay's base/head refs; current packet is treated as static analysis against this assigned base, and no implementation is being integrated here."
+    ],
+    "evidence_paths": [
+      ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+      ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py",
+      "src/vip_fvs/pilot_authorization.py",
+      "src/vip_fvs/semantic_index.py",
+      "tests/vip_fvs/integration/test_cli_acceptance.py"
+    ],
+    "verification": "Read-only inspection only; no tests, providers, model/runtime, or media were run."
+  }
+}
