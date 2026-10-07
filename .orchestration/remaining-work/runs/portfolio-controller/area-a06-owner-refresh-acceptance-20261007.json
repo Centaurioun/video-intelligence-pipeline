@@ -92,5 +92,6 @@
     "provider_or_cloud": false,
     "model_download_or_change": false,
     "live_stage_b": false
-  }
+  },
+  "status": "BUILD_GREEN_HANDOFF_PUBLISHED"
 }

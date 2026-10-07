@@ -64,7 +64,7 @@
     },
     "accepted_a06_handoff_receipt": {
       "path": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-owner-refresh-acceptance-20261007.json",
-      "sha256": "8c511cfe3200aca1b22c002db54c1ba990a16ef8c5ed3b174d312bdd3ca34447"
+      "sha256": "93e76366b2858c7796ecd693458c0d7234e474d52919155588cf521e16950ad7"
     },
     "canonical_main_integration": false,
     "gate_promotion": false
