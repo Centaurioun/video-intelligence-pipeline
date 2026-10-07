@@ -1,0 +1,108 @@
+{
+  "schema_version": "h3-g01-authority-snapshot.v1",
+  "run_id": "H3-G01-20261007-GEN-010",
+  "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+  "authority_sha": "c97ea074965cf26fa25748e7115568a679d10431",
+  "authority_tree": "b53141ae56bf81d60becd0338dde629ed8e5eef4",
+  "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json",
+  "atlas_blob_oid": "ffccb7d109a6583b6eb941ec00d96663465904a7",
+  "atlas_sha256": "0a1e33c79266b59e0af8072d851f48816cb97b09428287789dff88b6a5c0f959",
+  "roots": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "state": "VERIFIED",
+      "open_root_problems": []
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "state": "VERIFIED",
+      "open_root_problems": []
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "state": "VERIFIED",
+      "open_root_problems": []
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "state": "VERIFIED",
+      "open_root_problems": []
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "state": "VERIFIED",
+      "open_root_problems": []
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "state": "VERIFIED",
+      "open_root_problems": []
+    }
+  },
+  "A07_support_authorization": {
+    "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v2-20261007.json",
+    "sha256": "222694d3469e508c3309be19029bead3168e7be02cdb07c2c8eae06de55ab80d",
+    "authorization": "OWNER_BOUNDARY_CLEARED_FOR_THESE_SEVEN_EXACT_SUPPORT_BLOBS",
+    "exact_paths": [
+      {
+        "path": "src/gate0/feasibility/__init__.py",
+        "blob_oid": "23b05f57d7454ae4ee7236160ec38d5855c0bab4"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+        "blob_oid": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+        "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+        "blob_oid": "e1a41cb56ba26d21c50addb77b675179c70a9b6a"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+        "blob_oid": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e"
+      },
+      {
+        "path": "tests/gate0/unit/evidence_dag_fixtures.py",
+        "blob_oid": "dd5666c369acafdef9ffd18280e80be0bd88b4b5"
+      },
+      {
+        "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+        "blob_oid": "def3ea0608d323c01b488c22f5659450ee707ef6"
+      }
+    ],
+    "whole_tree_import": false,
+    "limits": {
+      "whole_tree_import": false,
+      "exact_support_paths_authorized": 7,
+      "product_integration_by_portfolio": false,
+      "canonical_main_integration": false,
+      "gate_promotion": false,
+      "external_provider_model_or_protected_media_work": false
+    }
+  },
+  "E05_v1_0_1": {
+    "acceptance_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json",
+    "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "fresh_area_e_ref": "refs/remotes/origin/controller/area/E",
+    "fresh_area_e_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "handoff_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json",
+    "review": "APPROVE / NO_BLOCKING_FINDINGS",
+    "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+    "verification": "VERIFIED_PASS",
+    "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json"
+  },
+  "F03_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json",
+  "F03_consumption_sha256": "df60a065d006ce0730be8cd8486f4c2bd6f161af8af277ec53e92e5a367b7a46",
+  "G02": "PARKED; exact closure/parity and final candidate verification remain pending",
+  "G03": "PLANNED_LOCKED; unlock only after Portfolio G02 VERIFIED and G03 READY"
+}

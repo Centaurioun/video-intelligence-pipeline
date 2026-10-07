@@ -1,0 +1,55 @@
+{
+  "schema_version": "h3-g01-readonly-dispatch.v1",
+  "run_id": "H3-G01-20261007-GEN-010",
+  "base_sha": "b611a3826b1069d4dcf8fe15ac4173d0547be343",
+  "authority_sha": "c97ea074965cf26fa25748e7115568a679d10431",
+  "branch": "refs/heads/controller/area/G",
+  "worktree": "/private/tmp/area-controller-g-20261007",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "write_mode": "READ_ONLY_NO_MUTATION; parent records unique memo paths after handoff",
+  "lanes": [
+    {
+      "lane_id": "G01-GEN010-PATH-OVERLAP",
+      "purpose": "Compute exact changed-path/blob overlaps among six unchanged roots and newly authorized predecessor closure.",
+      "read_scope": "Inspect exact authority and root commits plus A05/A06/A07 selective diffs.",
+      "write_domain": "NONE",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/lanes/path-overlap.json"
+    },
+    {
+      "lane_id": "G01-GEN010-CONTRACT-DELTA",
+      "purpose": "Reconcile consumed/produced contracts and any invalidations due solely to authority c97ea074.",
+      "read_scope": "Read authority c97, Gen009 and six exact root fingerprints/handoffs.",
+      "write_domain": "NONE",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/lanes/contract-delta.json"
+    },
+    {
+      "lane_id": "G01-GEN010-PROBLEM-VERIFY-AUDIT",
+      "purpose": "Audit current root identities/review/verification, open G02 problems, and seven-blob owner authorization.",
+      "read_scope": "Read current authority, v2 auth and exact root receipts.",
+      "write_domain": "NONE",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/lanes/problem-verify-audit.json"
+    },
+    {
+      "lane_id": "G01-GEN010-INTEGRATION-ORDER",
+      "purpose": "Falsify deterministic G02 order/scope after seven-path support closure update.",
+      "read_scope": "Read current G01/G02 cores, owner decisions, exact closure receipts and target branch.",
+      "write_domain": "NONE",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/lanes/integration-order.json"
+    },
+    {
+      "lane_id": "G01-GEN010-PREDECESSOR-CLOSURE",
+      "purpose": "Verify exact seven A05/A06/A07 support blobs and exact F02/F03 proof limits.",
+      "read_scope": "Compare exact paths/blobs across A05/A06/A07/G02 and F02/F03.",
+      "write_domain": "NONE",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/lanes/predecessor-closure.json"
+    },
+    {
+      "lane_id": "G01-GEN010-ADVERSARIAL-CRITIC",
+      "purpose": "Falsify authority freshness, closure scope, root status and G02/G03 gate conclusions.",
+      "read_scope": "Inspect c97 authority, Gen009 predecessor, all seven support blobs and owner limits.",
+      "write_domain": "NONE",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-010/lanes/adversarial-critic.json"
+    }
+  ]
+}
