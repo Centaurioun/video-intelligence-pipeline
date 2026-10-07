@@ -1171,6 +1171,48 @@ def test_identity_json_literal_fixture_bytes_and_sha256():
     assert not CANONICAL_IDENTITY_JSON_FIXTURE.endswith(b"\n")
 
 
+def test_projection_fixture_does_not_supply_expected_values_to_verifier(
+    capture_registered,
+):
+    case = capture_registered
+    # The fixture's convenience oracle is deliberately contradictory. The
+    # verifier must read the registered files and derive values from those
+    # bytes, never consume this test-only mapping.
+    case["expected"] = {key: b"fixture supplied expectation" for key in case["expected"]}
+    _, source, _, projected = _task5_projection(case)
+    assert source.info_plist_bytes == (
+        b'<?xml version="1.0"?><plist version="1.0"><dict/></plist>'
+    )
+    assert source.code_resources_bytes == (
+        b'<?xml version="1.0"?><plist version="1.0"><dict><key>files</key>'
+        b'<dict/></dict></plist>'
+    )
+    assert projected.info_plist_bytes == source.info_plist_bytes
+    assert projected.code_resources_bytes == source.code_resources_bytes
+
+
+def test_manifest_expected_bytes_are_independent_literal():
+    projection = _projection_module()
+    serializer = getattr(projection, "_serialize_canonical_identity_json", None)
+    assert callable(serializer), "Task-5 closed canonical serializer is absent"
+    literal = CANONICAL_IDENTITY_JSON_FIXTURE
+    assert len(literal) == 2110
+    assert hashlib.sha256(literal).hexdigest() == (
+        "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
+    )
+    assert serializer(json.loads(literal)) == literal
+
+
+def test_missing_member_cannot_be_hidden_by_empty_fixture_default():
+    projection = _projection_module()
+    serializer = getattr(projection, "_serialize_canonical_identity_json", None)
+    assert callable(serializer), "Task-5 closed canonical serializer is absent"
+    document = json.loads(CANONICAL_IDENTITY_JSON_FIXTURE)
+    document["members"].pop("identity")
+    with pytest.raises(EvidenceDagError):
+        serializer(document)
+
+
 def test_identity_json_repeat_serialization_is_identical(capture_registered):
     _, source, primitive, first = _task5_projection(capture_registered)
     projection = _projection_module()

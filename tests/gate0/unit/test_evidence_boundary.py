@@ -1326,6 +1326,20 @@ def _produce_registered_n4a_handoff(n4a_lineage, monkeypatch):
     return boundary, seal_mod, result
 
 
+def test_old_frozen_seal_signature_cannot_accept_new_handoff_contract(
+    n4a_lineage, monkeypatch,
+):
+    boundary, seal_mod, result = _produce_registered_n4a_handoff(
+        n4a_lineage, monkeypatch,
+    )
+    assert result.seal_capability is result.n4b_handoff.capability
+    with pytest.raises(EvidenceDagError):
+        seal_mod.seal_n4b(n4a_lineage["anchor"], result.seal_capability)
+
+    sealed = seal_mod.seal_n4b(n4a_lineage["anchor"], result.n4b_handoff)
+    assert sealed.parent_s7_commit_sha == n4a_lineage["anchor"].commit_sha
+
+
 def test_slot_poisoning_does_not_change_n4b_primitive_bytes(n4a_lineage, monkeypatch):
     boundary, seal_mod, result = _produce_registered_n4a_handoff(n4a_lineage, monkeypatch)
 
