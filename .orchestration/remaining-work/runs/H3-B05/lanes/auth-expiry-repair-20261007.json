@@ -1,0 +1,27 @@
+{
+  "run_id": "RW-H3-B05-AUTH-EXPIRY-REPAIR-20261007-G01",
+  "lane_id": "RW-H3-B05-AUTH-EXPIRY-REPAIR-20261007-G01",
+  "status": "BUILD_GREEN",
+  "branch": "codex/auth-expiry-repair-20261007",
+  "base_sha": "092c7c12dd66b8944ee5b5435a47be12b35bd4d2",
+  "base_tree": "b35e97e0cae0835578f2f065fd9a1829ae84961e",
+  "product_commit": "a959d99a8dfd3180a2358060b8725a7a508db3f1",
+  "product_tree": "c4bd999b4e458d76b04d1745128e1e6df837d55c",
+  "changed_paths": [
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "implementation": "index_local_source now first validates existing source-bound authorization and then fails closed for revoked authorizations and present expiry values that are malformed, naive, or expired. Legacy authorizations without expiry remain supported.",
+  "red": {
+    "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py",
+    "result": "before implementation: 4 new lifecycle cases failed because no exception was raised; 8 existing/compatibility cases passed"
+  },
+  "green": {
+    "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py",
+    "result": "12 passed"
+  },
+  "diff_check": "git diff --check passed",
+  "open_problem_ids": [],
+  "blocker": null,
+  "push": "not performed"
+}
