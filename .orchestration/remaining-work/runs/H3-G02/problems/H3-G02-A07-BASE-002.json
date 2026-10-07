@@ -2,9 +2,9 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-G02-A07-BASE-002",
   "run_id": "H3-G01-20261007-GEN-006",
-  "status": "OWNER_ACTION_REQUIRED_EXACT_A07_DEPENDENCY_PATH_BLOBS",
+  "status": "AUTHORIZED_EXACT_A05_SUPPORT_CLOSURE_PENDING_AREA_G",
   "severity": "BLOCKING_G02_A07_INTEGRATION",
-  "summary": "Exact authorized A05->A06 three-path plus A06->A07 two-path deltas do not provide seven transitive imports required for focused test collection on fresh origin/main.",
+  "summary": "Owner authorization now covers the exact two accepted-A05 support blobs required for A07 focused-test collection as part of the A06 predecessor closure. No behavioral result was observed in the earlier collection-only failure; Area G must refresh G01 before resuming G02.",
   "evidence": {
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
@@ -53,7 +53,8 @@
         "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
         "accepted_a07_candidate_blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
         "present_on_current_main": false,
-        "authorized_for_g02": false
+        "authorized_for_g02": true,
+        "authorization_basis": "Exact accepted-A05 predecessor support closure authorized 2026-10-07"
       },
       {
         "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py",
@@ -93,7 +94,7 @@
     "Do not claim the collection failure is behavioral.",
     "Do not mutate canonical main."
   ],
-  "owner_action_required": true,
+  "owner_action_required": false,
   "area_g_latest_controller_head": "6e7c98b4f92aa2d7e3972cae6d649e3060560fdd",
   "area_g_g01_generation": "H3-G01-20261007-GEN-007",
   "area_g_g01_candidate": "36c68d68d0620a47743041329006028e0e02c933",
@@ -122,5 +123,21 @@
       }
     ]
   },
-  "bounded_next_action": "Owner to authorize the exact minimal A07 predecessor dependency closure paths/blobs needed to collect the accepted A07 tests, or identify a compatible accepted successor. Area A reports no in-scope candidate repair because the accepted A07 candidate is valid on its exact A06 lineage; no product changes were made."
+  "bounded_next_action": "Area G refreshes and independently verifies G01 against this authorization, then materializes only these exact two A05 support blobs before the accepted A07 delta and records collection/test evidence; no whole-tree import or Portfolio product integration.",
+  "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-20261007.json",
+  "owner_authorization_scope": [
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
+    }
+  ],
+  "resolution": {
+    "status": "OWNER_BOUNDARY_CLEARED_FOR_TWO_EXACT_A05_SUPPORT_BLOBS",
+    "authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-20261007.json",
+    "remaining_area_g_work": "Refresh and verify G01, then apply the exact two-path support closure and accepted A07 delta; Area G owns all implementation."
+  }
 }

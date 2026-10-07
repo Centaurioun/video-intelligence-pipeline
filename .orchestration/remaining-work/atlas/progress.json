@@ -4,10 +4,12 @@
   "baseline_total_weight": 100,
   "build_green_weight": 95,
   "verified_weight": 95,
-  "ready_weight": 0,
+  "ready_weight": 2,
   "planned_or_blocked_weight": 10,
-  "ready_h3_ids": [],
+  "ready_h3_ids": [
+    "H3-G01"
+  ],
   "build_progress_percent": 92,
   "verification_progress_percent": 95,
-  "note": "Area G Gen008 is freshly reviewed APPROVE and exactly VERIFIED_PASS against current Portfolio authority cb398e65; all six roots are bound to exact candidate/tree identities. G02 remains PARKED on exact A07 dependency path/blob owner boundary, and G03 remains locked. Portfolio has consumed the Area-G control-plane handoff; no G02 product integration, canonical-main mutation, or Gate promotion."
+  "note": "Owner authorized the exact two accepted-A05 support blobs needed for A07 test collection as part of the A06 predecessor closure. H3-G01 refresh is READY and Area-G owned; G02 remains parked pending fresh G01 review/verification and Area-G closure proof; G03 remains locked. D05 is VERIFIED on its exact accepted candidate/tree. No Portfolio product integration, canonical-main mutation, or Gate promotion."
 }
