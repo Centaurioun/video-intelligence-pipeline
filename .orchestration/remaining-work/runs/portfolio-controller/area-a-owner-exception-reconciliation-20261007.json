@@ -5,7 +5,7 @@
   "status": "H3-A04_VERIFIED_A05_PARKED_SOURCE_INTEGRITY",
   "current_canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "old_authority_head": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
-  "new_authority_head": "f329a23171c112c1bd771b6355975f9e4af2c039 (A04 owner-authorized overlay publication; A05 source blocker follow-up is committed separately)",
+  "new_authority_head": "dd1088c3d5a26ffa56191b6e343e4e9239722961",
   "area_a_controller_head": "655298844628cff36eb9cf8abb07fc80dfe31966",
   "a03_candidate": {
     "sha": "db7b5c665e985727913f991621b105f5ac5a615e",
@@ -54,5 +54,6 @@
       "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
       "tests/gate0/unit/test_evidence_seal.py"
     ]
-  }
+  },
+  "publication_proof_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-owner-exception-publication-proof-20261007.json"
 }

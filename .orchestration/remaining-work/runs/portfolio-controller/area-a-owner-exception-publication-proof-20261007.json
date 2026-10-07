@@ -1,0 +1,19 @@
+{
+  "schema_version": "portfolio-authority-publication-proof.v1",
+  "task_id": "H3-A04 owner exception reconciliation",
+  "branch": "refs/heads/controller/remaining-work/authoritative",
+  "published_authority_commit": "dd1088c3d5a26ffa56191b6e343e4e9239722961",
+  "fetch_back_observed_remote_head": "dd1088c3d5a26ffa56191b6e343e4e9239722961",
+  "fetch_back_match": true,
+  "push_mode": "non-force fast-forward",
+  "canonical_main_observed": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "canonical_main_mutated": false,
+  "area_a_candidate_integrated_to_main": false,
+  "gate_promotion": false,
+  "workspace_verifier": "FAILED on pre-existing global findings: active branch not main; reference-pack integrity; prototype .env.local absent; four pre-existing unauthorized vip_fvs paths",
+  "secret_audit": "gitleaks found only two pre-existing generic-api-key matches in 2026-09-12 historical lane notes; tracked-file high-confidence secret scan passed",
+  "atlas_verifier": "PASS",
+  "focused_preflight_regression_tests": "2 passed",
+  "H3_A04": "VERIFIED_PASS at 23662520feb16043ef912532fcca2cd462c23d69",
+  "H3_A05": "PARKED; two Frozen Core read-scope paths absent from exact accepted A04 base"
+}
