@@ -1,7 +1,7 @@
 {
   "schema_version": "h3-g01-convergence-matrix.v1",
   "run_id": "H3-G01-20261007-GEN-006",
-  "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "amendment_base_sha": "fe8836466f19e5087e4d8092e2500e56e74acb5b",
   "authority": {
     "ref": "refs/remotes/origin/controller/remaining-work/authoritative",

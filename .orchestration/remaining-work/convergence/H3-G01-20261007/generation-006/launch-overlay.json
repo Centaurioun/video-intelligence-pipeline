@@ -161,6 +161,7 @@
     "preflight_head": "b75e69e10c8353ee9618e4f82f97f901be9ddbac",
     "product_candidate_authorized": false
   },
+  "g02_integration_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "fresh_authority_evidence": {
     "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
     "area_e_controller_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
