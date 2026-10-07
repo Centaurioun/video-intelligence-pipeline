@@ -1,12 +1,12 @@
 {
-  "PUSH_STATUS": "PENDING_REVIEW_AND_VERIFICATION",
+  "PUSH_STATUS": "PENDING_CONTROLLER_CHECKPOINT",
   "REVIEW": "PENDING",
   "VERIFICATION": "PENDING",
   "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
   "base_sha": "e5ad17e564e0f4329f58acb25c842ff6062a5af5",
   "candidate_generation": "H3-G01-20261008-GEN-013",
-  "candidate_sha": null,
-  "candidate_tree": null,
+  "candidate_sha": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",
+  "candidate_tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
   "canonical_main_mutated": false,
   "changed_paths": [
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/"
@@ -22,14 +22,14 @@
     "H3-G02-A07-BASE-002",
     "H3-G02-F03-BASE-001"
   ],
-  "push_status": "PENDING_REVIEW_AND_VERIFICATION",
-  "review": "PENDING",
+  "push_status": "PENDING_CONTROLLER_CHECKPOINT",
+  "review": "APPROVE",
   "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/fresh-review.json",
   "run_id": "H3-G01-20261008-GEN-013",
   "schema_version": "h3-g01-terminal-receipt.v1",
-  "status": "VERIFYING",
+  "status": "VERIFIED",
   "task": "H3-G01",
-  "unlocks": "G02 remains parked until same-candidate review and exact-verification pass; then build a fresh G02 overlay/preflight. G03 remains locked.",
-  "verification": "PENDING",
+  "unlocks": "G02 may refresh its exact overlay/preflight against current authority and base using the Gen013 matrix; this G01 does not itself authorize product mutation. G03 remains locked until Portfolio records G02 VERIFIED and G03 READY.",
+  "verification": "VERIFIED_PASS",
   "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-013/exact-verification.json"
 }
