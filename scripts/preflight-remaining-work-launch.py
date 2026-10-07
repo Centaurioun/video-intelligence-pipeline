@@ -108,11 +108,16 @@ def _authorized_area_a_predecessor_lineage_exception(
         expected_tree = (exception.get("accepted_predecessors") or {}).get("H3-A04", {}).get("tree")
         source_paths = (
             "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
-            "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
             "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
             "tests/gate0/unit/test_evidence_boundary.py",
-            "tests/gate0/unit/test_evidence_seal.py",
         )
+        # The governing Rev-18 plan explicitly creates these A05 outputs; they
+        # are listed in Frozen Core read_scope but are not predecessor inputs.
+        if exception.get("expected_output_paths") != [
+            "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+            "tests/gate0/unit/test_evidence_seal.py",
+        ]:
+            return False
     if (
         not predecessor or base_sha != expected_base
         or exception.get("execution_base_sha") != expected_base

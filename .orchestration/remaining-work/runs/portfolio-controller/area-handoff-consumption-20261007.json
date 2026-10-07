@@ -7,7 +7,7 @@
     "area_a": {
       "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-watch-20261007.json",
       "candidate": "H3-A03 db7b5c665e985727913f991621b105f5ac5a615e BUILD_GREEN accepted as hard build dependency",
-      "current_disposition": "H3-A04 is VERIFIED at 23662520 after exact owner-authorized d9f66303 predecessor-lineage base, fresh 280-test suite, and candidate-bound APPROVED_NO_FINDINGS review; H3-A05 remains PARKED under H3-A05-SOURCE-001 because two Frozen Core read-scope files are absent from exact A04 tree. H3-A04-AUTH-001 and H3-A04-SOURCE-001 resolved."
+      "current_disposition": "H3-A04 is VERIFIED at 23662520 after exact owner-authorized d9f66303 predecessor-lineage base, fresh 280-test suite, and candidate-bound APPROVED_NO_FINDINGS review; H3-A05 is READY on exact A04 tree; two absent files are declared Task-9 Create/Test outputs in the unchanged plan. H3-A04-AUTH-001 and H3-A04-SOURCE-001 resolved."
     },
     "area_c": {
       "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-c-watch-20261007.json",
@@ -74,7 +74,7 @@
     "g03_blocker": "H3-D05 is the only unresolved hard-verify dependency after current verified handoffs.",
     "canonical_main_mutated_this_reconciliation": false
   },
-  "conclusion": "B04, B05, F03, and A04 evidence is reconciled. H3-A04 is VERIFIED; H3-A05 is PARKED on its distinct source-integrity Problem, and H3-D05 remains DIRTY_BY_CONTRACT_DELTA. No Area-A canonical-main integration or Gate promotion occurred.",
+  "conclusion": "B04, B05, F03, A04 evidence is reconciled. H3-A05 is READY under the owner-authorized exact predecessor lineage; H3-D05 remains DIRTY_BY_CONTRACT_DELTA under its separate omission-semantics Problem. No Area-A canonical-main integration or Gate promotion occurred.",
   "turn_boundary_sync": {
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "local_main_ref": "refs/heads/main",

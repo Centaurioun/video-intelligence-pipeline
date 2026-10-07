@@ -859,7 +859,7 @@
       "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PARKED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -901,9 +901,7 @@
       "prompt_core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-owner-authorized-predecessor-lineage-20261007.json",
       "verification_ref": null,
-      "problem_ids": [
-        "H3-A05-SOURCE-001"
-      ],
+      "problem_ids": [],
       "unlocks": [
         "H3-A06"
       ],

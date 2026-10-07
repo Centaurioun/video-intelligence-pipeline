@@ -582,6 +582,10 @@ def test_area_a_lineage_exception_requires_exact_authorized_a04_binding(tmp_path
         "owner_launch_base_exception": overlay["owner_launch_base_exception"],
         "dependency_heads": {"H3-A04": a04_candidate},
     }
+    a05_overlay["owner_launch_base_exception"]["expected_output_paths"] = [
+        "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+        "tests/gate0/unit/test_evidence_seal.py",
+    ]
     assert m._authorized_area_a_predecessor_lineage_exception(
         tmp_path, "H3-A05", a04_candidate, {"H3-A04": a04_candidate}, a05_overlay,
     )

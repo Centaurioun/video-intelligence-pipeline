@@ -45,7 +45,7 @@
   },
   "a04_status": "VERIFIED",
   "a05_forward_authority": {
-    "status": "PARKED_SOURCE_INTEGRITY",
+    "status": "READY_SOURCE_INTEGRITY_RESOLVED",
     "base_sha": "23662520feb16043ef912532fcca2cd462c23d69",
     "predecessor_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
     "overlay_ref": ".orchestration/remaining-work/prompts/H3-A05/overlay-owner-authorized-predecessor-lineage-20261007.json",
@@ -53,7 +53,12 @@
     "missing_read_scope_paths": [
       "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
       "tests/gate0/unit/test_evidence_seal.py"
-    ]
+    ],
+    "expected_output_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "basis": "Plan-declared Create/Test outputs; inherited A05 inputs validated present."
   },
   "publication_proof_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-owner-exception-publication-proof-20261007.json"
 }
