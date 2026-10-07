@@ -11,5 +11,5 @@
   ],
   "build_progress_percent": 92,
   "verification_progress_percent": 95,
-  "note": "Owner authorized the exact audited seven-path A05/A06 support closure required for A07 test collection before the A07 delta. Area G must refresh and verify G01 against current authority. The separate F02/F03 isolated proof passed exact parity over 14 authorized paths; G02 remains parked pending fresh G01 gates and final integration proof; G03 remains locked. No Portfolio product integration or canonical-main mutation."
+  "note": "Owner-authorized exact A06 predecessor closure now covers eight evidenced support blobs required for A07 imports, including the seal module found missing during collection. Area G must refresh and verify G01 against the current authority. The separate F02/F03 isolated proof passed exact parity over 14 authorized paths; G02 remains parked pending fresh G01 gates and final integration proof; G03 remains locked. No Portfolio product integration or canonical-main mutation."
 }

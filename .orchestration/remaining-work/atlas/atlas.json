@@ -2697,7 +2697,7 @@
           "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644"
         }
       },
-      "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v2-20261007.json"
+      "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json"
     },
     {
       "id": "H3-G02",
@@ -2750,8 +2750,8 @@
       "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
       "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
       "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
-      "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v2-20261007.json",
-      "owner_authorization_sha256": "222694d3469e508c3309be19029bead3168e7be02cdb07c2c8eae06de55ab80d",
+      "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json",
+      "owner_authorization_sha256": "daee6da057b39359b8ccbd79aa5d572192358f3f77cc75076842a2f4028584a3",
       "f03_isolated_stage_proof_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json",
       "f03_isolated_stage_proof_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7"
     },

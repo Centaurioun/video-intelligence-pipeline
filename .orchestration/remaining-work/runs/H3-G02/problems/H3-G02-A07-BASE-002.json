@@ -4,7 +4,7 @@
   "run_id": "H3-G01-20261007-GEN-006",
   "status": "AUTHORIZED_EXACT_A06_PREDECESSOR_CLOSURE_PENDING_AREA_G",
   "severity": "BLOCKING_G02_A07_INTEGRATION",
-  "summary": "Owner authorization covers the audited minimal seven-path dependency closure from exact accepted A05/A06 lineage required for A07 focused-test collection before applying the A07 delta. No behavioral result was observed in the earlier collection-only failure; Area G must refresh G01 against the latest authority before resuming G02.",
+  "summary": "Owner authorization covers the evidence-backed eight-path exact accepted A05/A06 predecessor closure required for A07 focused-test collection, including the seal module observed missing during collection. No behavioral result was observed; Area G must refresh G01 against latest authority before G02.",
   "evidence": {
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
@@ -42,53 +42,63 @@
         "accepted_a07_candidate_blob_oid": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
         "present_on_current_main": false,
         "authorized_for_g02": true,
-        "authorization_basis": "Exact A06 predecessor closure authorization dated 2026-10-07"
+        "authorization_basis": "Exact accepted A06 predecessor closure authorization dated 2026-10-07"
       },
       {
         "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
         "accepted_a07_candidate_blob_oid": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
         "present_on_current_main": false,
         "authorized_for_g02": true,
-        "authorization_basis": "Exact A06 predecessor closure authorization dated 2026-10-07"
+        "authorization_basis": "Exact accepted A06 predecessor closure authorization dated 2026-10-07"
       },
       {
         "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
         "accepted_a07_candidate_blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
         "present_on_current_main": false,
         "authorized_for_g02": true,
-        "authorization_basis": "Exact A06 predecessor closure authorization dated 2026-10-07"
+        "authorization_basis": "Exact accepted A06 predecessor closure authorization dated 2026-10-07"
       },
       {
         "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py",
         "accepted_a07_candidate_blob_oid": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
         "present_on_current_main": false,
         "authorized_for_g02": true,
-        "authorization_basis": "Exact A06 predecessor closure authorization dated 2026-10-07"
+        "authorization_basis": "Exact accepted A06 predecessor closure authorization dated 2026-10-07"
       },
       {
         "path": "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
         "accepted_a07_candidate_blob_oid": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
         "present_on_current_main": false,
         "authorized_for_g02": true,
-        "authorization_basis": "Exact A06 predecessor closure authorization dated 2026-10-07"
+        "authorization_basis": "Exact accepted A06 predecessor closure authorization dated 2026-10-07"
       },
       {
         "path": "tests/gate0/unit/evidence_dag_fixtures.py",
         "accepted_a07_candidate_blob_oid": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
         "present_on_current_main": false,
         "authorized_for_g02": true,
-        "authorization_basis": "Exact A06 predecessor closure authorization dated 2026-10-07"
+        "authorization_basis": "Exact accepted A06 predecessor closure authorization dated 2026-10-07"
       },
       {
         "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
         "accepted_a07_candidate_blob_oid": "def3ea0608d323c01b488c22f5659450ee707ef6",
         "present_on_current_main": false,
         "authorized_for_g02": true,
-        "authorization_basis": "Exact A06 predecessor closure authorization dated 2026-10-07"
+        "authorization_basis": "Exact accepted A06 predecessor closure authorization dated 2026-10-07"
       }
     ],
     "owner_boundary_packet": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-minimal-closure-20261007.json",
-    "scope_basis": "Seven missing imports required for focused A07 test collection; exact authorized predecessor delta is three A05->A06 paths plus two A06->A07 paths."
+    "scope_basis": "Seven missing imports required for focused A07 test collection; exact authorized predecessor delta is three A05->A06 paths plus two A06->A07 paths.",
+    "exact_missing_blobs_from_latest_collection_trial": [
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+        "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+        "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
+      }
+    ]
   },
   "bounded_resolution_options": [
     "Authorize these exact paths/blobs as minimal A07 predecessor runtime closure under an explicit scope basis, then Area G re-runs collection and A07 focused/regression tests.",
@@ -129,8 +139,8 @@
       }
     ]
   },
-  "bounded_next_action": "Area G refreshes and independently verifies G01 against this exact authorization, then materializes only the seven listed blobs before the accepted A07 delta and records collection/test evidence; no whole-tree import or Portfolio product integration.",
-  "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v2-20261007.json",
+  "bounded_next_action": "Area G refreshes and independently verifies G01 against this exact authorization, then materializes only the eight listed blobs before the accepted A07 delta and records collection/test evidence; no whole-tree import or Portfolio product integration.",
+  "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json",
   "owner_authorization_scope": [
     {
       "path": "src/gate0/feasibility/__init__.py",
@@ -159,13 +169,17 @@
     {
       "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
       "blob_oid": "def3ea0608d323c01b488c22f5659450ee707ef6"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
     }
   ],
   "resolution": {
-    "status": "OWNER_BOUNDARY_CLEARED_FOR_EXACT_SEVEN_PATH_PREDECESSOR_CLOSURE",
-    "authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v2-20261007.json",
-    "scope_count": 7,
-    "remaining_area_g_work": "Refresh and verify G01 at current authority, then test collection with the seven exact support blobs and accepted A07 delta under Area-G authority."
+    "status": "OWNER_BOUNDARY_CLEARED_FOR_EIGHT_EXACT_A06_PREDECESSOR_BLOBS",
+    "authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v3-20261007.json",
+    "scope_count": 8,
+    "remaining_area_g_work": "Refresh and verify G01 at current authority, then test collection with all eight exact support blobs plus the accepted A07 delta under Area-G authority."
   },
-  "owner_authorization_sha256": "222694d3469e508c3309be19029bead3168e7be02cdb07c2c8eae06de55ab80d"
+  "owner_authorization_sha256": "daee6da057b39359b8ccbd79aa5d572192358f3f77cc75076842a2f4028584a3"
 }

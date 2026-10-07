@@ -1,0 +1,85 @@
+{
+  "schema_version": "portfolio-owner-authorization-application.v3",
+  "record_id": "OWNER-AUTH-G02-A06-SUPPORT-CLOSURE-20261007-003",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "authorization": "Exact A06 predecessor closure before applying accepted A07 delta, as stated in the owner decision dated 2026-10-07",
+  "authority_base": "c97ea074965cf26fa25748e7115568a679d10431",
+  "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "accepted_lineage": {
+    "a05": {
+      "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+    },
+    "a06": {
+      "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+    },
+    "a07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    }
+  },
+  "exact_minimal_predecessor_support_closure": [
+    {
+      "path": "src/gate0/feasibility/__init__.py",
+      "blob_oid": "23b05f57d7454ae4ee7236160ec38d5855c0bab4"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+      "blob_oid": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+      "blob_oid": "e1a41cb56ba26d21c50addb77b675179c70a9b6a"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+      "blob_oid": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e"
+    },
+    {
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py",
+      "blob_oid": "dd5666c369acafdef9ffd18280e80be0bd88b4b5"
+    },
+    {
+      "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+      "blob_oid": "def3ea0608d323c01b488c22f5659450ee707ef6"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
+    }
+  ],
+  "blob_validation": {
+    "a05_a06_a07_exact_blob_parity": true,
+    "all_seven_absent_from_g02_base": true,
+    "g02_base": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+    "scope_basis": "These eight exact A05/A06/A07-identical support blobs are the evidence-backed minimal dependency closure required for the A07 focused test imports observed by Area G, including macos_stage_b_evidence_seal.py. They represent accepted A06 predecessor closure before A07 delta; no other path is inferred and no whole tree is imported.",
+    "exact_candidate_refs_checked": [
+      "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "a7f57f08d8b3755a81751627a9566088633129f3",
+      "2188c5afb57b2caef86f8ac2caae1bda7fd99c06"
+    ],
+    "all_eight_absent_from_g02_base": true
+  },
+  "limits": {
+    "whole_tree_import": false,
+    "exact_support_paths_authorized": 8,
+    "product_integration_by_portfolio": false,
+    "canonical_main_integration": false,
+    "gate_promotion": false,
+    "external_provider_model_or_protected_media_work": false
+  },
+  "required_area_g_sequence": [
+    "refresh G01 against this authority and exact A05/A06/A07 lineage",
+    "independently review and exactly verify that G01 candidate",
+    "materialize only the eight exact support blobs as predecessor closure, then apply the accepted A07 delta",
+    "preserve the previously authorized G02/G03 constraints and record exact blob parity"
+  ],
+  "supersedes": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v2-20261007.json",
+  "portfolio_disposition": "OWNER_BOUNDARY_CLEARED_FOR_THESE_EIGHT_EXACT_SUPPORT_BLOBS; implementation and G01 refresh remain Area-G owned"
+}
