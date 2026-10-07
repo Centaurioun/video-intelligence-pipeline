@@ -10,7 +10,7 @@
     "git_diff_check": "PASS",
     "matrix_structural_validation": "PASS (6 exact roots, 15 pair rows unique, parent delta paths recomputed, all intersections empty, exact base/authority rechecked)",
     "workspace_verifier": "FAILED_WITH_4_EXISTING_BASELINE_CATEGORIES (non-main worktree, reference-pack integrity, prototype .env.local, four source authorization paths); high-confidence tracked-secret scan PASS; latest log /tmp/area-g-workspace-verifier-e744.log",
-    "execution_branch_sync": "PASS local HEAD equals origin/controller/area/G at c2027f33aee80f395b23bc607f17c9183116feef"
+    "execution_branch_sync": "PASS local HEAD equals origin/controller/area/G at c92fe16ec44e8bcba75b4856a4af14e03e7b82e8; current-authority rebind included"
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -95,11 +95,12 @@
     "resolution_sha256": "25b2280c94f7ff2a5b8849cde2d93062ac5e26c50235089f546afad70fbd0624",
     "artifact_commit_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
     "analysis_source_generation": "H3-G01-20261007-GEN-003",
-    "remote_checkpointed": false,
+    "remote_checkpointed": true,
     "model": "gpt-6-luna",
     "reasoning": "medium",
     "artifact_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
-    "push_status": "PENDING_FAST_FORWARD_PUSH"
+    "push_status": "PUSHED_FAST_FORWARD_VERIFIED",
+    "controller_checkpoint_sha": "c92fe16ec44e8bcba75b4856a4af14e03e7b82e8"
   },
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -226,7 +227,7 @@
   "gate_reason": "Current authority c96146b878693174ffdfa22dc95b006f53d43fc9 confirms all six exact roots VERIFIED and H3-G01 READY; A07 predecessor-compatibility Problem is formally RESOLVED by the accepted exact successor a7f57f08d8b3755a81751627a9566088633129f3.",
   "gate_result": "G01_VERIFIED_WITH_NAMED_G02_BLOCKERS",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T11:59:17Z",
+  "last_observed_at_utc": "2026-10-07T12:01:19Z",
   "next_action": "Dispatch and complete six current read-only G01 lanes, then assemble and verify generation-002 convergence matrix and resolution plan.",
   "observed_roots": {
     "H3-A07": {
