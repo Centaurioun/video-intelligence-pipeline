@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "bafd2ec108e5cde085b0c96e93d602decf2ff361",
+  "watch_sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T05:20:16Z",
+  "last_observed_at_utc": "2026-10-07T05:31:10Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -50,12 +50,17 @@
       "temporal_review": "APPROVE_WITH_SUGGESTION"
     },
     "H3-D05": {
-      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "state": "READY",
       "candidate_sha": null,
-      "problem_id": "H3-D05-CONTRACT-001",
-      "problem_ref": ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-CONTRACT-001.json",
-      "owner_action_required": true,
-      "bounded_next_action": "Wait for owner-authorized versioned reconciliation of the D03/D04 omission-status incompatibility; do not continue D05 implementation until then."
+      "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay-after-d04-omission-successor-20261007.json",
+      "branch": "execution/h3-d05-d04-successor-20261007",
+      "dependency_heads": {
+        "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+        "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+      },
+      "resolved_problem_id": "H3-D05-CONTRACT-001",
+      "prior_exploratory_candidate_accepted": false
     },
     "H3-E05": {
       "state": "VERIFIED",
@@ -67,8 +72,8 @@
     }
   },
   "gate_result": "NOT_READY",
-  "gate_reason": "Authority bafd2ec1 records Area-A verification and A05 durability; no G dependency became terminal. H3-A07 remains PARKED under H3-A07-PREDECESSOR-COMPAT-001 and H3-D05 remains DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001; both lack current qualifying terminal identities for G01.",
-  "next_action": "Continue low-cost periodic fetches and re-read exact receipts for both owner-bound Problems. Do not launch G01 until A07 and D05 each satisfy current dependency semantics with immutable, exact candidate identities.",
+  "gate_reason": "Current authority 00034c0 records owner-authorized D04 successor af893c9d preserving OMITTED and marks D05 READY on a new dependency-bound overlay, but D05 has no candidate. H3-A07 remains PARKED under H3-A07-PREDECESSOR-COMPAT-001 pending owner-authorized A06 reconciliation and A07 requalification. These two roots do not yet satisfy G01 terminal dependency semantics.",
+  "next_action": "Continue low-cost periodic fetches and re-read exact A07 and D05 receipts. Do not launch G01 until both A07 and D05 have current qualifying terminal identities and all six roots satisfy current dependency semantics.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
   "excluded_scope": {
@@ -101,12 +106,12 @@
       "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
     },
     "H3-D05": {
-      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "state": "READY",
       "candidate_sha": null,
       "problem_id": "H3-D05-CONTRACT-001",
-      "problem_ref": ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-CONTRACT-001.json",
-      "branch": "execution/h3-d05-integration-20261007",
-      "candidate_disposition": "Exploratory only; not BUILD_GREEN, not pushed, not eligible for integration."
+      "problem_status": "RESOLVED_BY_OWNER_AUTHORIZED_D04_SUCCESSOR",
+      "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay-after-d04-omission-successor-20261007.json",
+      "branch": "execution/h3-d05-d04-successor-20261007"
     }
   },
   "portfolio_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007.json"
