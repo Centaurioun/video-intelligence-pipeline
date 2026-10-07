@@ -1,0 +1,80 @@
+{
+  "authority_sha": "c5084214e82a17da074e8679c8673a18ceb8088e",
+  "authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
+  "authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
+  "authorized_anchor_materialization": {
+    "authorization_state": "EXACT_NINE_PATH_CLOSURE_MEMBER",
+    "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810",
+    "materialized": true,
+    "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py"
+  },
+  "blocking_dependencies": [
+    {
+      "accepted_a07_blob_oid": "2c7c9925d9a7a61f964b15cca86ba20d084d8ae8",
+      "included_in_exact_nine_path_authorization": false,
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py",
+      "present_at_g02_head": false,
+      "present_in_a06": true,
+      "present_in_a07": true,
+      "required_by": [
+        "tests/gate0/unit/test_evidence_boundary.py"
+      ]
+    },
+    {
+      "accepted_a07_blob_oid": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+      "included_in_exact_nine_path_authorization": false,
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "present_at_g02_head": false,
+      "present_in_a06": true,
+      "present_in_a07": true,
+      "required_by": [
+        "src/gate0/feasibility/macos_stage_b_evidence_seal.py"
+      ]
+    }
+  ],
+  "branch": "execution/h3-g02-integration-gen2-20261007",
+  "disposition": {
+    "G02": "PARKED_AT_A07_DEPENDENCY_CLOSURE_HARD_STOP",
+    "G03": "LOCKED",
+    "canonical_main_mutated": false,
+    "gate_promotion": false,
+    "later_root_integrations_started": false,
+    "provider_cloud_model_or_protected_media_activity": false,
+    "required_next_action": "Owner or portfolio authority must explicitly extend the exact A07 path/blob authorization before integration may continue.",
+    "unsupported_paths_added": false
+  },
+  "execution_head": "ac715861c3765468a8faf4c55495007034de9634",
+  "focused_verification": {
+    "command": "PYTHONPATH=src:. /private/tmp/c03-task4-task5-gate0-venv/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_projection.py",
+    "details": "Collection failed because accepted A07 imports the exact snapshot and boundary modules listed above; no behavioral tests executed. The anchor itself was materialized at its authorized exact blob.",
+    "exit_code": 2,
+    "result": "COLLECTION_FAILED_OUT_OF_SCOPE_DEPENDENCY"
+  },
+  "pre_push_workspace_verifier": {
+    "canonical_main_mutated": false,
+    "command": "scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "findings": [
+      "execution branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "source-authority script on this branch reports eight source paths unauthorized, including the newly staged exact A07 anchor and existing paths; it resolves older local admin evidence and is not current-authority evidence"
+    ],
+    "result": "FAILED_WITH_FOUR_EXISTING_BASELINE_CATEGORIES_PLUS_CURRENT_SOURCE_AUTH_CLASSIFICATION"
+  },
+  "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-010/preflight.json",
+  "preflight_sha256": "39a3298f8003c61c5c9b306a479095170d1c31ce87e0b6ca0f426f2f172cc38b",
+  "recorded_at_utc": "2026-10-07T22:36:40Z",
+  "run_id": "H3-G02-20261008-GEN2-GEN010",
+  "schema_version": "h3-g02-a07-closure-hard-stop.v1",
+  "scoped_secret_scan": {
+    "initial_repository_scan": "FAILED_WITH_TWO_UNRELATED_PREEXISTING_REDACTED_MATCHES",
+    "isolated_changed_file_scan": "PASS_NO_LEAKS",
+    "secret_values_exposed": false,
+    "unrelated_matches": [
+      "docs/agent-runs/run-20260912-gate0-execution-review/lanes/policy-provenance.md:25",
+      "docs/agent-runs/run-20260912-issue11-remediation/lanes/envelope.md:23"
+    ]
+  },
+  "status": "HARD_STOP_UNAUTHORIZED_A07_TEST_DEPENDENCIES"
+}
