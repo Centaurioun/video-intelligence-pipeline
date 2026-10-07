@@ -1,0 +1,31 @@
+{
+  "schema_version": "area-g-to-portfolio-g01-consumption-handoff.v1",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "created_at_utc": "2026-10-07T23:09:00Z",
+  "source_controller_branch": "refs/heads/controller/area/G",
+  "source_controller_head_before_handoff_commit": "018237e53e7c94711b95403460ff04951b20b488",
+  "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+  "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "area_e_ref_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/convergence-matrix.json",
+  "matrix_sha256": "be67823eada8ee87bfff66f06a70dd1a26c03b002b7398b01875f41f4b0d852a",
+  "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/fresh-review.json",
+  "review": "APPROVE",
+  "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/exact-verification.json",
+  "verification": "VERIFIED_PASS",
+  "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/terminal-receipt.json",
+  "root_vector_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/convergence-matrix.json",
+  "open_G02_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "requested_disposition": "Consume G01 Gen015 exact candidate and update Portfolio Atlas/authority only through governing Portfolio workflow; then derive whether fresh G02 preflight is READY. This handoff does not authorize product mutation or G03.",
+  "G02_requested_branch": "execution/h3-g02-integration-gen2-20261007",
+  "G02_branch_ref_collision": {
+    "existing_ref_sha": "424496b90187d87360a0ae43b428501f2737a1ed",
+    "disposition": "HISTORICAL_DIAGNOSTIC_ONLY; do not reset, overwrite, or force-push. Owner branch-name decision required before creating a new G02 worktree."
+  },
+  "canonical_main_mutated": false
+}

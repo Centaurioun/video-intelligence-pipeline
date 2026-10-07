@@ -1,13 +1,20 @@
 {
   "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
   "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
-  "finding": "After G01 gates, use exact accepted lineage only: nine v4 support blobs (minimum); A05\u2192A06 three-path delta; four required exact in-domain import blobs; A06\u2192A07 two-path delta; B05\u2192C05\u2192D02 intermediate\u2192D05 exact 34-path closure; E05 v1.0.1 exact/no-op; F02 six exact prerequisites\u2192F03 eight paths. G02 starts from fresh canonical main and prior partial head is diagnostic only.",
+  "finding": "After G01 gates, use exact accepted lineage only: nine v4 support blobs (minimum); A05→A06 three-path delta; four required exact in-domain import blobs; A06→A07 two-path delta; B05→C05→D02 intermediate→D05 exact 34-path closure; E05 v1.0.1 exact/no-op; F02 six exact prerequisites→F03 eight paths. G02 starts from fresh canonical main and prior partial head is diagnostic only.",
   "lane": "integration_order",
-  "lane_id": "g015_integration_order",
+  "lane_id": "g015b_order",
   "model": "gpt-6-luna",
   "reasoning": "medium",
   "schema_version": "h3-g01-read-only-lane.v1",
   "source": "completed child handoff in current Goal context",
   "status": "PASS_READ_ONLY",
-  "write_mode": "READ_ONLY"
+  "write_mode": "READ_ONLY",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "observed_at_utc": "2026-10-07T23:09:00Z",
+  "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+  "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
+  "role": "Default / GPT-6 Luna Medium",
+  "handoff_summary": "Serial order: A07 closure, B05→C05→D02→D05 34-path closure, E05 v1.0.1 exact/no-op, F02 six paths then F03 eight. No integration authorization implied.",
+  "open_problem_ids": []
 }

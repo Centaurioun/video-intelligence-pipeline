@@ -3,11 +3,18 @@
   "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
   "finding": "All six current Atlas root identities remain VERIFIED, exact commit/tree objects resolve, and no root Problems are open. Gen014 is stale against current authority 60ab; fresh matrix required.",
   "lane": "root_identity",
-  "lane_id": "g015_root_identity",
+  "lane_id": "g015_identity",
   "model": "gpt-6-luna",
   "reasoning": "medium",
   "schema_version": "h3-g01-read-only-lane.v1",
   "source": "completed child handoff in current Goal context",
-  "status": "PASS_READ_ONLY",
-  "write_mode": "READ_ONLY"
+  "status": "ADJUDICATED_FALSE_POSITIVE",
+  "write_mode": "READ_ONLY",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "observed_at_utc": "2026-10-07T23:09:00Z",
+  "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+  "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
+  "role": "Default / GPT-6 Luna Medium",
+  "handoff_summary": "Initial B05 ambiguity resolved against current Portfolio canonical adoption record: accepted terminal 7daf80e7/tree bbd4bd43; 2737b349 is nested upstream provenance only.",
+  "open_problem_ids": []
 }

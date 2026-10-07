@@ -45,8 +45,8 @@
   },
   "g02_fresh_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "g02_prior_head_diagnostic_only": "424496b90187d87360a0ae43b428501f2737a1ed",
-  "g02_status": "PARKED_PENDING_G01_GEN015_REVIEW_VERIFY_AND_FRESH_PREFLIGHT",
-  "g03_status": "PLANNED_LOCKED_UNTIL_PORTFOLIO_G02_VERIFIED_AND_G03_READY",
+  "g02_status": "PARKED_OWNER_BRANCH_REF_COLLISION_AND_PORTFOLIO_CONSUMPTION_PENDING",
+  "g03_status": "LOCKED_UNTIL_PORTFOLIO_G02_VERIFIED_AND_G03_READY",
   "generated_prompt_chapters": [
     "H1-A",
     "H1-B",
@@ -105,7 +105,7 @@
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
   "last_reconciliation_ref": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json",
   "launch_base_sha": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
-  "next_chunk": "AREA_G_G01_GEN015_REVIEW_VERIFY_THEN_FRESH_ISOLATED_G02_GEN2_PREFLIGHT_FROM_CURRENT_MAIN",
+  "next_chunk": "WAIT_FOR_PORTFOLIO_GEN015_CONSUMPTION_AND_OWNER_RESOLUTION_OF_DIAGNOSTIC_G02_BRANCH_COLLISION",
   "open_problem_refs": [],
   "phase9_status": "BATCH_005_PRESERVED_BATCH_006_GENERATED_NOT_DISPATCHED",
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
@@ -115,12 +115,12 @@
   "prompts_dispatched": false,
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "schema_version": "remaining-work-controller-state.v1",
-  "stage": "H3_G01_GEN015_CANDIDATE_FIXED_PENDING_FRESH_SAME_SHA_TREE_REVIEW_AND_VERIFICATION",
+  "stage": "G01_GEN015_VERIFIED; WAITING_PORTFOLIO_CONSUMPTION_AND_OWNER_G02_BRANCH_NAME",
   "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
   "turn_boundary_sync": {
-    "active_controller_branch": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
-    "active_controller_remote": "44c867bd9bd8917270ac7049edbb02b09374207c",
-    "active_controller_relation": "LOCAL_AHEAD_1; exact candidate dc3ae92 immutable; pending remote checkpoint",
+    "active_controller_branch": "018237e53e7c94711b95403460ff04951b20b488",
+    "active_controller_remote": "018237e53e7c94711b95403460ff04951b20b488",
+    "active_controller_relation": "IN_SYNC_BEFORE_THIS_RECEIPT_CHECKPOINT",
     "area_e_controller": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
     "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
     "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
@@ -133,16 +133,25 @@
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "original_checkout": "/Users/yusuf/Repos/video-intelligence-pipeline",
     "original_checkout_state": "DIRTY_LINKED_WORKTREE; READ_ONLY_PRESERVED",
-    "sync_evidence": "fresh fetch --prune origin during this turn; exact refs verified",
-    "sync_time_utc": "2026-10-08 23:02 UTC"
+    "sync_evidence": "fresh fetch --prune origin; local controller branch equals remote before receipt updates",
+    "sync_time_utc": "2026-10-07T23:09:19Z",
+    "requested_G02_branch": "execution/h3-g02-integration-gen2-20261007",
+    "requested_G02_branch_existing_head": "424496b90187d87360a0ae43b428501f2737a1ed",
+    "requested_G02_branch_disposition": "DIAGNOSTIC_ONLY; no reset/force/overwrite; owner name decision needed"
   },
   "g01_gen015_candidate": {
     "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
     "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
     "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
     "matrix_sha256": "be67823eada8ee87bfff66f06a70dd1a26c03b002b7398b01875f41f4b0d852a",
-    "review": "PENDING_FRESH_SAME_CANDIDATE",
-    "exact_verification": "PENDING_FRESH_SAME_CANDIDATE",
-    "candidate_scope": "control-plane only under .orchestration/remaining-work/convergence; no product paths"
+    "review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "candidate_scope": "control-plane only under .orchestration/remaining-work/convergence; no product paths",
+    "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/fresh-review.json",
+    "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/exact-verification.json",
+    "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+    "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/terminal-receipt.json",
+    "portfolio_handoff_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/portfolio-consumption-handoff.json",
+    "status": "VERIFIED_CONTROL_PLANE_REFRESH; PORTFOLIO_CONSUMPTION_AND_G02_PREFLIGHT_REQUIRED"
   }
 }

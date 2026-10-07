@@ -1,0 +1,36 @@
+{
+  "schema_version": "h3-g01-fresh-review.v1",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "lane_id": "G01-015B-FRESH-FEATURE-REVIEW",
+  "task": "H3-G01",
+  "observed_at_utc": "2026-10-07T23:08:08Z",
+  "write_mode": "READ_ONLY",
+  "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+  "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+  "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "area_e_ref_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "frozen_core": "h3-g01-core-v1.0.0",
+  "frozen_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+  "disposition": "APPROVE",
+  "blocking_findings": [],
+  "scope": "Exact base-to-candidate control-plane diff; nine paths exclusively under .orchestration/remaining-work; no src/, tests/, or schemas/ changes.",
+  "findings": [
+    "Matrix bytes SHA-256 be67823eada8ee87bfff66f06a70dd1a26c03b002b7398b01875f41f4b0d852a agree with overlay, refresh, and resolution bindings.",
+    "D05 closure digest 9065d2f3090fd205e0816e5b1fa980e7943ffb1e56e8402dadd270e493029bf6 agrees across active artifacts.",
+    "A07 order records the exact four additional in-domain prerequisite blobs and retains the stop condition for any further or out-of-domain dependencies.",
+    "B05 accepted terminal identity is 7daf80e7acac7ef33ff5958dde753415992e578f/tree bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941; nested 2737b349 provenance is not the terminal candidate.",
+    "Current E05 v1.0.1 direct Area-E acceptance, review, and verification are current; older Portfolio consumption receipts are provenance only and are not represented as current candidate verification.",
+    "G02 remains parked with its three Problems, prior partial head is diagnostic only, G03 remains locked, and canonical main is untouched."
+  ],
+  "review_handoff": "completed child /root/g015b_review; exact candidate/tree/base supplied; GPT-6 Luna Medium; Code Reviewer role.",
+  "checks": [
+    "git show candidate/base diff path scope",
+    "frozen core digest",
+    "active artifact raw-byte hash crossbindings",
+    "git diff --check"
+  ],
+  "limitations": [
+    "Approval is for G01 control-plane candidate only. It does not authorize G02 product mutation, G03, canonical-main integration, or claim behavioral product tests."
+  ]
+}
