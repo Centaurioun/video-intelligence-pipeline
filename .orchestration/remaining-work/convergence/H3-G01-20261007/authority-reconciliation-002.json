@@ -1,0 +1,180 @@
+{
+  "schema_version": "area-g-current-authority-reconciliation.v1",
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "record_id": "AREA-G-AUTHORITY-RECONCILIATION-002",
+  "fetched_at_utc": "2026-10-07T10:33:41Z",
+  "authority": {
+    "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "sha": "3acb1c7602d8964d0d53175594f31f2d3f0c6b66",
+    "atlas_path": ".orchestration/remaining-work/atlas/atlas.json",
+    "atlas_blob_oid": "0ebafd3b7813a7c055ca77fb09d183ac741cd87a",
+    "atlas_sha256": "229a05ace76828d4f06a68785f17648d18611c01d7a10f4c7aa7b8a20d8382c7"
+  },
+  "current_root_state": {
+    "H3-A07": {
+      "state": "PLANNED",
+      "candidate_sha": null,
+      "candidate_tree": null,
+      "verification_ref": null,
+      "dependencies": [
+        {
+          "node_id": "H3-A06",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ]
+    },
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "candidate_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED",
+      "dependencies": [
+        {
+          "node_id": "H3-B04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ]
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
+      "dependencies": [
+        {
+          "node_id": "H3-C04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B05",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ]
+    },
+    "H3-D05": {
+      "state": "VERIFIED",
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation",
+      "dependencies": [
+        {
+          "node_id": "H3-D02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-D03",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-D04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ]
+    },
+    "H3-E05": {
+      "state": "VERIFIED",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "verification_ref": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+      "dependencies": [
+        {
+          "node_id": "H3-E04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ]
+    },
+    "H3-F03": {
+      "state": "VERIFIED",
+      "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "candidate_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED",
+      "dependencies": [
+        {
+          "node_id": "H3-F02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ]
+    }
+  },
+  "upstream_a_state": {
+    "H3-A05": {
+      "state": "VERIFIED",
+      "candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "candidate_tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+    },
+    "H3-A06": {
+      "state": "READY",
+      "candidate_generation": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
+      "owner_authorization_ref": {
+        "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+        "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+      },
+      "accepted_a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "accepted_a05_tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+    }
+  },
+  "a06_owner_authorization": {
+    "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+    "git_blob_oid": "bf62e73cfef9ee2df6f779f352a46e8d0e6d2acc",
+    "declared_sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c",
+    "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+    "owner_authorized": true,
+    "accepted_h3_a05": {
+      "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+    },
+    "current_launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
+    "current_launch_overlay_sha256": "a39bdbba8a51fa0ce7d7f33b056c42bde05b9619a3ec51bdb3953f53843f3c33"
+  },
+  "current_gates": {
+    "H3-A07": {
+      "state": "PLANNED",
+      "candidate_generation": null
+    },
+    "H3-G01": {
+      "state": "PLANNED",
+      "candidate_generation": null
+    },
+    "H3-G02": {
+      "state": "PLANNED",
+      "candidate_generation": null
+    },
+    "H3-G03": {
+      "state": "PLANNED",
+      "candidate_generation": null
+    }
+  },
+  "prior_corrected_matrix": {
+    "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+    "sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
+    "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "current_for_g02": false,
+    "disposition": "HISTORICAL_ONLY; prior vector includes A07 b18fdb0b...; current authority marks A07 PLANNED with no candidate. Do not use this matrix to launch or accept G02."
+  },
+  "retained_lineage_finding": {
+    "disposition": "MECHANICAL_ORDER_ONLY",
+    "sequence": [
+      "H3-B05",
+      "H3-C05",
+      "H3-D02",
+      "H3-D05"
+    ],
+    "c05_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "d02_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+    "d05_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "d05_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "d05_current_state": "VERIFIED",
+    "matrix_correction_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json",
+    "note": "Retain this verified CLI lineage finding for the next G01 generation. It does not satisfy the current A07/G01 prerequisite."
+  },
+  "disposition": "WAITING_EXTERNAL_DEPENDENCY: A06 is READY against the owner-authorized A05 predecessor, but A06 has no current candidate generation; A07 is PLANNED with no current candidate, so G01 is PLANNED. Do not execute G01 or G02 until a fresh exact A07 candidate is VERIFIED and G01 is rebound to current authority.",
+  "g02_open_gates": [
+    "H3-A07 current candidate and fresh G01 matrix absent",
+    "H3-G02-E05-SCOPE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001"
+  ],
+  "g03_unlocked": false,
+  "canonical_main_mutated": false
+}

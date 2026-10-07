@@ -1,0 +1,18 @@
+{
+  "schema_version": "h3-g02-current-authority-blocker-reconciliation.v1",
+  "run_id": "H3-G02-20261007",
+  "authority_sha": "3acb1c7602d8964d0d53175594f31f2d3f0c6b66",
+  "authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-002.json",
+  "authority_reconciliation_sha256": "05685f488a3838cf958e0a487d2d0e2c77e0903c4a2b06d82547a2e4894768d2",
+  "status": "BLOCKED_CURRENT_G01_PLANNED",
+  "current_g01_ready": false,
+  "current_a07_verified": false,
+  "d05_cli_lineage": "RETAINED_MECHANICAL_ORDER_ONLY_C05_TO_D02_TO_D05",
+  "additional_open_gates": [
+    "H3-G02-E05-SCOPE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001"
+  ],
+  "g03_unlocked": false,
+  "canonical_main_mutated": false
+}
