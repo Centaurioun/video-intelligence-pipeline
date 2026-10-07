@@ -846,7 +846,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -904,7 +904,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -974,7 +974,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "VERIFIED",
@@ -1673,8 +1673,26 @@
       "title": "Complete product-facing natural-language retrieval across the multi-source index with provenance-rich non-binding candidates",
       "parent_id": "H2-C3",
       "weight": 3,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+        "prompt_core_version": "h3-c05-core-v1.0.4",
+        "overlay_version": "h3-c05-overlay-contract-delta-004-v1.0.0",
+        "contract_fingerprints": {
+          "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+          "vip_fvs_coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+          "locator_source_observation_semantics_v1": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+          "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+          "vip_fvs_cli_multi_source_query": "25af12177acb56f7a1cc6e431726003038b29fa4",
+          "vip_fvs_multi_source_retrieval": "0e0487815de35efb4050bde6577c6db324148c2e"
+        },
+        "execution_candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "feature_review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
+        "temporal_review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/temporal-evidence-critic-20261007.json"
+      },
       "dependencies": [
         {
           "node_id": "H3-C04",
@@ -1711,7 +1729,16 @@
           "fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
         }
       ],
-      "produced_contracts": [],
+      "produced_contracts": [
+        {
+          "id": "vip_fvs_cli_multi_source_query",
+          "fingerprint": "25af12177acb56f7a1cc6e431726003038b29fa4"
+        },
+        {
+          "id": "vip_fvs_multi_source_retrieval",
+          "fingerprint": "0e0487815de35efb4050bde6577c6db324148c2e"
+        }
+      ],
       "write_domain": [
         "src/vip_fvs/multi_source_retrieval.py",
         "src/vip_fvs/real_source_service.py",
@@ -1724,7 +1751,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
       "prompt_core_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-D02",
@@ -2665,7 +2692,7 @@
       "title": "Add an explicit retrieval query-modality envelope and future image/video-reference seams without provider/model expansion",
       "parent_id": "H2-D1",
       "weight": 2,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -2917,5 +2944,10 @@
         "H3-G03"
       ]
     }
-  ]
+  ],
+  "contract_fingerprints": {
+    "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+    "vip_fvs_multi_source_retrieval": "0e0487815de35efb4050bde6577c6db324148c2e",
+    "vip_fvs_cli_multi_source_query": "25af12177acb56f7a1cc6e431726003038b29fa4"
+  }
 }

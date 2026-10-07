@@ -1,0 +1,44 @@
+{
+  "schema_version": "remaining-work-feature-review.v1",
+  "task_id": "H3-C05",
+  "review_type": "feature_level_code_review",
+  "disposition": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+  "candidate": {
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "head_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "changed_paths": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/multi_source_retrieval.py",
+      "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+    ]
+  },
+  "contract_review": {
+    "frozen_core": "h3-c05-core-v1.0.4",
+    "overlay": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
+    "exact_manifest_binding": "PASS: hit source_path spelling and source_sha256 must match one manifest entry; revision/content identity is copied from that entry; absent, mismatched, or ambiguous bindings fail closed.",
+    "read_only_query": "PASS: retrieval calls the established generation-spec and engine.query seam; no indexing or media/source operation is introduced; CLI query-multi loads a manifest and does not accept a source argument.",
+    "evidence_and_temporal_semantics": "PASS with one nonblocking clarity suggestion: candidates remain MATCHED and nonbinding; PTS/timebase are represented as source_sample_pts and rational timebase fields, without interval, cut, frame-boundary, or editorial fields.",
+    "score_validation": "PASS: bool/non-numeric/non-finite scores are rejected before float conversion and JSON serialization.",
+    "cli_and_determinism": "PASS by inspection: query-multi is distinct from query-local, requires --manifest, emits sorted-key compact JSON, and uses the persisted manifest loader."
+  },
+  "findings": [
+    {
+      "id": "H3-C05-REVIEW-001",
+      "priority": "SUGGESTION",
+      "location": "src/vip_fvs/multi_source_retrieval.py:MultiSourceRetrievalCandidate.timestamp_human",
+      "summary": "Clarify that timestamp_human is sample-locator display metadata, not an exact semantic time or edit boundary.",
+      "why": "The candidate class documents PTS/timebase as locator-only, but the separately serialized timestamp_human field has no adjacent qualifier. Downstream consumers may treat the human-readable timestamp as a precise cut point even though the frozen contract forbids that interpretation.",
+      "suggestion": "Add an explicit field/class comment and CLI-output documentation that timestamp_human is display-only locator metadata derived from the indexed sample. Preserve the field name if needed for compatibility.",
+      "blocking": false
+    }
+  ],
+  "verification": {
+    "static_review": "PASS",
+    "changed_path_scope": "PASS: exactly the three authorized candidate paths differ from base.",
+    "focused_test_command": "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+    "focused_test_result": "NOT_RUN_IN_REVIEW_LANE: candidate worktree lacked .venv-gate0; python3 also lacked pytest. This is environment availability, not a behavioral test failure."
+  },
+  "review_scope": "Exact candidate 8058309f465d87cb2b468e830cdb711a20ad59b4 against H3-C05 frozen core v1.0.4 and overlay delta-004; no other commits or branches reviewed.",
+  "push_status": "NOT_PUSHED"
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": "remaining-work-feature-review.v1",
+  "task_id": "H3-C05",
+  "review_type": "feature-level",
+  "disposition": "APPROVE_WITH_SUGGESTION",
+  "candidate_sha": "39ea826396834da12067c8878a618fd271f87a84",
+  "candidate_tree": "f4fed461172a1a40d61ccee7ee77eb1502ffb6d1",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "changed_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/multi_source_retrieval.py",
+    "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+  ],
+  "core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
+  "findings": [
+    {
+      "severity": "LOW",
+      "path": "src/vip_fvs/multi_source_retrieval.py",
+      "line": 127,
+      "title": "Reject non-finite hit scores before JSON projection",
+      "detail": "The score guard accepts NaN and infinities because they are int/float values. A malformed or corrupted query result could therefore flow into the candidate and Python's JSON encoder may emit non-standard NaN/Infinity tokens. Consider math.isfinite(score) validation at the adapter boundary. The current semantic-index query seam normally supplies finite cosine scores, so this is a defensive hardening suggestion rather than a blocker."
+    }
+  ],
+  "review_checks": {
+    "exact_candidate_identity_verified": true,
+    "exact_base_verified": true,
+    "manifest_binding_uses_exact_locator_and_digest": true,
+    "retrieval_uses_query_seam_only": true,
+    "source_path_io_or_index_mutation_added": false,
+    "temporal_evidence_remains_matched_locator_only": true,
+    "cli_is_distinct_and_requires_manifest": true,
+    "focused_tests_executed_by_reviewer": false
+  },
+  "reviewed_at": "2026-10-07",
+  "review_worktree": "/Users/yusuf/.codex/worktrees/h3-c05-feature-review-combined-20261007"
+}

@@ -1,0 +1,54 @@
+{
+  "schema_version": "h3-c05-temporal-evidence-review.v1",
+  "task_id": "H3-C05",
+  "lane_id": "H3-C05-TEMPORAL-CRITIC-20261007",
+  "reviewed_contract": {
+    "core": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
+    "core_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
+    "overlay": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+    "dependency_heads": {
+      "H3-B05": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "H3-C04": "5d482a1016b97d663c57ad31d8bac21c19c8c799"
+    }
+  },
+  "reviewed_candidate_artifacts": {
+    "multi_source_retrieval_module_blob": "375ed55ab6cba34bc941244358a595a6b9006bf6",
+    "query_multi_cli_worktree_blob": "25af12177acb56f7a1cc6e431726003038b29fa4",
+    "candidate_generation": "H3-C05 combined candidate not yet materialized at review time; module and CLI were reviewed from their disjoint assigned candidate-write lanes"
+  },
+  "verdict": "APPROVE_WITH_SUGGESTION",
+  "conclusion": "The frozen C05 candidate and query-multi summary do not encode an edit interval, frame-accurate cut decision, MEASURED semantic boundary, or editorial decision. Each hit carries one source_sample_pts with its source timebase, a timestamp_human display, rank/score, MATCHED evidence_class, and binding_eligible=false. There are no start/end or interval fields, no cut/boundary field, no MEASURED class, and no editorial-decision field. CLI serialization uses dataclass fields under candidates and emits query-multi/runtime metadata; it does not promote the hit into a plan or decision.",
+  "evidence": [
+    {
+      "artifact": "src/vip_fvs/multi_source_retrieval.py",
+      "observed": "Frozen candidate type has a singular source_sample_pts and source_timebase_num/den pair, with documentation that these are a sample locator, not an interval/edit boundary; evidence_class defaults to MATCHED and binding_eligible defaults false. Candidate construction copies one hit PTS/timebase and does not derive endpoints, duration, source_pts ranges, or editorial fields."
+    },
+    {
+      "artifact": "src/vip_fvs/cli.py",
+      "observed": "query-multi requires --manifest, --query, and --index-root; it invokes retrieve_multi_source, serializes the result dataclasses with asdict, adds operation=query-multi, and emits deterministic sorted compact JSON. It does not add edit, cut, interval, measured-boundary, or editorial decision fields."
+    },
+    {
+      "artifact": "experiments/persistent_local_index/search.py and experiments/persistent_local_index/media.py",
+      "observed": "The underlying hit model describes one pts/timebase and timestamp_human. The timestamp helper formats that same PTS as a human-readable point timestamp; it does not create a semantic interval or choose a cut."
+    },
+    {
+      "artifact": "H3-C04 output seam src/vip_fvs/multi_source_recovery.py (read-only context)",
+      "observed": "The recovery/journal seam is keyed to manifest digests and generation/space identity and operation records; it carries no temporal boundary or editorial decision fields and does not upgrade C05 retrieval evidence."
+    }
+  ],
+  "suggestion": {
+    "priority": "LOW",
+    "finding": "The serialized field name timestamp_human is less explicit than source_sample_pts; consumers reading JSON without the Python docstring could overread it as a semantic timestamp.",
+    "recommendation": "For stronger standalone output clarity, consider serializing this as source_sample_timestamp_display and/or adding a fixed temporal_role=sample_locator_only marker. The existing PTS/timebase, MATCHED, and non-binding fields already support the intended interpretation, so this is not a blocker."
+  },
+  "blockers": [],
+  "tests_run": [],
+  "reviewer_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "reviewer_base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "reviewer_head_before_receipt_commit": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-C05/reviews/temporal-evidence-critic-20261007.json"
+  ]
+}

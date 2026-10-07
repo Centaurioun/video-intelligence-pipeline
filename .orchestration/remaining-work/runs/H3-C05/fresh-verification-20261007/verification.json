@@ -1,0 +1,104 @@
+{
+  "schema_version": "remaining-work-fresh-verification.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "H3-C05-EXACT-VERIFY-20261007",
+  "task_id": "H3-C05",
+  "status": "VERIFIED_PASS",
+  "verdict": "VERIFIED_PASS",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+  "candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+  "candidate_content_unchanged": true,
+  "branch": "execution/h3-c05-integration-20261007",
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
+    "version": "h3-c05-core-v1.0.4",
+    "sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3"
+  },
+  "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
+  "launch_preflight": "PASS on exact base at controller authority; worker local overlay preflight NOT_AVAILABLE because overlay blob is not in assigned base HEAD",
+  "dependencies": {
+    "H3-B05": "7daf80e7acac7ef33ff5958dde753415992e578f",
+    "H3-C04": "5d482a1016b97d663c57ad31d8bac21c19c8c799"
+  },
+  "consumed_contracts": [
+    {
+      "id": "vip_fvs_retrieval_adapter",
+      "frozen": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "candidate_base_blob": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "status": "MATCH"
+    },
+    {
+      "id": "vip_fvs_coordinator",
+      "frozen": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "candidate_base_blob": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "status": "MATCH"
+    },
+    {
+      "id": "canonical_contracts",
+      "frozen": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "candidate_base_blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "status": "MATCH"
+    },
+    {
+      "id": "vip_fvs_semantic_index",
+      "frozen": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "candidate_base_blob": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "status": "MATCH"
+    },
+    {
+      "id": "locator_source_observation_semantics_v1",
+      "frozen": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "candidate_base_blob": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
+      "status": "MATCH"
+    },
+    {
+      "id": "vip_fvs_cli",
+      "frozen": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+      "candidate_base_blob": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+      "status": "MATCH"
+    }
+  ],
+  "produced_contracts": [
+    {
+      "id": "vip_fvs_cli_multi_source_query",
+      "fingerprint": "25af12177acb56f7a1cc6e431726003038b29fa4",
+      "candidate_blob": "25af12177acb56f7a1cc6e431726003038b29fa4",
+      "status": "MATCH"
+    },
+    {
+      "id": "vip_fvs_multi_source_retrieval",
+      "fingerprint": "0e0487815de35efb4050bde6577c6db324148c2e",
+      "candidate_blob": "0e0487815de35efb4050bde6577c6db324148c2e",
+      "status": "MATCH"
+    }
+  ],
+  "focused_command": "PYTHONPATH=experiments:src:. .venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+  "focused_result": "11 passed in 0.12s",
+  "regression_command": "PYTHONPATH=experiments:src:. .venv-c05-tests/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py",
+  "regression_result": "38 passed in 0.17s",
+  "preimplementation_red": "8 behavioral failures on exact base after successful collection; missing vip_fvs.multi_source_retrieval module",
+  "repair_red_green": "3 parameterized non-finite-score cases failed before implementation; all 11 focused tests passed after finite-score rejection",
+  "cli_help": "PASS; query-multi requires --manifest --query --index-root, no source-path argument",
+  "py_compile": "PASS",
+  "diff_check": "PASS",
+  "scoped_high_confidence_secret_scan": "PASS_NO_MATCHES",
+  "feature_review": {
+    "verdict": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+    "receipt_commit": "7a4a5f1cedabf46fccd460d7dcd01f04a4897c76",
+    "reviewed_candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "note": "nonfinite scores rejected; residual suggestion labels timestamp_human as locator-display metadata",
+    "receipt_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json"
+  },
+  "temporal_review": {
+    "verdict": "APPROVE_WITH_SUGGESTION",
+    "receipt_commit": "f1bf1ca1ed6253d42542a473c6032578f28912b6",
+    "reviewed_paths": "module and CLI candidates before combined candidate",
+    "note": "no interval/cut/MEASURED/editorial claim; source sample PTS/timebase locator-only"
+  },
+  "workspace_verifier": "FAIL with four global checks: non-main branch; reference-pack source/map integrity; prototype .env.local absent; existing Gate-0 source authorization audit flags historical/new vip_fvs paths. Candidate-specific secret scan PASS.",
+  "contract_deltas": [],
+  "problem_ids": [],
+  "worktree_after_check": "CLEAN at candidate code SHA before this receipt commit"
+}

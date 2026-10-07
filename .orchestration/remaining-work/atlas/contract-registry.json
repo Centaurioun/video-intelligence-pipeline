@@ -361,6 +361,18 @@
       "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66",
       "kind": "GIT_BLOB",
       "source": "docs/architecture/LOCATOR_SOURCE_OBSERVATION_SEMANTICS_V1.md@113f3597d772d9eeecb2ddbea22cc794e23d4e6b"
+    },
+    {
+      "id": "vip_fvs_multi_source_retrieval",
+      "fingerprint": "0e0487815de35efb4050bde6577c6db324148c2e",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/multi_source_retrieval.py@8058309f465d87cb2b468e830cdb711a20ad59b4"
+    },
+    {
+      "id": "vip_fvs_cli_multi_source_query",
+      "fingerprint": "25af12177acb56f7a1cc6e431726003038b29fa4",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/cli.py@8058309f465d87cb2b468e830cdb711a20ad59b4"
     }
   ]
 }
