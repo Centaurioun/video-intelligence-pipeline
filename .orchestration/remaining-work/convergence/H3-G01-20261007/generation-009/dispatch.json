@@ -1,0 +1,56 @@
+{
+  "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+  "base_sha": "03622473f4de0bc189405afe6008f3456ac82ffd",
+  "branch": "refs/heads/controller/area/G",
+  "lanes": [
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/path-overlap.json",
+      "lane_id": "G01-GEN009-PATH-OVERLAP",
+      "purpose": "Compute exact changed-path and blob overlap among six root candidates and relevant predecessor deltas; classify only evidence-backed overlap.",
+      "read_scope": "Inspect current authority and exact root commits A07/B05/C05/D05/E05/F03 plus owner closure/proof.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/contract-delta.json",
+      "lane_id": "G01-GEN009-CONTRACT-DELTA",
+      "purpose": "Reconcile consumed/produced contracts and freshness across the six roots; identify only impacted integration descendants.",
+      "read_scope": "Read exact current authority Atlas, Gen008 matrix and relevant candidate contract fingerprints/handoffs.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/problem-verify-audit.json",
+      "lane_id": "G01-GEN009-PROBLEM-VERIFY-AUDIT",
+      "purpose": "Audit root identities, exact review/verification states, open Problems, and newly consumed F03/A07 authorization receipts.",
+      "read_scope": "Read current authority, Portfolio receipts, six root acceptance/handoff/review/verification evidence.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/integration-order.json",
+      "lane_id": "G01-GEN009-INTEGRATION-ORDER",
+      "purpose": "Derive/falsify deterministic G02 integration order and allowed actions under current owner decisions, without implementing.",
+      "read_scope": "Read G01/G02/G03 cores, exact matrix history, current A07/F03 closure authority, B05\u2192C05\u2192D02\u2192D05 lineage.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/predecessor-closure.json",
+      "lane_id": "G01-GEN009-PREDECESSOR-CLOSURE",
+      "purpose": "Verify exact A05/A06/A07 2+3+2 path/blob closure authorization and F02/F03 6+8 staging proof; identify parity gates.",
+      "read_scope": "Read current owner auth, proof consumption, candidate trees, exact path/blob identities.",
+      "write_domain": "NONE"
+    },
+    {
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/lanes/adversarial-critic.json",
+      "lane_id": "G01-GEN009-ADVERSARIAL-CRITIC",
+      "purpose": "Try to falsify readiness/scope/integration conclusions, including stale authority, B05/C05 preservation, source authority, and G03 lock.",
+      "read_scope": "Inspect current authority e832704a..., root identities, previous gen008 and all authorization/problem receipts.",
+      "write_domain": "NONE"
+    }
+  ],
+  "model": "gpt-6-luna",
+  "portfolio_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "reasoning": "medium",
+  "run_id": "H3-G01-20261007-GEN-009",
+  "schema_version": "h3-g01-readonly-dispatch.v1",
+  "worktree": "/private/tmp/area-controller-g-20261007",
+  "write_mode": "READ_ONLY_NO_MUTATION; parent records unique memo paths after handoff"
+}

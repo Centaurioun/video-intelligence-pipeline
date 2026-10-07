@@ -1,0 +1,46 @@
+{
+  "G01_state": "READY",
+  "G02_state": "PARKED",
+  "G03_state": "PLANNED",
+  "atlas_sha256": "47cc4be0ac8d6ddbbc6855720ddb544de6cdf4660dc5171b8014a38234b051cd",
+  "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+  "authority_tree": "7f81999827f959577a11ac5530762852b8ef1477",
+  "base_sha": "03622473f4de0bc189405afe6008f3456ac82ffd",
+  "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-20261007.json",
+  "owner_authorization_sha256": "b0eb876a86f9e03250307e520a34663b7fa575c4469c7a0c70d8abb829bfb83d",
+  "proof_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json",
+  "proof_consumption_sha256": "df60a065d006ce0730be8cd8486f4c2bd6f161af8af277ec53e92e5a367b7a46",
+  "root_vector": {
+    "H3-A07": {
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "state": "VERIFIED"
+    },
+    "H3-B05": {
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "candidate_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "state": "VERIFIED"
+    },
+    "H3-C05": {
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "state": "VERIFIED"
+    },
+    "H3-D05": {
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "state": "VERIFIED"
+    },
+    "H3-E05": {
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "state": "VERIFIED"
+    },
+    "H3-F03": {
+      "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "candidate_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "state": "VERIFIED"
+    }
+  },
+  "run_id": "H3-G01-20261007-GEN-009"
+}

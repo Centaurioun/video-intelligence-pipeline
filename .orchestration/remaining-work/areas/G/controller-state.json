@@ -31,7 +31,8 @@
     "g01_gen008_exact_verification": "VERIFIED_PASS 24/24 exact checks on same candidate/tree; matrix/overlay/resolution raw digest bindings, six roots, repaired owner digest, owner boundary blobs, G02 parked/G03 locked, no product changes, main unchanged.",
     "g01_gen008_terminal_receipt": "VERIFIED_CONTROL_PLANE_REFRESH; G02_PARKED_OWNER_BOUNDARY; G03_LOCKED.",
     "g02_owner_boundary": "Portfolio authority cb398e65 PARKED G02 and enumerates exact A07 constants/seal blobs; Area-G handoff records stop. No product changes or canonical main mutation.",
-    "f03_isolated_stage_proof": "PASS exact owner-authorized six F02 prerequisite + eight F03 delta blob parity across 14 paths; no src/vip_fvs delta; G02 unchanged; G03 locked."
+    "f03_isolated_stage_proof": "PASS exact owner-authorized six F02 prerequisite + eight F03 delta blob parity across 14 paths; no src/vip_fvs delta; G02 unchanged; G03 locked.",
+    "g01_gen009_preflight": "PASS: current authority e832704a; six Atlas roots VERIFIED with immutable heads; exact two A05 support blobs and consumed F03 proof bound; no product mutation."
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -42,7 +43,7 @@
   "controller_branch": "refs/heads/controller/area/G",
   "controller_worktree": "/private/tmp/area-controller-g-20261007",
   "current_authority_reconciliation": {
-    "authority_sha": "65221214a05d59f112bca1454e557321cb588239",
+    "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
     "atlas_blob_oid": "196296d2b5a2aea5159b005380cfd09d39a34ae9",
     "atlas_sha256": "eee3dbd48566db0b09e59dd629aa4c2da6f417ee5fe07f8425113edd0af5cade",
     "readiness_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json",
@@ -72,7 +73,7 @@
     "g02_mutation_ready": false,
     "g03_unlocked": false,
     "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
-    "authority_tree": "1d0fc387665e9626e6dd103efbe535158a3ba177",
+    "authority_tree": "7f81999827f959577a11ac5530762852b8ef1477",
     "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
     "owner_boundary_blob_oid": "05a67fb1fde841c207fa18ec234ff47d506f76f5",
     "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
@@ -80,7 +81,11 @@
     "g01_resume_gate": "Gen008 refreshes current parked boundary; if owner resolves it, refresh G01 again to that later authority before resuming G02.",
     "f03_isolated_stage_proof_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/f03-isolated-stage-proof-001.json",
     "f03_isolated_stage_proof_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7",
-    "f03_isolated_stage_proof_status": "PASS_EXACT_14_BLOB_PARITY; DOES_NOT_UNLOCK_G02"
+    "f03_isolated_stage_proof_status": "PASS_EXACT_14_BLOB_PARITY; DOES_NOT_UNLOCK_G02",
+    "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-20261007.json",
+    "owner_authorization_sha256": "b0eb876a86f9e03250307e520a34663b7fa575c4469c7a0c70d8abb829bfb83d",
+    "f03_proof_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json",
+    "f03_proof_consumption_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7"
   },
   "excluded_scope": {
     "canonical_main_integration": "NOT_AUTHORIZED",
@@ -109,29 +114,17 @@
     "verified_ref": "refs/heads/controller/area/G"
   },
   "g01_current_generation": {
-    "run_id": "H3-G01-20261007-GEN-008",
-    "status": "VERIFIED_CONTROL_PLANE_REFRESH; G02_PARKED_OWNER_BOUNDARY; G03_LOCKED",
-    "base_sha": "113a912c80e13d05cfa4095bbf0c16b108667e0b",
-    "authority_sha": "cb398e65e7cc065cf3577007797575fa23526e13",
-    "g02_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/convergence-matrix.json",
-    "matrix_sha256": "10cb06443d4e693302839171335076b9324e5a4c8f88de173897d218a6e3071a",
-    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/launch-overlay.json",
-    "overlay_sha256": "8e8045ccb3d5bd0e87a2a5ac942cf126a111fb4ad3fcfb5aa48069b3ce0f13bc",
-    "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/resolution-plan.json",
-    "resolution_sha256": "04418fd2ced3a4874d7322745af1f90572ce6a9f7d6ed8dd7be458d7e5f7210c",
-    "candidate_sha": "6398fb2a5b80a62e077c8f524d63b057ce998cc6",
-    "candidate_tree": "92a0b97532203bac934660c85c9824be9024439c",
-    "fresh_review": "APPROVE",
-    "fresh_review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/fresh-review.json",
-    "exact_verification": "VERIFIED_PASS",
-    "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/exact-verification.json",
-    "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/terminal-receipt.json",
-    "model": "gpt-6-luna",
-    "reasoning": "medium",
-    "resume_gate": "Current authority advanced beyond Gen008. F03 isolated proof is complete, but G02 remains parked on A07 and current G01 resumption gates.",
+    "run_id": "H3-G01-20261007-GEN-009",
+    "status": "IN_PROGRESS_READ_ONLY_AUTHORITY_REFRESH",
+    "base_sha": "03622473f4de0bc189405afe6008f3456ac82ffd",
+    "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
+    "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/launch-overlay.json",
+    "dispatch_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-009/dispatch.json",
+    "fresh_review": "PENDING",
+    "exact_verification": "PENDING",
     "g02_product_mutation_authorized": false,
-    "g03_unlocked": false
+    "g03_unlocked": false,
+    "resume_gate": "Fresh Gen009 control-plane candidate, independent review, and exact verification required before any G02 product action."
   },
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -264,8 +257,8 @@
   "gate_reason": "Current authority 8c1ce31... records the owner-authorized exact A06 predecessor closure trial. Gen007 binds all current root identities and exact scope. G02 may test only the authorized A06/A07 closure; seven additional transitive imports remain outside the path set and trigger a stop if still required.",
   "gate_result": "G01_GEN007_VERIFIED; G02_CLOSURE_TRIAL_ONLY; G03_LOCKED",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T19:58:42.260379Z",
-  "next_action": "Keep G02 parked and G03 locked. Resolve the A07 authority blocker, then refresh G01 against the current authority and obtain fresh review/exact verification before any G02 product integration.",
+  "last_observed_at_utc": "2026-10-07T20:08:56.602587Z",
+  "next_action": "Complete G01 Gen009 matrix on authority e832704a; obtain fresh independent review and exact verification; only then consider G02 under frozen core and exact current owner decisions.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -428,7 +421,7 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G02_F03_ISOLATED_STAGE_PROOF_PASS; G02_PARKED_A07_BOUNDARY; G03_LOCKED",
+  "status": "G01_GEN009_READ_ONLY_LANES_IN_PROGRESS; G02_PARKED; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",
@@ -459,7 +452,7 @@
   },
   "g02_gen2_preflight": {
     "observed_at_utc": "2026-10-07T19:00:00Z",
-    "status": "PARKED_A07_BOUNDARY; F03_ISOLATED_STAGE_PROOF_PASS",
+    "status": "PARKED; G01 GEN009 REFRESH IN PROGRESS",
     "new_generation_created": true,
     "worktree": "/private/tmp/area-g02-integration-gen2-20261007",
     "branch": "execution/h3-g02-integration-gen2-20261007",
@@ -477,7 +470,7 @@
     },
     "matrix_generation": "H3-G01-20261007-GEN-007",
     "matrix_sha256": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
-    "authority_sha": "65221214a05d59f112bca1454e557321cb588239",
+    "authority_sha": "e832704a445696cb5f4efd5f229633f22c43f419",
     "open_problems": [
       "H3-G02-A07-BASE-002",
       "H3-G02-F03-BASE-001"
@@ -517,8 +510,9 @@
     "g01_generation": "H3-G01-20261007-GEN-008",
     "g01_matrix_sha256": "10cb06443d4e693302839171335076b9324e5a4c8f88de173897d218a6e3071a",
     "f03_isolated_stage_proof_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/f03-isolated-stage-proof-001.json",
-    "f03_isolated_stage_proof_status": "PASS_EXACT_14_BLOB_PARITY; integration not performed",
-    "product_candidate_commit_created": false
+    "f03_isolated_stage_proof_status": "CONSUMED_BY_PORTFOLIO; final G02 application/parity remains pending",
+    "product_candidate_commit_created": false,
+    "a07_support_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-20261007.json"
   },
   "g01_terminal_receipt": "H3-G01 Gen006 verified at exact 0d873402958e966eda105427493f5b08a4cc5e03/tree 17a72c888de2a14bcd66f08f951a14054858bb08; fresh review APPROVE; exact verification VERIFIED_PASS; G02 preflight only and blocked on A07 dependency authority."
 }
