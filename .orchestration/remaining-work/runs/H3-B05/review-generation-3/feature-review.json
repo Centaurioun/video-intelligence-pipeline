@@ -1,0 +1,75 @@
+{
+  "schema_version": "h3-b05-feature-review.v1",
+  "run_id": "H3-B05-review-generation-3-20261007",
+  "lane_id": "H3-B05-REVIEW-G3",
+  "status": "COMPLETE",
+  "verdict": "NEEDS_WORK",
+  "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+  "candidate_sha": "9041a6d49b7480a54dfdf4adeb54e6159c97f031",
+  "candidate_tree": "c3934777e892d85cc11693fe531a9e80c4a9f8e8",
+  "candidate_parent_sha": "fe2327269b7bdf3e6d34e8946e1017a6819a375f",
+  "worktree": "/private/tmp/h3-b05-review-g03-20261007",
+  "branch": "review/h3-b05-feature-g03-20261007",
+  "write_mode": "UNIQUE_REVIEW_RECEIPT_ONLY",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B05/lanes/auth-expiry-repair-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/cli-implementation-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator-implementation-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/revoked-type-repair-20261007.json",
+    ".orchestration/remaining-work/runs/H3-B05/review-generation-1/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-B05/review-generation-2/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-1/verification.json",
+    ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-2/verification.json",
+    ".orchestration/remaining-work/runs/H3-B05/verification/candidate-generation-3/verification.json",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "src/vip_fvs/pilot_authorization.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "findings": [
+    {
+      "id": "B05-FR-G03-001",
+      "priority": "BLOCKER",
+      "title": "Authorization loader coerces malformed falsey revoked values into a valid non-revoked flag",
+      "evidence": [
+        "src/vip_fvs/pilot_authorization.py:158 maps raw JSON revoked values with bool(raw.get('revoked', False)); JSON null, 0, and empty string therefore become False.",
+        "src/vip_fvs/coordinator.py:69-71 correctly rejects a non-bool revoked field, and :76-77 rejects True; however, both see only the already-coerced PilotAuthorization produced by the loader.",
+        "src/vip_fvs/cli.py:214-219 loads the owner artifact and calls the lifecycle validator before _real_runtime at :223, so a raw revoked:null artifact is normalized to False and passes that early gate.",
+        "src/vip_fvs/coordinator.py:109-115 loads path-form authorizations through the same loader before the pre-engine lifecycle check.",
+        "tests/vip_fvs/integration/test_product_index_query.py:245-253 and :318-323 construct PilotAuthorization objects directly; these tests exercise the coordinator type check but do not exercise malformed raw JSON through load_pilot_authorization. The CLI tests monkeypatch the loader to return a directly constructed object, bypassing the coercion.",
+        "The same malformed falsey flag reaches engine.index_source because coordinator revalidation also loads/receives the normalized False value."
+      ],
+      "why": "The new exact-bool validation is ineffective for malformed falsey values at the persisted authorization boundary. An extended owner artifact with revoked:null or revoked:0 is accepted as not revoked and can reach real runtime construction and indexing, contrary to the fail-closed lifecycle gate.",
+      "suggestion": "Validate the raw extended-schema revoked field is exactly a JSON boolean before constructing PilotAuthorization; do not normalize it with bool(). Add loader-to-CLI and loader-to-coordinator regressions for falsey malformed values, proving rejection before _real_runtime and engine.index_source."
+    }
+  ],
+  "review_checks": {
+    "prior_finding_B05-FR-G01-001": "CLOSED for revoked=true and expiry: helper enforces revocation and timezone-aware expiry; CLI calls it before _real_runtime and coordinator repeats it immediately before engine.index_source.",
+    "prior_finding_B05-FR-G02-001": "PARTIAL: direct PilotAuthorization objects with non-bool revoked values are rejected, including truthy integer 1. Persisted malformed falsey JSON values are coerced to False by load_pilot_authorization and bypass the exact-bool check.",
+    "authorization_before_runtime_and_engine": "FAIL for malformed falsey revoked values loaded from JSON; otherwise source binding, revoked=true, invalid/naive/expired expiry checks precede runtime and engine use.",
+    "test_coverage": "PASS for direct-object malformed truthy/null flags, revoked, expired, malformed and naive expiry, and valid legacy/extended authorization. GAP: loader parsing is monkeypatched or bypassed in lifecycle tests, so malformed falsey raw JSON flags are not covered end-to-end.",
+    "separate_index_and_query_apis": "PASS by diff inspection: index_local_source invokes index_source; query_local_index accepts no source path and invokes query only.",
+    "explicit_fake_mode_and_no_fallback": "PASS by diff inspection: fake mode is opt-in, conflicting fake/real arguments are rejected, and real mode does not fall back to fake.",
+    "checked_runtime_semantic_space_generation_identity": "PASS by diff inspection: checked runtime, exact semantic-space equality, and generation identity are required before engine use.",
+    "downstream_stage_isolation": "PASS by diff inspection: index-local and query-local do not route through editorial/render/QC stages.",
+    "candidate_scope": "PASS: product changes are limited to cli.py, coordinator.py, and test_product_index_query.py; no unrelated contract delta observed.",
+    "forbidden_side_effects": "NONE observed in this review; no model/media/provider execution, T4/T5, or real workload execution was performed.",
+    "canonical_main_authority_C05_F03": "NOT_TOUCHED by this review lane."
+  },
+  "verification": [
+    {
+      "command": "git show/diff inspection of exact candidate 9041a6d49b7480a54dfdf4adeb54e6159c97f031 against base 74773c74974ca606975ab606e27ce4ccbbead411",
+      "result": "PASS: candidate SHA/tree/parent confirmed; reviewed product diff, prior review receipts, loader, lifecycle gates, and lifecycle tests."
+    },
+    {
+      "command": "Raw authorization loader boundary analysis for extended JSON revoked:null and revoked:0",
+      "result": "FAIL_OPEN_BY_INSPECTION: bool(raw.get('revoked', False)) normalizes both malformed falsey values to False before coordinator exact-type validation."
+    }
+  ],
+  "declined_to_judge": [
+    "Production, archive-scale, real Gate-2 workload, provider, benchmark-winner, M4 readiness, or Gate-promotion status outside this synthetic candidate."
+  ],
+  "contract_deltas": [],
+  "problems": ["B05-FR-G03-001"],
+  "push_status": "NOT_PUSHED"
+}
