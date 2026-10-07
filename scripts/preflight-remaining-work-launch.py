@@ -212,6 +212,94 @@ def _authorized_area_a_a06_lineage_exception(
     return tree.returncode == 0 and tree.stdout.strip() == a05_tree and ancestry.returncode == 0
 
 
+def _authorized_area_a_a07_lineage_exception(
+    root: Path, task_id: str, base_sha: str, dependency_heads: dict,
+    overlay: dict, expected_tree: str, consumed_contract_fingerprints: dict,
+) -> bool:
+    """Honor conditional A07 successor authority only on the accepted A06 handoff."""
+    exception = overlay.get("owner_authorized_a07_lineage")
+    expected_contracts = {
+        "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+        "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+        "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+        "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    }
+    a06 = "a459657051bbd5fb5290be25ee82c44a5ab142f8"
+    a06_tree = "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525"
+    if not isinstance(exception, dict) or task_id != "H3-A07":
+        return False
+    if (
+        exception.get("authorization_id") != "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION"
+        or exception.get("task_scope") != ["H3-A07_CONDITIONAL"]
+        or exception.get("base_sha") != a06
+        or exception.get("predecessor_sha") != a06
+        or exception.get("predecessor_tree") != a06_tree
+        or exception.get("canonical_main_integration") is not False
+        or exception.get("gate_promotion") is not False
+        or exception.get("consumed_contract_fingerprints") != expected_contracts
+        or consumed_contract_fingerprints != expected_contracts
+        or base_sha != a06
+        or dependency_heads != {"H3-A06": a06}
+        or expected_tree != a06_tree
+    ):
+        return False
+
+    def read_bound_json(ref: object) -> dict | None:
+        if not isinstance(ref, dict):
+            return None
+        rel, digest = ref.get("path"), ref.get("sha256")
+        if (
+            not isinstance(rel, str) or not rel or Path(rel).is_absolute()
+            or ".." in Path(rel).parts or Path(rel).as_posix() != rel
+            or not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+        ):
+            return None
+        try:
+            raw = (root / rel).read_bytes()
+            value = json.loads(raw)
+        except (OSError, json.JSONDecodeError):
+            return None
+        return value if hashlib.sha256(raw).hexdigest() == digest and isinstance(value, dict) else None
+
+    owner = read_bound_json(exception.get("owner_authorization_receipt"))
+    handoff = read_bound_json(exception.get("accepted_a06_handoff_receipt"))
+    if (
+        owner is None
+        or owner.get("authorization_id") != "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION"
+        or owner.get("owner_authorized") is not True
+        or (owner.get("accepted_h3_a05") or {}).get("sha") != "bf7e68e856cc64ddc5ca86be8172331320f77e74"
+        or handoff is None
+        or handoff.get("task") != "H3-A06"
+        or handoff.get("status") != "BUILD_GREEN_HANDOFF_PUBLISHED"
+        or (handoff.get("candidate") or {}).get("sha") != a06
+        or (handoff.get("candidate") or {}).get("tree") != a06_tree
+        or (handoff.get("focused_verification") or {}).get("review", {}).get("disposition") != "ACCEPT"
+        or (handoff.get("focused_verification") or {}).get("review", {}).get("candidate_sha") != a06
+        or (handoff.get("focused_verification") or {}).get("review", {}).get("candidate_tree") != a06_tree
+        or handoff.get("contract_deltas") != []
+        or handoff.get("problems") != []
+    ):
+        return False
+    execution = handoff.get("execution_branch")
+    if not isinstance(execution, dict):
+        return False
+    ref = execution.get("remote_tracking_ref")
+    head = execution.get("head_sha")
+    if (
+        not isinstance(ref, str)
+        or not ref.startswith("refs/remotes/origin/execution/")
+        or execution.get("remote_fetch_back_sha") != head
+        or not isinstance(head, str)
+        or _git(root, "rev-parse", "--verify", ref, check=False).stdout.strip() != head
+        or _git(root, "merge-base", "--is-ancestor", a06, head, check=False).returncode != 0
+    ):
+        return False
+    tree = _git(root, "show", "-s", "--format=%T", a06, check=False)
+    ancestry = _git(root, "merge-base", "--is-ancestor", a06, base_sha, check=False)
+    return tree.returncode == 0 and tree.stdout.strip() == a06_tree and ancestry.returncode == 0
+
+
 def _resolve_current_main(root: Path) -> tuple[str, str]:
     origin = _git(root, "rev-parse", "--verify", "origin/main", check=False)
     if origin.returncode == 0:
@@ -573,6 +661,12 @@ def packet_preflight(
             predecessor_lineage_exception = _authorized_area_a_a06_lineage_exception(
                 root, task_id, base_sha, dependency_heads, overlay,
                 (overlay.get("owner_authorized_a06_lineage") or {}).get("predecessor_tree"),
+                consumed,
+            )
+        if not predecessor_lineage_exception:
+            predecessor_lineage_exception = _authorized_area_a_a07_lineage_exception(
+                root, task_id, base_sha, dependency_heads, overlay,
+                (overlay.get("owner_authorized_a07_lineage") or {}).get("predecessor_tree"),
                 consumed,
             )
     if has_materialized_metadata:

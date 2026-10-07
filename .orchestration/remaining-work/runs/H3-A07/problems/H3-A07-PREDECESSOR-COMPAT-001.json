@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-A07-PREDECESSOR-COMPAT-001",
   "task_id": "H3-A07",
-  "status": "BLOCKED_UPSTREAM_AUTHORITY_REQUIRED",
+  "status": "AUTHORIZED_FRESH_REQUALIFICATION_READY",
   "severity": "STALE_PREDECESSOR_LINEAGE",
   "classification": "A07_DOES_NOT_CONTAIN_ACCEPTED_A05_BLOBS",
   "summary": "The historical H3-A07 candidate descends from the old A06 candidate and retains different boundary/seal source and test blobs from accepted H3-A05. A07 compatibility cannot be established until a reconciled A06 candidate exists.",
@@ -18,10 +18,16 @@
     "H3-G01",
     "H3-G03"
   ],
-  "bounded_next_action": "Wait for the authorized A06 successor; fresh exact A07 compatibility check follows before any A07 launch.",
+  "bounded_next_action": "Area-A must first freshly requalify historical A07 against exact accepted A06 using non-mutating exact evidence. Preserve historical A07 only if fully compatible; otherwise create a new bounded successor solely within the unchanged Frozen Core/write domain and existing owner authorization.",
   "owner_action_required": false,
   "authorization_ref": {
     "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
     "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+  },
+  "accepted_a06": {
+    "sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+    "handoff_receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-acceptance-20261007.json",
+    "handoff_sha256": "5c91601563e8ea841182eaa357c77272315fcf01cc4c1f85241b79fb1b9a2c45"
   }
 }

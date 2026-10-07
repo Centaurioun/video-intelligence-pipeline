@@ -621,6 +621,8 @@ def test_area_a_a06_owner_authorized_lineage_is_exact_and_scoped(tmp_path, monke
             return subprocess.CompletedProcess(args, 0, tree + "\n", "")
         if args[:2] == ("merge-base", "--is-ancestor"):
             return subprocess.CompletedProcess(args, 0, "", "")
+        if args[:3] == ("rev-parse", "--verify", "refs/remotes/origin/execution/h3-a06-a05-successor-20261007"):
+            return subprocess.CompletedProcess(args, 0, "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a\n", "")
         raise AssertionError(args)
 
     monkeypatch.setattr(m, "_git", fake_git)
@@ -659,6 +661,73 @@ def test_area_a_a06_owner_authorized_lineage_is_exact_and_scoped(tmp_path, monke
     receipt_path.write_text("{}")
     assert not m._authorized_area_a_a06_lineage_exception(
         tmp_path, "H3-A06", a05, {"H3-A05": a05}, overlay, tree, contracts,
+    )
+
+
+def test_area_a_a07_owner_authorized_lineage_requires_exact_accepted_a06(tmp_path, monkeypatch):
+    import hashlib
+
+    m = load_mod()
+    a06 = "a459657051bbd5fb5290be25ee82c44a5ab142f8"
+    tree = "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525"
+    contracts = {
+        "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+        "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+        "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+        "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    }
+
+    def fake_git(root, *args, check=True):
+        if args[:3] == ("show", "-s", "--format=%T"):
+            return subprocess.CompletedProcess(args, 0, tree + "\n", "")
+        if args[:2] == ("merge-base", "--is-ancestor"):
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if args[:3] == ("rev-parse", "--verify", "refs/remotes/origin/execution/h3-a06-a05-successor-20261007"):
+            return subprocess.CompletedProcess(args, 0, "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a\n", "")
+        raise AssertionError(args)
+
+    monkeypatch.setattr(m, "_git", fake_git)
+    owner_receipt = {"authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+                     "owner_authorized": True,
+                     "accepted_h3_a05": {"sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+                                         "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"}}
+    handoff = {"task": "H3-A06", "status": "BUILD_GREEN_HANDOFF_PUBLISHED",
+               "candidate": {"sha": a06, "tree": tree},
+               "execution_branch": {"remote_tracking_ref": "refs/remotes/origin/execution/h3-a06-a05-successor-20261007",
+                                    "head_sha": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
+                                    "remote_fetch_back_sha": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a"},
+               "focused_verification": {"result": "294 passed in 132.91s on exact candidate SHA/tree",
+                                        "review": {"disposition": "ACCEPT", "candidate_sha": a06,
+                                                   "candidate_tree": tree}},
+               "contract_deltas": [], "problems": []}
+    (tmp_path / "owner.json").write_text(json.dumps(owner_receipt))
+    (tmp_path / "a06-handoff.json").write_text(json.dumps(handoff))
+    overlay = {"owner_authorized_a07_lineage": {
+        "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+        "task_scope": ["H3-A07_CONDITIONAL"],
+        "base_sha": a06,
+        "predecessor_sha": a06,
+        "predecessor_tree": tree,
+        "consumed_contract_fingerprints": contracts,
+        "owner_authorization_receipt": {"path": "owner.json", "sha256": hashlib.sha256((tmp_path / "owner.json").read_bytes()).hexdigest()},
+        "accepted_a06_handoff_receipt": {"path": "a06-handoff.json", "sha256": hashlib.sha256((tmp_path / "a06-handoff.json").read_bytes()).hexdigest()},
+        "canonical_main_integration": False,
+        "gate_promotion": False,
+    }}
+    assert m._authorized_area_a_a07_lineage_exception(
+        tmp_path, "H3-A07", a06, {"H3-A06": a06}, overlay, tree, contracts,
+    )
+    assert not m._authorized_area_a_a07_lineage_exception(
+        tmp_path, "H3-A06", a06, {"H3-A06": a06}, overlay, tree, contracts,
+    )
+    assert not m._authorized_area_a_a07_lineage_exception(
+        tmp_path, "H3-A07", "f" * 40, {"H3-A06": a06}, overlay, tree, contracts,
+    )
+    handoff["focused_verification"]["review"]["candidate_sha"] = "e" * 40
+    (tmp_path / "a06-handoff.json").write_text(json.dumps(handoff))
+    assert not m._authorized_area_a_a07_lineage_exception(
+        tmp_path, "H3-A07", a06, {"H3-A06": a06}, overlay, tree, contracts,
     )
 
 

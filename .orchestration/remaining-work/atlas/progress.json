@@ -2,14 +2,14 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-07",
   "baseline_total_weight": 100,
-  "build_green_weight": 89,
-  "verified_weight": 89,
+  "build_green_weight": 92,
+  "verified_weight": 92,
   "ready_weight": 3,
-  "planned_or_blocked_weight": 8,
+  "planned_or_blocked_weight": 5,
   "ready_h3_ids": [
-    "H3-A06"
+    "H3-A07"
   ],
-  "build_progress_percent": 89,
-  "verification_progress_percent": 89,
-  "note": "H3-D05 freshly reconciled VERIFIED from Area-D handoff at exact remotely durable candidate/tree 766a0421/1e46eb89; exact D02/D03/corrected D04 vector and review/test evidence retained. Owner authorized new H3-A06 successor from accepted A05 bf7e68e8/5653314b under unchanged Frozen Core/fingerprints and existing write domain; A06 is the sole READY node for Area-A to launch. A07 remains parked pending accepted A06 and fresh exact compatibility. G01 remains PLANNED until A07 and other hard build dependencies are VERIFIED; G03 remains PLANNED pending A07 verification and G02. No canonical-main integration, Gate promotion, provider/model work, live Stage-B or protected media."
+  "build_progress_percent": 92,
+  "verification_progress_percent": 92,
+  "note": "H3-D05 VERIFIED at 766a0421/1e46eb89 from fresh Area-D fetch-back. H3-A06 VERIFIED at a4596570/32ae7aaf on accepted A05 bf7e68e8/5653314b: exact current Area-A controller and execution refs fetched, accepted review, 294 focused tests, unchanged five contracts, no problems, and test/support-only scope. H3-A07 is the sole READY node on exact accepted A06 lineage under conditional owner authority; its first action is non-mutating fresh compatibility requalification of historical A07 before any successor edits. G01 remains PLANNED until A07 and all other hard build dependencies are VERIFIED; G03 remains PLANNED pending A07 verification and G02. No canonical-main integration or Gate promotion."
 }

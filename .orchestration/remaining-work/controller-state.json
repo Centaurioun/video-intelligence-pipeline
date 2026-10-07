@@ -10,11 +10,10 @@
   "prompt_library_state": "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN",
   "progress_summary_ref": ".orchestration/remaining-work/atlas/progress.json",
   "open_problem_refs": [
-    ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
-    ".orchestration/remaining-work/runs/H3-A06/problems/H3-A06-PREDECESSOR-COMPAT-001.json"
+    ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json"
   ],
   "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
-  "next_chunk": "AREA_A_H3_A06_AUTHORIZED_SUCCESSOR; THEN_FRESH_H3_A07_REQUALIFICATION; G01_G03_READINESS_DERIVE_AFTER_A07_VERIFIED",
+  "next_chunk": "AREA_A_H3_A07_FRESH_COMPATIBILITY_REQUALIFICATION; THEN_G01_G03_READINESS_DERIVATION",
   "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
   "contract_registry_ref": ".orchestration/remaining-work/atlas/contract-registry.json",
   "authority_backlog_ref": ".orchestration/remaining-work/atlas/authority-backlog.json",
@@ -32,13 +31,13 @@
   "prompts_dispatched": true,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-  "phase9_status": "H3_D05_VERIFIED; H3_A06_OWNER_AUTHORIZED_READY; H3_A07_WAITING_ON_A06",
+  "phase9_status": "H3_D05_VERIFIED; H3_A06_VERIFIED; H3_A07_AUTHORIZED_COMPATIBILITY_READY",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
   "current_launch_pack_dispatched": true,
-  "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r4.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r5.json",
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-20261007/verification.json",
-  "current_launch_pack_state": "H3_D05_VERIFIED; H3_A06_READY_OWNER_AUTHORIZED; H3_A07_PARKED_UPSTREAM; G01_G03_WAIT_FOR_A07",
+  "current_launch_pack_state": "H3_D05_VERIFIED; H3_A06_VERIFIED; H3_A07_READY_COMPATIBILITY_FIRST; G01_G03_WAIT_FOR_A07",
   "turn_boundary_sync": {
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",

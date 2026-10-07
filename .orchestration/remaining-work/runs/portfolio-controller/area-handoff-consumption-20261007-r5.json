@@ -1,0 +1,28 @@
+{
+  "schema_version": "portfolio-area-handoff-consumption.v1",
+  "recorded_at": "2026-10-07",
+  "authority_base": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+  "area_d": {
+    "controller_head": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+    "H3-D05": "VERIFIED",
+    "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+  },
+  "area_a": {
+    "controller_head": "a1e683f416399b978a08bfc410b64438de339839",
+    "execution_head": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
+    "H3-A06": "VERIFIED",
+    "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+    "acceptance_receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-acceptance-20261007.json",
+    "H3-A07": "READY_COMPATIBILITY_FIRST",
+    "overlay": ".orchestration/remaining-work/prompts/H3-A07/overlay-owner-authorized-a06-successor-20261007.json",
+    "owner_authorization": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+    "implementation_owner": "Area-A Main Controller"
+  },
+  "G01_G03_dependency_derivation": {
+    "H3-G01": "PLANNED; blocked by no VERIFIED H3-A07; D05 and all other roots satisfied",
+    "H3-G03": "PLANNED; HARD_VERIFY dependency H3-A07 unsatisfied; D05 verified",
+    "portfolio_does_not_execute_G01_G03": true
+  }
+}
