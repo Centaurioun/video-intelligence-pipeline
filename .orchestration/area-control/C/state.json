@@ -5,12 +5,12 @@
   "writer_ownership": "CLAIMED",
   "writer_claimed_at": "2026-10-05T23:23:09+03:00",
   "coordination_ref": "refs/heads/controller/area/C",
-  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "area_status": "RUNNING",
   "goal_ref": ".orchestration/area-control/goals/C-GOAL.md",
   "last_reconciled_authority_refs": [
     {
       "ref": "refs/heads/main",
-      "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+      "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
     },
     {
       "ref": "refs/heads/integration/h3-a07-verified-adoption-20261005",
@@ -30,7 +30,7 @@
     },
     {
       "ref": "refs/heads/controller/remaining-work/authoritative",
-      "sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3"
+      "sha": "4fb65f5ed2c6276d40a57b927dc6bf0c4112f2d9"
     },
     {
       "ref": "refs/heads/execution/h3-b05-current-handoff-20261007",
@@ -47,21 +47,24 @@
     {
       "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
       "sha": "fadd9685f7e492ca7245d2f46947389f4b438232"
-    }
-  ],
-  "active_tasks": [],
-  "dependency_waits": [
+    },
     {
-      "node_id": "H3-C05",
-      "kind": "HARD_BUILD_DEPENDENCY",
-      "required_state": "H3-C04 remains VERIFIED on current canonical main at 5d482a1016b97d663c57ad31d8bac21c19c8c799. H3-B05 has an accepted and independently gated execution candidate 2737b3499780dc66ced3cf8b06da53b63aa556b0, but current authoritative Atlas remains READY with candidate_generation=null and verification_ref=null; canonical adoption is still pending. H3-C05 remains PLANNED and not mechanically READY. The B05 candidate includes src/vip_fvs/cli.py, so serialized ownership is not released. Wait for current authority acceptance/VERIFIED and CLI release, then fresh-check C05 readiness and contract fingerprints."
+      "ref": "refs/heads/controller/area/C",
+      "sha": "ca977c8661dcc5e247de1f60f8005a75fbdc0e53"
     }
   ],
+  "active_tasks": [
+    "H3-C05-EXECUTION-AREA-C-20261007"
+  ],
+  "dependency_waits": [],
   "open_outbound_request_ids": [],
   "open_seam_ids": [
     "SEAM-C-SEAM-H3B05-C05-002"
   ],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c05-execution-task-packet-20261007.json",
+    ".orchestration/area-control/C/ledger/c05-launch-requalification-20261007.json",
+    ".orchestration/area-control/C/ledger/c05-authority-wait-recheck-20261007-r3.json",
     ".orchestration/area-control/C/ledger/c05-authority-wait-recheck-20261007-r1.json",
     ".orchestration/area-control/C/ledger/c-owner-boundary-metadata-reconciliation-20261007.json",
     ".orchestration/area-control/C/ledger/c-task6-supersession-reconciliation-20261007.json",
@@ -423,7 +426,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-07T06:22:23+03:00",
+  "updated_at": "2026-10-07T07:00:09+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
@@ -719,15 +722,17 @@
     }
   },
   "current_goal_progress": {
-    "goal_id": "C04_POST_CANONICAL_ADOPTION_EXECUTION_AND_AREA_CONTINUATION",
-    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "goal_id": "AREA_C_AUTONOMOUS_C05_COMPLETION_AND_CONVERGENCE_SUPPORT",
+    "status": "RUNNING",
     "C03": "ACCEPTED and canonically adopted; exact A/B identities preserved.",
     "C03_Task6": "ACCEPTED_FOR_C03_DISPATCH_READINESS_ONLY; product candidate fbd3ae9691441c1de832a8c923084d8127b5d52e remains GENERATED_NOT_DISPATCHED and unchanged; support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046 accepted for test/tooling support only.",
-    "C04": "VERIFIED on current canonical main at 5d482a1016b97d663c57ad31d8bac21c19c8c799; exact verification receipt 0090.",
-    "C05": "PLANNED/LOCKED and not mechanically READY. H3-B05 execution candidate is accepted with APPROVE and VERIFIED_PASS, but current authoritative Atlas remains READY without candidate_generation/verification_ref; canonical adoption and release of shared src/vip_fvs/cli.py remain pending. No C05 product work has started.",
+    "C04": "VERIFIED and current-compatible: exact C04 product paths are present on current main; consumed fingerprints match current authority.",
+    "C05": "READY at authority d60f9f54f0eb60f6078a85d98bb3cf9f0b937db2; launch requalified on current main 1bdf57b423ae84034184b8c4d2c441616c78301f. Current authority core v1.0.4/overlay delta-004 preserves v1.0.1 product scope while binding current B05 contracts and stricter locator observation semantics. B05 VERIFIED; CLI ownership released. Peer dispatch packet prepared.",
     "open_owner_boundary_ids": [],
     "superseded_task6_peer_reconciliation_ref": ".orchestration/area-control/C/ledger/c-task6-supersession-reconciliation-20261007.json",
-    "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-authority-wait-recheck-20261007-r1.json"
+    "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-launch-requalification-20261007.json",
+    "c05_task_packet_ref": ".orchestration/area-control/C/ledger/c05-execution-task-packet-20261007.json",
+    "c05_dispatch_branch": "execution/h3-c05-current-main-20261007"
   },
   "open_owner_boundary_ids": []
 }

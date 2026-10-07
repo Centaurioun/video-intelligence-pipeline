@@ -1,0 +1,83 @@
+{
+  "schema_version": "area-peer-task-packet.v2",
+  "task_packet_id": "H3-C05-EXECUTION-AREA-C-20261007",
+  "task_id": "H3-C05",
+  "worker_generation": "areaC-20261007-0001",
+  "worker_mode": "PEER_THREAD",
+  "requested_model": "gpt-6-luna",
+  "requested_reasoning": "medium",
+  "observed_model": null,
+  "observed_reasoning": null,
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "base_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+  "candidate_branch": "execution/h3-c05-current-main-20261007",
+  "candidate_worktree": "/Users/yusuf/.codex/worktrees/h3-c05-areac-20261007/video-intelligence-pipeline",
+  "user_scope_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md",
+  "current_authority_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
+  "current_authority_core_sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3",
+  "current_authority_overlay_ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
+  "launch_requalification_ref": ".orchestration/area-control/C/ledger/c05-launch-requalification-20261007.json",
+  "scope_rule": "Implement exactly the v1.0.1 product deliverables and behavior. The current v1.0.4 authority binding adds only current dependency fingerprints and stricter locator-source observation fail-closed constraints; do not expand capabilities or write domain. If any difference materially changes v1.0.1 behavior/scope, stop with NEEDS_CONTEXT and evidence.",
+  "write_domain": [
+    "src/vip_fvs/multi_source_retrieval.py",
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/cli.py",
+    "tests/vip_fvs/integration/test_multi_source_retrieval.py",
+    ".orchestration/remaining-work/runs/H3-C05/",
+    ".orchestration/worker-receipts/C/H3-C05-EXECUTION/areaC-20261007-0001.json"
+  ],
+  "terminal_receipt_path": ".orchestration/worker-receipts/C/H3-C05-EXECUTION/areaC-20261007-0001.json",
+  "required_tests": [
+    "RED: test_multi_source_query_returns_ranked_candidates_bound_to_exact_manifest_revision_and_digest",
+    "RED: test_hit_outside_manifest_or_path_digest_mismatch_refuses",
+    "RED: test_duplicate_digest_at_two_paths_resolves_by_exact_locator_without_collapsing_occurrence_identity",
+    "RED: test_candidates_are_matched_nonbinding_and_preserve_pts_timebase_as_locator_only",
+    "RED: test_query_multi_is_read_only_and_never_indexes_decodes_probes_image_embeds_refines_or_renders",
+    "RED: test_query_multi_cli_requires_manifest_not_source_path_and_emits_deterministic_json",
+    "RED: test_repeated_queries_preserve_generation_space_identity_and_do_not_mutate_index",
+    "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_retrieval.py",
+    "Run the B05 product index/query integration regression and current retrieval/local-semantic unit regressions against the combined candidate.",
+    "git diff --check"
+  ],
+  "required_invariants": [
+    "Resolve every hit to exactly one current H3-C01 manifest entry by exact locator and source_sha256.",
+    "Candidate evidence_class=MATCHED and binding_eligible=false; preserve source PTS/timebase only as provenance locator.",
+    "Locator observations at T_obs do not establish content identity or MEASURED source authority; any content-authority read must consume the same digest-verified bytes and fail closed on missing, unreadable, or mismatching bytes.",
+    "Query is read-only: no index, decode, probe, image embed, refine, edit, render, or source/index mutation.",
+    "query-multi requires persisted manifest, needs no source path, emits deterministic JSON, and performs no re-index.",
+    "Preserve generation_id and space_id; fail closed for out-of-manifest hits, digest/path mismatch, and ambiguous provenance."
+  ],
+  "allowed": [
+    "Implement exact v1.0.1 C05 behavior under current v1.0.4 contract bindings.",
+    "Use TDD and exact existing local seams; only minimal thin real_source_service hook if the frozen scope proves it necessary.",
+    "Commit durable candidate and terminal receipt; non-force push candidate branch."
+  ],
+  "forbidden": [
+    "Do not change frozen cores, authority overlay, Atlas, global controller state, or canonical main.",
+    "Do not start D02.",
+    "Do not add provider/cloud/model-download, ANN/vector database, daemon, HTTP service, or distributed writer.",
+    "Do not turn semantic/model timestamps into exact edit boundaries or MEASURED semantic claims.",
+    "Do not modify files outside exact write domain; do not force push; do not use chat as completion transport."
+  ],
+  "terminal_statuses": [
+    "DONE",
+    "NEEDS_CONTEXT",
+    "BLOCKED",
+    "FAILED"
+  ],
+  "required_terminal_fields": [
+    "TASK",
+    "STATUS",
+    "BASE_SHA",
+    "HEAD_SHA",
+    "CHANGED_PATHS",
+    "FOCUSED_TESTS",
+    "CANDIDATE_GENERATION",
+    "CONTRACT_DELTAS",
+    "PROBLEMS",
+    "DURABLE_HANDOFF",
+    "UNLOCKS",
+    "PUSH_STATUS"
+  ],
+  "launch_requalification_authority_sha": "4fb65f5ed2c6276d40a57b927dc6bf0c4112f2d9"
+}

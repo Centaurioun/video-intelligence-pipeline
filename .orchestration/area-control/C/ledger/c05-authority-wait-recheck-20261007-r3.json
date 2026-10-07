@@ -1,0 +1,53 @@
+{
+  "schema_version": "c05-authority-wait-recheck.v1",
+  "area": "C",
+  "recorded_at": "2026-10-07T06:49:00+03:00",
+  "reconciliation_id": "C05-AUTHORITY-WAIT-RECHECK-20261007-R3",
+  "authority_refs": {
+    "refs/heads/controller/remaining-work/authoritative": "b31f6862b1831fbfa76fdac2094e2652c777ccc9",
+    "refs/heads/main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "refs/heads/controller/area/C": "ca977c8661dcc5e247de1f60f8005a75fbdc0e53"
+  },
+  "observed_authority": {
+    "H3-B04": {
+      "state": "VERIFIED",
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-contract-delta-003/verification.json",
+      "problem_ids": []
+    },
+    "H3-B05": {
+      "state": "READY",
+      "candidate_generation": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "write_domain_includes": [
+        "src/vip_fvs/cli.py"
+      ]
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "verification_ref": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json"
+    },
+    "H3-C05": {
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "verification_ref": null,
+      "mechanically_ready": false,
+      "consumed_contract_fingerprints_match_current_authority": false
+    },
+    "canonical_main_observation": {
+      "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "latest_commit": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "note": "Canonical main advanced with PR #55 H3-B05 adoption, but the fresh authoritative Atlas still reports H3-B05 READY with no candidate_generation or verification_ref; this does not satisfy the explicit current-authority acceptance/verification and CLI-release gates."
+    }
+  },
+  "disposition": {
+    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "C05_product_work_started": false,
+    "cli_serial_ownership_released": false,
+    "canonical_main_mutated": false,
+    "global_remaining_work_authority_mutated": false
+  },
+  "next_gate": "Wait for B05 accepted/VERIFIED current candidate and explicit release of src/vip_fvs/cli.py; then fresh-check C05 mechanical readiness and consumed contract fingerprints before launch requalification."
+}

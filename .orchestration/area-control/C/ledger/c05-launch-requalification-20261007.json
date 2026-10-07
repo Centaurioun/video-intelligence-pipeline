@@ -1,0 +1,129 @@
+{
+  "schema_version": "c05-launch-requalification.v2",
+  "area": "C",
+  "task_id": "H3-C05",
+  "recorded_at": "2026-10-07T07:00:09+03:00",
+  "authority_refs": {
+    "refs/heads/controller/remaining-work/authoritative": "4fb65f5ed2c6276d40a57b927dc6bf0c4112f2d9",
+    "refs/heads/main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "refs/heads/controller/area/C": "ca977c8661dcc5e247de1f60f8005a75fbdc0e53"
+  },
+  "user_scope_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md",
+  "current_authoritative_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.4/core.md",
+    "version": "h3-c05-core-v1.0.4",
+    "sha256": "a701040d734435478e72cd1ca14092b3cec1d98cc914805ecc3b5a4a51ce67c3"
+  },
+  "current_authoritative_overlay": {
+    "ref": ".orchestration/remaining-work/prompts/H3-C05/overlay-contract-delta-004.json",
+    "version": "h3-c05-overlay-contract-delta-004-v1.0.0",
+    "reconciled_at_head": "d60f9f54f0eb60f6078a85d98bb3cf9f0b937db2"
+  },
+  "scope_reconciliation": {
+    "result": "SCOPE_PRESERVED_WITH_CURRENT_CONTRACT_BINDINGS",
+    "v1_0_1_deliverables_preserved": true,
+    "v1_0_4_additions": [
+      "current B05 coordinator and CLI consumed fingerprints",
+      "locator source observation semantics v1 read contract",
+      "explicit no-MEASURED-authority and fail-closed source byte observations"
+    ],
+    "capability_or_write_domain_expansion": false
+  },
+  "launch_base": {
+    "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+  },
+  "dependencies": {
+    "H3-B04": {
+      "state": "VERIFIED",
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B04/fresh-verification-contract-delta-003/verification.json"
+    },
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED",
+      "canonical_adoption_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json",
+      "cli_writer_ownership": "RELEASED_AFTER_CANONICAL_MERGE"
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399",
+      "verification_ref": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json",
+      "candidate_product_paths_equal_current_main": true,
+      "consumed_contracts_match_current_registry": true
+    }
+  },
+  "C05": {
+    "state": "READY",
+    "candidate_generation": null,
+    "verification_ref": null,
+    "consumed_contracts": [
+      {
+        "id": "vip_fvs_retrieval_adapter",
+        "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      {
+        "id": "vip_fvs_coordinator",
+        "fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5"
+      },
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "vip_fvs_semantic_index",
+        "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+      },
+      {
+        "id": "locator_source_observation_semantics_v1",
+        "fingerprint": "8dcbaaff709457652c9bc46ccf627f3854ae4f66"
+      },
+      {
+        "id": "vip_fvs_cli",
+        "fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
+      }
+    ],
+    "consumed_contracts_match_current_registry": true,
+    "contract_deltas": [],
+    "resolved_contract_deltas": [
+      {
+        "contract_id": "vip_fvs_coordinator",
+        "previous_fingerprint": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+        "current_fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+        "producer_task_id": "H3-B05",
+        "producer_candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f"
+      },
+      {
+        "contract_id": "vip_fvs_cli",
+        "previous_fingerprint": "835d9c9bd8569d7efe9fc0943f5bfc6cf6d986cc",
+        "current_fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+        "producer_task_id": "H3-B05",
+        "producer_candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "prior_c05_consumption": "NOT_LISTED_IN_H3-C05-CORE-v1.0.3"
+      }
+    ],
+    "problem_ids": []
+  },
+  "dispatch": {
+    "status": "READY_TO_DISPATCH",
+    "branch": "execution/h3-c05-current-main-20261007",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-c05-areac-20261007/video-intelligence-pipeline",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/H3-C05-EXECUTION/areaC-20261007-0001.json",
+    "requested_worker_mode": "PEER_THREAD",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": null,
+    "observed_reasoning": null
+  },
+  "authority_limits": {
+    "no_atlas_or_global_controller_mutation": true,
+    "no_canonical_main_mutation": true,
+    "no_D02_start": true,
+    "B05_cli_writer_ownership_released": true
+  },
+  "reconciled_after_authority_advance": "Current H3-C04/B05/C05 states, C05 v1.0.4 core and delta-004 overlay, dependency identities, consumed fingerprints, and CLI release evidence were rechecked unchanged at this authority head."
+}
