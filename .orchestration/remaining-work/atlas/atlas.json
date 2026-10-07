@@ -2967,7 +2967,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
       "prompt_core_sha256": "4e9428b31f108edbcc2ebdbd9da276d8978f66266d9499cd7327405f82523bbd",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
