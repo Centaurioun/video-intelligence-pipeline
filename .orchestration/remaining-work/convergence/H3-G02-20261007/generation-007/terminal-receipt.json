@@ -1,0 +1,43 @@
+{
+  "schema_version": "h3-g02-terminal-receipt.v1",
+  "run_id": "H3-G02-20261007-GEN2-G01GEN007-A07-TRIAL",
+  "task": "H3-G02",
+  "status": "BLOCKED",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "branch": "execution/h3-g02-integration-gen2-20261007",
+  "pretrial_head": "11db713be1763a3ddfd59d02f2087f016c77de7f",
+  "g01_candidate_sha": "36c68d68d0620a47743041329006028e0e02c933",
+  "g01_candidate_tree": "6c00325ea4989968ab16cd7923f9d412b237800b",
+  "g01_matrix_sha256": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
+  "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+  "changed_paths": [
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-007/launch-overlay-gen2-g01gen007.json",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-007/a07-predecessor-closure-trial-gen007.json",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-007/terminal-receipt.json"
+  ],
+  "focused_tests": {
+    "status": "COLLECTION_FAILED_EXIT_2",
+    "behavioral_result": "NOT_OBSERVED",
+    "command": "PYTHONPATH=src /private/tmp/c03-task4-task5-gate0-venv/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_projection.py",
+    "missing_imports": [
+      "gate0.feasibility.macos_stage_b_evidence_constants (boundary and projection tests)",
+      "gate0.feasibility.macos_stage_b_evidence_seal (seal test)"
+    ]
+  },
+  "candidate_generation": "H3-G01-20261007-GEN-007; G02 exact A07 closure trial only",
+  "contract_deltas": [],
+  "problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "new_blocker": "H3-G02-A07-BASE-003: exact authorized four-path closure does not collect focused tests; required constants/seal modules remain outside current exact authorized closure.",
+  "durable_handoff": "This receipt plus a07-predecessor-closure-trial-gen007.json; current authority application digest cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5; G01 matrix and exact-verification refs listed above.",
+  "unlocks": [],
+  "push_status": "PENDING_NON_FORCE_CHECKPOINT",
+  "canonical_main_mutated": false,
+  "gate_promotion": false,
+  "provider_cloud_model_download_protected_media": false,
+  "product_candidate_commit_created": false,
+  "g03_status": "LOCKED_HARD_BUILD_G02"
+}

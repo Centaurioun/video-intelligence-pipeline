@@ -1,0 +1,85 @@
+{
+  "schema_version": "h3-g02-a07-predecessor-closure-trial.v1",
+  "run_id": "H3-G02-20261007-GEN2-G01GEN007-A07-TRIAL",
+  "g02_branch": "execution/h3-g02-integration-gen2-20261007",
+  "g02_pretrial_head": "11db713be1763a3ddfd59d02f2087f016c77de7f",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+  "g01_candidate_sha": "36c68d68d0620a47743041329006028e0e02c933",
+  "g01_candidate_tree": "6c00325ea4989968ab16cd7923f9d412b237800b",
+  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/convergence-matrix.json",
+  "g01_matrix_sha256": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
+  "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+  "a05": {
+    "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+  },
+  "a06": {
+    "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+  },
+  "a07": {
+    "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+    "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+  },
+  "exact_closure_paths": [
+    {
+      "path": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "A06_blob": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+      "A07_blob": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+      "materialize_from": "A06",
+      "closure_step": "A05_TO_A06"
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_boundary.py",
+      "A06_blob": "38be4e4e35f3071002d2b6109c74a471a7e668ea",
+      "A07_blob": "38be4e4e35f3071002d2b6109c74a471a7e668ea",
+      "materialize_from": "A06",
+      "closure_step": "A05_TO_A06"
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_seal.py",
+      "A06_blob": "7ccc6fe77a64c4f4573de5b947f86ed3a031acb8",
+      "A07_blob": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+      "materialize_from": "A06",
+      "closure_step": "A05_TO_A06"
+    },
+    {
+      "path": "tests/gate0/unit/test_evidence_projection.py",
+      "A06_blob": "6a10f80b23b8d5db6df50b541d982a1f29d3bcef",
+      "A07_blob": "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "materialize_from": "A07",
+      "closure_step": "A06_TO_A07"
+    }
+  ],
+  "excluded_paths": [
+    "src/gate0/feasibility/__init__.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py"
+  ],
+  "test_command": "PYTHONPATH=src /private/tmp/c03-task4-task5-gate0-venv/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_projection.py",
+  "disposition": "BLOCKED_A07_EXACT_CLOSURE_TRIAL_FAILED_COLLECTION; require exact authority for minimum additional path/blob closure or compatible accepted successor; do not widen.",
+  "product_scope_mutation_authorized": true,
+  "canonical_main_mutated": false,
+  "g03_unlocked": false,
+  "focused_collection": {
+    "command": "PYTHONPATH=src /private/tmp/c03-task4-task5-gate0-venv/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_projection.py",
+    "exit_code": 2,
+    "result": "COLLECTION_FAILED; NOT A BEHAVIORAL TEST RESULT",
+    "missing_imports_observed": [
+      "gate0.feasibility.macos_stage_b_evidence_constants (boundary and projection tests)",
+      "gate0.feasibility.macos_stage_b_evidence_seal (seal test)"
+    ],
+    "traceback_runtime": "/Users/yusuf/Repos/video-intelligence-pipeline/.gate0-bootstrap/python-prefix/Versions/3.11/lib/python3.11/importlib/__init__.py",
+    "interpretation": "The exact A05->A06 three-path and A06->A07 two-path delta is insufficient for test collection on the fresh-main G02 branch. The missing imports are outside the exact four-path union listed above and are not authorized by the current G01 matrix/owner application.",
+    "trial_paths_removed": true,
+    "product_candidate_commit_created": false,
+    "full_g02_integration_proceeded": false,
+    "g03_unlocked": false
+  }
+}
