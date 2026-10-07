@@ -19,5 +19,7 @@
   "owner_action_required": false,
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
-  "last_authority_reconciliation": "OWNER_DECISIONS-H3-G02-CONVERGENCE-20261007-001"
+  "last_authority_reconciliation": "OWNER-DECISIONS-H3-G02-APPLICATION-20261008-001",
+  "current_owner_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
+  "current_owner_application_sha256": "294966124ef13c25871416d0de72ab033b39df6911bbdb029612977350e742a7"
 }

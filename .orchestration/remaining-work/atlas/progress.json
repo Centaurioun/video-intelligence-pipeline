@@ -1,15 +1,13 @@
 {
   "schema_version": "remaining-work-progress.v1",
-  "frozen_at": "2026-10-07",
+  "frozen_at": "2026-10-08",
   "baseline_total_weight": 100,
   "build_green_weight": 95,
   "verified_weight": 95,
-  "ready_weight": 2,
-  "planned_or_blocked_weight": 10,
-  "ready_h3_ids": [
-    "H3-G01"
-  ],
-  "build_progress_percent": 92,
+  "ready_weight": 0,
+  "planned_or_blocked_weight": 5,
+  "ready_h3_ids": [],
+  "build_progress_percent": 95,
   "verification_progress_percent": 95,
-  "note": "Owner-authorized exact A06 predecessor closure now covers eight evidenced support blobs required for A07 imports, including the seal module found missing during collection. Area G must refresh and verify G01 against the current authority. The separate F02/F03 isolated proof passed exact parity over 14 authorized paths; G02 remains parked pending fresh G01 gates and final integration proof; G03 remains locked. No Portfolio product integration or canonical-main mutation."
+  "note": "H3-G01 Gen014 remains a historically verified candidate but is DIRTY_BY_CONTRACT_DELTA for a fresh matrix/verification against the current owner-decision authority. H3-G02 remains PARKED until Area-G refreshes G01 and completes exact preflight; H3-G03 remains PLANNED because G02 is not verified. All six G03 root-level HARD_VERIFY dependencies (A07, B05, C05, D05, E05 v1.0.1, F03) are VERIFIED; this does not satisfy the separate G02 HARD_BUILD dependency."
 }

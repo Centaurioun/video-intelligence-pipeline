@@ -2,9 +2,9 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-G02-A07-BASE-002",
   "run_id": "H3-G01-20261007-GEN-006",
-  "status": "AUTHORIZED_EXACT_A06_PREDECESSOR_CLOSURE_V4_PENDING_AREA_G",
+  "status": "AUTHORIZED_EXACT_A06_PREDECESSOR_CLOSURE_PENDING_AREA_G",
   "severity": "BLOCKING_G02_A07_INTEGRATION",
-  "summary": "Current owner decision covers exact A06 predecessor closure. Area-G Gen009 exposed one additional exact accepted predecessor blob needed for focused collection; Portfolio recorded the same A05/A06/A07 blob under existing Frozen Cores. Area-G must refresh G01 and G02 preflight, then rerun collection; no behavior result yet.",
+  "summary": "Current owner direction authorizes representing the exact accepted A06 predecessor closure before accepted A07 under existing Frozen Cores; prior import hard stop remains historical evidence. Area-G must prove exact lineage and stop if required paths exceed A06/A07 Frozen Core write domains.",
   "evidence": {
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
@@ -203,5 +203,8 @@
     "scope_count": 8,
     "remaining_area_g_work": "Refresh and verify G01 at current authority, then test collection with all eight exact support blobs plus the accepted A07 delta under Area-G authority."
   },
-  "owner_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea"
+  "owner_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
+  "current_owner_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
+  "current_owner_application_sha256": "294966124ef13c25871416d0de72ab033b39df6911bbdb029612977350e742a7",
+  "last_authority_reconciliation": "OWNER-DECISIONS-H3-G02-APPLICATION-20261008-001"
 }
