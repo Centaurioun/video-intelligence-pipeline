@@ -1,0 +1,51 @@
+{
+  "schema_version": "rw-f02-remote-authority-update.v1",
+  "status": "REMOTE_AUTHORITY_UPDATE_VERIFIED",
+  "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+  "old_authority": {
+    "sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "tree": "82929257317d7327b5f60420b0c29364a8627dd7"
+  },
+  "new_authority_candidate": {
+    "sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+    "tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b"
+  },
+  "update": {
+    "method": "ordinary_non_force_fast_forward_push",
+    "result": "accepted"
+  },
+  "remote_verification": {
+    "fetched_authority_sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+    "fetched_authority_tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b"
+  },
+  "canonical_main": {
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "mutated": false
+  },
+  "fixed_portfolio_admin_ref": {
+    "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "sha": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "mutated": false
+  },
+  "execution_evidence_branch": {
+    "ref": "refs/heads/execution/remaining-work-authority-bootstrap-20261007-p0a-successor",
+    "sha": "d755f6afb51270e1f7340b9077fc32d8da587d58",
+    "tree": "7f975503c8cd4683bce16d69df85861a4c6fb0b1"
+  },
+  "f02_product_candidate": {
+    "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+  },
+  "h3_f02": "VERIFIED",
+  "h3_f03": {
+    "state": "READY",
+    "readiness_basis": "dependency-derived from H3-F02 VERIFIED",
+    "executed": false
+  },
+  "h3_b05": {
+    "launched": false
+  },
+  "h3_c05": {
+    "locked": true
+  }
+}
