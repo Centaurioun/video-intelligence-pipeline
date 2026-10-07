@@ -1,0 +1,80 @@
+{
+  "schema_version": "c-current-state-reconciliation.v1",
+  "area": "C",
+  "reconciliation_id": "C-TASK6-SUPERSEDED-WAIT-FOR-B05-20261007",
+  "recorded_at": "2026-10-07T04:14:00+03:00",
+  "owner_disposition": "OWNER_DISPOSITION_C_TASK6_SUPERSEDED_AND_WAIT_FOR_B05",
+  "authority_snapshot": {
+    "coordination_ref": "refs/heads/controller/area/C",
+    "coordination_base_sha": "cd8223d2f921a71ed020fd53b8a4a256fa964aa3",
+    "canonical_main_ref": "refs/heads/main",
+    "canonical_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "b_aux_ref": "refs/heads/controller/area/B-AUX",
+    "b_aux_sha": "3feecea879169bae8ec6676ba67160b887bae9ca",
+    "remaining_work_authority_ref": "refs/heads/controller/remaining-work/authoritative",
+    "remaining_work_authority_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "approved_c03_plan_ref": "refs/heads/planning/c03-shared-authority-dependency-closure-reconciliation-20261006",
+    "approved_c03_plan_sha": "1a53c0c03fc717df3d0057c1615cf6f1d1159787"
+  },
+  "verified_current_state": {
+    "c03": {
+      "state": "ACCEPTED_AND_CANONICALLY_ADOPTED",
+      "candidate_sha": "59c23f3dfd5922994c19919c809a2aab9485334b",
+      "task6_product_candidate_sha": "fbd3ae9691441c1de832a8c923084d8127b5d52e",
+      "task6_product_candidate_state": "ACCEPTED_FOR_C03_DISPATCH_READINESS_ONLY; GENERATED_NOT_DISPATCHED; UNCHANGED",
+      "task6_support_candidate_sha": "51bb7ee554bc1906d4f23ea48491f68d16128046",
+      "task6_acceptance_receipt": ".orchestration/area-control/C/ledger/c03-task6-acceptance-20261006.json"
+    },
+    "c04": {
+      "state": "VERIFIED_ON_CURRENT_CANONICAL_MAIN",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "verification_ref": ".orchestration/worker-receipts/C/C04-JOURNAL-EXACT-VERIFICATION/areaC-v3-20261006-0090.json"
+    },
+    "c05": {
+      "state": "PLANNED_LOCKED_WAITING_EXTERNAL_DEPENDENCY",
+      "current_main_atlas_state": "PLANNED",
+      "hard_dependencies": ["H3-C04", "H3-B05"],
+      "blocking_dependency": "H3-B05 is READY but has no accepted candidate or verification on current main",
+      "shared_path_serial_boundary": {
+        "path": "src/vip_fvs/cli.py",
+        "sequence": "H3-B05 first; C05 may proceed only after H3-B05 acceptance, release of the shared CLI path, and fresh C05 requalification"
+      }
+    }
+  },
+  "task6_late_peer_work": [
+    {
+      "worker_generation": "areaC-v3-20261007-0080",
+      "role": "repair writer",
+      "client_thread_id": "client-new-thread:a09b91dd-7dd7-4c58-bcc1-f80a2f1f4ad4",
+      "dispatched_before_disposition": true,
+      "latest_git_status": "NO_CANDIDATE_OR_TERMINAL_RECEIPT_OBSERVED",
+      "disposition": "SUPERSEDED_PENDING; any later result is NON_AUTHORITATIVE_SUPPORT_EVIDENCE unless it demonstrates a genuinely new defect in current canonical state"
+    },
+    {
+      "worker_generation": "areaC-v3-20261007-0078",
+      "role": "independent review",
+      "client_thread_id": "client-new-thread:f74adcc1-6689-4357-b74a-aa24b11e5ccb",
+      "dispatched_before_disposition": true,
+      "latest_git_status": "NO_REVIEW_RECEIPT_OBSERVED",
+      "disposition": "SUPERSEDED_PENDING; any later result is NON_AUTHORITATIVE_SUPPORT_EVIDENCE unless it demonstrates a genuinely new defect in current canonical state"
+    },
+    {
+      "worker_generation": "areaC-v3-20261007-0079",
+      "role": "exact verification",
+      "client_thread_id": "client-new-thread:132d5248-b3f9-42ed-be5e-c81f61971432",
+      "dispatched_before_disposition": true,
+      "latest_git_status": "NO_VERIFICATION_RECEIPT_OBSERVED",
+      "disposition": "SUPERSEDED_PENDING; any later result is NON_AUTHORITATIVE_SUPPORT_EVIDENCE unless it demonstrates a genuinely new defect in current canonical state"
+    }
+  ],
+  "controller_actions": {
+    "new_task6_work_dispatch": false,
+    "historical_task6_acceptance_rewritten": false,
+    "historical_receipts_rewritten": false,
+    "canonical_main_mutated": false,
+    "product_code_work_started": false,
+    "c05_dispatch": false,
+    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "next_resume_condition": "Fresh authority shows current H3-B05 accepted, exact shared CLI path released, then reconcile C05 contracts and dispatch readiness."
+  }
+}
