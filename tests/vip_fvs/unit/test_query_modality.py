@@ -73,6 +73,8 @@ def test_reference_envelopes_require_opaque_identity_and_provenance_and_round_tr
     with pytest.raises((TypeError, ValueError)):
         api.ReferenceQuery(reference_id="/private/media/clip.mp4", provenance_ref="p", source_revision_ref="r")
     with pytest.raises((TypeError, ValueError)):
+        api.ReferenceQuery(reference_id="C:clip.mp4", provenance_ref="p", source_revision_ref="r")
+    with pytest.raises((TypeError, ValueError)):
         api.ReferenceQuery(reference_id=b"embedded-media", provenance_ref="p", source_revision_ref="r")
     with pytest.raises((TypeError, ValueError)):
         api.ReferenceQuery(reference_id="asset-ref:x", provenance_ref="", source_revision_ref="r")

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -194,6 +195,7 @@ def _looks_like_path(value: str) -> bool:
     # Identifiers are opaque tokens; path/URI locators and OS path objects are
     # deliberately not accepted as identity shortcuts.
     return (isinstance(value, os.PathLike) or value.startswith(("/", "\\", "file:"))
+            or re.match(r"^[A-Za-z]:", value) is not None
             or "/" in value or "\\" in value or bool(Path(value).drive))
 
 
