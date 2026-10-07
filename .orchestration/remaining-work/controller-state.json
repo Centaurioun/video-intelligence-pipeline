@@ -33,7 +33,7 @@
   "prompts_dispatched": true,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-  "phase9_status": "H3_D05_VERIFIED; H3_G01_DIRTY_BY_A07_CLOSURE_DELTA; H3_G02_PARKED_PENDING_AREA_G_REFRESH; H3_G03_PLANNED",
+  "phase9_status": "WAITING_AREA_G_REFRESH_AFTER_AUTHORITY_682C6AA2; H3_D05_VERIFIED; G01_DIRTY; G02_PARKED; G03_PLANNED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
   "current_launch_pack_dispatched": true,
   "last_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-current-authority-reconciliation-20261008.json",
@@ -68,5 +68,21 @@
   "authority_candidate_review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/area-g02-a07-closure-authority-review-005.json",
   "authority_candidate_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g02-a07-closure-authority-verification-005.json",
   "last_area_d05_handoff_reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-current-authority-reconciliation-20261008.json",
-  "last_area_d05_handoff_reconciliation_status": "VERIFIED_EXACT_CANDIDATE_TREE_AND_PROVENANCE"
+  "last_area_d05_handoff_reconciliation_status": "VERIFIED_EXACT_CANDIDATE_TREE_AND_PROVENANCE",
+  "watch_observation": {
+    "observed_at_utc": "2026-10-08T00:00:00Z",
+    "portfolio_authority": "682c6aa2186ab3ca84521ddd9db439118c2d4e0b",
+    "area_g_controller": "a022dfce97045c40e96e48c0d1ae315caef4a130",
+    "g02_execution": "b935eda67f2eebd39965c4f77f8cdbe3d3a7610e",
+    "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "area_a_controller": "322d3294ba02cc1567eba191917de8729158f836",
+    "area_g_handoff": "NOT_OBSERVED_AFTER_AUTHORITY_682C6AA2",
+    "next_condition": "Area-G publishes a fresh G01 matrix/review/verification against authority 682c6aa2; then refreshed G02 preflight/handoff. G02 and G03 remain parked/planned until their hard dependencies verify.",
+    "dependency_derivation": {
+      "H3-G01": "DIRTY_BY_CONTRACT_DELTA",
+      "H3-G02": "PARKED",
+      "H3-G03": "PLANNED"
+    },
+    "resolved_blocker": "H3-G02-A07-UNAUTHORIZED-TRANSITIVE-CLOSURE-001 resolved by exact v4 authority extension; no new contract/architecture change observed"
+  }
 }
