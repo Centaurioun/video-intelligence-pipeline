@@ -1,0 +1,36 @@
+{
+  "schema_version": "h3-g01-exact-verification.v1",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "lane_id": "G01-015B-EXACT-VERIFICATION",
+  "task": "H3-G01",
+  "observed_at_utc": "2026-10-07T23:08:08Z",
+  "write_mode": "READ_ONLY",
+  "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+  "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+  "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "area_e_ref_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "frozen_core": "h3-g01-core-v1.0.0",
+  "frozen_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+  "disposition": "VERIFIED_PASS",
+  "failed_checks": [],
+  "checks": [
+    "16 Gen015 JSON artifacts parse.",
+    "Matrix, overlay, refresh evidence, resolution plan, D05 closure, and authority snapshot raw-byte SHA-256 bindings match recorded values.",
+    "All six immutable root SHA/tree identities match current authority; roots are VERIFIED with no open root Problems.",
+    "B05 canonical adoption record resolves accepted terminal 7daf80e7acac7ef33ff5958dde753415992e578f/tree bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941; 2737b349 is upstream provenance only.",
+    "Matrix has 15 root-pair rows, zero shared changed paths, and a 19-path union.",
+    "A05-to-A06 transition has exactly three paths; A06-to-A07 has exactly two; four additional in-domain A07 prerequisite blobs and explicit stop boundary are present.",
+    "D05 closure binds exactly 34 paths.",
+    "E05 is bound to v1.0.1 current accepted candidate; older Portfolio consumption receipts are provenance only.",
+    "F02/F03 closure records six prerequisite plus eight F03 paths and zero F03 src/vip_fvs changes.",
+    "Candidate diff changes only .orchestration/remaining-work; no product code paths.",
+    "Prior 44c candidate failure/review artifacts remain preserved and are not counted as passing gates.",
+    "git diff --check passes."
+  ],
+  "test_execution": "No product behavior tests run or claimed; G01 is control-plane only.",
+  "verification_handoff": "completed child /root/g015b_verify; exact candidate/tree/base supplied; GPT-6 Luna Medium; Reality Checker role.",
+  "limitations": [
+    "G02 remains parked pending Portfolio consumption of this exact Gen015 result and a fresh isolated G02 preflight. G03 remains locked."
+  ]
+}

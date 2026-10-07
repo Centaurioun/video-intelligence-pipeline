@@ -1,0 +1,20 @@
+{
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+  "finding": "Six accepted candidate deltas have 19 unique paths and zero pairwise overlaps. A05→A06 has three exact paths; A06→A07 has two exact paths with test_evidence_seal.py shared between transitions. Four additional imports match exact A06/A07 blobs and remain in the frozen A06/A07 source domain.",
+  "lane": "path_overlap",
+  "lane_id": "g015b_path_overlap",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "schema_version": "h3-g01-read-only-lane.v1",
+  "source": "completed child handoff in current Goal context",
+  "status": "PASS_READ_ONLY",
+  "write_mode": "READ_ONLY",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "observed_at_utc": "2026-10-07T23:09:00Z",
+  "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+  "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
+  "role": "Default / GPT-6 Luna Medium",
+  "handoff_summary": "15 root pairs, zero shared changed paths, 19-path union; accepted D05 closure and A07 exact lineage checked.",
+  "open_problem_ids": []
+}

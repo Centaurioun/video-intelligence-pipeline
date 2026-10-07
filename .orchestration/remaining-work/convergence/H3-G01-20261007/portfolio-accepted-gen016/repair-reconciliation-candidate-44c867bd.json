@@ -1,0 +1,14 @@
+{
+  "failed_candidate_sha": "44c867bd9bd8917270ac7049edbb02b09374207c",
+  "fresh_same_candidate_exact_verification_required": true,
+  "fresh_same_candidate_review_required": true,
+  "repair_scope": "Control-plane artifacts only; no product paths or frozen cores changed.",
+  "repairs": [
+    "set the launch overlay top-level and nested G01 matrix SHA to the current matrix digest",
+    "set both legacy/current D05 closure digest fields to the exact current closure file SHA",
+    "updated canonical matrix integration_sequence and A07 predecessor note to include exactly four required accepted A06/A07 imports between A05→A06 and A06→A07; retained stop condition for any further/out-of-domain dependency"
+  ],
+  "review_history_ref": "review-history/review-candidate-44c867bd.json",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "schema_version": "h3-g01-gen016-repair-reconciliation.v1"
+}

@@ -1,0 +1,127 @@
+{
+  "schema_version": "portfolio-area-g01-consumption.v2",
+  "record_id": "PORTFOLIO-H3-G01-GEN015-INTAKE-HOLD-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "source": {
+    "controller_ref": "refs/remotes/origin/controller/area/G",
+    "controller_head": "531c3122a0ebe6e495be11c509d5bb2e1c2a0320",
+    "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+    "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
+    "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+    "portfolio_authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+    "area_E_controller_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "generation": {
+    "run_id": "H3-G01-20261008-GEN-015",
+    "matrix_sha256": "be67823eada8ee87bfff66f06a70dd1a26c03b002b7398b01875f41f4b0d852a",
+    "review": "APPROVE",
+    "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/fresh-review.json",
+    "verification": "VERIFIED_PASS",
+    "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/exact-verification.json",
+    "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/terminal-receipt.json",
+    "candidate_scope": "control-plane only; .orchestration/remaining-work/convergence; no product paths",
+    "product_behavior_tests": "NOT_RUN"
+  },
+  "exact_consumption": {
+    "copied_artifact_count": 22,
+    "copy_map": {
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/authority-snapshot.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/authority-snapshot.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/convergence-matrix.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/convergence-matrix.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/d05-effective-dependency-closure.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/d05-effective-dependency-closure.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/dispatch.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/dispatch.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/exact-verification.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/exact-verification.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/fresh-review.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/fresh-review.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lane-adjudication.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lane-adjudication.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/adversarial_critic.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/adversarial_critic.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/contract_delta.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/contract_delta.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/e05_freshness_reconciliation.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/e05_freshness_reconciliation.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/integration_order.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/integration_order.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/path_overlap.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/path_overlap.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/problem_verify_audit.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/problem_verify_audit.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/root_identity.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/root_identity.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/launch-overlay.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/launch-overlay.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/portfolio-consumption-handoff.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/portfolio-consumption-handoff.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/refresh-evidence.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/refresh-evidence.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/repair-reconciliation-candidate-44c867bd.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/repair-reconciliation-candidate-44c867bd.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/resolution-plan.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/resolution-plan.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/review-history/review-candidate-44c867bd.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/review-history/review-candidate-44c867bd.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/terminal-receipt.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/terminal-receipt.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/verification-history/exact-verification-candidate-44c867bd.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/verification-history/exact-verification-candidate-44c867bd.json"
+    },
+    "all_copied_bytes_match_area_controller": true,
+    "review_verification_terminal_handoff_bind_same_candidate_tree_authority": true,
+    "six_root_vector_matches_current_atlas": true,
+    "all_six_roots_verified_with_zero_open_problems": true,
+    "G02_problems_preserved": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-A07-BASE-002",
+      "H3-G02-F03-BASE-001"
+    ],
+    "portfolio_verification": "NOT_ACCEPTED_SCOPE_MISMATCH",
+    "base_scope_mismatch": {
+      "declared_base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+      "fresh_review_declared_changed_path_count": 9,
+      "independent_diff_f7ee_to_candidate_path_count": 18,
+      "candidate_parent": "44c867bd9bd8917270ac7049edbb02b09374207c",
+      "independent_diff_candidate_parent_to_candidate_path_count": 9,
+      "status": "Area-G asked to reconcile exact base binding; Portfolio acceptance held"
+    },
+    "portfolio_verification_ref": "NOT_CREATED_PENDING_SCOPE_RECONCILIATION",
+    "portfolio_disposition": "NOT_CONSUMED_SCOPE_BASE_MISMATCH"
+  },
+  "frontier_derivation": {
+    "H3-G01": "VERIFYING/HOLD; exact review/verification scope base count discrepancy requires Area-G reconciliation",
+    "H3-G02": "PARKED; G01 acceptance not yet consumed; no product integration",
+    "H3-G03": "PLANNED; G02 not verified",
+    "G03_hard_verify_dependencies": {
+      "ids": [
+        "H3-A07",
+        "H3-B05",
+        "H3-C05",
+        "H3-D05",
+        "H3-E05",
+        "H3-F03"
+      ],
+      "all_verified": true
+    }
+  },
+  "G02_branch_ref": {
+    "branch": "execution/h3-g02-integration-gen2-20261007",
+    "current_head": "424496b90187d87360a0ae43b428501f2737a1ed",
+    "owner_named_target_branch": true,
+    "Portfolio_disposition": "existing head remains diagnostic evidence; preserve ancestry and require fresh preflight; no reset/overwrite/force-push"
+  },
+  "prohibitions_preserved": {
+    "Portfolio_G02_product_integration": false,
+    "G03_unlocked": false,
+    "canonical_main_mutated": false,
+    "gate_promotion": false,
+    "provider_cloud_model_download_protected_media_work": false
+  },
+  "area_artifact_copy_map": {
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/authority-snapshot.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/authority-snapshot.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/convergence-matrix.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/convergence-matrix.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/d05-effective-dependency-closure.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/d05-effective-dependency-closure.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/dispatch.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/dispatch.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/exact-verification.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/exact-verification.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/fresh-review.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/fresh-review.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lane-adjudication.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lane-adjudication.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/adversarial_critic.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/adversarial_critic.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/contract_delta.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/contract_delta.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/e05_freshness_reconciliation.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/e05_freshness_reconciliation.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/integration_order.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/integration_order.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/path_overlap.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/path_overlap.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/problem_verify_audit.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/problem_verify_audit.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/lanes/root_identity.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/lanes/root_identity.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/launch-overlay.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/launch-overlay.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/portfolio-consumption-handoff.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/portfolio-consumption-handoff.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/refresh-evidence.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/refresh-evidence.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/repair-reconciliation-candidate-44c867bd.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/repair-reconciliation-candidate-44c867bd.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/resolution-plan.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/resolution-plan.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/review-history/review-candidate-44c867bd.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/review-history/review-candidate-44c867bd.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/terminal-receipt.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/terminal-receipt.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/verification-history/exact-verification-candidate-44c867bd.json": ".orchestration/remaining-work/convergence/H3-G01-20261007/portfolio-accepted-gen015/verification-history/exact-verification-candidate-44c867bd.json"
+  },
+  "portfolio_disposition": "HOLD_NOT_CONSUMED_SCOPE_BASE_MISMATCH"
+}

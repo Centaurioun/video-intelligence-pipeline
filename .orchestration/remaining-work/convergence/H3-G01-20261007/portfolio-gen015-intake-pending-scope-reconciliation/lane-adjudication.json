@@ -1,0 +1,62 @@
+{
+  "schema_version": "h3-g01-lane-adjudication.v1",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "observed_at_utc": "2026-10-07T23:08:08Z",
+  "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+  "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "dispositions": [
+    {
+      "lane_id": "g015b_review",
+      "result": "APPROVE",
+      "disposition": "ACCEPTED_AS_FRESH_SAME_CANDIDATE_REVIEW",
+      "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+      "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b"
+    },
+    {
+      "lane_id": "g015b_verify",
+      "result": "VERIFIED_PASS",
+      "disposition": "ACCEPTED_AS_FRESH_EXACT_VERIFICATION",
+      "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+      "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b"
+    },
+    {
+      "lane_id": "g015b_critic",
+      "result": "NO_BLOCKER_READ_ONLY",
+      "disposition": "ACCEPTED; prior failed 44c findings preserved and confirmed repaired."
+    },
+    {
+      "lane_id": "g015b_path_overlap",
+      "result": "PASS_READ_ONLY",
+      "disposition": "ACCEPTED; 15 pairs, zero shared paths, 19-path union."
+    },
+    {
+      "lane_id": "g015b_contract",
+      "result": "PASS_READ_ONLY",
+      "disposition": "ACCEPTED; exact ordered A07 transitions and bounded dependency stop."
+    },
+    {
+      "lane_id": "g015b_order",
+      "result": "PASS_READ_ONLY",
+      "disposition": "ACCEPTED; G02 serial order retained; no mutation authorization implied."
+    },
+    {
+      "lane_id": "g015b_problems",
+      "result": "NO_BLOCKER_FOR_G01",
+      "disposition": "ACCEPTED; G02 Problems remain parked; G03 locked."
+    },
+    {
+      "lane_id": "g015b_e05_freshness",
+      "result": "NO_BLOCKING_STALE_E05_AUTHORITY_DEPENDENCY",
+      "disposition": "ACCEPTED; current direct Area-E and Portfolio Atlas evidence establishes E05 v1.0.1; historical Portfolio consumption refs labeled provenance only."
+    },
+    {
+      "lane_id": "g015_identity",
+      "result": "INITIAL_B05_AMBIGUITY",
+      "disposition": "ADJUDICATED_FALSE_POSITIVE: current Portfolio adoption record binds terminal 7daf80e7/tree bbd4bd43; nested 2737b349 is upstream execution provenance."
+    }
+  ],
+  "g02_state": "PARKED_PENDING_PORTFOLIO_CONSUMPTION_AND_FRESH_PREFLIGHT",
+  "g03_state": "LOCKED",
+  "canonical_main_mutated": false
+}

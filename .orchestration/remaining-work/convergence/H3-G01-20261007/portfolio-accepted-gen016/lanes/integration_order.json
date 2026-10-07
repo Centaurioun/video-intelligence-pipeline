@@ -1,0 +1,15 @@
+{
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "base_sha": "531c3122a0ebe6e495be11c509d5bb2e1c2a0320",
+  "finding": "After G01 gates, use exact accepted lineage only: nine v4 support blobs (minimum); A05→A06 three-path delta; four required exact in-domain import blobs; A06→A07 two-path delta; B05→C05→D02 intermediate→D05 exact 34-path closure; E05 v1.0.1 exact/no-op; F02 six exact prerequisites→F03 eight paths. G02 starts from fresh canonical main and prior partial head is diagnostic only.",
+  "lane": "integration_order",
+  "lane_id": "g015_integration_order",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "schema_version": "h3-g01-read-only-lane.v1",
+  "source": "completed child handoff in current Goal context",
+  "status": "PASS_READ_ONLY",
+  "write_mode": "READ_ONLY",
+  "source_generation": "H3-G01-20261008-GEN-015",
+  "evidence_mode": "CARRIED_FORWARD_UNCHANGED_ROOTS_AND_AUTHORITY; analysis result is prior evidence, not freshly rerun in Gen016."
+}

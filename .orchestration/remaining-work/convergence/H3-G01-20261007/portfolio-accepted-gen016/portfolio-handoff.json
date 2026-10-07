@@ -1,0 +1,23 @@
+{
+  "schema_version": "h3-g01-portfolio-handoff.v1",
+  "run_id": "H3-G01-20261008-GEN-016",
+  "task": "H3-G01",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "base_sha": "531c3122a0ebe6e495be11c509d5bb2e1c2a0320",
+  "candidate_sha": "4cc0e15abca8656a6880f4cf3913e9223d430b08",
+  "candidate_tree": "ffe2369dfa9b128c4bd8efcfb8801c16b4365272",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/convergence-matrix.json",
+  "matrix_sha256": "98c97d9c1a471d8e8d890f8820af15b73d258372863305e75120f88e38283209",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/launch-overlay.json",
+  "launch_overlay_sha256": "1c61540e424ab8e8c65641fb6a419ff8ee45492f9d6a81ce2bd2ac1203f87cb0",
+  "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/resolution-plan.json",
+  "resolution_plan_sha256": "0d0b77b30907ed81436dc9cb09722d030dcdfde44d9980b5f7e4806f1b8fab38",
+  "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/fresh-review.json",
+  "review": "APPROVE",
+  "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/exact-verification.json",
+  "verification": "VERIFIED_PASS",
+  "g02": "PARKED until Portfolio consumes this exact immutable result and the fresh G02 gen2 preflight passes current authority; the diagnostic previous head is not product input.",
+  "g03": "LOCKED until Portfolio records G02 VERIFIED and G03 READY.",
+  "gen015": "Rejected for current use based on exact frozen-base scope mismatch; history preserved.",
+  "canonical_main_mutated": false
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": "h3-g01-terminal-receipt.v1",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "TASK": "H3-G01",
+  "STATUS": "VERIFIED_CONTROL_PLANE_REFRESH; PORTFOLIO_CONSUMPTION_AND_G02_PREFLIGHT_REQUIRED",
+  "BASE_SHA": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+  "HEAD_SHA": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+  "CHANGED_PATHS": "Generation-015 control-plane artifacts under .orchestration/remaining-work/convergence only; no product paths.",
+  "FOCUSED_TESTS": "Product behavior tests NOT_RUN and not claimed; deterministic JSON/hash/root/path checks and git diff --check passed.",
+  "CANDIDATE_GENERATION": "H3-G01-20261008-GEN-015",
+  "CONTRACT_DELTAS": "Exact six-root vector rebound to current authority; A07 prerequisite sequence and D05 closure digests corrected; E05 v1.0.1 current direct evidence retained; prior Portfolio consumption receipts marked provenance only.",
+  "PROBLEMS": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-015/terminal-receipt.json",
+  "UNLOCKS": "Gen015 G01 control-plane candidate is review-approved and exactly verified. G02 remains parked until Portfolio consumes Gen015, current authority permits fresh preflight, and the required exact isolated preflight passes. G03 remains locked.",
+  "PUSH_STATUS": "Gen015 review, verification, lane adjudication, and Portfolio consumption handoff committed/pushed on controller/area/G at e4fef8a3f933755cafb61705fc65f80e4fd5767d; current Portfolio authority has not consumed Gen015."
+}

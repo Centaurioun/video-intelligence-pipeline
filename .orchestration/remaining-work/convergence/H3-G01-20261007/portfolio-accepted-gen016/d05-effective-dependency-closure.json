@@ -1,0 +1,393 @@
+{
+  "D02_exact_intermediate_path_blob_sequence": {
+    "C05_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "VIP_CLI_blob_sequence": [
+      {
+        "blob_oid": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+        "candidate": "fresh-main/B05"
+      },
+      {
+        "blob_oid": "25af12177acb56f7a1cc6e431726003038b29fa4",
+        "candidate": "C05"
+      },
+      {
+        "blob_oid": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+        "candidate": "D02-intermediate"
+      },
+      {
+        "blob_oid": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+        "candidate": "D02-accepted/D05-tree"
+      }
+    ],
+    "accepted_D02_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+    "edges": [
+      {
+        "changed_paths": [
+          {
+            "from_blob_oid": "25af12177acb56f7a1cc6e431726003038b29fa4",
+            "path": "src/vip_fvs/cli.py",
+            "to_blob_oid": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+          },
+          {
+            "from_blob_oid": null,
+            "path": "src/vip_fvs/query_modality.py",
+            "to_blob_oid": "728c0322eb42740a58b55c4b6c6213b925f8ce88"
+          },
+          {
+            "from_blob_oid": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+            "path": "src/vip_fvs/retrieval_adapter.py",
+            "to_blob_oid": "0f0268d83da4ff6c06c45ad54d85070071d6e155"
+          },
+          {
+            "from_blob_oid": null,
+            "path": "tests/vip_fvs/unit/test_query_modality.py",
+            "to_blob_oid": "734388b26b3c2a3dc3bfde2017873b90f86c0b4e"
+          }
+        ],
+        "from_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "to_sha": "307688fed3ab5f5c60b17d6c7c7d3aa7304c0aac"
+      },
+      {
+        "changed_paths": [
+          {
+            "from_blob_oid": "728c0322eb42740a58b55c4b6c6213b925f8ce88",
+            "path": "src/vip_fvs/query_modality.py",
+            "to_blob_oid": "7db721771a0cadfa0961ef6ce1f6386c17604878"
+          },
+          {
+            "from_blob_oid": "734388b26b3c2a3dc3bfde2017873b90f86c0b4e",
+            "path": "tests/vip_fvs/unit/test_query_modality.py",
+            "to_blob_oid": "0346400e9b05c63424b738eafe72df47db062f2c"
+          }
+        ],
+        "from_sha": "307688fed3ab5f5c60b17d6c7c7d3aa7304c0aac",
+        "to_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c"
+      }
+    ],
+    "intermediate_sha": "307688fed3ab5f5c60b17d6c7c7d3aa7304c0aac",
+    "resolution": "Apply the declared C05 -> intermediate -> accepted D02 sequence. The D02 CLI endpoint replaces the C05 CLI blob; do not reapply B05 or D05 CLI afterwards. Confirm semantics using named B05/C05/D02 regression suites."
+  },
+  "D04_identity_reconciliation": {
+    "evidence": "Portfolio fresh reconciliation pins accepted D04 successor af893c9d; same two corrected verifier/test blobs match D05 exact tree. Atlas D04 entry remains 568095a1 and is retained as a distinct current Atlas identity.",
+    "problem": "H3-D05-CONTRACT-001",
+    "status": "RESOLVED_BY_CURRENT_PORTFOLIO_D05_ACCEPTANCE"
+  },
+  "D05": {
+    "direct_control_plane_paths": [
+      ".orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json",
+      ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"
+    ],
+    "direct_product_path_count": 0,
+    "parent": "e5880a85e070d52eb63ba0eaf2a74b867c576726",
+    "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+  },
+  "D05_dependency_vector": {
+    "H3-D01": {
+      "sha": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "tree": "31d0e1021e3e583195fc7e93bdb2102a70005371"
+    },
+    "H3-D02": {
+      "parent": "307688fed3ab5f5c60b17d6c7c7d3aa7304c0aac",
+      "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e"
+    },
+    "H3-D03": {
+      "sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "tree": "212a8efaf87ce28bf8401914b968b5a0f9c1ce92"
+    },
+    "H3-D04_current_atlas": {
+      "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+      "tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f"
+    },
+    "H3-D04_portfolio_accepted_successor": {
+      "sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+      "tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50"
+    }
+  },
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "comparison_base": {
+    "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+  },
+  "exact_gate1_effective_product_path_count": 34,
+  "exact_gate1_effective_product_paths": [
+    {
+      "blob_oid": "f9c019e9fb31fdebaa9f5d91d8436fcf983697b7",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/benchmark_report.json"
+    },
+    {
+      "blob_oid": "b44405f41f73926cbbf5341d3a0b17d5eb411e55",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/capability_descriptor.json"
+    },
+    {
+      "blob_oid": "57bd4c2512f00578c2f8cf0c113e27b85b42d469",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/comparison_contract.json"
+    },
+    {
+      "blob_oid": "223564d80485c74970bb2d6c46d6c8e61ec137ce",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/embedding_result.json"
+    },
+    {
+      "blob_oid": "aa1e113bfea3157482d58af53332a1b384defce2",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/failure_ledger.json"
+    },
+    {
+      "blob_oid": "836f6116f7f775ccef881ea7fe414183eae469cd",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/judgment.json"
+    },
+    {
+      "blob_oid": "cc6e73e5f9d97f2a02e3fe6105d9688cda1afb03",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/policy_decision.json"
+    },
+    {
+      "blob_oid": "48ed24c808aab2f22be333751fa557c809a04d8a",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/ranked_candidate.json"
+    },
+    {
+      "blob_oid": "a4fbbe4e82ac6df19df42ed2a7f24ef40b8f1136",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/registry.json"
+    },
+    {
+      "blob_oid": "665e43fcf9132f179e8b48f3d3590fb2ed77f961",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/run_manifest.json"
+    },
+    {
+      "blob_oid": "8fceb799c12c0d686d4984770a5d8bf083d111c9",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01",
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "schemas/gate1/synthetic_receipt.json"
+    },
+    {
+      "blob_oid": "1678ac2aadc777703a6b215203bc9cdf1807d959",
+      "matching_accepted_dependency_candidates": [
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "scripts/verify-gate1.py"
+    },
+    {
+      "blob_oid": "ee7e7bb339e0a3abb780b407090bc5c375b6523c",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01"
+      ],
+      "path": "src/gate1/__init__.py"
+    },
+    {
+      "blob_oid": "31b858f4096c33fc54374b098b71aebe93909cfa",
+      "matching_accepted_dependency_candidates": [
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "src/gate1/artifacts.py"
+    },
+    {
+      "blob_oid": "2f91262e40c2ca0b5d94493e06fae147c96b78d9",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01"
+      ],
+      "path": "src/gate1/canonical_json.py"
+    },
+    {
+      "blob_oid": "25919a2382ceb58bba23401005371ace21966846",
+      "matching_accepted_dependency_candidates": [
+        "H3-D05"
+      ],
+      "path": "src/gate1/cli.py"
+    },
+    {
+      "blob_oid": "5aabbeb944eceb59aa77738352644618b9ba4be4",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01"
+      ],
+      "path": "src/gate1/contracts/__init__.py"
+    },
+    {
+      "blob_oid": "a49ef91279b31f99457080f0ce4eb420a9b06b05",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01"
+      ],
+      "path": "src/gate1/contracts/types.py"
+    },
+    {
+      "blob_oid": "14967e4385b3911e0f389ba95d6b2e57dc0574ce",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01"
+      ],
+      "path": "src/gate1/contracts/validator.py"
+    },
+    {
+      "blob_oid": "6649d5d5e61a5eb99a4ee4b45ae9aa5f249a7c79",
+      "matching_accepted_dependency_candidates": [
+        "H3-D03"
+      ],
+      "path": "src/gate1/evaluation.py"
+    },
+    {
+      "blob_oid": "188ee3e04e4e8b4774cd58fea42f4aa4af33e2f2",
+      "matching_accepted_dependency_candidates": [
+        "H3-D05"
+      ],
+      "path": "src/gate1/harness.py"
+    },
+    {
+      "blob_oid": "469c2eaf9fddecc58bc133f0d7e0f3ccc154eccd",
+      "matching_accepted_dependency_candidates": [
+        "H3-D03"
+      ],
+      "path": "src/gate1/ranking.py"
+    },
+    {
+      "blob_oid": "dec46157487dfa1627b1cc34295dcc090acfd2fc",
+      "matching_accepted_dependency_candidates": [
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "src/gate1/verify.py"
+    },
+    {
+      "blob_oid": "8220305a5cec45e41da0385449f62262218e31da",
+      "matching_accepted_dependency_candidates": [
+        "H3-D05"
+      ],
+      "path": "tests/gate1/fixtures/generated_cases.py"
+    },
+    {
+      "blob_oid": "a096dcc9309a41f4fed25e81fbae6d6def97f2fc",
+      "matching_accepted_dependency_candidates": [
+        "H3-D05"
+      ],
+      "path": "tests/gate1/integration/test_generated_cli.py"
+    },
+    {
+      "blob_oid": "9ff74c107ab343ded9b24b3fb2de25be3292bb7b",
+      "matching_accepted_dependency_candidates": [
+        "H3-D05"
+      ],
+      "path": "tests/gate1/integration/test_generated_determinism.py"
+    },
+    {
+      "blob_oid": "73598f291df8cbedbfdaa1819b2b395f67a341b4",
+      "matching_accepted_dependency_candidates": [
+        "H3-D05"
+      ],
+      "path": "tests/gate1/integration/test_generated_invalid_cases.py"
+    },
+    {
+      "blob_oid": "5eaac516469b42a72ad6ce1fb0fd48ac71fdf836",
+      "matching_accepted_dependency_candidates": [
+        "H3-D05"
+      ],
+      "path": "tests/gate1/integration/test_generated_valid_cases.py"
+    },
+    {
+      "blob_oid": "8a7a28cec936b511e7c9e9e4e1ae27b376421b9f",
+      "matching_accepted_dependency_candidates": [
+        "H3-D04_ACCEPTED_SUCCESSOR"
+      ],
+      "path": "tests/gate1/unit/test_artifacts_verifier.py"
+    },
+    {
+      "blob_oid": "e2ab111bb403ab199379aff6d70f72544d03cb63",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01"
+      ],
+      "path": "tests/gate1/unit/test_canonical_json.py"
+    },
+    {
+      "blob_oid": "d45dc0378b364293e601bbdd0b2fa5bb3c0f3c48",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01"
+      ],
+      "path": "tests/gate1/unit/test_contract_validator.py"
+    },
+    {
+      "blob_oid": "db5a2ae4a9c3b1091e9a099994234698e84b3bf0",
+      "matching_accepted_dependency_candidates": [
+        "H3-D03"
+      ],
+      "path": "tests/gate1/unit/test_evaluation.py"
+    },
+    {
+      "blob_oid": "e111d3f8aab3fe791243f36232345ab6c09fc81e",
+      "matching_accepted_dependency_candidates": [
+        "H3-D03"
+      ],
+      "path": "tests/gate1/unit/test_ranking.py"
+    },
+    {
+      "blob_oid": "5ade6d895f3ca04c64b90964a92e6205838a176c",
+      "matching_accepted_dependency_candidates": [
+        "H3-D01"
+      ],
+      "path": "tests/gate1/unit/test_schemas.py"
+    }
+  ],
+  "portfolio_acceptance": {
+    "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+    "decision": "VERIFIED_EXACT_CANDIDATE_TREE_AND_PROVENANCE",
+    "predecessor_vector": {
+      "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+    },
+    "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation",
+    "review_and_verification": {
+      "compileall": "PASS",
+      "gate1_unit_and_integration": "120 passed",
+      "git_diff_check": "PASS",
+      "high_confidence_secret_scan": "PASS",
+      "independent_reviews": "two; no blocking findings",
+      "retrieval_query_modality": "11 passed"
+    },
+    "validated_candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "validated_candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+  },
+  "run_id": "H3-G01-20261008-GEN-016",
+  "scope_checks": {
+    "all_final_blob_oids_match_bound_candidate_trees": true,
+    "all_paths_within_current_D01_D03_accepted_D04_successor_D05_domains": true,
+    "no_whole_tree_materialization": true,
+    "unmatched_or_unowned_paths": []
+  },
+  "status": "PASS_EXACT_ACCEPTED_DEPENDENCY_CLOSURE_NO_WHOLE_TREE"
+}

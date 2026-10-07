@@ -1,0 +1,48 @@
+{
+  "D05_effective_dependency_closure_ref": "d05-effective-dependency-closure.json",
+  "D05_effective_dependency_closure_sha256": "9065d2f3090fd205e0816e5b1fa980e7943ffb1e56e8402dadd270e493029bf6",
+  "G02_mutation_authorized": false,
+  "G03_unlocked": false,
+  "amendment_base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "canonical_main_mutation": false,
+  "gate_promotion": false,
+  "launch_overlay_ref": "launch-overlay.json",
+  "launch_overlay_sha256": "edbb9fd256e075c4ef16e329497ddf627616e8812953fe75c1fd641feb443714",
+  "matrix_ref": "convergence-matrix.json",
+  "matrix_sha256": "be67823eada8ee87bfff66f06a70dd1a26c03b002b7398b01875f41f4b0d852a",
+  "open_problems": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
+  ],
+  "proposed_order": [
+    "H3-A07_EXACT_NINE_SUPPORT_BLOBS_MINIMUM",
+    "H3-A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "H3-A07_EXACT_FOUR_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES",
+    "H3-A06_TO_A07_EXACT_TWO_PATH_DELTA",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02_INTERMEDIATE",
+    "H3-D05_EXACT_34_PATH_CLOSURE",
+    "H3-E05_V1.0.1_EXACT_ACCEPTED_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
+    "H3-F02_EXACT_SIX_PREREQUISITE_BLOBS",
+    "H3-F03_EXACT_EIGHT_AUTHORIZED_PATHS"
+  ],
+  "required_preintegration_gates": [
+    "fresh same-candidate G01 feature review APPROVE with no blocking findings",
+    "fresh exact verification VERIFIED_PASS for the same candidate SHA/tree",
+    "Portfolio consumes G01 Gen015 before fresh G02 preflight",
+    "fresh isolated G02 gen2 preflight binds current canonical main, authority 60ab, G01 matrix digest, six root identities, owner scope, and current source-authority witness",
+    "A07 exact nine support minimum then exact A05\u2192A06 three paths, four exact in-domain imports, and A06\u2192A07 two paths; prove blob parity and focused collection; stop on any further dependency",
+    "B05\u2192C05\u2192D02 intermediate\u2192D05 exact closure; preserve B05 coordinator/CLI and D02 modality CLI",
+    "E05 v1.0.1 exact delta or verified no-op",
+    "F02 six prerequisite blobs then F03 eight paths; final exact parity and zero src/vip_fvs F03 changes",
+    "unchanged source-authority verifier on final G02 candidate: exact C05 path AUTHORIZED_CURRENT, zero unrelated new source grants",
+    "no G03 until Portfolio records G02 VERIFIED and G03 READY"
+  ],
+  "run_id": "H3-G01-20261008-GEN-015",
+  "schema_version": "h3-g01-resolution-plan.v1",
+  "scope": "G01 control-plane only. G02 remains parked until same-candidate fresh review/verification and a fresh isolated G02 gen2 preflight from current canonical main. The previous G02 partial head is diagnostic only. No canonical-main mutation, Gate promotion, provider/cloud/model download, protected media, or G03.",
+  "status": "GEN015_DRAFT_FOR_FRESH_REVIEW_AND_EXACT_VERIFICATION; G02_PARKED; G03_LOCKED"
+}
