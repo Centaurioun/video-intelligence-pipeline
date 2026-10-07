@@ -229,6 +229,57 @@ def test_failed_and_omitted_query_rows_remain_in_macro_denominator():
     assert report["coverage"] == {"a": 1, "b": 1}
     assert report["benchmark_status"] == "FAIL"
     assert report["failure_class"] == "COVERAGE_INCOMPLETE"
+
+
+def _candidate_with_null_vector(*, failure_reason=None, provider_status="SUCCESS", per_item_errors=()):
+    candidate = _valid_synthetic_candidate()
+    for row in candidate["embedding_results.jsonl"]:
+        if row["payload"]["kind"] == "candidate":
+            row["payload"]["vector"] = None
+            row["payload"]["failure_reason"] = failure_reason
+            failed = bool(failure_reason) or provider_status in {"FAILED", "PARTIAL"} or bool(per_item_errors)
+            row["envelope"]["consumed_coverage"] = {"expected": 1, "consumed": 0, "omitted": int(not failed), "failed": int(failed)}
+            row["envelope"]["provider_status"] = provider_status
+            row["envelope"]["per_item_errors"] = list(per_item_errors)
+    return candidate
+
+
+def test_null_vector_without_failure_evidence_is_independently_omitted():
+    from gate1.verify import _independent_rankings
+
+    rows = _independent_rankings(_candidate_with_null_vector())
+    assert [row["coverage_status"] for row in rows if row["candidate_id"] == "c"] == ["OMITTED", "OMITTED"]
+
+
+@pytest.mark.parametrize("evidence", ["failure_reason", "provider_failed", "provider_partial", "item_error"])
+def test_each_attributable_failure_evidence_makes_null_vector_failed(evidence):
+    from gate1.verify import _independent_rankings
+
+    kwargs = {
+        "failure_reason": "synthetic failure" if evidence == "failure_reason" else None,
+        "provider_status": {"provider_failed": "FAILED", "provider_partial": "PARTIAL"}.get(evidence, "SUCCESS"),
+        "per_item_errors": ("item failed",) if evidence == "item_error" else (),
+    }
+    rows = _independent_rankings(_candidate_with_null_vector(**kwargs))
+    assert [row["coverage_status"] for row in rows if row["candidate_id"] == "c"] == ["FAILED", "FAILED"]
+
+
+@pytest.mark.parametrize("forged_status,evidence", [
+    ("FAILED", {}),
+    ("OMITTED", {"failure_reason": "synthetic failure"}),
+])
+def test_verifier_rejects_forged_omitted_failed_classification(forged_status, evidence):
+    from gate1.verify import VerificationError, _independent_rankings, _independent_report, verify_artifact_set
+
+    candidate = _candidate_with_null_vector(**evidence)
+    expected = _independent_rankings(candidate)
+    for row in expected:
+        if row["candidate_id"] == "c":
+            row["coverage_status"] = forged_status
+    candidate["ranked_candidates.jsonl"] = expected
+    candidate["benchmark_report.json"] = _independent_report(candidate)
+    with pytest.raises(VerificationError, match="ranking"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
 def test_dangling_resource_failure_reference_is_rejected_without_name_error():
     from gate1.verify import VerificationError, verify_artifact_set
 
