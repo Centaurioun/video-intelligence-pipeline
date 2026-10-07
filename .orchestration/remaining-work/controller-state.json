@@ -54,5 +54,5 @@
   "handoff_reconciliation_verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/area-g-g01-gen006-consumption-20261007.json",
   "owner_action_required_ref": ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json",
   "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
-  "owner_decision_application_sha256": "c1e2f490bfb814e96a9586d2759e16a0943e8cb4137a8dd2e1c032325c6a435a"
+  "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5"
 }

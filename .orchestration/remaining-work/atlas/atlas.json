@@ -3126,5 +3126,6 @@
     "vip_fvs_query_modality": "7db721771a0cadfa0961ef6ce1f6386c17604878",
     "vip_fvs_retrieval_adapter_query_envelope": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
     "vip_fvs_cli_query_modality": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
-  }
+  },
+  "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5"
 }
