@@ -1,0 +1,23 @@
+{
+  "schema_version": "h3-g01-current-authority-refresh.v1",
+  "run_id": "H3-G01-20261007-GEN-007",
+  "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+  "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "area_e_controller_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "area_c_controller_sha": "40d4e7c7530bdd8e5c9604a9512d213334b36d4c",
+  "g02_branch": "execution/h3-g02-integration-gen2-20261007",
+  "g02_head": "11db713be1763a3ddfd59d02f2087f016c77de7f",
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_blob_oid": "39ad33808b32b821c2e4f46b595b2112176cc20d",
+  "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+  "owner_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
+  "owner_application_blob_oid": "90d8af15bfaccc491795f58f3e619ac597788f1e",
+  "owner_application_sha256_observed": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+  "owner_application_sha256_atlas_index": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+  "owner_application_index_matches": true,
+  "observed": "owner authorizes E05 v1.0.1 acceptance; exact F02/F03 prerequisite+delta closure; exact sourceauth path for named G02 branch/root/goal; exact A06 predecessor closure trial before A07 delta. A07 additional seven import paths remain unenumerated; test exact closure and stop if still needed.",
+  "root_vector_source": "3a43ff2e7ad86b5c46d75a394edb25c2e2ef4a7d:.orchestration/remaining-work/atlas/atlas.json",
+  "status": "CURRENT_AUTHORITY_BOUND; G02_NODE_DIGEST_STALE",
+  "g02_node_index_matches": false,
+  "g02_node_indexed_sha256": "c1e2f490bfb814e96a9586d2759e16a0943e8cb4137a8dd2e1c032325c6a435a"
+}
