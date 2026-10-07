@@ -34,11 +34,11 @@
     },
     {
       "ref": "refs/heads/controller/area/C",
-      "sha": "0b7edf16e804fd070dc77711294b2694dfad2cb2"
+      "sha": "a28d7393c11b9d73ce855ca526f2d2f28adb1f6e"
     },
     {
       "ref": "refs/heads/controller/area/G",
-      "sha": "7eee57eb4aeb12ccfb05f9dcc210b8283c00f1b5"
+      "sha": "8499a0111dca51b8de5441f36a193f5e68f46d1a"
     },
     {
       "ref": "refs/heads/controller/area/A",
@@ -58,6 +58,7 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0017.json",
     ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0016.json",
     ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0015.json",
     ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0014.json",
@@ -753,7 +754,7 @@
     "C05": "VERIFIED in current authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a at unchanged candidate 8058309f465d87cb2b468e830cdb711a20ad59b4/tree 3c44fb9e5d87229bc365543cd0329b5ab070ae3a; exact review/verification and Portfolio handoff are recorded. B05 CLI ownership release is confirmed.",
     "open_owner_boundary_ids": [],
     "superseded_task6_peer_reconciliation_ref": ".orchestration/area-control/C/ledger/c-task6-supersession-reconciliation-20261007.json",
-    "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0016.json",
+    "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0017.json",
     "c05_task_packet_ref": ".orchestration/area-control/C/ledger/c05-execution-task-packet-20261007.json",
     "c05_dispatch_branch": "execution/h3-c05-current-main-20261007",
     "c05_dispatch_ref": ".orchestration/area-control/C/ledger/c05-peer-dispatch-20261007.json",
@@ -766,9 +767,9 @@
     "c05_verification_receipt_ref": "refs/heads/verify/h3-c05-areaC-20261007-0002@965cc90799be3c1153b28ff5e3c287dc76557938:.orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json",
     "c05_portfolio_watch_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0009.json",
     "portfolio_handoff_current_disposition": "Portfolio authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a records H3-C05 VERIFIED at exact candidate 8058309f; the preserved Area-C handoff remains the detailed evidence source.",
-    "portfolio_g_convergence_status": "Portfolio authority 65742f7f records A07, B05, C04, and C05 VERIFIED; B05 CLI ownership is released. G checkpoint 7eee57eb reconciled the same authority and reports G01 READY_FOR_G01_DISPATCH; five independent read-only analyses are next. Area-C convergence-clean remains NOT_DECLARED, so C stays WAITING_EXTERNAL_DEPENDENCY.",
-    "a06_monitoring_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0016.json",
-    "portfolio_g_convergence_status_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0016.json"
+    "portfolio_g_convergence_status": "Portfolio authority 65742f7f records A07, B05, C04, and C05 VERIFIED. G checkpoint 8499a011 publishes G01 matrix/resolution/terminal evidence; B05\u2192C05 is a resolved mechanical order edge, with no unresolved C05 path/contract conflict. G02 exact-delta preflight is in progress and remains gated; Area-C convergence-clean is NOT_DECLARED.",
+    "a06_monitoring_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0017.json",
+    "portfolio_g_convergence_status_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0017.json"
   },
   "open_owner_boundary_ids": []
 }

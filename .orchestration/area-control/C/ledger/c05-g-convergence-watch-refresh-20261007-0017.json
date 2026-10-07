@@ -1,0 +1,79 @@
+{
+  "schema_version": "area-convergence-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-CONVERGENCE-WATCH-20261007-0017",
+  "area": "C",
+  "observed_at_utc": "2026-10-07T09:56:54Z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority": {
+    "main": {
+      "ref": "refs/heads/main",
+      "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    },
+    "remaining_work": {
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a"
+    },
+    "area_c_prior_checkpoint": {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "a28d7393c11b9d73ce855ca526f2d2f28adb1f6e"
+    },
+    "area_g": {
+      "ref": "refs/heads/controller/area/G",
+      "sha": "8499a0111dca51b8de5441f36a193f5e68f46d1a"
+    }
+  },
+  "portfolio_authority": {
+    "H3-A07": {
+      "state": "VERIFIED",
+      "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "tree": "d61170a249b2d65662098740d720c2d34bbd1b1b"
+    },
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "cli_writer_ownership": "RELEASED_AFTER_CANONICAL_MERGE"
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799"
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    }
+  },
+  "g01_convergence": {
+    "controller_checkpoint": "8499a0111dca51b8de5441f36a193f5e68f46d1a",
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+    "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
+    "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/terminal-receipt.json",
+    "c05_interactions": {
+      "A07_C05": "NO_OVERLAP",
+      "B05_C05": "MECHANICAL_ORDER_ONLY; RESOLVED producer-consumer edge; B05 precedes C05 and exact C05 v1.0.4 consumes B05 output blobs.",
+      "C05_D05": "NO_OVERLAP",
+      "C05_E05": "NO_OVERLAP",
+      "C05_F03": "NO_OVERLAP"
+    },
+    "c05_contract_transition": "RESOLVED; fresh C05 verification reports MATCH; no unresolved contract mismatch among supplied roots.",
+    "area_c_convergence_clean": "NOT_DECLARED"
+  },
+  "g02": {
+    "status": "PREFLIGHT_IN_PROGRESS",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "plan_status": "BUILD_GREEN_WITH_PREFLIGHT_GATES",
+    "notable_gates": [
+      "Exact-delta-only root integration; no wholesale candidate tree replacement.",
+      "Require E05 feature review bound to its exact SHA/tree before E05 integration.",
+      "Apply F03 exact parent-to-candidate delta and preserve B05 CLI/coordinator blobs."
+    ],
+    "c_owned_repair_requested": false,
+    "D02_dispatched_by_area_C": false
+  },
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "product_code_work": false,
+  "canonical_main_mutated": false,
+  "global_remaining_work_authority_mutated": false,
+  "historical_receipts_modified": false,
+  "next_action": "Remain available while G completes gated G02/G03 convergence work; act only on a durable C-owned repair request or a Portfolio/G convergence-clean declaration."
+}
