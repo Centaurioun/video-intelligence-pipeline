@@ -46,6 +46,7 @@
     "SEAM-C-SEAM-H3B05-C05-002"
   ],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c-owner-boundary-metadata-reconciliation-20261007.json",
     ".orchestration/area-control/C/ledger/c-task6-supersession-reconciliation-20261007.json",
     ".orchestration/area-control/C/ledger/c05-b05-dependency-refresh-20261007.json",
     ".orchestration/area-control/C/deferred-seams/SEAM-C-SEAM-H3B05-C05-002.json",
@@ -405,7 +406,7 @@
     ".orchestration/area-control/C/ledger/c03-task4-A-acceptance-20261006.json",
     ".orchestration/area-control/C/ledger/c03-task5-activation-head-b-v1-packet.json"
   ],
-  "updated_at": "2026-10-07T04:14:00+03:00",
+  "updated_at": "2026-10-07T04:21:14+03:00",
   "authority_semantics": "OPERATIONAL_NON_AUTHORITATIVE",
   "runtime_package_ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
   "runtime_package_sha": "68315403d288f124892f03b6552fef7f1dd3f54e",
@@ -710,7 +711,5 @@
     "open_owner_boundary_ids": [],
     "superseded_task6_peer_reconciliation_ref": ".orchestration/area-control/C/ledger/c-task6-supersession-reconciliation-20261007.json"
   },
-  "open_owner_boundary_ids": [
-    "C-OWNER-C03-SUCCESSOR-AUTHORITY-01"
-  ]
+  "open_owner_boundary_ids": []
 }

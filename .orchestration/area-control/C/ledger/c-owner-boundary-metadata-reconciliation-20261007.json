@@ -1,0 +1,26 @@
+{
+  "schema_version": "c-state-metadata-reconciliation.v1",
+  "area": "C",
+  "reconciliation_id": "C-OWNER-BOUNDARY-METADATA-CLEANUP-20261007",
+  "recorded_at": "2026-10-07T04:21:14+03:00",
+  "coordination_head_before": "50254406c98f97301a60939615705daeec989d61",
+  "canonical_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "metadata_change": {
+    "field": "top-level open_owner_boundary_ids",
+    "previous_value": [
+      "C-OWNER-C03-SUCCESSOR-AUTHORITY-01"
+    ],
+    "new_value": [],
+    "basis": "The boundary is resolved/superseded by accepted and canonically adopted C03 authority; current_goal_progress.open_owner_boundary_ids is already empty."
+  },
+  "preserved_state": {
+    "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "C03": "ACCEPTED_AND_CANONICALLY_ADOPTED",
+    "C04": "VERIFIED_ON_CURRENT_CANONICAL_MAIN",
+    "C05": "PLANNED_LOCKED_ONLY_ON_H3_B05_ACCEPTANCE_AND_SHARED_CLI_RELEASE"
+  },
+  "historical_receipts_modified": false,
+  "task6_evidence_modified": false,
+  "product_code_work": false,
+  "canonical_main_mutated": false
+}
