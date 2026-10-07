@@ -30,5 +30,12 @@
     "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
     "acceptance_receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-acceptance-20261007.json",
     "historical_candidate_remains_rejected": "1d53b3ece46c93bb02dac64298087b55febd30cb"
+  },
+  "dispatch_disposition": {
+    "status": "AUTHORIZED_FOR_CURRENT_SUCCESSOR_LAUNCH",
+    "owner_authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+    "authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+    "resolution_scope": "Permits a new H3-A06 candidate on exact accepted A05 under unchanged Frozen Core/write domain; does not mark that new candidate accepted or verified.",
+    "acceptance_still_requires": "Exact candidate-bound review and verification; tests must pass; all scope limits remain active."
   }
 }

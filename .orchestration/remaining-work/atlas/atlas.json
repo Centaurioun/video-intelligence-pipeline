@@ -979,9 +979,7 @@
       "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
       "verification_ref": null,
-      "problem_ids": [
-        "H3-A06-PREDECESSOR-COMPAT-001"
-      ],
+      "problem_ids": [],
       "unlocks": [
         "H3-A07"
       ],

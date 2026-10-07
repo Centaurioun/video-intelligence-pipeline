@@ -21,9 +21,7 @@
     "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
     "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
   },
-  "open_problem_ids": [
-    "H3-A06-PREDECESSOR-COMPAT-001"
-  ],
+  "open_problem_ids": [],
   "contract_deltas": [],
   "reconciled_at_head": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
   "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
@@ -75,5 +73,8 @@
     "gate_promotion": false
   },
   "owner_authorization_receipt_sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c",
-  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION"
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "authorized_problem_ids": [
+    "H3-A06-PREDECESSOR-COMPAT-001"
+  ]
 }
