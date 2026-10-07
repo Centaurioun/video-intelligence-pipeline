@@ -1,0 +1,21 @@
+{
+  "task": "H3-D05 determinism and no-side-effect integration tests",
+  "lane": "lane/h3-d05-determinism-tests-20261007",
+  "base_sha": "63ae4e02eb369666ff1b94f46828244250e51482",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "write_scope": [
+    "tests/gate1/integration/test_generated_determinism.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/determinism-tests.json"
+  ],
+  "status": "TDD_RED_EXPECTED",
+  "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_determinism.py",
+  "result": "2 failed: ModuleNotFoundError: No module named gate1.harness; expected because harness has not been implemented. No collection/environment failure.",
+  "tests": [
+    "Repeated generated positive case compares exact digests of every emitted file and scientific status/winner/promotion fields; no volatile normalization is permitted.",
+    "Network socket and subprocess entry points are patched to fail during generated execution."
+  ],
+  "contract_deltas": [],
+  "problems": [],
+  "push_status": "not_pushed; parent integrates lane"
+}
