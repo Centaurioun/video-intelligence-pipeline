@@ -1,0 +1,73 @@
+{
+  "schema_version": "baux-b05-v2-remote-durable-handoff-v1",
+  "handoff_id": "B-AUX-B05-V2-HANDOFF-20261007",
+  "terminal_success": "READY_FOR_REMAINING_WORK_H3_B05_HANDOFF",
+  "worker_mode": "CONTROLLER_INLINE",
+  "area": "B-AUX",
+  "completed_at": "2026-10-07T04:20:00+03:00",
+  "runtime_package_sha": "7ccc298f9750df835f98e5bb5347343ccbb34dc8",
+  "portfolio_authority": {
+    "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "current_sha": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "accepted_candidate_sha": "2d3eee599941f965f88dbfe1506ddc65f26c8302",
+    "accepted_candidate_tree": "338bfe0c29e1b4f961f60732767bee80d4764ba1",
+    "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/handoffs/b05-v2-source-authority-expansion-20261007.json",
+    "source_authority_receipt": ".orchestration/area-control/B-AUX/receipts/b05-v2-source-authority-verification-20261007.json"
+  },
+  "candidate": {
+    "branch": "baux/b05-v2-implementation-001",
+    "commit": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "code_checkpoint_commit": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
+    "remote_push": "ordinary non-force branch push; no candidate commit mutation",
+    "remote_ref": "refs/heads/baux/b05-v2-implementation-001",
+    "fetch_back_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "fetch_back_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "fetch_back_exact": true,
+    "worktree_clean": true
+  },
+  "independent_gates": {
+    "review": {
+      "result": "APPROVE",
+      "receipt": ".orchestration/area-control/B-AUX/receipts/b05-v2-final-review-002-20261007.json",
+      "sha256": "4584dc7722e098a1a852df885e89222cba204d06c4f05eed20b26dbc6465f0f6",
+      "thread_id": "01a1136f-cbbf-7f91-b0e0-e2635e94742d"
+    },
+    "exact_verification": {
+      "result": "VERIFIED_PASS",
+      "receipt": ".orchestration/area-control/B-AUX/receipts/b05-v2-exact-verification-001-20261007.json",
+      "sha256": "731d7b496b1cd4fa291e343de0e64960f59fdf1f53f7cf688e7d2a2d9016959c",
+      "thread_id": "01a11371-bfc0-7ca2-91f3-8d6e7f9cd7dd"
+    },
+    "assigned_suites": "112 passed"
+  },
+  "source_authority": {
+    "result": "PASS: all eight exact paths AUTHORIZED_CURRENT; unauthorized-count=0",
+    "unlisted_probe": "UNAUTHORIZED",
+    "receipt": ".orchestration/area-control/B-AUX/receipts/b05-v2-source-authority-verification-20261007.json"
+  },
+  "nonclaims": {
+    "candidate_224": "NOT_RUN",
+    "T4": "NOT_EXECUTED",
+    "T5": "NOT_EXECUTED",
+    "canonical_H3_B05_dispatch": "NOT_PERFORMED_BY_B_AUX",
+    "canonical_main_mutated": false,
+    "remaining_work_authority_mutated": false,
+    "remaining_work_atlas_mutated": false,
+    "model_download_or_provider_activity": "NOT_PERFORMED",
+    "protected_media": "NOT_ACCESSED",
+    "gate_promotion": "NOT_PERFORMED"
+  },
+  "current_protected_refs": {
+    "canonical_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "remaining_work_authoritative": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33"
+  },
+  "authority_ref_change_observation": {
+    "user_supplied_expected_remaining_work_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "fresh_current_remaining_work_sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+    "observed_change": "A later H3-F02 authority reconciliation advanced the ref; B-AUX made no change.",
+    "action": "Use the fresh current ref for handoff context; do not mutate it."
+  },
+  "handoff_boundary": "Ready for Remaining-Work consumption; canonical H3-B05/T4/T5 dispatch remains owned by the assigned Remaining-Work controller."
+}

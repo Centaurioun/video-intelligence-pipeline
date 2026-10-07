@@ -1,0 +1,77 @@
+{
+  "schema_version": "portfolio-source-authority-expansion-handoff.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "goal_id": "goal-20261007-b05-v2-identity-support",
+  "disposition": "B05_V2_SOURCE_AUTHORITY_EXPANSION_COMPLETE",
+  "authority": {
+    "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+    "admin_sha_before": "032ff5a01ba16fe73b76fec5ddda4c461c71d22c",
+    "admin_tree_before": "e7da7e450b405092aa93f498177f8962d0ecc79b",
+    "accepted_authority_candidate_sha": "2d3eee599941f965f88dbfe1506ddc65f26c8302",
+    "accepted_authority_candidate_tree": "338bfe0c29e1b4f961f60732767bee80d4764ba1",
+    "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261007-b05-v2-identity-support/task-packet.json",
+    "task_packet_blob": "8028d85a8bb4255f320c5e851a44b181cb41e424",
+    "authorization_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-b05-v2-identity-support-authorization-20261007-v1.json",
+    "authorization_blob": "34e69991efacb59ac1c35e2cc43949bb321cbde9",
+    "published_by_non_force_fast_forward": true,
+    "published_to_admin_ref": true
+  },
+  "package": {
+    "branch": "baux/b05-v2-implementation-001",
+    "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "code_checkpoint_sha": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
+    "authorized_exact_source_paths": [
+      "src/b05_identity_v2/__init__.py",
+      "src/b05_identity_v2/canonical.py",
+      "src/b05_identity_v2/preflight.py",
+      "src/b05_identity_v2/processor_binding.py",
+      "src/b05_identity_v2/records.py",
+      "src/b05_identity_v2/schema_validation.py",
+      "src/b05_identity_v2/strict_json.py",
+      "src/b05_identity_v2/types.py"
+    ],
+    "source_paths_authorized_current_after_authority": 8,
+    "unlisted_source_paths_authorized": 0
+  },
+  "independent_gates": {
+    "review": {
+      "result": "APPROVE",
+      "review_lane": "resolver_review",
+      "reviewed_authority_sha": "2d3eee599941f965f88dbfe1506ddc65f26c8302",
+      "reviewed_authority_tree": "338bfe0c29e1b4f961f60732767bee80d4764ba1",
+      "reviewed_package_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "reviewed_package_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4"
+    },
+    "exact_verification": {
+      "result": "VERIFIED_PASS",
+      "verification_lane": "authority_verification_003",
+      "verified_authority_sha": "2d3eee599941f965f88dbfe1506ddc65f26c8302",
+      "verified_authority_tree": "338bfe0c29e1b4f961f60732767bee80d4764ba1",
+      "verified_package_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+      "verified_package_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+      "source_authorization_result": "8 exact paths AUTHORIZED_CURRENT; unauthorized-count=0",
+      "negative_scope_result": "ninth package source path and unrelated src path UNAUTHORIZED; wrong branch resolves no root",
+      "verification_fixture_only_commit": "e4ef9e5f9a2112f121283f08eeb9db4f23f13411",
+      "verification_fixture_only_tree": "781129bbd634e7fa02893d95807a4677238242da",
+      "verification_fixture_suite_result": "67 passed",
+      "fixture_commit_in_b05_candidate": false
+    }
+  },
+  "before_after": {
+    "before": "With the old admin ref, fixed-ref resolution returned current-write-root=NONE and all eight requested B05 source paths UNAUTHORIZED.",
+    "after": "With accepted authority candidate 2d3eee59 as the admin ref, all eight exact B05 paths resolve AUTHORIZED_CURRENT and unauthorized-count=0; unlisted source paths remain UNAUTHORIZED."
+  },
+  "protected_ref_observation": {
+    "origin_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "origin_remaining_work_authoritative_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "canonical_main_mutated": false,
+    "remaining_work_atlas_or_authoritative_ref_mutated": false,
+    "product_code_mutated": false,
+    "t4_or_t5_executed": false,
+    "candidate_224_computed_or_admitted": false,
+    "force_push_used": false
+  },
+  "handoff": "B-AUX MAY NOW NON-FORCE PUBLISH EXACT CANDIDATE b4f4367806c63016dfd8256190807ce5df4c8096 FOR REMAINING-WORK HANDOFF. This goal did not publish the B05 candidate or execute T4/T5."
+}

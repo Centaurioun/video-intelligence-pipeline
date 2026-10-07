@@ -1,0 +1,42 @@
+{
+  "schema_version": "baux-source-authority-verification-v1",
+  "worker_mode": "CONTROLLER_INLINE",
+  "checked_at": "2026-10-07T04:20:00+03:00",
+  "portfolio_admin_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+  "portfolio_admin_sha": "fadd9685f7e492ca7245d2f46947389f4b438232",
+  "accepted_authority_candidate_sha": "2d3eee599941f965f88dbfe1506ddc65f26c8302",
+  "accepted_authority_candidate_tree": "338bfe0c29e1b4f961f60732767bee80d4764ba1",
+  "accepted_candidate_is_ancestor_of_admin_head": true,
+  "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/handoffs/b05-v2-source-authority-expansion-20261007.json",
+  "handoff_sha256": "e063a8ccf55b3e8bb17e3b5844b4d94a132f6787897c6504149c11bfdad3bb80",
+  "resolver_source": "origin/main:scripts/verify-workspace.sh",
+  "resolver_sha256": "035c8e81781a26ae2f92d8291cfefa211887572246bbb00bf31d06380429b884",
+  "resolver_result": {
+    "current_root_identity": "RESOLVED:root-b05-v2-identity-support",
+    "current_write_root": "root-b05-v2-identity-support",
+    "unauthorized_count": 0
+  },
+  "candidate_sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+  "candidate_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+  "authorized_current_paths": [
+    "src/b05_identity_v2/__init__.py",
+    "src/b05_identity_v2/canonical.py",
+    "src/b05_identity_v2/preflight.py",
+    "src/b05_identity_v2/processor_binding.py",
+    "src/b05_identity_v2/records.py",
+    "src/b05_identity_v2/schema_validation.py",
+    "src/b05_identity_v2/strict_json.py",
+    "src/b05_identity_v2/types.py"
+  ],
+  "unlisted_probe": {
+    "path": "src/b05_identity_v2/unlisted-source-authority-probe.py",
+    "result": "UNAUTHORIZED"
+  },
+  "inherited_non_source_findings": [
+    "local branch is not main",
+    "reference-pack source/map integrity INPUT_NOT_AVAILABLE"
+  ],
+  "high_confidence_secret_scan": "PASS",
+  "accepted_candidate_unchanged_after_checks": true,
+  "handoff_receipt_copy": ".orchestration/area-control/B-AUX/receipts/portfolio-b05-v2-source-authority-expansion-handoff-20261007.json"
+}

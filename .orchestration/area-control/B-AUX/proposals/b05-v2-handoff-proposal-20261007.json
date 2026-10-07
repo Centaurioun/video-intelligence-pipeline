@@ -1,7 +1,7 @@
 {
   "schema_version": "baux-b05-versioned-handoff-proposal-v1",
   "proposal_id": "B-AUX-B05-V2-HANDOFF-20261007",
-  "status": "VERIFIED_PACKAGE_PENDING_CURRENT_SOURCE_ROOT_AND_REMAINING_WORK_ACCEPTANCE",
+  "status": "READY_FOR_REMAINING_WORK_H3_B05_HANDOFF",
   "area": "B-AUX",
   "authority_ref": "refs/heads/controller/remaining-work/authoritative",
   "authority_root_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
@@ -13,7 +13,8 @@
     "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
     "implementation_receipt": "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-implementation-receipt.json",
     "local_worktree": "/private/tmp/baux-b05-v2-implementation-001",
-    "remote_branch_status": "NOT_PUBLISHED"
+    "remote_branch_status": "PUBLISHED_AND_FETCHED_BACK_EXACT",
+    "remote_ref": "refs/heads/baux/b05-v2-implementation-001"
   },
   "independent_gates": {
     "review": {
@@ -41,18 +42,18 @@
     "implementation_plan": "worker packet prohibited candidate-branch push; controller has not published the implementation candidate",
     "p0a_authority_receipt": "requires remotely durable B05 package before reconciliation/acceptance",
     "workspace_verifier_command": "bash scripts/verify-workspace.sh",
-    "workspace_verifier_status": "FAIL for candidate: non-main branch; reference-pack integrity INPUT_NOT_AVAILABLE; 8 src/b05_identity_v2 source paths UNAUTHORIZED under fixed current authority resolver. Controller branch verifier: non-main and reference-pack integrity INPUT_NOT_AVAILABLE; unauthorized source count 0.",
+    "workspace_verifier_status": "Source authority PASS on exact candidate. Full workspace verifier inherited non-source findings: non-main checkout and reference-pack INPUT_NOT_AVAILABLE; high-confidence secret scan PASS.",
     "secret_scan": "PASS: no high-confidence tracked-file matches",
-    "candidate_push": "NOT_PERFORMED: current source-root witness absent; no verifier bypass"
+    "candidate_push": "PUBLISHED by ordinary non-force branch push; fetch-back SHA/tree exactly match accepted candidate."
   },
   "authority_disposition": {
-    "canonical_main_mutation": "NOT_AUTHORIZED; NOT_PERFORMED",
-    "atlas_mutation": "NOT_PERFORMED",
+    "canonical_main_mutation": "NOT_AUTHORIZED; NOT_PERFORMED; current origin/main unchanged at 3db8266985a900b0a8af562631b6c25f58ea8d0c.",
+    "atlas_mutation": "NOT_PERFORMED; current authoritative ref observed at 2b75644dad59caea5f6c9f10a30e4aa1d5ddea33.",
     "canonical_h3_b05_t5": "NOT_DISPATCHED_BY_B_AUX",
-    "remaining_work_controller_acceptance": "PENDING_CURRENT_SOURCE_ROOT_AND_REMOTE_CANDIDATE_DURABILITY"
+    "remaining_work_controller_acceptance": "READY_FOR_REMAINING_WORK_H3_B05_HANDOFF; consumption pending assigned controller."
   },
-  "required_owner_decision": "No further identity or implementation decision is needed. Current-authority source-root witness remains absent for the eight exact paths; a portfolio-authority writer must adopt/authorize that root before a candidate push can pass the fixed workspace verifier.",
-  "requested_next_step": "After owner direction, publish only through an authorized non-force execution branch if allowed; then update the authoritative-root handoff by exact path/SHA and let the Remaining-Work controller own any H3-B05/T5 launch.",
+  "required_owner_decision": "NONE for this bounded handoff.",
+  "requested_next_step": "Assigned Remaining-Work controller may consume exact remote candidate and decide subsequent canonical H3-B05/T4/T5 work under its current authority.",
   "source_authorization_diagnosis": {
     "verified_by": "scripts/verify-workspace.sh at implementation candidate and B-AUX controller worktrees",
     "implementation_candidate_findings": [
@@ -98,5 +99,20 @@
     "existing_record": ".orchestration/area-control/B-AUX/receipts/b05-owner-decision-adoption-20261006.json",
     "new_scope_delta": "NONE; exact decision bytes are already recorded and adopted operationally",
     "decision_delivery_copy": ".orchestration/area-control/B-AUX/receipts/OWNER_DECISION_B05_IDENTITY_PROCESSOR_V2_ADOPTION-20261007.txt"
+  },
+  "portfolio_authority": {
+    "ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+    "current_sha": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "accepted_candidate_sha": "2d3eee599941f965f88dbfe1506ddc65f26c8302",
+    "accepted_candidate_tree": "338bfe0c29e1b4f961f60732767bee80d4764ba1",
+    "handoff_receipt": ".orchestration/portfolios/execution-portfolio-20260924-v1/handoffs/b05-v2-source-authority-expansion-20261007.json"
+  },
+  "source_authority_receipt": ".orchestration/area-control/B-AUX/receipts/b05-v2-source-authority-verification-20261007.json",
+  "source_authority_result": "PASS: all eight exact src/b05_identity_v2 paths AUTHORIZED_CURRENT; unlisted package source path UNAUTHORIZED.",
+  "handoff_receipt": ".orchestration/area-control/B-AUX/receipts/b05-v2-remote-durable-handoff-20261007.json",
+  "remote_branch_fetchback": {
+    "sha": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "exact": true
   }
 }

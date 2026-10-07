@@ -1,0 +1,69 @@
+{
+  "schema": "b05-v2-exact-verification-receipt.v1",
+  "task_id": "B-AUX-B05-V2-EXACT-VERIFICATION-001",
+  "status": "VERIFIED_PASS",
+  "worker_mode": "PEER_THREAD",
+  "candidate": {
+    "branch": "baux/b05-v2-implementation-001",
+    "final_receipt_commit": "b4f4367806c63016dfd8256190807ce5df4c8096",
+    "final_receipt_tree": "631974f93de19f7abf3bf70d0ea1d0a01208ecb4",
+    "code_checkpoint_commit": "bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945",
+    "code_checkpoint_tree": "867094588987fea390856dbd5234db01a800be39",
+    "worktree": "/private/tmp/baux-b05-v2-implementation-001",
+    "worktree_clean": true,
+    "checkpoint_is_ancestor_of_final_receipt": true,
+    "checkpoint_to_final_changed_paths": [
+      "docs/agent-runs/run-20261006-b05-identity-trust-authority-reconciliation/v2-implementation-receipt.json"
+    ],
+    "checkpoint_tree_matches_requested": true,
+    "final_head_tree_matches_receipt": true
+  },
+  "routing": {
+    "requested": {"model": "Luna", "reasoning": "Medium"},
+    "observed": {"model": "NOT_OBSERVED", "reasoning": "NOT_OBSERVED"}
+  },
+  "scope": {
+    "base_commit": "fca324988f201e04ea3c768ac16c4a7864084f17",
+    "changed_nonreceipt_paths": 32,
+    "receipt_hash_keys_exactly_cover_changed_nonreceipt_paths": true,
+    "all_receipt_sha256_values_match_pinned_checkpoint_blobs": true,
+    "authorized_path_scope": "PASS: exact implementation-plan package scope; 3 v2 contract/vector/matrix artifacts, 15 scoped schemas, 8 source files, 6 test files; no out-of-scope path found",
+    "v1_boundary": "PASS: no pre-existing v1 source, trust/license artifact, or schema path changed from implementation base; only new processor-binding.v1.json is scoped under the v2 package",
+    "owner_decision_requirements": "PASS: two-layer subject/final identity; exact purpose binding; space_id recomputation; separate license and post-identity owner attestation; four independent gates and aggregate; immutable successor digests; typed pre-identity refusal; additive v1 compatibility are represented in schemas/support/tests",
+    "fail_closed_and_dispatch_boundary": "PASS: unresolved ManifestVerifierResultV2 preflight refuses as NOT_OBSERVED; T5 preflight reports dispatch_performed=false; no dispatcher/API is present; package makes no candidate-specific admission claim",
+    "receipt_nonclaims": "PASS: implementation receipt explicitly marks candidate-224 identity/admission, T4/T5 execution/dispatch, model/provider/network activity, protected/archive media, deployment, redistribution, Gate promotion, Atlas/main/controller mutation, canonical-main integration, and push NOT_RUN",
+    "findings": []
+  },
+  "verification": [
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src goal-venv/bin/python -m pytest -q -p no:cacheprovider tests/b05_identity_v2 tests/gate0/unit/test_canonical_json.py tests/gate0/unit/test_identity.py",
+      "result": "PASS: 112 passed in 3.59s"
+    },
+    {
+      "command": "PYTHONPYCACHEPREFIX=/private/tmp/baux-b05-v2-verify-pycache goal-venv/bin/python -m compileall -q src/b05_identity_v2 tests/b05_identity_v2",
+      "result": "PASS"
+    },
+    {
+      "command": "Draft202012Validator.check_schema plus recursive closed-object and local-reference audit over schemas/b05-identity-processor-v2/*.json",
+      "result": "PASS: all 15 schemas valid; objects recursively closed; references package-local"
+    },
+    {
+      "command": "JSON parse of v2-contract-map.json, v2-golden-vectors.json, and v2-test-matrix.json",
+      "result": "PASS"
+    },
+    {
+      "command": "Compare final receipt hash key set to base..code-checkpoint changed paths; SHA-256 each checkpoint blob; verify checkpoint tree, ancestry, and checkpoint..final diff path set",
+      "result": "PASS: exactly 32/32 non-receipt artifacts covered and matching; checkpoint tree matches; receipt commit descends from checkpoint and changes only its receipt"
+    },
+    {
+      "command": "git diff --check fca324988f201e04ea3c768ac16c4a7864084f17..bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945; git diff --check bb2d15e9dd1debdc2c8ad0dde9fd6fea5a896945..b4f4367806c63016dfd8256190807ce5df4c8096",
+      "result": "PASS"
+    }
+  ],
+  "prior_independent_review": {
+    "path": "/Users/yusuf/Documents/Codex/2026-10-07/baux-b05-v2-final-review-002/outputs/b05-v2-final-review.json",
+    "disposition": "APPROVE",
+    "candidate_commit_matches": true,
+    "independent_confirmation": "Review receipt candidate IDs, routing fields, findings, and disposition inspected; exact candidate identities independently rechecked here"
+  }
+}
