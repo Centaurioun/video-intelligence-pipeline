@@ -1,0 +1,68 @@
+{
+  "schema_version": "area-a06-verification-receipt.v1",
+  "task_id": "H3-A06",
+  "status": "TESTS_AND_REVIEW_PASS_AUTHORITY_PREFLIGHT_BLOCKED",
+  "authority_head": "68399d72f2bed884cc25b81267a0dd5e93267ad4",
+  "atlas_state": "READY",
+  "candidate": {
+    "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+    "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+    "exact_base_ancestor": true,
+    "changed_paths": [
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "product_source_changes": false
+  },
+  "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "focused_suite": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "result": "294 passed in 131.04s",
+    "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+  },
+  "independent_h4": {
+    "task9": "140 boundary passed; 4 slot-poison/order/concurrency passed; 2 seal API/slot-access passed",
+    "task10": "8 passed across test_evidence_seal.py and the two frozen interface assertions"
+  },
+  "tdd_oracle_efficacy": {
+    "correct_inventory_test": "PASS",
+    "deliberate_wrong_filename_mutation": "EXPECTED_FAIL at info_plist mapping",
+    "manifest_restored": true,
+    "repair_test_green": "PASS"
+  },
+  "feature_review": {
+    "disposition": "PASS",
+    "reviewer": "independent Luna Medium Code Reviewer",
+    "finding_resolved": "S9 ordered member key/filename pairs derive from pinned spec blob d3d7a4611e375317e651049bceb345fe0d879744; wrong, missing, extra, or reordered pairs fail"
+  },
+  "preflight": {
+    "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root . --task-id H3-A06 --overlay .orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json --worktree /private/tmp/h3-a06-owner-refresh-20261007",
+    "result": "FAIL",
+    "problem": "implementation_authorization_operation_mismatch",
+    "detail": "Fresh Atlas says H3-A06 READY and owner receipt authorizes NEW_RECONCILED_SUCCESSOR; the Portfolio-owned overlay omits requested_operation_class required by preflight (expected IMPLEMENTATION_AND_TEST_EXECUTION). Global Atlas/overlay was not edited because Portfolio Controller is exclusive authority writer."
+  },
+  "workspace_verifier": {
+    "result": "FAIL with 4 failure(s)",
+    "observed_inherited_failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "seven source authorization paths outside main-based authorization snapshot"
+    ],
+    "high_confidence_tracked_secret_scan": "PASS"
+  },
+  "contract_deltas": [],
+  "global_atlas_mutation": false,
+  "canonical_main_integration": false,
+  "open_problem": "Portfolio must correct the A06 overlay operation-class metadata or otherwise publish an overlay that passes the required packet preflight."
+}
