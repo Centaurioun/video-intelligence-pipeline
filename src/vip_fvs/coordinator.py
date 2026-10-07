@@ -61,7 +61,7 @@ def _record(value: Any) -> Any:
     return value
 
 
-def _require_current_pilot_authorization(
+def require_index_local_authorization(
     authorization: Any, *, source_path: Path, model_contract: Any,
     index_root: Path, output_root: Path,
 ) -> None:
@@ -107,7 +107,7 @@ def index_local_source(
             pilot_authorization = load_pilot_authorization(Path(pilot_authorization))
         if model_contract is None or output_root is None:
             raise ValueError("REAL_MEDIA_AUTHORIZATION_CONTEXT_REQUIRED")
-        _require_current_pilot_authorization(
+        require_index_local_authorization(
             pilot_authorization,
             source_path=source_path,
             model_contract=model_contract,

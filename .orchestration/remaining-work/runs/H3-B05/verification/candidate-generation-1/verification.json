@@ -1,0 +1,54 @@
+{
+  "schema_version": "h3-b05-exact-verification.v1",
+  "run_lane_id": "RW-H3-B05-EXACT-VERIFY-20261007-G01",
+  "model_reasoning": "GPT-6 Luna Medium",
+  "candidate": {
+    "ref": "execution/h3-b05-current-handoff-20261007",
+    "sha": "092c7c12dd66b8944ee5b5435a47be12b35bd4d2",
+    "tree": "b35e97e0cae0835578f2f065fd9a1829ae84961e2",
+    "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+    "isolated_worktree": "/private/tmp/rw-h3-b05-exact-verify-20261007-g01"
+  },
+  "verdict": "VERIFIED_FAIL_NEEDS_WORK",
+  "scope_assessment": {
+    "changed_paths": [
+      ".orchestration/remaining-work/runs/H3-B05/lanes/cli-implementation-20261007.json",
+      ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator-implementation-20261007.json",
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py"
+    ],
+    "frozen_write_domain": "MATCHED: product changes are limited to cli.py and coordinator.py; lane handoff records are within the allowed H3-B05 runs directory.",
+    "protected_boundaries": "No F03 execution observed; C05 remains locked in current handoff overlay; no canonical-main mutation; no B-AUX source package product merge. Exact diff adds only the two declared H3-B05 product modules and two in-scope lane records.",
+    "candidate_identity": "Exact SHA, tree, parent and ref match the frozen candidate identity."
+  },
+  "checks": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py",
+      "status": "PASS",
+      "output": "12 passed in 0.68s"
+    },
+    {
+      "command": "python3 -m compileall -q src/vip_fvs",
+      "status": "PASS",
+      "output": "exit 0"
+    },
+    {
+      "command": "git diff --check 74773c74974ca606975ab606e27ce4ccbbead411..092c7c12dd66b8944ee5b5435a47be12b35bd4d2",
+      "status": "PASS",
+      "output": "exit 0"
+    },
+    {
+      "command": "PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+      "status": "PASS",
+      "output": "ATLAS-VERIFY status=PASS atlas=/private/tmp/rw-h3-b05-exact-verify-20261007-g01/.orchestration/remaining-work/atlas/atlas.json"
+    },
+    {
+      "command": "python3 scripts/preflight-remaining-work-launch.py workspace --root /private/tmp/p0a-f02-authority-reconciliation-20261007 --task-id H3-B05 --overlay .orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json --worktree /private/tmp/rw-h3-b05-exact-verify-20261007-g01",
+      "status": "FAIL_CONTEXTUAL_BRANCH_MISMATCH",
+      "output": "status=FAIL; recommended_state=BLOCKED; problems=[branch_mismatch::execution/h3-b05-current-handoff-20261007]. The candidate branch is already checked out at /private/tmp/h3-b05-current-handoff-20261007; this verification worktree is detached at the exact frozen SHA."
+    }
+  ],
+  "full_workspace_verifier": "NOT_RUN",
+  "blocker": "Workspace preflight requires the overlay-named execution branch, but that branch is already checked out by the separate candidate worktree. The isolated exact candidate worktree remains detached, so this contextual preflight cannot pass without violating worktree isolation or changing the candidate branch/ref.",
+  "disposition_note": "Code-focused checks pass. Overall exact verification remains fail-needs-work due to the required workspace preflight branch-identity check. No candidate or product files were modified."
+}

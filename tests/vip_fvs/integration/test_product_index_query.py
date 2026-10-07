@@ -310,3 +310,45 @@ def test_index_local_accepts_valid_extended_and_legacy_authorization(tmp_path: P
     )
     assert result["indexed"] == 1
     assert len(engine.index_calls) == 1
+
+
+@pytest.mark.parametrize("changes", [
+    {"revoked": True},
+    {"expires_at": "2000-01-01T00:00:00+00:00"},
+])
+def test_index_local_cli_rejects_revoked_or_expired_before_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changes,
+) -> None:
+    import hashlib
+    from types import SimpleNamespace
+    from vip_fvs import cli
+    from vip_fvs.pilot_authorization import PilotAuthorization
+
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"synthetic authorization fixture")
+    index_root, output_root, model_root, runtime_root = (
+        tmp_path / name for name in ("index", "output", "model", "runtime")
+    )
+    authorization_fields = dict(
+        source_path=source.resolve(),
+        source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        purpose="synthetic test", model_root=model_root.resolve(),
+        model_revision="r1", weights_sha256="4" * 64,
+        runtime_root=runtime_root.resolve(), index_root=index_root.resolve(),
+        output_root=output_root.resolve(), allowed_stages=("decode", "embed", "index"),
+    )
+    authorization_fields.update(changes)
+    authorization = PilotAuthorization(**authorization_fields)
+    monkeypatch.setattr(
+        "vip_fvs.pilot_authorization.load_pilot_authorization",
+        lambda _path: authorization,
+    )
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("runtime opened before lifecycle validation"))
+    args = SimpleNamespace(
+        source=str(source), index_root=str(index_root), output_root=str(output_root),
+        pilot_authorization=str(tmp_path / "owner.json"), model_root=str(model_root),
+        model_identity="fixture-model", model_revision="r1", weights_sha256="4" * 64,
+        device="cpu", fake_embedder=False,
+    )
+    with pytest.raises(ValueError, match="INDEX_LOCAL_AUTHORIZATION_INVALID:PILOT_AUTHORIZATION_(REVOKED|EXPIRED)"):
+        cli._product_runtime(args, index_operation=True)

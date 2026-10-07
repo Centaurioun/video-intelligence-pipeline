@@ -1,0 +1,38 @@
+{
+  "schema_version": "h3-b05-exact-verification.v1",
+  "run_lane_id": "RW-H3-B05-EXACT-VERIFY-20261007-G01",
+  "generation": 2,
+  "candidate": {
+    "ref": "execution/h3-b05-current-handoff-20261007",
+    "sha": "092c7c12dd66b8944ee5b5435a47be12b35bd4d2",
+    "tree": "b35e97e0cae0835578f2f065fd9a1829ae84961e",
+    "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+    "isolated_verification_worktree": "/private/tmp/rw-h3-b05-exact-verify-20261007-g01",
+    "preflight_worktree": "/private/tmp/h3-b05-current-handoff-20261007"
+  },
+  "verdict": "VERIFIED_PASS",
+  "checks": {
+    "focused_tests": {"status": "PASS", "output": "12 passed in 0.68s", "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py"},
+    "compileall": {"status": "PASS", "command": "python3 -m compileall -q src/vip_fvs"},
+    "diff_check": {"status": "PASS", "command": "git diff --check 74773c74974ca606975ab606e27ce4ccbbead411..092c7c12dd66b8944ee5b5435a47be12b35bd4d2"},
+    "atlas_verifier": {"status": "PASS", "output": "ATLAS-VERIFY status=PASS", "command": "PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata"},
+    "workspace_preflight": {
+      "status": "PASS",
+      "command": "PYTHONPATH=src:experiments:scripts python3 scripts/preflight-remaining-work-launch.py workspace --root /private/tmp/p0a-f02-authority-reconciliation-20261007 --task-id H3-B05 --overlay .orchestration/remaining-work/prompts/H3-B05/overlay-current-handoff-20261007.json --worktree /private/tmp/h3-b05-current-handoff-20261007",
+      "output": "status=PASS; task_id=H3-B05; base_sha=3db8266985a900b0a8af562631b6c25f58ea8d0c; head_sha=092c7c12dd66b8944ee5b5435a47be12b35bd4d2; branch=execution/h3-b05-current-handoff-20261007; lane=BUILD; dependency_materialization H3-B04=73959e08ce962d9d21d294b29a703afc69e54009; problems=[]"
+    }
+  },
+  "preflight_context_reconciliation": {
+    "generation_1": "Initial preflight invocation used the detached isolated verification worktree, causing branch_mismatch::execution/h3-b05-current-handoff-20261007.",
+    "generation_2": "Reran the same preflight against the root execution worktree named in the overlay. Confirmed its HEAD remains the frozen candidate SHA 092c7c12dd66b8944ee5b5435a47be12b35bd4d2 and tree b35e97e0cae0835578f2f065fd9a1829ae84961e; corrected preflight passed with no problems."
+  },
+  "protected_boundaries": {
+    "f03_execution": "NOT_OBSERVED",
+    "c05": "REMAINS_LOCKED per current overlay",
+    "canonical_main_mutation": "NONE",
+    "baux_source_package_product_merge": "NONE",
+    "candidate_or_product_edits": "NONE"
+  },
+  "full_workspace_verifier": "NOT_RUN",
+  "memo_only_change": true
+}
