@@ -1,0 +1,36 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "record_id": "root-h3-g02-integration-gen2-authorization-20261007-v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "status": "OWNER_AUTHORIZED",
+  "additive": true,
+  "rewrites_previous_authority": false,
+  "owner_decision_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_blob": "39ad33808b32b821c2e4f46b595b2112176cc20d",
+  "goal_id": "goal-h3-g02-integration-gen2-20261007",
+  "root_id": "root-h3-g02-integration-gen2-20261007",
+  "branch": "execution/h3-g02-integration-gen2-20261007",
+  "root_branch": "execution/h3-g02-integration-gen2-20261007",
+  "root_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "initial_partial_head_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+  "roots": [
+    {
+      "root_id": "root-h3-g02-integration-gen2-20261007",
+      "branch": "execution/h3-g02-integration-gen2-20261007",
+      "goal_id": "goal-h3-g02-integration-gen2-20261007",
+      "exact_src_paths": [
+        "src/vip_fvs/multi_source_retrieval.py"
+      ],
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-h3-g02-integration-gen2-20261007/task-packet.json"
+    }
+  ],
+  "exact_src_paths": [
+    "src/vip_fvs/multi_source_retrieval.py"
+  ],
+  "other_new_src_paths_authorized": 0,
+  "canonical_main_integration_authorized": false,
+  "gate_promotion_authorized": false,
+  "verifier_changes_authorized": false,
+  "wildcard_authorized": false
+}

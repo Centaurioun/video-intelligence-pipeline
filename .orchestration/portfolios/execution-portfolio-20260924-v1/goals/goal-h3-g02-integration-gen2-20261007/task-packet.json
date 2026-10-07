@@ -1,0 +1,52 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-h3-g02-integration-gen2-20261007",
+  "goal_id": "goal-h3-g02-integration-gen2-20261007",
+  "root_branch": "execution/h3-g02-integration-gen2-20261007",
+  "branch": "execution/h3-g02-integration-gen2-20261007",
+  "root_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "substantive_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "root_initial_head_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+  "initial_head_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+  "worktree_path": "AREA-G-OWNED; assigned by current H3-G02 launch overlay",
+  "current_phase": "EXACT_SOURCE_AUTHORITY_ONLY",
+  "launch_state": "OWNER_AUTHORIZED_SOURCE_AUTHORITY_EXPANSION",
+  "implementation_authorized": true,
+  "review_authorized": false,
+  "direct_product_mutation_authorized": false,
+  "authorized_by_owner_on": "2026-10-07",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h3-g02-integration-gen2-authorization-20261007-v1.json",
+  "authorization_scope_statement": "This exact root/branch witness grants only current source-presence authorization for the already accepted H3-C05 path src/vip_fvs/multi_source_retrieval.py on the named G02 successor branch. It does not itself authorize product implementation or relax the workspace verifier.",
+  "exclusive_write_paths_or_domains": [
+    "src/vip_fvs/multi_source_retrieval.py"
+  ],
+  "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+  "accepted_source_candidate": {
+    "task_id": "H3-C05",
+    "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "path": "src/vip_fvs/multi_source_retrieval.py"
+  },
+  "prohibited_scope": [
+    "any other src path",
+    "wildcard/future path grants",
+    "workspace source-authority verifier changes",
+    "canonical-main integration",
+    "Gate promotion",
+    "provider/cloud/model downloads",
+    "protected/archive media",
+    "force push",
+    "destructive Git"
+  ],
+  "product_paths": [
+    "src/vip_fvs/multi_source_retrieval.py"
+  ],
+  "test_paths": [],
+  "expected_test_entrypoints": [
+    "scripts/verify-workspace.sh source-authorization resolver"
+  ],
+  "terminal_success_state": "G02_MULTI_SOURCE_PATH_SOURCE_AUTHORITY_WITNESS_VERIFIED",
+  "product_implementation_performed_in_this_goal": false
+}

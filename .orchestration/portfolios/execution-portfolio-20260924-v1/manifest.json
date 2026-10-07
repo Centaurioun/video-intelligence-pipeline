@@ -4363,6 +4363,53 @@
         "provider/cloud calls, model downloads, protected/archive media, force push, destructive Git"
       ],
       "terminal_success_state": "B05_V2_SOURCE_AUTHORITY_EXPANSION_COMPLETE"
+    },
+    {
+      "schema_version": "execution-root-task-packet.v1",
+      "portfolio_id": "execution-portfolio-20260924-v1",
+      "root_id": "root-h3-g02-integration-gen2-20261007",
+      "goal_id": "goal-h3-g02-integration-gen2-20261007",
+      "root_branch": "execution/h3-g02-integration-gen2-20261007",
+      "branch": "execution/h3-g02-integration-gen2-20261007",
+      "worktree_path": "AREA-G-OWNED; assigned by current H3-G02 launch overlay",
+      "root_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "substantive_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "root_initial_head_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+      "initial_head_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+      "current_phase": "EXACT_SOURCE_AUTHORITY_ONLY",
+      "launch_state": "OWNER_AUTHORIZED_SOURCE_AUTHORITY_EXPANSION",
+      "implementation_authorized": true,
+      "review_authorized": false,
+      "direct_product_mutation_authorized": false,
+      "parallel_class": "SERIAL_TIGHT_COUPLING",
+      "dependency_class": "HARD_DEPENDENCY",
+      "dependencies": [
+        "H3-G01 exact root vector"
+      ],
+      "exclusive_write_paths_or_domains": [
+        "src/vip_fvs/multi_source_retrieval.py"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-h3-g02-integration-gen2-20261007/task-packet.json",
+      "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-h3-g02-integration-gen2-20261007/task-packet.json",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h3-g02-integration-gen2-authorization-20261007-v1.json",
+      "product_paths": [
+        "src/vip_fvs/multi_source_retrieval.py"
+      ],
+      "test_paths": [],
+      "prohibited_scope": [
+        "any other src path",
+        "wildcard/future path grants",
+        "workspace source-authority verifier changes",
+        "canonical-main integration",
+        "Gate promotion",
+        "provider/cloud/model downloads",
+        "protected/archive media",
+        "force push",
+        "destructive Git"
+      ],
+      "terminal_success_state": "G02_MULTI_SOURCE_PATH_SOURCE_AUTHORITY_WITNESS_VERIFIED"
     }
   ],
   "root_topology": [
@@ -5503,6 +5550,28 @@
     "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20261007-b05-v2-identity-support/task-packet.json",
     "task_packet_blob": "8028d85a8bb4255f320c5e851a44b181cb41e424",
     "authorization_record_blob": "34e69991efacb59ac1c35e2cc43949bb321cbde9",
+    "additive": true,
+    "rewrites_previous_authority": false,
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false
+  },
+  "root_h3_g02_integration_gen2_20261007": {
+    "status": "OWNER_AUTHORIZED",
+    "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h3-g02-integration-gen2-authorization-20261007-v1.json",
+    "record_schema_version": "portfolio-root-expansion-authorization.v1",
+    "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+    "record_id": "root-h3-g02-integration-gen2-authorization-20261007-v1",
+    "root_id": "root-h3-g02-integration-gen2-20261007",
+    "goal_id": "goal-h3-g02-integration-gen2-20261007",
+    "root_branch": "execution/h3-g02-integration-gen2-20261007",
+    "root_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "task_packet_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-h3-g02-integration-gen2-20261007/task-packet.json",
+    "task_packet_blob": "47cbf0b616215bd00ff316f4f21f9d19b542dd1e",
+    "authorization_record_blob": "688efe83588cb1dc99dc2a8c373712bdcc2ab0a6",
+    "authorized_src_paths_exact": [
+      "src/vip_fvs/multi_source_retrieval.py"
+    ],
+    "other_new_src_paths_authorized": 0,
     "additive": true,
     "rewrites_previous_authority": false,
     "canonical_main_integration_authorized": false,
