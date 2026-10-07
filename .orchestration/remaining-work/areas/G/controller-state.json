@@ -10,7 +10,7 @@
     "git_diff_check": "PASS: Gen012 refreshed control-plane artifacts and controller state.",
     "matrix_structural_validation": "PASS: authority 5925aea2; six current root identities; 15 pair checks/19-path union; corrected authority binding; eight exact support blobs; hash bindings verified.",
     "workspace_verifier": "FAILED_WITH_4_PREEXISTING_CHECK_CATEGORIES: branch is not main; reference-pack source/map integrity; prototype .env.local absent/not ignored; four pre-existing unauthorized src/vip_fvs paths. No new Gen012 product paths.",
-    "execution_branch_sync": "PENDING: Gen012 review, exact-verification, and terminal receipts were added after candidate e8bd134; checkpoint required before downstream mutation.",
+    "execution_branch_sync": "PASS: Gen012 receipts committed/pushed as 052a6444357cada09ccd3f477ca54eccf3bed680; G02 Gen008 overlay/manifest/preflight committed/pushed as 3900dbeea284fcb53a4a1f564a798efd56952682; product mutation not yet started.",
     "high_confidence_secret_scan": "PASS_NO_LEAKS for f03-isolated-stage-proof-001.json and controller-state.json; gitleaks dir; scoped scans.",
     "g01_review": "APPROVE_WITH_LIMITATIONS on exact e8bd134496dca8c692e7ed740c12c82318831b96 / dda38b8f7dbf9b5583880f720a1d94ad4cd6340c; no blocking findings; G02 remains parked",
     "g01_exact_verification": "VERIFIED_PASS on exact e8bd134496dca8c692e7ed740c12c82318831b96 / dda38b8f7dbf9b5583880f720a1d94ad4cd6340c; current authority 5925aea2a796211af32563b8a834e9ff8be16afc; no product tests run",
@@ -72,8 +72,8 @@
       "H3-G02-E05-SCOPE-001",
       "H3-G02-SOURCEAUTH-001"
     ],
-    "matrix_current_for_g02": false,
-    "g02_mutation_ready": false,
+    "matrix_current_for_g02": true,
+    "g02_mutation_ready": true,
     "g03_unlocked": false,
     "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
     "authority_tree": "0491997364da291004906ea6a9a82b9e1de61773",
@@ -269,7 +269,7 @@
   "gate_result": "G01_GEN012_READ_ONLY_REFRESH; G02_PARKED; G03_LOCKED",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "last_observed_at_utc": "2026-10-07T21:00:00Z",
-  "next_action": "Commit current-authority Gen012 matrix; obtain fresh same-candidate review and exact verification. No G02 product mutation before both pass.",
+  "next_action": "On the isolated G02 gen2 branch, apply only Gen012-matrix exact paths in order; preserve no-widening and stop at any unlisted dependency or failing collection/parity gate. G03 remains locked.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -432,7 +432,7 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G01_GEN012_MATRIX_REFRESHED; REVIEW_AND_EXACT_VERIFICATION_PENDING; G02_PARKED; G03_LOCKED",
+  "status": "G01_GEN012_VERIFIED; G02_GEN008_PREFLIGHT_READY_FOR_SERIAL_SELECTIVE_INTEGRATION; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",
@@ -463,7 +463,7 @@
   },
   "g02_gen2_preflight": {
     "observed_at_utc": "2026-10-07T19:00:00Z",
-    "status": "PARKED; G01 GEN009 REFRESH IN PROGRESS",
+    "status": "HISTORICAL_DIAGNOSTIC_ONLY; SUPERSEDED_BY_GEN008",
     "new_generation_created": true,
     "worktree": "/private/tmp/area-g02-integration-gen2-20261007",
     "branch": "execution/h3-g02-integration-gen2-20261007",
@@ -492,13 +492,13 @@
       "SOURCEAUTH": "RESOLVED_EXACT_ONE_PATH; final G02 candidate rerun required",
       "F03": "OWNER_AUTHORIZED_SELECTIVE_CLOSURE; target parity pending"
     },
-    "next_action": "Wait for owner resolution. After resolution refresh G01 and obtain fresh review/exact verification before any G02 resumption.",
+    "next_action": "No further use for product integration; keep as diagnostic evidence only.",
     "product_commit_count": 0,
     "execution_commits": [
       "b75e69e10c8353ee9618e4f82f97f901be9ddbac",
       "11db713be1763a3ddfd59d02f2087f016c77de7f"
     ],
-    "authorized_next_action": "STOP. Exact A05->A06 three-path plus A06->A07 two-path closure failed focused collection because constants and seal implementation imports remain outside the exact authorized closure. Request exact path/blob authority or use compatible accepted successor; no widening.",
+    "authorized_next_action": "SUPERSEDED: current Gen008 binds fresh authority 5925, Area-E handoff, G01 Gen012 review/verification, and current-main product base.",
     "product_mutation_started": false,
     "a07_closure_trial": {
       "artifact_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-007/a07-predecessor-closure-trial-gen007.json",
@@ -620,7 +620,7 @@
       "final G02 candidate source-authority rerun required",
       "Review lane could not load owner authorization from candidate checkout; controller independently verified the current authority file digest and all eight exact blob OIDs against accepted A05/A06/A07 and G02 base."
     ],
-    "push_status": "PENDING_CONTROLLER_CHECKPOINT",
+    "push_status": "PUSHED_ON_CONTROLLER_AREA_G_052A6444",
     "receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-012/terminal-receipt.json"
   },
   "g02_resume_gate": {
@@ -634,5 +634,31 @@
     "g02_current_head": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
     "product_mutation_allowed_after_checkpoint": false,
     "next_required": "Refresh exact G02 launch overlay on the existing clean gen2 branch from current origin/main; bind Gen012 matrix/terminal receipt, 5925 authority and exact branch/base; rerun source-authority preflight and validate all G01 prerequisites. Then conduct only the frozen serial selective closure/integration, stopping on any unauthorized dependency or failing check. G02 remains parked until its exact candidate passes review and verification."
+  },
+  "g02_gen008": {
+    "run_id": "H3-G02-20261008-GEN2-GEN008",
+    "status": "PREFLIGHT_READY; PRODUCT_INTEGRATION_NOT_YET_STARTED",
+    "worktree": "/private/tmp/area-g02-integration-gen2-20261007",
+    "branch": "execution/h3-g02-integration-gen2-20261007",
+    "head": "3900dbeea284fcb53a4a1f564a798efd56952682",
+    "remote_head": "3900dbeea284fcb53a4a1f564a798efd56952682",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+    "area_e_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "g01_sha": "e8bd134496dca8c692e7ed740c12c82318831b96",
+    "g01_tree": "dda38b8f7dbf9b5583880f720a1d94ad4cd6340c",
+    "g01_matrix_sha256": "234012a9d3b0f1520e76a5519c9309787b3b479c7b32964901dabbc3c1e349fc",
+    "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-008/launch-overlay.json",
+    "launch_overlay_sha256": "0d0467b9404a4225ebb1325328f741b5031998f9c9f76ed10b64ba6dc65e85d1",
+    "selective_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-008/selective-delta-manifest.json",
+    "selective_manifest_sha256": "24ce1ce62ea4e29c163ff252d07e06469180fdc2ae218a7ff56fc8e39a77c18b",
+    "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-008/preflight.json",
+    "preflight_sha256": "3e73c975a1f1a1f5dc58d77a40b40145ab02db4a66bfd86814d2bd4f8f6baebd",
+    "product_paths_before_integration": 0,
+    "product_mutation_started": false,
+    "workspace_verifier": "4 pre-existing check categories; no G02 product paths yet",
+    "secret_scan": "PASS_NO_LEAKS",
+    "diff_check": "PASS",
+    "next_gate": "Exact candidate source-authority rerun must use isolated checkout with source-authority admin ref at 8bd7db6; shared fixed branch is checked out in the original dirty worktree and remains untouched."
   }
 }
