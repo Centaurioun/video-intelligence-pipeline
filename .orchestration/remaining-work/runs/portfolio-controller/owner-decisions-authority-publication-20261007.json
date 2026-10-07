@@ -1,0 +1,49 @@
+{
+  "schema_version": "portfolio-authority-publication.v1",
+  "record_id": "OWNER-DECISIONS-AUTHORITY-PUBLICATION-20261007-001",
+  "portfolio_authority": {
+    "branch": "controller/remaining-work/authoritative",
+    "candidate_sha": "b7d11e3d6b0172867374aa65f77c810b65bc9d7a",
+    "candidate_tree": "03715697dd6f659830a5e8850bb6a2d66f25a5f4",
+    "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/owner-decisions-authority-review-004.json",
+    "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/owner-decisions-authority-verification-004.json",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "published_sha": "531c15bcdb2a7f48f708b9b6e60605a794da1ee4",
+    "published_tree": "24b212ff9b438d0866680e7b9f336d18d377643f",
+    "published_by": "non-force fast-forward",
+    "fetchback_exact_sha_tree": true
+  },
+  "source_authority_admin": {
+    "branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+    "candidate_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "candidate_tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3",
+    "base_sha": "fadd9685f7e492ca7245d2f46947389f4b438232",
+    "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-sourceauth-admin-review-20261007.json",
+    "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-sourceauth-admin-exact-verification-20261007.json",
+    "superseded_inconclusive_attempt_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-sourceauth-admin-verification-initial-failed-20261007.json",
+    "superseded_attempt_disposition": "The initial verifier used the fadd admin checkout, which predates the resolver in the exact c4e6dd G02 proof tree; the independent v2 verification used the exact target branch/resolver and completed the required runtime check.",
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS_WITH_UNRELATED_LEGACY_TEST_LIMITATION",
+    "exact_path": "src/vip_fvs/multi_source_retrieval.py",
+    "target_branch": "execution/h3-g02-integration-gen2-20261007",
+    "target_result": "AUTHORIZED_CURRENT",
+    "other_new_src_paths_authorized": 0,
+    "published_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "published_tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3",
+    "published_by": "non-force fast-forward",
+    "fetchback_exact_sha_tree": true
+  },
+  "pre_push_checks": {
+    "atlas_verifier": "PASS",
+    "git_diff_check": "PASS",
+    "high_confidence_secret_scan": "PASS",
+    "workspace_verifier": "FAIL on existing checks: reference-pack source/map integrity; prototype .env.local absent/not ignored in checkout; and source-boundary findings on existing src files outside Gate-0 scope",
+    "workspace_verifier_product_state_changed_by_this_publication": false
+  },
+  "canonical_main": {
+    "observed_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "mutated": false
+  },
+  "product_integration_or_gate_promotion": false
+}

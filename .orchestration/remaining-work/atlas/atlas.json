@@ -2701,8 +2701,7 @@
       "problem_ids": [
         "H3-G02-A07-BASE-001",
         "H3-G02-E05-SCOPE-001",
-        "H3-G02-F03-BASE-001",
-        "H3-G02-SOURCEAUTH-001"
+        "H3-G02-F03-BASE-001"
       ],
       "unlocks": [
         "H3-G03"

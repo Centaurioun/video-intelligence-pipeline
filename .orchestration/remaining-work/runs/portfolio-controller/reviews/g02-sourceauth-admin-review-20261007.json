@@ -1,0 +1,35 @@
+{
+  "schema_version": "source-authority-admin-review.v1",
+  "review_id": "G02-SOURCEAUTH-ADMIN-REVIEW-20261007-001",
+  "disposition": "APPROVE",
+  "candidate": {
+    "sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3",
+    "parent": "fadd9685f7e492ca7245d2f46947389f4b438232"
+  },
+  "checks": {
+    "exact_admin_base_is_ancestor": true,
+    "changed_paths": [
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/owner-decisions-h3-g02-convergence-20261007.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h3-g02-integration-gen2-authorization-20261007-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-h3-g02-integration-gen2-20261007/task-packet.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json"
+    ],
+    "same_root_goal_and_branch_across_authorization_packet_and_manifest": true,
+    "exact_target_branch": "execution/h3-g02-integration-gen2-20261007",
+    "exact_authorized_src_path": "src/vip_fvs/multi_source_retrieval.py",
+    "other_new_src_paths_authorized": 0,
+    "verifier_changes": false,
+    "wildcards": false,
+    "product_or_test_implementation": false,
+    "owner_decision_recorded": true,
+    "task_packet_blob_expected": "47cbf0b616215bd00ff316f4f21f9d19b542dd1e",
+    "task_packet_blob_observed": "47cbf0b616215bd00ff316f4f21f9d19b542dd1e",
+    "authorization_blob_expected": "688efe83588cb1dc99dc2a8c373712bdcc2ab0a6",
+    "authorization_blob_observed": "688efe83588cb1dc99dc2a8c373712bdcc2ab0a6",
+    "owner_decision_blob_expected": "39ad33808b32b821c2e4f46b595b2112176cc20d",
+    "owner_decision_blob_observed": "39ad33808b32b821c2e4f46b595b2112176cc20d",
+    "diff_check": "PASS"
+  },
+  "review_note": "Structural review approves this minimal additive owner-authorized root expansion. Exact runtime AUTHORIZED_CURRENT classification and zero-unrelated-path proof remain for independent verification on the named G02 branch before admin-ref publication."
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": "portfolio-independent-verification.v1",
+  "verification_id": "g02-sourceauth-admin-verification-20261007",
+  "candidate_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+  "candidate_tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3",
+  "candidate_parent": "fadd9685f7e492ca7245d2f46947389f4b438232",
+  "disposition": "VERIFIED_FAIL_RUNTIME_AUTHORIZATION_UNAVAILABLE",
+  "structural_scope_check": "PASS",
+  "runtime_authorized_current_check": "NOT_RUN",
+  "proof_view": {
+    "branch": "execution/h3-g02-integration-gen2-20261007",
+    "head": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
+    "fixed_admin_authority_ref": "refs/remotes/origin/execution/execution-portfolio-20260924-v1/bootstrap",
+    "fixed_admin_authority_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "isolated_view_created": true
+  },
+  "evidence": {
+    "changed_paths": [
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/owner-decisions-h3-g02-convergence-20261007.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h3-g02-integration-gen2-authorization-20261007-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-h3-g02-integration-gen2-20261007/task-packet.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json"
+    ],
+    "exact_authorized_src_paths": [
+      "src/vip_fvs/multi_source_retrieval.py"
+    ],
+    "other_new_src_paths_authorized": 0,
+    "same_root_and_branch": true,
+    "exact_initial_partial_head": true,
+    "manifest_blob_pointers_match": true,
+    "verifier_changes": 0,
+    "product_or_test_changes": 0,
+    "wildcard_authority": false
+  },
+  "commands": [
+    "git show -s --format='%H%n%P%n%T' 8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "git diff-tree --no-commit-id --name-status -r 8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "git diff --check fadd9685f7e492ca7245d2f46947389f4b438232 8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "python3 inline fixed-ref manifest/task/authorization assertion against fadd9685... and 8bd7db6...",
+    "git clone --shared --no-checkout; create exact proof branch at c4e6dd... and fixed bootstrap remote-tracking ref at 8bd7db..."
+  ],
+  "limitation": "The requested tests/scripts/test_verify_workspace_source_authorization.py is absent from this checkout, and scripts/verify-workspace.sh contains no source-authorization resolver or AUTHORIZED_CURRENT check. The isolated proof refs were constructed, but no executable existing resolver could consume them. Structural metadata checks cannot establish runtime AUTHORIZED_CURRENT semantics; do not publish based on this receipt as a successful runtime authorization verification."
+}

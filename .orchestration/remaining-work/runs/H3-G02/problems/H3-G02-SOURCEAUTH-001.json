@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-G02-SOURCEAUTH-001",
   "task_id": "H3-G02",
-  "status": "AUTHORIZED_SOURCEAUTH_WITNESS_PENDING_ADMIN_REVIEW_VERIFICATION",
+  "status": "RESOLVED_EXACT_ADMIN_ROOT_EXPANSION_FETCHBACK_VERIFIED",
   "severity": "SOURCE_AUTHORIZATION_UNRESOLVED",
   "classification": "G02_CURRENT_AUTHORITY_PREFLIGHT_GATE",
   "summary": "Current source authorization audit flags src/vip_fvs/multi_source_retrieval.py after accepted C05; G02 Frozen Core forbids changing authorization rules.",
@@ -15,9 +15,18 @@
     "H3-G02",
     "H3-G03"
   ],
-  "bounded_next_action": "Publish the exact additive root-expansion/task-packet/manifest witness on the source-authority admin ref after independent review and exact verification; prove only src/vip_fvs/multi_source_retrieval.py becomes AUTHORIZED_CURRENT on execution/h3-g02-integration-gen2-20261007 and no unrelated src path gains authorization.",
+  "bounded_next_action": "No remaining source-authorization action; exact target path was independently verified on the named G02 branch and the admin candidate was non-force published and fetched back at the exact candidate SHA/tree.",
   "owner_action_required": false,
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
-  "last_authority_reconciliation": "OWNER_DECISIONS-H3-G02-CONVERGENCE-20261007-001"
+  "last_authority_reconciliation": "OWNER_DECISIONS-H3-G02-CONVERGENCE-20261007-001",
+  "resolution": {
+    "admin_candidate_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "admin_candidate_tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3",
+    "published_fetchback_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "published_fetchback_tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3",
+    "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-sourceauth-admin-review-20261007.json",
+    "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-sourceauth-admin-exact-verification-20261007.json",
+    "runtime_result": "src/vip_fvs/multi_source_retrieval.py AUTHORIZED_CURRENT; zero other src path classification changes"
+  }
 }
