@@ -2,15 +2,14 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-07",
   "baseline_total_weight": 100,
-  "build_green_weight": 68.0,
-  "verified_weight": 68.0,
-  "ready_weight": 6.0,
-  "planned_or_blocked_weight": 26.0,
+  "build_green_weight": 72.0,
+  "verified_weight": 70.0,
+  "ready_weight": 4.0,
+  "planned_or_blocked_weight": 24.0,
   "ready_h3_ids": [
-    "H3-A03",
-    "H3-F03"
+    "H3-A04"
   ],
-  "build_progress_percent": 68.0,
-  "verification_progress_percent": 68.0,
-  "note": "Authority-state reconciliation from exact accepted H3-F02 candidate 83bfb1732e18d58688a008fae27785c9f6c6e4ee (synthetic/generated evidence only). H3-F01, H3-C04, and H3-E05 remain VERIFIED with consumed contracts unchanged. H3-F03 is READY by HARD_BUILD_DEPENDENCY derivation from H3-F02=VERIFIED. Real Gate-2 workload outcome, M4 readiness, Gate promotion, and archive-scale readiness remain NOT_OBSERVED. Current H3-B05 remains gated pending B-AUX v2 durable handoff; H3-C05 remains PLANNED and locked. H3-B03 search-contract output reconciled to c6159ddd; H3-B04 and dependent H3-B05 are temporarily DIRTY_BY_CONTRACT_DELTA pending exact B04 verification; B04 code candidate remains 73959e08 unchanged."
+  "build_progress_percent": 72.0,
+  "verification_progress_percent": 70.0,
+  "note": "Authority-state reconciliation from exact accepted H3-F02 candidate 83bfb1732e18d58688a008fae27785c9f6c6e4ee (synthetic/generated evidence only). H3-F01, H3-C04, and H3-E05 remain VERIFIED with consumed contracts unchanged. H3-F03 is READY by HARD_BUILD_DEPENDENCY derivation from H3-F02=VERIFIED. Real Gate-2 workload outcome, M4 readiness, Gate promotion, and archive-scale readiness remain NOT_OBSERVED. Current H3-B05 remains gated pending B-AUX v2 durable handoff; H3-C05 remains PLANNED and locked. H3-B03 search-contract output reconciled to c6159ddd; H3-B04 and dependent H3-B05 are temporarily DIRTY_BY_CONTRACT_DELTA pending exact B04 verification; B04 code candidate remains 73959e08 unchanged. Area A audit accepted H3-A03 BUILD_GREEN at db7b5c66 and derived H3-A04 READY; H3-F03 exact candidate c9973e1e reconciled VERIFIED with BR-7 and NOT_OBSERVED metrics preserved."
 }

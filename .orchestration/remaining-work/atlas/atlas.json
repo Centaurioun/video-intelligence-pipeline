@@ -724,8 +724,20 @@
       "title": "Implement Task-5 byte-exact SignedImageProjection materialization",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "BUILD_GREEN",
+      "candidate_generation": {
+        "sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+        "tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+        "prompt_core_version": "h3-a03-core-v1.0.0",
+        "overlay_version": "h3-a03-overlay-authority-reconciliation-001-v1.0.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        },
+        "evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a-watch-20261007.json#candidate"
+      },
       "dependencies": [
         {
           "node_id": "H3-A02",
@@ -779,7 +791,7 @@
       "title": "Implement Task-6 verifier-controlled same-flow association and N4A handoff wiring",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -2354,8 +2366,27 @@
       "title": "Produce bounded scale/restart/performance evidence and mechanism decision without preselecting ANN/queue/cache services",
       "parent_id": "H2-F2",
       "weight": 2,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+        "prompt_core_version": "h3-f03-core-v1.0.0",
+        "overlay_version": "h3-f03-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+          "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+          "gate2_decision_candidate": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e",
+          "gate2_verify_candidate": "a692e5036a8d5c75251b1c2416bbafda5ead2368",
+          "gate2_cli_candidate": "ce1004bca5a5912dc08abc29f2ea4609fda58d87",
+          "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+          "gate2_discrimination_candidate": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3",
+          "gate2_disposition_schema_candidate": "c2052f28b8bd6e9e12eae0903269cc095d264e9e"
+        },
+        "evidence_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#candidate"
+      },
       "dependencies": [
         {
           "node_id": "H3-F02",
@@ -2425,7 +2456,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F03/core.md",
       "prompt_core_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
       "overlay_ref": null,
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED",
       "problem_ids": [],
       "unlocks": [
         "H3-G01",
