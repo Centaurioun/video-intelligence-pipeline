@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "089c17f8fdc5fba7256085ebf00ef3387cc14b0e",
+  "watch_sha": "b1ef6b71fa5efc8fa748d5557e747fa1f1b66005",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T04:26:42Z",
+  "last_observed_at_utc": "2026-10-07T04:35:00Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -46,17 +46,12 @@
       "temporal_review": "APPROVE_WITH_SUGGESTION"
     },
     "H3-D05": {
-      "state": "READY",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_sha": null,
-      "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay.json",
-      "branch": "execution/h3-d05-integration-20261007",
-      "candidate_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-      "dependency_heads": {
-        "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
-        "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
-        "H3-D04": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
-      },
-      "integration_worktree_observed": true
+      "problem_id": "H3-D05-CONTRACT-001",
+      "problem_ref": ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-CONTRACT-001.json",
+      "owner_action_required": true,
+      "bounded_next_action": "Wait for owner-authorized versioned reconciliation of the D03/D04 omission-status incompatibility; do not continue D05 implementation until then."
     },
     "H3-E05": {
       "state": "VERIFIED",
@@ -68,8 +63,8 @@
     }
   },
   "gate_result": "NOT_READY",
-  "gate_reason": "H3-A07, H3-B05, H3-C05, H3-E05, and H3-F03 are VERIFIED with current candidate identities. H3-D02 is now VERIFIED at 05283ba6, enabling H3-D05, which is READY with a dependency-bound launch overlay and integration worktree but still has no candidate identity. H3-G01 remains gated until D05 is terminal with an immutable candidate identity.",
-  "next_action": "Continue periodic fetches of the authoritative ref and re-read exact root receipts. Launch H3-G01 only after all six required roots satisfy current dependency semantics with immutable candidate identities.",
+  "gate_reason": "Current authority b1ef6b71 marks H3-D05 DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001. Its frozen partial/omission requirement conflicts with D03 OMITTED versus D04 FAILED semantics; the Problem requires owner-authorized versioned reconciliation. No terminal D05 candidate exists, so G01 remains gated.",
+  "next_action": "Continue low-cost periodic fetches and re-read exact root receipts. Do not launch G01 unless all six roots satisfy current dependency semantics with immutable candidate identities; for D05, first require the owner-authorized contract reconciliation and a fresh terminal candidate.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
   "excluded_scope": {
@@ -102,10 +97,12 @@
       "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
     },
     "H3-D05": {
-      "state": "READY",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_sha": null,
-      "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay.json",
-      "branch": "execution/h3-d05-integration-20261007"
+      "problem_id": "H3-D05-CONTRACT-001",
+      "problem_ref": ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-CONTRACT-001.json",
+      "branch": "execution/h3-d05-integration-20261007",
+      "candidate_disposition": "Exploratory only; not BUILD_GREEN, not pushed, not eligible for integration."
     }
   }
 }
