@@ -1,0 +1,35 @@
+{
+  "schema_version": "c05-peer-dispatch.v1",
+  "area": "C",
+  "recorded_at": "2026-10-07T07:34:39+03:00",
+  "task_packet_id": "H3-C05-AREA-C-EXACT-VERIFICATION-20261007-0002",
+  "task_packet_ref": ".orchestration/area-control/C/ledger/c05-areaC-verification-task-packet-20261007-0002.json",
+  "worker_mode": "PEER_THREAD",
+  "peer": {
+    "thread_id": "01a114a3-3a1f-7f81-8c02-154b9c4ac4fd",
+    "host_id": "local",
+    "creation": "PROJECTLESS_TOP_LEVEL_BOOTSTRAP_ONLY",
+    "initial_model_override": "OMITTED",
+    "routing_correction_sent": true,
+    "routing_correction_status": "ACCEPTED",
+    "requested_model": "gpt-6-luna",
+    "requested_reasoning": "medium",
+    "observed_model": "NOT_OBSERVED",
+    "observed_reasoning": "NOT_OBSERVED",
+    "completion_transport": "Git candidate branch and terminal receipt; no chat waiting"
+  },
+  "candidate": {
+    "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+    "branch": "verify/h3-c05-areaC-20261007-0002",
+    "base_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "worktree": "/Users/yusuf/.codex/worktrees/c05-area-c-verify-20261007-0002/video-intelligence-pipeline",
+    "terminal_receipt_path": ".orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json"
+  },
+  "dispatch_status": "DISPATCH_ACCEPTED_GIT_RECONCILIATION_PENDING",
+  "constraints": [
+    "Receipt-only write domain",
+    "No product or test edits",
+    "No Atlas or canonical-main mutation"
+  ]
+}
