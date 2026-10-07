@@ -1,0 +1,32 @@
+{
+  "A07_support_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-g02-a06-support-closure-v4-20261008.json",
+  "A07_support_authorization_sha256": "9fdbd22e7d9233364f9d82c7000af38b93455c578b8820fc47077a47d12d86ea",
+  "A07_support_path_count": 9,
+  "D05_effective_dependency_closure_ref": "d05-effective-dependency-closure.json",
+  "D05_effective_dependency_closure_sha256": "9065d2f3090fd205e0816e5b1fa980e7943ffb1e56e8402dadd270e493029bf6",
+  "E05_v1_0_1_current": true,
+  "G02": "PARKED_PENDING_GEN016_SAME_CANDIDATE_REVIEW_VERIFY_AND_FRESH_G02_PREFLIGHT",
+  "G03": "PLANNED_LOCKED_UNTIL_PORTFOLIO_G02_VERIFIED_AND_G03_READY",
+  "atlas_blob_oid": "7509df5bc983ad6a915fbd9d6fb530223dcce426",
+  "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json",
+  "atlas_sha256": "923b6330e7bae04732dc5285f3f38756b6f9a281e8c8f93137779637f577b2b5",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "authority_snapshot_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/authority-snapshot.json",
+  "authority_snapshot_sha256": "f100f7ae1f75977556afeccbee892c74682cdfc4d38b330ba657a0fa019a1821",
+  "authority_tree": "a34153988293f85485a16cb9178ef3f38b8acdd0",
+  "d05_effective_dependency_closure_sha256": "a65d15e2eee3c55bea55aff9bedecf092a8d697f38193f92a1e17deaba39e5a8",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/launch-overlay.json",
+  "launch_overlay_sha256": "1c61540e424ab8e8c65641fb6a419ff8ee45492f9d6a81ce2bd2ac1203f87cb0",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/convergence-matrix.json",
+  "matrix_sha256": "98c97d9c1a471d8e8d890f8820af15b73d258372863305e75120f88e38283209",
+  "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/resolution-plan.json",
+  "resolution_plan_sha256": "0d0b77b30907ed81436dc9cb09722d030dcdfde44d9980b5f7e4806f1b8fab38",
+  "run_id": "H3-G01-20261008-GEN-016",
+  "schema_version": "h3-g01-authority-refresh.v1",
+  "six_roots_verified": true,
+  "status": "GEN016_DRAFT_REBOUND_TO_CURRENT_CONTROLLER_BASE; REVIEW_AND_EXACT_VERIFICATION_PENDING",
+  "supersedes": [
+    "H3-G01-20261008-GEN-013"
+  ],
+  "d05_effective_dependency_closure_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/d05-effective-dependency-closure.json"
+}

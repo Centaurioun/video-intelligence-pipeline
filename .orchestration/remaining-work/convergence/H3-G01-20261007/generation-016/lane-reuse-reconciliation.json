@@ -1,0 +1,19 @@
+{
+  "schema_version": "h3-g01-lane-reuse-reconciliation.v1",
+  "run_id": "H3-G01-20261008-GEN-016",
+  "base_sha": "531c3122a0ebe6e495be11c509d5bb2e1c2a0320",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "reused_from_run": "H3-G01-20261008-GEN-015",
+  "status": "CARRIED_FORWARD_UNCHANGED_ROOT_ANALYSIS",
+  "rationale": "Gen016 corrects candidate-base and write-domain packaging only. The six exact terminal roots and Portfolio authority are unchanged. Gen015 independent lanes remain prior evidence, not newly executed Gen016 work. Gen016 fresh review and exact verification will inspect the candidate and exact full base-to-candidate path set.",
+  "lane_refs": [
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/lanes/adversarial_critic.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/lanes/contract_delta.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/lanes/integration_order.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/lanes/path_overlap.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/lanes/problem_verify_audit.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/lanes/root_identity.json"
+  ],
+  "root_vector_unchanged": true,
+  "product_mutation": false
+}

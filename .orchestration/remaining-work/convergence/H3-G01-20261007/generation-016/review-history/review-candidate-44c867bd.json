@@ -1,0 +1,22 @@
+{
+  "actual_git_candidate_tree": "df0ab25a614b7dbb986d93f5e7dd418abcd297eb",
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "candidate_sha": "44c867bd9bd8917270ac7049edbb02b09374207c",
+  "candidate_tree": "9c9a3a1049636623db82dca142f22a1e97f736de",
+  "candidate_tree_reported_by_reviewer": "9c9a3a1049636623db82dca142f22a1e97f736de",
+  "disposition": "NEEDS_WORK",
+  "findings": [
+    "refresh-evidence.json had conflicting D05 effective-closure digests; one field retained Gen014 hash 85e65cc0… while current closure file is 9065d2f3…",
+    "launch-overlay.json top-level matrix digest retained Gen014 hash 521e75ea… while nested matrix and resolution/refresh bind 07603568…",
+    "canonical matrix integration sequence/note omitted four exact in-domain import dependencies required by overlay and resolution plan"
+  ],
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "repair_status": "REPAIRED_IN_FOLLOWING_CONTROL_PLANE_COMMIT; FRESH_REVIEW_AND_VERIFICATION_REQUIRED",
+  "review_valid_for_same_candidate_tree": false,
+  "reviewer_lane": "g015_review",
+  "run_id": "H3-G01-20261008-GEN-015",
+  "schema_version": "h3-g01-candidate-review-history.v1",
+  "tree_binding": "REJECT_REVIEW_RECEIPT_TREE_MISMATCH",
+  "write_mode": "READ_ONLY"
+}

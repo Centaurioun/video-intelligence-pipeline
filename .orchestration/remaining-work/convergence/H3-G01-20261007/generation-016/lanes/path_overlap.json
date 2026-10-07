@@ -1,0 +1,15 @@
+{
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "base_sha": "531c3122a0ebe6e495be11c509d5bb2e1c2a0320",
+  "finding": "Six accepted candidate deltas have 19 unique paths and zero pairwise overlaps. A05→A06 has three exact paths; A06→A07 has two exact paths with test_evidence_seal.py shared between transitions. Four additional imports match exact A06/A07 blobs and remain in the frozen A06/A07 source domain.",
+  "lane": "path_overlap",
+  "lane_id": "g015_path_overlap",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "schema_version": "h3-g01-read-only-lane.v1",
+  "source": "completed child handoff in current Goal context",
+  "status": "PASS_READ_ONLY",
+  "write_mode": "READ_ONLY",
+  "source_generation": "H3-G01-20261008-GEN-015",
+  "evidence_mode": "CARRIED_FORWARD_UNCHANGED_ROOTS_AND_AUTHORITY; analysis result is prior evidence, not freshly rerun in Gen016."
+}
