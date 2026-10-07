@@ -1,0 +1,77 @@
+{
+  "schema_version": "remaining-work-compatibility-requalification.v1",
+  "lane_id": "H3-A06-COMPAT-REQUAL-20261007",
+  "verdict": "INCOMPATIBLE",
+  "scope": "Non-mutating compatibility requalification of frozen A06 candidate against accepted A05 predecessor; no product files changed.",
+  "candidate": {
+    "task_id": "H3-A06",
+    "commit": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+    "frozen_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
+    "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9"
+  },
+  "predecessor": {
+    "task_id": "H3-A05",
+    "commit": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+    "base": "23662520feb16043ef912532fcca2cd462c23d69"
+  },
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "fingerprint_check": "All five refs match the frozen A06 core. The spec, plan, and amendment blob objects are present in the repository object database; their named paths are not present in the candidate tree."
+  },
+  "overlap_evidence": {
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py": {
+      "a06_blob": "aa10f5fb0cc26cafa018bdc1808bc7caf178ad37",
+      "a05_blob": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+      "finding": "A06 has a 525-line implementation with refusal-safe temporary pack construction, publication locking, and explicit publication outcome handling. A05 replaces it with a 124-line implementation that writes blobs/trees/commit directly into the object database, has no publication outcome/lock path, validates projection-member non-emptiness, and returns a different SealResult surface. This is a substantive behavior/API change at an A06 read-scope dependency."
+    },
+    "tests/gate0/unit/test_evidence_seal.py": {
+      "a06_blob": "cb6be81ca09319081e02b7f27da343c72fa7254f",
+      "a05_blob": "1f6a36434d590fc2f40d8897ced3f39d711fb993",
+      "finding": "A06 carries seal behavior and downstream compatibility assertions; A05 has only its narrow API/AST checks. A06's downstream Task-10 manifest additions and Task-9 fixture support are not present in A05's candidate tree."
+    },
+    "tests/gate0/unit/evidence_dag_interface_manifest.py": {
+      "a06_blob": "1e8e91a92a36c6f28694e4b31e043ea388ce67ae",
+      "a05_blob": "89aeef455d55fc84cb085fcdf82d0770185f6666",
+      "finding": "A05 does not contain A06's successor_downstream manifest surface required by frozen Task-10 assertions."
+    }
+  },
+  "focused_tests": [
+    {
+      "candidate_under_test": "A05",
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "result": "283 passed in 123.49s",
+      "note": "Ran in a detached temporary worktree at the exact A05 commit with its own tests; this confirms A05's local focused suites, not A06 compatibility."
+    },
+    {
+      "candidate_under_test": "A05 product tree with exact A06 tests overlaid only in the temporary test worktree",
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_h3_a06_task9_adversarial.py",
+      "result": "23 failed, 11 passed in 37.18s",
+      "representative_failures": [
+        "A06 expected refusal on malformed canonical identity bytes; A05 sealer did not raise.",
+        "A06 S7 tree-drift injection hooks mismatched A05 _git_input signature and surfaced TypeError.",
+        "A06 publication-lock/object-pack safety assertions failed because A05 implementation has no _publication_lock, os/Path pack path, or publication outcome API.",
+        "A06 normal-seal test expected SealResult.outcome, absent from A05 result type.",
+        "A06 Task-10 downstream tests failed because successor_downstream is absent from A05 manifest.",
+        "A06 cross-context test expected _claim_n4a_handoff, absent from A05 boundary module."
+      ]
+    },
+    {
+      "candidate_under_test": "A05 product tree with A06 Task-9 test file alone, A05 original test support",
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q <A06 test_h3_a06_task9_adversarial.py>",
+      "result": "collection error: cannot import _seal_module from A05 test_evidence_seal.py",
+      "note": "The A06 adversarial test requires A06 fixture/support surface not shipped by A05."
+    }
+  ],
+  "limitations": [
+    "No A06 candidate files or product files were modified.",
+    "The A06 suite run used exact A06 test blobs copied temporarily into a detached A05 test worktree; temporary overlay files were removed/restored afterward.",
+    "The full A06 focused 312-test suite was not rerun on A05 because its A06 seal fixture suite has multiple demonstrated contract/API failures against A05."
+  ],
+  "disposition_basis": "INCOMPATIBLE: exact A06 frozen regression and Task-10 surfaces do not pass or exist against the accepted A05 predecessor implementation. A06 would require a new reconciled candidate/contract decision; this lane made no such changes."
+}

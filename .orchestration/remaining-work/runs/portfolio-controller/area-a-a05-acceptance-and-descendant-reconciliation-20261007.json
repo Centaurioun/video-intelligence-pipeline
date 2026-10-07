@@ -1,0 +1,37 @@
+{
+  "schema_version": "remaining-work-area-a-reconciliation.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "base_controller_head": "05ced5e7b9b493a8a1bef80cbd6c7438548231ea",
+  "canonical_main_observed": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "h3_a05": {
+    "disposition": "VERIFIED",
+    "candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+    "build_handoff": ".orchestration/remaining-work/runs/H3-A05/handoff.json",
+    "feature_review": ".orchestration/remaining-work/runs/H3-A05/reviews/feature-review-20261007.json",
+    "review_verdict": "NO_FINDINGS",
+    "exact_verification": ".orchestration/remaining-work/runs/H3-A05/verifications/exact-verification-20261007.json",
+    "verification_verdict": "VERIFIED",
+    "focused_tests": "135 passed; independent focused reproduction 3 passed",
+    "tdd_red": "NOT_OBSERVED",
+    "contract_deltas": []
+  },
+  "h3_a06": {
+    "disposition": "PARKED",
+    "historical_candidate_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "compatibility_verdict": "INCOMPATIBLE",
+    "receipt": ".orchestration/remaining-work/runs/H3-A06/compatibility-requalification-20261007.json",
+    "problem_id": "H3-A06-PREDECESSOR-COMPAT-001"
+  },
+  "h3_a07": {
+    "disposition": "PARKED",
+    "historical_candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "compatibility_verdict": "INCOMPATIBLE",
+    "receipt": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-20261007.json",
+    "problem_id": "H3-A07-PREDECESSOR-COMPAT-001"
+  },
+  "canonical_main_integration": false,
+  "gate_promotion": false,
+  "owner_action_required": true,
+  "required_authority": "Authorize a reconciled H3-A06 implementation candidate based on accepted H3-A05, confined to the existing A06 frozen core/write domain and current consumed contracts, including any contract amendment only if exact evidence proves required. Then fresh-verify A06 and requalify/rematerialize A07. Existing A04/A05 authorization permits only non-mutating downstream compatibility checks."
+}

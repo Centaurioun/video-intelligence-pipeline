@@ -1,0 +1,46 @@
+{
+  "task": "H3-A05",
+  "lane": "H3-A05-BUILD-H4-MAIN-01",
+  "status": "BUILD_GREEN",
+  "branch": "execution/h3-a05-owner-lineage-20261007",
+  "base_sha": "23662520feb16043ef912532fcca2cd462c23d69",
+  "base_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+  "candidate_generation": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "candidate_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+  "changed_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "consumed_contracts": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "contract_deltas": [],
+  "tests": [
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py",
+      "result": "PASS: 135 passed"
+    },
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit",
+      "result": "PASS: 1520 passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    },
+    {
+      "command": "python3 -m py_compile src/gate0/feasibility/macos_stage_b_evidence_seal.py tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py",
+      "result": "PASS"
+    }
+  ],
+  "tdd_red": "NOT_OBSERVED: the assigned worktree lacked .venv-gate0; the initial prescribed invocation failed before collection. Focused and broad tests passed using the existing sibling checkout Gate-0 venv. The pre-implementation behavioral RED was not recorded.",
+  "problems": [],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A05/handoff.json",
+  "unlocks": [],
+  "push_status": "NOT_PUSHED_BY_ASSIGNMENT"
+}

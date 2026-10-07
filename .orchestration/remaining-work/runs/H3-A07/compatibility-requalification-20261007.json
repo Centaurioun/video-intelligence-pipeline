@@ -1,0 +1,84 @@
+{
+  "schema_version": "h3-compatibility-requalification.v1",
+  "TASK": "H3-A07-COMPAT-REQUAL-20261007",
+  "STATUS": "INCOMPATIBLE",
+  "VERDICT": "INCOMPATIBLE",
+  "BASE_SHA": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+  "HEAD_SHA": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+  "CANDIDATE_GENERATION": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+  "CANDIDATE": {
+    "sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc"
+  },
+  "A05": {
+    "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "tree": "5653314ba59daa818394f78ff127d23e7c57e073",
+    "accepted_predecessor": true
+  },
+  "A06": {
+    "sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+    "candidate_is_a07_parent": true,
+    "result_required_before_a07_requalification": true
+  },
+  "CHANGED_PATHS": [
+    "tests/gate0/unit/test_evidence_projection.py (A07 candidate change)"
+  ],
+  "LINEAGE_EVIDENCE": {
+    "a05_is_ancestor_of_a07": false,
+    "a06_is_ancestor_of_a07": true,
+    "a05_candidate_changes_relative_to_a06": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "blob_ids": {
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py": {
+        "a06": "5efca26355dd29077f0bd87d92235046b3801acc",
+        "a05": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+        "a07": "5efca26355dd29077f0bd87d92235046b3801acc"
+      },
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py": {
+        "a06": "aa10f5fb0cc26cafa018bdc1808bc7caf178ad37",
+        "a05": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+        "a07": "aa10f5fb0cc26cafa018bdc1808bc7caf178ad37"
+      },
+      "tests/gate0/unit/test_evidence_boundary.py": {
+        "a06": "a13f6232ab77804e6cf81098a6f68fd71cf6b89e",
+        "a05": "53398dbafe2e105fd1d4e9088160ec8fc61d0a11",
+        "a07": "c80e6cf4986c2aa635cc9f989ddc5b041a6aa60c"
+      },
+      "tests/gate0/unit/test_evidence_seal.py": {
+        "a06": "cb6be81ca09319081e02b7f27da343c72fa7254f",
+        "a05": "1f6a36434d590fc2f40d8897ced3f39d711fb993",
+        "a07": "24ce18f867c79bebf4c0384d912ccab14ea0fa13"
+      }
+    },
+    "interpretation": "A07 descends from the old A06 candidate, while accepted A05 has different boundary/seal source and test blobs. A07 therefore does not represent the accepted A05 predecessor lineage. Because A07 has a hard build dependency on A06, requalify A06 on the accepted A05 lineage first, then requalify/rematerialize A07 against that exact A06 result."
+  },
+  "CONSUMED_CONTRACT_FINGERPRINTS": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "CONTRACT_DELTAS": [],
+  "FOCUSED_TESTS": [
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py -k 'projection_fixture_does_not_supply_expected_values_to_verifier'",
+      "result": "2 passed, 150 deselected in 1.58s",
+      "scope_note": "Confirms the A07-only projection oracle passes on its frozen candidate; does not establish compatibility with the A05 changed blobs or the required A06 requalification."
+    }
+  ],
+  "LIMITATIONS": [
+    "No combined A05/A06/A07 candidate exists in this read-only compatibility lane.",
+    "No A06 requalification against accepted A05 was available; A07 hard-dependency compatibility is therefore not established.",
+    "No product files were modified and no rebase, merge, or candidate mutation was performed."
+  ],
+  "PROBLEMS": ["A07 candidate lineage excludes accepted A05 blob changes; requires A06 requalification first"],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-20261007.json",
+  "UNLOCKS": [],
+  "PUSH_STATUS": "NOT_PUSHED_CHILD_LANE_LOCAL"
+}

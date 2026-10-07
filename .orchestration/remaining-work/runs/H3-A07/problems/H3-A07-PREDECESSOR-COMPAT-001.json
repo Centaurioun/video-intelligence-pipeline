@@ -1,0 +1,23 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-A07-PREDECESSOR-COMPAT-001",
+  "task_id": "H3-A07",
+  "status": "BLOCKED_UPSTREAM_AUTHORITY_REQUIRED",
+  "severity": "STALE_PREDECESSOR_LINEAGE",
+  "classification": "A07_DOES_NOT_CONTAIN_ACCEPTED_A05_BLOBS",
+  "summary": "The historical H3-A07 candidate descends from the old A06 candidate and retains different boundary/seal source and test blobs from accepted H3-A05. A07 compatibility cannot be established until a reconciled A06 candidate exists.",
+  "evidence": {
+    "a05_candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "a06_historical_candidate_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "a07_historical_candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "compatibility_receipt": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-20261007.json",
+    "a05_is_ancestor_of_a07": false
+  },
+  "affected_descendants": [
+    "H3-A07",
+    "H3-G01",
+    "H3-G03"
+  ],
+  "bounded_next_action": "Wait for owner-authorized H3-A06 reconciliation, then requalify H3-A07 against that exact candidate; no A07 code mutation is authorized in this disposition.",
+  "owner_action_required": true
+}

@@ -1,0 +1,24 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-A06-PREDECESSOR-COMPAT-001",
+  "task_id": "H3-A06",
+  "status": "OPEN_OWNER_AUTHORITY_REQUIRED",
+  "severity": "PREDECESSOR_INCOMPATIBILITY",
+  "classification": "A05_A06_API_AND_BLOB_DIVERGENCE",
+  "summary": "The previously verified H3-A06 candidate is incompatible with accepted H3-A05 candidate bf7e68e856cc64ddc5ca86be8172331320f77e74. The exact A06 seal/adversarial tests run against A05 produced 23 failures and 11 passes; the candidate has a materially different seal API and missing Task-10 manifest surface.",
+  "evidence": {
+    "a05_candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "a05_candidate_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+    "a06_historical_candidate_sha": "1d53b3ece46c93bb02dac64298087b55febd30cb",
+    "a06_historical_candidate_tree": "97bc06a01be08896499f748ff127d23e7c57e073",
+    "compatibility_receipt": ".orchestration/remaining-work/runs/H3-A06/compatibility-requalification-20261007.json",
+    "focused_result": "23 failed, 11 passed for A06 seal and Task-9 adversarial tests over A05 product tree",
+    "contract_fingerprints_unchanged": true
+  },
+  "affected_descendants": [
+    "H3-A06",
+    "H3-A07"
+  ],
+  "bounded_next_action": "Owner authorization is required to create a reconciled H3-A06 candidate on the accepted A05 lineage, with exact write scope and unchanged contract boundary, followed by fresh A06/A07 verification. Existing authority permits compatibility requalification only.",
+  "owner_action_required": true
+}
