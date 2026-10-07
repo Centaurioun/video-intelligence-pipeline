@@ -39,6 +39,14 @@
     {
       "ref": "refs/heads/controller/area/G",
       "sha": "4a93bdb06f82aec0bbe8b9baf5849fc61cfdf189"
+    },
+    {
+      "ref": "refs/heads/controller/area/A",
+      "sha": "5944b2508db0f9a42a51a673b03b511be4f78640"
+    },
+    {
+      "ref": "refs/heads/execution/h3-a06-a05-successor-20261007",
+      "sha": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a"
     }
   ],
   "active_tasks": [],
@@ -46,6 +54,7 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0010.json",
     ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0009.json",
     ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0008.json",
     ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0007.json",
@@ -747,7 +756,8 @@
     "c05_verification_receipt_ref": "refs/heads/verify/h3-c05-areaC-20261007-0002@965cc90799be3c1153b28ff5e3c287dc76557938:.orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json",
     "c05_portfolio_watch_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0009.json",
     "portfolio_handoff_current_disposition": "Portfolio authority 79965646 records H3-C05 VERIFIED at exact candidate 8058309f; Area-C handoff remains the preserved evidence source.",
-    "portfolio_g_convergence_status": "G controller 4a93bdb0 reconciled authority 24f63360 at 2026-10-07T08:33:35Z; its watcher recovered after transient SSH-agent fetch failures and the existing watcher remains live. H3-D05 is VERIFIED at 766a0421/tree 1e46eb89; H3-A06 remains READY, with durable execution checkpoint 5c021598/tree ee6cd37 but no accepted candidate observed; H3-A07 remains PARKED pending accepted A06 and fresh exact compatibility requalification. G gate is NOT_READY; Area-C convergence-clean remains NOT_DECLARED. C remains WAITING_EXTERNAL_DEPENDENCY."
+    "portfolio_g_convergence_status": "Freshly reconciled authority 24f63360: H3-B05 VERIFIED/adopted, H3-C04 VERIFIED, H3-C05 VERIFIED at 8058309f/tree 3c44fb9e with durable Area-C portfolio handoff. Area-A execution candidate a4596570/tree 32ae7aaf is remotely reachable at branch head f4d81e5f; generation-3 review ACCEPT and 294 focused tests are recorded, but its exact verification record remains BUILD_GREEN_REVIEW_ACCEPTED_REMOTE_PENDING and Atlas still lists A06 READY without an accepted candidate. A07 remains PARKED; G is NOT_READY and Area-C convergence-clean is NOT_DECLARED. C remains WAITING_EXTERNAL_DEPENDENCY.",
+    "a06_monitoring_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0010.json"
   },
   "open_owner_boundary_ids": []
 }

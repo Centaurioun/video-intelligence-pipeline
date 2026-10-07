@@ -1,0 +1,77 @@
+{
+  "schema_version": "area-convergence-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-CONVERGENCE-WATCH-20261007-0010",
+  "area": "C",
+  "observed_at_utc": "2026-10-07T09:08:14Z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority": {
+    "main": {
+      "ref": "refs/heads/main",
+      "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    },
+    "remaining_work": {
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8"
+    },
+    "area_c": {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "a4ac808cd06288607202acd9df85cf6638849472"
+    },
+    "area_g": {
+      "ref": "refs/heads/controller/area/G",
+      "sha": "4a93bdb06f82aec0bbe8b9baf5849fc61cfdf189"
+    },
+    "area_a": {
+      "ref": "refs/heads/controller/area/A",
+      "sha": "5944b2508db0f9a42a51a673b03b511be4f78640"
+    }
+  },
+  "portfolio_authority": {
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "canonical_adoption_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json"
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "area_portfolio_handoff": ".orchestration/area-control/C/ledger/c05-areaC-portfolio-handoff-20261007-0002.json"
+    },
+    "H3-A06": {
+      "state": "READY",
+      "accepted_candidate": null,
+      "execution_candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+      "execution_candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+      "execution_ref": "refs/heads/execution/h3-a06-a05-successor-20261007",
+      "fetched_execution_ref_head": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
+      "review": "ACCEPT; generation 3, exact candidate SHA/tree",
+      "focused_tests": "294 passed",
+      "exact_verification_record_status": "BUILD_GREEN_REVIEW_ACCEPTED_REMOTE_PENDING",
+      "remote_fetchback_record": "PENDING in candidate verification record; execution ref fetch independently observed at f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a"
+    },
+    "H3-A07": {
+      "state": "PARKED",
+      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001"
+    }
+  },
+  "convergence": {
+    "G_controller_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "G_watch_authority_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+    "G_last_observed_at_utc": "2026-10-07T08:33:35Z",
+    "G_gate_result": "NOT_READY",
+    "blocker": "H3-A07 remains PARKED pending accepted H3-A06 and fresh compatibility requalification.",
+    "area_c_convergence_clean": "NOT_DECLARED"
+  },
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "product_code_work": false,
+  "canonical_main_mutated": false,
+  "global_remaining_work_authority_mutated": false,
+  "historical_receipts_modified": false,
+  "next_action": "Wait for Portfolio to adopt/freshly reconcile H3-A06, then observe H3-A07 requalification and G convergence disposition. Do not dispatch C product work or D02."
+}
