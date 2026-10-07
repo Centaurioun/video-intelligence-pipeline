@@ -15,7 +15,7 @@
     "H3-G02",
     "H3-G03"
   ],
-  "bounded_next_action": "Area-G must determine whether exact isolated predecessor delta is covered; escalate only if an A-owned bounded artifact is needed.",
+  "bounded_next_action": "Area-G to first materialize the exact accepted A06 predecessor closure, then derive and apply only the accepted A07 delta under its frozen write domain; preserve exact A05/A06/A07 lineage and record parity before closing this Problem.",
   "owner_action_required": false,
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
