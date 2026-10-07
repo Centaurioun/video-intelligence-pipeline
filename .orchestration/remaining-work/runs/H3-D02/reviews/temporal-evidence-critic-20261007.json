@@ -1,0 +1,33 @@
+{
+  "schema_version": "remaining-work-feature-review.v1",
+  "review_id": "H3-D02-temporal-evidence-critic-20261007",
+  "task_id": "H3-D02",
+  "review_scope": "temporal and evidence semantics for query modality envelopes, retrieval adapter, and CLI parsing",
+  "base_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+  "candidate_sha": "307688fed3ab5f5c60b17d6c7c7d3aa7304c0aac",
+  "candidate_tree": "a442e347b7be3201a54657a22ef5129327a9c41e",
+  "changed_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/query_modality.py",
+    "src/vip_fvs/retrieval_adapter.py",
+    "tests/vip_fvs/unit/test_query_modality.py"
+  ],
+  "disposition": "APPROVE",
+  "findings": [],
+  "observations": [
+    "CoarseReferenceInterval is explicitly documented and serialized as non-binding reference-asset seconds, with no source_pts, evidence-class, binding-eligibility, or edit-boundary field.",
+    "ReferenceQuery requires opaque reference, provenance, and source-revision references; path-like identity shortcuts and embedded non-string bytes are rejected.",
+    "Reference modality envelopes are constrained to DECLARED and NOT_AVAILABLE; executable support cannot be inferred from vector dimensions.",
+    "The CLI parses and gates the complete envelope before constructing runtime/index objects; IMAGE_REFERENCE and VIDEO_REFERENCE fail closed without text fallback.",
+    "The retrieval adapter validates unsupported modalities before generation-spec construction, source binding access, embedding, querying, or index mutation.",
+    "No code path in the reviewed diff converts reference intervals into source-native timestamps, MEASURED evidence, exact edit intervals/boundaries, or editorial decisions."
+  ],
+  "verification": {
+    "candidate_head_verified": true,
+    "candidate_tree_verified": true,
+    "changed_paths_within_reviewed_candidate": true,
+    "contract_read": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md",
+    "review_method": "exact-base diff and targeted source/test inspection",
+    "tests_run": false
+  }
+}

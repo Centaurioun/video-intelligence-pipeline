@@ -1,0 +1,48 @@
+{
+  "schema_version": "remaining-work-feature-review.v1",
+  "task_id": "H3-D02",
+  "review_type": "final_feature_review",
+  "reviewer": "Code Reviewer",
+  "candidate": {
+    "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+    "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+    "parent_sha": "307688fed3ab5f5c60b17d6c7c7d3aa7304c0aac",
+    "original_task_base_sha": "8058309f"
+  },
+  "verdict": "APPROVE",
+  "findings": [],
+  "scope_checks": {
+    "candidate_paths_from_task_base": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/query_modality.py",
+      "src/vip_fvs/retrieval_adapter.py",
+      "tests/vip_fvs/unit/test_query_modality.py"
+    ],
+    "final_fix_paths_from_integration_parent": [
+      "src/vip_fvs/query_modality.py",
+      "tests/vip_fvs/unit/test_query_modality.py"
+    ],
+    "scope_matches_frozen_domain": true
+  },
+  "review_checks": {
+    "typed_frozen_envelopes": "PASS",
+    "text_normalization_and_legacy_retrieval_compatibility": "PASS",
+    "unsupported_reference_execution_fails_before_runtime_or_index_effects": "PASS_BY_CODE_INSPECTION",
+    "capability_and_availability_are_not_inferred_from_dimensions_or_provider": "PASS",
+    "reference_provenance_and_path_identity_guard": "PASS",
+    "coarse_interval_is_nonbinding_and_not_source_pts": "PASS",
+    "no_media_decode_upload_provider_fusion_or_query_routing_added": "PASS",
+    "windows_drive_relative_path_rejected": "PASS"
+  },
+  "verification": {
+    "diff_check": "PASS",
+    "focused_pytest": "NOT_RUN_ENVIRONMENT_MISSING",
+    "test_command": "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_query_modality.py tests/vip_fvs/integration/test_cli.py tests/vip_fvs/integration/test_multi_source_retrieval.py",
+    "test_command_error": "zsh:1: no such file or directory: .venv-gate0/bin/python; system python3 has no pytest module",
+    "candidate_sha_tree_revalidated": true
+  },
+  "review_worktree": "/Users/yusuf/.codex/worktrees/h3-d02-final-feature-review-20261007",
+  "limitations": [
+    "Focused runtime tests could not be executed because the prescribed .venv-gate0 interpreter is absent from this worktree and the available system Python has no pytest installation."
+  ]
+}

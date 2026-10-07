@@ -1,0 +1,69 @@
+{
+  "schema_version": "remaining-work-parallel-dispatch.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "task_id": "H3-D02",
+  "status": "DISPATCHED",
+  "candidate_base_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+  "candidate_base_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+  "controller_authority_sha": "cdc4896e6f54d0824092d0a1e8e11295bdc1b6ad",
+  "launch_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
+  "launch_preflight_packet": "PASS",
+  "launch_preflight_workspace": "PASS",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "shared_paths_disjoint": true,
+  "heavy_resource_use": false,
+  "canonical_main_mutation": false,
+  "execution_branch_push_required_after_integration": true,
+  "lanes": [
+    {
+      "lane_id": "H3-D02-ENVELOPE-20261007",
+      "branch": "execution/h3-d02-envelope-20261007",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-d02-envelope-20261007",
+      "base_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "write_paths": [
+        "src/vip_fvs/query_modality.py"
+      ],
+      "mode": "CANDIDATE_WRITE",
+      "status": "RUNNING"
+    },
+    {
+      "lane_id": "H3-D02-ADAPTER-20261007",
+      "branch": "execution/h3-d02-adapter-20261007",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-d02-adapter-20261007",
+      "base_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "write_paths": [
+        "src/vip_fvs/retrieval_adapter.py"
+      ],
+      "mode": "CANDIDATE_WRITE",
+      "status": "RUNNING"
+    },
+    {
+      "lane_id": "H3-D02-CLI-20261007",
+      "branch": "execution/h3-d02-cli-20261007",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-d02-cli-20261007",
+      "base_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "write_paths": [
+        "src/vip_fvs/cli.py"
+      ],
+      "mode": "CANDIDATE_WRITE",
+      "status": "RUNNING"
+    },
+    {
+      "lane_id": "H3-D02-TESTS-20261007",
+      "branch": "execution/h3-d02-tests-20261007",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-d02-tests-20261007",
+      "base_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "write_paths": [
+        "tests/vip_fvs/unit/test_query_modality.py"
+      ],
+      "mode": "CANDIDATE_WRITE",
+      "status": "RUNNING"
+    }
+  ],
+  "materialized_dependency": {
+    "task_id": "H3-C05",
+    "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+  }
+}

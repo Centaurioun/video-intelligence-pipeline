@@ -373,6 +373,24 @@
       "fingerprint": "25af12177acb56f7a1cc6e431726003038b29fa4",
       "kind": "GIT_BLOB",
       "source": "src/vip_fvs/cli.py@8058309f465d87cb2b468e830cdb711a20ad59b4"
+    },
+    {
+      "id": "vip_fvs_query_modality",
+      "fingerprint": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+      "source": "src/vip_fvs/query_modality.py@05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "kind": "GIT_BLOB"
+    },
+    {
+      "id": "vip_fvs_retrieval_adapter_query_envelope",
+      "fingerprint": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+      "source": "src/vip_fvs/retrieval_adapter.py@05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "kind": "GIT_BLOB"
+    },
+    {
+      "id": "vip_fvs_cli_query_modality",
+      "fingerprint": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+      "source": "src/vip_fvs/cli.py@05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "kind": "GIT_BLOB"
     }
   ]
 }

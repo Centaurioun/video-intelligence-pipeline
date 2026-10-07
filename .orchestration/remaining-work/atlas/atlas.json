@@ -2692,8 +2692,26 @@
       "title": "Add an explicit retrieval query-modality envelope and future image/video-reference seams without provider/model expansion",
       "parent_id": "H2-D1",
       "weight": 2,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+        "prompt_core_version": "h3-d02-core-v1.0.1",
+        "overlay_version": "h3-d02-current-main-c05-materialized-overlay-v1.0.0-20261007",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+          "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+          "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+          "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62",
+          "vip_fvs_query_modality": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+          "vip_fvs_retrieval_adapter_query_envelope": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+          "vip_fvs_cli_query_modality": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+        },
+        "execution_candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "feature_review_ref": ".orchestration/remaining-work/runs/H3-D02/reviews/final-feature-review-20261007.json",
+        "temporal_review_ref": ".orchestration/remaining-work/runs/H3-D02/reviews/temporal-evidence-critic-20261007.json"
+      },
       "dependencies": [
         {
           "node_id": "H3-C05",
@@ -2722,7 +2740,20 @@
           "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
         }
       ],
-      "produced_contracts": [],
+      "produced_contracts": [
+        {
+          "id": "vip_fvs_query_modality",
+          "fingerprint": "7db721771a0cadfa0961ef6ce1f6386c17604878"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter_query_envelope",
+          "fingerprint": "0f0268d83da4ff6c06c45ad54d85070071d6e155"
+        },
+        {
+          "id": "vip_fvs_cli_query_modality",
+          "fingerprint": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+        }
+      ],
       "write_domain": [
         "src/vip_fvs/retrieval_adapter.py",
         "src/vip_fvs/query_modality.py",
@@ -2735,7 +2766,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md",
       "prompt_core_sha256": "cc4a963c8c57eb88429be78eaa4b418fd8747682feebde305d62e6e4d3b3baf0",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-D02/overlay.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-D02/fresh-verification-20261007/verification.json",
       "problem_ids": [],
       "unlocks": [
         "H3-D05"
@@ -2882,7 +2913,7 @@
       "title": "Build benchmark-ready local harness on synthetic/generated fixtures only; no real benchmark or winner claim",
       "parent_id": "H2-D2",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -2948,6 +2979,9 @@
   "contract_fingerprints": {
     "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
     "vip_fvs_multi_source_retrieval": "0e0487815de35efb4050bde6577c6db324148c2e",
-    "vip_fvs_cli_multi_source_query": "25af12177acb56f7a1cc6e431726003038b29fa4"
+    "vip_fvs_cli_multi_source_query": "25af12177acb56f7a1cc6e431726003038b29fa4",
+    "vip_fvs_query_modality": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+    "vip_fvs_retrieval_adapter_query_envelope": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+    "vip_fvs_cli_query_modality": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
   }
 }

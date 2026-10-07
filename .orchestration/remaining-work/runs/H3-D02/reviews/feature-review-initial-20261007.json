@@ -1,0 +1,55 @@
+{
+  "schema_version": "remaining-work-feature-review.v1",
+  "task_id": "H3-D02",
+  "run_id": "H3-D02-FEATURE-REVIEW-20261007",
+  "review_type": "feature_level_code_review",
+  "disposition": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+  "candidate": {
+    "base_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+    "head_sha": "307688fed3ab5f5c60b17d6c7c7d3aa7304c0aac",
+    "tree": "a442e347b7be3201a54657a22ef5129327a9c41e",
+    "direct_parent_sha": "5571133f5759c2f39ce5ddf6b2f8746019100f01",
+    "base_is_ancestor": true,
+    "changed_paths": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/query_modality.py",
+      "src/vip_fvs/retrieval_adapter.py",
+      "tests/vip_fvs/unit/test_query_modality.py"
+    ],
+    "changed_path_scope": "PASS: exact diff from specified base contains only the four expected paths"
+  },
+  "contract_review": {
+    "frozen_core": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md",
+    "overlay": ".orchestration/remaining-work/prompts/H3-D02/overlay.json",
+    "backward_compatible_text": "PASS: legacy str/sequence retrieval remains available; TEXT envelopes normalize whitespace, round-trip, and route to existing text query behavior.",
+    "reference_fail_closed": "PASS: IMAGE_REFERENCE and VIDEO_REFERENCE envelopes must remain DECLARED/NOT_AVAILABLE; retrieval rejects them before generation construction, source-binding access, embedding, query, or index access. CLI gates the envelope before runtime construction.",
+    "capability_and_modality": "PASS: execution requires explicit TEXT + EXECUTABLE + AVAILABLE; reference modality constructor rejects executable capability. Equal dimensions and provider/model identity are not used to infer support.",
+    "reference_identity_and_provenance": "PASS with low suggestion: reference ID and both provenance/source revision references are required; embedded bytes and common path/URI forms are rejected; references carry no media bytes.",
+    "temporal_semantics": "PASS: coarse intervals are finite, positive, seconds-only metadata and do not add measured/source-PTS/edit-boundary claims.",
+    "unsupported_scope": "PASS by inspection: no encoders, provider clients, uploads, media decoding, fallback, fusion, or cross-modality execution added."
+  },
+  "findings": [
+    {
+      "id": "H3-D02-REVIEW-001",
+      "priority": "SUGGESTION",
+      "severity": "LOW",
+      "blocking": false,
+      "location": "src/vip_fvs/query_modality.py:193-197",
+      "summary": "Make drive-relative path rejection platform-independent.",
+      "why": "Path(value).drive is host-platform dependent. On POSIX, a Windows drive-relative locator such as C:clip.mp4 has no slash and Path(value).drive is empty, so it is accepted as a reference ID even though the helper documents rejecting OS path shortcuts.",
+      "suggestion": "Recognize Windows drive prefixes independent of host OS (and add a focused test for C:clip.mp4) while retaining valid opaque IDs."
+    }
+  ],
+  "verification": {
+    "exact_candidate_identity": "PASS",
+    "exact_base_ancestry": "PASS",
+    "changed_path_scope": "PASS",
+    "static_review": "PASS",
+    "focused_tests": "NOT_RUN_IN_REVIEW_LANE",
+    "test_review_note": "Inspected the added unit tests; they meaningfully cover text normalization/round trip and legacy retrieval, reference field/path/bytes validation, fail-before-effects behavior for both reference modalities, explicit capability restrictions, and coarse interval boundaries.",
+    "diff_check": "PASS"
+  },
+  "review_scope": "Exact H3-D02 candidate 307688fed3ab5f5c60b17d6c7c7d3aa7304c0aac against base 8058309f465d87cb2b468e830cdb711a20ad59b4 and frozen core v1.0.1 with its launch overlay.",
+  "review_worktree": "/Users/yusuf/.codex/worktrees/h3-d02-integration-20261007",
+  "push_status": "NOT_PUSHED"
+}

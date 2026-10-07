@@ -1,0 +1,102 @@
+{
+  "schema_version": "remaining-work-fresh-verification.v1",
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "lane_id": "H3-D02-EXACT-VERIFY-20261007",
+  "task_id": "H3-D02",
+  "status": "VERIFIED_PASS",
+  "verdict": "VERIFIED_PASS",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "materialized_dependency_candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+  "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+  "candidate_tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+  "candidate_content_unchanged": true,
+  "branch": "execution/h3-d02-integration-20261007",
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md",
+    "version": "h3-d02-core-v1.0.1",
+    "sha256": "cc4a963c8c57eb88429be78eaa4b418fd8747682feebde305d62e6e4d3b3baf0"
+  },
+  "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-D02/overlay.json",
+  "launch_preflight_packet": "PASS at exact main base",
+  "launch_preflight_workspace": "PASS on exact task base before implementation",
+  "dependencies": {
+    "H3-C05": "8058309f465d87cb2b468e830cdb711a20ad59b4"
+  },
+  "consumed_contracts": [
+    {
+      "id": "canonical_contracts",
+      "frozen": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "candidate_base_blob": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "status": "MATCH"
+    },
+    {
+      "id": "vip_fvs_retrieval_adapter",
+      "frozen": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "candidate_base_blob": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "status": "MATCH"
+    },
+    {
+      "id": "gate1_benchmark_spec",
+      "frozen": "0ee6fee4851a8087f63aba12f626b513c5563915",
+      "candidate_base_blob": "0ee6fee4851a8087f63aba12f626b513c5563915",
+      "status": "MATCH"
+    },
+    {
+      "id": "gate1_synthetic_plan",
+      "frozen": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+      "candidate_base_blob": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+      "status": "MATCH"
+    },
+    {
+      "id": "execution_bootstrap_handoff",
+      "frozen": "ce96d0cead988a48fa3b3387fac029309f8baf62",
+      "candidate_base_blob": "ce96d0cead988a48fa3b3387fac029309f8baf62",
+      "status": "MATCH"
+    }
+  ],
+  "produced_contracts": [
+    {
+      "id": "vip_fvs_query_modality",
+      "fingerprint": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+      "candidate_blob": "7db721771a0cadfa0961ef6ce1f6386c17604878",
+      "status": "MATCH"
+    },
+    {
+      "id": "vip_fvs_retrieval_adapter_query_envelope",
+      "fingerprint": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+      "candidate_blob": "0f0268d83da4ff6c06c45ad54d85070071d6e155",
+      "status": "MATCH"
+    },
+    {
+      "id": "vip_fvs_cli_query_modality",
+      "fingerprint": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+      "candidate_blob": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+      "status": "MATCH"
+    }
+  ],
+  "focused_command": "pytest: tests/vip_fvs/unit/test_query_modality.py plus retrieval adapter, CLI, product query, C05 retrieval, local semantic/index, source adapter, and lifecycle suites",
+  "focused_result": "83 passed in 0.60s",
+  "preimplementation_red": "7 tests failed in bodies on exact C05 base because query_modality was absent",
+  "review_suggestion_red_green": "2 C:clip.mp4 cases failed before fix; 83-case combined suite passed after drive-prefix validation",
+  "cli_help": "PASS for query-local and query-multi; typed reference fields explicit",
+  "py_compile": "PASS",
+  "diff_check": "PASS",
+  "scoped_high_confidence_secret_scan": "PASS_NO_MATCHES",
+  "feature_review": {
+    "verdict": "APPROVE",
+    "receipt_commit": "e2039a242b38278db543e16d26c6ec8f9847bd96",
+    "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+    "receipt_ref": ".orchestration/remaining-work/runs/H3-D02/reviews/final-feature-review-20261007.json"
+  },
+  "temporal_review": {
+    "verdict": "APPROVE",
+    "receipt_commit": "a2bf1725024c2361ec9c4d1dbe4817a4deaef96e",
+    "reviewed_candidate_sha": "307688fed3ab5f5c60b17d6c7c7d3aa7304c0aac",
+    "note": "Final feature review inspected unchanged temporal surfaces on exact final candidate."
+  },
+  "workspace_verifier": "FAIL with four global checks: non-main branch; reference-pack source/map integrity; prototype .env.local absent; old source-authorization audit flags Gate-0 files including query_modality. Candidate secret scan PASS.",
+  "contract_deltas": [],
+  "problem_ids": [],
+  "worktree_after_check": "clean candidate commit; separate review receipt artifact copied to controller"
+}
