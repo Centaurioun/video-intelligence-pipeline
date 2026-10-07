@@ -1,0 +1,45 @@
+{
+  "schema_version": "h3-b05-feature-review.v1",
+  "run_id": "H3-B05-review-generation-5-20261007",
+  "lane_id": "H3-B05-REVIEW-G5",
+  "status": "COMPLETE",
+  "verdict": "APPROVE",
+  "base_sha": "74773c74974ca606975ab606e27ce4ccbbead411",
+  "base_tree": "13492ccb3fee1bb6f2c30de456df3d42a1e37c1c",
+  "candidate_sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+  "candidate_tree": "b772ded2d66ea71a5a2c1e3f3f23c1645975ec7b",
+  "candidate_parent_sha": "fc4b3db701a02f47b1c51b1b36aa33c307fdde8c",
+  "worktree": "/private/tmp/h3-b05-review-g5-20261007",
+  "branch": "review/h3-b05-generation-5-20261007",
+  "write_mode": "UNIQUE_REVIEW_RECEIPT_ONLY",
+  "findings": [],
+  "review_checks": {
+    "candidate_identity": "PASS: exact SHA/tree and base ancestry confirmed.",
+    "prior_B05_FR_G01_001": "CLOSED: index-local authorization lifecycle check rejects revoked and expired values before _real_runtime; coordinator repeats validation before engine.index_source.",
+    "prior_B05_FR_G02_001": "CLOSED: revoked must have exact bool type; malformed truthy integer/string values fail closed.",
+    "prior_B05_FR_G03_001": "CLOSED: raw persisted revoked value is type-checked before the shared loader's coercion; digest-correct null/zero cases are rejected before runtime and coordinator engine use.",
+    "authorization_snapshot_and_path_replacement": "PASS: load_index_local_authorization opens once, verifies regular-file descriptor, parses raw bytes from that descriptor, rewinds it, and passes /dev/fd/<same descriptor> to the existing shared loader while the descriptor remains open. The pathname replacement regression replaces the path before shared-loader read and confirms the returned authorization remains source A from the pinned descriptor rather than replacement source B.",
+    "cli_and_coordinator_gates": "PASS: CLI invokes snapshot loader and lifecycle validator before _real_runtime; coordinator accepts path authorization through the same pinned loader and validates lifecycle immediately before engine.index_source.",
+    "lifecycle_test_coverage": "PASS: test suite covers revoked true, malformed revoked values, null/zero persisted flags, expired/malformed/timezone-naive expiry, plus valid legacy and extended authorization paths.",
+    "candidate_write_domain": "PASS: product delta is limited to src/vip_fvs/cli.py, src/vip_fvs/coordinator.py, and tests/vip_fvs/integration/test_product_index_query.py; remaining delta is H3-B05 run receipts. No pilot_authorization.py delta.",
+    "contracts_and_authority": "PASS: no contract, fingerprint, Atlas, or authority delta in candidate; architecture reconciliation memo reviewed and confines raw validation to the index-local boundary.",
+    "B_AUX_and_forbidden_activity": "PASS: no B-AUX product source in diff; no model/provider/archive workload, T4/T5, Gate promotion, canonical-main, C05, or F03 side effect was performed by this review."
+  },
+  "verification": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "result": "PASS: 49 passed in 0.68s"
+    },
+    {
+      "command": "git diff --check 74773c74974ca606975ab606e27ce4ccbbead411 2737b3499780dc66ced3cf8b06da53b63aa556b0",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --name-status 74773c74974ca606975ab606e27ce4ccbbead411..2737b3499780dc66ced3cf8b06da53b63aa556b0",
+      "result": "PASS: source changes only in cli.py, coordinator.py, and product_index_query.py; remaining paths are H3-B05 receipts."
+    }
+  ],
+  "contract_deltas": [],
+  "problems": [],
+  "push_status": "NOT_PUSHED"
+}
