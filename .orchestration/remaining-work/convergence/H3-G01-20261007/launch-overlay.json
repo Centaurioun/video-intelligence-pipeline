@@ -1,0 +1,388 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-G01",
+  "version": "g01-launch-overlay-20261007-v1.0.0",
+  "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+  "dependency_heads": {
+    "H3-A07": {
+      "state": "VERIFIED",
+      "sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+      "commit_parents": [
+        "a459657051bbd5fb5290be25ee82c44a5ab142f8"
+      ],
+      "execution_candidate_sha": null,
+      "candidate_branch": null,
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-20261007.json",
+        "refs/remotes/origin/execution/h3-a07-a06-successor-20261007:.orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06-20261007.json",
+        "refs/remotes/origin/execution/h3-a07-a06-successor-20261007:.orchestration/remaining-work/runs/H3-A07/exact-verification.json",
+        "refs/remotes/origin/execution/h3-a07-a06-successor-20261007:.orchestration/remaining-work/runs/H3-A07/feature-review.json"
+      ],
+      "produced_contracts": [],
+      "open_problem_ids": [],
+      "feature_review_state": {
+        "disposition": "ACCEPT",
+        "findings": [],
+        "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+        "ref": "refs/remotes/origin/execution/h3-a07-a06-successor-20261007:.orchestration/remaining-work/runs/H3-A07/feature-review.json"
+      }
+    },
+    "H3-B05": {
+      "state": "VERIFIED",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "commit_parents": [
+        "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+      ],
+      "execution_candidate_sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+      "candidate_branch": null,
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json"
+      ],
+      "produced_contracts": [
+        {
+          "id": "vip_fvs_coordinator",
+          "fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5"
+        },
+        {
+          "id": "vip_fvs_cli",
+          "fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
+        }
+      ],
+      "open_problem_ids": [],
+      "feature_review_state": {
+        "disposition": "APPROVE",
+        "ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json"
+      }
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "commit_parents": [
+        "39ea826396834da12067c8878a618fd271f87a84"
+      ],
+      "execution_candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "candidate_branch": null,
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
+        ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
+        ".orchestration/remaining-work/runs/H3-C05/reviews/temporal-evidence-critic-20261007.json"
+      ],
+      "produced_contracts": [
+        {
+          "id": "vip_fvs_cli_multi_source_query",
+          "fingerprint": "25af12177acb56f7a1cc6e431726003038b29fa4"
+        },
+        {
+          "id": "vip_fvs_multi_source_retrieval",
+          "fingerprint": "0e0487815de35efb4050bde6577c6db324148c2e"
+        }
+      ],
+      "open_problem_ids": [],
+      "feature_review_state": {
+        "disposition": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+        "temporal_review": "APPROVE_WITH_SUGGESTION",
+        "ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+      }
+    },
+    "H3-E05": {
+      "state": "VERIFIED",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "commit_parents": [
+        "c54bffa73d5975fcd641bb7b67b9a3bd742c298c"
+      ],
+      "execution_candidate_sha": null,
+      "candidate_branch": null,
+      "terminal_evidence_refs": [
+        ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json"
+      ],
+      "produced_contracts": [
+        {
+          "id": "vip_fvs_preview_verifier",
+          "fingerprint": "693d65be313d7c5e7552a13e17ce136c3344fc90"
+        },
+        {
+          "id": "vip_fvs_preview_qc",
+          "fingerprint": "ac71d7aafe4c60af50ab163514a5eec22eace2be"
+        },
+        {
+          "id": "vip_fvs_preview_receipt",
+          "fingerprint": "95c4de3c2d86e6b696e1edb780fe2962d6174385"
+        }
+      ],
+      "open_problem_ids": [],
+      "feature_review_state": {
+        "disposition": "NOT_OBSERVED_IN_CURRENT_TERMINAL_RECEIPT",
+        "review_debt": "Inspect candidate review evidence; record explicit review state for G03."
+      }
+    },
+    "H3-F03": {
+      "state": "VERIFIED",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "commit_parents": [
+        "c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca"
+      ],
+      "execution_candidate_sha": null,
+      "candidate_branch": null,
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+      ],
+      "produced_contracts": [],
+      "open_problem_ids": [],
+      "feature_review_state": {
+        "disposition": "APPROVE",
+        "ref": ".orchestration/remaining-work/runs/H3-F03/candidate-c9973e1e/final-review/review.json"
+      }
+    },
+    "H3-D05": {
+      "state": "VERIFIED",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "commit_parents": [
+        "e5880a85e070d52eb63ba0eaf2a74b867c576726"
+      ],
+      "execution_candidate_sha": null,
+      "candidate_branch": "refs/heads/execution/h3-d05-d04-successor-20261007",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json#d05_candidate"
+      ],
+      "produced_contracts": [],
+      "open_problem_ids": [],
+      "feature_review_state": {
+        "disposition": "APPROVE_NO_BLOCKING_FINDINGS",
+        "adversarial_review": "NO_BLOCKING_FINDINGS",
+        "ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json#d05_candidate"
+      }
+    }
+  },
+  "branch": "refs/heads/controller/area/G",
+  "worktree": "/private/tmp/area-controller-g-20261007",
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "contract_delta_analysis_input": {
+    "H3-A07": [],
+    "H3-B05": [
+      {
+        "id": "vip_fvs_coordinator",
+        "fingerprint": "18ce7f476a6d3e2ce8565645f57724b291a19ac5"
+      },
+      {
+        "id": "vip_fvs_cli",
+        "fingerprint": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
+      }
+    ],
+    "H3-C05": [
+      {
+        "id": "vip_fvs_cli_multi_source_query",
+        "fingerprint": "25af12177acb56f7a1cc6e431726003038b29fa4"
+      },
+      {
+        "id": "vip_fvs_multi_source_retrieval",
+        "fingerprint": "0e0487815de35efb4050bde6577c6db324148c2e"
+      }
+    ],
+    "H3-E05": [
+      {
+        "id": "vip_fvs_preview_verifier",
+        "fingerprint": "693d65be313d7c5e7552a13e17ce136c3344fc90"
+      },
+      {
+        "id": "vip_fvs_preview_qc",
+        "fingerprint": "ac71d7aafe4c60af50ab163514a5eec22eace2be"
+      },
+      {
+        "id": "vip_fvs_preview_receipt",
+        "fingerprint": "95c4de3c2d86e6b696e1edb780fe2962d6174385"
+      }
+    ],
+    "H3-F03": [],
+    "H3-D05": []
+  },
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": {
+      "policy": "ADAPTIVE_READY_WORK",
+      "active_read_only_lanes": 5,
+      "heavy_resource_leases": 0
+    }
+  },
+  "resolved_model_identity": "gpt-6-luna",
+  "reasoning": "medium",
+  "reconciled_at_head": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "frozen_core_ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
+  "frozen_core_version": "h3-g01-core-v1.0.0",
+  "frozen_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+  "lanes": [
+    {
+      "lane_id": "G01-H4-PATH-OVERLAP",
+      "purpose": "Compute exact file/path overlap and shared-path blob identity across the six immutable root candidate trees.",
+      "write_mode": "READ_ONLY_NO_MUTATION",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+      "branch": "refs/heads/controller/area/G",
+      "worktree": "/private/tmp/area-controller-g-20261007",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-PATH-OVERLAP.json",
+      "read_scope": [
+        "immutable candidate commits/trees and exact terminal evidence refs for H3-A07, H3-B05, H3-C05, H3-D05, H3-E05, H3-F03",
+        "current authoritative atlas and relevant contract registry/Problems/VERIFY receipts",
+        "docs/architecture/CANONICAL_CONTRACTS.md and frozen H3-G01 core"
+      ],
+      "required_handoff_fields": [
+        "STATUS",
+        "PORTFOLIO_ID",
+        "GOAL_ID",
+        "LANE_ID",
+        "BRANCH",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "CONSUMED_CONTRACT_REFS",
+        "PRODUCED_CONTRACT_DELTAS",
+        "OPEN_PROBLEM_IDS",
+        "BLOCKER",
+        "STATE_PATH"
+      ]
+    },
+    {
+      "lane_id": "G01-H4-CONTRACT-DELTA",
+      "purpose": "Reconcile produced/consumed contract fingerprints and identify only impacted descendants or required narrow reconciliation.",
+      "write_mode": "READ_ONLY_NO_MUTATION",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+      "branch": "refs/heads/controller/area/G",
+      "worktree": "/private/tmp/area-controller-g-20261007",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-CONTRACT-DELTA.json",
+      "read_scope": [
+        "immutable candidate commits/trees and exact terminal evidence refs for H3-A07, H3-B05, H3-C05, H3-D05, H3-E05, H3-F03",
+        "current authoritative atlas and relevant contract registry/Problems/VERIFY receipts",
+        "docs/architecture/CANONICAL_CONTRACTS.md and frozen H3-G01 core"
+      ],
+      "required_handoff_fields": [
+        "STATUS",
+        "PORTFOLIO_ID",
+        "GOAL_ID",
+        "LANE_ID",
+        "BRANCH",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "CONSUMED_CONTRACT_REFS",
+        "PRODUCED_CONTRACT_DELTAS",
+        "OPEN_PROBLEM_IDS",
+        "BLOCKER",
+        "STATE_PATH"
+      ]
+    },
+    {
+      "lane_id": "G01-H4-PROBLEM-VERIFY-AUDIT",
+      "purpose": "Audit current open Problems, terminal receipts, verification bindings, and feature-review debt for all six exact candidates.",
+      "write_mode": "READ_ONLY_NO_MUTATION",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+      "branch": "refs/heads/controller/area/G",
+      "worktree": "/private/tmp/area-controller-g-20261007",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-PROBLEM-VERIFY-AUDIT.json",
+      "read_scope": [
+        "immutable candidate commits/trees and exact terminal evidence refs for H3-A07, H3-B05, H3-C05, H3-D05, H3-E05, H3-F03",
+        "current authoritative atlas and relevant contract registry/Problems/VERIFY receipts",
+        "docs/architecture/CANONICAL_CONTRACTS.md and frozen H3-G01 core"
+      ],
+      "required_handoff_fields": [
+        "STATUS",
+        "PORTFOLIO_ID",
+        "GOAL_ID",
+        "LANE_ID",
+        "BRANCH",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "CONSUMED_CONTRACT_REFS",
+        "PRODUCED_CONTRACT_DELTAS",
+        "OPEN_PROBLEM_IDS",
+        "BLOCKER",
+        "STATE_PATH"
+      ]
+    },
+    {
+      "lane_id": "G01-H4-INTEGRATION-ORDER",
+      "purpose": "Falsify and derive a deterministic dependency-safe G02 candidate integration order with exact bases and allowed actions.",
+      "write_mode": "READ_ONLY_NO_MUTATION",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+      "branch": "refs/heads/controller/area/G",
+      "worktree": "/private/tmp/area-controller-g-20261007",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-INTEGRATION-ORDER.json",
+      "read_scope": [
+        "immutable candidate commits/trees and exact terminal evidence refs for H3-A07, H3-B05, H3-C05, H3-D05, H3-E05, H3-F03",
+        "current authoritative atlas and relevant contract registry/Problems/VERIFY receipts",
+        "docs/architecture/CANONICAL_CONTRACTS.md and frozen H3-G01 core"
+      ],
+      "required_handoff_fields": [
+        "STATUS",
+        "PORTFOLIO_ID",
+        "GOAL_ID",
+        "LANE_ID",
+        "BRANCH",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "CONSUMED_CONTRACT_REFS",
+        "PRODUCED_CONTRACT_DELTAS",
+        "OPEN_PROBLEM_IDS",
+        "BLOCKER",
+        "STATE_PATH"
+      ]
+    },
+    {
+      "lane_id": "G01-H4-ADVERSARIAL-CRITIC",
+      "purpose": "Try to falsify claimed no-conflict/mechanical-only conclusions and expose hidden shared-contract, stale-base, or authority conflicts.",
+      "write_mode": "READ_ONLY_NO_MUTATION",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+      "branch": "refs/heads/controller/area/G",
+      "worktree": "/private/tmp/area-controller-g-20261007",
+      "durable_state_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-ADVERSARIAL-CRITIC.json",
+      "read_scope": [
+        "immutable candidate commits/trees and exact terminal evidence refs for H3-A07, H3-B05, H3-C05, H3-D05, H3-E05, H3-F03",
+        "current authoritative atlas and relevant contract registry/Problems/VERIFY receipts",
+        "docs/architecture/CANONICAL_CONTRACTS.md and frozen H3-G01 core"
+      ],
+      "required_handoff_fields": [
+        "STATUS",
+        "PORTFOLIO_ID",
+        "GOAL_ID",
+        "LANE_ID",
+        "BRANCH",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "CONSUMED_CONTRACT_REFS",
+        "PRODUCED_CONTRACT_DELTAS",
+        "OPEN_PROBLEM_IDS",
+        "BLOCKER",
+        "STATE_PATH"
+      ]
+    }
+  ],
+  "canonical_main_integration": false,
+  "gate_promotion": false,
+  "prohibited_scope": [
+    "product source/test/schema edits",
+    "canonical main integration",
+    "provider/cloud/model activity",
+    "protected/archive media",
+    "production render/export",
+    "Gate promotion"
+  ],
+  "portfolio_id": "REMAINING_WORK_EXECUTION_ATLAS_V1",
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "run_id": "H3-G01-20261007"
+}

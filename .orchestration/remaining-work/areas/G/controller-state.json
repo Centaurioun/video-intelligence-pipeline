@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "589b4655a99b12820d400522ce755e00af2cca58",
+  "watch_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T09:18:15Z",
+  "last_observed_at_utc": "2026-10-07T09:42:24Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -26,13 +26,16 @@
   ],
   "observed_roots": {
     "H3-A07": {
-      "state": "READY",
-      "candidate_sha": null,
-      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001",
-      "problem_status": "AUTHORIZED_FRESH_REQUALIFICATION_READY",
-      "problem_ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
-      "owner_action_required": false,
-      "bounded_next_action": "Area-A must freshly requalify historical A07 against exact accepted A06 using non-mutating exact evidence; preserve historical A07 only if fully compatible, otherwise create a bounded successor within the unchanged Frozen Core/write domain and existing owner authorization."
+      "state": "VERIFIED",
+      "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+      "candidate_branch": "refs/heads/execution/h3-a07-a06-successor-20261007",
+      "remote_fetch_back_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-20261007.json",
+      "feature_review": "ACCEPT_NO_FINDINGS",
+      "focused_tests": "298 passed; interface manifest 2 passed; broad Gate-0 unit 1,535 passed",
+      "contract_deltas": [],
+      "problem_ids": []
     },
     "H3-B05": {
       "state": "VERIFIED",
@@ -79,9 +82,9 @@
       "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77"
     }
   },
-  "gate_result": "NOT_READY",
-  "gate_reason": "Current authority 589b4655a99b12820d400522ce755e00af2cca58 records H3-A06 VERIFIED at immutable candidate a459657051bbd5fb5290be25ee82c44a5ab142f8/tree 32ae7aaf5c64415ca628ce664a09e4a9f3bc8525. H3-A07 is READY but has no candidate; its historical compatibility receipt remains INCOMPATIBLE, and the current Problem authorizes Area-A to requalify against accepted A06 or create a bounded successor if needed. A07 is the only unresolved G01 hard dependency.",
-  "next_action": "Continue periodic fetches. Wait for Area-A exact H3-A07 compatibility requalification and immutable qualifying candidate, then require current VERIFIED status. Do not launch G01 until all six roots satisfy current dependency semantics with immutable candidates.",
+  "gate_result": "READY_FOR_G01_DISPATCH",
+  "gate_reason": "Current authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a records all six H3-G01 HARD_BUILD dependencies VERIFIED with exact immutable candidate SHAs/trees; the current portfolio handoff r6 mechanically recomputes G01 READY. Exact candidate/receipt references are frozen in the G01 Launch Overlay.",
+  "next_action": "Dispatch five independent read-only G01 H4 lanes concurrently under the frozen core and Launch Overlay; aggregate evidence before writing the canonical convergence matrix/resolution plan.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
   "excluded_scope": {
@@ -121,7 +124,7 @@
       "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json#d05_candidate"
     }
   },
-  "portfolio_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r5.json",
+  "portfolio_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r6.json",
   "observed_upstream_a_chain": {
     "H3-A06": {
       "state": "VERIFIED",
@@ -132,6 +135,15 @@
       "focused_verification": "294 passed",
       "review": "ACCEPT",
       "acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-acceptance-20261007.json"
+    },
+    "H3-A07": {
+      "state": "VERIFIED",
+      "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+      "base_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+      "acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-20261007.json",
+      "feature_review": "ACCEPT",
+      "problems": []
     }
   },
   "watch_health": {
@@ -141,5 +153,69 @@
     "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
     "fresh_manual_fetch": "PASS",
     "action": "Existing watcher remains live; no restart required."
+  },
+  "g01_launch": {
+    "status": "PREPARED_FOR_DISPATCH",
+    "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+    "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/launch-overlay.json",
+    "overlay_version": "g01-launch-overlay-20261007-v1.0.0",
+    "lanes": [
+      {
+        "lane_id": "G01-H4-PATH-OVERLAP",
+        "purpose": "Compute exact file/path overlap and shared-path blob identity across the six immutable root candidate trees.",
+        "write_mode": "READ_ONLY_NO_MUTATION",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+        "branch": "refs/heads/controller/area/G",
+        "worktree": "/private/tmp/area-controller-g-20261007",
+        "durable_state_path": null
+      },
+      {
+        "lane_id": "G01-H4-CONTRACT-DELTA",
+        "purpose": "Reconcile produced/consumed contract fingerprints and identify only impacted descendants or required narrow reconciliation.",
+        "write_mode": "READ_ONLY_NO_MUTATION",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+        "branch": "refs/heads/controller/area/G",
+        "worktree": "/private/tmp/area-controller-g-20261007",
+        "durable_state_path": null
+      },
+      {
+        "lane_id": "G01-H4-PROBLEM-VERIFY-AUDIT",
+        "purpose": "Audit current open Problems, terminal receipts, verification bindings, and feature-review debt for all six exact candidates.",
+        "write_mode": "READ_ONLY_NO_MUTATION",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+        "branch": "refs/heads/controller/area/G",
+        "worktree": "/private/tmp/area-controller-g-20261007",
+        "durable_state_path": null
+      },
+      {
+        "lane_id": "G01-H4-INTEGRATION-ORDER",
+        "purpose": "Falsify and derive a deterministic dependency-safe G02 candidate integration order with exact bases and allowed actions.",
+        "write_mode": "READ_ONLY_NO_MUTATION",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+        "branch": "refs/heads/controller/area/G",
+        "worktree": "/private/tmp/area-controller-g-20261007",
+        "durable_state_path": null
+      },
+      {
+        "lane_id": "G01-H4-ADVERSARIAL-CRITIC",
+        "purpose": "Try to falsify claimed no-conflict/mechanical-only conclusions and expose hidden shared-contract, stale-base, or authority conflicts.",
+        "write_mode": "READ_ONLY_NO_MUTATION",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+        "branch": "refs/heads/controller/area/G",
+        "worktree": "/private/tmp/area-controller-g-20261007",
+        "durable_state_path": null
+      }
+    ]
   }
 }
