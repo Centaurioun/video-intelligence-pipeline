@@ -1,0 +1,32 @@
+{
+  "schema_version": "h3-d05-lane-receipt.v1",
+  "task": "H3-D05 generated CLI integration tests",
+  "lane_id": "h3-d05-cli-tests-20261007",
+  "status": "TDD_RED_EXPECTED",
+  "base_sha": "63ae4e02eb369666ff1b94f46828244250e51482",
+  "head_sha": null,
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "write_mode": "exclusive",
+  "changed_paths": [
+    "tests/gate1/integration/test_generated_cli.py",
+    ".orchestration/remaining-work/runs/H3-D05/lanes/cli-tests.json"
+  ],
+  "cli_contract": {
+    "generate": "generate-fixtures --output-dir PATH",
+    "run": "run-generated --case-id CASE_ID --output-dir PATH",
+    "verify": "verify-generated --artifact-dir PATH",
+    "real_mode": "all commands reject --mode REAL before output creation"
+  },
+  "test_command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/integration/test_generated_cli.py",
+  "test_result": {
+    "exit_code": 1,
+    "summary": "6 failed; expected preimplementation behavioral RED",
+    "root_cause": "No module named gate1.cli",
+    "environment_or_collection_failure": false
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "push_status": "NOT_PUSHED_CHILD_LANE",
+  "handoff": "Root to cherry-pick or otherwise integrate this exact lane commit into the D05 execution branch; rerun tests after CLI implementation."
+}
