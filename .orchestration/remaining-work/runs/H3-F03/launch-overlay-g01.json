@@ -1,0 +1,131 @@
+{
+  "schema_version": "h3-launch-overlay.v1",
+  "task": "H3-F03_SCALE_RESTART_MECHANISM_DISPOSITION_EXECUTION",
+  "overlay_version": "h3-f03-launch-overlay-2026-10-07-g01",
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-F03/core.md",
+    "version": "h3-f03-core-v1.0.0",
+    "sha256": "4faeb5d8b93fe59e8efcaf0fdc193ae39deef4af2e46e537a8f41d1fef1d7b74"
+  },
+  "authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+    "tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b",
+    "atlas_node_state": "READY",
+    "f02_state": "VERIFIED"
+  },
+  "canonical_main": {
+    "ref": "refs/heads/main",
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "local_observation": {
+      "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "behind_origin_commits": 9,
+      "worktree_state": "DIRTY_UNSAFE_TO_FAST_FORWARD",
+      "disposition": "PRESERVED_SYNC_BLOCKER"
+    }
+  },
+  "base": {
+    "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+    "relationship_to_canonical_main": "2 commits ahead / 0 behind",
+    "branch": "codex/h3-f03-execution-20261007",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-f03-execution/video-intelligence-pipeline"
+  },
+  "dependencies": {
+    "H3-F01": {
+      "state": "VERIFIED",
+      "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+    },
+    "H3-F02": {
+      "state": "VERIFIED",
+      "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "kind": "HARD_BUILD_DEPENDENCY"
+    }
+  },
+  "consumed_contract_fingerprints": [
+    {
+      "id": "gate2_synthetic_candidate",
+      "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "persistent_index_attempt4",
+      "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+    },
+    {
+      "id": "resource_policy_v5",
+      "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    },
+    {
+      "id": "canonical_contracts",
+      "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+    },
+    {
+      "id": "gate2_reconciliation",
+      "fingerprint": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e"
+    },
+    {
+      "id": "gate2_decision_candidate",
+      "fingerprint": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e"
+    },
+    {
+      "id": "gate2_verify_candidate",
+      "fingerprint": "a692e5036a8d5c75251b1c2416bbafda5ead2368"
+    },
+    {
+      "id": "gate2_cli_candidate",
+      "fingerprint": "ce1004bca5a5912dc08abc29f2ea4609fda58d87"
+    },
+    {
+      "id": "gate2_experiments_candidate",
+      "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+    },
+    {
+      "id": "gate2_discrimination_candidate",
+      "fingerprint": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3"
+    },
+    {
+      "id": "gate2_disposition_schema_candidate",
+      "fingerprint": "c2052f28b8bd6e9e12eae0903269cc095d264e9e"
+    }
+  ],
+  "contract_check": {
+    "frozen_core_sha256_verified": true,
+    "F01_F02_atlas_heads_verified": true,
+    "exact_legacy_contract_blob_fingerprints_verified_at_referenced_commit": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "legacy_gate2_logic_materialization": "NOT_PRESENT_IN_F01_OR_F02_TREES; historical exact source is read-only reference; fresh F03 implementation remains authorized under exclusive write domain",
+    "delta": "NONE_CONFIRMED; no fingerprint mismatch observed"
+  },
+  "resource_policy": {
+    "ref": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+    "sha": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+  },
+  "resource_lease": {
+    "class": "HEAVY_CPU",
+    "policy_max_concurrent": 2,
+    "allocated_this_goal": 1,
+    "active_heavy_workloads_this_goal": 0,
+    "measurement_lane_slot": "1/2",
+    "workload_must_remain_bounded": true
+  },
+  "model": {
+    "family": "GPT-6 Luna",
+    "concrete_model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "open_problems": [],
+  "scope": {
+    "workload": "generated/synthetic only",
+    "production_eligible": false,
+    "gate_promotion": false,
+    "mechanism_adopted": false
+  },
+  "required_pre_execution_gates": {
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+  }
+}
