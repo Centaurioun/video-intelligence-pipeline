@@ -3,7 +3,7 @@
   "direction": "AREA_A_TO_PORTFOLIO",
   "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
   "task_id": "H3-A07",
-  "disposition": "AREA_A_CURRENT_SCOPE_COMPLETE",
+  "disposition": "WAITING_PORTFOLIO_AUTHORITY_RECONCILIATION",
   "launch_authority_head": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
   "launch_overlay_sha256": "70c0387ab906b9ce109ac3dca7cb7d1ecffcace5ba639ca294304338d7988d7d",
   "frozen_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
@@ -42,14 +42,27 @@
     "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
     "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
   },
-  "unresolved_area_a_problems": [],
+  "unresolved_area_a_problems": [
+    "H3-A07-PREDECESSOR-COMPAT-001; Portfolio controller still lists AUTHORIZED_FRESH_REQUALIFICATION_READY after accepting the exact successor"
+  ],
+  "latest_portfolio_authority_reconciliation": {
+    "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+    "authority_sha": "36ef04f3c6c91b832b0e4330c57218a06852f936",
+    "atlas_h3_a07_state": "VERIFIED",
+    "atlas_h3_a07_problem_ids": [],
+    "controller_state_open_problem_ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
+    "problem_record_status": "AUTHORIZED_FRESH_REQUALIFICATION_READY",
+    "conflict": "Atlas accepts the exact A07 candidate while controller state and referenced Problem retain an unresolved pre-requalification status.",
+    "required_owner": "Portfolio Controller",
+    "area_a_may_mutate_authority_or_problem_record": false
+  },
   "canonical_main_integration": false,
   "gate_promotion": false,
   "portfolio_atlas_mutation": false,
   "remote_fetch_back": {
-    "status": "PASS_CANDIDATE_AND_INITIAL_VERIFICATION_RECEIPTS_FETCHED_BACK",
+    "status": "PASS_CANDIDATE_AND_VERIFICATION_RECEIPTS_FETCHED_BACK_BEFORE_AUTHORITY_RECONCILIATION_NOTE",
     "branch": "execution/h3-a07-a06-owner-refresh-20261007",
-    "verified_remote_head_before_mutation_probe_evidence": "cc9f508c83409c66b9bf17070c9fdb7458dde244",
+    "verified_remote_head_before_authority_reconciliation_note": "3bbf4d02d8fd7d7218e7816b01f02b61abbb1875",
     "candidate_sha_reachable": true
   }
 }

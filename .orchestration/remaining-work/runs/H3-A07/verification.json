@@ -58,6 +58,17 @@
     "observed": "4 expected assertion failures; no collection or environment errors",
     "candidate_mutated": false
   },
+  "latest_authority_reconciliation": {
+    "authority_sha": "36ef04f3c6c91b832b0e4330c57218a06852f936",
+    "portfolio_atlas_h3_a07_state": "VERIFIED",
+    "portfolio_atlas_h3_a07_problem_ids": [],
+    "portfolio_controller_open_problem_refs": [
+      ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json"
+    ],
+    "referenced_problem_status": "AUTHORIZED_FRESH_REQUALIFICATION_READY",
+    "disposition": "AUTHORITY_CONTRADICTION_REQUIRES_PORTFOLIO_RECONCILIATION",
+    "global_atlas_or_problem_mutation": false
+  },
   "feature_review": {
     "reviewer": "independent Code Reviewer lane a07_review_final",
     "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
