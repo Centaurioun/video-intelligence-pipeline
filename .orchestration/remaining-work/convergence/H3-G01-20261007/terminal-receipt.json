@@ -1,36 +1,26 @@
 {
-  "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
-  "candidate_generation": "unchanged six exact roots at authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5; corrected matrix digests bind controller checkpoint",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "candidate_generation": "H3-G01-20261007-GEN-003",
+  "canonical_main_mutated": false,
   "changed_paths": [
     ".orchestration/remaining-work/areas/G/controller-state.json",
-    ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001-independent-check.json",
-    ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-004.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
-    ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
-    ".orchestration/remaining-work/convergence/H3-G01-20261007/terminal-receipt.json",
-    ".orchestration/remaining-work/convergence/H3-G02-20261007/blocker-recompute-001.json",
-    ".orchestration/remaining-work/convergence/H3-G02-20261007/launch-overlay-successor-001.json",
-    ".orchestration/remaining-work/convergence/H3-G02-20261007/preflight-disposition.json",
-    ".orchestration/remaining-work/convergence/H3-G02-20261007/repair-requests.json"
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-002/dispatch-audit.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/",
+    ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-004.json"
   ],
-  "contract_deltas": "B05->C05 is resolved; C05->D02->D05 CLI lineage is an exact ordered dependency extension, not NO_OVERLAP or a D05-authored CLI change.",
-  "durable_handoff": "convergence-matrix.json; resolution-plan.json; five original read-only lane memos; G01-CORRECTION-001.json; G01-CORRECTION-001-independent-check.json",
-  "focused_tests": "Focused control-plane verification: immutable root-vector equality to G01 launch overlay; C05->D02->D05 Git ancestry and CLI blob assertions; JSON parse; git diff --check. Product tests remain G02 gates.",
-  "head_sha": "eb8a632dcfb3230fabc301b948cd9e8a20b219d9",
-  "problems": [
-    "G02 remains blocked by A07 predecessor, E05 scope/review, F03 base, and source-authorization gates. D05 CLI concern is resolved as an ordered exact-delta constraint."
-  ],
-  "push_status": "PUSHED controller/area/G correction checkpoint 4ea08b6c39fb0774baeace93e013f7ee3e3ee7fb; fast-forward verified",
-  "status": "BUILD_GREEN",
+  "contract_deltas": "B05->C05 producer transition resolved; C05->D02->D05 ordered CLI dependency; exact identities/fingerprints in matrix.",
+  "durable_handoff": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json; .orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json; generation-003 lane memos; authority-reconciliation-004.json; H3-G02 authority-blocker-reconciliation-004.json",
+  "focused_tests": "Not run (control-plane analysis); static matrix validation and all G01 JSON parsing passed; git diff --check passed. Workspace verifier failed with 4 baseline categories; high-confidence tracked-secret scan passed.",
+  "head_sha": "PENDING_CONTROLLER_CHECKPOINT_COMMIT",
+  "matrix_sha256": "0ebc38b263e1ed51e6d9be4e00c77661418e07dbcb693ce90c2867075382e674",
+  "problems": "No open root Problems. Downstream G02 blockers remain: A07 base/sourceauth; E05 scope/review REVISE on current controller branch; F03 base/sourceauth. A07 standalone verification receipt absent and historical Problem nested A06 identity stale.",
+  "push_status": "PENDING_NON_FORCE_CHECKPOINT",
+  "resolution_sha256": "ff602ceca7e4858625295f714ed3b1666cef51f4cb3ba67cd8e4d66b38db45a7",
+  "status": "VERIFIED",
   "task": "H3-G01",
-  "unlocks": [
-    "H3-G02 only after remaining explicit repair/preflight gates; H3-G03 remains LOCKED"
-  ],
-  "matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
-  "resolution_sha256": "868687e1631039918efa713ef240c6af1aef6e699461668d86453ab301bc03e1",
-  "correction_sha256": "1b28c0f00a17878946ce3c86df0dfa508bde62a206a993985b0d5a4b67ab8034",
-  "independent_check_sha256": "0e833e7801ec8717bd115f2eee116df9487d75180cb7cb88bd23895180e0d9b2",
-  "g02_blocker_recompute_sha256": "807cb2370baebf8d2ec12e7ce85e60c0c794634490f28d210084521df4905923",
-  "g02_overlay_successor_sha256": "c0d5ac0b99ca9c440fce4f22a78fabe6a8c7c30b118bb921a0952b05371a9d54"
+  "unlocks": "G01 analysis complete. G02 may only begin fresh base/preflight after checkpoint; product integration blocked by named gates. G03 remains locked."
 }

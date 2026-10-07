@@ -1,12 +1,55 @@
 {
   "allowed_actions": [
-    "Apply only exact root candidate parent-to-candidate deltas onto the isolated G02 base; do not replace the working tree with a candidate tree.",
-    "B05 precedes C05; verify exact coordinator/CLI blobs before C05.",
-    "Before F03, audit its exact parent-to-candidate diff, then apply only that delta and confirm the integrated B05 CLI/coordinator blobs remain unchanged.",
-    "Apply the exact C05-to-D05 dependency-lineage delta only after C05 is staged; it contains exact D02/D03/D04 hard-dependency outputs and D05 work. Preserve the D02-owned CLI extension as a descendant of C05; do not materialize the full D05 tree.",
-    "Do not integrate E05 until a feature-level review is bound to its exact SHA/tree."
+    "G01 may checkpoint its control-plane matrix and resolution only after current-authority recheck and deterministic validation.",
+    "No G02 mutation until a fresh exact isolated G02 base is synchronized and blockers A07 base/sourceauth, E05 scope/review, and F03 base are resolved.",
+    "If/when authorized, use exact parent-to-candidate deltas, never wholesale candidate trees.",
+    "B05 precedes C05, followed by C05\u2192D02\u2192D05 CLI lineage; preserve exact producer blobs and run named regressions.",
+    "F03 requires exact delta only and explicit assertion that B05 CLI/coordinator blobs remain unchanged.",
+    "Do not integrate current E05 candidate unless exact review is approved and write-domain scope is compliant or explicitly amended.",
+    "Do not mutate canonical main."
   ],
   "canonical_main_mutated": false,
+  "dependency_lineage_gates": [
+    {
+      "blob_transition": {
+        "H3-B05": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+        "H3-C05": "25af12177acb56f7a1cc6e431726003038b29fa4",
+        "H3-D02": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+        "H3-D05": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+      },
+      "candidate_identities": {
+        "H3-B05": "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "H3-C05": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "H3-D02": "307688fed3ab5f5c60b17d6c7c7d3aa7304c0aac",
+        "H3-D05": "766a04213d95b1aba22dd09146471bbf30801635"
+      },
+      "disposition": "ORDERED_DEPENDENCY_EXTENSION",
+      "integration_rule": "Apply only audited C05-to-D05 descendant delta after C05; do not materialize D05 whole tree.",
+      "path": "src/vip_fvs/cli.py",
+      "sequence": [
+        "H3-B05",
+        "H3-C05",
+        "H3-D02",
+        "H3-D05"
+      ]
+    },
+    {
+      "disposition": "STALE_FULL_TREE_HAZARD",
+      "integration_rule": "Never take F03 full tree; exact F03 candidate delta only and assert B05 blobs remain unchanged.",
+      "path": "src/vip_fvs/cli.py and src/vip_fvs/coordinator.py",
+      "sequence": [
+        "H3-B05",
+        "H3-F03"
+      ]
+    }
+  ],
+  "g02_blockers": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-E05-SCOPE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001"
+  ],
+  "g03_unlocked": false,
   "matrix_ref": "convergence-matrix.json",
   "order": [
     "H3-A07",
@@ -19,70 +62,49 @@
   "root_vector": [
     {
       "id": "H3-A07",
-      "sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
-      "tree": "d61170a249b2d65662098740d720c2d34bbd1b1b"
+      "parent": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
     },
     {
       "id": "H3-B05",
+      "parent": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
       "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
       "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
     },
     {
       "id": "H3-C05",
+      "parent": "39ea826396834da12067c8878a618fd271f87a84",
       "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
       "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
     },
     {
       "id": "H3-D05",
+      "parent": "e5880a85e070d52eb63ba0eaf2a74b867c576726",
       "sha": "766a04213d95b1aba22dd09146471bbf30801635",
       "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
     },
     {
       "id": "H3-E05",
+      "parent": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
       "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
       "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
     },
     {
       "id": "H3-F03",
+      "parent": "c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca",
       "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
       "tree": "99676eb6187809ce28ae7829b19246e52288caec"
     }
   ],
-  "run_id": "H3-G01-20261007",
+  "run_id": "H3-G01-20261007-GEN-003",
   "schema_version": "h3-g01-resolution-plan.v1",
-  "status": "BUILD_GREEN_WITH_PREFLIGHT_GATES",
+  "status": "READY_FOR_G02_PREFLIGHT_ONLY; NOT_READY_FOR_G02_MUTATION",
   "stop_conditions": [
-    "Any changed candidate SHA/tree, missing or contradictory receipt, non-identical shared-interface conflict, or contract fingerprint mismatch.",
-    "F03 application alters B05 coordinator or CLI blobs or imports unrelated stale tree content.",
-    "E05 review remains missing/rejected/stale at point of integration.",
-    "C05-to-D05 dependency ancestry, exact D02/D03/D04 identities, CLI blob lineage, or C05/D02 CLI regression results differ from G01-CORRECTION-001; stop without whole-tree materialization."
-  ],
-  "dependency_lineage_gates": [
-    {
-      "path": "src/vip_fvs/cli.py",
-      "ordered_candidates": [
-        {
-          "id": "H3-C05",
-          "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
-          "blob": "25af12177acb56f7a1cc6e431726003038b29fa4"
-        },
-        {
-          "id": "H3-D02",
-          "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
-          "blob": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
-        },
-        {
-          "id": "H3-D05",
-          "sha": "766a04213d95b1aba22dd09146471bbf30801635",
-          "blob": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
-        }
-      ],
-      "other_hard_dependencies": {
-        "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
-        "H3-D04": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
-      },
-      "disposition": "The CLI path is D02-owned and inherited by D05. C05 -> D02 -> D05 ancestry is exact. Integrate only the C05-to-D05 descendant delta after C05 is in the isolated target; require C05 multi-source and D02 modality CLI regression tests before accepting the D05 chain.",
-      "evidence": "G01-CORRECTION-001.json; current-authority D05 acceptance receipt dependency vector; exact commit/tree ancestry and blob queries."
-    }
+    "Any root SHA/tree, authority SHA, or consumed contract fingerprint changes.",
+    "A07 current parent/acceptance provenance cannot be reconciled; escalate as G02 source-authority blocker.",
+    "E05 exact review remains REVISE or outside scope.",
+    "F03 source/base lineage not authorized and exact.",
+    "G02 base is not fresh/current or blockers remain."
   ]
 }

@@ -1,0 +1,122 @@
+{
+  "schema_version": "area-g-current-authority-reconciliation.v1",
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "record_id": "AREA-G-AUTHORITY-RECONCILIATION-003",
+  "fetched_at_utc": "2026-10-07T11:14:00Z",
+  "authority": {
+    "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+    "atlas_blob_oid": "48d0dd4c51fd9a5dd168c5dc400107c0f77a4394",
+    "atlas_sha256": "3f6024e67d53a2c0a36bbfa11383b40e2b7020e59527e3af69ea8f575bf5fb81"
+  },
+  "current_root_state": {
+    "H3-A07": {
+      "state": "VERIFIED",
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A07/verification.json",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+        ".orchestration/remaining-work/runs/H3-A07/verification.json"
+      ],
+      "open_problem_ids": []
+    },
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "candidate_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED"
+      ],
+      "open_problem_ids": []
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+      ],
+      "open_problem_ids": []
+    },
+    "H3-D05": {
+      "state": "VERIFIED",
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation"
+      ],
+      "open_problem_ids": []
+    },
+    "H3-E05": {
+      "state": "VERIFIED",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "verification_ref": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json",
+      "terminal_evidence_refs": [
+        ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json"
+      ],
+      "open_problem_ids": []
+    },
+    "H3-F03": {
+      "state": "VERIFIED",
+      "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "candidate_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED",
+      "terminal_evidence_refs": [
+        ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+      ],
+      "open_problem_ids": []
+    }
+  },
+  "a06_a07_predecessor": {
+    "H3-A06": {
+      "state": "VERIFIED",
+      "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+    },
+    "H3-A07": {
+      "state": "VERIFIED",
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "base_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+      "acceptance_sha256": "66cf5d609626de1cebfcc391b88a76164106b216c2b633b75e959c03841d4fcf"
+    }
+  },
+  "current_gates": {
+    "H3-G01": {
+      "state": "READY",
+      "candidate_generation": null
+    },
+    "H3-G02": {
+      "state": "PLANNED",
+      "candidate_generation": null
+    },
+    "H3-G03": {
+      "state": "PLANNED",
+      "candidate_generation": null
+    }
+  },
+  "prior_g01_matrix": {
+    "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+    "sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
+    "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "disposition": "HISTORICAL_ONLY; root vector and authority are stale for this generation."
+  },
+  "disposition": "ALL_SIX_ROOTS_VERIFIED; current authority confirms H3-A07 predecessor-compatibility Problem is formally resolved by the accepted exact A07 successor. H3-G01 is READY; fresh generation-002 read-only analyses are prepared for dispatch.",
+  "canonical_main_mutated": false,
+  "resolved_historical_problems": [
+    {
+      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001",
+      "status": "RESOLVED_BY_AUTHORIZED_SUCCESSOR_REQUALIFICATION",
+      "ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
+      "sha256": "b8829bf0667cbaa412ce1c90dfa91594ffc113827f094cd01010d3692eb8916b",
+      "owner_action_required": false,
+      "current_successor_sha": "a7f57f08d8b3755a81751627a9566088633129f3"
+    }
+  ]
+}

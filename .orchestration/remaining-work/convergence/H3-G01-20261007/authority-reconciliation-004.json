@@ -1,0 +1,75 @@
+{
+  "authority": {
+    "atlas_blob_oid": "48d0dd4c51fd9a5dd168c5dc400107c0f77a4394",
+    "atlas_sha256": "3f6024e67d53a2c0a36bbfa11383b40e2b7020e59527e3af69ea8f575bf5fb81",
+    "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "sha": "c96146b878693174ffdfa22dc95b006f53d43fc9"
+  },
+  "canonical_main_mutated": false,
+  "current_authority_atlas_gates": {
+    "H3-G01": "READY",
+    "H3-G02": "PLANNED",
+    "H3-G03": "PLANNED"
+  },
+  "fetched_at_utc": "2026-10-07T11:49:22Z",
+  "g01": {
+    "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+    "lane_memos": [
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/path_overlap.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/contract_delta.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/candidate_provenance.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/problem_audit.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/verification_debt.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/integration_order.json",
+      ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/lanes/adversarial_critic.json"
+    ],
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+    "matrix_sha256": "0ebc38b263e1ed51e6d9be4e00c77661418e07dbcb693ce90c2867075382e674",
+    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/launch-overlay.json",
+    "overlay_sha256": "31d6be1b9ddb59b192d3488db2b5467551f7ff44112c84e991c5775fe270a0fd",
+    "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
+    "resolution_sha256": "ff602ceca7e4858625295f714ed3b1666cef51f4cb3ba67cd8e4d66b38db45a7",
+    "root_candidates": {
+      "H3-A07": {
+        "parent": "e81afeff19362c2e39a6b39d991f5843988910bd",
+        "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+        "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+      },
+      "H3-B05": {
+        "parent": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+      },
+      "H3-C05": {
+        "parent": "39ea826396834da12067c8878a618fd271f87a84",
+        "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+      },
+      "H3-D05": {
+        "parent": "e5880a85e070d52eb63ba0eaf2a74b867c576726",
+        "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+        "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+      },
+      "H3-E05": {
+        "parent": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+        "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+      },
+      "H3-F03": {
+        "parent": "c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca",
+        "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+      }
+    },
+    "run_id": "H3-G01-20261007-GEN-003",
+    "status": "VERIFIED_CONTROL_PLANE_ANALYSIS"
+  },
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "limitations": [
+    "A07 standalone verification.json missing in current authority; current exact readiness acceptance summarizes it.",
+    "A07 historical Problem contains stale nested A06 identity a459...; current accepted predecessor e81... confirmed by reconciliation and A07 parent.",
+    "E05 REVISE review exists on current controller branch, not current authority tree."
+  ],
+  "record_id": "AREA-G-AUTHORITY-RECONCILIATION-004",
+  "schema_version": "area-g-current-authority-reconciliation.v1"
+}

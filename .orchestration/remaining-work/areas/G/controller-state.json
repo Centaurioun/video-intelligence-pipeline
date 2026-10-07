@@ -1,21 +1,436 @@
 {
-  "schema_version": 1,
-  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "controller_branch": "refs/heads/controller/area/G",
-  "controller_worktree": "/private/tmp/area-controller-g-20261007",
-  "controller_base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "canonical_main_observation": {
+    "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "local_sync_status": "UNSAFE_TO_ADVANCE",
+    "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "reason": "refs/heads/main is checked out in two worktrees with pre-existing staged deletion sets; preserved under the non-destructive sync protocol."
+  },
+  "checkpoint_checks": {
+    "git_diff_check": "PASS",
+    "matrix_structural_validation": "PASS (6 exact roots, 15 pair rows unique, parent delta paths recomputed, all intersections empty, exact base/authority rechecked)",
+    "workspace_verifier": "FAILED_WITH_4_EXISTING_BASELINE_CATEGORIES: non-main branch; reference-pack source/map integrity; prototype .env.local absent/not ignored; four source authorization paths unauthorized. High-confidence secret scan PASS with no tracked-file matches.",
+    "canonical_main_mutated": false
+  },
   "child_model_policy": {
-    "family": "LUNA",
     "concrete_model": "gpt-6-luna",
+    "family": "LUNA",
     "reasoning": "medium"
   },
-  "status": "WAITING_EXTERNAL_DEPENDENCY",
-  "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
-  "watch_sha_remote_verified": true,
-  "watch_automation_id": "area-g-dependency-watcher",
-  "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T11:08:00Z",
+  "controller_base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "controller_branch": "refs/heads/controller/area/G",
+  "controller_worktree": "/private/tmp/area-controller-g-20261007",
+  "current_authority_reconciliation": {
+    "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+    "g02_blocker_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-003.json",
+    "g02_blocker_sha256": "b700cb647c06c2d8c4e786838e81702baa74940373aedec44f3a5a6f90773322",
+    "matrix_current_for_g02": false,
+    "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-003.json",
+    "sha256": "5b71ab21db042056f494b629dba33bd37cab3d9d786847bdf8e13cd12f09bfe1"
+  },
+  "excluded_scope": {
+    "canonical_main_integration": "NOT_AUTHORIZED",
+    "gate_promotion": "NOT_AUTHORIZED",
+    "production_render_export": "NOT_AUTHORIZED",
+    "protected_archive_execution": "NOT_AUTHORIZED/NOT_OBSERVED",
+    "provider_cloud_activity": "NOT_AUTHORIZED",
+    "real_gate_1_winner": "NOT_OBSERVED",
+    "real_gate_2_production_scale_m4": "NOT_OBSERVED"
+  },
+  "g01_authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-004.json",
+  "g01_authority_reconciliation_sha256": "bcc873f0979f0c5d042a1e97109f06a5a7e71e071167938575e8dfa17cbef4e7",
+  "g01_candidate_sha": "eb8a632dcfb3230fabc301b948cd9e8a20b219d9",
+  "g01_correction": {
+    "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "checkpoint_remote_verified": true,
+    "controller_checkpoint_sha": "4ea08b6c39fb0774baeace93e013f7ee3e3ee7fb",
+    "current_disposition": "PRESERVED_LINEAGE_FINDING; matrix root vector is historical until fresh A07 VERIFIED candidate and G01 rebind.",
+    "historical_under_authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "independent_check_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001-independent-check.json",
+    "independent_check_sha256": "0e833e7801ec8717bd115f2eee116df9487d75180cb7cb88bd23895180e0d9b2",
+    "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json",
+    "root_candidate_vector_unchanged": true,
+    "sha256": "0817695a9222f8dde51f3a1204ead13babc1a8808a21f6697b90b59b9b613f23",
+    "verified_ref": "refs/heads/controller/area/G"
+  },
+  "g01_current_generation": {
+    "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+    "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+    "lane_ids": [
+      "G01-H4-PATH-OVERLAP",
+      "G01-H4-CONTRACT-DELTA",
+      "G01-H4-CANDIDATE-PROVENANCE",
+      "G01-H4-PROBLEM-AUDIT",
+      "G01-H4-VERIFY-DEBT",
+      "G01-H4-INTEGRATION-ORDER",
+      "G01-H4-ADVERSARIAL-CRITIC"
+    ],
+    "lanes": [
+      {
+        "agent_task": "/root/g01_paths_003",
+        "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+        "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+        "lane_id": "G01-H4-PATH-OVERLAP",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "status": "ANALYSIS_COMPLETE"
+      },
+      {
+        "agent_task": "/root/g01_contracts_003",
+        "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+        "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+        "lane_id": "G01-H4-CONTRACT-DELTA",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "status": "ANALYSIS_COMPLETE"
+      },
+      {
+        "agent_task": "/root/g01_provenance_003",
+        "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+        "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+        "lane_id": "G01-H4-CANDIDATE-PROVENANCE",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "status": "ANALYSIS_COMPLETE"
+      },
+      {
+        "agent_task": "/root/g01_problem_003",
+        "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+        "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+        "lane_id": "G01-H4-PROBLEM-AUDIT",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "status": "ANALYSIS_COMPLETE"
+      },
+      {
+        "agent_task": "/root/g01_verifydebt_003",
+        "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+        "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+        "lane_id": "G01-H4-VERIFY-DEBT",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "status": "ANALYSIS_COMPLETE"
+      },
+      {
+        "agent_task": "/root/g01_order_003",
+        "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+        "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+        "lane_id": "G01-H4-INTEGRATION-ORDER",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "status": "ANALYSIS_COMPLETE"
+      },
+      {
+        "agent_task": "/root/g01_critic_003",
+        "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+        "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+        "lane_id": "G01-H4-ADVERSARIAL-CRITIC",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "status": "ANALYSIS_COMPLETE"
+      }
+    ],
+    "model": "gpt-6-luna",
+    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003/launch-overlay.json",
+    "overlay_sha256": "31d6be1b9ddb59b192d3488db2b5467551f7ff44112c84e991c5775fe270a0fd",
+    "prior_generation_disposition": "SUPERSEDED_INPUT_IDENTITY_INVALID",
+    "reasoning": "medium",
+    "result_dir": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-003",
+    "root_candidate_vector": {
+      "H3-A07": {
+        "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+        "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+      },
+      "H3-B05": {
+        "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+      },
+      "H3-C05": {
+        "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+      },
+      "H3-D05": {
+        "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+        "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+      },
+      "H3-E05": {
+        "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+        "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+      },
+      "H3-F03": {
+        "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+      }
+    },
+    "run_id": "H3-G01-20261007-GEN-003",
+    "status": "VERIFIED",
+    "supersedes": "H3-G01-20261007-GEN-002"
+  },
+  "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
+  "g01_frozen_core_version": "h3-g01-core-v1.0.0",
+  "g01_launch": {
+    "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+    "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+    "correction_sha256": "0817695a9222f8dde51f3a1204ead13babc1a8808a21f6697b90b59b9b613f23",
+    "current_disposition": "HISTORICAL_ONLY: its frozen root vector and BUILD_GREEN result are bound to the prior authority; current Atlas marks A07/G01 PLANNED.",
+    "independent_check_sha256": "0e833e7801ec8717bd115f2eee116df9487d75180cb7cb88bd23895180e0d9b2",
+    "lane_results": [
+      {
+        "lane_id": "G01-H4-PATH-OVERLAP",
+        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-PATH-OVERLAP.json",
+        "status": "PARTIAL_BLOCKED"
+      },
+      {
+        "lane_id": "G01-H4-CONTRACT-DELTA",
+        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-CONTRACT-DELTA.json",
+        "status": "ANALYSIS_COMPLETE"
+      },
+      {
+        "lane_id": "G01-H4-PROBLEM-VERIFY-AUDIT",
+        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-PROBLEM-VERIFY-AUDIT.json",
+        "status": "ANALYSIS_ALLOWED_WITH_REVIEW_DEBT"
+      },
+      {
+        "lane_id": "G01-H4-INTEGRATION-ORDER",
+        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-INTEGRATION-ORDER.json",
+        "status": "READY_WITH_G02_PREFLIGHT_GATES"
+      },
+      {
+        "lane_id": "G01-H4-ADVERSARIAL-CRITIC",
+        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-ADVERSARIAL-CRITIC.json",
+        "status": "COUNTEREXAMPLE_FOUND"
+      }
+    ],
+    "lanes": [
+      {
+        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+        "branch": "refs/heads/controller/area/G",
+        "durable_state_path": null,
+        "lane_id": "G01-H4-PATH-OVERLAP",
+        "model": "gpt-6-luna",
+        "purpose": "Compute exact file/path overlap and shared-path blob identity across the six immutable root candidate trees.",
+        "reasoning": "medium",
+        "worktree": "/private/tmp/area-controller-g-20261007",
+        "write_mode": "READ_ONLY_NO_MUTATION"
+      },
+      {
+        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+        "branch": "refs/heads/controller/area/G",
+        "durable_state_path": null,
+        "lane_id": "G01-H4-CONTRACT-DELTA",
+        "model": "gpt-6-luna",
+        "purpose": "Reconcile produced/consumed contract fingerprints and identify only impacted descendants or required narrow reconciliation.",
+        "reasoning": "medium",
+        "worktree": "/private/tmp/area-controller-g-20261007",
+        "write_mode": "READ_ONLY_NO_MUTATION"
+      },
+      {
+        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+        "branch": "refs/heads/controller/area/G",
+        "durable_state_path": null,
+        "lane_id": "G01-H4-PROBLEM-VERIFY-AUDIT",
+        "model": "gpt-6-luna",
+        "purpose": "Audit current open Problems, terminal receipts, verification bindings, and feature-review debt for all six exact candidates.",
+        "reasoning": "medium",
+        "worktree": "/private/tmp/area-controller-g-20261007",
+        "write_mode": "READ_ONLY_NO_MUTATION"
+      },
+      {
+        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+        "branch": "refs/heads/controller/area/G",
+        "durable_state_path": null,
+        "lane_id": "G01-H4-INTEGRATION-ORDER",
+        "model": "gpt-6-luna",
+        "purpose": "Falsify and derive a deterministic dependency-safe G02 candidate integration order with exact bases and allowed actions.",
+        "reasoning": "medium",
+        "worktree": "/private/tmp/area-controller-g-20261007",
+        "write_mode": "READ_ONLY_NO_MUTATION"
+      },
+      {
+        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+        "branch": "refs/heads/controller/area/G",
+        "durable_state_path": null,
+        "lane_id": "G01-H4-ADVERSARIAL-CRITIC",
+        "model": "gpt-6-luna",
+        "purpose": "Try to falsify claimed no-conflict/mechanical-only conclusions and expose hidden shared-contract, stale-base, or authority conflicts.",
+        "reasoning": "medium",
+        "worktree": "/private/tmp/area-controller-g-20261007",
+        "write_mode": "READ_ONLY_NO_MUTATION"
+      }
+    ],
+    "matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
+    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/launch-overlay.json",
+    "overlay_version": "g01-launch-overlay-20261007-v1.0.0",
+    "status": "COMPLETED_BUILD_GREEN"
+  },
+  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+  "g01_matrix_sha256": "0ebc38b263e1ed51e6d9be4e00c77661418e07dbcb693ce90c2867075382e674",
+  "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
+  "g01_resolution_sha256": "ff602ceca7e4858625295f714ed3b1666cef51f4cb3ba67cd8e4d66b38db45a7",
+  "g01_terminal_status": "VERIFIED_WITH_DOWNSTREAM_G02_BLOCKERS",
+  "g02_launch": {
+    "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+    "base_ref": null,
+    "base_sha": null,
+    "blocked_ids": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-E05-SCOPE-001",
+      "H3-G02-F03-BASE-001",
+      "H3-G02-SOURCEAUTH-001"
+    ],
+    "blocker_record": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-004.json",
+    "canonical_main_mutated": false,
+    "g03_unlocked": false,
+    "matrix_sha256": "0ebc38b263e1ed51e6d9be4e00c77661418e07dbcb693ce90c2867075382e674",
+    "overlay_ref": null,
+    "status": "BLOCKED_NAMED_PREFLIGHT_REPAIR_GATES",
+    "blocker_record_sha256": "2af9dd246dbfeb07841e611317887df7c58e36ffaa803dc145d11d6e3646f02c"
+  },
+  "g03_unlocked": false,
+  "gate_reason": "Current authority c96146b878693174ffdfa22dc95b006f53d43fc9 confirms all six exact roots VERIFIED and H3-G01 READY; A07 predecessor-compatibility Problem is formally RESOLVED by the accepted exact successor a7f57f08d8b3755a81751627a9566088633129f3.",
+  "gate_result": "G01_VERIFIED_WITH_EXPLICIT_G02_GATES",
+  "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
+  "last_observed_at_utc": "2026-10-07T11:49:22Z",
+  "next_action": "Dispatch and complete six current read-only G01 lanes, then assemble and verify generation-002 convergence matrix and resolution plan.",
+  "observed_roots": {
+    "H3-A07": {
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "feature_review": "PASS_NO_FINDINGS",
+      "open_problem_ids": [],
+      "resolved_historical_problem_ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
+      "state": "VERIFIED",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json"
+    },
+    "H3-B05": {
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "candidate_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "feature_review": "REVIEW_STATUS_TO_AUDIT",
+      "open_problem_ids": [],
+      "state": "VERIFIED",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED"
+    },
+    "H3-C05": {
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "feature_review": "REVIEW_STATUS_TO_AUDIT",
+      "open_problem_ids": [],
+      "state": "VERIFIED",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+    },
+    "H3-D05": {
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "feature_review": "APPROVE_NO_BLOCKING_FINDINGS",
+      "open_problem_ids": [],
+      "state": "VERIFIED",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation"
+    },
+    "H3-E05": {
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "feature_review": "NOT_OBSERVED_IN_CURRENT_ATLAS",
+      "open_problem_ids": [],
+      "state": "VERIFIED",
+      "verification_ref": ".orchestration/worker-receipts/E/H3-E05-G14-EXACT-VERIFICATION-20261006/g14.json"
+    },
+    "H3-F03": {
+      "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "candidate_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "feature_review": "REVIEW_STATUS_TO_AUDIT",
+      "open_problem_ids": [],
+      "state": "VERIFIED",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED"
+    }
+  },
+  "observed_upstream_a_chain": {
+    "H3-A06": {
+      "acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-owner-refresh-acceptance-20261007.json",
+      "acceptance_sha256": "93e76366b2858c7796ecd693458c0d7234e474d52919155588cf521e16950ad7",
+      "accepted_a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "accepted_a05_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+      "authorized_problem_ids": [
+        "H3-A06-PREDECESSOR-COMPAT-001"
+      ],
+      "blocking_problem_ids": [
+        "H3-A06-LAUNCH-PREFLIGHT-001"
+      ],
+      "candidate_branch": "refs/heads/execution/h3-a06-owner-refresh-20261007",
+      "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+      "current_authority_lineage_exception": {
+        "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+        "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+        "canonical_main_integration": false,
+        "consumed_contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        },
+        "gate_promotion": false,
+        "owner_authorization_receipt": {
+          "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+          "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+        },
+        "predecessor_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+        "predecessor_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+        "task_scope": [
+          "H3-A06",
+          "H3-A07_CONDITIONAL"
+        ]
+      },
+      "current_verification": "NOT_OBSERVED",
+      "execution_branch_head": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
+      "historical_preflight_problem_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json",
+      "open_problem_ids": [],
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
+      "owner_authorization_ref": {
+        "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+        "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+      },
+      "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json",
+      "preflight": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
+      "recorded_preflight_result": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
+      "review": "ACCEPT_CURRENT_BOUND",
+      "state": "VERIFIED",
+      "verification": "294 passed; exact candidate tree",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-owner-refresh-acceptance-20261007.json"
+    },
+    "H3-A07": {
+      "acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+      "base_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "feature_review": "PASS_NO_FINDINGS",
+      "problems": [],
+      "resolved_problem_ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
+      "state": "VERIFIED"
+    }
+  },
+  "observed_upstream_d_chain": {
+    "H3-D02": {
+      "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "candidate_tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+      "state": "VERIFIED"
+    },
+    "H3-D03": {
+      "candidate_sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "state": "VERIFIED"
+    },
+    "H3-D04": {
+      "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+      "state": "VERIFIED"
+    },
+    "H3-D05": {
+      "branch": "execution/h3-d05-d04-successor-20261007",
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "state": "VERIFIED",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json#d05_candidate"
+    }
+  },
+  "portfolio_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r6.json",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -24,345 +439,19 @@
     "H3-E05",
     "H3-F03"
   ],
-  "observed_roots": {
-    "H3-A07": {
-      "state": "READY",
-      "candidate_sha": null,
-      "candidate_tree": null,
-      "verification_ref": null,
-      "feature_review": "NOT_OBSERVED_CURRENT",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-owner-authorized-a06-refresh-20261007.json",
-      "base_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
-      "authorized_problem_ids": [
-        "H3-A07-PREDECESSOR-COMPAT-001"
-      ]
-    },
-    "H3-B05": {
-      "state": "VERIFIED",
-      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
-      "execution_candidate_sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
-      "candidate_tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
-    },
-    "H3-C05": {
-      "state": "VERIFIED",
-      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
-      "candidate_tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
-      "execution_candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
-      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
-      "feature_review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
-      "temporal_review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/temporal-evidence-critic-20261007.json",
-      "feature_review": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
-      "temporal_review": "APPROVE_WITH_SUGGESTION"
-    },
-    "H3-D05": {
-      "state": "VERIFIED",
-      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
-      "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
-      "candidate_branch": "refs/heads/execution/h3-d05-d04-successor-20261007",
-      "remote_fetch_back_sha": "766a04213d95b1aba22dd09146471bbf30801635",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay-after-d04-omission-successor-20261007.json",
-      "resolved_problem_ids": [
-        "H3-D05-CONTRACT-001",
-        "H3-D05-ORACLE-001"
-      ],
-      "feature_review": "APPROVE_NO_BLOCKING_FINDINGS",
-      "adversarial_review": "NO_BLOCKING_FINDINGS",
-      "verification": {
-        "gate1_unit_and_integration": "120 passed",
-        "retrieval_and_query_modality": "11 passed",
-        "compileall": "PASS",
-        "diff_check": "PASS"
-      }
-    },
-    "H3-E05": {
-      "state": "VERIFIED",
-      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
-      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f"
-    },
-    "H3-F03": {
-      "state": "VERIFIED",
-      "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
-      "candidate_tree": "99676eb6187809ce28ae7829b19246e52288caec"
-    }
-  },
-  "gate_result": "WAITING_CURRENT_A07_VERIFIED",
-  "gate_reason": "Current authority 0227f89ee37923d9ef057e8b4a01a46ffacdf2f7 verifies H3-A06 candidate e81afeff19362c2e39a6b39d991f5843988910bd on its exact owner-authorized A05 lineage and marks H3-A07 READY on that exact A06 base. H3-A07 has no candidate SHA/tree yet; G01 remains blocked pending its immutable current candidate and verification.",
-  "next_action": "Wait for current immutable H3-A07 candidate identity and verification; then confirm all six required roots and rebuild G01 against current authority.",
-  "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
-  "g01_frozen_core_version": "h3-g01-core-v1.0.0",
-  "excluded_scope": {
-    "protected_archive_execution": "NOT_AUTHORIZED/NOT_OBSERVED",
-    "real_gate_1_winner": "NOT_OBSERVED",
-    "real_gate_2_production_scale_m4": "NOT_OBSERVED",
-    "provider_cloud_activity": "NOT_AUTHORIZED",
-    "production_render_export": "NOT_AUTHORIZED",
-    "gate_promotion": "NOT_AUTHORIZED",
-    "canonical_main_integration": "NOT_AUTHORIZED"
-  },
-  "canonical_main_observation": {
-    "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
-    "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "local_sync_status": "UNSAFE_TO_ADVANCE",
-    "reason": "refs/heads/main is checked out in two worktrees with pre-existing staged deletion sets; preserved under the non-destructive sync protocol."
-  },
-  "observed_upstream_d_chain": {
-    "H3-D02": {
-      "state": "VERIFIED",
-      "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
-      "candidate_tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e"
-    },
-    "H3-D03": {
-      "state": "VERIFIED",
-      "candidate_sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca"
-    },
-    "H3-D04": {
-      "state": "VERIFIED",
-      "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
-    },
-    "H3-D05": {
-      "state": "VERIFIED",
-      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
-      "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
-      "branch": "execution/h3-d05-d04-successor-20261007",
-      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d-current-scope-complete-20261007.json#d05_candidate"
-    }
-  },
-  "portfolio_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r6.json",
-  "observed_upstream_a_chain": {
-    "H3-A06": {
-      "state": "VERIFIED",
-      "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
-      "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
-      "owner_authorization_ref": {
-        "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
-        "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
-      },
-      "accepted_a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
-      "accepted_a05_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
-      "current_verification": "NOT_OBSERVED",
-      "open_problem_ids": [],
-      "authorized_problem_ids": [
-        "H3-A06-PREDECESSOR-COMPAT-001"
-      ],
-      "execution_branch_head": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
-      "review": "ACCEPT_CURRENT_BOUND",
-      "verification": "294 passed; exact candidate tree",
-      "preflight": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
-      "blocking_problem_ids": [
-        "H3-A06-LAUNCH-PREFLIGHT-001"
-      ],
-      "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json",
-      "recorded_preflight_result": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
-      "current_authority_lineage_exception": {
-        "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
-        "task_scope": [
-          "H3-A06",
-          "H3-A07_CONDITIONAL"
-        ],
-        "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
-        "predecessor_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
-        "predecessor_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
-        "consumed_contract_fingerprints": {
-          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
-          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
-          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
-          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
-          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
-        },
-        "owner_authorization_receipt": {
-          "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
-          "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
-        },
-        "canonical_main_integration": false,
-        "gate_promotion": false
-      },
-      "historical_preflight_problem_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json",
-      "candidate_branch": "refs/heads/execution/h3-a06-owner-refresh-20261007",
-      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-owner-refresh-acceptance-20261007.json",
-      "acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-owner-refresh-acceptance-20261007.json",
-      "acceptance_sha256": "93e76366b2858c7796ecd693458c0d7234e474d52919155588cf521e16950ad7"
-    },
-    "H3-A07": {
-      "state": "VERIFIED",
-      "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
-      "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
-      "base_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
-      "acceptance_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-20261007.json",
-      "feature_review": "ACCEPT",
-      "problems": []
-    }
-  },
+  "schema_version": 1,
+  "status": "G01_VERIFIED_G02_PREFLIGHT_BLOCKED",
+  "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
-    "status": "RECOVERED",
-    "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z",
+    "action": "Existing watcher remains live; no restart required.",
     "failure": "SSH agent signing/connection failures during watcher fetches",
-    "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
     "fresh_manual_fetch": "PASS",
-    "action": "Existing watcher remains live; no restart required."
+    "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
+    "status": "RECOVERED",
+    "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z"
   },
-  "g01_launch": {
-    "status": "COMPLETED_BUILD_GREEN",
-    "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
-    "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
-    "overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/launch-overlay.json",
-    "overlay_version": "g01-launch-overlay-20261007-v1.0.0",
-    "lanes": [
-      {
-        "lane_id": "G01-H4-PATH-OVERLAP",
-        "purpose": "Compute exact file/path overlap and shared-path blob identity across the six immutable root candidate trees.",
-        "write_mode": "READ_ONLY_NO_MUTATION",
-        "model": "gpt-6-luna",
-        "reasoning": "medium",
-        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
-        "branch": "refs/heads/controller/area/G",
-        "worktree": "/private/tmp/area-controller-g-20261007",
-        "durable_state_path": null
-      },
-      {
-        "lane_id": "G01-H4-CONTRACT-DELTA",
-        "purpose": "Reconcile produced/consumed contract fingerprints and identify only impacted descendants or required narrow reconciliation.",
-        "write_mode": "READ_ONLY_NO_MUTATION",
-        "model": "gpt-6-luna",
-        "reasoning": "medium",
-        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
-        "branch": "refs/heads/controller/area/G",
-        "worktree": "/private/tmp/area-controller-g-20261007",
-        "durable_state_path": null
-      },
-      {
-        "lane_id": "G01-H4-PROBLEM-VERIFY-AUDIT",
-        "purpose": "Audit current open Problems, terminal receipts, verification bindings, and feature-review debt for all six exact candidates.",
-        "write_mode": "READ_ONLY_NO_MUTATION",
-        "model": "gpt-6-luna",
-        "reasoning": "medium",
-        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
-        "branch": "refs/heads/controller/area/G",
-        "worktree": "/private/tmp/area-controller-g-20261007",
-        "durable_state_path": null
-      },
-      {
-        "lane_id": "G01-H4-INTEGRATION-ORDER",
-        "purpose": "Falsify and derive a deterministic dependency-safe G02 candidate integration order with exact bases and allowed actions.",
-        "write_mode": "READ_ONLY_NO_MUTATION",
-        "model": "gpt-6-luna",
-        "reasoning": "medium",
-        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
-        "branch": "refs/heads/controller/area/G",
-        "worktree": "/private/tmp/area-controller-g-20261007",
-        "durable_state_path": null
-      },
-      {
-        "lane_id": "G01-H4-ADVERSARIAL-CRITIC",
-        "purpose": "Try to falsify claimed no-conflict/mechanical-only conclusions and expose hidden shared-contract, stale-base, or authority conflicts.",
-        "write_mode": "READ_ONLY_NO_MUTATION",
-        "model": "gpt-6-luna",
-        "reasoning": "medium",
-        "base_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
-        "branch": "refs/heads/controller/area/G",
-        "worktree": "/private/tmp/area-controller-g-20261007",
-        "durable_state_path": null
-      }
-    ],
-    "matrix_sha256": "b74afa0d82aee1ebb94d16dc3b6d4b4ed13d0bfe2abb9c521cf370f9fd7459f7",
-    "lane_results": [
-      {
-        "lane_id": "G01-H4-PATH-OVERLAP",
-        "status": "PARTIAL_BLOCKED",
-        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-PATH-OVERLAP.json"
-      },
-      {
-        "lane_id": "G01-H4-CONTRACT-DELTA",
-        "status": "ANALYSIS_COMPLETE",
-        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-CONTRACT-DELTA.json"
-      },
-      {
-        "lane_id": "G01-H4-PROBLEM-VERIFY-AUDIT",
-        "status": "ANALYSIS_ALLOWED_WITH_REVIEW_DEBT",
-        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-PROBLEM-VERIFY-AUDIT.json"
-      },
-      {
-        "lane_id": "G01-H4-INTEGRATION-ORDER",
-        "status": "READY_WITH_G02_PREFLIGHT_GATES",
-        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-INTEGRATION-ORDER.json"
-      },
-      {
-        "lane_id": "G01-H4-ADVERSARIAL-CRITIC",
-        "status": "COUNTEREXAMPLE_FOUND",
-        "memo": ".orchestration/remaining-work/convergence/H3-G01-20261007/lanes/G01-H4-ADVERSARIAL-CRITIC.json"
-      }
-    ],
-    "correction_sha256": "0817695a9222f8dde51f3a1204ead13babc1a8808a21f6697b90b59b9b613f23",
-    "independent_check_sha256": "0e833e7801ec8717bd115f2eee116df9487d75180cb7cb88bd23895180e0d9b2",
-    "current_disposition": "HISTORICAL_ONLY: its frozen root vector and BUILD_GREEN result are bound to the prior authority; current Atlas marks A07/G01 PLANNED."
-  },
-  "g01_terminal_status": "HISTORICAL_MATRIX_STALE_UNDER_CURRENT_AUTHORITY; CURRENT_G01_PLANNED",
-  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
-  "g01_matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
-  "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
-  "g02_launch": {
-    "status": "BLOCKED_CURRENT_A07_CANDIDATE_ABSENT",
-    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "base_ref": "refs/remotes/origin/main",
-    "authority_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
-    "matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
-    "overlay_ref": null,
-    "blocked_root": "H3-E05 exact feature review is REVISE for out-of-scope change; new in-scope candidate or scope authority required",
-    "canonical_main_mutated": false,
-    "partial_candidate_sha": "c4e6dd7868dd6a1720e7540bd51e18d8bc9d7452",
-    "partial_candidate_tree": "629bbf9d6f1f086971a45c1c04202a866dc5cb50",
-    "durable_branch": "refs/heads/execution/h3-g02-integration-20261007",
-    "local_status_commit": "b0a951a7df16894fd5e45dbd98299f40beb493bd",
-    "blocker_record": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-002.json",
-    "g03_unlocked": false,
-    "blocker_ids": [
-      "H3-G01-CURRENT-001",
-      "H3-G02-A07-BASE-001",
-      "H3-G02-E05-SCOPE-001",
-      "H3-G02-F03-BASE-001",
-      "H3-G02-SOURCEAUTH-001"
-    ],
-    "resolution_sha256": "868687e1631039918efa713ef240c6af1aef6e699461668d86453ab301bc03e1",
-    "resolved_blocker_ids": [
-      "H3-G02-D05-CONTRACT-001"
-    ],
-    "lineage_gate": "Retain C05 -> D02 -> D05 exact CLI dependency finding for next G01 generation; no G02 execution until current G01 is VERIFIED.",
-    "overlay_sha256": "c0d5ac0b99ca9c440fce4f22a78fabe6a8c7c30b118bb921a0952b05371a9d54",
-    "blocker_record_sha256": "5a82d95e33e28101d4bfb1b7f5734da84beb6fb5e87d6b413197ee3d4dafcb9d",
-    "current_authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-002.json",
-    "current_authority_reconciliation_sha256": "c40fe8771312afd82133a6aa33eba8adebc27a2e20fed8f472ff27b246cbf892",
-    "historical_matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
-    "matrix_current_for_g02": false,
-    "historical_overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/launch-overlay-successor-001.json"
-  },
-  "g01_candidate_sha": "eb8a632dcfb3230fabc301b948cd9e8a20b219d9",
-  "g01_correction": {
-    "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json",
-    "sha256": "0817695a9222f8dde51f3a1204ead13babc1a8808a21f6697b90b59b9b613f23",
-    "independent_check_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001-independent-check.json",
-    "independent_check_sha256": "0e833e7801ec8717bd115f2eee116df9487d75180cb7cb88bd23895180e0d9b2",
-    "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
-    "root_candidate_vector_unchanged": true,
-    "controller_checkpoint_sha": "4ea08b6c39fb0774baeace93e013f7ee3e3ee7fb",
-    "checkpoint_remote_verified": true,
-    "verified_ref": "refs/heads/controller/area/G",
-    "historical_under_authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
-    "current_disposition": "PRESERVED_LINEAGE_FINDING; matrix root vector is historical until fresh A07 VERIFIED candidate and G01 rebind."
-  },
-  "current_authority_reconciliation": {
-    "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-002.json",
-    "sha256": "c40fe8771312afd82133a6aa33eba8adebc27a2e20fed8f472ff27b246cbf892",
-    "authority_sha": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
-    "g02_blocker_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-002.json",
-    "g02_blocker_sha256": "5a82d95e33e28101d4bfb1b7f5734da84beb6fb5e87d6b413197ee3d4dafcb9d",
-    "matrix_current_for_g02": false,
-    "current_a07_state": "PLANNED",
-    "current_d05_state": "VERIFIED"
-  },
-  "g03_unlocked": false,
-  "checkpoint_checks": {
-    "git_diff_check": "PASS",
-    "workspace_verifier": "FAILED_WITH_4_EXISTING_BASELINE_CATEGORIES; recorded in /tmp/area-g-current-authority-verify.log; high-confidence secret scan PASS_NO_TRACKED_FILE_MATCHES",
-    "canonical_main_mutated": false
-  }
+  "watch_interval": "every_5_minutes",
+  "watch_ref": "refs/heads/controller/remaining-work/authoritative",
+  "watch_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "watch_sha_remote_verified": true
 }

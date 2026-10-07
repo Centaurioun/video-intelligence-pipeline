@@ -1,0 +1,55 @@
+{
+  "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "consumed_contracts": {
+    "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "execution_portfolio_design": "ab92ab94584978e4c5d71450724b5b932ac80188"
+  },
+  "deltas": [
+    {
+      "consumer_consumes_exact": true,
+      "consumers": [
+        "H3-C05"
+      ],
+      "contracts": {
+        "vip_fvs_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+        "vip_fvs_coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5"
+      },
+      "producer": "H3-B05",
+      "required_order": "B05 before C05",
+      "smallest_affected_descendant": "H3-C05",
+      "state": "RESOLVED_GENERATION_TRANSITION"
+    },
+    {
+      "C05_cli_blob": "25af12177acb56f7a1cc6e431726003038b29fa4",
+      "D02_and_D05_cli_blob": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+      "consumers": [
+        "H3-D02",
+        "H3-D05"
+      ],
+      "contract": "vip_fvs_cli_multi_source_query",
+      "producer": "H3-C05",
+      "required_order": "C05 -> D02 -> D05; D02 authors CLI extension; D05 inherits unchanged",
+      "state": "MECHANICAL_ORDER_ONLY"
+    }
+  ],
+  "evidence": [
+    ".orchestration/remaining-work/atlas/contract-registry.json",
+    "authority atlas blob 48d0dd4c51fd9a5dd168c5dc400107c0f77a4394",
+    ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-20261007.json",
+    ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json"
+  ],
+  "model": "gpt-6-luna",
+  "no_other_active_shared_contract_delta_observed": true,
+  "reasoning": "medium",
+  "run_id": "H3-G01-20261007-GEN-003",
+  "schema_version": "h3-g01-contract-delta-lane.v2",
+  "status": "COMPLETE_WITH_PROVENANCE_CAVEATS",
+  "unresolved_provenance_notes": [
+    "A07 readiness acceptance binds current A07 SHA/tree and summarizes verification but cited standalone verification.json is absent from exact authoritative tree.",
+    "Resolved A07 Problem has stale nested accepted_a06 identity a459... while current authority/reconciliation and A07 parent bind e81...; preserve stale field as historical ambiguity."
+  ],
+  "write_mode": "READ_ONLY_NO_MUTATION"
+}

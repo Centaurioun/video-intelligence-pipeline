@@ -1,0 +1,52 @@
+{
+  "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "limitations": [
+    "Current authority receipt availability controls; controller-branch G02 E05 review is not an authority-tree artifact.",
+    "G03 remains locked by G02 HARD_BUILD and hard verify requirements."
+  ],
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "roots": {
+    "A07": {
+      "effect": "G01 allowed; G02 source/base provenance gate remains",
+      "review": "PASS_NO_FINDINGS in current readiness acceptance",
+      "verification": "acceptance summary PASS; standalone verification.json missing"
+    },
+    "B05": {
+      "effect": "G01 allowed; G03 hard verify needs exact review evidence",
+      "review": "APPROVE exact candidate, but focused pytest NOT_RUN per review due missing pytest at that worker runtime",
+      "verification": "canonical adoption verified exact"
+    },
+    "C05": {
+      "effect": "G01 allowed; G03 hard verify needs review",
+      "review": "APPROVE_WITH_NONBLOCKING_SUGGESTION exact candidate/tree",
+      "verification": "VERIFIED_PASS exact"
+    },
+    "D05": {
+      "effect": "none identified",
+      "review": "APPROVE_NO_BLOCKING_FINDINGS exact",
+      "verification": "accepted exact and focused suites pass per receipt"
+    },
+    "E05": {
+      "effect": "G01 allowed; blocks E05 G02 integration absent in-scope replacement/scope authority and fresh review; blocks G03 HARD_VERIFY",
+      "review_authority": "NOT_OBSERVED_IN_CURRENT_ATLAS",
+      "review_current_controller_branch": {
+        "disposition": "REVISE",
+        "finding": "only changed path is outside frozen H3-E05 exclusive write domain",
+        "ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/lanes/G02-H4-E05-FEATURE-REVIEW.json"
+      },
+      "verification": "G14 exact VERIFIED_PASS, 59 tests per receipt"
+    },
+    "F03": {
+      "effect": "G01 allowed; G02 base gate, G03 HARD_VERIFY review evidence",
+      "review": "APPROVE exact in reconciliation",
+      "verification": "VERIFIED_PASS exact, focused and Gate-2 regressions per receipt"
+    }
+  },
+  "run_id": "H3-G01-20261007-GEN-003",
+  "schema_version": "h3-g01-verification-debt-lane.v1",
+  "status": "ANALYSIS_ALLOWED_WITH_REVIEW_DEBT",
+  "write_mode": "READ_ONLY_NO_MUTATION"
+}

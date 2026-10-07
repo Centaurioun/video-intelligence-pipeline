@@ -1,0 +1,12 @@
+{
+  "schema_version": "h3-g01-launch-dispatch-audit.v1",
+  "run_id": "H3-G01-20261007-GEN-002",
+  "status": "SUPERSEDED_INPUT_IDENTITY_INVALID",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "expected_base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "reported_child_base_sha": "bf38646e4fa434eda1aaf562631b6c25f58ea8d0c",
+  "reported_base_is_object": false,
+  "reason": "Although the generation-002 overlay named the correct base, its child handoffs reported a different non-object SHA. Their analytical findings are retained as diagnostic only and must be re-established by correctly bound lanes and parent Git inspection.",
+  "superseded_by": "H3-G01-20261007-GEN-003",
+  "canonical_main_mutated": false
+}

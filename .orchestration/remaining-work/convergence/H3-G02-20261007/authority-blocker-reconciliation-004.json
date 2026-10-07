@@ -1,0 +1,27 @@
+{
+  "additional_open_gates": [
+    "H3-G02-A07-BASE-001",
+    "H3-G02-E05-SCOPE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001"
+  ],
+  "authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-004.json",
+  "authority_reconciliation_sha256": "bcc873f0979f0c5d042a1e97109f06a5a7e71e071167938575e8dfa17cbef4e7",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "canonical_main_mutated": false,
+  "current_a07_verified": true,
+  "current_g01_candidate_generation": "H3-G01-20261007-GEN-003",
+  "current_g01_ready": true,
+  "d05_cli_lineage": "C05 -> D02 operational commit 307688fe -> D05; apply exact descendant delta only after C05",
+  "e05_exact_review_current_branch": "REVISE; out-of-scope changed test path; no integration until compliant successor or scope authority plus fresh review",
+  "f03_base": "candidate parent c5615f8a...; G02 target base must be freshly determined; exact delta only, preserve B05 blobs",
+  "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
+  "g01_matrix_sha256": "0ebc38b263e1ed51e6d9be4e00c77661418e07dbcb693ce90c2867075382e674",
+  "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
+  "g01_resolution_sha256": "ff602ceca7e4858625295f714ed3b1666cef51f4cb3ba67cd8e4d66b38db45a7",
+  "g01_run_id": "H3-G01-20261007-GEN-003",
+  "g03_unlocked": false,
+  "run_id": "H3-G02-20261007",
+  "schema_version": "h3-g02-current-authority-blocker-reconciliation.v1",
+  "status": "BLOCKED_NAMED_PREFLIGHT_REPAIR_GATES"
+}

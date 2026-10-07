@@ -1,0 +1,26 @@
+{
+  "schema_version": "h3-g02-current-authority-blocker-reconciliation.v1",
+  "run_id": "H3-G02-20261007",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-003.json",
+  "authority_reconciliation_sha256": "5b71ab21db042056f494b629dba33bd37cab3d9d786847bdf8e13cd12f09bfe1",
+  "status": "BLOCKED_CURRENT_G01_NOT_YET_COMPLETE",
+  "current_g01_ready": true,
+  "current_g01_candidate_generation": null,
+  "current_a07_verified": true,
+  "d05_cli_lineage": "RETAINED_FOR_FRESH_G01_REVALIDATION",
+  "additional_open_gates": [
+    "H3-G02-E05-SCOPE-001",
+    "H3-G02-F03-BASE-001",
+    "H3-G02-SOURCEAUTH-001"
+  ],
+  "g03_unlocked": false,
+  "canonical_main_mutated": false,
+  "resolved_historical_problem": {
+    "problem_id": "H3-A07-PREDECESSOR-COMPAT-001",
+    "status": "RESOLVED_BY_AUTHORIZED_SUCCESSOR_REQUALIFICATION",
+    "ref": ".orchestration/remaining-work/runs/H3-A07/problems/H3-A07-PREDECESSOR-COMPAT-001.json",
+    "sha256": "b8829bf0667cbaa412ce1c90dfa91594ffc113827f094cd01010d3692eb8916b",
+    "successor_candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3"
+  }
+}

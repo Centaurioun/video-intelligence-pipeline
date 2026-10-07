@@ -1,0 +1,60 @@
+{
+  "A07_current_acceptance": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+  "A07_historical_wrong_candidate_receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-20261007.json",
+  "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+  "authority_sha": "c96146b878693174ffdfa22dc95b006f53d43fc9",
+  "base_sha": "bf38646e4fa434eda1aaf4990903eaeb06904deb",
+  "candidates": {
+    "H3-A07": {
+      "authority_terminal_identity": true,
+      "parent": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "authority_terminal_identity": true,
+      "parent": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "authority_terminal_identity": true,
+      "parent": "39ea826396834da12067c8878a618fd271f87a84",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "authority_terminal_identity": true,
+      "parent": "e5880a85e070d52eb63ba0eaf2a74b867c576726",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "authority_terminal_identity": true,
+      "parent": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "authority_terminal_identity": true,
+      "parent": "c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "model": "gpt-6-luna",
+  "note": "Do not substitute older A07 b18fdb... based a459...; current accepted A07 a7f57f... parent e81...",
+  "reasoning": "medium",
+  "receipt_presence": {
+    "A07": "readiness acceptance PRESENT; cited standalone runs/H3-A07/verification.json ABSENT",
+    "B05": "canonical adoption, review, verification PRESENT",
+    "C05": "fresh verification and final feature review PRESENT",
+    "D05": "acceptance/reconciliation PRESENT",
+    "E05": "G14 acceptance and exact verification PRESENT",
+    "F03": "fresh authority reconciliation incl review and verification PRESENT"
+  },
+  "run_id": "H3-G01-20261007-GEN-003",
+  "schema_version": "h3-g01-candidate-provenance-lane.v1",
+  "status": "EXACT_IDENTITIES_MATCH_WITH_A07_RECEIPT_LIMITATION",
+  "write_mode": "READ_ONLY_NO_MUTATION"
+}
