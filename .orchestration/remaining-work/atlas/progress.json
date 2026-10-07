@@ -4,12 +4,10 @@
   "baseline_total_weight": 100,
   "build_green_weight": 95,
   "verified_weight": 95,
-  "ready_weight": 3,
-  "planned_or_blocked_weight": 4,
-  "ready_h3_ids": [
-    "H3-A06"
-  ],
+  "ready_weight": 0,
+  "planned_or_blocked_weight": 7,
+  "ready_h3_ids": [],
   "build_progress_percent": 92,
   "verification_progress_percent": 92,
-  "note": "H3-D05 freshly revalidated VERIFIED at 766a0421/1e46eb89 with current Area-D handoff, exact fetch-back, predecessor vector, two independent reviews, 120 Gate-1 unit+integration tests, 11 retrieval/query-modality regressions, compileall, diff-check and high-confidence secret scan PASS; FAILED != OMITTED fixture semantics preserved. Owner authorization AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION is recorded and exact A06 launch overlay is published on accepted A05 bf7e68e8/5653314b with unchanged core/contracts. H3-A06 is READY for Area-A; A07 waits for new A06 and fresh requalification; G01 stays PLANNED until A07 becomes current VERIFIED. Area-G owns G01-G03; Portfolio does not execute them."
+  "note": "H3-D05 is VERIFIED at 766a0421/1e46eb89 from freshly validated Area-D handoff. Owner-authorized H3-A06 successor e81afeff/8653cc14 has exact current-bound review PASS and 294 focused tests PASS, but generic launch preflight fails because accepted A05 is not an ancestor of origin/main; candidate is recorded STALE_IN_FLIGHT under H3-A06-LAUNCH-PREFLIGHT-001. H3-A07 awaits accepted new A06 and fresh requalification; G01/G02/G03 remain PLANNED. See Portfolio launch-preflight Problem for the exact owner boundary."
 }

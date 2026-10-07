@@ -1,0 +1,42 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-A06-LAUNCH-PREFLIGHT-001",
+  "task_id": "H3-A06",
+  "status": "OWNER_BOUNDARY_REQUIRED",
+  "severity": "AUTHORIZED_PREDECESSOR_BASE_REJECTED_BY_CURRENT_PREFLIGHT",
+  "summary": "Exact owner-authorized H3-A06 candidate on accepted A05 lineage passes current-bound review and exact verification, but the frozen generic launch preflight rejects the non-ancestor base.",
+  "evidence": {
+    "owner_authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+    "accepted_a05_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "accepted_a05_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+    "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+    "execution_branch": "refs/heads/execution/h3-a06-owner-refresh-20261007",
+    "execution_branch_head": "888a57c206ced52962b046da073f3f222b3b5ad2",
+    "fetch_back_verified": true,
+    "current_bound_tests": "294 passed; independent task 9 and task 10 suites passed; frozen-spec mutation oracle behaved as expected",
+    "current_bound_feature_review": "PASS; no material findings",
+    "exact_preflight_result": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
+    "current_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "preflight_rule": "scripts/preflight-remaining-work-launch.py recognizes exact A04/A05 lineage exception only; no A06 authorization exception is implemented.",
+    "area_a_handoff_ref": ".orchestration/area-control/A/handoffs/H3-A06-portfolio-handoff-20261007.json",
+    "area_a_controller_head": "0b13d7c655034b2fa8f1313848c6d6b69d024c09",
+    "portfolio_authority_head": "8033e65d070e029df746408cf3740b1b0f87722c"
+  },
+  "affected_descendants": [
+    "H3-A07",
+    "H3-G01",
+    "H3-G02",
+    "H3-G03"
+  ],
+  "owner_action_required": true,
+  "bounded_resolution": "Authorize an exact H3-A06 predecessor-lineage exception in the launch preflight, bound to the current owner authorization, accepted A05 SHA/tree, unchanged H3-A06 core/contracts and no canonical-main integration; or direct another permitted exact base.",
+  "prohibited_without_new_authority": [
+    "canonical-main integration",
+    "contract fingerprint change",
+    "architecture widening",
+    "provider/cloud/model work",
+    "live Stage-B",
+    "Gate promotion"
+  ]
+}
