@@ -2,49 +2,54 @@
   "schema_version": "area-controller-state.v1",
   "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
   "area": "A",
-  "status": "WAITING_SOURCE_INTEGRITY_RECONCILIATION",
+  "status": "WAITING_EXTERNAL_DEPENDENCY",
   "controller_ref": "refs/heads/controller/area/A",
   "controller_base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
   "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
-  "portfolio_authority_sha_observed": "e530d666f4058557d607412f5adbd56ee19c4c95",
+  "portfolio_authority_sha_observed": "79965646fa3328a216f2290b26580372fe5e65be",
   "canonical_main_observation": {
     "local_main_ref_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
     "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "disposition": "local main ref is an ancestor of origin/main; no fast-forward performed during this boundary turn. Root checkout remains on a different dirty integration branch, preserved."
+    "disposition": "local main ref is behind; canonical main worktrees are dirty (258 and 280 porcelain entries); preserve without fast-forward"
   },
   "execution_branch": {
     "ref": "refs/heads/execution/area-a-continuous-successor-chain-20261007",
     "head_sha": "f8b2d16afe98e5960bdddba8e737c2b60f271e4e",
     "remote_fetch_back_sha": "f8b2d16afe98e5960bdddba8e737c2b60f271e4e",
-    "candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
-    "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf"
+    "working_tree": "clean",
+    "disposition": "Await fresh Portfolio-published H3-A06 overlay before establishing new candidate base."
   },
   "frontier": {
     "H3-A03": {
-      "state": "BUILD_GREEN_HANDOFF_PUBLISHED",
-      "handoff_ref": ".orchestration/area-control/A/receipts/H3-A03-handoff.json"
+      "state": "VERIFIED_CURRENT",
+      "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+      "candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede"
     },
     "H3-A04": {
-      "state": "BLOCKED_NEW_SOURCE_INTEGRITY_PREREQUISITES",
+      "state": "VERIFIED_CURRENT",
       "candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
-      "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
-      "portfolio_problem_id": "H3-A04-AUTH-001",
-      "source_integrity_problem_id": "H3-A04-SOURCE-001",
-      "approved_launch_base": "e665f4534df4602c8d7218bfd15b6cdfd6f26212",
-      "handoff_ref": ".orchestration/area-control/A/receipts/H3-A04-handoff.json"
+      "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf"
     },
     "H3-A05": {
-      "state": "PLANNED_BLOCKED_BY_H3-A04_SOURCE_INTEGRITY",
-      "hard_dependency": "H3-A04"
+      "state": "VERIFIED_CURRENT",
+      "candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "candidate_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+      "portfolio_authority_sha": "79965646fa3328a216f2290b26580372fe5e65be"
     },
     "H3-A06": {
-      "state": "HISTORICALLY_VERIFIED_REQUALIFICATION_PENDING_AFTER_A05"
+      "state": "OWNER_AUTHORIZED_WAITING_FRESH_PORTFOLIO_OVERLAY",
+      "candidate_sha": null,
+      "candidate_tree": null,
+      "problem_id": "H3-A06-PREDECESSOR-COMPAT-001",
+      "historical_candidate_rejected": "1d53b3ece46c93bb02dac64298087b55febd30cb"
     },
     "H3-A07": {
-      "state": "HISTORICALLY_VERIFIED_REQUALIFICATION_PENDING_AFTER_A05"
+      "state": "OWNER_AUTHORIZED_WAITING_FOR_NEW_A06",
+      "historical_candidate": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001"
     }
   },
   "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
-  "next_action": "Portfolio Controller to publish a coherent A04 launch base containing authorized predecessor source prerequisites plus the exact accepted A03 blobs, or owner to explicitly widen the authorized materialization/reapplication scope; then fresh reconcile.",
+  "next_action": "Portfolio Controller to publish fresh H3-A06 overlay/authority bound to accepted A05 bf7e68e856cc64ddc5ca86be8172331320f77e74 (tree 5653314ba59daa818394f78cc17248478fdf9e5b); then dispatch Task-9 and Task-10 H4 lanes concurrently. Continue to A07 after Portfolio accepts new A06.",
   "authority_snapshot_reported_by_owner": "67c15a90a656c8b2470737c0096f248be82e2936"
 }
