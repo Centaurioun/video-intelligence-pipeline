@@ -1,61 +1,69 @@
 {
-  "schema_version": "area-controller-state.v1",
-  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
   "area": "A",
-  "status": "WAITING_EXTERNAL_DEPENDENCY",
-  "controller_ref": "refs/heads/controller/area/A",
-  "controller_base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
-  "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
-  "portfolio_authority_sha_observed": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+  "authority_snapshot_reported_by_owner": "67c15a90a656c8b2470737c0096f248be82e2936",
   "canonical_main_observation": {
+    "disposition": "origin/main remains 1bdf57b423ae84034184b8c4d2c441616c78301f; preserve dirty canonical-main worktrees without fast-forward.",
     "local_main_ref_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
-    "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "disposition": "origin/main remains 1bdf57b423ae84034184b8c4d2c441616c78301f; preserve dirty canonical-main worktrees without fast-forward."
+    "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
   },
+  "controller_base_sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+  "controller_ref": "refs/heads/controller/area/A",
   "execution_branch": {
-    "ref": "refs/heads/execution/h3-a06-a05-successor-20261007",
-    "head_sha": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
-    "remote_fetch_back_sha": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
-    "working_tree": "clean",
-    "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
-    "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
-    "disposition": "A06 test/support candidate and compact Portfolio handoff are remotely durable; awaiting Portfolio acceptance and A07 overlay."
+    "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+    "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+    "disposition": "A07 Tasks 11-12 candidate, independent review, broad Gate-0 unit evidence, and compact Portfolio handoff are remotely durable; awaiting Portfolio consumption.",
+    "head_sha": "413697819207c2203b877fda1d32f251c203a620",
+    "ref": "refs/heads/execution/h3-a07-a06-successor-20261007",
+    "remote_fetch_back_sha": "413697819207c2203b877fda1d32f251c203a620",
+    "working_tree": "clean"
   },
   "frontier": {
     "H3-A03": {
-      "state": "VERIFIED_CURRENT",
       "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
-      "candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede"
+      "candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+      "state": "VERIFIED_CURRENT"
     },
     "H3-A04": {
-      "state": "VERIFIED_CURRENT",
       "candidate_sha": "23662520feb16043ef912532fcca2cd462c23d69",
-      "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf"
+      "candidate_tree": "ae06de28070fad0002523893eedbe652f1f6f9cf",
+      "state": "VERIFIED_CURRENT"
     },
     "H3-A05": {
-      "state": "VERIFIED_CURRENT",
       "candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
       "candidate_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
-      "portfolio_authority_sha": "79965646fa3328a216f2290b26580372fe5e65be"
+      "portfolio_authority_sha": "79965646fa3328a216f2290b26580372fe5e65be",
+      "state": "VERIFIED_CURRENT"
     },
     "H3-A06": {
-      "state": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE",
+      "authority_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
       "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
       "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
-      "authority_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
       "execution_branch_head": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
-      "review": "ACCEPT; lanes/feature-review-generation-3.json",
       "focused_tests": "294 passed in 132.91s",
+      "historical_candidate_rejected": "1d53b3ece46c93bb02dac64298087b55febd30cb",
       "problems": [],
-      "historical_candidate_rejected": "1d53b3ece46c93bb02dac64298087b55febd30cb"
+      "review": "ACCEPT; lanes/feature-review-generation-3.json",
+      "state": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE"
     },
     "H3-A07": {
-      "state": "OWNER_AUTHORIZED_WAITING_PORTFOLIO_ACCEPTANCE_AND_FRESH_OVERLAY",
-      "historical_candidate": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
-      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001"
+      "authority_sha": "589b4655a99b12820d400522ce755e00af2cca58",
+      "base_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+      "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+      "durable_handoff": ".orchestration/remaining-work/runs/H3-A07/portfolio-handoff.json",
+      "execution_branch_head": "413697819207c2203b877fda1d32f251c203a620",
+      "focused_tests": "298 passed; interface manifest 2 passed; broad Gate-0 unit 1535 passed",
+      "historical_candidate_incompatible": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+      "problems": [],
+      "review": "ACCEPT; .orchestration/remaining-work/runs/H3-A07/feature-review.json",
+      "state": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE"
     }
   },
   "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
-  "next_action": "Portfolio Controller: record exact A06 candidate a459657051bbd5fb5290be25ee82c44a5ab142f8 as accepted/current, reconcile A07, and publish its fresh executable overlay; Area-A then requalifies the historical A07 candidate and executes Tasks 11->12 if needed.",
-  "authority_snapshot_reported_by_owner": "67c15a90a656c8b2470737c0096f248be82e2936"
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "next_action": "Portfolio Controller: consume current-compatible H3-A07 candidate b18fdb0b58c462d88f02ba3970309eb933f6cd14 from the durable handoff; no global Atlas mutation was made by Area-A.",
+  "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
+  "portfolio_authority_sha_observed": "589b4655a99b12820d400522ce755e00af2cca58",
+  "schema_version": "area-controller-state.v1",
+  "status": "WAITING_EXTERNAL_DEPENDENCY"
 }

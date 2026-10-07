@@ -1,0 +1,27 @@
+{
+  "authority_head": "589b4655a99b12820d400522ce755e00af2cca58",
+  "base_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+  "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+  "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+  "changed_paths": [
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "contract_deltas": [],
+  "disposition": "BUILD_GREEN_HANDOFF_PUBLISHED",
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A07/portfolio-handoff.json",
+  "execution_branch": "refs/heads/execution/h3-a07-a06-successor-20261007",
+  "execution_branch_head": "413697819207c2203b877fda1d32f251c203a620",
+  "feature_review": "ACCEPT",
+  "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "problems": [],
+  "remote_fetch_back_sha": "413697819207c2203b877fda1d32f251c203a620",
+  "schema_version": "area-controller-handoff.v1",
+  "task": "H3-A07",
+  "verification": {
+    "boundary_projection_seal": "298 passed",
+    "broad_gate0_unit": "1535 passed",
+    "interface_manifest": "2 passed"
+  }
+}
