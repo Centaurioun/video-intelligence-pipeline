@@ -1,0 +1,61 @@
+{
+  "schema_version": "h3-a07-compatibility-requalification.v1",
+  "task_id": "H3-A07",
+  "assessment": "INCOMPATIBLE",
+  "historical_candidate": {
+    "sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "tree": "3ac9286d5f6c0d3ca95ee2612beb012e94f0e2fc",
+    "parent": "e6c77d4365e8df4a13112d4ea42553ef752618f5"
+  },
+  "current_accepted_predecessor": {
+    "task_id": "H3-A06",
+    "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+  },
+  "lineage_compatible": false,
+  "current_predecessor_is_ancestor_of_historical_candidate": false,
+  "write_domain_comparison": {
+    "stale_product_paths": [
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "current_a06_blob": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+        "historical_a07_blob": "5efca26355dd29077f0bd87d92235046b3801acc"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+        "current_a06_blob": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+        "historical_a07_blob": "d3f5b779b6406263e1bb3e05610d14e86ebad6c0"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "current_a06_blob": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+        "historical_a07_blob": "24784abd5e4aba6a77dc95c6047103056d0500b0"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+        "current_a06_blob": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+        "historical_a07_blob": "aa10f5fb0cc26cafa018bdc1808bc7caf178ad37"
+      }
+    ],
+    "historical_candidate_has_stale_a06_task9_test": "tests/gate0/unit/test_h3_a06_task9_adversarial.py",
+    "additional_historical_a07_test_and_receipt_changes": 8
+  },
+  "bounded_authorization_applied": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+  "disposition": "Do not rebind or copy from the historical candidate. Execute a fresh A07 successor from the exact accepted A06 base under the existing H3-A07 Frozen Core.",
+  "new_successor_candidate": {
+    "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+    "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+    "parent": "e81afeff19362c2e39a6b39d991f5843988910bd"
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "notes": [
+    "The historical candidate's original manifest expected-bytes check was independently assessed as adequate for its narrow test hook; that fact does not repair the stale A06 product lineage or make the overall candidate compatible.",
+    "No historical candidate source or test code was copied into the new successor."
+  ]
+}

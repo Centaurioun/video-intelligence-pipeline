@@ -1,0 +1,82 @@
+{
+  "schema_version": "h3-a07-verification.v1",
+  "task_id": "H3-A07",
+  "launch_authority_head": "0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
+  "launch_overlay": ".orchestration/remaining-work/prompts/H3-A07/overlay-owner-authorized-a06-refresh-20261007.json",
+  "launch_overlay_sha256": "70c0387ab906b9ce109ac3dca7cb7d1ecffcace5ba639ca294304338d7988d7d",
+  "frozen_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+  "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+  "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+  "candidate_parent": "e81afeff19362c2e39a6b39d991f5843988910bd",
+  "accepted_predecessor": {
+    "task_id": "H3-A06",
+    "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+  },
+  "tests": [
+    {
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py -k 'old_frozen_seal_signature or fixture_does_not_supply_expected or expected_bytes_are_independent or missing_member_cannot'",
+      "result": "PASS",
+      "passed": 4,
+      "deselected": 294,
+      "candidate_bytes": "same final source/test bytes; pre-commit TDD focused selector run"
+    },
+    {
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+      "result": "PASS",
+      "passed": 298,
+      "exact_candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3"
+    },
+    {
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
+      "result": "PASS",
+      "passed": 2,
+      "exact_candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3"
+    },
+    {
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit",
+      "result": "PASS",
+      "passed": 1535,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "xfails": 0,
+      "exact_candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3"
+    }
+  ],
+  "feature_review": {
+    "reviewer": "independent Code Reviewer lane a07_review_final",
+    "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+    "candidate_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+    "disposition": "PASS",
+    "findings": []
+  },
+  "static_checks": {
+    "git_diff_check": "PASS",
+    "changed_candidate_paths": [
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "candidate_path_scope": "PASS; both paths are inside H3-A07 write domain",
+    "product_path_delta": "none",
+    "high_confidence_secret_scan": "PASS; no matches in tracked candidate files"
+  },
+  "workspace_verifier": {
+    "command": "scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "inherited_or_global_failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "source-authorization audit reports seven existing Gate-0 evidence files outside its main-derived authorization set"
+    ],
+    "high_confidence_secret_scan": "PASS"
+  },
+  "launch_preflights": {
+    "packet": "PASS at authority 0227f89ee37923d9ef057e8b4a01a46ffacdf2f7",
+    "workspace": "PASS on clean base e81afeff19362c2e39a6b39d991f5843988910bd before candidate edits",
+    "workspace_recheck_after_evidence_writes": "FAIL worktree_not_clean; expected because authorized post-freeze receipts are pending commit"
+  },
+  "candidate_frozen": true,
+  "post_freeze_product_or_test_changes": false
+}
