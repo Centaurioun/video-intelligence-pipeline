@@ -3,11 +3,11 @@
   "frozen_at": "2026-10-07",
   "baseline_total_weight": 100,
   "build_green_weight": 86,
-  "verified_weight": 82,
+  "verified_weight": 86,
   "ready_weight": 0,
   "planned_or_blocked_weight": 14,
   "ready_h3_ids": [],
   "build_progress_percent": 86,
-  "verification_progress_percent": 82,
-  "note": "As of 2026-10-07: H3-A05 VERIFIED at bf7e68e8 (135 focused tests; independent feature review NO_FINDINGS; exact verification VERIFIED; TDD RED NOT_OBSERVED). The frozen A05 predecessor-lineage exception did not authorize later implementation: H3-A06 is PARKED under H3-A06-PREDECESSOR-COMPAT-001 after the exact old A06 seal/adversarial tests produced 23 failures and 11 passes against A05; H3-A07 is PARKED under H3-A07-PREDECESSOR-COMPAT-001 because it retains old A06 blobs and is not descended from A05. Request owner authority for an H3-A06 reconciliation candidate, then requalify A07. H3-D05 remains DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001 (D03 OMITTED vs D04 FAILED). Canonical main remains 1bdf57b4; no Area-A canonical-main integration or Gate promotion occurred."
+  "verification_progress_percent": 86,
+  "note": "As of 2026-10-07: H3-A03 VERIFIED at db7b5c66 (148 projection tests; exact review NO_FINDINGS). H3-A05 VERIFIED at bf7e68e8 (135 focused tests; exact review NO_FINDINGS; exact verification VERIFIED; TDD RED NOT_OBSERVED); its isolated execution branch is durably pushed and fetch-back verified at 6239615d. H3-A06 is PARKED under H3-A06-PREDECESSOR-COMPAT-001 after A06 seal/adversarial tests produced 23 failures and 11 passes against A05. H3-A07 is PARKED under H3-A07-PREDECESSOR-COMPAT-001 because it retains old A06 blobs and is not descended from A05. Owner authority is required for an A06 successor implementation; then requalify A07. H3-D05 remains DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001 (D03 OMITTED vs D04 FAILED). Canonical main remains 1bdf57b4; no Area-A canonical-main integration or Gate promotion occurred."
 }

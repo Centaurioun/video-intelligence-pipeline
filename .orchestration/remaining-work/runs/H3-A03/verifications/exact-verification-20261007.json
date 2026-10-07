@@ -1,0 +1,89 @@
+{
+  "schema_version": "remaining-work-exact-verification.v1",
+  "task_id": "H3-A03",
+  "lane_id": "H3-A03-EXACT-VERIFY-20261007",
+  "verdict": "VERIFIED_PASS",
+  "candidate": {
+    "sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "parent_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "parent_subject": "feat(gate0): add retained projection handoff",
+    "observed_head_matches_candidate": true,
+    "candidate_generation_match": true
+  },
+  "scope": {
+    "changed_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/test_evidence_projection.py"
+    ],
+    "within_frozen_write_domain": true,
+    "expected_source_paths_present": true,
+    "notes": "Only the three authorized source/test paths differ from the direct H3-A02 predecessor; no orchestration receipt or unrelated path was included in the candidate."
+  },
+  "consumed_contracts": [
+    {
+      "id": "canonical_contracts",
+      "expected_fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "observed_fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "status": "PASS"
+    },
+    {
+      "id": "gate0_task4_successor_amendment",
+      "expected_fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "observed_fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "status": "PASS"
+    },
+    {
+      "id": "gate0_projection_successor_spec",
+      "expected_fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "observed_fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "status": "PASS",
+      "source_ref": "planning/g0-v7-task9-successor-spec-plan-v1:docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md"
+    },
+    {
+      "id": "gate0_projection_successor_plan",
+      "expected_fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "observed_fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "status": "PASS",
+      "source_ref": "planning/g0-v7-task9-successor-spec-plan-v1:docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md"
+    }
+  ],
+  "checks": [
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py -k 'identity_json_ or projected_members or projected_requirements_and_cms_preimages'",
+      "result": "PASS",
+      "summary": "7 passed, 141 deselected in 3.86s"
+    },
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py",
+      "result": "PASS",
+      "summary": "148 passed in 104.37s"
+    },
+    {
+      "command": "git diff --check HEAD^ HEAD",
+      "result": "PASS"
+    },
+    {
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m py_compile src/gate0/feasibility/macos_stage_b_evidence_projection.py tests/gate0/unit/evidence_dag_fixtures.py tests/gate0/unit/test_evidence_projection.py",
+      "result": "PASS"
+    }
+  ],
+  "environment": {
+    "local_worktree_venv": "NOT_PRESENT",
+    "existing_environment_used": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
+    "dependency_install_or_download": false
+  },
+  "limitations": [
+    "Atlas records overlay_ref=null for H3-A03. Exact candidate SHA/tree and direct H3-A02 predecessor were independently checked against the verification dispatch and owner-provided Area-A lineage authorization; no durable H3-A03 overlay was available in this checkout."
+  ],
+  "out_of_scope_actions": {
+    "product_or_controller_edits": false,
+    "canonical_main_integration": false,
+    "gate_promotion": false,
+    "push": false
+  },
+  "verified_at": "2026-10-07",
+  "verification_worktree": "/private/tmp/h3-a03-verify-20261007",
+  "verification_branch": "verification/h3-a03-exact-20261007"
+}

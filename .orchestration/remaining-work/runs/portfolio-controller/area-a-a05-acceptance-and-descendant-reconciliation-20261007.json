@@ -14,7 +14,19 @@
     "verification_verdict": "VERIFIED",
     "focused_tests": "135 passed; independent focused reproduction 3 passed",
     "tdd_red": "NOT_OBSERVED",
-    "contract_deltas": []
+    "contract_deltas": [],
+    "execution_branch_publication": {
+      "branch": "execution/h3-a05-owner-lineage-20261007",
+      "candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "branch_head": "6239615df261e6217b1bec31fc8635d07cf74f7b",
+      "fetch_back": "6239615df261e6217b1bec31fc8635d07cf74f7b",
+      "canonical_main_integration": false
+    },
+    "pre_push_checks": {
+      "atlas_verifier": "PASS",
+      "workspace_verifier": "FAIL_KNOWN_BASELINE_AND_AUTHORIZED_PREDECESSOR_SCOPE",
+      "gitleaks": "3 matches: 2 historical generic-api-key findings plus inherited test fixture token in tests/gate0/unit/test_evidence_snapshot.py:120; no match occurs in the H3-A05 three-path diff"
+    }
   },
   "h3_a06": {
     "disposition": "PARKED",
@@ -33,5 +45,15 @@
   "canonical_main_integration": false,
   "gate_promotion": false,
   "owner_action_required": true,
-  "required_authority": "Authorize a reconciled H3-A06 implementation candidate based on accepted H3-A05, confined to the existing A06 frozen core/write domain and current consumed contracts, including any contract amendment only if exact evidence proves required. Then fresh-verify A06 and requalify/rematerialize A07. Existing A04/A05 authorization permits only non-mutating downstream compatibility checks."
+  "required_authority": "Authorize a reconciled H3-A06 implementation candidate based on accepted H3-A05, confined to the existing A06 frozen core/write domain and current consumed contracts, including any contract amendment only if exact evidence proves required. Then fresh-verify A06 and requalify/rematerialize A07. Existing A04/A05 authorization permits only non-mutating downstream compatibility checks.",
+  "h3_a03": {
+    "disposition": "VERIFIED",
+    "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+    "verification_ref": ".orchestration/remaining-work/runs/H3-A03/verifications/exact-verification-20261007.json",
+    "verdict": "VERIFIED_PASS",
+    "focused_tests": "148 passed; focused selection 7 passed",
+    "feature_review_ref": ".orchestration/remaining-work/runs/H3-A03/reviews/feature-review-accepted-20261007.json",
+    "feature_review": "NO_FINDINGS"
+  }
 }

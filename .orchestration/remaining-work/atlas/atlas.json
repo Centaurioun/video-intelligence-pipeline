@@ -724,7 +724,7 @@
       "title": "Implement Task-5 byte-exact SignedImageProjection materialization",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "BUILD_GREEN",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "db7b5c665e985727913f991621b105f5ac5a615e",
         "tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
@@ -774,7 +774,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
       "prompt_core_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A03/verifications/exact-verification-20261007.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A04"
@@ -783,7 +783,9 @@
       "implementation_authorization_ref": {
         "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
         "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
-      }
+      },
+      "feature_review_ref": ".orchestration/remaining-work/runs/H3-A03/reviews/feature-review-accepted-20261007.json",
+      "build_handoff_ref": ".orchestration/remaining-work/runs/H3-A03/handoff.json"
     },
     {
       "id": "H3-A04",
@@ -872,7 +874,10 @@
           "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
           "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
         },
-        "execution_candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74"
+        "execution_candidate_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+        "execution_branch": "execution/h3-a05-owner-lineage-20261007",
+        "execution_branch_head": "6239615df261e6217b1bec31fc8635d07cf74f7b",
+        "execution_branch_fetch_back": "6239615df261e6217b1bec31fc8635d07cf74f7b"
       },
       "dependencies": [
         {
