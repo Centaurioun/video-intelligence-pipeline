@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "9fd03a337ccbc038292507c1bd948c926e84c513",
+  "watch_sha": "05ced5e7b9b493a8a1bef80cbd6c7438548231ea",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T04:54:22Z",
+  "last_observed_at_utc": "2026-10-07T04:57:31Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -63,7 +63,7 @@
     }
   },
   "gate_result": "NOT_READY",
-  "gate_reason": "Authority 9fd03a33 contains an Area-A frontier update and leaves Area-G unchanged. H3-D05 remains DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001 with owner_action_required=true and no candidate; it remains the sole unresolved G01/G03 hard dependency.",
+  "gate_reason": "Authority 05ced5e7 updates Area-A preflight behavior only. H3-D05 remains DIRTY_BY_CONTRACT_DELTA under H3-D05-CONTRACT-001 with owner_action_required=true and no candidate; it remains the sole unresolved G01/G03 hard dependency.",
   "next_action": "Continue low-cost periodic fetches and re-read exact root receipts. Await owner-authorized versioned resolution of H3-D05-CONTRACT-001 and a fresh terminal D05 candidate; launch G01 only when all six roots satisfy current dependency semantics with immutable identities.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
