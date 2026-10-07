@@ -1,0 +1,150 @@
+{
+  "schema_version": "h3-g01-resolution-plan.v1",
+  "run_id": "H3-G01-20261007-GEN-008",
+  "base_sha": "113a912c80e13d05cfa4095bbf0c16b108667e0b",
+  "amendment_base_sha": "36c68d68d0620a47743041329006028e0e02c933",
+  "authority_sha": "cb398e65e7cc065cf3577007797575fa23526e13",
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/convergence-matrix.json",
+  "matrix_sha256": "c359fb970121110ccf3e8b19460cba2824639485cfd0378f1758a7be35b054f2",
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/launch-overlay.json",
+  "launch_overlay_sha256": "a6971c84d48e309747cc43b4cce80906163b3831ca484a45c1395740dbfe4c60",
+  "canonical_main_mutated": false,
+  "status": "PARKED_OWNER_BOUNDARY; G02/G03 PRODUCT WORK STOPPED",
+  "six_root_order": [
+    "H3-A07",
+    "H3-B05",
+    "H3-C05",
+    "H3-D05",
+    "H3-E05",
+    "H3-F03"
+  ],
+  "proposed_order": [
+    "H3-A06-EXACT-PREDECESSOR-CLOSURE_THEN_H3-A07",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02-INTERMEDIATE",
+    "H3-D05",
+    "H3-E05",
+    "H3-F02-PREREQUISITE-CLOSURE",
+    "H3-F03"
+  ],
+  "integration_steps": [
+    {
+      "step": 1,
+      "id": "H3-A06-EXACT-PREDECESSOR-CLOSURE_THEN_H3-A07",
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "action": "Apply only exact audited A05\u2192A06 three-path prerequisite delta, then exact A06\u2192A07 two-path delta; prove blobs equal accepted A07 lineage. Run focused collection; if seven extra imports remain absent, stop and do not widen."
+    },
+    {
+      "step": 2,
+      "id": "H3-B05",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "action": "Apply exact B05 delta; pin coordinator/CLI producer blobs."
+    },
+    {
+      "step": 3,
+      "id": "H3-C05",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "action": "Apply after B05 and verify consumed coordinator/CLI fingerprints."
+    },
+    {
+      "step": 4,
+      "id": "H3-D02-INTERMEDIATE",
+      "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+      "terminal_root": false,
+      "action": "Apply the exact authorized C05 descendant CLI extension; preserve modality semantics."
+    },
+    {
+      "step": 5,
+      "id": "H3-D05",
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "action": "Apply exact D05 reconciliation delta after D02; do not import D05 tree."
+    },
+    {
+      "step": 6,
+      "id": "H3-E05",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "action": "Apply exact accepted E05 v1.0.1 candidate delta."
+    },
+    {
+      "step": 7,
+      "id": "H3-F02-PREREQUISITE-CLOSURE",
+      "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "terminal_root": false,
+      "action": "Materialize only the six exact prerequisite paths/blobs before F03."
+    },
+    {
+      "step": 8,
+      "id": "H3-F03",
+      "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "action": "Apply only the exact eight authorized product/test/schema paths; prove parity and zero src/vip_fvs changes."
+    }
+  ],
+  "allowed_actions": [
+    "G01 Gen008 is control-plane-only and binds current authority, unchanged six verified roots, the repaired H3-G02 application digest, and Portfolio owner boundary H3-G02-A07-TRANSITIVE-IMPORTS-20261007-001.",
+    "Do not resume G02 or materialize any additional A07 path until the owner resolves the exact path/blob boundary. Portfolio names constants blob ae684e98223c5de3c13da3f8aa9d47659af546f7 and seal blob be0f70fd6b4e4314451558c9774dbc0cc8d7fb07.",
+    "After owner resolution, refresh G01 against that authority, obtain fresh same-candidate review and exact verification, then resume G02 only if the refreshed matrix allows it.",
+    "Do not unlock G03; require Portfolio G02 VERIFIED and G03 READY, then follow frozen G03 core.",
+    "Never modify canonical main, promote Gate, use providers/cloud/models, protected archive, or production export."
+  ],
+  "g02_gates": {
+    "A07": "PARKED_OWNER_BOUNDARY; two exact accepted-A07 blobs enumerated but no authorization to resume until owner resolves boundary.",
+    "F03": "AUTHORIZED six F02 prerequisite + eight F03 paths; final target blob parity pending.",
+    "E05": "ACCEPTED_V1.0.1; exact changed path already present on main, recheck parity",
+    "SOURCEAUTH": "AUTHORIZED_CURRENT exact branch/root/goal/path; rerun unchanged verifier on final G02 candidate.",
+    "D05": "Use C05->D02->D05 order; D05 contributes no product-path delta",
+    "B05": "Three exact product paths already present on main; verify current blob parity"
+  },
+  "g03_status": "LOCKED_HARD_BUILD_G02",
+  "stop_conditions": [
+    "After exact A05\u2192A06 three-path and A06\u2192A07 two-path closure, if any of the seven previously observed transitive imports remain missing, stop and request exact path/blob authority; do not widen.",
+    "F02/F03 final target blob parity fails or B05 accepted CLI/coordinator blobs change.",
+    "The source-authority verifier classifies any unauthorized unrelated new src path as current-authorized.",
+    "Any root SHA/tree, current authority, consumed contract, or frozen core changes."
+  ],
+  "root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "evidence_refs": [
+    "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/atlas/atlas.json",
+    "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+    "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/convergence-matrix.json"
+  ],
+  "owner_decisions": {
+    "application_sha256_observed": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+    "application_sha256_indexed_atlas_root": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+    "application_root_digest_match": true,
+    "application_sha256_indexed_H3_G02_node": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+    "application_H3_G02_node_digest_match": true,
+    "digest_canonicalization": "NONE; raw committed JSON bytes",
+    "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+    "owner_boundary_blob_oid": "05a67fb1fde841c207fa18ec234ff47d506f76f5",
+    "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20"
+  }
+}

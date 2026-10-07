@@ -1,0 +1,45 @@
+{
+  "schema_version": "h3-g01-current-authority-refresh.v1",
+  "run_id": "H3-G01-20261007-GEN-008",
+  "authority_sha": "cb398e65e7cc065cf3577007797575fa23526e13",
+  "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "area_e_controller_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+  "area_c_controller_sha": "40d4e7c7530bdd8e5c9604a9512d213334b36d4c",
+  "g02_branch": "execution/h3-g02-integration-gen2-20261007",
+  "g02_head": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_blob_oid": "39ad33808b32b821c2e4f46b595b2112176cc20d",
+  "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+  "owner_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
+  "owner_application_blob_oid": "90d8af15bfaccc491795f58f3e619ac597788f1e",
+  "owner_application_sha256_observed": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+  "owner_application_sha256_atlas_index": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+  "owner_application_index_matches": true,
+  "observed": {
+    "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+    "owner_boundary_blob_oid": "05a67fb1fde841c207fa18ec234ff47d506f76f5",
+    "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
+    "owner_boundary_id": "H3-G02-A07-TRANSITIVE-IMPORTS-20261007-001",
+    "missing_accepted_a07_blobs": [
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+        "accepted_a07_blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+        "accepted_a07_blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07"
+      }
+    ],
+    "g02_state": "PARKED",
+    "g03_state": "PLANNED_LOCKED",
+    "six_root_vector_current": true
+  },
+  "root_vector_source": "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/atlas/atlas.json",
+  "status": "CURRENT_AUTHORITY_AND_PARKED_OWNER_BOUNDARY_BOUND",
+  "g02_node_index_matches": true,
+  "g02_node_indexed_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+  "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+  "owner_boundary_blob_oid": "05a67fb1fde841c207fa18ec234ff47d506f76f5",
+  "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
+  "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json"
+}
