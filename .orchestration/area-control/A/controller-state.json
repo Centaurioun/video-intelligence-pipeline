@@ -61,9 +61,20 @@
   },
   "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
   "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
-  "next_action": "Portfolio Controller: consume current-compatible H3-A07 candidate b18fdb0b58c462d88f02ba3970309eb933f6cd14 from the durable handoff; no global Atlas mutation was made by Area-A.",
+  "next_action": "Portfolio Controller consumes the published H3-A07 handoff and updates global Atlas; Area-A has no unresolved current-scope work.",
   "portfolio_authority_ref": "origin/controller/remaining-work/authoritative",
   "portfolio_authority_sha_observed": "589b4655a99b12820d400522ce755e00af2cca58",
   "schema_version": "area-controller-state.v1",
-  "status": "WAITING_EXTERNAL_DEPENDENCY"
+  "status": "AREA_A_CURRENT_SCOPE_COMPLETE",
+  "terminal_evidence": {
+    "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+    "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+    "feature_review": "ACCEPT",
+    "focused_and_broad_gate0_unit": "298 focused; 2 interface; 1535 broad passed",
+    "portfolio_handoff": ".orchestration/remaining-work/runs/H3-A07/portfolio-handoff.json",
+    "remote_execution_branch_head": "413697819207c2203b877fda1d32f251c203a620",
+    "remote_fetch_back_verified": true,
+    "task": "H3-A07",
+    "unresolved_area_problems": []
+  }
 }
