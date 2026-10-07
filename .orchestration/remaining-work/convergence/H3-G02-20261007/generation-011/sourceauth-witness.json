@@ -1,0 +1,36 @@
+{
+  "admin_candidate_sha": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+  "admin_candidate_tree": "24be4efaf5f39d5a1b9bcf7c77c601c767892ae3",
+  "admin_exact_verification": "VERIFIED_PASS_WITH_UNRELATED_LEGACY_TEST_LIMITATION",
+  "admin_ref": "refs/remotes/origin/execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_review": "APPROVE",
+  "authority_sha": "5c73947f50d3fac1c26b9d86bc255a640589afaf",
+  "baseline_root_id": "root-h3-g02-integration-gen2-20261007",
+  "classification_delta_count": 1,
+  "final_candidate_rerun_required": true,
+  "isolated_probe_clone": "/private/tmp/g02-sourceauth-check-20261008",
+  "only_delta": {
+    "SOURCE-AUTH path=\"src/vip_fvs/multi_source_retrieval.py\"": [
+      null,
+      "AUTHORIZED_CURRENT"
+    ]
+  },
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+  "preexisting_unrelated_unauthorized_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "src/vip_fvs/multi_source_index.py",
+    "src/vip_fvs/multi_source_lifecycle.py",
+    "src/vip_fvs/multi_source_recovery.py"
+  ],
+  "probe_added_only_target_path": true,
+  "probe_blob_oid": "0e0487815de35efb4050bde6577c6db324148c2e",
+  "probe_classification": "NOT_OBSERVED_TARGET_PATH_ABSENT_AT_PREFLIGHT_HEAD",
+  "schema_version": "g02-sourceauth-preflight-witness.v2",
+  "status": "OWNER_AND_ADMIN_AUTHORIZATION_VERIFIED; FINAL_TARGET_CLASSIFICATION_PENDING",
+  "target_branch": "execution/h3-g02-integration-gen2-20261007",
+  "target_candidate_head": "424496b90187d87360a0ae43b428501f2737a1ed",
+  "verifier_blob_oid": "6d4206b36956a0e83ee67da50ad2e4b03f125450",
+  "verifier_file_sha256": "035c8e81781a26ae2f92d8291cfefa211887572246bbb00bf31d06380429b884",
+  "verifier_path": "scripts/verify-workspace.sh"
+}

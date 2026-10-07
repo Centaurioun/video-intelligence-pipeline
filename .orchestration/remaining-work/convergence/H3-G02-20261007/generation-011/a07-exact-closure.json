@@ -1,0 +1,283 @@
+{
+  "authority_sha": "5c73947f50d3fac1c26b9d86bc255a640589afaf",
+  "branch_existing_exact_a07_paths": [
+    {
+      "a07_blob": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
+      "g02_head_blob": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
+      "match": "EXACT",
+      "path": "src/gate0/feasibility/__init__.py"
+    },
+    {
+      "a07_blob": "5e479ab5b3ebfed33562284db246181f6d483810",
+      "g02_head_blob": "5e479ab5b3ebfed33562284db246181f6d483810",
+      "match": "EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py"
+    },
+    {
+      "a07_blob": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+      "g02_head_blob": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+      "match": "EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py"
+    },
+    {
+      "a07_blob": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+      "g02_head_blob": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+      "match": "EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py"
+    },
+    {
+      "a07_blob": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+      "g02_head_blob": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+      "match": "EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py"
+    },
+    {
+      "a07_blob": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
+      "g02_head_blob": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
+      "match": "EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_macho.py"
+    },
+    {
+      "a07_blob": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+      "g02_head_blob": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+      "match": "EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py"
+    },
+    {
+      "a07_blob": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "g02_head_blob": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "match": "EXACT",
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py"
+    },
+    {
+      "a07_blob": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+      "g02_head_blob": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+      "match": "EXACT",
+      "path": "tests/gate0/unit/evidence_dag_interface_manifest.py"
+    },
+    {
+      "a07_blob": "def3ea0608d323c01b488c22f5659450ee707ef6",
+      "g02_head_blob": "def3ea0608d323c01b488c22f5659450ee707ef6",
+      "match": "EXACT",
+      "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py"
+    },
+    {
+      "a07_blob": "38be4e4e35f3071002d2b6109c74a471a7e668ea",
+      "g02_head_blob": "38be4e4e35f3071002d2b6109c74a471a7e668ea",
+      "match": "EXACT",
+      "path": "tests/gate0/unit/test_evidence_boundary.py"
+    },
+    {
+      "a07_blob": "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "g02_head_blob": "b6fd06d73d8ef9984d105402793598a7b160e052",
+      "match": "EXACT",
+      "path": "tests/gate0/unit/test_evidence_projection.py"
+    },
+    {
+      "a07_blob": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+      "g02_head_blob": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+      "match": "EXACT",
+      "path": "tests/gate0/unit/test_evidence_seal.py"
+    }
+  ],
+  "counts": {
+    "additional_dependencies": 5,
+    "additional_dependencies_missing": 5,
+    "existing_exact_paths": 13,
+    "ordered_transition_unique": 4,
+    "owner_support": 9,
+    "owner_support_missing_exact": 1,
+    "owner_support_present_exact": 8,
+    "total_exact_paths_after_closure": 19
+  },
+  "ordered_transitions": [
+    {
+      "from_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "paths": [
+        {
+          "final_a07_blob_oid": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+          "from_blob_oid": "89aeef455d55fc84cb085fcdf82d0770185f6666",
+          "g02_head_blob": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c",
+          "head_matches_final_a07": true,
+          "path": "tests/gate0/unit/evidence_dag_interface_manifest.py",
+          "to_blob_oid": "00feb4740b6d21e49b4340bf4b4b3443a9e2020c"
+        },
+        {
+          "final_a07_blob_oid": "38be4e4e35f3071002d2b6109c74a471a7e668ea",
+          "from_blob_oid": "53398dbafe2e105fd1d4e9088160ec8fc61d0a11",
+          "g02_head_blob": "38be4e4e35f3071002d2b6109c74a471a7e668ea",
+          "head_matches_final_a07": true,
+          "path": "tests/gate0/unit/test_evidence_boundary.py",
+          "to_blob_oid": "38be4e4e35f3071002d2b6109c74a471a7e668ea"
+        },
+        {
+          "final_a07_blob_oid": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+          "from_blob_oid": "1f6a36434d590fc2f40d8897ced3f39d711fb993",
+          "g02_head_blob": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+          "head_matches_final_a07": true,
+          "path": "tests/gate0/unit/test_evidence_seal.py",
+          "to_blob_oid": "7ccc6fe77a64c4f4573de5b947f86ed3a031acb8"
+        }
+      ],
+      "to_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "transition": "A05_TO_A06"
+    },
+    {
+      "from_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "paths": [
+        {
+          "final_a07_blob_oid": "b6fd06d73d8ef9984d105402793598a7b160e052",
+          "from_blob_oid": "6a10f80b23b8d5db6df50b541d982a1f29d3bcef",
+          "g02_head_blob": "b6fd06d73d8ef9984d105402793598a7b160e052",
+          "head_matches_final_a07": true,
+          "path": "tests/gate0/unit/test_evidence_projection.py",
+          "to_blob_oid": "b6fd06d73d8ef9984d105402793598a7b160e052"
+        },
+        {
+          "final_a07_blob_oid": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+          "from_blob_oid": "7ccc6fe77a64c4f4573de5b947f86ed3a031acb8",
+          "g02_head_blob": "e79a4c126bcd27c793ec5f65d5e57885034c829a",
+          "head_matches_final_a07": true,
+          "path": "tests/gate0/unit/test_evidence_seal.py",
+          "to_blob_oid": "e79a4c126bcd27c793ec5f65d5e57885034c829a"
+        }
+      ],
+      "to_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "transition": "A06_TO_A07"
+    }
+  ],
+  "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
+  "owner_decision_application_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287",
+  "owner_v4_support_paths": [
+    {
+      "blob_oid": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
+      "canonical_main_blob": null,
+      "g02_head_blob": "23b05f57d7454ae4ee7236160ec38d5855c0bab4",
+      "path": "src/gate0/feasibility/__init__.py",
+      "state": "PRESENT_EXACT"
+    },
+    {
+      "blob_oid": "5e479ab5b3ebfed33562284db246181f6d483810",
+      "canonical_main_blob": null,
+      "g02_head_blob": null,
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+      "state": "MISSING_EXACT"
+    },
+    {
+      "blob_oid": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+      "canonical_main_blob": null,
+      "g02_head_blob": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+      "state": "PRESENT_EXACT"
+    },
+    {
+      "blob_oid": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+      "canonical_main_blob": null,
+      "g02_head_blob": "ae684e98223c5de3c13da3f8aa9d47659af546f7",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "state": "PRESENT_EXACT"
+    },
+    {
+      "blob_oid": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+      "canonical_main_blob": null,
+      "g02_head_blob": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+      "state": "PRESENT_EXACT"
+    },
+    {
+      "blob_oid": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
+      "canonical_main_blob": null,
+      "g02_head_blob": "e73e7a47db786d10586a8b91b6cd024c2a0d0a3e",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+      "state": "PRESENT_EXACT"
+    },
+    {
+      "blob_oid": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+      "canonical_main_blob": null,
+      "g02_head_blob": "be0f70fd6b4e4314451558c9774dbc0cc8d7fb07",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "state": "PRESENT_EXACT"
+    },
+    {
+      "blob_oid": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "canonical_main_blob": null,
+      "g02_head_blob": "dd5666c369acafdef9ffd18280e80be0bd88b4b5",
+      "path": "tests/gate0/unit/evidence_dag_fixtures.py",
+      "state": "PRESENT_EXACT"
+    },
+    {
+      "blob_oid": "def3ea0608d323c01b488c22f5659450ee707ef6",
+      "canonical_main_blob": null,
+      "g02_head_blob": "def3ea0608d323c01b488c22f5659450ee707ef6",
+      "path": "tests/gate0/unit/evidence_dag_oracle_manifest.py",
+      "state": "PRESENT_EXACT"
+    }
+  ],
+  "path_scope": "src/gate0/feasibility/ and tests/gate0/unit/ only",
+  "required_additional_dependencies": [
+    {
+      "a06_blob_oid": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+      "a07_blob_oid": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+      "blob_oid": "309fa7436d61ff3c48bbc532280ccf2577bb82ce",
+      "g02_head_state": "MISSING_EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "purpose": "test_boundary and evidence seal import",
+      "within_existing_frozen_write_domain": true
+    },
+    {
+      "a06_blob_oid": "2c7c9925d9a7a61f964b15cca86ba20d084d8ae8",
+      "a07_blob_oid": "2c7c9925d9a7a61f964b15cca86ba20d084d8ae8",
+      "blob_oid": "2c7c9925d9a7a61f964b15cca86ba20d084d8ae8",
+      "g02_head_state": "MISSING_EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py",
+      "purpose": "test_boundary imports; boundary imports",
+      "within_existing_frozen_write_domain": true
+    },
+    {
+      "a06_blob_oid": "9e54edbb75f54a31310cb4903ece80057097b3c8",
+      "a07_blob_oid": "9e54edbb75f54a31310cb4903ece80057097b3c8",
+      "blob_oid": "9e54edbb75f54a31310cb4903ece80057097b3c8",
+      "g02_head_state": "MISSING_EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_runtime.py",
+      "purpose": "snapshot imports",
+      "within_existing_frozen_write_domain": true
+    },
+    {
+      "a06_blob_oid": "fc4c9d7f460ea7695e5ac93aa4ca9ea5d7373906",
+      "a07_blob_oid": "fc4c9d7f460ea7695e5ac93aa4ca9ea5d7373906",
+      "blob_oid": "fc4c9d7f460ea7695e5ac93aa4ca9ea5d7373906",
+      "g02_head_state": "MISSING_EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_v3_schema.py",
+      "purpose": "snapshot imports",
+      "within_existing_frozen_write_domain": true
+    },
+    {
+      "a06_blob_oid": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "a07_blob_oid": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "blob_oid": "a4c00ba984d0950a0686a6fbcc0bd8ef28598ce2",
+      "g02_head_state": "MISSING_EXACT",
+      "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "purpose": "lazy test helper dependency from boundary/projection tests",
+      "within_existing_frozen_write_domain": true
+    }
+  ],
+  "root_candidates": {
+    "A05": {
+      "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+    },
+    "A06": {
+      "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+    },
+    "A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    }
+  },
+  "run_id": "H3-G02-20261008-GEN2-GEN011",
+  "schema_version": "g02-a07-exact-closure.v1",
+  "static_import_audit": "PASS_FOR_ENUMERATED_CLOSURE; execute focused tests after exact closure materialization; stop if any unlisted import is required",
+  "tests_run": false,
+  "whole_tree_import": false
+}

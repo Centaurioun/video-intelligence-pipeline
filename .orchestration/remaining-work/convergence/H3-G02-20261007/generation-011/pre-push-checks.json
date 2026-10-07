@@ -1,0 +1,40 @@
+{
+  "candidate_before_artifact_commit": "424496b90187d87360a0ae43b428501f2737a1ed",
+  "canonical_main_mutated": false,
+  "checks": {
+    "git_diff_check": "PASS_FOR_TRACKED_TREE; untracked JSON verified by parse and whitespace scan",
+    "json_parse": "PASS",
+    "raw_digest_bindings": "PASS",
+    "root_vector_and_closure_structure": "PASS",
+    "scoped_secret_scan": {
+      "command": "gitleaks dir --redact --no-banner .orchestration/remaining-work/convergence/H3-G02-20261007/generation-011",
+      "false_positive_reconciliation": "Initial scan found six generic-api-key matches on full Git object IDs printed by workspace verifier; these are commit identifiers, not credentials. Those six log fields were replaced with a reference to the bound sourceauth evidence; second scan returned no leaks.",
+      "result": "PASS_NO_LEAKS_ON_REDACTED_ARTIFACTS"
+    },
+    "trailing_whitespace": "PASS",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "exit_code": 1,
+      "fail_lines": [
+        "FAIL  local branch is not main",
+        "FAIL  reference-pack source/map integrity check failed",
+        "FAIL  prototype .env.local is absent or not ignored",
+        "FAIL  unexpected source file exists outside authorized paths: \"src/gate0/feasibility/macos_stage_b_evidence_anchor.py\"",
+        "FAIL  unexpected source file exists outside authorized paths: \"src/gate0/feasibility/macos_stage_b_evidence_authority.py\"",
+        "FAIL  unexpected source file exists outside authorized paths: \"src/gate0/feasibility/macos_stage_b_evidence_git.py\"",
+        "FAIL  unexpected source file exists outside authorized paths: \"src/gate0/feasibility/macos_stage_b_evidence_seal.py\"",
+        "FAIL  unexpected source file exists outside authorized paths: \"src/vip_fvs/multi_source_index.py\"",
+        "FAIL  unexpected source file exists outside authorized paths: \"src/vip_fvs/multi_source_lifecycle.py\"",
+        "FAIL  unexpected source file exists outside authorized paths: \"src/vip_fvs/multi_source_recovery.py\"",
+        "FAIL  unexpected source file exists outside authorized paths: \"src/vip_fvs/semantic_index.py\""
+      ],
+      "interpretation": "Expected isolated execution branch and unchanged reference-pack/prototype baseline findings; source-authority verifier still resolves old local admin candidate, so exact owner-authorized A06/A07 source blobs and the not-yet-integrated C05 target cannot classify current at this preflight head. Four legacy vip_fvs paths also remain denied. No verifier rules changed.",
+      "result": "FAILED_WITH_INHERITED_BASELINE_FINDINGS"
+    }
+  },
+  "product_files_changed": false,
+  "product_tests_run": false,
+  "run_id": "H3-G02-20261008-GEN2-GEN011",
+  "schema_version": "g02-pre-push-checks.v1",
+  "workspace_verifier_log_sha256": "24eeeb365fddd3eab54d647bd5064d3893790aeac33eb7ff31b146f0311b1907"
+}
