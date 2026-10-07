@@ -362,6 +362,24 @@ When all usable child slots are occupied:
 - let the root do only nondelegable scheduler/integration/verification work;
 - refill the first safe slot immediately.
 
+## 16A. Event-driven controller coordination
+
+The default cross-controller coordination model is defined by:
+
+`docs/architecture/EVENT_DRIVEN_PORTFOLIO_ORCHESTRATION_PROTOCOL.md`
+
+Core rule:
+
+**Messages wake; Git proves.**
+
+- Runtime events/direct follow-up resume controllers; Git establishes durable truth.
+- Do not create recurring Git-ref polling schedulers merely to wait on another controller.
+- The owner is not the ordinary handoff transport between controllers.
+- A wake/resume must be followed by fresh Git reconciliation before mutation.
+- Known active children may use an event/mailbox wait primitive; short polling loops are not allowed.
+- If only an external controller dependency remains, persist `WAITING_EXTERNAL_DEPENDENCY` and yield rather than installing a watcher.
+- Historical watcher metadata is not evidence that a runtime watcher exists or should be recreated.
+
 ## 17. Heavy-resource separation
 
 Logical/root concurrency does not expand heavy execution authority.
