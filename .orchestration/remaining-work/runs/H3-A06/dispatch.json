@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-h3-dispatch.v1",
   "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
   "task_id": "H3-A06",
-  "status": "BUILD_IN_PROGRESS",
+  "status": "BUILD_GREEN",
   "portfolio_authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
   "portfolio_authority_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
   "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-successor-20261007.json",
@@ -85,5 +85,57 @@
   "product_policy": "Test/support-first. Do not edit product code absent a genuine Frozen Core defect shown by a meaningful failing test; any such repair needs smallest TDD correction on owning Area-A path and systematic-debugging.",
   "review_policy": "Queue independent feature review after exact candidate is frozen; exact verification binds the same immutable SHA/tree.",
   "canonical_main_integration": false,
-  "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY"
+  "global_atlas_mutation": "NONE_PORTFOLIO_CONTROLLER_OWNS_GLOBAL_AUTHORITY",
+  "candidate_generation": {
+    "sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+    "generation": 3
+  },
+  "candidate_review": {
+    "generation_1": {
+      "sha": "4cf475c115c498d3069dcfda13e75bb6f4cb5290",
+      "disposition": "REQUEST_CHANGES",
+      "memo": "lanes/feature-review.json"
+    },
+    "generation_2": {
+      "sha": "6cf5599acfe50fab9006d03c420a5d30f3d2e685",
+      "disposition": "CHANGES_REQUESTED",
+      "memo": "lanes/feature-review-generation-2.json"
+    },
+    "generation_3": {
+      "sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+      "disposition": "ACCEPT",
+      "memo": "lanes/feature-review-generation-3.json"
+    }
+  },
+  "writer_lane_recovery": {
+    "H3-A06-T9-TESTS-20261007": {
+      "child_status": "ERRORED_USAGE_LIMIT",
+      "parent_takeover": true,
+      "effective_write_paths": [
+        "tests/gate0/unit/test_evidence_boundary.py"
+      ]
+    },
+    "H3-A06-T10-INTERFACE-INVENTORY-20261007": {
+      "child_status": "ERRORED_USAGE_LIMIT",
+      "parent_takeover": true,
+      "effective_write_paths": [
+        "tests/gate0/unit/evidence_dag_interface_manifest.py",
+        "tests/gate0/unit/test_evidence_seal.py"
+      ]
+    }
+  },
+  "latest_verification": {
+    "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+    "focused_tests": "294 passed in 132.91s",
+    "exact_candidate_test_run": true,
+    "diff_check": "PASS",
+    "scoped_secret_scan": "PASS",
+    "review": "ACCEPT, no findings (generation 3)",
+    "workspace_verifier": "FAIL: canonical-main-only branch requirement, historical reference-pack integrity, absent prototype .env.local, and source-authorization baseline for seven inherited A05 feasibility files; no failure matched A06 changed paths",
+    "remote_execution_branch": "NOT_YET_PUBLISHED"
+  },
+  "portfolio_handoff": "portfolio-handoff.json",
+  "push_status": "PENDING"
 }

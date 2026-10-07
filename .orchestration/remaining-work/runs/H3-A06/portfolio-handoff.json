@@ -1,0 +1,59 @@
+{
+  "schema_version": "area-a-to-portfolio-handoff.v1",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "task": "H3-A06",
+  "status": "BUILD_GREEN_REVIEW_ACCEPTED",
+  "authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+    "launch_overlay": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-successor-20261007.json",
+    "launch_overlay_sha256": "004f75e782c42b5b39f5fe43ea578b5900164f52c75d7d2642b7fabba204c21e",
+    "frozen_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9"
+  },
+  "base": {
+    "accepted_h3": "H3-A05",
+    "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+  },
+  "candidate": {
+    "generation": 3,
+    "sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+    "execution_branch": "refs/heads/execution/h3-a06-a05-successor-20261007"
+  },
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "focused_verification": {
+    "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "result": "294 passed in 132.91s on exact candidate SHA/tree",
+    "review": {
+      "disposition": "ACCEPT",
+      "memo": "lanes/feature-review-generation-3.json",
+      "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+      "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525"
+    },
+    "diff_check": "PASS",
+    "scoped_secret_scan": "PASS"
+  },
+  "write_domain": [
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_seal.py",
+    ".orchestration/remaining-work/runs/H3-A06/"
+  ],
+  "durable_state": ".orchestration/remaining-work/runs/H3-A06/exact-verification.json",
+  "unlocks": [
+    "H3-A07 on Portfolio acceptance and fresh authority reconciliation"
+  ],
+  "portfolio_action": "Record this exact A06 candidate as accepted/current, then publish fresh H3-A07 execution overlay. Area-A will continue with historical A07 compatibility requalification and Tasks 11->12.",
+  "push_status": "PENDING_NON_FORCE_FAST_FORWARD_PUSH_AND_FETCH_BACK",
+  "canonical_main_integration": false,
+  "global_atlas_mutation": false
+}

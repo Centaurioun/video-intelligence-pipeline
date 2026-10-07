@@ -1,0 +1,45 @@
+{
+  "schema_version": "h3-a06-exact-verification.v1",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "task": "H3-A06",
+  "status": "BUILD_GREEN_REVIEW_ACCEPTED_REMOTE_PENDING",
+  "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+  "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "a05_predecessor": {
+    "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+  },
+  "changed_paths_from_a05": [
+    ".orchestration/remaining-work/runs/H3-A06/dispatch.json",
+    ".orchestration/remaining-work/runs/H3-A06/lanes/t10-oracle.json",
+    ".orchestration/remaining-work/runs/H3-A06/lanes/t9-concurrency.json",
+    ".orchestration/remaining-work/runs/H3-A06/lanes/t9-context.json",
+    ".orchestration/remaining-work/runs/H3-A06/lanes/t9-lifetime.json",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "verification": {
+    "focused_command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "focused_result": "294 passed in 132.91s",
+    "diff_check": "PASS",
+    "scoped_high_confidence_secret_scan": "PASS; scanned all three changed tests/manifest files",
+    "workspace_verifier": "FAIL; failures are baseline/scope: branch is not main, historical reference-pack integrity, missing prototype .env.local, and seven inherited A05 src/gate0/feasibility paths outside verifier current source authorization. No A06 changed path triggered the failures.",
+    "review": {
+      "generation_1": "REQUEST_CHANGES",
+      "generation_2": "CHANGES_REQUESTED",
+      "generation_3": "ACCEPT; no findings; lanes/feature-review-generation-3.json"
+    }
+  },
+  "remote_fetchback": "PENDING",
+  "atlas_mutation": false,
+  "canonical_main_integration": false
+}

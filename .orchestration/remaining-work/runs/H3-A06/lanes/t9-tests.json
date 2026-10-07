@@ -1,0 +1,22 @@
+{
+  "schema_version": "h3-a06-parent-writer-receipt.v1",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "lane_id": "T9-TESTS",
+  "status": "PARENT_TAKEOVER_VERIFIED",
+  "child_disposition": "ERRORED_USAGE_LIMIT_BEFORE_DELIVERABLE",
+  "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+  "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+  "effective_write_paths": [
+    "tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "focused_test_evidence": {
+    "commands": [
+      "tests/gate0/unit/test_evidence_boundary.py -k \"cross_context_handoff or other_n4a_invocation or slot_poisoning or legacy_then_seal or concurrent_claim_race\""
+    ],
+    "result": "full focused suite: 294 passed in 132.91s"
+  },
+  "product_changes": false,
+  "review_generation_1": "REQUEST_CHANGES; corrected in generation 2; fresh review pending",
+  "review_generation_3": "ACCEPT; no findings"
+}
