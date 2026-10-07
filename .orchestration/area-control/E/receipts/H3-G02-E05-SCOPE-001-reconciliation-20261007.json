@@ -1,0 +1,67 @@
+{
+  "schema_version": "area-controller-scope-audit-reconciliation-v1",
+  "receipt_id": "H3-G02-E05-SCOPE-001-RECONCILIATION-20261007",
+  "task_packet_id": "H3-G02-E05-SCOPE-001",
+  "worker_mode": "CONTROLLER_INLINE",
+  "disposition": "OWNER_SCOPE_AMENDMENT_REQUIRED",
+  "authority_snapshot": {
+    "main_ref": "refs/heads/main",
+    "main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "area_coordination_ref": "refs/heads/controller/area/E",
+    "coordination_sha_at_dispatch": "9ddeb19128aad086558172e3da61025955778b7e",
+    "frozen_core_version": "h3-e05-core-v1.0.0",
+    "frozen_core_json_blob": "80a93ca5b2a57f9e2897bf4de1a115bec81956af",
+    "frozen_core_json_sha256": "e2b6037eee5854ddbff086c933ac897f363e2a9cfe3780e260456fbcf2eabbdc",
+    "frozen_core_markdown_blob": "6c77aa7408032ce8f541744ccdb8d434e399c938",
+    "frozen_core_markdown_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "atlas_blob": "7d34202557005824408bfa52c633bead8097ff6d"
+  },
+  "candidate": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "changed_product_paths": ["tests/vip_fvs/unit/test_real_preview_receipt.py"],
+    "production_source_byte_identical_to_base": true
+  },
+  "authority_reconciliation": {
+    "g14_owner_authorization": ".orchestration/area-control/E/receipts/H3-E05-G14-authorization-adoption-20261006.json",
+    "g14_owner_authorization_blob": "77508cc808389eb643a708fad533d4da61e04a28",
+    "g14_scope": "Explicitly allowed exactly tests/vip_fvs/unit/test_real_preview_receipt.py for one G14 generation.",
+    "g14_generation_consumed": true,
+    "g14_authorization_amended_frozen_core": false,
+    "main_atlas_state": "VERIFIED at e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "main_atlas_write_domain_contains_changed_path": false,
+    "interpretation": "G14's specific user authorization justified that generation, but did not change the durable H3-E05 Frozen Core or canonical Atlas write_domain. The Portfolio G02 REVISE finding correctly identifies a mismatch against the unchanged shared task contract."
+  },
+  "independent_peer_review": {
+    "task_packet": ".orchestration/area-control/E/tasks/H3-G02-E05-SCOPE-001.json",
+    "review_branch": "review/h3-g02-e05-scope-001",
+    "remote_head": "2087215105ddf8fbdf6a09b166d34ddc0a84eaf9",
+    "receipt_path": ".orchestration/worker-receipts/E/H3-G02-E05-SCOPE-001/g01.json",
+    "disposition": "OWNER_SCOPE_AMENDMENT_REQUIRED",
+    "remote_receipt_present": true,
+    "only_review_receipt_path_added": true,
+    "receipt_reported_push_status": "PENDING",
+    "git_reconciliation": "The exact receipt blob is committed on the fetched remote review branch; remote Git evidence establishes durability despite its stale PENDING field."
+  },
+  "successor_feasibility": {
+    "successor_with_unchanged_frozen_core_possible": false,
+    "reason": "The exact failing fixtures are in the excluded test path. The only demonstrated repair updates those actual referenced PASS artifact bytes with attempt_id=attempt:a. The remaining in-domain run evidence cannot alter the excluded tests, and relaxing production validation would violate fail-closed behavior.",
+    "minimum_scope_amendment": {
+      "add_exact_path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "update_surfaces": [
+        ".orchestration/remaining-work/prompts/H3-E05/core.json",
+        ".orchestration/remaining-work/prompts/H3-E05/core.md",
+        ".orchestration/remaining-work/atlas/atlas.json"
+      ],
+      "versioning": "Create a new owner-authorized Frozen Core version and matching Atlas write_domain before any successor writer or portfolio re-acceptance.",
+      "scope_limit": "The path may cover only the two PASS fixture artifact bytes and digest recalculation; preserve production fail-closed semantics and all other paths frozen."
+    }
+  },
+  "product_writer_dispatched": false,
+  "canonical_main_mutated": false,
+  "shared_atlas_mutated": false,
+  "area_independent_work_remaining": false,
+  "owner_action_packet": ".orchestration/area-control/E/receipts/OWNER-ACTION-H3-G02-E05-SCOPE-001-20261007.json",
+  "reconciled_at_utc": "2026-10-07T10:18:11Z"
+}

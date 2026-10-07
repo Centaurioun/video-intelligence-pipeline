@@ -1,0 +1,19 @@
+{
+  "schema_version": "area-owner-action-v1",
+  "packet_id": "OWNER-ACTION-H3-G02-E05-SCOPE-001-20261007",
+  "area": "E",
+  "status": "OWNER_DECISION_REQUIRED",
+  "reason": "Portfolio G02 review REVISE found accepted G14 candidate path outside the unchanged H3-E05 Frozen Core write_domain. G14's explicit one-generation authorization covers G14 only and did not amend canonical task authority.",
+  "minimum_decision": "Authorize or decline a versioned H3-E05 Frozen Core/Atlas write_domain amendment adding exactly tests/vip_fvs/unit/test_real_preview_receipt.py, limited to correcting the two existing PASS fixtures' referenced artifact bytes with matching attempt_id and recalculated digests while preserving production fail-closed behavior. No successor product writer will start before this amendment is durable.",
+  "required_authority_surfaces": [
+    ".orchestration/remaining-work/prompts/H3-E05/core.json",
+    ".orchestration/remaining-work/prompts/H3-E05/core.md",
+    ".orchestration/remaining-work/atlas/atlas.json"
+  ],
+  "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+  "review_disposition": "REVISE / OWNER_SCOPE_AMENDMENT_REQUIRED",
+  "review_receipt": ".orchestration/worker-receipts/E/H3-G02-E05-SCOPE-001/g01.json",
+  "controller_reconciliation": ".orchestration/area-control/E/receipts/H3-G02-E05-SCOPE-001-reconciliation-20261007.json",
+  "no_product_writer_dispatched": true,
+  "no_shared_authority_mutated": true
+}
