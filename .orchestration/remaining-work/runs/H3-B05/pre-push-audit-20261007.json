@@ -1,0 +1,29 @@
+{
+  "schema_version": "h3-b05-pre-push-audit.v1",
+  "candidate_sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
+  "candidate_tree": "b772ded2d66ea71a5a2c1e3f3f23c1645975ec7b",
+  "execution_branch_tip_before_audit_commit": "57615617c989908236aa25731b135352009f9b68",
+  "workspace_verifier": {
+    "result": "FAIL_WITH_INHERITED_WORKSPACE_CONTEXT_FINDINGS",
+    "exit_code": 1,
+    "findings": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "source authorization reports four existing unlisted source paths: src/vip_fvs/multi_source_index.py, src/vip_fvs/multi_source_lifecycle.py, src/vip_fvs/multi_source_recovery.py, src/vip_fvs/semantic_index.py"
+    ],
+    "tracked_high_confidence_secret_scan": "PASS",
+    "candidate_specific_source_authorization": "PASS: changed product paths are exactly cli.py, coordinator.py, and test_product_index_query.py, all in frozen H3-B05 write domain; no source path outside domain added."
+  },
+  "gitleaks": {
+    "product_source_scope": "PASS_NO_LEAKS",
+    "H3_B05_run_receipts_scope": "PASS_NO_LEAKS"
+  },
+  "diff_check": "PASS",
+  "candidate_only_changed_paths": [
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "canonical_main_mutated": false
+}

@@ -58,5 +58,12 @@
     "area_c_controller": false,
     "c05_product": false,
     "f03_product": false
+  },
+  "pre_push_audit": ".orchestration/remaining-work/runs/H3-B05/pre-push-audit-20261007.json",
+  "review_receipt_metadata_reconciliation": {
+    "candidate_actual_parent_sha": "b5ca250f4cf0cd4e7afe9901eee93faba74a7960",
+    "review_receipt_candidate_parent_sha_field": "fc4b3db701a02f47b1c51b1b36aa33c307fdde8c",
+    "exact_verification_receipt_candidate_parent_sha": "b5ca250f4cf0cd4e7afe9901eee93faba74a7960",
+    "disposition": "The review and verification both bind the exact same candidate SHA/tree; the review memo parent field is an ancillary metadata mismatch. The actual Git parent and verification receipt agree. Candidate gate verdicts and product tree are unchanged."
   }
 }
