@@ -1,0 +1,39 @@
+{
+  "authority_sha": "5c73947f50d3fac1c26b9d86bc255a640589afaf",
+  "run_id": "H3-G02-20261008-GEN2-GEN011",
+  "schema_version": "g02-external-evidence-snapshot-manifest.v1",
+  "snapshots": [
+    {
+      "id": "g01_matrix",
+      "sha256": "98c97d9c1a471d8e8d890f8820af15b73d258372863305e75120f88e38283209",
+      "snapshot_path": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/g01-convergence-matrix.json",
+      "source_commit": "8e0e5065952bf0d3e7905cdd9d1a9bcd485828ea",
+      "source_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/convergence-matrix.json",
+      "source_ref": "refs/remotes/origin/controller/area/G"
+    },
+    {
+      "id": "d05_closure",
+      "sha256": "a65d15e2eee3c55bea55aff9bedecf092a8d697f38193f92a1e17deaba39e5a8",
+      "snapshot_path": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/d05-effective-dependency-closure.json",
+      "source_commit": "8e0e5065952bf0d3e7905cdd9d1a9bcd485828ea",
+      "source_path": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/d05-effective-dependency-closure.json",
+      "source_ref": "refs/remotes/origin/controller/area/G"
+    },
+    {
+      "id": "owner_application",
+      "sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287",
+      "snapshot_path": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/owner-decision-application.json",
+      "source_commit": "5c73947f50d3fac1c26b9d86bc255a640589afaf",
+      "source_path": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
+      "source_ref": "refs/remotes/origin/controller/remaining-work/authoritative"
+    },
+    {
+      "id": "g01_consumption",
+      "sha256": "c6cb690de6332b4961317fe888e5220ba7b1e0d45012f36b16c12791acb02dcb",
+      "snapshot_path": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/g01-gen016-consumption.json",
+      "source_commit": "5c73947f50d3fac1c26b9d86bc255a640589afaf",
+      "source_path": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen016-consumption-20261008.json",
+      "source_ref": "refs/remotes/origin/controller/remaining-work/authoritative"
+    }
+  ]
+}

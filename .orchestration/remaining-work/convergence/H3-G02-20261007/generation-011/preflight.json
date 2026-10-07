@@ -14,6 +14,7 @@
     "all_13_existing_product_paths_exact_a07_lineage": true,
     "all_three_problems_retained_and_G03_locked": true,
     "current_branch_clean_and_synced_before_preflight": true,
+    "current_g01_matrix_d05_closure_and_authority_owner_application_snapshotted_and_digest_verified": true,
     "five_additional_exact_in_domain_a07_import_dependencies_reconciled": true,
     "fresh_authority_area_e_main_and_target_refs": true,
     "g01_gen016_currently_accepted_by_portfolio_authority": true,
@@ -24,6 +25,8 @@
     "six_root_candidate_sha_tree_review_verification_vector_matches_current_atlas": true,
     "sourceauth_admin_authorization_exact_path_bound_final_target_rerun_pending": true
   },
+  "evidence_snapshot_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence-snapshot-manifest.json",
+  "evidence_snapshot_manifest_sha256": "3ae4d9b9b2df36475028e09ead7d9fe819084c737dcfea0014e11d1e28494d5a",
   "frozen_core": {
     "sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
     "version": "h3-g02-core-v1.0.1"
@@ -44,7 +47,7 @@
     "any workspace/provenance/secret/integrity regression beyond documented inherited baseline"
   ],
   "manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/selective-delta-manifest.json",
-  "manifest_sha256": "f8540f3e3b7d57d5fba441b9a8bc937ee3ed846a08b3a2e08076b4af40df31c0",
+  "manifest_sha256": "3520711cb224697262136a07251f05ba58e6abad3cab76f965190e68beb33f73",
   "open_problems_retained": [
     "H3-G02-A07-BASE-001",
     "H3-G02-A07-BASE-002",
@@ -52,9 +55,9 @@
   ],
   "origin_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/launch-overlay.json",
-  "overlay_sha256": "5cb8db552c747c1ad223e6e827f97a3ee5e3f60a35a0caafcef4f191c3111b1d",
+  "overlay_sha256": "e9df3cf05a5b9a5d86e3b3356930d6ebf7928e7a2a134f466469020fb34ea608",
   "pre_push_checks_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/pre-push-checks.json",
-  "pre_push_checks_sha256": "ebeb32abfbcf51722bda437935747b2fb6aa1f037528d0f44f1394d3c5de620e",
+  "pre_push_checks_sha256": "c19b9fdb6e4d0bcef7e23ef857801e87e937c5157c823ab33692e364f87c125c",
   "pre_push_verification": {
     "git_diff_check": "PASS_FOR_TRACKED_TREE",
     "json_parse": "PASS",
@@ -69,6 +72,7 @@
       "summary_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/pre-push-checks.json"
     }
   },
+  "preflight_amendment": "Evidence snapshot amendment 001 makes referenced G01/Portfolio source records available inside the candidate and binds exact external refs/digests. The earlier 0d34d1ba preflight commit is superseded as review target; no product paths changed.",
   "product_mutation_may_begin_after_preflight_checkpoint_and_same_candidate_review_verification": true,
   "product_mutation_started": false,
   "recorded_at_utc": "2026-10-07T23:31:45Z",

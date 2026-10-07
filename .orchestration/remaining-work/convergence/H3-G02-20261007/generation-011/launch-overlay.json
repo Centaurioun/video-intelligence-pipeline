@@ -347,7 +347,7 @@
     },
     "D05_effective_path_count": 34,
     "D05_effective_paths": 34,
-    "D05_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/d05-effective-dependency-closure.json",
+    "D05_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/d05-effective-dependency-closure.json",
     "D05_sha256": "a65d15e2eee3c55bea55aff9bedecf092a8d697f38193f92a1e17deaba39e5a8",
     "order": [
       "H3-B05",
@@ -507,8 +507,9 @@
         "path": "tests/gate2/integration/test_scale_restart_decision.py"
       }
     ],
-    "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "owner_decision_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/owner-decision-application.json",
     "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+    "owner_decision_source_ref": "refs/remotes/origin/controller/remaining-work/authoritative:.orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
     "preserved_claims": {
       "BR-7": true,
       "gate_promotion": false,
@@ -527,9 +528,11 @@
     "candidate_tree": "ffe2369dfa9b128c4bd8efcfb8801c16b4365272",
     "current_authority_accepts_exact_candidate": true,
     "generation": "H3-G01-20261008-GEN-016",
-    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/convergence-matrix.json",
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/g01-convergence-matrix.json",
     "matrix_sha256": "98c97d9c1a471d8e8d890f8820af15b73d258372863305e75120f88e38283209",
-    "portfolio_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen016-consumption-20261008.json",
+    "matrix_source_ref": "refs/remotes/origin/controller/area/G:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/convergence-matrix.json",
+    "portfolio_consumption_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/g01-gen016-consumption.json",
+    "portfolio_consumption_source_ref": "refs/remotes/origin/controller/remaining-work/authoritative:.orchestration/remaining-work/runs/portfolio-controller/area-g-g01-gen016-consumption-20261008.json",
     "review": "APPROVE",
     "verification": "VERIFIED_PASS"
   },

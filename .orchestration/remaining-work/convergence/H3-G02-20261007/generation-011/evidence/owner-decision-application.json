@@ -1,0 +1,117 @@
+{
+  "schema_version": "portfolio-owner-decision-application.v2",
+  "record_id": "OWNER-DECISIONS-H3-G02-APPLICATION-20261008-001",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "recorded_at_utc": "2026-10-07T22:40:07Z",
+  "authority_base": "c5084214e82a17da074e8679c8673a18ceb8088e",
+  "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+  "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+  "fresh_ref_observations": {
+    "canonical_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "portfolio_authority_before_update": "c5084214e82a17da074e8679c8673a18ceb8088e",
+    "area_A_controller": "322d3294ba02cc1567eba191917de8729158f836",
+    "area_D_controller": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+    "area_E_controller": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "area_G_controller": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+    "g02_execution": "424496b90187d87360a0ae43b428501f2737a1ed",
+    "source_authority_admin": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+    "g01_candidate": "73a96eb8d5349e50c1a4e3b98886e8738372eab2",
+    "g01_tree": "00b45d35a63650d61239d3ff15b439ef4b8407c3"
+  },
+  "owner_decision_application": [
+    {
+      "problem_id": "H3-G02-E05-SCOPE-001",
+      "status": "RESOLVED",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "frozen_core_version": "h3-e05-core-v1.0.1",
+      "frozen_core_ref": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.md",
+      "frozen_core_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+      "authorized_added_path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "review": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+      "verification": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json",
+      "handoff_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json",
+      "product_candidate_upgraded": false
+    },
+    {
+      "problem_id": "H3-G02-F03-BASE-001",
+      "status": "AUTHORIZED_EXACT_CLOSURE_PENDING_AREA_G",
+      "owner_authorization": "AUTHORIZE_G02_EXACT_F02_DEPENDENCY_CLOSURE_FOR_ACCEPTED_F03",
+      "f02_candidate": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "f02_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "f03_candidate": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "f03_tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "f02_prerequisite_paths": 6,
+      "f03_delta_paths": 8,
+      "isolated_proof_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-g-f03-stage-proof-consumption-20261007.json",
+      "execution_owner": "Area-G"
+    },
+    {
+      "problem_id": "H3-G02-SOURCEAUTH-001",
+      "status": "RESOLVED_EXACT_ADMIN_ROOT_EXPANSION_FETCHBACK_VERIFIED",
+      "owner_authorization": "AUTHORIZE_G02_EXACT_SOURCE_PATH_EXPANSION_MULTI_SOURCE_RETRIEVAL",
+      "admin_ref": "refs/heads/execution/execution-portfolio-20260924-v1/bootstrap",
+      "admin_head": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+      "target_branch": "execution/h3-g02-integration-gen2-20261007",
+      "exact_path": "src/vip_fvs/multi_source_retrieval.py",
+      "exact_result": "AUTHORIZED_CURRENT",
+      "other_new_src_paths_authorized": 0,
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/g02-sourceauth-admin-review-20261007.json",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/verifications/g02-sourceauth-admin-exact-verification-20261007.json"
+    },
+    {
+      "problem_id": "H3-G02-A07-BASE-001",
+      "status": "AUTHORIZED_EXACT_A06_PREDECESSOR_CLOSURE_PENDING_AREA_G",
+      "new_owner_decision_required": false,
+      "owner_authorization": "Earlier isolated predecessor-lineage owner authorization reaffirmed by current owner decision",
+      "a05_candidate": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "a05_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+      "a06_candidate": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "a06_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+      "a07_candidate": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "a07_tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "required_order": "exact A06 predecessor closure before the accepted A07 delta",
+      "existing_frozen_core_write_domain_only": true,
+      "execution_owner": "Area-G"
+    },
+    {
+      "problem_id": "H3-G02-A07-BASE-002",
+      "status": "AUTHORIZED_EXACT_A06_PREDECESSOR_CLOSURE_PENDING_AREA_G",
+      "owner_action_required": false,
+      "disposition": "The prior collection hard stop is cleared as an owner boundary. The current owner explicitly directs Area-G to represent the exact accepted A06 predecessor closure before the accepted A07 delta under existing Frozen Cores. The v4 nine-blob support list is preserved as the previously validated minimum; it is not an upper bound on exact A06/A07 in-domain predecessor imports. Any additional path must equal the blob from accepted A06/A07 lineage and remain within the existing Frozen Core write domain; otherwise stop at a new owner boundary.",
+      "historical_hard_stop_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-010/a07-closure-hard-stop.json",
+      "execution_owner": "Area-G",
+      "historical_owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+      "historical_owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20"
+    }
+  ],
+  "frontier_derivation": {
+    "H3-G01": "DIRTY_BY_CONTRACT_DELTA; refresh required by Area-G against the newly published authority",
+    "H3-G02": "PARKED_PENDING_AREA_G_FRESH_G01_AND_G02_PREFLIGHT; owner boundary cleared; no Portfolio product integration",
+    "H3-G03": "PLANNED; G02 HARD_BUILD dependency unsatisfied; all six root-level HARD_VERIFY dependencies are VERIFIED",
+    "H3-E05": "VERIFIED under h3-e05-core-v1.0.1 at exact existing candidate",
+    "mechanically_satisfied_G03_hard_verify_dependencies": [
+      "H3-A07",
+      "H3-B05",
+      "H3-C05",
+      "H3-D05",
+      "H3-E05",
+      "H3-F03"
+    ],
+    "weights": {
+      "baseline_total_weight": 100,
+      "verified_weight": 95,
+      "build_green_weight": 95,
+      "ready_weight": 0,
+      "planned_or_blocked_weight": 5
+    }
+  },
+  "limits": {
+    "canonical_main_mutation": false,
+    "product_integration_by_portfolio": false,
+    "gate_promotion": false,
+    "provider_cloud_model_download_protected_media_work": false
+  }
+}

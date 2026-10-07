@@ -1,15 +1,22 @@
 {
   "candidate_before_artifact_commit": "424496b90187d87360a0ae43b428501f2737a1ed",
+  "candidate_tree_contains": [
+    "current G01 Gen016 matrix",
+    "current G01 Gen016 D05 34-path effective dependency closure",
+    "current Portfolio owner-decision application",
+    "current Portfolio G01 Gen016 consumption receipt"
+  ],
   "canonical_main_mutated": false,
   "checks": {
+    "external_evidence_snapshot_digests": "PASS",
     "git_diff_check": "PASS_FOR_TRACKED_TREE; untracked JSON verified by parse and whitespace scan",
     "json_parse": "PASS",
     "raw_digest_bindings": "PASS",
     "root_vector_and_closure_structure": "PASS",
     "scoped_secret_scan": {
+      "checked_after_external_evidence_snapshots": true,
       "command": "gitleaks dir --redact --no-banner .orchestration/remaining-work/convergence/H3-G02-20261007/generation-011",
-      "false_positive_reconciliation": "Initial scan found six generic-api-key matches on full Git object IDs printed by workspace verifier; these are commit identifiers, not credentials. Those six log fields were replaced with a reference to the bound sourceauth evidence; second scan returned no leaks.",
-      "result": "PASS_NO_LEAKS_ON_REDACTED_ARTIFACTS"
+      "result": "PASS_NO_LEAKS"
     },
     "trailing_whitespace": "PASS",
     "workspace_verifier": {
@@ -36,5 +43,6 @@
   "product_tests_run": false,
   "run_id": "H3-G02-20261008-GEN2-GEN011",
   "schema_version": "g02-pre-push-checks.v1",
+  "sourceauth_timing_disposition": "Final target rerun is required on the integrated candidate before BUILD_GREEN/acceptance; it is not a preflight blocker because the target source path is intentionally absent before C05 integration.",
   "workspace_verifier_log_sha256": "24eeeb365fddd3eab54d647bd5064d3893790aeac33eb7ff31b146f0311b1907"
 }

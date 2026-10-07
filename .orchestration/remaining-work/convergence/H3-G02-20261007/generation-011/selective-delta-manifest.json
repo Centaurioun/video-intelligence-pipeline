@@ -347,7 +347,7 @@
     },
     "D05_effective_path_count": 34,
     "D05_effective_paths": 34,
-    "D05_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/d05-effective-dependency-closure.json",
+    "D05_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/d05-effective-dependency-closure.json",
     "D05_sha256": "a65d15e2eee3c55bea55aff9bedecf092a8d697f38193f92a1e17deaba39e5a8",
     "order": [
       "H3-B05",
@@ -359,7 +359,8 @@
   },
   "D05": {
     "closure_file_sha256": "a65d15e2eee3c55bea55aff9bedecf092a8d697f38193f92a1e17deaba39e5a8",
-    "closure_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/d05-effective-dependency-closure.json",
+    "closure_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/d05-effective-dependency-closure.json",
+    "closure_source_ref": "refs/remotes/origin/controller/area/G:.orchestration/remaining-work/convergence/H3-G01-20261007/generation-016/d05-effective-dependency-closure.json",
     "effective_path_count": 34,
     "matrix_nested_digest": "9065d2f3090fd205e0816e5b1fa980e7943ffb1e56e8402dadd270e493029bf6",
     "paths": [
@@ -724,8 +725,10 @@
         "path": "tests/gate2/integration/test_scale_restart_decision.py"
       }
     ],
-    "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "owner_decision_application_snapshot_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287",
+    "owner_decision_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-011/evidence/owner-decision-application.json",
     "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+    "owner_decision_source_ref": "refs/remotes/origin/controller/remaining-work/authoritative:.orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
     "preserved_claims": {
       "BR-7": true,
       "gate_promotion": false,
