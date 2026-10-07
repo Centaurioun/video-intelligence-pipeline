@@ -6,7 +6,7 @@
   "controller_ref": "refs/heads/controller/area/D",
   "observed_authority": {
     "ref": "refs/heads/controller/remaining-work/authoritative",
-    "sha": "b1ef6b71fa5efc8fa748d5557e747fa1f1b66005"
+    "sha": "8258bb30a0917a69a9225af80a4c9e93fe721fb3"
   },
   "dependency_disposition": {
     "h3_c05": {
@@ -72,5 +72,10 @@
     "global_atlas": "Not modified.",
     "d05_exploratory_branch": "Not pushed or integrated."
   },
-  "resume_condition": "Portfolio/owner records explicit authority for A or B; controller then reconciles current exact authority and contracts before continuing."
+  "resume_condition": "Portfolio/owner records explicit authority for A or B; controller then reconciles current exact authority and contracts before continuing.",
+  "portfolio_reconciliation": {
+    "receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007.json",
+    "authority_base_sha": "b1ef6b71fa5efc8fa748d5557e747fa1f1b66005",
+    "disposition": "Portfolio consumed the Area-D handoff: D02 remains VERIFIED; D05 remains DIRTY_BY_CONTRACT_DELTA and is the sole unresolved G01/G03 hard dependency. No H3 is READY; owner decision remains required for H3-D05-CONTRACT-001."
+  }
 }

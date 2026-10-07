@@ -6,8 +6,8 @@
   "controller_head_before_handoff": "45aa7db4e517d99ec5f5fa7c4a5a54836cd858ba",
   "controller_base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
   "authoritative_ref": "refs/heads/controller/remaining-work/authoritative",
-  "observed_authority_sha": "b1ef6b71fa5efc8fa748d5557e747fa1f1b66005",
-  "observed_at": "2026-10-07",
+  "observed_authority_sha": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+  "observed_at": "2026-10-07Tcurrent-recheck",
   "d02": {
     "state": "VERIFIED_AND_AUTHORITY_ACCEPTED",
     "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
@@ -43,5 +43,13 @@
     "gate_promotion": false,
     "global_atlas_mutation": false
   },
-  "next_action": "Wait for explicit owner authority selecting a bounded resolution to H3-D05-CONTRACT-001. Then reconcile exact frozen core/contracts and resume only authorized descendant work."
+  "next_action": "Continue low-cost direct polling of refs/heads/controller/remaining-work/authoritative. Resume D05 only after explicit owner authority resolves H3-D05-CONTRACT-001 and exact current contract reconciliation permits execution.",
+  "latest_authority_reconciliation": {
+    "authority_commit": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
+    "portfolio_consumption": "Portfolio reconciled Area-D handoff against current verified frontier; D02 remains VERIFIED at 05283ba6 and D05 remains DIRTY_BY_CONTRACT_DELTA.",
+    "problem_id": "H3-D05-CONTRACT-001",
+    "problem_status": "OPEN_OWNER_AUTHORITY_REQUIRED",
+    "classification": "D03_D04_OMISSION_STATUS_INCOMPATIBILITY",
+    "changed_disposition": false
+  }
 }
