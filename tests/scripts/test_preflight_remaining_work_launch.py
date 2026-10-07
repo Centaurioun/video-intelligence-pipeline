@@ -525,9 +525,7 @@ def test_area_a_lineage_exception_requires_exact_authorized_a04_binding(tmp_path
         "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
         "tests/gate0/unit/evidence_dag_interface_manifest.py",
         "tests/gate0/unit/test_evidence_boundary.py",
-        "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
         "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
-        "tests/gate0/unit/test_evidence_seal.py",
     }
 
     def fake_git(root, *args, check=True):
@@ -586,7 +584,17 @@ def test_area_a_lineage_exception_requires_exact_authorized_a04_binding(tmp_path
         "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
         "tests/gate0/unit/test_evidence_seal.py",
     ]
+    a05_overlay["owner_launch_base_exception"]["source_integrity_resolution"] = {
+        "inherited_inputs_present": True,
+        "expected_output_paths": a05_overlay["owner_launch_base_exception"]["expected_output_paths"],
+        "plan_contract_fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6",
+        "plan_ref": "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md#Task-9-Files",
+    }
     assert m._authorized_area_a_predecessor_lineage_exception(
+        tmp_path, "H3-A05", a04_candidate, {"H3-A04": a04_candidate}, a05_overlay,
+    )
+    a05_overlay["owner_launch_base_exception"]["source_integrity_resolution"]["plan_contract_fingerprint"] = "f" * 40
+    assert not m._authorized_area_a_predecessor_lineage_exception(
         tmp_path, "H3-A05", a04_candidate, {"H3-A04": a04_candidate}, a05_overlay,
     )
     assert not m._authorized_area_a_predecessor_lineage_exception(

@@ -79,7 +79,7 @@ def _paths_overlap(a: str, b: str) -> bool:
 def _authorized_area_a_predecessor_lineage_exception(
     root: Path, task_id: str, base_sha: str, dependency_heads: dict, overlay: dict,
 ) -> bool:
-    """Honor only the owner's exact H3-A04 isolated-lineage launch exception."""
+    """Honor only the owner's exact H3-A04/A05 isolated-lineage exception."""
     exception = overlay.get("owner_launch_base_exception")
     if not isinstance(exception, dict):
         return False
@@ -117,6 +117,15 @@ def _authorized_area_a_predecessor_lineage_exception(
             "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
             "tests/gate0/unit/test_evidence_seal.py",
         ]:
+            return False
+        source_resolution = exception.get("source_integrity_resolution")
+        if (
+            not isinstance(source_resolution, dict)
+            or source_resolution.get("inherited_inputs_present") is not True
+            or source_resolution.get("expected_output_paths") != exception.get("expected_output_paths")
+            or source_resolution.get("plan_contract_fingerprint") != "aad90adfedd616eee25b8302ce4f937130462bd6"
+            or source_resolution.get("plan_ref") != "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md#Task-9-Files"
+        ):
             return False
     if (
         not predecessor or base_sha != expected_base
