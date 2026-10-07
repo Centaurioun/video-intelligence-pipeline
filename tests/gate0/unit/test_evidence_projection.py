@@ -20,7 +20,11 @@ import threading
 import pytest
 
 from gate0.feasibility.macos_stage_b_evidence_constants import EvidenceDagError
-from tests.gate0.unit.evidence_dag_fixtures import capture_bundle_bytes, write_capture_bundle
+from tests.gate0.unit.evidence_dag_fixtures import (
+    CANONICAL_IDENTITY_JSON_FIXTURE,
+    capture_bundle_bytes,
+    write_capture_bundle,
+)
 from tests.gate0.unit.test_evidence_boundary import capture_registered, n4a_lineage
 
 
@@ -1110,3 +1114,123 @@ def test_task4_refuses_malformed_retained_value_shapes(capture_registered, malfo
     primitive = N4ABoundaryPrimitive("N4A_BOUNDARY_V1", "1" * 64, 1, "2" * 64, 2)
     with pytest.raises(EvidenceDagError):
         projection._parse_signed_image_projection_source(source, primitive)
+
+
+def _task5_projection(case):
+    from gate0.feasibility.macos_stage_b_evidence_constants import N4ABoundaryPrimitive
+
+    projection = _projection_module()
+    source = projection.capture_signed_image_projection_source(case["application"])
+    primitive = N4ABoundaryPrimitive(
+        "N4A_BOUNDARY_PRIMITIVE_V1", "1" * 64, 1, "2" * 64, 2,
+    )
+    projector = getattr(projection, "project_signed_image", None)
+    assert callable(projector), "Task-5 public projection is absent"
+    return projection, source, primitive, projector(source, primitive)
+
+
+def test_projected_members_match_retained_source_bytes(capture_registered):
+    _, source, _, projected = _task5_projection(capture_registered)
+    for name in (
+        "executable_code_region_bytes", "info_plist_bytes", "code_resources_bytes",
+        "superblob_index_bytes", "code_directory_bytes", "entitlements_blob_bytes",
+        "der_entitlements_blob_bytes",
+    ):
+        assert getattr(projected, name) is getattr(source, name)
+    assert projected.requirements_blob_sha256 is source.requirements_blob_sha256
+    assert projected.cms_signature_blob_sha256 is source.cms_signature_blob_sha256
+    assert projected.special_slot_state is source.special_slot_state
+    assert projected.signing_time_stable_code_directory_identity is source.code_directory_identity
+
+
+def test_projected_requirements_and_cms_preimages_are_elided(capture_registered):
+    _, _, _, projected = _task5_projection(capture_registered)
+    retained_bytes = b"".join((
+        projected.executable_code_region_bytes, projected.info_plist_bytes,
+        projected.code_resources_bytes, projected.superblob_index_bytes,
+        projected.code_directory_bytes, projected.entitlements_blob_bytes,
+        projected.der_entitlements_blob_bytes, projected.canonical_identity_json_bytes,
+    ))
+    assert b"SYNTHETIC_REQUIREMENTS_PREIMAGE" not in retained_bytes
+    assert b"SYNTHETIC_CMS_PREIMAGE" not in retained_bytes
+    assert len(projected.requirements_blob_sha256) == 64
+    assert len(projected.cms_signature_blob_sha256) == 64
+
+
+def test_identity_json_literal_fixture_bytes_and_sha256():
+    projection = _projection_module()
+    serializer = getattr(projection, "_serialize_canonical_identity_json", None)
+    assert callable(serializer), "Task-5 closed canonical serializer is absent"
+    document = json.loads(CANONICAL_IDENTITY_JSON_FIXTURE)
+    assert serializer(document) == CANONICAL_IDENTITY_JSON_FIXTURE
+    assert len(CANONICAL_IDENTITY_JSON_FIXTURE) == 2110
+    assert hashlib.sha256(CANONICAL_IDENTITY_JSON_FIXTURE).hexdigest() == (
+        "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
+    )
+    assert not CANONICAL_IDENTITY_JSON_FIXTURE.startswith(b"\xef\xbb\xbf")
+    assert not CANONICAL_IDENTITY_JSON_FIXTURE.endswith(b"\n")
+
+
+def test_identity_json_repeat_serialization_is_identical(capture_registered):
+    _, source, primitive, first = _task5_projection(capture_registered)
+    projection = _projection_module()
+    second = projection.project_signed_image(source, primitive)
+    assert second.canonical_identity_json_bytes == first.canonical_identity_json_bytes
+
+
+def test_identity_json_rejects_missing_extra_duplicate_and_wrong_type_fields():
+    projection = _projection_module()
+    serializer = getattr(projection, "_serialize_canonical_identity_json", None)
+    assert callable(serializer), "Task-5 closed canonical serializer is absent"
+    document = json.loads(CANONICAL_IDENTITY_JSON_FIXTURE)
+    missing = {key: value for key, value in document.items() if key != "schema_version"}
+    extra = {**document, "unexpected": "value"}
+    duplicate = tuple((*document.items(), ("schema_version", document["schema_version"])))
+    duplicate_nested = json.loads(CANONICAL_IDENTITY_JSON_FIXTURE)
+    cd_pairs = tuple((*duplicate_nested["code_directory_identity"].items(),
+                      ("sha256", duplicate_nested["code_directory_identity"]["sha256"])))
+    duplicate_nested["code_directory_identity"] = cd_pairs
+    wrong_type = json.loads(CANONICAL_IDENTITY_JSON_FIXTURE)
+    wrong_type["code_directory_identity"]["code_limit"] = True
+    wrong_code_slot_count = json.loads(CANONICAL_IDENTITY_JSON_FIXTURE)
+    wrong_code_slot_count["code_directory_identity"]["code_slot_sha256"].append("3" * 64)
+    for invalid in (missing, extra, duplicate, duplicate_nested, wrong_type,
+                    wrong_code_slot_count):
+        with pytest.raises(EvidenceDagError):
+            serializer(invalid)
+
+
+def test_identity_json_contains_primitive_exactly_once(capture_registered):
+    _, _, primitive, projected = _task5_projection(capture_registered)
+    document = json.loads(projected.canonical_identity_json_bytes)
+    assert tuple(document["n4a_boundary_primitive"]) == (
+        "format", "renderer_input_octets", "renderer_input_sha256",
+        "signer_entitlements_octets", "signer_entitlements_sha256",
+    )
+    assert document["n4a_boundary_primitive"] == {
+        "format": primitive.format,
+        "renderer_input_sha256": primitive.renderer_input_sha256,
+        "renderer_input_octets": primitive.renderer_input_octets,
+        "signer_entitlements_sha256": primitive.signer_entitlements_sha256,
+        "signer_entitlements_octets": primitive.signer_entitlements_octets,
+    }
+    assert list(document).count("n4a_boundary_primitive") == 1
+
+
+def test_identity_json_excludes_prohibited_values_and_post_b_identity(capture_registered):
+    _, _, _, projected = _task5_projection(capture_registered)
+    document = json.loads(projected.canonical_identity_json_bytes)
+    assert tuple(document) == (
+        "cms_signature_blob_sha256", "code_directory_identity", "members",
+        "n4a_boundary_primitive", "requirements_blob_sha256", "schema_version",
+        "source_member_mapping",
+    )
+    serialized = projected.canonical_identity_json_bytes
+    for forbidden in (
+        b"team_identifier", b"certificate_common_name", b"designated_requirement",
+        b"personal_name", b"email", b"application_path", b"source_path",
+        b"capture_registration", b"capability_token", b"registry", b"handoff_token",
+        b"commit_sha", b"tree_sha", b"post_b", b"SYNTHETIC_REQUIREMENTS_PREIMAGE",
+        b"SYNTHETIC_CMS_PREIMAGE",
+    ):
+        assert forbidden not in serialized
