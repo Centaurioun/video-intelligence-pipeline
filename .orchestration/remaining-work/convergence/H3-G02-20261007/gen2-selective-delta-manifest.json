@@ -3,7 +3,7 @@
   "run_id": "H3-G02-20261007-GEN2",
   "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
-  "g01_matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
+  "g01_matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
   "root_shas": {
     "H3-A05": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
     "H3-A06": "e81afeff19362c2e39a6b39d991f5843988910bd",
@@ -231,5 +231,20 @@
     "gate_promotion": false,
     "peak_memory": "NOT_OBSERVED",
     "materialization_latency": "NOT_OBSERVED"
-  }
+  },
+  "g01_generation": "H3-G01-20261007-GEN-006",
+  "g01_candidate_sha": "0d873402958e966eda105427493f5b08a4cc5e03",
+  "g01_candidate_tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
+  "a07_mutation_disposition": "BLOCKED_EXACT_DELTA_PATHS_FAIL_FRESH_MAIN_COLLECTION_WITH_UNAUTHORIZED_TRANSITIVE_IMPORTS",
+  "a07_missing_transitive_paths": [
+    "src/gate0/feasibility/__init__.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/evidence_dag_oracle_manifest.py"
+  ],
+  "a07_no_widening": "No authority currently enumerates these seven paths; do not materialize them or claim tests pass.",
+  "g02_product_mutation_started": false
 }

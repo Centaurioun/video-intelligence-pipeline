@@ -15,16 +15,18 @@
   "frozen_core_version": "h3-g02-core-v1.0.1",
   "frozen_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
   "g01_candidate": {
-    "generation": "H3-G01-20261007-GEN-005",
-    "commit": "a48b573450411201beea9524548b77f4f1cd2e67",
-    "tree": "6e4bbadc9aac48ebaf86d0398b695706d11c5334",
-    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/convergence-matrix.json",
-    "matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
-    "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/resolution-plan.json",
-    "resolution_sha256": "97a11c400bf03ce748cc955310bbcc171ccc4db4abe56c5ed611878fe89d5cfe",
-    "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/fresh-review.json",
-    "review": "APPROVE_WITH_LIMITATIONS; G02 preflight only",
-    "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/exact-verification.json",
+    "generation": "H3-G01-20261007-GEN-006",
+    "commit": "0d873402958e966eda105427493f5b08a4cc5e03",
+    "tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
+    "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/convergence-matrix.json",
+    "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+    "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/resolution-plan.json",
+    "resolution_sha256": "def670fa014cc38c72a23bbf6a252d3ab785b40e0093c269d1a23977e9ccc9c5",
+    "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/launch-overlay.json",
+    "launch_overlay_sha256": "95a4ab1e7357d29f2fc546e88a6c7e4b94a620052dbbc7e1072e1197ba0d7c9e",
+    "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/fresh-review.json",
+    "review": "APPROVE",
+    "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/exact-verification.json",
     "verification": "VERIFIED_PASS"
   },
   "root_candidate_vector": [
@@ -105,12 +107,12 @@
     "unmodified_verifier": "scripts/verify-workspace.sh embedded SOURCE-AUTH resolver",
     "required_target_classification": "AUTHORIZED_CURRENT",
     "other_new_source_paths_authorized": 0,
-    "candidate_check": "PENDING_EXACT_G02_CANDIDATE_WITH_CURRENT_ADMIN_REF_AND_SAME_ROOT_PACKET"
+    "candidate_check": "ADMIN_PROOF_CURRENT_EXACT_BRANCH_PATH_ROOT_GOAL; FINAL_G02_CANDIDATE_RERUN_REQUIRED"
   },
   "open_problems": [
     "H3-G02-A07-BASE-001",
-    "H3-G02-F03-BASE-001",
-    "H3-G02-SOURCEAUTH-001-CANDIDATE-CHECK"
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
   ],
   "authority_gates": {
     "A07": "OWNER_AUTHORIZED_EXACT_A05_TO_A06_3_PATH_AND_A06_TO_A07_2_PATH_CLOSURE_PENDING_TARGET_PARITY",
@@ -125,7 +127,7 @@
   },
   "allowed_integration_mode": "exact audited path/blob materialization only; never cherry-pick or import whole candidate trees",
   "canonical_main_mutated": false,
-  "product_mutation_status": "NOT_STARTED; SELECTIVE_PATH_MANIFEST_READY_FOR_FINAL_INPUT_RECHECK",
+  "product_mutation_status": "NOT_STARTED; BLOCKED_PENDING_EXACT_A07_DEPENDENCY_PATH_AUTHORITY",
   "integration_dispositions": {
     "H3-A07": "AUTHORIZED_EXACT_PATH_MATERIALIZATION_PENDING_TARGET_PARITY_AND_FRESH_BASE_REGRESSION; A05_TO_A06_AND_A06_TO_A07_DELTA_PATHS_ONLY",
     "H3-B05": "ALREADY_PRESENT_ON_BASE; CLI/coordinator/product-test blobs exact",
@@ -137,5 +139,6 @@
     "H3-F03": "AUTHORIZED_EXACT_EIGHT_PATH_DELTA_ONLY; EXCLUDE_FIVE_CONTROL_MEASUREMENT_PATHS; ZERO_VIP_FVS"
   },
   "selective_delta_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/gen2-selective-delta-manifest.json",
-  "selective_delta_manifest_sha256": "dfeb2d5ed2e63e229349f286e9d1502d156428deebbb7766b7386e0485d01152"
+  "selective_delta_manifest_sha256": "dfeb2d5ed2e63e229349f286e9d1502d156428deebbb7766b7386e0485d01152",
+  "g02_preflight_disposition": "BLOCKED_A07_TRANSITIVE_DEPENDENCY_CLOSURE_AUTHORITY"
 }

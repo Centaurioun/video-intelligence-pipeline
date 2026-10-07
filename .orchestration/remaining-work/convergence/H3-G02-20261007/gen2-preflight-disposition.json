@@ -3,10 +3,10 @@
   "run_id": "H3-G02-20261007-GEN2",
   "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
   "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
-  "g01_candidate_sha": "a48b573450411201beea9524548b77f4f1cd2e67",
-  "g01_candidate_tree": "6e4bbadc9aac48ebaf86d0398b695706d11c5334",
-  "g01_matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
-  "g01_status": "VERIFIED; APPROVE_WITH_LIMITATIONS; G02 PREFLIGHT ONLY",
+  "g01_candidate_sha": "0d873402958e966eda105427493f5b08a4cc5e03",
+  "g01_candidate_tree": "17a72c888de2a14bcd66f08f951a14054858bb08",
+  "g01_matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+  "g01_status": "VERIFIED_PASS; FRESH REVIEW APPROVE; G02 PREFLIGHT ONLY; A07 AUTHORITY BLOCKER",
   "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
   "owner_decision_sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
   "read_only_lanes": [
@@ -48,10 +48,27 @@
   ],
   "open_problems": [
     "H3-G02-A07-BASE-001",
-    "H3-G02-F03-BASE-001",
-    "H3-G02-SOURCEAUTH-001-CANDIDATE-CHECK"
+    "H3-G02-A07-BASE-002",
+    "H3-G02-F03-BASE-001"
   ],
   "g02_product_mutation_started": false,
   "canonical_main_mutated": false,
-  "disposition": "PREFLIGHT_COMPLETE; AUTHORIZE_ONLY_EXACT_CANDIDATE_PATH_MATERIALIZATION_AND_REQUIRED_CLOSURE_CHECKS; NO_WHOLE_TREE_IMPORTS"
+  "disposition": "PREFLIGHT_COMPLETE; G02 PRODUCT MUTATION STOPPED; EXACT A07 DEPENDENCY CLOSURE AUTHORITY REQUIRED",
+  "g01_generation": "H3-G01-20261007-GEN-006",
+  "g01_review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/fresh-review.json",
+  "g01_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-006/exact-verification.json",
+  "a07_diagnostic": {
+    "test_command": "PYTHONPATH=src /private/tmp/c03-task4-task5-gate0-venv/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_projection.py",
+    "result": "EXIT_2_COLLECTION_ERRORS_MISSING_MODULES; NO_BEHAVIORAL_RESULT",
+    "missing_paths": [
+      "src/gate0/feasibility/__init__.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/evidence_dag_oracle_manifest.py"
+    ],
+    "temporary_files_removed": true
+  }
 }
