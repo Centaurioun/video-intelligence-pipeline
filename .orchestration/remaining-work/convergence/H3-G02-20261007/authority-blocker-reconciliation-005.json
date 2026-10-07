@@ -15,6 +15,8 @@
   "current_g01_ready": true,
   "e05_exact_review_current_controller_branch": "REVISE exact E05 candidate/tree; sole changed test path is outside frozen E05 exclusive write domain. Must exclude pending in-scope successor or explicit scope authority plus fresh review.",
   "f03_base_gate": "F03 candidate parent c561...; merge-base with G02 origin/main base is 3db826...; exact delta/base authority required; preserve B05 coordinator/CLI blobs.",
+  "g01_candidate_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+  "g01_candidate_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
   "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/convergence-matrix.json",
   "g01_matrix_sha256": "113c8e60d18ff71d3883c58ecd7e9ba7358802e59322cef468445c02015d191b",
   "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",

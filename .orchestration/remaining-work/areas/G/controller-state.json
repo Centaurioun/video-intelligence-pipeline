@@ -1,15 +1,15 @@
 {
   "canonical_main_observation": {
     "local_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
-    "local_sync_status": "UNSAFE_TO_ADVANCE",
     "origin_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "reason": "refs/heads/main is checked out in two worktrees with pre-existing staged deletion sets; preserved under the non-destructive sync protocol."
+    "local_sync_status": "UNSAFE_TO_ADVANCE",
+    "reason": "Non-destructive main sync check only; pre-existing main worktree staged deletion sets/multiple worktrees preserved. Local main remains behind remote."
   },
   "checkpoint_checks": {
     "canonical_main_mutated": false,
     "git_diff_check": "PASS",
     "matrix_structural_validation": "PASS (6 exact roots, 15 pair rows unique, parent delta paths recomputed, all intersections empty, exact base/authority rechecked)",
-    "workspace_verifier": "FAILED_WITH_4_EXISTING_BASELINE_CATEGORIES (non-main worktree, reference-pack integrity, prototype .env.local, four source authorization paths); high-confidence tracked-secret scan PASS; log /tmp/area-g-workspace-verifier-e744.log",
+    "workspace_verifier": "FAILED_WITH_4_EXISTING_BASELINE_CATEGORIES (non-main worktree, reference-pack integrity, prototype .env.local, four source authorization paths); high-confidence tracked-secret scan PASS; latest log /tmp/area-g-workspace-verifier-e744.log",
     "execution_branch_sync": "PASS local HEAD equals origin/controller/area/G at c2027f33aee80f395b23bc607f17c9183116feef"
   },
   "child_model_policy": {
@@ -39,8 +39,8 @@
   },
   "g01_authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-005.json",
   "g01_authority_reconciliation_sha256": "0a9af2b38f068570947e56c979654c2cc5248fb428e70c64ce924388d69657cb",
-  "g01_candidate_sha": "ee794eb71f936bba9eaaf3d6a464c8d384cd22ba",
-  "g01_candidate_tree": "f006f283bda58270cb8027f499d612938ad8b77e",
+  "g01_candidate_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+  "g01_candidate_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
   "g01_correction": {
     "authority_sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
     "checkpoint_remote_verified": true,
@@ -93,11 +93,13 @@
     "matrix_sha256": "3d92bbe0d3f8f5319913f9fc02f66eeae42348e07bd34a9f9d19ee546dd0585b",
     "resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
     "resolution_sha256": "25b2280c94f7ff2a5b8849cde2d93062ac5e26c50235089f546afad70fbd0624",
-    "artifact_commit_sha": "PENDING",
+    "artifact_commit_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
     "analysis_source_generation": "H3-G01-20261007-GEN-003",
     "remote_checkpointed": false,
     "model": "gpt-6-luna",
-    "reasoning": "medium"
+    "reasoning": "medium",
+    "artifact_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de",
+    "push_status": "PENDING_FAST_FORWARD_PUSH"
   },
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -216,7 +218,9 @@
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "g03_unlocked": false,
     "canonical_main_mutated": false,
-    "blocker_record_sha256": "bb637791c24d3ee1505d97e5d7a227ec30d27e2dddcbb4fe3eda619b5768bbed"
+    "blocker_record_sha256": "bb637791c24d3ee1505d97e5d7a227ec30d27e2dddcbb4fe3eda619b5768bbed",
+    "g01_candidate_sha": "b5d234cbe3d5a085b44f656b6a53228e1dc45cc7",
+    "g01_candidate_tree": "435fb006d0ba2e21f5cb0350b2f61d0bb1b360de"
   },
   "g03_unlocked": false,
   "gate_reason": "Current authority c96146b878693174ffdfa22dc95b006f53d43fc9 confirms all six exact roots VERIFIED and H3-G01 READY; A07 predecessor-compatibility Problem is formally RESOLVED by the accepted exact successor a7f57f08d8b3755a81751627a9566088633129f3.",
