@@ -1,0 +1,55 @@
+{
+  "schema_version": "remaining-work-build-evidence.v1",
+  "goal_id": "AREA_A_CONTINUOUS_SUCCESSOR_CHAIN_COMPLETION",
+  "task_id": "H3-A03",
+  "base_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+  "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+  "candidate_tree": "6cc7e58511fd1b05c2f46c8cdf6cb9eb7c2deede",
+  "candidate_commit_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "tdd": {
+    "red_command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py -k 'identity_json_ or projected_members or projected_requirements_and_cms_preimages'",
+    "red_result": "7 failed, 141 deselected; every failure asserted the missing Task-5 public projection or canonical serializer after successful collection",
+    "additional_red": "The malformed code-slot-count case initially passed the serializer unexpectedly (DID NOT RAISE); serializer count validation was added and the case then passed.",
+    "green_command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py -k 'identity_json_ or projected_members or projected_requirements_and_cms_preimages'",
+    "green_result": "7 passed, 141 deselected"
+  },
+  "exact_candidate_verification": {
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py",
+    "candidate_sha_at_run": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "result": "148 passed in 105.63s",
+    "git_diff_check": "PASS"
+  },
+  "feature_review": {
+    "lane_id": "H3-A03-VERIFY-FEATURE-01",
+    "result": "NO_FINDINGS",
+    "review_record": ".orchestration/remaining-work/runs/H3-A03/reviews/VERIFY-H3-A03-FEATURE-01.json"
+  },
+  "scoped_secret_audit": {
+    "result": "PASS_NO_MATCHES",
+    "method": "repository verifier high-confidence tracked-file scan and git grep --cached credential-pattern scan"
+  },
+  "candidate_remote_durability": {
+    "ref": "refs/heads/execution/area-a-continuous-successor-chain-20261007",
+    "candidate_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "push": "NON_FORCE_NEW_BRANCH",
+    "fetch_back_sha": "db7b5c665e985727913f991621b105f5ac5a615e",
+    "local_equals_remote": true
+  },
+  "workspace_verifier": {
+    "command": "./scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "findings": [
+      "active branch is not main (expected for isolated execution branch)",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored in this worktree",
+      "source-authorization resolver classifies six existing feasibility files, including the assigned A03 projection surface, as unauthorized relative to its mainline registry and reports remote freshness/current root identity NOT_OBSERVED"
+    ],
+    "disposition": "recorded; the verifier is mainline/workspace-wide and does not replace the exact authority-frozen A03 packet. Its high-confidence secret scan passed. The verifier was run as required before push."
+  },
+  "contract_deltas": [],
+  "problems": []
+}
