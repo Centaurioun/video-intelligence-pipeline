@@ -1,0 +1,98 @@
+{
+  "schema_version": "area-convergence-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-CONVERGENCE-WATCH-20261007-0015",
+  "area": "C",
+  "observed_at_utc": "2026-10-07T09:41:06Z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority": {
+    "main": {
+      "ref": "refs/heads/main",
+      "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    },
+    "remaining_work": {
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a"
+    },
+    "runtime_package": {
+      "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
+      "sha": "68315403d288f124892f03b6552fef7f1dd3f54e"
+    },
+    "area_c_prior_checkpoint": {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "46722e3fa27e27ca930d390b8a3667afd086b83b"
+    },
+    "area_a": {
+      "ref": "refs/heads/controller/area/A",
+      "sha": "f1c4d1768204b99178f0802afd9200df8a442559"
+    },
+    "area_g": {
+      "ref": "refs/heads/controller/area/G",
+      "sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a"
+    },
+    "a07_execution": {
+      "ref": "refs/heads/execution/h3-a07-a06-successor-20261007",
+      "sha": "413697819207c2203b877fda1d32f251c203a620"
+    },
+    "c05_execution": {
+      "ref": "refs/heads/execution/h3-c05-integration-20261007",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4"
+    },
+    "c05_review": {
+      "ref": "refs/heads/review/h3-c05-areaC-20261007-0002",
+      "sha": "1e856443ee0e8f0d9cf82ee10f938fd90a77fa4c"
+    },
+    "c05_verification": {
+      "ref": "refs/heads/verify/h3-c05-areaC-20261007-0002",
+      "sha": "965cc90799be3c1153b28ff5e3c287dc76557938"
+    }
+  },
+  "portfolio_authority": {
+    "H3-A07": {
+      "state": "VERIFIED",
+      "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+      "tree": "d61170a249b2d65662098740d720c2d34bbd1b1b"
+    },
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "canonical_adoption_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json",
+      "cli_writer_ownership": "RELEASED_AFTER_CANONICAL_MERGE"
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799",
+      "tree": "07d6fbb8480240147b4a71a894d2f28d83ab5399"
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "core_version": "h3-c05-core-v1.0.4",
+      "handoff_ref": ".orchestration/area-control/C/ledger/c05-areaC-portfolio-handoff-20261007-0002.json"
+    }
+  },
+  "c05_reconciliation": {
+    "launch_requalification_ref": ".orchestration/area-control/C/ledger/c05-launch-requalification-20261007.json",
+    "c05_consumed_contracts_match_current_registry": true,
+    "independent_review": "APPROVE",
+    "exact_verification": "VERIFIED_PASS",
+    "handoff_contains_candidate_tree_base_paths_tests_gates_contracts_open_problems_cli_release_and_d02_implications": true,
+    "launch_scope_reconciliation": "v1.0.1 deliverables preserved under current authority core v1.0.4; no capability or write-domain expansion"
+  },
+  "g_convergence": {
+    "controller_ref": "refs/heads/controller/area/G",
+    "controller_sha": "ccf9788b8d6f31a3192b3c6b023541ab00cb7a1a",
+    "status": "WAITING_EXTERNAL_DEPENDENCY",
+    "last_observed_authority_sha": "589b4655a99b12820d400522ce755e00af2cca58",
+    "gate_result": "NOT_READY",
+    "stale_blocker": "G has not reconciled fresh authority 65742f7f; its last recorded blocker was A07 not VERIFIED, which is superseded by current Portfolio authority.",
+    "area_c_convergence_clean": "NOT_DECLARED"
+  },
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "product_code_work": false,
+  "d02_dispatched_by_area_c": false,
+  "canonical_main_mutated": false,
+  "global_remaining_work_authority_mutated": false,
+  "historical_receipts_modified": false,
+  "next_action": "Wait for G or Portfolio to reconcile current authority and declare Area-C convergence-clean; do not dispatch C product work or D02."
+}

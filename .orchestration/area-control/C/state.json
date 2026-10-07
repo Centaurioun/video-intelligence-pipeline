@@ -14,7 +14,7 @@
     },
     {
       "ref": "refs/heads/controller/remaining-work/authoritative",
-      "sha": "589b4655a99b12820d400522ce755e00af2cca58"
+      "sha": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a"
     },
     {
       "ref": "refs/heads/implementation/area-controller-v1-rollout-20261005",
@@ -34,7 +34,7 @@
     },
     {
       "ref": "refs/heads/controller/area/C",
-      "sha": "878da8a771cf37ffd32461ffddd0e709832c9c21"
+      "sha": "46722e3fa27e27ca930d390b8a3667afd086b83b"
     },
     {
       "ref": "refs/heads/controller/area/G",
@@ -42,7 +42,7 @@
     },
     {
       "ref": "refs/heads/controller/area/A",
-      "sha": "a1e683f416399b978a08bfc410b64438de339839"
+      "sha": "f1c4d1768204b99178f0802afd9200df8a442559"
     },
     {
       "ref": "refs/heads/execution/h3-a06-a05-successor-20261007",
@@ -50,7 +50,7 @@
     },
     {
       "ref": "refs/heads/execution/h3-a07-a06-successor-20261007",
-      "sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14"
+      "sha": "413697819207c2203b877fda1d32f251c203a620"
     }
   ],
   "active_tasks": [],
@@ -58,6 +58,7 @@
   "open_outbound_request_ids": [],
   "open_seam_ids": [],
   "latest_receipt_refs": [
+    ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0015.json",
     ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0014.json",
     ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0013.json",
     ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0012.json",
@@ -748,10 +749,10 @@
     "C03": "ACCEPTED and canonically adopted; exact A/B identities preserved.",
     "C03_Task6": "ACCEPTED_FOR_C03_DISPATCH_READINESS_ONLY; product candidate fbd3ae9691441c1de832a8c923084d8127b5d52e remains GENERATED_NOT_DISPATCHED and unchanged; support candidate 51bb7ee554bc1906d4f23ea48491f68d16128046 accepted for test/tooling support only.",
     "C04": "VERIFIED and current-compatible: exact C04 product paths are present on current main; consumed fingerprints match current authority.",
-    "C05": "VERIFIED in current authority 79965646 at unchanged candidate 8058309f465d87cb2b468e830cdb711a20ad59b4/tree 3c44fb9e5d87229bc365543cd0329b5ab070ae3a.",
+    "C05": "VERIFIED in current authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a at unchanged candidate 8058309f465d87cb2b468e830cdb711a20ad59b4/tree 3c44fb9e5d87229bc365543cd0329b5ab070ae3a; exact review/verification and Portfolio handoff are recorded. B05 CLI ownership release is confirmed.",
     "open_owner_boundary_ids": [],
     "superseded_task6_peer_reconciliation_ref": ".orchestration/area-control/C/ledger/c-task6-supersession-reconciliation-20261007.json",
-    "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0008.json",
+    "current_dependency_recheck_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0015.json",
     "c05_task_packet_ref": ".orchestration/area-control/C/ledger/c05-execution-task-packet-20261007.json",
     "c05_dispatch_branch": "execution/h3-c05-current-main-20261007",
     "c05_dispatch_ref": ".orchestration/area-control/C/ledger/c05-peer-dispatch-20261007.json",
@@ -763,9 +764,10 @@
     "c05_review_receipt_ref": "refs/heads/review/h3-c05-areaC-20261007-0002@1e856443ee0e8f0d9cf82ee10f938fd90a77fa4c:.orchestration/worker-receipts/C/H3-C05-AREA-C-INDEPENDENT-REVIEW/areaC-20261007-0002.json",
     "c05_verification_receipt_ref": "refs/heads/verify/h3-c05-areaC-20261007-0002@965cc90799be3c1153b28ff5e3c287dc76557938:.orchestration/worker-receipts/C/H3-C05-AREA-C-EXACT-VERIFICATION/areaC-20261007-0002.json",
     "c05_portfolio_watch_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-portfolio-watch-refresh-20261007-0009.json",
-    "portfolio_handoff_current_disposition": "Portfolio authority 79965646 records H3-C05 VERIFIED at exact candidate 8058309f; Area-C handoff remains the preserved evidence source.",
-    "portfolio_g_convergence_status": "Authority 589b4655 records H3-A06 VERIFIED; Area-A A07 candidate b18fdb0b/tree d61170a2 is now reachable from execution/h3-a07-a06-successor-20261007 at exact A06 parent a4596570. Its diff is limited to tests/gate0/unit/test_evidence_boundary.py and tests/gate0/unit/test_evidence_projection.py. Atlas still lists A07 READY without an accepted candidate; review and final verification/adoption are not yet in Portfolio authority. G checkpoint ccf9788b remains WAITING_EXTERNAL_DEPENDENCY / NOT_READY at 589b4655. C05 is VERIFIED and handed off; Area-C convergence-clean remains NOT_DECLARED and C remains WAITING_EXTERNAL_DEPENDENCY.",
-    "a06_monitoring_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0014.json"
+    "portfolio_handoff_current_disposition": "Portfolio authority 65742f7fe4e58f779f11eda39e8905d55dcc7e5a records H3-C05 VERIFIED at exact candidate 8058309f; the preserved Area-C handoff remains the detailed evidence source.",
+    "portfolio_g_convergence_status": "Portfolio authority 65742f7f records H3-A07 VERIFIED at b18fdb0b/tree d61170a2, H3-B05 VERIFIED with CLI ownership released, H3-C04 VERIFIED, and H3-C05 VERIFIED at 8058309f. G controller ccf9788b remains stale at authority 589b4655 and has not declared Area-C convergence-clean; C waits for G/Portfolio reconciliation. D02 was not dispatched by Area C.",
+    "a06_monitoring_reconciliation_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0015.json",
+    "portfolio_g_convergence_status_ref": ".orchestration/area-control/C/ledger/c05-g-convergence-watch-refresh-20261007-0015.json"
   },
   "open_owner_boundary_ids": []
 }
