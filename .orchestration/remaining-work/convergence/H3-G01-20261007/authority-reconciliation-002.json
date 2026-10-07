@@ -2,10 +2,10 @@
   "schema_version": "area-g-current-authority-reconciliation.v1",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "record_id": "AREA-G-AUTHORITY-RECONCILIATION-002",
-  "fetched_at_utc": "2026-10-07T10:33:41Z",
+  "fetched_at_utc": "2026-10-07T10:38:00Z",
   "authority": {
     "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
-    "sha": "3acb1c7602d8964d0d53175594f31f2d3f0c6b66",
+    "sha": "68399d72f2bed884cc25b81267a0dd5e93267ad4",
     "atlas_path": ".orchestration/remaining-work/atlas/atlas.json",
     "atlas_blob_oid": "0ebafd3b7813a7c055ca77fb09d183ac741cd87a",
     "atlas_sha256": "229a05ace76828d4f06a68785f17648d18611c01d7a10f4c7aa7b8a20d8382c7"
@@ -125,7 +125,7 @@
       "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
     },
     "current_launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
-    "current_launch_overlay_sha256": "a39bdbba8a51fa0ce7d7f33b056c42bde05b9619a3ec51bdb3953f53843f3c33"
+    "current_launch_overlay_sha256": "764761204da9c796b97895eccd3b35122b6aa5facc4ff8d13a0493c4244f0de9"
   },
   "current_gates": {
     "H3-A07": {
@@ -168,7 +168,7 @@
     "matrix_correction_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json",
     "note": "Retain this verified CLI lineage finding for the next G01 generation. It does not satisfy the current A07/G01 prerequisite."
   },
-  "disposition": "WAITING_EXTERNAL_DEPENDENCY: A06 is READY against the owner-authorized A05 predecessor, but A06 has no current candidate generation; A07 is PLANNED with no current candidate, so G01 is PLANNED. Do not execute G01 or G02 until a fresh exact A07 candidate is VERIFIED and G01 is rebound to current authority.",
+  "disposition": "WAITING_EXTERNAL_DEPENDENCY: authority receipt-integrity correction verified; A06 remains READY without a candidate generation, A07 remains PLANNED without a current candidate, and G01 remains PLANNED. Do not execute G01 or G02 until a fresh exact A07 candidate is VERIFIED and G01 is rebound to current authority.",
   "g02_open_gates": [
     "H3-A07 current candidate and fresh G01 matrix absent",
     "H3-G02-E05-SCOPE-001",
