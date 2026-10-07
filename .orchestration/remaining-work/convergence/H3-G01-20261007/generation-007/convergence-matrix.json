@@ -701,9 +701,9 @@
     "application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
     "application_blob_oid": "90d8af15bfaccc491795f58f3e619ac597788f1e",
     "application_sha256_observed": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
-    "application_sha256_indexed_in_atlas": "c1e2f490bfb814e96a9586d2759e16a0943e8cb4137a8dd2e1c032325c6a435a",
+    "application_sha256_indexed_in_atlas": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
     "application_index_digest_match": true,
-    "decision_application_authority_sha": "3a43ff2e7ad86b5c46d75a394edb25c2e2ef4a7d",
+    "decision_application_authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
     "g02_node_index_digest_match": false,
     "g02_node_indexed_sha256": "c1e2f490bfb814e96a9586d2759e16a0943e8cb4137a8dd2e1c032325c6a435a"
   },

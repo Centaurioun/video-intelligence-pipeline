@@ -5,9 +5,9 @@
   "amendment_base_sha": "0d873402958e966eda105427493f5b08a4cc5e03",
   "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
   "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/convergence-matrix.json",
-  "matrix_sha256": "ef9f048cca82daf5ebbcb1974f2120431ee401dc19c7c32609fdac40dd483fc6",
+  "matrix_sha256": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
   "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/launch-overlay.json",
-  "launch_overlay_sha256": "95a4ab1e7357d29f2fc546e88a6c7e4b94a620052dbbc7e1072e1197ba0d7c9e",
+  "launch_overlay_sha256": "255005fbac62f6d610e7665574b1360bccaf9283e8bbc83b83bab4f73b2b6192",
   "canonical_main_mutated": false,
   "status": "G02_PREFLIGHT_ONLY_A07_EXACT_CLOSURE_TRIAL_PENDING",
   "six_root_order": [
@@ -140,5 +140,13 @@
     "3a43ff2e7ad86b5c46d75a394edb25c2e2ef4a7d:.orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
     "3a43ff2e7ad86b5c46d75a394edb25c2e2ef4a7d:.orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/convergence-matrix.json"
-  ]
+  ],
+  "owner_decisions": {
+    "application_sha256_observed": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+    "application_sha256_indexed_atlas_root": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+    "application_root_digest_match": true,
+    "application_sha256_indexed_H3_G02_node": "c1e2f490bfb814e96a9586d2759e16a0943e8cb4137a8dd2e1c032325c6a435a",
+    "application_H3_G02_node_digest_match": false,
+    "digest_canonicalization": "NONE; raw committed JSON bytes"
+  }
 }
