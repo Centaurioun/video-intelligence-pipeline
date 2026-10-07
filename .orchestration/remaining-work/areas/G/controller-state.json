@@ -37,7 +37,7 @@
   "controller_branch": "refs/heads/controller/area/G",
   "controller_worktree": "/private/tmp/area-controller-g-20261007",
   "current_authority_reconciliation": {
-    "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+    "authority_sha": "cb398e65e7cc065cf3577007797575fa23526e13",
     "atlas_blob_oid": "5f98d024a8807faaad33da99dac2cc216bd803e6",
     "atlas_sha256": "934ef9f370d5ad5b8470ef7e5e623f97a64e2ac75e6e7b06ea1a0009d4bff71e",
     "readiness_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json",
@@ -66,7 +66,13 @@
     "matrix_current_for_g02": true,
     "g02_mutation_ready": false,
     "g03_unlocked": false,
-    "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5"
+    "owner_decision_application_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
+    "authority_tree": "10dcafff9d5c5fdd6f985bd28149c7259417b8c0",
+    "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+    "owner_boundary_blob_oid": "05a67fb1fde841c207fa18ec234ff47d506f76f5",
+    "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
+    "g01_matrix_current_for_resume": false,
+    "g01_resume_gate": "Refresh G01 after owner resolution; fresh review and exact verification required before G02 resumes."
   },
   "excluded_scope": {
     "canonical_main_integration": "NOT_AUTHORIZED",
@@ -96,7 +102,7 @@
   },
   "g01_current_generation": {
     "run_id": "H3-G01-20261007-GEN-007",
-    "status": "VERIFIED_G02_PREFLIGHT_AND_A07_EXACT_CLOSURE_TRIAL_ONLY",
+    "status": "VERIFIED_ON_PRIOR_AUTHORITY; REFRESH_REQUIRED_AFTER_OWNER_BOUNDARY_RESOLUTION",
     "base_sha": "64853c98c7bd776f8b962bc4b9a6237bac50c4a2",
     "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
     "g02_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
@@ -114,7 +120,8 @@
     "exact_verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/exact-verification.json",
     "terminal_receipt_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-007/terminal-receipt.json",
     "model": "gpt-6-luna",
-    "reasoning": "medium"
+    "reasoning": "medium",
+    "resume_gate": "Do not use as current G02 launch authority after Portfolio advanced to cb398e65e7cc065cf3577007797575fa23526e13."
   },
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -247,8 +254,8 @@
   "gate_reason": "Current authority 8c1ce31... records the owner-authorized exact A06 predecessor closure trial. Gen007 binds all current root identities and exact scope. G02 may test only the authorized A06/A07 closure; seven additional transitive imports remain outside the path set and trigger a stop if still required.",
   "gate_result": "G01_GEN007_VERIFIED; G02_CLOSURE_TRIAL_ONLY; G03_LOCKED",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T19:35:00Z",
-  "next_action": "Await owner/Portfolio authority enumerating the minimum additional A07 dependency paths/blobs required for collection, or a compatible accepted A07 successor; keep G03 locked and do not widen the G02 closure.",
+  "last_observed_at_utc": "2026-10-07T19:40:00Z",
+  "next_action": "Wait at owner boundary H3-G02-A07-TRANSITIVE-IMPORTS-20261007-001. Do not resume G02 or G03. After owner resolves exact path/blob boundary, refresh G01 matrix and obtain fresh review and exact verification.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -411,16 +418,16 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G02_BLOCKED_A07_EXACT_CLOSURE_NEEDS_ADDITIONAL_PATH_AUTHORITY; G03_LOCKED",
+  "status": "G02_BLOCKED_OWNER_BOUNDARY_A07_IMPORT_BLOBS; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",
     "failure": null,
-    "fresh_manual_fetch": "PASS authority=8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; Area-C=40d4e7c7530bdd8e5c9604a9512d213334b36d4c; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; G02 execution branch=2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+    "fresh_manual_fetch": "PASS authority=cb398e65e7cc065cf3577007797575fa23526e13; authority tree=10dcafff9d5c5fdd6f985bd28149c7259417b8c0; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; G02 execution branch=2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
     "last_successful_watcher_poll_utc": "2026-10-07T08:33:06Z",
     "status": "CURRENT_AUTHORITY_FETCHED",
     "transient_fetch_failures_utc": "2026-10-07T07:27:23Z through 2026-10-07T07:57:40Z",
-    "last_manual_fetch_utc": "2026-10-07T19:35:00Z",
+    "last_manual_fetch_utc": "2026-10-07T19:40:00Z",
     "latest_recovery_utc": "2026-10-07T16:52:20Z"
   },
   "watch_interval": "every_5_minutes",
@@ -442,7 +449,7 @@
   },
   "g02_gen2_preflight": {
     "observed_at_utc": "2026-10-07T19:00:00Z",
-    "status": "GEN2_G01GEN007_BOUND; AUTHORIZED_A07_EXACT_CLOSURE_TRIAL_BLOCKED_ON_UNAUTHORIZED_IMPORTS",
+    "status": "PARKED_OWNER_BOUNDARY; PORTFOLIO MARKED G02 PARKED AND G03 LOCKED",
     "new_generation_created": true,
     "worktree": "/private/tmp/area-g02-integration-gen2-20261007",
     "branch": "execution/h3-g02-integration-gen2-20261007",
@@ -460,11 +467,9 @@
     },
     "matrix_generation": "H3-G01-20261007-GEN-007",
     "matrix_sha256": "d9e54b4cd1e554975d3fd18b3d6e343129d428614fa373c3b4bc2418fcc61d95",
-    "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+    "authority_sha": "cb398e65e7cc065cf3577007797575fa23526e13",
     "open_problems": [
-      "H3-G02-A07-BASE-001",
       "H3-G02-A07-BASE-002",
-      "H3-G02-A07-BASE-003",
       "H3-G02-F03-BASE-001"
     ],
     "authority_gates": {
@@ -473,7 +478,7 @@
       "SOURCEAUTH": "RESOLVED_EXACT_ONE_PATH; final G02 candidate rerun required",
       "F03": "OWNER_AUTHORIZED_SELECTIVE_CLOSURE; target parity pending"
     },
-    "next_action": "Stop G02 product integration pending owner/authority record enumerating minimal A07 dependencies or a compatible accepted successor; do not continue on this branch until this boundary is resolved.",
+    "next_action": "Wait for owner resolution; then refresh/review/verify G01 against new authority before resuming G02.",
     "product_commit_count": 0,
     "execution_commits": [
       "b75e69e10c8353ee9618e4f82f97f901be9ddbac",
@@ -495,7 +500,10 @@
     },
     "g03_unlocked": false,
     "execution_branch_head": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
-    "execution_remote_head": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06"
+    "execution_remote_head": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
+    "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
+    "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
+    "owner_boundary_blob_oid": "05a67fb1fde841c207fa18ec234ff47d506f76f5"
   },
   "g01_terminal_receipt": "H3-G01 Gen006 verified at exact 0d873402958e966eda105427493f5b08a4cc5e03/tree 17a72c888de2a14bcd66f08f951a14054858bb08; fresh review APPROVE; exact verification VERIFIED_PASS; G02 preflight only and blocked on A07 dependency authority."
 }
