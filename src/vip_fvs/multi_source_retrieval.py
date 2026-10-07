@@ -1,6 +1,7 @@
 """Read-only multi-source query with exact manifest provenance binding."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -122,8 +123,10 @@ def retrieve_multi_source(
             pts = getattr(hit, "pts", None)
             tb_num = getattr(hit, "timebase_num", None)
             tb_den = getattr(hit, "timebase_den", None)
+            if (isinstance(score, bool) or not isinstance(score, (int, float))
+                    or not math.isfinite(score)):
+                raise ValueError("MULTI_SOURCE_HIT_SCORE_INVALID")
             if (isinstance(rank, bool) or not isinstance(rank, int) or rank < 1
-                    or isinstance(score, bool) or not isinstance(score, (int, float))
                     or isinstance(pts, bool) or not isinstance(pts, int)
                     or isinstance(tb_num, bool) or not isinstance(tb_num, int)
                     or isinstance(tb_den, bool) or not isinstance(tb_den, int)

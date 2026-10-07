@@ -127,6 +127,13 @@ def test_hit_outside_manifest_or_path_digest_mismatch_refuses(hit: SearchHit):
         _retrieve(manifest, QueryEngine((hit,)))
 
 
+@pytest.mark.parametrize("score", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_hit_score_is_rejected(score: float):
+    path = Path("/fixture/a.mp4")
+    with pytest.raises(ValueError, match="MULTI_SOURCE_HIT_SCORE_INVALID"):
+        _retrieve(_manifest(_entry(path)), QueryEngine((_hit(path, score=score),)))
+
+
 def test_duplicate_digest_at_two_paths_resolves_by_exact_locator_without_collapsing_occurrence_identity():
     path_a, path_b = Path("/fixture/occurrence-a.mp4"), Path("/fixture/occurrence-b.mp4")
     digest = "f" * 64
