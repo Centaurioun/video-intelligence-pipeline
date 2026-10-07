@@ -1,0 +1,30 @@
+{
+  "G02_product_mutation_authorized": false,
+  "G02_status": "PARKED_PENDING_CURRENT_PORTFOLIO_CONSUMPTION_AND_FRESH_G02_PREFLIGHT",
+  "G03_status": "LOCKED_UNTIL_PORTFOLIO_G02_VERIFIED_AND_G03_READY",
+  "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+  "candidate_parent": "43e279848e26849adccb11bb0eeb31bc744556ac",
+  "candidate_sha": "73a96eb8d5349e50c1a4e3b98886e8738372eab2",
+  "candidate_tree": "00b45d35a63650d61239d3ff15b439ef4b8407c3",
+  "canonical_main_mutated": false,
+  "gate_promotion": false,
+  "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/launch-overlay.json",
+  "launch_overlay_sha256": "7aedd7ddc067f9ba9ddf744cce144553aab5bbea4ec70a8de91a585a7efc97f2",
+  "limits": [
+    "No product test claim",
+    "No G02 product approval",
+    "No G03 unlock"
+  ],
+  "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/convergence-matrix.json",
+  "matrix_sha256": "521e75ea76e4889a372eae74c4ebe81cbee57bb6ea93051b81971f7c7ef457a5",
+  "resolution_plan_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/resolution-plan.json",
+  "resolution_plan_sha256": "87aebb1dd7fcac09d05b9c8205d74cbab13942bc5786d265d1616d83d6ef948e",
+  "review": "APPROVE",
+  "review_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/fresh-review.json",
+  "run_id": "H3-G01-20261008-GEN-014",
+  "schema_version": "h3-g01-terminal-receipt.v1",
+  "status": "VERIFIED_CONTROL_PLANE_REFRESH",
+  "task": "H3-G01",
+  "verification": "VERIFIED_PASS",
+  "verification_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-014/exact-verification.json"
+}

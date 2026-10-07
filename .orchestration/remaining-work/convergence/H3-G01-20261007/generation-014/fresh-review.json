@@ -1,0 +1,26 @@
+{
+  "authority_sha": "93c5b8342fa5c2fb7e5fbdc5150175426ba49474",
+  "candidate": {
+    "sha": "73a96eb8d5349e50c1a4e3b98886e8738372eab2",
+    "tree": "00b45d35a63650d61239d3ff15b439ef4b8407c3"
+  },
+  "checks": [
+    "authority/tree/Atlas digest binding",
+    "nine exact v4 A07 support entries and G02 head state",
+    "six immutable root identities; 19-path union; zero pairwise path overlaps",
+    "D05 34-path closure; E05 v1.0.1; F02/F03 bounded proof",
+    "three G02 Problems retained; G02 parked; G03 locked",
+    "matrix/overlay/resolution/refresh hash links and generation 14",
+    "candidate parent-to-commit scope contains only .orchestration paths"
+  ],
+  "disposition": "APPROVE",
+  "findings": [],
+  "limitations": [
+    "No product tests run",
+    "Does not reperform every upstream feature review or verification",
+    "Does not authorize G02 product integration or G03"
+  ],
+  "review_scope": "Independent same-candidate control-plane artifact consistency review.",
+  "run_id": "H3-G01-20261008-GEN-014",
+  "schema_version": "h3-g01-fresh-review.v1"
+}
