@@ -1,7 +1,7 @@
 {
   "schema_version": "area-d-controller-state.v1",
   "goal_id": "AREA_D_AUTONOMOUS_D02_D05_COMPLETION",
-  "status": "D05_BUILD_IN_PROGRESS",
+  "status": "AREA_D_CURRENT_SCOPE_COMPLETE",
   "controller_branch": "refs/heads/controller/area/D",
   "controller_base_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
   "authoritative_ref": "refs/heads/controller/remaining-work/authoritative",
@@ -18,15 +18,19 @@
     "fresh_compatibility": "Confirmed against the corrected D04 semantics using D03 rank_arm output and D04 verify_artifact_set."
   },
   "d04": {
-    "state": "SUCCESSOR_CANDIDATE_BUILD_GREEN_REVIEW_APPROVED_VERIFICATION_PASS",
+    "state": "VERIFIED_SUCCESSOR_ACCEPTED_BY_CURRENT_PORTFOLIO_AUTHORITY",
     "old_candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
     "successor_candidate_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
     "successor_tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
     "receipt_ref": ".orchestration/remaining-work/runs/H3-D04/omitted-correction-20261007/repair-receipt.json",
-    "portfolio_acceptance_pending": true
+    "portfolio_acceptance_pending": false,
+    "authority_sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+    "semantics": "FAILED != OMITTED",
+    "schema_changed": false,
+    "d05_core_changed": false
   },
   "d05": {
-    "state": "READY_FOR_BUILD; FRESH_RECONCILIATION_PASS",
+    "state": "ACCEPTED_EXACT_CANDIDATE_REMOTELY_DURABLE",
     "authority_sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
     "core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
     "core_sha256": "4e9428b31f108edbcc2ebdb9d9da276d8978f66266d9499cd7327405f82523bbd",
@@ -56,13 +60,27 @@
     "predecessor_materialization_commit": "245cd4b9bc840f16fd3679d1a57fc19768471ed4",
     "prior_exploratory_worktree": "/Users/yusuf/.codex/worktrees/h3-d05-integration-20261007/video-intelligence-pipeline",
     "prior_exploratory_disposition": "Preserved diagnostic only; untracked product files were not copied into the fresh build worktree.",
-    "candidate_sha": null,
+    "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
     "winner_claim": false,
     "real_gate1_benchmark": false,
     "provider_calls": false,
     "model_download_or_change": false,
     "protected_archive_media": false,
-    "gate_promotion": false
+    "gate_promotion": false,
+    "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "candidate_branch": "refs/heads/execution/h3-d05-d04-successor-20261007",
+    "remote_fetch_back_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "independent_feature_review": "APPROVE_NO_BLOCKING_FINDINGS",
+    "adversarial_review": "NO_BLOCKING_FINDINGS",
+    "exact_verification": {
+      "gate1_unit_and_integration": "120 passed",
+      "retrieval_and_query_modality_regressions": "11 passed",
+      "compileall": "PASS",
+      "diff_check": "PASS",
+      "partial_omission_fixture": "True D04 OMITTED row; null score/rank/tie_key; omission count 1; no failure evidence.",
+      "real_mode_refusal_and_no_side_effects": "Covered by integration tests; reviewers confirmed fail-closed before output creation.",
+      "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS; high-confidence tracked secret scan PASS_NO_MATCHES"
+    }
   },
   "constraints": {
     "canonical_main_mutation": false,
@@ -74,7 +92,8 @@
     "protected_or_archive_media": false,
     "gate_promotion": false
   },
-  "next_action": "Dispatch disjoint H3-D05 fixture, test, harness, and CLI lanes against the exact launch materialization; run integrated verification and feature review against a frozen candidate.",
+  "next_action": "Portfolio to consume this durable Area-D handoff; no global Atlas mutation by Area-D.",
   "owner_decision_observed_authority_sha": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
-  "authority_problem_status": "OPEN_OWNER_AUTHORITY_REQUIRED; owner decision is now supplied directly and authorizes scoped D04 repair."
+  "authority_problem_status": "OPEN_OWNER_AUTHORITY_REQUIRED; owner decision is now supplied directly and authorizes scoped D04 repair.",
+  "terminal_status": "AREA_D_CURRENT_SCOPE_COMPLETE"
 }

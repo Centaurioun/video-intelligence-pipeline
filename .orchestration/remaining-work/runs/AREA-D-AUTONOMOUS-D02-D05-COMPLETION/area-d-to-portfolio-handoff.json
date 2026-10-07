@@ -2,11 +2,13 @@
   "schema_version": "area-to-portfolio-handoff.v1",
   "goal_id": "AREA_D_AUTONOMOUS_D02_D05_COMPLETION",
   "area": "D",
-  "status": "D05_BUILD_IN_PROGRESS",
+  "status": "AREA_D_CURRENT_SCOPE_COMPLETE",
   "controller_ref": "refs/heads/controller/area/D",
   "observed_authority": {
     "ref": "refs/heads/controller/remaining-work/authoritative",
-    "sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3"
+    "sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+    "d04_successor_state": "VERIFIED",
+    "d05_state": "READY"
   },
   "owner_decision": "SCOPED_D04_VERIFIER_CORRECTION_PRESERVING_OMITTED",
   "problem": "H3-D05-CONTRACT-001",
@@ -17,9 +19,10 @@
   "new_d04_candidate": {
     "sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
     "tree": "4be952aca290fe0ea03c2500a42da6ebecaf3c50",
-    "base_sha": "45fd43e3e77bf8a40364f3a297aa9b2ef4abfab0",
     "remote_ref": "refs/heads/repair/h3-d04-preserve-omitted-20261007",
-    "fetch_back_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e"
+    "fetch_back_sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "review": "APPROVE_NO_BLOCKING_FINDINGS",
+    "verification": "VERIFIED_PASS"
   },
   "schema_changed": false,
   "d05_core_changed": false,
@@ -36,8 +39,8 @@
     "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS; details in H3-D04 repair receipt.",
     "status": "VERIFIED_PASS"
   },
-  "portfolio_disposition_needed": "None for launch; Portfolio authority has recorded D04 successor VERIFIED and D05 READY. Portfolio remains global Atlas authority writer; Area-D will only publish candidate evidence and handoff.",
-  "d05_status": "Not executed or accepted. The exploratory unpushed/uncommitted worktree remains preserved and non-authoritative.",
+  "portfolio_disposition_needed": "Consume this Area-D durable handoff; Portfolio remains exclusive global Atlas authority writer.",
+  "d05_status": "ACCEPTED_EXACT_CANDIDATE_REMOTELY_DURABLE",
   "constraints": {
     "canonical_main_mutated": false,
     "global_atlas_mutated_by_area_d": false,
@@ -103,5 +106,28 @@
     "model_download_or_change": false,
     "protected_archive_media": false,
     "gate_promotion": false
-  }
+  },
+  "fresh_d03_d04_compatibility": {
+    "d03_candidate": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+    "d04_candidate": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "result": "PASS",
+    "evidence": "D03 generated two true OMITTED rows; corrected independent D04 verifier accepted the artifact closure. D03 full Gate-1 unit regression: 63 passed; D04 focused 31 passed and unit suite 74 passed."
+  },
+  "d05_candidate": {
+    "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "branch": "refs/heads/execution/h3-d05-d04-successor-20261007",
+    "fetch_back_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "review": "APPROVE_NO_BLOCKING_FINDINGS",
+    "adversarial_review": "NO_BLOCKING_FINDINGS",
+    "verification": {
+      "gate1_unit_and_integration": "120 passed",
+      "retrieval_and_query_modality": "11 passed",
+      "compileall": "PASS",
+      "diff_check": "PASS",
+      "workspace_verifier": "FAILED_WITH_BASELINE_FINDINGS; secret scan PASS_NO_MATCHES"
+    },
+    "partial_omission_fixture": "Explicit valid partial_coverage case with null vector, provider_status SUCCESS, empty per_item_errors, failure_reason null, omission count 1 and D04 OMITTED row with null score/rank/tie_key."
+  },
+  "next_action": "Portfolio consumes the handoff; Area-D scope complete."
 }

@@ -1,0 +1,31 @@
+{
+  "schema_version": "area-d-candidate-disposition.v1",
+  "goal_id": "AREA_D_AUTONOMOUS_D02_D05_COMPLETION",
+  "terminal_status": "AREA_D_CURRENT_SCOPE_COMPLETE",
+  "authority_sha": "00034c0ccd3a5d67ec1b8d7852aa34c3405212a3",
+  "d04_successor": {
+    "sha": "af893c9d6c076e6d16ec7bf844ec415d55a04e4e",
+    "review": "APPROVE_NO_BLOCKING_FINDINGS",
+    "verification": "VERIFIED_PASS",
+    "portfolio_authority_state": "VERIFIED"
+  },
+  "d05_candidate": {
+    "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "review": "APPROVE_NO_BLOCKING_FINDINGS",
+    "adversarial_review": "NO_BLOCKING_FINDINGS",
+    "exact_tests": {
+      "gate1": "120 passed",
+      "retrieval": "11 passed"
+    },
+    "remote_fetch_back_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+    "branch": "refs/heads/execution/h3-d05-d04-successor-20261007"
+  },
+  "problem_dispositions": {
+    "H3-D05-CONTRACT-001": "RESOLVED_BY_AUTHORIZED_D04_SUCCESSOR_AND_PORTFOLIO_ACCEPTANCE",
+    "H3-D05-ORACLE-001": "RESOLVED; independent ranking/report expectations asserted and reviewed at exact D05 candidate."
+  },
+  "global_atlas_mutated_by_area_d": false,
+  "canonical_main_mutated": false,
+  "gate_promotion": false
+}
