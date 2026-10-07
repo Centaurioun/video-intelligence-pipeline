@@ -31,7 +31,7 @@
     "g01_terminal_receipt_consistency": "PASS: terminal receipt uppercase/lowercase gate fields agree; exact review APPROVE and verification VERIFIED_PASS; exact Gen013 candidate/tree bound; product behavior tests not claimed.",
     "g02_a07_focused_collection": "FAILED_EXIT_2_COLLECTION_ERRORS: exact authorized closure still misses macos_stage_b_evidence_constants and macos_stage_b_evidence_seal; diagnostic only, no behavioral result; temporary trial files removed.",
     "g02_base": "Fresh origin/main SHA 1bdf57b423ae84034184b8c4d2c441616c78301f; exact branch execution/h3-g02-integration-gen2-20261007 created cleanly.",
-    "g02_execution_branch_sync": "PASS: exact branch execution/h3-g02-integration-gen2-20261007 local HEAD equals origin execution branch at 2188c5afb57b2caef86f8ac2caae1bda7fd99c06; blocker artifacts durable; no product candidate.",
+    "g02_execution_branch_sync": "PASS: Gen009 preflight commit 49d2a7e91d850fc08109ffa666e6abc63f530697 equals origin execution branch; product mutation not yet started.",
     "g02_gen008_status": "Explicitly historical/stale, superseded by Gen013; no product mutation occurred.",
     "g02_json_and_diff_check": "PASS all G02 Gen007 JSON parses and git diff --check clean.",
     "g02_owner_boundary": "Portfolio authority cb398e65 PARKED G02 and enumerates exact A07 constants/seal blobs; Area-G handoff records stop. No product changes or canonical main mutation.",
@@ -43,7 +43,8 @@
     "high_confidence_secret_scan": "PASS_NO_LEAKS for f03-isolated-stage-proof-001.json and controller-state.json; gitleaks dir; scoped scans.",
     "matrix_structural_validation": "PASS: authority 5925aea2; six current root identities; 15 pair checks/19-path union; corrected authority binding; eight exact support blobs; hash bindings verified.",
     "scoped_secret_scan": "PASS_NO_LEAKS: gitleaks dir on Gen013 and controller-state.json individually.",
-    "workspace_verifier": "FAILED_WITH_4_PREEXISTING_CHECK_CATEGORIES on controller branch: not main; reference-pack integrity; prototype .env.local absent/not ignored; four unauthorized pre-existing src/vip_fvs paths. No Gen013 product changes."
+    "workspace_verifier": "FAILED_WITH_4_PREEXISTING_BASELINE_CATEGORIES on controller branch; not main, reference-pack source/map, prototype .env.local absent/not ignored, four unauthorized pre-existing src/vip_fvs paths. No new Gen009/G02 finding.",
+    "g02_gen009_preflight": "PASS: corrected Gen009 exact hashes; independent review confirms current Gen013 VERIFIED/G02 READY; exact read-only verifier PASS; JSON/diff/gitleaks PASS; workspace verifier reports only four known repository baseline categories; control-plane commit 49d2a7e9 pushed; product paths still untouched."
   },
   "child_model_policy": {
     "concrete_model": "gpt-6-luna",
@@ -59,8 +60,8 @@
     "analysis_handoff_sha256": null,
     "atlas_blob_oid": "5a89c1ffe8ce48dfbbcc99d72f4c9ac39f762c75",
     "atlas_sha256": "b8bc65b1ea7cbcae2b3175b7d1623867ec632e883f07cfa50857f1bab37668cc",
-    "authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
-    "authority_tree": "0491997364da291004906ea6a9a82b9e1de61773",
+    "authority_sha": "c534936938522865e591c934cadb00e475790ebd",
+    "authority_tree": "9752d8cf374a0cc0002d6902864296a1dcb784aa",
     "f03_isolated_stage_proof_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/f03-isolated-stage-proof-001.json",
     "f03_isolated_stage_proof_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7",
     "f03_isolated_stage_proof_status": "PASS_EXACT_14_BLOB_PARITY; DOES_NOT_UNLOCK_G02",
@@ -112,7 +113,14 @@
       "H3-G02-SOURCEAUTH-001"
     ],
     "source_manifest_ref": null,
-    "source_manifest_sha256": null
+    "source_manifest_sha256": null,
+    "area_e_current_ref": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "g02_execution_head": "49d2a7e91d850fc08109ffa666e6abc63f530697",
+    "g02_execution_remote_head": "49d2a7e91d850fc08109ffa666e6abc63f530697",
+    "g02_preflight_generation": "H3-G02-20261008-GEN2-GEN009",
+    "g02_preflight_status": "PREFLIGHT_READY_FOR_SERIAL_INTEGRATION_WITH_HARD_STOP_GATES",
+    "g02_product_mutation_started": false
   },
   "excluded_scope": {
     "canonical_main_integration": "NOT_AUTHORIZED",
@@ -474,16 +482,16 @@
     "target_branch": "execution/h3-g02-integration-gen2-20261007"
   },
   "g02_resume_gate": {
-    "area_e_handoff_candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
-    "area_e_handoff_ref": ".orchestration/area-control/E/outbox/HANDOFF-20261007-E-G02-E05-SCOPE-001-RESOLVED-G01.json",
-    "current_authority_sha": "5925aea2a796211af32563b8a834e9ff8be16afc",
+    "current_authority_sha": "c534936938522865e591c934cadb00e475790ebd",
     "fresh_area_e_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
     "fresh_canonical_main_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-    "g02_current_head": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
     "g02_execution_branch": "execution/h3-g02-integration-gen2-20261007",
-    "next_required": "Refresh exact G02 launch overlay on the existing clean gen2 branch from current origin/main; bind Gen012 matrix/terminal receipt, 5925 authority and exact branch/base; rerun source-authority preflight and validate all G01 prerequisites. Then conduct only the frozen serial selective closure/integration, stopping on any unauthorized dependency or failing check. G02 remains parked until its exact candidate passes review and verification.",
-    "product_mutation_allowed_after_checkpoint": false,
-    "status": "G01_VERIFIED_G02_PREPARATION_ALLOWED_UNDER_FROZEN_CORE; NO_PRODUCT_MUTATION_YET"
+    "g02_current_head": "49d2a7e91d850fc08109ffa666e6abc63f530697",
+    "g02_execution_remote_head": "49d2a7e91d850fc08109ffa666e6abc63f530697",
+    "g02_preflight": "GEN009 exact corrected artifacts committed and pushed; independent review and exact verification pass",
+    "product_mutation_allowed_after_checkpoint": true,
+    "g03_unlocked": false,
+    "status": "G01_VERIFIED_G02_GEN009_PREFLIGHT_VERIFIED; SERIAL_G02_INTEGRATION_READY; G03_LOCKED"
   },
   "g03_unlocked": false,
   "gate_reason": "Current authority 8c1ce31... records the owner-authorized exact A06 predecessor closure trial. Gen007 binds all current root identities and exact scope. G02 may test only the authorized A06/A07 closure; seven additional transitive imports remain outside the path set and trigger a stop if still required.",
@@ -501,8 +509,8 @@
     ]
   },
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
-  "last_observed_at_utc": "2026-10-07T21:00:00Z",
-  "next_action": "On the isolated G02 gen2 branch, fetch current Portfolio and Area-E refs; create Gen009 overlay, selective manifest and preflight bound to exact G01 Gen013 candidate a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e/tree 8b5f32459627516b86294fcf632e14c6c3daad5e and matrix e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea. Reconcile Atlas G01\u2019s generic READY state with the exact current candidate receipt; keep product paths untouched until fresh authority, A07 exact closure, E05 no-op, D02 ordering, F02/F03, and source-authority gates pass. Then use one serial integration writer. G03 remains locked.",
+  "last_observed_at_utc": "2026-10-07T21:53:05Z",
+  "next_action": "Begin the frozen serial G02 selective integration on execution/h3-g02-integration-gen2-20261007 from pushed Gen009 preflight commit 49d2a7e91d850fc08109ffa666e6abc63f530697. Before each mutation recheck current authority c534936938522865e591c934cadb00e475790ebd, origin/main 1bdf57b423ae84034184b8c4d2c441616c78301f, and exact branch state. Apply only authorized exact A05\u2192A06\u2192A07, B05\u2192C05\u2192D02\u2192D05, E05 no-op, F02\u2192F03, and sole authorized source path. Stop on any extra required A07 closure path, mismatch, failing named regression, changed authority/base, or authorization issue. G03 remains locked until Portfolio records G02 VERIFIED and G03 READY.",
   "observed_roots": {
     "H3-A07": {
       "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
@@ -695,7 +703,7 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G01_GEN013_VERIFIED; G02_FRESH_PREFLIGHT_REQUIRED; G03_LOCKED",
+  "status": "G01_GEN013_VERIFIED; G02_GEN009_PREFLIGHT_VERIFIED; SERIAL_G02_INTEGRATION_READY; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "action": "Existing watcher remains live; no restart required.",
@@ -710,5 +718,38 @@
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
   "watch_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
-  "watch_sha_remote_verified": true
+  "watch_sha_remote_verified": true,
+  "g02_gen009": {
+    "run_id": "H3-G02-20261008-GEN2-GEN009",
+    "branch": "execution/h3-g02-integration-gen2-20261007",
+    "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "preflight_commit": "49d2a7e91d850fc08109ffa666e6abc63f530697",
+    "tree": "5004546f38eeba104c0f5199af25300a5b045a70",
+    "remote_head": "49d2a7e91d850fc08109ffa666e6abc63f530697",
+    "authority_sha": "c534936938522865e591c934cadb00e475790ebd",
+    "authority_tree": "9752d8cf374a0cc0002d6902864296a1dcb784aa",
+    "area_e_head": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "g01_candidate_sha": "a6c483c2d35b77ecf7591f8d761c8f3956ea7d3e",
+    "g01_candidate_tree": "8b5f32459627516b86294fcf632e14c6c3daad5e",
+    "g01_matrix_sha256": "e5f2cadc560d63998182f5d43067bf03b2894e8b8fc2881bbffa5ecb32571cea",
+    "e05_candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "e05_review": "APPROVE",
+    "e05_verification": "VERIFIED_PASS",
+    "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-009/launch-overlay.json",
+    "launch_overlay_sha256": "ed9904f7f14f8ee08def312bc987f3f828fb300328a170403943f3e2b20edc9f",
+    "selective_manifest_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-009/selective-delta-manifest.json",
+    "selective_manifest_sha256": "bf08257b1b2c7682372673dff5f71c30b7eab21712a1f95ebf64013ac60bc2aa",
+    "preflight_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/generation-009/preflight.json",
+    "preflight_sha256": "6e0d54faf71dce4ca6c1ba0202c1ba10e714a754f08223c87c1f9ab3605c1bfd",
+    "review": "APPROVE_CORRECTED_PREFLIGHT; fresh reviewer confirmed exact current identities and hash links",
+    "verification": "PASS_EXACT_CURRENT_AUTHORITY_ROOTS_PATH_CLOSURES_HASH_CROSSBIND; fresh read-only exact verifier",
+    "json_parse": "PASS",
+    "diff_check": "PASS",
+    "scoped_secret_scan": "PASS_NO_LEAKS",
+    "workspace_verifier": "FAILED_WITH_4_PREEXISTING_BASELINE_CATEGORIES; no G02-specific finding",
+    "product_mutation_started": false,
+    "status": "PREFLIGHT_COMMITTED_PUSHED; READY_FOR_SERIAL_G02_INTEGRATION_UNDER_FROZEN_HARD_STOPS",
+    "next_gate": "Run one serial selective integration writer; stop immediately on any unauthorized required path, failed named regression, changed authority/base, or path/blob mismatch. G03 locked."
+  }
 }
