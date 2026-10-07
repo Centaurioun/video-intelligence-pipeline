@@ -1,0 +1,79 @@
+{
+  "schema_version": "area-convergence-watch-reconciliation.v1",
+  "reconciliation_id": "C-H3-C05-CONVERGENCE-WATCH-20261007-0011",
+  "area": "C",
+  "observed_at_utc": "2026-10-07T09:12:39Z",
+  "coordination_ref": "refs/heads/controller/area/C",
+  "authority": {
+    "main": {
+      "ref": "refs/heads/main",
+      "sha": "1bdf57b423ae84034184b8c4d2c441616c78301f"
+    },
+    "remaining_work": {
+      "ref": "refs/heads/controller/remaining-work/authoritative",
+      "sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8"
+    },
+    "area_c": {
+      "ref": "refs/heads/controller/area/C",
+      "sha": "92a0320e897ec3c6c65616b67fcab52898b75097"
+    },
+    "area_g": {
+      "ref": "refs/heads/controller/area/G",
+      "sha": "4a93bdb06f82aec0bbe8b9baf5849fc61cfdf189"
+    },
+    "area_a": {
+      "ref": "refs/heads/controller/area/A",
+      "sha": "a1e683f416399b978a08bfc410b64438de339839"
+    },
+    "a06_execution": {
+      "ref": "refs/heads/execution/h3-a06-a05-successor-20261007",
+      "sha": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a"
+    }
+  },
+  "portfolio_authority": {
+    "H3-B05": {
+      "state": "VERIFIED",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f"
+    },
+    "H3-C04": {
+      "state": "VERIFIED",
+      "candidate_sha": "5d482a1016b97d663c57ad31d8bac21c19c8c799"
+    },
+    "H3-C05": {
+      "state": "VERIFIED",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-A06": {
+      "atlas_state": "READY",
+      "accepted_candidate": null,
+      "candidate_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+      "candidate_tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525",
+      "review": "ACCEPT; generation 3",
+      "focused_tests": "294 passed",
+      "current_area_a_disposition": "BUILD_GREEN_HANDOFF_PUBLISHED_WAITING_PORTFOLIO_ACCEPTANCE",
+      "fetchback": "Area-A controller state records remote_fetch_back_sha=f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a; fetched execution ref contains candidate.",
+      "stale_verification_record_note": "A06 exact-verification.json still says remote_fetchback=PENDING; current Area-A controller state and fetched branch prove fetchback, but do not prove Portfolio acceptance."
+    },
+    "H3-A07": {
+      "atlas_state": "PARKED",
+      "historical_candidate_sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+      "problem_id": "H3-A07-PREDECESSOR-COMPAT-001"
+    }
+  },
+  "convergence": {
+    "G_controller_ref": "refs/heads/controller/area/G",
+    "G_status": "WAITING_EXTERNAL_DEPENDENCY",
+    "G_watch_authority_sha": "24f633604a14d80f4cd5e67e3d96b4bd101d9bc8",
+    "G_last_observed_at_utc": "2026-10-07T08:33:35Z",
+    "G_gate_result": "NOT_READY",
+    "blocker": "H3-A07 remains PARKED pending Portfolio acceptance of A06 and fresh exact compatibility requalification.",
+    "area_c_convergence_clean": "NOT_DECLARED"
+  },
+  "area_status": "WAITING_EXTERNAL_DEPENDENCY",
+  "product_code_work": false,
+  "canonical_main_mutated": false,
+  "global_remaining_work_authority_mutated": false,
+  "historical_receipts_modified": false,
+  "next_action": "Wait for Portfolio acceptance of the remotely durable H3-A06 candidate and fresh authority reconciliation; then continue observing A07/G convergence. Do not dispatch C product work or D02."
+}
