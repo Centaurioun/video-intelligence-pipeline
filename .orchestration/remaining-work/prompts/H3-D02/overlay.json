@@ -1,0 +1,54 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-D02",
+  "version": "h3-d02-current-main-c05-materialized-overlay-v1.0.0-20261007",
+  "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+  "branch": "execution/h3-d02-query-modality-20261007",
+  "worktree": null,
+  "candidate_sha": null,
+  "candidate_tree": null,
+  "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md",
+  "prompt_core_version": "h3-d02-core-v1.0.1",
+  "prompt_core_sha256": "cc4a963c8c57eb88429be78eaa4b418fd8747682feebde305d62e6e4d3b3baf0",
+  "dependency_heads": {
+    "H3-C05": "8058309f465d87cb2b468e830cdb711a20ad59b4"
+  },
+  "open_problem_ids": [],
+  "reconciled_at_head": "0c5c81b18b88cf949690c43ee6a33269199d0b30",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "executor_mode": "PARALLEL_PORTFOLIO",
+  "resource_leases": {
+    "ENV_ADMIN": 1,
+    "FFMPEG_HEAVY": 2,
+    "HEAVY_CPU": 2,
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "MIXED_HEAVY": 1,
+    "MODEL_MPS": 2
+  },
+  "write_mode": "WRITE",
+  "contract_deltas": [],
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+    "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+    "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+  },
+  "materialized_dependency_commits": {
+    "H3-C05": "8058309f465d87cb2b468e830cdb711a20ad59b4"
+  },
+  "materialized_dependencies": {
+    "H3-C05": {
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "contracts": {
+        "vip_fvs_cli_multi_source_query": "25af12177acb56f7a1cc6e431726003038b29fa4",
+        "vip_fvs_multi_source_retrieval": "0e0487815de35efb4050bde6577c6db324148c2e"
+      },
+      "review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+    }
+  },
+  "shared_coordinator": "READ_ONLY_AFTER_H3-B05_MERGE"
+}
