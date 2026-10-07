@@ -115,12 +115,12 @@
   "prompts_dispatched": false,
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "schema_version": "remaining-work-controller-state.v1",
-  "stage": "H3_G01_GEN015_REPAIRED_PENDING_SAME_CANDIDATE_REVIEW_AND_EXACT_VERIFICATION",
+  "stage": "H3_G01_GEN015_CANDIDATE_FIXED_PENDING_FRESH_SAME_SHA_TREE_REVIEW_AND_VERIFICATION",
   "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
   "turn_boundary_sync": {
-    "active_controller_branch": "44c867bd9bd8917270ac7049edbb02b09374207c",
+    "active_controller_branch": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
     "active_controller_remote": "44c867bd9bd8917270ac7049edbb02b09374207c",
-    "active_controller_relation": "EQUAL; repaired changes currently uncommitted at turn start",
+    "active_controller_relation": "LOCAL_AHEAD_1; exact candidate dc3ae92 immutable; pending remote checkpoint",
     "area_e_controller": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
     "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
     "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
@@ -135,5 +135,14 @@
     "original_checkout_state": "DIRTY_LINKED_WORKTREE; READ_ONLY_PRESERVED",
     "sync_evidence": "fresh fetch --prune origin during this turn; exact refs verified",
     "sync_time_utc": "2026-10-08 23:02 UTC"
+  },
+  "g01_gen015_candidate": {
+    "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+    "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
+    "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4",
+    "matrix_sha256": "be67823eada8ee87bfff66f06a70dd1a26c03b002b7398b01875f41f4b0d852a",
+    "review": "PENDING_FRESH_SAME_CANDIDATE",
+    "exact_verification": "PENDING_FRESH_SAME_CANDIDATE",
+    "candidate_scope": "control-plane only under .orchestration/remaining-work/convergence; no product paths"
   }
 }

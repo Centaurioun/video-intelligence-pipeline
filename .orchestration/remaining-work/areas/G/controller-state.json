@@ -772,7 +772,7 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G01_GEN015_REPAIRED_PENDING_FRESH_REVIEW_AND_EXACT_VERIFICATION; G02_PARKED; G03_LOCKED",
+  "status": "G01_GEN015_CANDIDATE_FIXED_PENDING_FRESH_REVIEW_AND_EXACT_VERIFICATION; G02_PARKED; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
     "status": "G01_REPAIR_GATE_ACTIVE",
@@ -785,9 +785,9 @@
   "watch_sha_remote_verified": true,
   "current_turn_sync": {
     "active_branch": "controller/area/G",
-    "active_local_head": "44c867bd9bd8917270ac7049edbb02b09374207c",
+    "active_local_head": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
     "active_remote_head": "44c867bd9bd8917270ac7049edbb02b09374207c",
-    "active_relation": "EQUAL at turn boundary; repaired artifacts pending commit",
+    "active_relation": "LOCAL_AHEAD_1; repaired candidate immutable at dc3ae92; exact remote checkpoint pending",
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
     "local_main_disposition": "BEHIND_ONLY_BY_2; dirty/unsafe existing worktree preserved; no mutation",
@@ -813,8 +813,11 @@
     "preflight": "PASS JSON parse, current six-root identity/state, exact raw-byte hash bindings, ordered integration sequence, git diff --check",
     "scoped_secret_audit": "PASS_NO_LEAKS on generation-015 directory and root controller-state separately",
     "workspace_verifier": "FAIL_ON_INHERITED_BASELINE_FINDINGS; non-main branch, reference-pack integrity, prototype .env.local, four existing unauthorized src/vip_fvs paths; no new G01 finding observed",
-    "review": "PENDING on repaired immutable candidate",
-    "exact_verification": "PENDING on same repaired immutable candidate",
-    "status": "REPAIRED_PENDING_COMMIT_AND_FRESH_SAME_CANDIDATE_GATES"
+    "review": "PENDING_FRESH_SAME_SHA_TREE_REVIEW",
+    "exact_verification": "PENDING_FRESH_SAME_SHA_TREE_VERIFICATION",
+    "status": "IMMUTABLE_REPAIRED_CANDIDATE_FIXED; FRESH_GATES_PENDING",
+    "candidate_sha": "dc3ae92ee216c5894e7b31a2bef9c0086da621fc",
+    "candidate_tree": "05af969a3cbbef26de2fceb68e027838adf49d3b",
+    "base_sha": "f7ee0964cd2a19167d810b643902bc9473ac13c4"
   }
 }
