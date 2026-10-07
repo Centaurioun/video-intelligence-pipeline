@@ -1,0 +1,59 @@
+{
+  "base_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+  "base_tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+  "branch": "refs/heads/execution/h3-a06-owner-refresh-20261007",
+  "candidate_sha": null,
+  "candidate_tree": null,
+  "canonical_main_integration": false,
+  "contract_deltas": [],
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "dependency_heads": {
+    "H3-A05": "bf7e68e856cc64ddc5ca86be8172331320f77e74"
+  },
+  "executor_mode": "PARALLEL_PORTFOLIO",
+  "gate_promotion": false,
+  "live_stage_b": false,
+  "local_frontier_disposition": "OWNER_AUTHORIZED_REEXECUTION_READY",
+  "model_download_or_change": false,
+  "open_problem_ids": [],
+  "owner_authorization": {
+    "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+    "authorization_receipt": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+    "authorization_sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c",
+    "operation": "NEW_RECONCILED_SUCCESSOR",
+    "product_edits": "Only for genuine defect, smallest TDD-backed correction",
+    "scope": "H3-A06 exact accepted A05 lineage; existing H3-A06 Frozen Core and write domain"
+  },
+  "portfolio_atlas_observation": {
+    "global_atlas_mutation": false,
+    "h3_a05": "VERIFIED",
+    "h3_a06": "VERIFIED",
+    "h3_a07": "VERIFIED"
+  },
+  "portfolio_authority_head": "65742f7fe4e58f779f11eda39e8905d55dcc7e5a",
+  "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
+  "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+  "prompt_core_version": "h3-a06-core-v1.0.0",
+  "provider_or_cloud": false,
+  "reconciliation_note": "Area-A does not change Portfolio Atlas. Owner authorization explicitly starts a new H3-A06 generation from exact accepted A05 despite the prior A06 Atlas state being VERIFIED.",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "resource_leases": {
+    "ENV_ADMIN": 1,
+    "FFMPEG_HEAVY": 2,
+    "HEAVY_CPU": 2,
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "MIXED_HEAVY": 1,
+    "MODEL_MPS": 2
+  },
+  "schema_version": "area-task-launch-overlay.v1",
+  "task_id": "H3-A06",
+  "version": "h3-a06-owner-authorized-refresh-20261007-v1.0.0",
+  "worktree": "/private/tmp/h3-a06-owner-refresh-20261007"
+}
