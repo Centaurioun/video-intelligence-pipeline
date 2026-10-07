@@ -35,11 +35,18 @@
     "six_root_vector_current": true
   },
   "root_vector_source": "cb398e65e7cc065cf3577007797575fa23526e13:.orchestration/remaining-work/atlas/atlas.json",
-  "status": "CURRENT_AUTHORITY_AND_PARKED_OWNER_BOUNDARY_BOUND",
+  "status": "CURRENT_AUTHORITY_BOUND; G02_PARKED_OWNER_BOUNDARY; G03_LOCKED",
   "g02_node_index_matches": true,
   "g02_node_indexed_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
   "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
   "owner_boundary_blob_oid": "05a67fb1fde841c207fa18ec234ff47d506f76f5",
   "owner_boundary_sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
-  "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json"
+  "owner_decision_application_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261007.json",
+  "supersedes_generation": {
+    "run_id": "H3-G01-20261007-GEN-007",
+    "candidate_sha": "36c68d68d0620a47743041329006028e0e02c933",
+    "candidate_tree": "6c00325ea4989968ab16cd7923f9d412b237800b",
+    "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+    "disposition": "HISTORICAL_VERIFIED_SUPERSEDED_FOR_RESUME_BY_AUTHORITY_CB398E65; prior G02 closure trial evidence remains valid historical evidence; no current mutation authority."
+  }
 }

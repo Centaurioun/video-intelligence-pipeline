@@ -136,20 +136,19 @@
     }
   ],
   "g02_authority_gates": {
-    "a07": "BLOCKED_EXACT_3_PLUS_2_CLOSURE_INSUFFICIENT_FOR_FRESH_MAIN_TEST_COLLECTION; seven extra imports lack exact closure authority",
-    "e05": "ACCEPTED_V1.0.1 same candidate/review/verification; exact changed blob already on main",
-    "sourceauth": "Current owner admin review+verification prove only multi_source_retrieval.py AUTHORIZED_CURRENT for named branch/root/goal; final candidate rerun required",
-    "f03": "Owner-authorized six F02 prerequisites + eight F03 paths; exact target parity pending",
-    "A07": "PARKED_OWNER_BOUNDARY_EXACT_TWO_BLOBS; no path mutation until owner resolution",
-    "SOURCEAUTH": "AUTHORIZED_CURRENT exact C05 path for named branch/root/goal via owner admin candidate 8bd7db6c03e0f65e8c6bae9386a673f0022d2431; final candidate verifier rerun required.",
-    "E05": "ACCEPTED_V1.0.1 same candidate/review/verification; exact changed blob already present on main; recheck.",
-    "F03": "OWNER_AUTHORIZED six F02 prerequisite blobs then eight F03 blobs; target parity pending.",
+    "A07": "PARKED_OWNER_BOUNDARY; two accepted-A07 dependency blob identities are recorded in the boundary packet; no G02 mutation until owner resolves.",
+    "E05": "ACCEPTED h3-e05-core-v1.0.1; same candidate freshly reviewed and verified; exact changed blob already present on main; recheck if G02 resumes.",
+    "SOURCEAUTH": "Authorized exact C05 path for named branch/root/goal; final G02 candidate verifier rerun is still required if G02 resumes.",
+    "F03": "Owner-authorized six F02 prerequisite blobs followed by eight F03 blobs; final target parity is pending if G02 resumes.",
     "OWNER_BOUNDARY": {
       "ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json",
       "blob_oid": "05a67fb1fde841c207fa18ec234ff47d506f76f5",
       "sha256": "db8fe57fe708b7eb7e99e84d6f888467e64f7d6dcaffba6785ca1505a5d4df20",
-      "id": "H3-G02-A07-TRANSITIVE-IMPORTS-20261007-001"
-    }
+      "id": "H3-G02-A07-TRANSITIVE-IMPORTS-20261007-001",
+      "disposition": "OWNER_RESOLUTION_REQUIRED"
+    },
+    "G02": "PARKED; do not resume before owner resolution; refresh/review/verify G01 after resolution.",
+    "G03": "LOCKED_HARD_BUILD_G02"
   },
   "scope_limits": {
     "no_canonical_main_mutation": true,
@@ -210,7 +209,14 @@
     "product_candidate": "NONE",
     "disposition": "PARKED_OWNER_BOUNDARY"
   },
-  "status": "CURRENT_AUTHORITY_REFRESH; G02_PARKED_OWNER_BOUNDARY; G03_LOCKED",
+  "status": "G01_CONTROL_PLANE_REFRESH; G02_PARKED_OWNER_BOUNDARY; G03_LOCKED",
   "g01_matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-008/convergence-matrix.json",
-  "g01_matrix_sha256": "eacd4f70b72fdb3b1013b2ce62a63535eb1fec0b9ea9dd41c361e1dfcb6afc59"
+  "g01_matrix_sha256": "10cb06443d4e693302839171335076b9324e5a4c8f88de173897d218a6e3071a",
+  "supersedes_generation": {
+    "run_id": "H3-G01-20261007-GEN-007",
+    "candidate_sha": "36c68d68d0620a47743041329006028e0e02c933",
+    "candidate_tree": "6c00325ea4989968ab16cd7923f9d412b237800b",
+    "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+    "disposition": "HISTORICAL_VERIFIED_SUPERSEDED_FOR_RESUME_BY_AUTHORITY_CB398E65; prior G02 closure trial evidence remains valid historical evidence; no current mutation authority."
+  }
 }

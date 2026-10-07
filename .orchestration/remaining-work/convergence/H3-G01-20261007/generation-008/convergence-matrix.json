@@ -676,7 +676,8 @@
     "g02_branch": "execution/h3-g02-integration-gen2-20261007",
     "g02_head": "2188c5afb57b2caef86f8ac2caae1bda7fd99c06",
     "product_integration": "NOT_STARTED; exact closure trial paths removed; no product candidate commit",
-    "g03": "LOCKED_HARD_BUILD_G02"
+    "g03": "LOCKED_HARD_BUILD_G02",
+    "integration_execution_status": "DEFERRED_NOT_AUTHORIZED_UNTIL_OWNER_RESOLUTION_AND_G01_REFRESH"
   },
   "g03": {
     "status": "LOCKED",
@@ -697,7 +698,7 @@
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PREDECESSOR-CLOSURE.json",
     ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-AUTHORITY-REFRESH.json"
   ],
-  "status": "G02_PARKED_OWNER_BOUNDARY; G03_LOCKED",
+  "status": "G01_CONTROL_PLANE_REFRESHED; G02_PARKED_OWNER_BOUNDARY; G03_LOCKED",
   "owner_decisions": {
     "reconciliation_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
     "reconciliation_blob_oid": "39ad33808b32b821c2e4f46b595b2112176cc20d",
@@ -729,5 +730,13 @@
     "observed_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
     "atlas_indexed_sha256": "cfc3314fe68da64bdff1421071d8e2ad23038e311f0be0bbfb693c0aa5e7e3b5",
     "status": "RESOLVED; Portfolio authority cb398e65 has matching top-level and H3-G02 node digest."
-  }
+  },
+  "supersedes_generation": {
+    "run_id": "H3-G01-20261007-GEN-007",
+    "candidate_sha": "36c68d68d0620a47743041329006028e0e02c933",
+    "candidate_tree": "6c00325ea4989968ab16cd7923f9d412b237800b",
+    "authority_sha": "8c1ce31dd341334ea673bf0c7fabd43cf2f5ff36",
+    "disposition": "HISTORICAL_VERIFIED_SUPERSEDED_FOR_RESUME_BY_AUTHORITY_CB398E65; prior G02 closure trial evidence remains valid historical evidence; no current mutation authority."
+  },
+  "integration_sequence_disposition": "PROPOSED_ORDER_ONLY; execution is deferred while H3-G02 is PARKED at the owner boundary."
 }
