@@ -130,7 +130,7 @@
     "d05_effective_dependency_closure_ref": "d05-effective-dependency-closure.json",
     "d05_effective_dependency_closure_sha256": "9065d2f3090fd205e0816e5b1fa980e7943ffb1e56e8402dadd270e493029bf6",
     "matrix_ref": "convergence-matrix.json",
-    "matrix_sha256": "07603568d9fff67d1b687325da388e21d8e90cd1ac4112a9d55663b22c404b35"
+    "matrix_sha256": "be67823eada8ee87bfff66f06a70dd1a26c03b002b7398b01875f41f4b0d852a"
   },
   "G02_branch_head": "424496b90187d87360a0ae43b428501f2737a1ed",
   "G02_branch_head_use": "DIAGNOSTIC_ONLY_DO_NOT_CONTINUE_PRODUCT_INTEGRATION",
@@ -202,19 +202,20 @@
   "generation": 15,
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "integration_sequence": [
-    "H3-A07_EXACT_NINE_SUPPORT_BLOBS",
+    "H3-A07_EXACT_NINE_SUPPORT_BLOBS_MINIMUM",
     "H3-A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "H3-A07_EXACT_FOUR_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES",
     "H3-A06_TO_A07_EXACT_TWO_PATH_DELTA",
     "H3-B05",
     "H3-C05",
     "H3-D02_INTERMEDIATE",
-    "H3-D05",
+    "H3-D05_EXACT_34_PATH_CLOSURE",
     "H3-E05_V1.0.1_EXACT_ACCEPTED_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
     "H3-F02_EXACT_SIX_PREREQUISITE_BLOBS",
     "H3-F03_EXACT_EIGHT_AUTHORIZED_PATHS"
   ],
   "launch_overlay_sha256_self_excluded": null,
-  "matrix_sha256": "521e75ea76e4889a372eae74c4ebe81cbee57bb6ea93051b81971f7c7ef457a5",
+  "matrix_sha256": "be67823eada8ee87bfff66f06a70dd1a26c03b002b7398b01875f41f4b0d852a",
   "model_policy": {
     "model": "gpt-6-luna",
     "reasoning": "medium"

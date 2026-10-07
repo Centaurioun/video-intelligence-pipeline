@@ -173,19 +173,20 @@
     "version": "h3-g01-core-v1.0.0"
   },
   "integration_sequence": [
-    "H3-A07_EXACT_NINE_SUPPORT_BLOBS",
+    "H3-A07_EXACT_NINE_SUPPORT_BLOBS_MINIMUM",
     "H3-A05_TO_A06_EXACT_THREE_PATH_DELTA",
+    "H3-A07_EXACT_FOUR_ADDITIONAL_IN_DOMAIN_IMPORT_DEPENDENCIES",
     "H3-A06_TO_A07_EXACT_TWO_PATH_DELTA",
     "H3-B05",
     "H3-C05",
     "H3-D02_INTERMEDIATE",
-    "H3-D05",
+    "H3-D05_EXACT_34_PATH_CLOSURE",
     "H3-E05_V1.0.1_EXACT_ACCEPTED_DELTA_OR_VERIFIED_ALREADY_PRESENT_NOOP",
     "H3-F02_EXACT_SIX_PREREQUISITE_BLOBS",
     "H3-F03_EXACT_EIGHT_AUTHORIZED_PATHS"
   ],
   "integration_sequence_notes": {
-    "H3-A07_PREDECESSOR_CLOSURE": "Nine owner-authorized exact support blobs, then the three and two exact lineage deltas. No tree import; retain BASE-002 until trial/result explicitly reconciles it.",
+    "H3-A07_PREDECESSOR_CLOSURE": "Apply the owner-authorized nine exact support blobs as the validated minimum; then the exact A05\u2192A06 three-path delta; then only the four demonstrated exact accepted A06/A07 import-dependency blobs inside the existing A06/A07 Frozen Core write domains; then the A06\u2192A07 two-path delta. The four extra blobs are not a broader authorization: any mismatch, out-of-domain path, or further dependency is a new owner boundary. Never import a whole tree.",
     "H3-D02-INTERMEDIATE": "C05 descendant CLI modality extension; not a seventh terminal root. Preserve B05 coordinator/CLI and C05\u2192D02\u2192D05 sequence.",
     "H3-E05_V1.0.1": "Use only exact accepted candidate delta; current authoritative E05 change is one test path and candidate/core/review/verification are bound. If G02 base already has identical blob, record verified no-op and do not overwrite.",
     "H3-F02_PREREQUISITE_CLOSURE": "Six exact prerequisite blobs before eight F03 paths. Isolated 14-path proof does not establish final G02 target parity."
@@ -728,6 +729,7 @@
         "src/vip_fvs/coordinator.py",
         "tests/vip_fvs/integration/test_product_index_query.py"
       ],
+      "execution_candidate_provenance_sha": "2737b3499780dc66ced3cf8b06da53b63aa556b0",
       "id": "H3-B05",
       "open_problems": [],
       "parent": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
@@ -735,6 +737,8 @@
       "review_state": "APPROVE",
       "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
       "state": "VERIFIED",
+      "terminal_acceptance_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED",
+      "terminal_identity_basis": "accepted canonical-adoption candidate_sha/tree; nested execution_candidate_sha is upstream execution provenance only",
       "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
       "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED",
       "verification_state": "VERIFIED_PASS"

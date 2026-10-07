@@ -772,16 +772,49 @@
     "H3-F03"
   ],
   "schema_version": 1,
-  "status": "G02_HARD_STOP_A07_DEPENDENCY_AUTHORIZATION_REQUIRED; G03_LOCKED",
+  "status": "G01_GEN015_REPAIRED_PENDING_FRESH_REVIEW_AND_EXACT_VERIFICATION; G02_PARKED; G03_LOCKED",
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_health": {
-    "action": "Stop G02 at the exact A07 dependency-closure boundary. Resume only after owner/Portfolio authority adds the exact snapshot and boundary path/blob closure; G03 remains locked.",
-    "failure": "Accepted A07 test imports require snapshot 2c7c9925 and boundary 309fa743, which are absent from current G02 base and outside the exact nine-path v4 authorization.",
-    "fresh_manual_fetch": "PASS authority=c5084214e82a17da074e8679c8673a18ceb8088e; G02 execution head=424496b90187d87360a0ae43b428501f2737a1ed matches remote; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f.",
-    "status": "G02_HARD_STOP_UNAUTHORIZED_A07_DEPENDENCY_CLOSURE"
+    "status": "G01_REPAIR_GATE_ACTIVE",
+    "action": "Commit only controller-plane repair artifacts on controller/area/G, then run fresh same-SHA/tree review and exact verification. G02 remains parked until both gates pass and a new fresh-main preflight is completed.",
+    "fresh_manual_fetch": "PASS authority=60ab5b42616d1460d1ee25066bd57c74a2233062; Area-E=0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7; origin/main=1bdf57b423ae84034184b8c4d2c441616c78301f; G02 prior head=424496b90187d87360a0ae43b428501f2737a1ed diagnostic-only."
   },
   "watch_interval": "every_5_minutes",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
   "watch_sha": "c5084214e82a17da074e8679c8673a18ceb8088e",
-  "watch_sha_remote_verified": true
+  "watch_sha_remote_verified": true,
+  "current_turn_sync": {
+    "active_branch": "controller/area/G",
+    "active_local_head": "44c867bd9bd8917270ac7049edbb02b09374207c",
+    "active_remote_head": "44c867bd9bd8917270ac7049edbb02b09374207c",
+    "active_relation": "EQUAL at turn boundary; repaired artifacts pending commit",
+    "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "local_main_disposition": "BEHIND_ONLY_BY_2; dirty/unsafe existing worktree preserved; no mutation",
+    "authority_ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+    "area_e_ref": "refs/remotes/origin/controller/area/E",
+    "area_e_sha": "0d24ffba0d939c9ab7ee0187b9e29e5fdb49dcd7",
+    "fresh_fetch": "PASS; --prune origin",
+    "observed_at_utc": "2026-10-08 23:02 UTC"
+  },
+  "g01_gen015": {
+    "core": "h3-g01-core-v1.0.0",
+    "core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+    "run_id": "H3-G01-20261008-GEN-015",
+    "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+    "matrix_sha256": "be67823eada8ee87bfff66f06a70dd1a26c03b002b7398b01875f41f4b0d852a",
+    "overlay_sha256": "edbb9fd256e075c4ef16e329497ddf627616e8812953fe75c1fd641feb443714",
+    "refresh_sha256": "978e75e6f6184c9c57973c9f39a22374c09b5322c27b2b4efd309b9e3e3d6dfc",
+    "resolution_sha256": "9dbf6bee15eea4ed92fc3c4df9f8b071fe619ad4f91784489b6c81c062e1e8da",
+    "d05_closure_sha256": "9065d2f3090fd205e0816e5b1fa980e7943ffb1e56e8402dadd270e493029bf6",
+    "failed_candidate": "44c867bd9bd8917270ac7049edbb02b09374207c; actual tree df0ab25a614b7dbb986d93f5e7dd418abcd297eb; preserved as failed history",
+    "repair_disposition": "REPAIRED; active raw-digest bindings and exact four-path A06/A07 import sequence corrected; candidate commit pending",
+    "preflight": "PASS JSON parse, current six-root identity/state, exact raw-byte hash bindings, ordered integration sequence, git diff --check",
+    "scoped_secret_audit": "PASS_NO_LEAKS on generation-015 directory and root controller-state separately",
+    "workspace_verifier": "FAIL_ON_INHERITED_BASELINE_FINDINGS; non-main branch, reference-pack integrity, prototype .env.local, four existing unauthorized src/vip_fvs paths; no new G01 finding observed",
+    "review": "PENDING on repaired immutable candidate",
+    "exact_verification": "PENDING on same repaired immutable candidate",
+    "status": "REPAIRED_PENDING_COMMIT_AND_FRESH_SAME_CANDIDATE_GATES"
+  }
 }

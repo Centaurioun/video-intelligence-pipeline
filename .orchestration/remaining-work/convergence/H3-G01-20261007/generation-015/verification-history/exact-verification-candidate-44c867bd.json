@@ -1,0 +1,26 @@
+{
+  "authority_sha": "60ab5b42616d1460d1ee25066bd57c74a2233062",
+  "candidate_sha": "44c867bd9bd8917270ac7049edbb02b09374207c",
+  "candidate_tree": "df0ab25a614b7dbb986d93f5e7dd418abcd297eb",
+  "failed_check": "launch-overlay.json top-level matrix_sha256 521e75ea\u2026 disagrees with nested G01.matrix_sha256 and actual matrix/plan/refresh digest 07603568\u2026",
+  "model": "gpt-6-luna",
+  "no_product_tests_run": true,
+  "passed_checks": [
+    "all 13 generation JSON documents parse",
+    "six root SHA/tree identities match current authority; VERIFIED with no Problems",
+    "15 unique root pairs; 19-path union; zero overlaps",
+    "exact A05\u2192A06 and A06\u2192A07 deltas plus four extra imports verified",
+    "34 exact D05 closure blobs",
+    "E05 v1.0.1 candidate/review/verification bound",
+    "F02/F03 closure six plus eight; no F03 src/vip_fvs paths",
+    "G02 parked with fresh canonical-main base and previous G02 head diagnostic only",
+    "G03 locked",
+    "candidate changes are limited to .orchestration/remaining-work",
+    "git diff --check passes"
+  ],
+  "reasoning": "medium",
+  "schema_version": "h3-g01-exact-verification-history.v1",
+  "status": "VERIFIED_FAIL",
+  "verifier_lane": "g015_exact_verify",
+  "write_mode": "READ_ONLY"
+}
