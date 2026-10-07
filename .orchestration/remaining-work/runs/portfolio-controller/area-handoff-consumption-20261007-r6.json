@@ -1,0 +1,59 @@
+{
+  "schema_version": "portfolio-area-handoff-consumption.v1",
+  "recorded_at": "2026-10-07",
+  "authority_base": "589b4655a99b12820d400522ce755e00af2cca58",
+  "area_d": {
+    "controller_head": "b931e56f3e196851d0cfcbb6732dfd2a06429dac",
+    "execution_candidate": "766a04213d95b1aba22dd09146471bbf30801635",
+    "candidate_tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+    "H3-D05": "VERIFIED",
+    "acceptance_receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json"
+  },
+  "area_a": {
+    "controller_head": "f1c4d1768204b99178f0802afd9200df8a442559",
+    "execution_handoff_head": "413697819207c2203b877fda1d32f251c203a620",
+    "execution_candidate": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+    "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+    "base_H3_A06": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "H3-A07": "VERIFIED",
+    "acceptance_receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-20261007.json",
+    "feature_review": "ACCEPT",
+    "broad_gate0_unit": "1535 passed",
+    "contract_deltas": [],
+    "problems": []
+  },
+  "mechanical_dependency_recomputation": {
+    "source": ".orchestration/remaining-work/atlas/atlas.json",
+    "H3-G01": {
+      "state": "READY",
+      "hard_build_dependencies": {
+        "H3-A07": "VERIFIED",
+        "H3-B05": "VERIFIED",
+        "H3-C05": "VERIFIED",
+        "H3-D05": "VERIFIED",
+        "H3-E05": "VERIFIED",
+        "H3-F03": "VERIFIED"
+      },
+      "executor": "Area-G controller"
+    },
+    "H3-G02": {
+      "state": "PLANNED",
+      "blocker": "H3-G01"
+    },
+    "H3-G03": {
+      "state": "PLANNED",
+      "blockers": ["H3-G02"],
+      "hard_verify_dependencies": {
+        "H3-A07": "VERIFIED",
+        "H3-B05": "VERIFIED",
+        "H3-C05": "VERIFIED",
+        "H3-D05": "VERIFIED",
+        "H3-E05": "VERIFIED",
+        "H3-F03": "VERIFIED"
+      }
+    }
+  },
+  "portfolio_does_not_execute_g01_g03": true,
+  "canonical_main_integration": false,
+  "gate_promotion": false
+}

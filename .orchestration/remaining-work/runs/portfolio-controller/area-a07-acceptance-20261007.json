@@ -1,0 +1,58 @@
+{
+  "schema_version": "portfolio-area-a07-acceptance.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "area_a_controller": {
+    "ref": "refs/heads/controller/area/A",
+    "head_sha": "a1e683f416399b978a08bfc410b64438de339839",
+    "fetch_back_verified": true
+  },
+  "execution_branch": {
+    "ref": "refs/heads/execution/h3-a07-a06-successor-20261007",
+    "handoff_head_sha": "413697819207c2203b877fda1d32f251c203a620",
+    "candidate_sha": "b18fdb0b58c462d88f02ba3970309eb933f6cd14",
+    "candidate_tree": "d61170a249b2d65662098740d720c2d34bbd1b1b",
+    "candidate_parent_sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "fetch_back_verified": true
+  },
+  "task": "H3-A07",
+  "disposition": "VERIFIED",
+  "candidate_generation": "A07-A06-SUCCESSOR-GEN1",
+  "base": {
+    "task": "H3-A06",
+    "sha": "a459657051bbd5fb5290be25ee82c44a5ab142f8",
+    "tree": "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525"
+  },
+  "historical_candidate": {
+    "sha": "92dc9ebb08c584a9e1c02b6a8185cc9f91b88204",
+    "compatibility": "INCOMPATIBLE",
+    "fresh_requalification_ref": ".orchestration/remaining-work/runs/H3-A07/compatibility-requalification-current-a06-20261007.json"
+  },
+  "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+  "launch_overlay_ref": ".orchestration/remaining-work/runs/H3-A07/launch-overlay.json",
+  "exact_verification_ref": ".orchestration/remaining-work/runs/H3-A07/exact-verification.json",
+  "feature_review_ref": ".orchestration/remaining-work/runs/H3-A07/feature-review.json",
+  "diff_path_audit_ref": ".orchestration/remaining-work/runs/H3-A07/diff-path-audit.json",
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "verification": {
+    "feature_review": "ACCEPT; no findings; exact candidate SHA/tree",
+    "focused_tests": "298 passed; interface manifest 2 passed",
+    "broad_gate0_unit": "1,535 passed; no skips or xfails reported",
+    "diff_check": "PASS",
+    "changed_paths": [
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py"
+    ],
+    "scoped_secret_scan": "PASS",
+    "contract_deltas": [],
+    "problems": [],
+    "workspace_verifier": "FAIL on inherited baseline classes recorded by Area-A; high-confidence secret scan PASS"
+  },
+  "canonical_main_integration": false,
+  "gate_promotion": false
+}
