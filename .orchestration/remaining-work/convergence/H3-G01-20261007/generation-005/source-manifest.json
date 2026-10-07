@@ -2,6 +2,7 @@
   "schema_version": "h3-g01-source-manifest.v1",
   "run_id": "H3-G01-20261007-GEN-005",
   "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+  "amendment_base_sha": "0561d127f6c786ad04b7ec457e95a8bc7420743d",
   "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
   "authority_atlas_blob_oid": "5f98d024a8807faaad33da99dac2cc216bd803e6",
   "authority_atlas_sha256": "934ef9f370d5ad5b8470ef7e5e623f97a64e2ac75e6e7b06ea1a0009d4bff71e",
@@ -141,6 +142,7 @@
     "all_15_changed_path_intersections_empty": true,
     "A05_A06_A07_path_deltas_recomputed": true,
     "F02_six_prerequisite_blobs_equal_F03": true,
-    "B05_C05_D02_D05_ancestry_verified": true
+    "B05_C05_D02_D05_ancestry_verified": true,
+    "D02_intermediate_and_F02_before_F03_explicit_in_order": true
   }
 }

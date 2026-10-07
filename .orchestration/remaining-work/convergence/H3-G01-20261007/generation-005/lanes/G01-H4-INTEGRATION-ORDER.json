@@ -6,7 +6,7 @@
   "model": "gpt-6-luna",
   "reasoning": "medium",
   "read_only": true,
-  "findings": "Order the exact deltas A07, B05, C05, D05 (preserving B05→C05→D02→D05), E05, then F03 closure. This is not readiness to mutate G02: A07 and F03 exact closure/parity must be completed on the G02 branch; sourceauth must be checked there against the unchanged verifier.",
+  "findings": "Use the six-root list for dependency identity, and the executable sequence A07, B05, C05, D02 intermediate, D05, E05, F02 prerequisite closure, F03. D02 is not a seventh terminal root. F02 exact prerequisite blobs precede the eight-path F03 delta. This remains G02 preflight only; A07/F03 target parity and sourceauth candidate check are pending.",
   "evidence": {
     "order": [
       "H3-A07",
@@ -83,6 +83,30 @@
       "H3-G02-F03-BASE-001"
     ],
     "sourceauth_candidate_check": "PENDING_G02_GEN2_CANDIDATE",
-    "branch": "execution/h3-g02-integration-gen2-20261007"
+    "branch": "execution/h3-g02-integration-gen2-20261007",
+    "six_root_order": [
+      "H3-A07",
+      "H3-B05",
+      "H3-C05",
+      "H3-D05",
+      "H3-E05",
+      "H3-F03"
+    ],
+    "integration_sequence": [
+      "H3-A07",
+      "H3-B05",
+      "H3-C05",
+      "H3-D02-INTERMEDIATE",
+      "H3-D05",
+      "H3-E05",
+      "H3-F02-PREREQUISITE-CLOSURE",
+      "H3-F03"
+    ],
+    "D02_intermediate": {
+      "sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+      "terminal_root": false,
+      "position": "after C05 and before D05"
+    }
   }
 }

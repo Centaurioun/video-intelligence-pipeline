@@ -6,6 +6,7 @@
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "base_ref": "refs/heads/controller/area/G",
   "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+  "amendment_base_sha": "0561d127f6c786ad04b7ec457e95a8bc7420743d",
   "worktree": "/private/tmp/area-controller-g-20261007",
   "authority": {
     "ref": "refs/remotes/origin/controller/remaining-work/authoritative",

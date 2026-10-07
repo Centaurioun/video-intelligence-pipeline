@@ -2,6 +2,7 @@
   "schema_version": "h3-g01-convergence-matrix.v1",
   "run_id": "H3-G01-20261007-GEN-005",
   "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+  "amendment_base_sha": "0561d127f6c786ad04b7ec457e95a8bc7420743d",
   "authority": {
     "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
     "sha": "e969d430284422a322778888c64d36ad40aa17ca",
@@ -155,6 +156,28 @@
       "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-F03"
     }
   ],
+  "six_root_order": [
+    "H3-A07",
+    "H3-B05",
+    "H3-C05",
+    "H3-D05",
+    "H3-E05",
+    "H3-F03"
+  ],
+  "integration_sequence": [
+    "H3-A07",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02-INTERMEDIATE",
+    "H3-D05",
+    "H3-E05",
+    "H3-F02-PREREQUISITE-CLOSURE",
+    "H3-F03"
+  ],
+  "integration_sequence_notes": {
+    "H3-D02-INTERMEDIATE": "Exact authorized C05 descendant CLI modality extension; not a seventh terminal root.",
+    "H3-F02-PREREQUISITE-CLOSURE": "Apply six exact F02 prerequisite blobs before the eight-path F03 delta."
+  },
   "parent_to_candidate_delta_paths": {
     "H3-A07": [
       "tests/gate0/unit/test_evidence_projection.py",

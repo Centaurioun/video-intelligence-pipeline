@@ -2,6 +2,7 @@
   "schema_version": "h3-g01-gen005-analysis-handoff.v1",
   "run_id": "H3-G01-20261007-GEN-005",
   "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+  "amendment_base_sha": "0561d127f6c786ad04b7ec457e95a8bc7420743d",
   "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
   "root_vector": {
     "H3-A07": {
@@ -64,7 +65,7 @@
       "reasoning": "medium",
       "write_mode": "READ_ONLY_NO_MUTATION",
       "result_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-INTEGRATION-ORDER.json",
-      "sha256": "65ad5544a9b2386fd4879a4ae9b293447611f993f84f2862606fda437a2f311e"
+      "sha256": "53a12580325e1b040e59778b50b5dd2c79a0ae97ac304bef4747d80394e146cc"
     },
     {
       "lane_id": "G01-H4-PREDECESSOR-CLOSURE",

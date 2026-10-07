@@ -2,20 +2,85 @@
   "schema_version": "h3-g01-resolution-plan.v1",
   "run_id": "H3-G01-20261007-GEN-005",
   "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+  "amendment_base_sha": "0561d127f6c786ad04b7ec457e95a8bc7420743d",
   "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
   "matrix_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/convergence-matrix.json",
-  "matrix_sha256": "4995418f3af8af73d82f1558676ec8f901c5dc88490abae14806cc1ce217a957",
+  "matrix_sha256": "1b6cfa67731b6859d90f83469e13737474d60042ccd8756a2f25785a3db68fb1",
   "launch_overlay_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/launch-overlay.json",
-  "launch_overlay_sha256": "8bf66bc009f9398b4e9c03c6d419e3a29701e9d760530b115e3c8e8886bfec79",
+  "launch_overlay_sha256": "19c0cbd9aea40ecd60d4a0855e4bcef6bb11c0bbcebd2d4f6d26b61a57e5d66c",
   "canonical_main_mutated": false,
   "status": "READY_FOR_G02_PREFLIGHT_ONLY; NOT_READY_FOR_G02_MUTATION",
-  "proposed_order": [
+  "six_root_order": [
     "H3-A07",
     "H3-B05",
     "H3-C05",
     "H3-D05",
     "H3-E05",
     "H3-F03"
+  ],
+  "proposed_order": [
+    "H3-A07",
+    "H3-B05",
+    "H3-C05",
+    "H3-D02-INTERMEDIATE",
+    "H3-D05",
+    "H3-E05",
+    "H3-F02-PREREQUISITE-CLOSURE",
+    "H3-F03"
+  ],
+  "integration_steps": [
+    {
+      "step": 1,
+      "id": "H3-A07",
+      "candidate_sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "action": "A05→A06 exact three-path closure then A06→A07 exact two-path delta; prove parity."
+    },
+    {
+      "step": 2,
+      "id": "H3-B05",
+      "candidate_sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "action": "Apply exact B05 delta; pin coordinator/CLI producer blobs."
+    },
+    {
+      "step": 3,
+      "id": "H3-C05",
+      "candidate_sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "action": "Apply after B05 and verify consumed coordinator/CLI fingerprints."
+    },
+    {
+      "step": 4,
+      "id": "H3-D02-INTERMEDIATE",
+      "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e",
+      "terminal_root": false,
+      "action": "Apply the exact authorized C05 descendant CLI extension; preserve modality semantics."
+    },
+    {
+      "step": 5,
+      "id": "H3-D05",
+      "candidate_sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "action": "Apply exact D05 reconciliation delta after D02; do not import D05 tree."
+    },
+    {
+      "step": 6,
+      "id": "H3-E05",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "action": "Apply exact accepted E05 v1.0.1 candidate delta."
+    },
+    {
+      "step": 7,
+      "id": "H3-F02-PREREQUISITE-CLOSURE",
+      "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "terminal_root": false,
+      "action": "Materialize only the six exact prerequisite paths/blobs before F03."
+    },
+    {
+      "step": 8,
+      "id": "H3-F03",
+      "candidate_sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "action": "Apply only the exact eight authorized product/test/schema paths; prove parity and zero src/vip_fvs changes."
+    }
   ],
   "allowed_actions": [
     "Create new isolated G02 generation only after this G01 generation receives fresh independent review and exact verification, current authority remains e969... or is explicitly rebound, and target base is freshly fetched current origin/main.",
