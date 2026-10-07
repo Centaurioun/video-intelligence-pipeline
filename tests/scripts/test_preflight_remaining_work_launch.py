@@ -668,8 +668,8 @@ def test_area_a_a07_owner_authorized_lineage_requires_exact_accepted_a06(tmp_pat
     import hashlib
 
     m = load_mod()
-    a06 = "a459657051bbd5fb5290be25ee82c44a5ab142f8"
-    tree = "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525"
+    a06 = "e81afeff19362c2e39a6b39d991f5843988910bd"
+    tree = "8653cc1487ff4cccf296018f1bba03388e56f879"
     contracts = {
         "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
         "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
@@ -683,8 +683,8 @@ def test_area_a_a07_owner_authorized_lineage_requires_exact_accepted_a06(tmp_pat
             return subprocess.CompletedProcess(args, 0, tree + "\n", "")
         if args[:2] == ("merge-base", "--is-ancestor"):
             return subprocess.CompletedProcess(args, 0, "", "")
-        if args[:3] == ("rev-parse", "--verify", "refs/remotes/origin/execution/h3-a06-a05-successor-20261007"):
-            return subprocess.CompletedProcess(args, 0, "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a\n", "")
+        if args[:3] == ("rev-parse", "--verify", "refs/remotes/origin/execution/h3-a06-owner-refresh-20261007"):
+            return subprocess.CompletedProcess(args, 0, "1e92efff1d6388de67f7e34c72e7cab66b003bf6\n", "")
         raise AssertionError(args)
 
     monkeypatch.setattr(m, "_git", fake_git)
@@ -694,9 +694,9 @@ def test_area_a_a07_owner_authorized_lineage_requires_exact_accepted_a06(tmp_pat
                                          "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"}}
     handoff = {"task": "H3-A06", "status": "BUILD_GREEN_HANDOFF_PUBLISHED",
                "candidate": {"sha": a06, "tree": tree},
-               "execution_branch": {"remote_tracking_ref": "refs/remotes/origin/execution/h3-a06-a05-successor-20261007",
-                                    "head_sha": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a",
-                                    "remote_fetch_back_sha": "f4d81e5fe57a53e072ccbc2d4e3c2de6fc52b21a"},
+               "execution_branch": {"remote_tracking_ref": "refs/remotes/origin/execution/h3-a06-owner-refresh-20261007",
+                                    "head_sha": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
+                                    "remote_fetch_back_sha": "1e92efff1d6388de67f7e34c72e7cab66b003bf6"},
                "focused_verification": {"result": "294 passed in 132.91s on exact candidate SHA/tree",
                                         "review": {"disposition": "ACCEPT", "candidate_sha": a06,
                                                    "candidate_tree": tree}},

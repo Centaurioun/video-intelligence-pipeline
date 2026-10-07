@@ -225,9 +225,14 @@ def _authorized_area_a_a07_lineage_exception(
         "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
         "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
     }
-    a06 = "a459657051bbd5fb5290be25ee82c44a5ab142f8"
-    a06_tree = "32ae7aaf5c64415ca628ce664a09e4a9f3bc8525"
     if not isinstance(exception, dict) or task_id != "H3-A07":
+        return False
+    a06 = exception.get("predecessor_sha")
+    a06_tree = exception.get("predecessor_tree")
+    if (
+        not isinstance(a06, str) or re.fullmatch(r"[0-9a-f]{40}", a06) is None
+        or not isinstance(a06_tree, str) or re.fullmatch(r"[0-9a-f]{40}", a06_tree) is None
+    ):
         return False
     if (
         exception.get("authorization_id") != "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION"

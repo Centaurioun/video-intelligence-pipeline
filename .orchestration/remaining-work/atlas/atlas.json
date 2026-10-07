@@ -937,7 +937,7 @@
       "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "READY",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
         "tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
@@ -950,13 +950,12 @@
           "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
           "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
         },
-        "parent_sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+        "parent_sha": "216510fb3f1dda1a76fea65d59a831c14da5ece1",
         "candidate_branch": "refs/heads/execution/h3-a06-owner-refresh-20261007",
         "remote_fetch_back_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
-        "execution_branch_head": "888a57c206ced52962b046da073f3f222b3b5ad2",
-        "review": "PASS_CURRENT_BOUND_NO_MATERIAL_FINDINGS",
-        "verification": "294 passed; exact candidate tree; current-bound",
-        "preflight": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN"
+        "execution_branch_head": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
+        "review": "ACCEPT_CURRENT_BOUND",
+        "verification": "294 passed; exact candidate tree"
       },
       "dependencies": [
         {
@@ -997,7 +996,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
       "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-owner-refresh-acceptance-20261007.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A07"
@@ -1019,7 +1018,7 @@
       "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1060,11 +1059,9 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A07/core.md",
       "prompt_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A07/overlay-owner-authorized-a06-refresh-20261007.json",
       "verification_ref": null,
-      "problem_ids": [
-        "H3-A07-PREDECESSOR-COMPAT-001"
-      ],
+      "problem_ids": [],
       "unlocks": [
         "H3-G01",
         "H3-G03"

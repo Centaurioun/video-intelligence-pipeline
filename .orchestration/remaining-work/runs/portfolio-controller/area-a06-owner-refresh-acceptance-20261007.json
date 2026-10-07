@@ -1,0 +1,96 @@
+{
+  "schema_version": "portfolio-area-a06-acceptance.v1",
+  "goal_id": "REMAINING_WORK_PORTFOLIO_CONTROLLER_CONTINUOUS_COMPLETION",
+  "area_a_controller": {
+    "ref": "refs/heads/controller/area/A",
+    "head_sha": "52deb406063d48c3b38d3db802ad9307a9d88339",
+    "fetch_back_verified": true,
+    "handoff_ref": ".orchestration/area-control/A/handoffs/H3-A06-portfolio-handoff-20261007.json"
+  },
+  "task": "H3-A06",
+  "disposition": "VERIFIED",
+  "base": {
+    "task": "H3-A05",
+    "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
+  },
+  "candidate": {
+    "generation": "OWNER_AUTHORIZED_SUCCESSOR",
+    "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+    "parent_sha": "216510fb3f1dda1a76fea65d59a831c14da5ece1",
+    "changed_paths": [
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ]
+  },
+  "execution_branch": {
+    "ref": "refs/heads/execution/h3-a06-owner-refresh-20261007",
+    "remote_tracking_ref": "refs/remotes/origin/execution/h3-a06-owner-refresh-20261007",
+    "head_sha": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
+    "remote_fetch_back_sha": "1e92efff1d6388de67f7e34c72e7cab66b003bf6",
+    "candidate_is_ancestor": true
+  },
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
+    "version": "h3-a06-core-v1.0.0",
+    "sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9"
+  },
+  "launch_overlay": {
+    "ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
+    "sha256": "a6eea5e972dcc7f23cc1fd4ac15dd53957971ffe29fc51d7580c50037795b6a8"
+  },
+  "consumed_contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "contract_deltas": [],
+  "focused_verification": {
+    "result": "294 passed in 133.95s on exact candidate SHA/tree",
+    "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+    "independent_h4": {
+      "task9": "140 boundary; 4 slot-poison/order/concurrency; 2 seal API/slot-access passed",
+      "task10": "8 passed"
+    },
+    "mutation_oracle": "wrong filename failed as expected; exact manifest restored",
+    "review": {
+      "disposition": "ACCEPT",
+      "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879"
+    }
+  },
+  "review": {
+    "disposition": "ACCEPT",
+    "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+    "current_bound_review": "PASS; no material findings"
+  },
+  "preflight": {
+    "packet": "PASS",
+    "workspace": "PASS",
+    "base_to_main_relevant_delta": "OWNER_AUTHORIZED_PREDECESSOR_LINEAGE_EXCEPTION",
+    "contracts": "MATCH",
+    "frozen_core": "MATCH",
+    "dependencies": "MATCH",
+    "implementation_authority": "MATCH"
+  },
+  "diff_check": "PASS",
+  "high_confidence_secret_scan": "PASS",
+  "owner_authorization_ref": {
+    "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+    "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+  },
+  "problems": [],
+  "limits": {
+    "canonical_main_integration": false,
+    "gate_promotion": false,
+    "provider_or_cloud": false,
+    "model_download_or_change": false,
+    "live_stage_b": false
+  }
+}

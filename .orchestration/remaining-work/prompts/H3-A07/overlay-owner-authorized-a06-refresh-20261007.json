@@ -1,0 +1,88 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A07",
+  "version": "h3-a07-owner-authorized-a06-refresh-20261007-v1.0.0",
+  "base_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+  "base_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+  "branch": "execution/h3-a07-a06-owner-refresh-20261007",
+  "worktree": null,
+  "candidate_sha": null,
+  "candidate_tree": null,
+  "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A07/core.md",
+  "prompt_core_version": "h3-a07-core-v1.0.0",
+  "prompt_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+  "dependency_heads": {
+    "H3-A06": "e81afeff19362c2e39a6b39d991f5843988910bd"
+  },
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+  },
+  "open_problem_ids": [],
+  "authorized_problem_ids": [
+    "H3-A07-PREDECESSOR-COMPAT-001"
+  ],
+  "contract_deltas": [],
+  "reconciled_at_head": "45c4f21bd15404024158f123466d40bb336dbf90",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_class": "LIGHTWEIGHT_CPU_TEST",
+  "executor_mode": "PARALLEL_PORTFOLIO",
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MIXED_HEAVY": 1,
+    "MODEL_MPS": 2,
+    "ENV_ADMIN": 1
+  },
+  "implementation_authorization_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "owner_authorized_a07_lineage": {
+    "authorization_id": "AUTHORIZE_AREA_A_A06_A07_PREDECESSOR_RECONCILIATION",
+    "task_scope": [
+      "H3-A07_CONDITIONAL"
+    ],
+    "base_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "predecessor_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "predecessor_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+    "consumed_contract_fingerprints": {
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+    },
+    "owner_authorization_receipt": {
+      "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+      "sha256": "091926f7539dad820f961efa0a1d25b1c0aaa14acfc1ec60bab00459d243458c"
+    },
+    "accepted_a06_handoff_receipt": {
+      "path": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-owner-refresh-acceptance-20261007.json",
+      "sha256": "8c511cfe3200aca1b22c002db54c1ba990a16ef8c5ed3b174d312bdd3ca34447"
+    },
+    "canonical_main_integration": false,
+    "gate_promotion": false
+  },
+  "first_action": "Fresh exact non-mutating compatibility requalification of historical H3-A07 candidate 92dc9ebb08c584a9e1c02b6a8185cc9f91b88204 against this exact accepted H3-A06. Preserve it only if exact source/test/interface compatibility and candidate-bound verification prove compatibility. If incompatibility is solely within existing H3-A07 Frozen Core/write domain, create a bounded successor under the existing owner authorization.",
+  "materialized_dependencies": {
+    "H3-A06": {
+      "accepted_candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "accepted_candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+      "canonical_main_integration": false
+    }
+  },
+  "change_limits": {
+    "architecture_change": false,
+    "contract_fingerprint_widening": false,
+    "provider_cloud_or_model_work": false,
+    "live_stage_b": false,
+    "canonical_main_integration": false,
+    "gate_promotion": false
+  }
+}

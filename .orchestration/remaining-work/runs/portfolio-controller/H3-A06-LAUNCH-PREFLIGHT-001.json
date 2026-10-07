@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-A06-LAUNCH-PREFLIGHT-001",
   "task_id": "H3-A06",
-  "status": "OWNER_BOUNDARY_REQUIRED",
+  "status": "RESOLVED_BY_EXACT_OWNER_AUTHORIZED_LINEAGE_PREFLIGHT",
   "severity": "AUTHORIZED_PREDECESSOR_BASE_REJECTED_BY_CURRENT_PREFLIGHT",
   "summary": "Exact owner-authorized H3-A06 candidate on accepted A05 lineage passes current-bound review and exact verification, but the frozen generic launch preflight rejects the non-ancestor base.",
   "evidence": {
@@ -38,5 +38,13 @@
     "provider/cloud/model work",
     "live Stage-B",
     "Gate promotion"
-  ]
+  ],
+  "resolution": {
+    "authority_head_at_validation": "45c4f21bd15404024158f123466d40bb336dbf90",
+    "packet_preflight": "PASS",
+    "workspace_preflight": "PASS",
+    "overlay_sha256": "a6eea5e972dcc7f23cc1fd4ac15dd53957971ffe29fc51d7580c50037795b6a8",
+    "portfolio_acceptance_receipt": ".orchestration/remaining-work/runs/portfolio-controller/area-a06-owner-refresh-acceptance-20261007.json",
+    "canonical_main_integration": false
+  }
 }
