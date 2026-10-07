@@ -1,8 +1,8 @@
 {
   "schema_version": "area-a06-verification-receipt.v1",
   "task_id": "H3-A06",
-  "status": "TESTS_AND_REVIEW_PASS_AUTHORITY_PREFLIGHT_BLOCKED",
-  "authority_head": "68399d72f2bed884cc25b81267a0dd5e93267ad4",
+  "status": "BUILD_GREEN_OWNER_AUTHORIZED_PROBLEM_REMEDIATION",
+  "authority_head": "a107220b64927359a2e71b29657ee10e579c8dd0",
   "atlas_state": "READY",
   "candidate": {
     "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
@@ -47,9 +47,17 @@
   },
   "preflight": {
     "command": "PYTHONPATH=src python3 scripts/preflight-remaining-work-launch.py packet --root . --task-id H3-A06 --overlay .orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json --worktree /private/tmp/h3-a06-owner-refresh-20261007",
-    "result": "FAIL",
-    "problem": "implementation_authorization_operation_mismatch",
-    "detail": "Fresh Atlas says H3-A06 READY and owner receipt authorizes NEW_RECONCILED_SUCCESSOR; the Portfolio-owned overlay omits requested_operation_class required by preflight (expected IMPLEMENTATION_AND_TEST_EXECUTION). Global Atlas/overlay was not edited because Portfolio Controller is exclusive authority writer."
+    "result": "FAIL_OPEN_PROBLEM_PRESENT",
+    "checks": {
+      "contract_fingerprints": "MATCH",
+      "core_hash": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+      "dependencies": "MATCH",
+      "implementation_authority": "MATCH",
+      "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+      "lane": "BUILD"
+    },
+    "problem": "H3-A06-PREDECESSOR-COMPAT-001",
+    "disposition": "The owner-authorized NEW_RECONCILED_SUCCESSOR is the bounded action to remediate this predecessor compatibility problem. Continue under the fresh owner receipt without changing Portfolio Atlas."
   },
   "workspace_verifier": {
     "result": "FAIL with 4 failure(s)",
@@ -64,5 +72,11 @@
   "contract_deltas": [],
   "global_atlas_mutation": false,
   "canonical_main_integration": false,
-  "open_problem": "Portfolio must correct the A06 overlay operation-class metadata or otherwise publish an overlay that passes the required packet preflight."
+  "open_problem": "H3-A06-PREDECESSOR-COMPAT-001 is the authorized remediation target; close only after Portfolio acceptance/reconciliation.",
+  "authority_overlay": {
+    "path": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
+    "sha256": "ef6b8d35257f9e20d71138be735722796db504559d4104e9d008a6718937ef20",
+    "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION"
+  },
+  "workspace_preflight": "Same checks and FAIL_OPEN_PROBLEM_PRESENT; exact worktree and authority bindings match."
 }
