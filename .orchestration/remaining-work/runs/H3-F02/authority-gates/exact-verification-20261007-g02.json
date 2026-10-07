@@ -1,0 +1,62 @@
+{
+  "schema_version": "rw-f02-authority-verification.v1",
+  "lane_id": "RW-F02-AUTHORITY-VERIFY-20261007-02",
+  "authority_candidate_sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+  "authority_candidate_tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b",
+  "product_candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+  "product_candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+  "verdict": "VERIFIED_PASS",
+  "base_and_refs": {
+    "authority_base_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "authority_base_tree": "82929257317d7327b5f60420b0c29364a8627dd7",
+    "execution_parent_sha": "a83f14b7c09a6dea6fb99560dbc5d17cbeab4e2b",
+    "canonical_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "canonical_main_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "observed_refs": {
+      "refs/remotes/origin/controller/remaining-work/authoritative": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+      "refs/remotes/origin/main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "refs/remotes/origin/execution/h3-f02-synthetic-recovery-20261007": "0c21c2cecc5169cc40c6d23618e33dda1c7f8474",
+      "refs/remotes/origin/execution/h3-f02-synthetic-recovery-20261007 is evidence head, not product candidate": true
+    }
+  },
+  "commands": [
+    {"command": "git rev-parse HEAD; git show -s --format='%H %T %P' <authority-candidate>; git show -s --format='%H %T %P' <execution-parent>", "result": "PASS: HEAD and authority candidate identity/tree exact; authority candidate parent is a83f14b7c09a6dea6fb99560dbc5d17cbeab4e2b."},
+    {"command": "PYTHONPATH=src:. scripts/verify-remaining-work-atlas.py --require-prompt-metadata", "result": "ATLAS-VERIFY status=PASS atlas=.orchestration/remaining-work/atlas/atlas.json"},
+    {"command": "python3 derived weighted state totals on atlas.json nodes, excluding H0 rollup", "result": "PASS: VERIFIED=68, VERIFY_READY=3, READY=9, PLANNED=20 for H3; non-H3 planning nodes are outside progress denominator."},
+    {"command": "git diff --name-status <canonical-main> <authority-candidate> -- src tests", "result": "PASS: empty; no product source/test changes in authority candidate."},
+    {"command": "git diff --name-status <authority-base> <authority-candidate> -- docs/portfolio/portfolio-v1/resource-policy-v5.yaml .orchestration/remaining-work/atlas/contracts.json", "result": "PASS: empty; resource policy and contract registry unchanged."},
+    {"command": "git cat-file -e 0c21c2cecc5169cc40c6d23618e33dda1c7f8474^{commit}", "result": "PASS: F02 evidence head exists independently of product candidate."}
+  ],
+  "checks": [
+    {"check": "authority candidate SHA and tree", "result": "PASS", "proof": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33 / 00e32db82e6d6e6acacf702f5dfba1a97bf5af1b"},
+    {"check": "product candidate distinct from F02 evidence head", "result": "PASS", "proof": "Product 83bfb1732e18d58688a008fae27785c9f6c6e4ee; evidence 0c21c2cecc5169cc40c6d23618e33dda1c7f8474, labeled evidence-only in authority reconciliation."},
+    {"check": "F02 dispositions and product gates", "result": "PASS", "proof": "Disposition ACCEPTED; review APPROVE; product verification VERIFIED_PASS; focused tests recorded 60 passed; F02 state VERIFIED."},
+    {"check": "F01/C04/E05 prerequisite states", "result": "PASS", "proof": "Authority reconciliation records H3-F01, H3-C04, H3-E05 VERIFIED."},
+    {"check": "consumed contract fingerprints", "result": "PASS", "proof": "Exactly 9 named fingerprints in F02 authority reconciliation; consumed_contract_delta_ids is empty."},
+    {"check": "F02 VERIFIED and F03 dependency readiness", "result": "PASS", "proof": "H3-F02 VERIFIED; H3-F03 READY by HARD_BUILD_DEPENDENCY derivation, execution_started=false; f03_executed=false."},
+    {"check": "evidence boundary", "result": "PASS", "proof": "real Gate-2 workload outcome, M4 readiness, Gate promotion, and archive-scale readiness all NOT_OBSERVED."},
+    {"check": "F01/C04/E05 and F02 exact Atlas states", "result": "PASS", "proof": "H3-F01 VERIFIED; H3-C04 VERIFIED; H3-E05 VERIFIED; H3-F02 VERIFIED."},
+    {"check": "B05 and C05 preservation", "result": "PASS", "proof": "H3-B05 remains READY, no candidate generation, launch_authorized=false; H3-C05 remains PLANNED and dependency-locked by H3-C04/H3-B05."},
+    {"check": "9 contract fingerprints and registry unchanged", "result": "PASS", "proof": "Nine F02 consumed fingerprints; no diff to contract registry or resource-policy-v5."},
+    {"check": "canonical main and admin refs", "result": "PASS", "proof": "origin/main remains 3db8266985a900b0a8af562631b6c25f58ea8d0c; authority source remains origin/controller/remaining-work/authoritative at 2c236fe18b07dba26e3f61e568e53bf5cd12b4df; reconciliation records unchanged."}
+  ],
+  "progress_arithmetic": {
+    "convention_source": "a83f14b7c09a6dea6fb99560dbc5d17cbeab4e2b:.orchestration/remaining-work/atlas/progress.json and its Atlas state totals",
+    "prior": {"state_weight_totals": {"VERIFIED": 66, "VERIFY_READY": 3, "READY": 9, "PLANNED": 22}, "recorded": {"build_green_weight": 69, "verified_weight": 66, "ready_weight": 9, "planned_or_blocked_weight": 22}},
+    "derived_convention": "build_green = VERIFIED + VERIFY_READY + BUILD_GREEN; verified = VERIFIED; ready = READY; planned_or_blocked = PLANNED plus true blocked/dirty/parked classes; VERIFY_READY excluded from planned_or_blocked.",
+    "candidate_state_weight_totals": {"VERIFIED": 68, "VERIFY_READY": 3, "READY": 9, "PLANNED": 20},
+    "recomputed": {"build_green_weight": 71, "verified_weight": 68, "ready_weight": 9, "planned_or_blocked_weight": 20, "build_progress_percent": 71, "verification_progress_percent": 68, "ready_h3_ids": ["H3-A03", "H3-B05", "H3-F03"]},
+    "candidate_progress_file_matches_recomputed": true
+  },
+  "no_mutation_checks": {
+    "source_code_changes": false,
+    "b05_changed": false,
+    "c05_changed": false,
+    "f03_run": false,
+    "canonical_main_mutated": false,
+    "portfolio_admin_refs_mutated": false,
+    "candidate_files_modified_by_verifier": false
+  },
+  "limitations": ["Remote refs are the local observed remote-tracking refs; this read-only lane did not fetch or push."],
+  "disposition": "Authority candidate verified. Memo is the only lane-owned change; no candidate files, source code, B05/C05 state, canonical main, or admin refs were modified."
+}

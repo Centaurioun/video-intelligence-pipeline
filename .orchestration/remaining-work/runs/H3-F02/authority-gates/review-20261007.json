@@ -1,0 +1,39 @@
+{
+  "schema_version": "rw-f02-authority-review.v1",
+  "lane_id": "RW-F02-AUTHORITY-REVIEW-20261007-01",
+  "base_sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+  "base_tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b",
+  "authority_base_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+  "authority_base_tree": "82929257317d7327b5f60420b0c29364a8627dd7",
+  "execution_parent_sha": "a83f14b7c09a6dea6fb99560dbc5d17cbeab4e2b",
+  "canonical_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+  "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+  "evidence_head_sha": "0c21c2cecc5169cc40c6d23618e33dda1c7f8474",
+  "branch": "review/p0a-f02-authority-reconciliation-20261007",
+  "disposition": "APPROVE",
+  "findings": [],
+  "evidence": {
+    "authority_successor": {
+      "path": "git log --graph and .orchestration/remaining-work/runs/H3-F02/authority-reconciliation.json",
+      "values": "HEAD 2b75644 is child of execution parent a83f14b; a83f14b is child of authority base 2c236fe; origin/main remains 3db82669"
+    },
+    "candidate_identity_and_evidence_separation": {
+      "paths": [".orchestration/remaining-work/runs/H3-F02/authority-reconciliation.json", ".orchestration/remaining-work/runs/H3-F02/candidate-disposition.json", ".orchestration/remaining-work/runs/H3-F02/review-generation-2/review.json", ".orchestration/remaining-work/runs/H3-F02/verification/candidate-generation-2/verification.json", ".orchestration/remaining-work/runs/H3-F02/durable-f03-handoff.json"],
+      "values": "Candidate 83bfb1732e18d58688a008fae27785c9f6c6e4ee tree a4bcb06e8b7885da045d525ff25c14529007c7d0; evidence head 0c21c2cecc5169cc40c6d23618e33dda1c7f8474. Disposition ACCEPTED, independent review APPROVE, exact verification VERIFIED_PASS with 60 passed, and F03 handoff READY_FOR_F03_INTAKE all bind candidate SHA/tree."
+    },
+    "dependencies_contracts_and_state": {
+      "paths": [".orchestration/remaining-work/atlas/atlas.json", ".orchestration/remaining-work/atlas/progress.json", ".orchestration/remaining-work/runs/H3-F02/authority-reconciliation.json", ".orchestration/remaining-work/runs/H3-F02/launch-overlay.json on evidence head 0c21c2ce"],
+      "values": "F01, C04, E05 remain VERIFIED; F02 is VERIFIED and F03 READY by its sole HARD_BUILD_DEPENDENCY on F02. All nine frozen-overlay fingerprints equal both F02 consumed fingerprints and current Atlas contract_registry values: gate2_synthetic_candidate=88bff2e1be00bf3717a48c00a3529cabce3d16b5; persistent_index_attempt4=279c585d62becee5d369077c063d634fe54524a5; real_source_fvs_reconciliation=18f4817073e24a24661bdb8e8f49fb0c5fdf2d22; canonical_contracts=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b; resource_policy_v5=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9; gate2_faults_candidate=5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1; gate2_workload_candidate=07a009b09890f7bede1087874e9242e064d8aacb; gate2_model_candidate=b3808a664c4e78a504d642c734277bbf833bdb3d; gate2_experiments_candidate=0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c."
+    },
+    "evidence_boundary_and_b05_c05": {
+      "paths": [".orchestration/remaining-work/runs/H3-F02/authority-reconciliation.json", ".orchestration/remaining-work/runs/H3-F02/durable-f03-handoff.json", ".orchestration/remaining-work/atlas/atlas.json", ".orchestration/remaining-work/atlas/progress.json"],
+      "values": "Real Gate-2 outcome, M4 readiness, Gate promotion, and archive-scale readiness are NOT_OBSERVED; F02 evidence is synthetic/generated only; F03 execution_started=false and f03_executed=false. B05 remains READY with candidate_generation=null and launch_authorized=false; C05 remains PLANNED with candidate_generation=null and dependencies C04/B05."
+    },
+    "scope_refs_and_arithmetic": {
+      "paths": ["git diff --name-status 2c236fe18b07dba26e3f61e568e53bf5cd12b4df..HEAD", ".orchestration/remaining-work/runs/H3-F02/authority-reconciliation.json", ".orchestration/remaining-work/atlas/progress.json", "docs/agent-runs/run-20261007-p0a-current-main-successor/authority-bootstrap-receipt.json"],
+      "values": "Authority diff changes only Atlas, progress, and F02/authority receipt metadata. HEAD lacks src/gate2/faults.py; canonical-main diff has no src/gate2 changes. Source-authority mutation is recorded false; authority branch is unchanged at 2c236fe. Progress arithmetic is coherent: BUILD_GREEN 71 consists of VERIFIED 68 plus 3 BUILD_GREEN-not-verified; VERIFIED 68 + READY 9 + PLANNED/BLOCKED 20 + remaining BUILD_GREEN 3 = baseline 100. Published progress percentages equal their numerators."
+    }
+  },
+  "memo_commit_sha": "RECORDED_IN_LANE_HANDOFF_AFTER_COMMIT"
+}

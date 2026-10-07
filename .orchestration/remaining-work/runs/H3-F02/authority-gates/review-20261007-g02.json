@@ -1,0 +1,82 @@
+{
+  "schema_version": "rw-f02-authority-review.v1",
+  "lane_id": "RW-F02-AUTHORITY-REVIEW-20261007-02",
+  "authority_candidate_sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+  "authority_candidate_tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b",
+  "product_candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+  "product_candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+  "authority_base_sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+  "authority_base_tree": "82929257317d7327b5f60420b0c29364a8627dd7",
+  "canonical_main_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+  "canonical_main_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+  "disposition": "APPROVE",
+  "findings": [
+    {
+      "id": "F02-AUTH-01",
+      "result": "PASS",
+      "summary": "Authority base is an ancestor of execution parent; parent is an ancestor of exact authority candidate. Candidate records canonical main at the supplied SHA/tree and does not mutate it."
+    },
+    {
+      "id": "F02-AUTH-02",
+      "result": "PASS",
+      "summary": "Accepted F02 product identity is 83bfb1732e18d58688a008fae27785c9f6c6e4ee / a4bcb06e8b7885da045d525ff25c14529007c7d0, distinct from evidence-only head 0c21c2cecc5169cc40c6d23618e33dda1c7f8474. Disposition, APPROVE review, VERIFIED_PASS verification with 60 passed, and F03 handoff all bind the product SHA/tree."
+    },
+    {
+      "id": "F02-AUTH-03",
+      "result": "PASS",
+      "summary": "H3-F01, H3-C04, and H3-E05 remain VERIFIED. All nine consumed fingerprints in the authority record equal the Atlas contract registry values and frozen F02 launch overlay values; no consumed delta is recorded."
+    },
+    {
+      "id": "F02-AUTH-04",
+      "result": "PASS",
+      "summary": "Atlas marks H3-F02 VERIFIED and H3-F03 READY with HARD_BUILD_DEPENDENCY derivation; F03 execution_started and handoff f03_executed are false. Evidence explicitly leaves real Gate-2 workload outcome, M4 readiness, Gate promotion, and archive-scale readiness NOT_OBSERVED."
+    },
+    {
+      "id": "F02-AUTH-05",
+      "result": "PASS",
+      "summary": "H3-B05 remains READY with no candidate generation and launch_authorized false; H3-C05 remains PLANNED and dependency-locked. Portfolio admin/source authority ref and contract registry are unchanged."
+    },
+    {
+      "id": "F02-AUTH-06",
+      "result": "PASS",
+      "summary": "Authority candidate changes only Atlas/progress and F02 authority/disposition/review/verification/handoff records; no product source code is included and no contract fingerprint changes."
+    },
+    {
+      "id": "F02-AUTH-07",
+      "result": "PASS",
+      "summary": "Progress arithmetic follows the existing root convention: build_green=VERIFIED+VERIFY_READY+BUILD_GREEN; verified=VERIFIED; ready=READY; planned_or_blocked=PLANNED plus blocked classes. Prior root was 69/66/9/22 with H3-F02 READY; candidate is 71/68/9/20 with ready IDs H3-A03,H3-B05,H3-F03."
+    }
+  ],
+  "evidence": {
+    "candidate_diff_parent": "a83f14b7c09a6dea6fb99560dbc5d17cbeab4e2b",
+    "candidate_changed_paths": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/progress.json",
+      ".orchestration/remaining-work/runs/H3-F02/authority-reconciliation.json",
+      ".orchestration/remaining-work/runs/H3-F02/candidate-disposition.json",
+      ".orchestration/remaining-work/runs/H3-F02/durable-f03-handoff.json",
+      ".orchestration/remaining-work/runs/H3-F02/review-generation-2/review.json",
+      ".orchestration/remaining-work/runs/H3-F02/verification/candidate-generation-2/verification.json"
+    ],
+    "f02_evidence_head_sha": "0c21c2cecc5169cc40c6d23618e33dda1c7f8474",
+    "focused_verification": "VERIFIED_PASS; 60 passed in 0.04s; py_compile, diff, scope, scoped secret scan PASS; fault injector nondeterminism/network scan NO_MATCHES",
+    "authority_fingerprints": {
+      "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+      "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+      "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "gate2_faults_candidate": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+      "gate2_workload_candidate": "07a009b09890f7bede1087874e9242e064d8aacb",
+      "gate2_model_candidate": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+      "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+    },
+    "progress_before": {"build_green": 69, "verified": 66, "ready": 9, "planned_or_blocked": 22, "ready_ids": ["H3-A03", "H3-B05", "H3-F02"]},
+    "progress_after": {"build_green": 71, "verified": 68, "ready": 9, "planned_or_blocked": 20, "ready_ids": ["H3-A03", "H3-B05", "H3-F03"]},
+    "candidate_main_ref_observed": "refs/remotes/origin/main",
+    "candidate_main_matches_declared": true
+  },
+  "branch": "review/p0a-f02-authority-reconciliation-20261007-g02",
+  "head_sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+  "memo_path": ".orchestration/remaining-work/runs/H3-F02/authority-gates/review-20261007-g02.json"
+}

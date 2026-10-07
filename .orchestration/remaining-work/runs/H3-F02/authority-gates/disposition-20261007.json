@@ -1,0 +1,71 @@
+{
+  "schema_version": "rw-f02-authority-gate-disposition.v1",
+  "status": "BOTH_INDEPENDENT_GATES_PASS",
+  "authority_candidate": {
+    "sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+    "tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b"
+  },
+  "product_candidate": {
+    "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+  },
+  "review": {
+    "result": "APPROVE",
+    "ref": ".orchestration/remaining-work/runs/H3-F02/authority-gates/review-20261007-g02.json",
+    "lane_id": "RW-F02-AUTHORITY-REVIEW-20261007-02",
+    "branch": "review/p0a-f02-authority-reconciliation-20261007-g02",
+    "lane_commit": "b7fc331e76292b131f2b208455c6d1d6dab908aa"
+  },
+  "exact_verification": {
+    "result": "VERIFIED_PASS",
+    "ref": ".orchestration/remaining-work/runs/H3-F02/authority-gates/exact-verification-20261007-g02.json",
+    "lane_id": "RW-F02-AUTHORITY-VERIFY-20261007-02",
+    "branch": "verify/p0a-f02-authority-reconciliation-20261007-g02",
+    "lane_commit": "1519f5b5f78e0fdab1bd989b1daaf56c7edf56c3",
+    "atlas_verifier": "ATLAS-VERIFY status=PASS"
+  },
+  "same_candidate_binding": true,
+  "superseded_gate_attempts": [
+    {
+      "ref": ".orchestration/remaining-work/runs/H3-F02/authority-gates/review-20261007.json",
+      "result": "NOT_ACCEPTED_AS_GATE",
+      "reason": "Memo candidate_sha field bound the F02 product candidate rather than the exact authority-reconciliation candidate; superseded by review-20261007-g02.json."
+    },
+    {
+      "ref": ".orchestration/remaining-work/runs/H3-F02/authority-gates/exact-verification-20261007.json",
+      "result": "VERIFIED_FAIL_NEEDS_WORK",
+      "reason": "Verifier used an incorrect progress grouping. Existing convention derives build_green from VERIFIED+VERIFY_READY+BUILD_GREEN and excludes VERIFY_READY from planned/blocked; superseded by exact-verification-20261007-g02.json after fresh exact verification."
+    }
+  ],
+  "pre_push_checks": {
+    "atlas_verifier": "PASS on frozen authority candidate",
+    "diff_check": "PASS",
+    "tracked_secret_audit": {
+      "result": "PASS_NO_MATCHES",
+      "command": "git grep --cached with repository high-confidence credential patterns"
+    },
+    "workspace_verifier": {
+      "command": "scripts/verify-workspace.sh",
+      "exit_code": 1,
+      "result": "FAIL_WITH_BASELINE_AND_CONTEXTUAL_FINDINGS; no candidate-caused finding identified",
+      "findings": [
+        "local branch is not main (isolated execution candidate lane)",
+        "reference-pack source/map integrity check failed (inputs unavailable in this environment)",
+        "prototype .env.local is absent or not ignored",
+        "source authorization denies src/vip_fvs/multi_source_index.py",
+        "source authorization denies src/vip_fvs/multi_source_lifecycle.py",
+        "source authorization denies src/vip_fvs/multi_source_recovery.py",
+        "source authorization denies src/vip_fvs/semantic_index.py"
+      ],
+      "candidate_scope_review": "Frozen authority diff changes only Atlas/progress and F02 receipt metadata; no source paths or reference-pack inputs changed. Four source-auth denials are pre-existing B05 dependency findings."
+    }
+  },
+  "observed_before_push": {
+    "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "origin_authority": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+    "origin_portfolio_bootstrap": "032ff5a01ba16fe73b76fec5ddda4c461c71d22c",
+    "origin_execution_branch": "a83f14b7c09a6dea6fb99560dbc5d17cbeab4e2b",
+    "canonical_main_mutated": false,
+    "portfolio_admin_ref_mutated": false
+  }
+}

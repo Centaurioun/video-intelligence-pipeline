@@ -1,0 +1,252 @@
+{
+  "schema_version": "rw-f02-authority-verification.v1",
+  "lane_id": "RW-F02-AUTHORITY-VERIFY-20261007-01",
+  "candidate_sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+  "candidate_tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b",
+  "f02_product_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+  "f02_product_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+  "verdict": "VERIFIED_FAIL/NEEDS_WORK",
+  "checks": [
+    {
+      "check": "exact_candidate_identity",
+      "result": "PASS",
+      "details": {
+        "sha": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+        "tree": "00e32db82e6d6e6acacf702f5dfba1a97bf5af1b"
+      }
+    },
+    {
+      "check": "authority_and_main_refs",
+      "result": "PASS",
+      "details": {
+        "authority": {
+          "ref": "refs/heads/controller/remaining-work/authoritative",
+          "sha": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df",
+          "tree": "82929257317d7327b5f60420b0c29364a8627dd7"
+        },
+        "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+        "origin_authority": "2c236fe18b07dba26e3f61e568e53bf5cd12b4df"
+      }
+    },
+    {
+      "check": "portfolio_bootstrap_anchor",
+      "result": "PASS",
+      "details": {
+        "commit": "032ff5a01ba16fe73b76fec5ddda4c461c71d22c",
+        "type": "commit"
+      }
+    },
+    {
+      "check": "product_identity_and_evidence_separation",
+      "result": "PASS",
+      "details": {
+        "product_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "product_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+        "evidence_head": {
+          "sha": "0c21c2cecc5169cc40c6d23618e33dda1c7f8474",
+          "role": "DURABLE_DISPOSITION_AND_HANDOFF_EVIDENCE_ONLY_NOT_PRODUCT_CANDIDATE"
+        }
+      }
+    },
+    {
+      "check": "all_f02_records_bind_product",
+      "result": "PASS",
+      "details": {
+        "disposition": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "review": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "verification": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "handoff": "83bfb1732e18d58688a008fae27785c9f6c6e4ee"
+      }
+    },
+    {
+      "check": "review_and_verification",
+      "result": "PASS",
+      "details": {
+        "review": "APPROVE",
+        "verification": "VERIFIED_PASS",
+        "focused_result": "60 passed in 0.04s"
+      }
+    },
+    {
+      "check": "prior_h3_verified",
+      "result": "PASS",
+      "details": {
+        "H3-F01": "VERIFIED",
+        "H3-C04": "VERIFIED",
+        "H3-E05": "VERIFIED"
+      }
+    },
+    {
+      "check": "nine_consumed_fingerprints_current",
+      "result": "PASS",
+      "details": {
+        "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+        "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+        "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+        "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+        "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+        "gate2_faults_candidate": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+        "gate2_workload_candidate": "07a009b09890f7bede1087874e9242e064d8aacb",
+        "gate2_model_candidate": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+        "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+      }
+    },
+    {
+      "check": "f03_ready_dependency_derivation",
+      "result": "PASS",
+      "details": {
+        "state": "READY",
+        "dependencies": [
+          {
+            "node_id": "H3-F02",
+            "kind": "HARD_BUILD_DEPENDENCY"
+          }
+        ]
+      }
+    },
+    {
+      "check": "progress_arithmetic_and_ready_ids",
+      "result": "FAIL",
+      "details": {
+        "computed": {
+          "build_green_weight": 0,
+          "verified_weight": 68,
+          "ready_weight": 9,
+          "planned_or_blocked_weight": 23
+        },
+        "recorded": {
+          "build_green_weight": 71.0,
+          "verified_weight": 68.0,
+          "ready_weight": 9.0,
+          "planned_or_blocked_weight": 20.0
+        },
+        "ready_ids": [
+          "H3-A03",
+          "H3-B05",
+          "H3-F03"
+        ]
+      }
+    },
+    {
+      "check": "evidence_boundary_and_f03_not_executed",
+      "result": "PASS",
+      "details": {
+        "real_gate2_workload_outcome": "NOT_OBSERVED",
+        "m4_readiness": "NOT_OBSERVED",
+        "gate_promotion": "NOT_OBSERVED",
+        "archive_scale_readiness": "NOT_OBSERVED"
+      }
+    },
+    {
+      "check": "b05_c05_preserved",
+      "result": "PASS",
+      "details": {
+        "b05_state": "READY",
+        "launch_authorized": false,
+        "c05_state": "PLANNED",
+        "c05_dependencies": [
+          {
+            "node_id": "H3-C04",
+            "kind": "HARD_BUILD_DEPENDENCY"
+          },
+          {
+            "node_id": "H3-B05",
+            "kind": "HARD_BUILD_DEPENDENCY"
+          }
+        ]
+      }
+    },
+    {
+      "check": "no_product_source_path_changes",
+      "result": "PASS",
+      "details": {
+        "changed_paths": [
+          ".orchestration/remaining-work/atlas/atlas.json",
+          ".orchestration/remaining-work/atlas/progress.json",
+          ".orchestration/remaining-work/runs/H3-F02/authority-reconciliation.json",
+          ".orchestration/remaining-work/runs/H3-F02/candidate-disposition.json",
+          ".orchestration/remaining-work/runs/H3-F02/durable-f03-handoff.json",
+          ".orchestration/remaining-work/runs/H3-F02/review-generation-2/review.json",
+          ".orchestration/remaining-work/runs/H3-F02/verification/candidate-generation-2/verification.json"
+        ],
+        "product_source_changes": []
+      }
+    },
+    {
+      "check": "main_authority_refs_unchanged",
+      "result": "PASS",
+      "details": {
+        "main": {
+          "ref": "refs/heads/main",
+          "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+          "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+          "unchanged_by_this_reconciliation": true
+        },
+        "preservation": {
+          "b05": {
+            "state": "READY",
+            "candidate_generation": null,
+            "launch_authorized": false
+          },
+          "c05": {
+            "state": "PLANNED",
+            "candidate_generation": null,
+            "locked_by_dependencies": [
+              "H3-C04",
+              "H3-B05"
+            ]
+          },
+          "contract_registry_unchanged": true,
+          "product_code_materialized": false,
+          "canonical_main_mutated": false,
+          "portfolio_admin_source_authority_ref_mutated": false
+        }
+      }
+    },
+    {
+      "check": "b05_c05_candidate_path_unchanged",
+      "result": "PASS",
+      "details": {
+        "B05/C05 prompt diff": "none"
+      }
+    }
+  ],
+  "commands": [
+    "git rev-parse HEAD",
+    "git rev-parse HEAD^{tree}",
+    "PYTHONPATH=src:. scripts/verify-remaining-work-atlas.py --require-prompt-metadata",
+    "git diff --name-only 2b75644^ 2b75644",
+    "git diff --quiet 2b75644^ 2b75644 -- .orchestration/remaining-work/prompts/H3-B05 .orchestration/remaining-work/prompts/H3-C05"
+  ],
+  "atlas_verifier_output": "ATLAS-VERIFY status=PASS atlas=/private/tmp/f02-authority-verify-20261007/.orchestration/remaining-work/atlas/atlas.json",
+  "canonical_main_unchanged_proof": {
+    "origin_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "expected": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "reconciliation_flag": true
+  },
+  "b05_c05_preservation": {
+    "B05_state": "READY",
+    "B05_launch_authorized": false,
+    "C05_state": "PLANNED",
+    "C05_dependencies": [
+      {
+        "node_id": "H3-C04",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-B05",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ]
+  },
+  "evidence_refs": {
+    "execution_product": "refs/remotes/origin/execution/h3-f02-synthetic-recovery-20261007",
+    "evidence_head": "0c21c2cecc5169cc40c6d23618e33dda1c7f8474",
+    "authority_ref": "refs/heads/controller/remaining-work/authoritative",
+    "canonical_main_ref": "refs/heads/main",
+    "portfolio_bootstrap_commit": "032ff5a01ba16fe73b76fec5ddda4c461c71d22c"
+  },
+  "blockers": [
+    "progress_arithmetic_and_ready_ids"
+  ]
+}
