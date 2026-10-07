@@ -133,3 +133,13 @@ def test_historical_attempt4_cannot_be_a_current_measurement(bound_pair):
     evidence["observations"][0]["carrier_path"] = "persistent-index/attempt-4.json"
     evidence["observations"][0]["dependency_id"] = "persistent_index_attempt4"
     assert not verify_evidence(evidence, contract, carrier_root=root)["verified"]
+
+
+def test_dependency_source_must_be_pinned_or_a_pinned_composite(bound_pair):
+    contract, evidence, root = bound_pair
+    evidence["observations"][0]["dependency_id"] = "F01+F02"
+    assert verify_evidence(evidence, contract, carrier_root=root)["verified"]
+    evidence["observations"][0]["dependency_id"] = "F03"
+    result = verify_evidence(evidence, contract, carrier_root=root)
+    assert result["verified"] is False
+    assert any("unknown dependency source" in error for error in result["errors"])

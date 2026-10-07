@@ -1,0 +1,44 @@
+{
+  "schema_version": "h3-f03-feature-review.v1",
+  "task": "H3_F03_SCALE_RESTART_MECHANISM_DISPOSITION_EXECUTION",
+  "lane_id": "H3-F03-FINAL-FEATURE-REVIEW-20261007",
+  "candidate": {
+    "sha": "695928bc95b0f23785d79c9512856aecd57c0d10",
+    "tree": "2b35ee6d980550171b29a9acad708f143bdfad4e",
+    "worktree": "/private/tmp/h3-f03-review-final-20261007",
+    "working_tree_before_memo": "CLEAN"
+  },
+  "disposition": "REJECT",
+  "findings": [
+    {
+      "id": "H3-F03-REVIEW-001",
+      "severity": "HIGH",
+      "path": "src/gate2/cli.py",
+      "lines": "15-20,102-108",
+      "finding": "Successful decide output always includes evidence_scope, but schemas/gate2/disposition.json sets additionalProperties=false and does not declare evidence_scope. Therefore every emitted decision document violates the required closed disposition schema, even when the business disposition is otherwise valid.",
+      "required_action": "Emit only schema-declared output fields (or make an explicitly authorized schema change and update its contract/tests); validate the actual serialized CLI result against the schema."
+    },
+    {
+      "id": "H3-F03-REVIEW-002",
+      "severity": "HIGH",
+      "path": "src/gate2/cli.py",
+      "lines": "38-72",
+      "finding": "The CLI accepts a normalized f03-evidence.v1 envelope, while the only produced current evidence is measurement.json with schema h3-f03.measurement-receipt.v1. The receipt measurements do not contain the normalized envelope's dependency_heads, candidate object, or per-observation preregistration_digest; it stores candidate_sha/tree and uses dependencies/preregistration metadata at receipt level. No converter or executable integration path joins this exact receipt to the verifier and decision engine. Thus current measured carriers cannot be consumed by the delivered CLI as-is, and the receipt-to-disposition contract is unproven.",
+      "required_action": "Provide a deterministic receipt-to-envelope adapter that preserves/binds exact dependency and candidate identities and preregistration/freeze semantics, then exercise the real receipt through verifier, decision, and JSON Schema validation."
+    }
+  ],
+  "checks": {
+    "frozen_core_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+    "measurement_receipt_scope": "synthetic_generated_only",
+    "measured_carrier_digests": "present in receipt; verifier has carrier_root real-content hash and value/unit checks",
+    "not_observed": "receipt records peak_memory and materialization_latency honestly as null NOT_OBSERVED; verifier permits null/no-carrier representation",
+    "mechanism_adoption": "decision code hardcodes adoption false and CLI maps that to schema field adopted=false; no infrastructure is adopted",
+    "path_safety": "carrier_root containment check rejects absolute and resolved escaping paths"
+  },
+  "tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_decision.py tests/gate2/unit/test_verify.py tests/gate2/integration/test_cli.py tests/gate2/integration/test_scale_restart_decision.py",
+    "result": "34 passed",
+    "qualification": "Passing tests do not cover schema validation of actual CLI success output or receipt-to-envelope integration; CLI success test mocks both verifier and decision."
+  },
+  "memo_path": ".orchestration/remaining-work/runs/H3-F03/final-review/review.json"
+}

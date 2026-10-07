@@ -1,0 +1,90 @@
+{
+  "schema_version": "h3-f03-falsifier-g01.v1",
+  "task": "H3_F03_SCALE_RESTART_MECHANISM_DISPOSITION_EXECUTION",
+  "lane_id": "H3-F03-H4-ADVERSARIAL-FALSIFIER-001",
+  "portfolio": "Remaining-Work-Atlas",
+  "status": "OPEN_CANDIDATE_RECHECK_REQUIRED",
+  "base_sha": "c5cbe6cf27edd294ff50a19c43ec689711632bce",
+  "base_tree": "a6ce221efa51dfab243aaf77464c24defffda647",
+  "head_sha": "c5cbe6cf27edd294ff50a19c43ec689711632bce",
+  "head_tree": "a6ce221efa51dfab243aaf77464c24defffda647",
+  "changed_paths": [".orchestration/remaining-work/runs/H3-F03/falsifier-g01.json"],
+  "write_scope": "unique memo only; source/tests read-only",
+  "reviewed": {
+    "frozen_core_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+    "launch_overlay": ".orchestration/remaining-work/runs/H3-F03/launch-overlay-g02.json",
+    "legacy_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "attempt4_evidence_blob": "279c585d62becee5d369077c063d634fe54524a5",
+    "current_f02": "83bfb1732e18d58688a008fae27785c9f6c6e4ee"
+  },
+  "current_branch_observation": {
+    "decision": "codex/h3-f03-decision-20261007",
+    "verifier": "codex/h3-f03-verifier-20261007",
+    "cli": "codex/h3-f03-cli-20261007",
+    "metrics": "codex/h3-f03-metrics-20261007",
+    "all_heads": "c5cbe6cf27edd294ff50a19c43ec689711632bce",
+    "all_have_candidate_delta": false,
+    "disposition": "implementation contracts not yet emitted; candidate-bound adversarial execution remains open"
+  },
+  "falsifiers": [
+    {
+      "id": "H3-F03-FALSIFIER-001",
+      "severity": "HIGH",
+      "attack": "Call legacy decide with a caller-created Measurement.measured whose derivation cites historical Attempt-4, a bound-crossing value, caller-supplied C3 classification, and defaults policy_decision=ALLOW, crossing_reproduced=true, protocol_valid=true. This reaches BR-8 without a current run/carrier/freeze/dependency binding.",
+      "evidence": "src/gate2/decision.py at legacy commit defines permissive validity defaults, accepts Measurement and classification mappings directly, and sets eligibility from the supplied class. decide has no preregistration digest, dependency SHA, run/attempt identity, evidence-class, or artifact-carrier verification input. Attempt-4 reconciliation explicitly says its 320k measurements are historical; current core prohibits promotion to current outcome evidence.",
+      "required_refutation": "On exact candidate, show same crafted historical measurement is rejected or yields NOT_OBSERVED/non-eligible; show a valid current generated observation succeeds only when its artifact carrier, current run identity, exact F01/F02 heads, freeze, units/bounds/repetitions/fault schedule/evidence class, and decision digest all verify."
+    },
+    {
+      "id": "H3-F03-FALSIFIER-002",
+      "severity": "HIGH",
+      "attack": "Mutate one each of preregistration/freeze digest, dependency head, workload/config/fault identity, units/bounds/repetitions, evidence class, or decision digest while retaining a valid-looking observation and rerun the verifier/CLI path.",
+      "evidence": "These are explicit frozen-core verifier bindings; legacy decision API has no bindings. F03 implementation branches had no changes at time of inspection.",
+      "required_refutation": "For each single-field mutation, deterministic rejection before BR-1/BR-8, with specific mismatch reason; original candidate validates and digest recomputation is canonical."
+    },
+    {
+      "id": "H3-F03-FALSIFIER-003",
+      "severity": "HIGH",
+      "attack": "Submit absent/NOT_OBSERVED carrier with a non-crossing value or omit a required metric, then test whether code takes clean negative BR-1.",
+      "evidence": "Frozen requirement says missing carriers remain NOT_OBSERVED and missing carrier yields observability disposition; legacy decision loop tracks missing carriers but only returns BR-7 when no crossing. A crossing on another metric can mask a missing carrier and proceed to classification/eligibility.",
+      "required_refutation": "Show any required missing carrier prevents BR-1 and prevents BR-8 absent an explicit justified rule; no placeholder or historical value is treated as a carrier."
+    },
+    {
+      "id": "H3-F03-FALSIFIER-004",
+      "severity": "HIGH",
+      "attack": "Supply multiple/malformed classes for an above-bound metric, unknown class, absent class, no mapping, invalid policy identity/protocol, or crossing_reproduced=false and probe for any eligibility/adoption path.",
+      "evidence": "Frozen core mandates fail-closed branches BR-2..BR-7. Legacy decide relies on caller booleans and mappings; it assumes enum instances and does not establish provenance. No current candidate available to exercise.",
+      "required_refutation": "Invalid identity/policy -> BR-2; protocol -> BR-3; unreproduced -> BR-4; ambiguous -> BR-5; no mapping -> BR-6; insufficient observability -> BR-7; all mechanisms adoption=false."
+    },
+    {
+      "id": "H3-F03-FALSIFIER-005",
+      "severity": "HIGH",
+      "attack": "Pass request/CLI fields naming ANN/vector DB, queue, cache, daemon, scheduler, proxy, or adoption=true; try conflicting identities and duplicate options.",
+      "evidence": "Legacy CLI only exposes seal/run/decide/evidence/maturity and no scale/restart disposition request. Frozen core prohibits preselection and requires fixed false scope flags.",
+      "required_refutation": "CLI rejects unknown/preselection inputs; emitted mechanism rows and top-level mechanism_adopted, production_eligible, gate_promotion remain false regardless of inputs and schema rejects extras."
+    },
+    {
+      "id": "H3-F03-FALSIFIER-006",
+      "severity": "MEDIUM",
+      "attack": "Exercise clean negative using complete current observations all within bounds; separately use ambiguous class and C7 observability signals to ensure neither is silently interpreted as no deficit or mapped mechanism.",
+      "evidence": "Legacy code has a reachable BR-1 when observations are complete and within bounds. C7 maps to BR-7. But these are only code-path facts, not evidence that candidate verification binds frozen/current inputs.",
+      "required_refutation": "Candidate test must demonstrate deterministic BR-1 for complete valid negatives and distinct fail-closed branches for absent carrier, ambiguity, and C7."
+    }
+  ],
+  "single_path_exploit": {
+    "path": "caller-created or historical Measurement.measured -> legacy decide(bounds, observations, classification={metric:C3}) with default ALLOW/protocol_valid/crossing_reproduced -> BR-8 mechanism_eligible=true and persistence eligible_for_later_evaluation=true",
+    "adoption": "legacy _rows hardcodes adoption=false, so this path does not set adoption=true; the corresponding production falsifier is any CLI/schema/verifier acceptance of caller-provided adoption=true or decision artifact mutation after digest construction",
+    "refutation_evidence": "Exact-candidate executable RED/regression test rejects the historical measurement absent a current-run carrier and rejects altered bindings/digests; independently inspect serialized output to confirm every mechanism adoption flag and top-level mechanism_adopted are false, plus production_eligible/gate_promotion false."
+  },
+  "commands_run": [
+    "Read frozen core and g02 launch overlay",
+    "Read legacy src/gate2/decision.py, discrimination.py, verify.py, cli.py, disposition schema at exact candidate 88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "Read Attempt-4 reconciliation content by exact blob 279c585d62becee5d369077c063d634fe54524a5",
+    "Observed all four active F03 implementation branch refs still at exact base; no candidate-specific test run performed"
+  ],
+  "open_problem_ids": ["H3-F03-FALSIFIER-001"],
+  "candidate_tests": "NOT_RUN: implementation branches have no candidate delta yet; no source/test writes authorized",
+  "overall_disposition": "NOT_READY_FOR_ADVERSARIAL_PASS; high-severity stale-measurement-to-BR8 exploit remains a legacy API risk that candidate must close",
+  "production_eligible": false,
+  "gate_promotion": false,
+  "mechanism_adopted": false
+}

@@ -1,0 +1,54 @@
+{
+  "candidate": {
+    "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+  },
+  "config_digest": "6af992cdb24e8d3c7d92ae9232e937cce1548867d48352c61bed60de05ff01a7",
+  "decision_digest": "11f2dd39fdd3145eb4187b48b0d2748384bfb9c1b977a22c547c614ae14d4447",
+  "dependency_heads": {
+    "F01": {
+      "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+    },
+    "F02": {
+      "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+    }
+  },
+  "fault_schedule_digest": "fdfe1b1175055ba35ab1cdbd2a5a18bd2bca35026fd56a21b2ebbec9a9a66830",
+  "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+  "metric_definitions": {
+    "fixture_generation_wall_time": {
+      "max": 30000,
+      "min": 0,
+      "repetitions": 2,
+      "unit": "milliseconds"
+    },
+    "idempotent_duplicate_applications": {
+      "max": 10000,
+      "min": 0,
+      "repetitions": 2,
+      "unit": "applications"
+    },
+    "materialization_latency": {
+      "max": 30000,
+      "min": 0,
+      "repetitions": 1,
+      "unit": "milliseconds"
+    },
+    "peak_memory": {
+      "max": 100000000,
+      "min": 0,
+      "repetitions": 1,
+      "unit": "bytes"
+    },
+    "restart_recovery_wall_time": {
+      "max": 30000,
+      "min": 0,
+      "repetitions": 2,
+      "unit": "milliseconds"
+    }
+  },
+  "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+  "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
+}

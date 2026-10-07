@@ -12,7 +12,6 @@ from gate2 import cli
 
 
 SAFETY = {
-    "evidence_scope": "synthetic_generated",
     "production_eligible": False,
     "gate_promotion": False,
     "mechanism_adopted": False,

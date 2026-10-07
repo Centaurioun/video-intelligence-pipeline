@@ -1,0 +1,60 @@
+{
+  "disposition": "BR-7",
+  "disposition_digest": "11f2dd39fdd3145eb4187b48b0d2748384bfb9c1b977a22c547c614ae14d4447",
+  "gate_promotion": false,
+  "mechanism_adopted": false,
+  "mechanism_eligible": false,
+  "mechanisms": [
+    {
+      "adopted": false,
+      "eligible_later": false,
+      "name": "persistence"
+    },
+    {
+      "adopted": false,
+      "eligible_later": false,
+      "name": "cache"
+    },
+    {
+      "adopted": false,
+      "eligible_later": false,
+      "name": "queue"
+    },
+    {
+      "adopted": false,
+      "eligible_later": false,
+      "name": "scheduler"
+    },
+    {
+      "adopted": false,
+      "eligible_later": false,
+      "name": "retry-backoff"
+    },
+    {
+      "adopted": false,
+      "eligible_later": false,
+      "name": "lease"
+    },
+    {
+      "adopted": false,
+      "eligible_later": false,
+      "name": "vector-persistence"
+    },
+    {
+      "adopted": false,
+      "eligible_later": false,
+      "name": "drive-materialization"
+    },
+    {
+      "adopted": false,
+      "eligible_later": false,
+      "name": "proxy-lifecycle"
+    }
+  ],
+  "notes": [
+    "one or more preregistered metric carriers are absent"
+  ],
+  "production_eligible": false,
+  "scope": "synthetic/generated",
+  "smallest_missing_mechanism": null
+}

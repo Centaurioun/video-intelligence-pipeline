@@ -117,6 +117,13 @@ def test_dependency_or_frozen_run_identity_mismatch_fails_closed():
     assert run(observations={"restart_recovery_ms": observation(workload_digest="f" * 64)}).disposition is Disposition.PROTOCOL_INVALID
 
 
+def test_joint_dependency_measurement_preserves_both_pinned_sources():
+    row = observation(dependency_id="H3-F01+H3-F02")
+    assert run(observations={"restart_recovery_ms": row}).disposition is Disposition.NO_DEFICIT_OBSERVED
+    row["dependency_id"] = "H3-F01+H3-F03"
+    assert run(observations={"restart_recovery_ms": row}).disposition is Disposition.PROTOCOL_INVALID
+
+
 def test_invalid_classification_and_invalid_bounds_fail_closed():
     result = run(observations={"restart_recovery_ms": observation(value=20)},
                  classification={"restart_recovery_ms": "C99"})

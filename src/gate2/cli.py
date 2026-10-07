@@ -13,7 +13,6 @@ from gate2.verify import verify_evidence
 
 
 SAFETY = {
-    "evidence_scope": "synthetic_generated",
     "production_eligible": False,
     "gate_promotion": False,
     "mechanism_adopted": False,
@@ -54,10 +53,11 @@ def cmd_decide(args: argparse.Namespace) -> int:
     repetitions: dict[str, int] = {}
     classes: dict[str, DeficitClass] = {}
     for metric, definition in definitions.items():
-        if not isinstance(definition, dict) or "deficit_class" not in definition:
-            raise ValueError(f"frozen definition for {metric} requires deficit_class")
+        if not isinstance(definition, dict):
+            raise ValueError(f"frozen definition for {metric} must be an object")
         try:
-            classes[metric] = DeficitClass(definition["deficit_class"])
+            if "deficit_class" in definition:
+                classes[metric] = DeficitClass(definition["deficit_class"])
             limits = definition.get("bounds", definition)
             bounds[metric] = float(limits["max"])
             repetitions[metric] = int(definition["repetitions"])
@@ -73,12 +73,14 @@ def cmd_decide(args: argparse.Namespace) -> int:
     if not verification.get("verified"):
         _write_json({"verified": False, "errors": verification.get("errors", []), **SAFETY})
         return 2
-    # Decision evaluation consumes verifier-bound rows. The decision engine
-    # uses its explicit H3-prefixed dependency vocabulary; the envelope keeps
-    # the launch contract's F01/F02 identifiers.
+    # Decision evaluation consumes verifier-bound rows. Preserve each row's
+    # dependency provenance while translating into the decision engine's
+    # explicit H3-prefixed vocabulary.
     for rows_for_metric in by_metric.values():
         for row in rows_for_metric:
-            row["dependency_id"] = "H3-F02"
+            row["dependency_id"] = "+".join(
+                f"H3-{part}" for part in row["dependency_id"].split("+")
+            )
     decision = decide(
         bounds=bounds,
         observations=by_metric,

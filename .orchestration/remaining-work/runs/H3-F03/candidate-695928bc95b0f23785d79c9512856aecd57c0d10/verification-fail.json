@@ -1,0 +1,89 @@
+{
+  "schema_version": "h3-f03-final-verification.v1",
+  "task_id": "H3-F03",
+  "lane_id": "H3-F03-FINAL-VERIFY-20261007",
+  "disposition": "VERIFIED_FAIL",
+  "candidate": {
+    "sha": "695928bc95b0f23785d79c9512856aecd57c0d10",
+    "tree": "2b35ee6d980550171b29a9acad708f143bdfad4e",
+    "worktree": "/private/tmp/h3-f03-verify-final-20261007",
+    "worktree_state": "CLEAN_BEFORE_MEMO"
+  },
+  "frozen_core": {
+    "path": ".orchestration/remaining-work/prompts/H3-F03/core.md",
+    "expected_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+    "observed_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+    "result": "PASS"
+  },
+  "checks": [
+    {
+      "check": "candidate_identity",
+      "result": "PASS",
+      "command": "git rev-parse HEAD && git rev-parse HEAD^{tree}",
+      "observed": "695928bc95b0f23785d79c9512856aecd57c0d10 / 2b35ee6d980550171b29a9acad708f143bdfad4e"
+    },
+    {
+      "check": "focused_gate2_tests",
+      "result": "PASS",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_decision.py tests/gate2/unit/test_verify.py tests/gate2/integration/test_cli.py tests/gate2/integration/test_scale_restart_decision.py",
+      "observed": "34 passed"
+    },
+    {
+      "check": "gate2_and_f02_recovery_regressions",
+      "result": "PASS",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2",
+      "observed": "119 passed; includes unit fault/workload and recovery apparatus tests"
+    },
+    {
+      "check": "persistent_index_regressions",
+      "result": "BLOCKED_ENVIRONMENT",
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests",
+      "observed": "202 passed, 10 skipped, 5 failed because torch is unavailable in the approved interpreter; failures are four embedding paths plus MPS session movement"
+    },
+    {
+      "check": "diff_whitespace",
+      "result": "PASS",
+      "command": "git diff --check 83bfb1732e18d58688a008fae27785c9f6c6e4ee..HEAD",
+      "observed": "no diagnostics"
+    },
+    {
+      "check": "secret_scan",
+      "result": "PASS",
+      "command": "gitleaks git --redact --no-banner --log-opts='83bfb1732e18d58688a008fae27785c9f6c6e4ee..HEAD' .",
+      "observed": "11 commits scanned; no leaks found"
+    }
+  ],
+  "blocking_findings": [
+    {
+      "id": "F03-VERIFY-001",
+      "severity": "BLOCKING",
+      "finding": "The measurement receipt has not been transformed into the CLI/verifier evidence envelope. The only receipt is measurement/metrics-001/measurement.json with schema h3-f03.measurement-receipt.v1 and measurements[]. It lacks the required f03-evidence.v1 envelope fields and per-row dependency_heads, candidate object, and preregistration_digest. No final evidence envelope or derived disposition artifact exists in the run directory, so no end-to-end decision over the actual measured carriers is demonstrated.",
+      "evidence": "find .orchestration/remaining-work/runs/H3-F03 -type f -name '*.json' lists measurement.json and raw carriers, but no f03-evidence.v1 envelope or CLI result. tests/gate2/integration/test_cli.py uses separate synthetic fixtures and monkeypatches verifier/decision in the deterministic output test."
+    },
+    {
+      "id": "F03-VERIFY-002",
+      "severity": "BLOCKING",
+      "finding": "The CLI output does not conform to the closed disposition schema. SAFETY injects evidence_scope, but schemas/gate2/disposition.json sets additionalProperties=false and does not declare evidence_scope. Therefore every successful decide result contains an undeclared property and fails schema validation. The CLI tests assert evidence_scope but do not validate the emitted object against the schema.",
+      "evidence": "src/gate2/cli.py SAFETY and result construction; schemas/gate2/disposition.json closed properties; tests/gate2/integration/test_cli.py lacks schema validation."
+    },
+    {
+      "id": "F03-VERIFY-003",
+      "severity": "BLOCKING",
+      "finding": "CLI decision rewrites every observation dependency_id to H3-F02, including measurements attributed by the receipt to F01+F02. This discards source identity rather than verifying/normalizing it and can misbind evidence. The verifier also does not require observation dependency_id to name a pinned dependency or bind candidate_sha/tree to that dependency; it checks the top-level candidate object but the receipt uses per-row source fields.",
+      "evidence": "src/gate2/cli.py loop assigning row['dependency_id']='H3-F02'; src/gate2/verify.py does not validate dependency_id against dependency_heads."
+    },
+    {
+      "id": "F03-VERIFY-004",
+      "severity": "BLOCKING",
+      "finding": "The measured receipt declares only three observed metrics, while peak_memory and materialization_latency are NOT_OBSERVED. Core requires a missing carrier to yield an observability disposition instead of a fabricated clean negative. Since the actual receipt is not consumed by the CLI and no disposition is persisted, there is no verified observability disposition for this actual evidence set.",
+      "evidence": "measurement.json has two NOT_OBSERVED rows and no derived decision result."
+    }
+  ],
+  "limitations": [
+    "A first focused pytest invocation without PYTHONPATH=experiments:src:. failed collection with ModuleNotFoundError: gate2; rerun with repository import paths passed.",
+    "Persistent-index full suite could not pass because torch is absent. No dependency was installed, per lane instructions."
+  ],
+  "contract_deltas": [],
+  "product_files_modified": false,
+  "memo_path": ".orchestration/remaining-work/runs/H3-F03/final-verification/verification.json"
+}

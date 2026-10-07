@@ -105,6 +105,14 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
         if item.get("candidate") != expected_contract.get("candidate"):
             errors.append(f"candidate identity mismatch for {metric}")
         dependency_id = item.get("dependency_id")
+        dependency_heads = expected_contract.get("dependency_heads", {})
+        if dependency_id not in {"F01", "F02", "F01+F02"}:
+            errors.append(f"unknown dependency source for {metric}")
+        elif ("F01" in dependency_id and "F01" not in dependency_heads) or (
+                "F02" in dependency_id and "F02" not in dependency_heads):
+            errors.append(f"dependency source is not pinned for {metric}")
+        if item.get("candidate") != expected_contract.get("candidate"):
+            errors.append(f"dependency source/candidate mismatch for {metric}")
         carrier_path = item.get("carrier_path")
         if isinstance(dependency_id, str) and "attempt4" in dependency_id.lower().replace("-", "").replace("_", ""):
             errors.append(f"historical Attempt-4 cannot provide a current carrier for {metric}")

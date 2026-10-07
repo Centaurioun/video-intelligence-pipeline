@@ -1,0 +1,313 @@
+{
+  "candidate": {
+    "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+  },
+  "config_digest": "6af992cdb24e8d3c7d92ae9232e937cce1548867d48352c61bed60de05ff01a7",
+  "decision_digest": "11f2dd39fdd3145eb4187b48b0d2748384bfb9c1b977a22c547c614ae14d4447",
+  "dependency_heads": {
+    "F01": {
+      "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+    },
+    "F02": {
+      "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+    }
+  },
+  "fault_schedule_digest": "fdfe1b1175055ba35ab1cdbd2a5a18bd2bca35026fd56a21b2ebbec9a9a66830",
+  "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+  "metric_definitions": {
+    "fixture_generation_wall_time": {
+      "max": 30000,
+      "min": 0,
+      "repetitions": 2,
+      "unit": "milliseconds"
+    },
+    "idempotent_duplicate_applications": {
+      "max": 10000,
+      "min": 0,
+      "repetitions": 2,
+      "unit": "applications"
+    },
+    "materialization_latency": {
+      "max": 30000,
+      "min": 0,
+      "repetitions": 1,
+      "unit": "milliseconds"
+    },
+    "peak_memory": {
+      "max": 100000000,
+      "min": 0,
+      "repetitions": 1,
+      "unit": "bytes"
+    },
+    "restart_recovery_wall_time": {
+      "max": 30000,
+      "min": 0,
+      "repetitions": 2,
+      "unit": "milliseconds"
+    }
+  },
+  "observations": [
+    {
+      "candidate": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+      },
+      "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "carrier_path": "fixture_generation_wall_time.raw.json",
+      "carrier_sha256": "3e437ecd8556060507429b3d5da226db182f90de617a632f782d4721625d9efe",
+      "config_digest": "6af992cdb24e8d3c7d92ae9232e937cce1548867d48352c61bed60de05ff01a7",
+      "dependency_heads": {
+        "F01": {
+          "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+          "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+        },
+        "F02": {
+          "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+          "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+        }
+      },
+      "dependency_id": "F01+F02",
+      "evidence_class": "MEASURED",
+      "fault_schedule_digest": "fdfe1b1175055ba35ab1cdbd2a5a18bd2bca35026fd56a21b2ebbec9a9a66830",
+      "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+      "metric_id": "fixture_generation_wall_time",
+      "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+      "repetition": 1,
+      "status": "MEASURED",
+      "unit": "milliseconds",
+      "value": 0.1365,
+      "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
+    },
+    {
+      "candidate": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+      },
+      "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "carrier_path": "fixture_generation_wall_time.raw.json",
+      "carrier_sha256": "3e437ecd8556060507429b3d5da226db182f90de617a632f782d4721625d9efe",
+      "config_digest": "6af992cdb24e8d3c7d92ae9232e937cce1548867d48352c61bed60de05ff01a7",
+      "dependency_heads": {
+        "F01": {
+          "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+          "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+        },
+        "F02": {
+          "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+          "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+        }
+      },
+      "dependency_id": "F01+F02",
+      "evidence_class": "MEASURED",
+      "fault_schedule_digest": "fdfe1b1175055ba35ab1cdbd2a5a18bd2bca35026fd56a21b2ebbec9a9a66830",
+      "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+      "metric_id": "fixture_generation_wall_time",
+      "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+      "repetition": 2,
+      "status": "MEASURED",
+      "unit": "milliseconds",
+      "value": 0.120709,
+      "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
+    },
+    {
+      "candidate": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+      },
+      "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "carrier_path": "restart_recovery_wall_time.raw.json",
+      "carrier_sha256": "08977e466f0f440c3f78bf2a80510952a078d4a8617dcdf787c159f95f348cbc",
+      "config_digest": "6af992cdb24e8d3c7d92ae9232e937cce1548867d48352c61bed60de05ff01a7",
+      "dependency_heads": {
+        "F01": {
+          "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+          "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+        },
+        "F02": {
+          "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+          "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+        }
+      },
+      "dependency_id": "F02",
+      "evidence_class": "MEASURED",
+      "fault_schedule_digest": "fdfe1b1175055ba35ab1cdbd2a5a18bd2bca35026fd56a21b2ebbec9a9a66830",
+      "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+      "metric_id": "restart_recovery_wall_time",
+      "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+      "repetition": 1,
+      "status": "MEASURED",
+      "unit": "milliseconds",
+      "value": 1.0045,
+      "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
+    },
+    {
+      "candidate": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+      },
+      "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "carrier_path": "restart_recovery_wall_time.raw.json",
+      "carrier_sha256": "08977e466f0f440c3f78bf2a80510952a078d4a8617dcdf787c159f95f348cbc",
+      "config_digest": "6af992cdb24e8d3c7d92ae9232e937cce1548867d48352c61bed60de05ff01a7",
+      "dependency_heads": {
+        "F01": {
+          "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+          "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+        },
+        "F02": {
+          "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+          "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+        }
+      },
+      "dependency_id": "F02",
+      "evidence_class": "MEASURED",
+      "fault_schedule_digest": "fdfe1b1175055ba35ab1cdbd2a5a18bd2bca35026fd56a21b2ebbec9a9a66830",
+      "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+      "metric_id": "restart_recovery_wall_time",
+      "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+      "repetition": 2,
+      "status": "MEASURED",
+      "unit": "milliseconds",
+      "value": 1.44875,
+      "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
+    },
+    {
+      "candidate": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+      },
+      "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "carrier_path": "idempotent_duplicate_applications.raw.json",
+      "carrier_sha256": "42c7d54bb04707f0b3fb45134fc57f0b35adc2468ec5399703ca2b2420f7c7b1",
+      "config_digest": "6af992cdb24e8d3c7d92ae9232e937cce1548867d48352c61bed60de05ff01a7",
+      "dependency_heads": {
+        "F01": {
+          "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+          "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+        },
+        "F02": {
+          "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+          "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+        }
+      },
+      "dependency_id": "F02",
+      "evidence_class": "MEASURED",
+      "fault_schedule_digest": "fdfe1b1175055ba35ab1cdbd2a5a18bd2bca35026fd56a21b2ebbec9a9a66830",
+      "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+      "metric_id": "idempotent_duplicate_applications",
+      "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+      "repetition": 1,
+      "status": "MEASURED",
+      "unit": "applications",
+      "value": 1,
+      "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
+    },
+    {
+      "candidate": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+      },
+      "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "carrier_path": "idempotent_duplicate_applications.raw.json",
+      "carrier_sha256": "42c7d54bb04707f0b3fb45134fc57f0b35adc2468ec5399703ca2b2420f7c7b1",
+      "config_digest": "6af992cdb24e8d3c7d92ae9232e937cce1548867d48352c61bed60de05ff01a7",
+      "dependency_heads": {
+        "F01": {
+          "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+          "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+        },
+        "F02": {
+          "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+          "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+        }
+      },
+      "dependency_id": "F02",
+      "evidence_class": "MEASURED",
+      "fault_schedule_digest": "fdfe1b1175055ba35ab1cdbd2a5a18bd2bca35026fd56a21b2ebbec9a9a66830",
+      "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+      "metric_id": "idempotent_duplicate_applications",
+      "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+      "repetition": 2,
+      "status": "MEASURED",
+      "unit": "applications",
+      "value": 1,
+      "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
+    },
+    {
+      "candidate": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+      },
+      "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "carrier_path": null,
+      "carrier_sha256": null,
+      "config_digest": "6af992cdb24e8d3c7d92ae9232e937cce1548867d48352c61bed60de05ff01a7",
+      "dependency_heads": {
+        "F01": {
+          "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+          "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+        },
+        "F02": {
+          "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+          "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+        }
+      },
+      "dependency_id": "F02",
+      "evidence_class": null,
+      "fault_schedule_digest": "fdfe1b1175055ba35ab1cdbd2a5a18bd2bca35026fd56a21b2ebbec9a9a66830",
+      "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+      "metric_id": "peak_memory",
+      "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+      "repetition": 1,
+      "status": "NOT_OBSERVED",
+      "unit": "bytes",
+      "value": null,
+      "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
+    },
+    {
+      "candidate": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+      },
+      "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "carrier_path": null,
+      "carrier_sha256": null,
+      "config_digest": "6af992cdb24e8d3c7d92ae9232e937cce1548867d48352c61bed60de05ff01a7",
+      "dependency_heads": {
+        "F01": {
+          "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+          "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+        },
+        "F02": {
+          "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+          "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+        }
+      },
+      "dependency_id": "F02",
+      "evidence_class": null,
+      "fault_schedule_digest": "fdfe1b1175055ba35ab1cdbd2a5a18bd2bca35026fd56a21b2ebbec9a9a66830",
+      "freeze_digest": "1b71fb3137946cee64b811bc8761e5e3819c167bcc0e0164c1a58d930c1397c1",
+      "metric_id": "materialization_latency",
+      "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+      "repetition": 1,
+      "status": "NOT_OBSERVED",
+      "unit": "milliseconds",
+      "value": null,
+      "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
+    }
+  ],
+  "preregistration_digest": "83b798f70e9776b9cc55bd6e8e0244443a81b82a81aea748ed9cb956a112b4a8",
+  "version": "f03-evidence.v1",
+  "workload_digest": "c585c1e8fa397ebc011998d4775f79ebbd0cfe032fa7bbcbfc1e5c79a19a02bd"
+}

@@ -150,9 +150,15 @@ def _carrier_state(rows: Any, *, metric_id: str, dependency_heads: Mapping[str, 
             return [], missing, True
         seen.add(repetition)
         dependency_id = row.get("dependency_id")
-        if dependency_id not in dependency_heads:
+        if not isinstance(dependency_id, str):
             return [], missing, True
-        pinned = dependency_heads[dependency_id]
+        dependency_parts = dependency_id.split("+")
+        if (not dependency_parts or len(set(dependency_parts)) != len(dependency_parts) or
+                any(part not in dependency_heads for part in dependency_parts)):
+            return [], missing, True
+        # A joint F01+F02 measurement is executed/materialized against F02,
+        # while its provenance remains bound to both pinned inputs.
+        pinned = dependency_heads[dependency_parts[-1]]
         if row.get("candidate_sha") != pinned["sha"] or row.get("candidate_tree") != pinned["tree"]:
             return [], missing, True
         if (row.get("freeze_digest") != freeze_digest or
