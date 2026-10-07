@@ -1,0 +1,153 @@
+{
+  "schema_version": "h3-launch-overlay.v1",
+  "task": "H3-F03_SCALE_RESTART_MECHANISM_DISPOSITION_EXECUTION",
+  "overlay_version": "h3-f03-launch-overlay-2026-10-07-g02",
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-F03/core.md",
+    "version": "h3-f03-core-v1.0.0",
+    "sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037"
+  },
+  "authority": {
+    "ref": "refs/heads/controller/remaining-work/authoritative",
+    "sha": "5b8ca01fd4161242ff656bfb5a7c616ba546eea3",
+    "tree": "3544ed12f87f88c5f0732aabf13b9db9514b6717",
+    "atlas_node_state": "READY",
+    "f02_state": "VERIFIED",
+    "reconciliation_of_prior_authority_head": "2b75644dad59caea5f6c9f10a30e4aa1d5ddea33",
+    "authority_advance_disposition": "NO_F03_CONSUMED_CONTRACT_DELTA; Atlas change is H3-B05 overlay_ref only; new evidence is H3-B05 and H3-F02 authority gates"
+  },
+  "canonical_main": {
+    "ref": "refs/heads/main",
+    "sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "local_observation": {
+      "sha": "edde2579e8eb3ccd8954685b267e379afd6a159f",
+      "behind_origin_commits": 9,
+      "worktree_state": "DIRTY_UNSAFE_TO_FAST_FORWARD",
+      "disposition": "PRESERVED_SYNC_BLOCKER"
+    }
+  },
+  "base": {
+    "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+    "relationship_to_canonical_main": "2 commits ahead / 0 behind",
+    "branch": "codex/h3-f03-execution-20261007",
+    "worktree": "/Users/yusuf/.codex/worktrees/h3-f03-execution/video-intelligence-pipeline"
+  },
+  "dependencies": {
+    "H3-F01": {
+      "state": "VERIFIED",
+      "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f"
+    },
+    "H3-F02": {
+      "state": "VERIFIED",
+      "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+      "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0",
+      "kind": "HARD_BUILD_DEPENDENCY"
+    }
+  },
+  "consumed_contract_fingerprints": [
+    {
+      "id": "gate2_synthetic_candidate",
+      "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "persistent_index_attempt4",
+      "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+    },
+    {
+      "id": "resource_policy_v5",
+      "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+    },
+    {
+      "id": "canonical_contracts",
+      "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+    },
+    {
+      "id": "gate2_reconciliation",
+      "fingerprint": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e"
+    },
+    {
+      "id": "gate2_decision_candidate",
+      "fingerprint": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e"
+    },
+    {
+      "id": "gate2_verify_candidate",
+      "fingerprint": "a692e5036a8d5c75251b1c2416bbafda5ead2368"
+    },
+    {
+      "id": "gate2_cli_candidate",
+      "fingerprint": "ce1004bca5a5912dc08abc29f2ea4609fda58d87"
+    },
+    {
+      "id": "gate2_experiments_candidate",
+      "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+    },
+    {
+      "id": "gate2_discrimination_candidate",
+      "fingerprint": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3"
+    },
+    {
+      "id": "gate2_disposition_schema_candidate",
+      "fingerprint": "c2052f28b8bd6e9e12eae0903269cc095d264e9e"
+    }
+  ],
+  "contract_check": {
+    "frozen_core_sha256_verified": true,
+    "F01_F02_atlas_heads_verified": true,
+    "exact_legacy_contract_blob_fingerprints_verified_at_referenced_commit": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "legacy_gate2_logic_materialization": "Historical exact source is read-only reference; selected files are absent from current main/F01/F02 trees; fresh F03 implementation paths are explicitly authorized by the exclusive write domain. F01 and F02 deliverables remain separately bound and neither candidate is silently merged.",
+    "authority_advance_reconciliation": "No F03 consumed contract/state changed; only H3-B05 overlay_ref changed and unrelated H3-B05/F02 gate evidence was added.",
+    "delta": "NONE for consumed F03 contracts"
+  },
+  "resource_policy": {
+    "ref": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+    "git_blob_sha": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "sha256": "c1304abb4f11a813fb6e3c8ed86217d55123d6c1a6637abddc595b12c060bfcd"
+  },
+  "resource_lease": {
+    "class": "HEAVY_CPU",
+    "policy_max_concurrent": 2,
+    "allocated_this_goal": 1,
+    "active_heavy_workloads_this_goal": 0,
+    "measurement_lane_slot": "1/2",
+    "workload_must_remain_bounded": true
+  },
+  "model": {
+    "family": "GPT-6 Luna",
+    "concrete_model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "open_problems": [
+    {
+      "id": "C04-E01-E02-BOUNDARY-COMPAT-001",
+      "status": "OPEN_OWNER_AUTHORIZED_TRANSITIONS_APPLIED_GATE_BLOCKER_REMAINS",
+      "path": ".orchestration/goals/C04_E05_SHARED_CANONICAL_ADOPTION_AND_F02_READINESS/problems/C04-E01-E02-BOUNDARY-COMPAT-001.json",
+      "git_blob": "eed710e230f3d78e7119b48f8631f169b3b5c6ef",
+      "f02_disposition": "DISCLOSED_NONBLOCKING_FOR_EXACT_F02_CANDIDATE",
+      "reason": "F02 overlay records the exact open Problem as disclosed nonblocking for the accepted candidate; F03 must exercise only the verified C04 restart API if called."
+    }
+  ],
+  "scope": {
+    "workload": "generated/synthetic only",
+    "production_eligible": false,
+    "gate_promotion": false,
+    "mechanism_adopted": false
+  },
+  "required_pre_execution_gates": {
+    "review": "APPROVE",
+    "verification": "VERIFIED_PASS",
+    "candidate_sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "candidate_tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+  },
+  "reconciliation_head": {
+    "canonical_reconciliation_sha": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "canonical_reconciliation_tree": "f55fc99950f4eaf79491c185057787dfae392faa",
+    "last_reconciliation_ref": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json",
+    "last_reconciliation_blob": "0f512b065075bdddf8f605e92acb7213e55a977f",
+    "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
+    "verification_blob": "6d3e36d9d5af509fb015e8ac43c62cc22347dee8",
+    "controller_state_blob": "c74a4e15b0d082432235b3ef3c28b3abe52eb0fc"
+  }
+}
