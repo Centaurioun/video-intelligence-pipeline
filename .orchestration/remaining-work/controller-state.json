@@ -43,9 +43,9 @@
   "turn_boundary_sync": {
     "origin_main": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "local_main": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
-    "local_main_sync": "BLOCKED_PRESERVE_PREEXISTING_STAGED_LINKED_WORKTREES",
-    "active_controller_branch": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
-    "active_controller_remote": "8258bb30a0917a69a9225af80a4c9e93fe721fb3",
-    "sync_evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007.json"
+    "local_main_sync": "BLOCKED_PRESERVE_PREEXISTING_DIRTY_INTEGRATION_WORKTREE_AND_LINKED_WORKTREES",
+    "active_controller_branch": "f6562175f4ca9f718203d1b4574940da479a1c74",
+    "active_controller_remote": "f6562175f4ca9f718203d1b4574940da479a1c74",
+    "sync_evidence_ref": ".orchestration/remaining-work/runs/portfolio-controller/turn-boundary-sync-20261007.json"
   }
 }

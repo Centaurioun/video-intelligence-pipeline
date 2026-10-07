@@ -1,0 +1,23 @@
+{
+  "schema_version": "remaining-work-turn-boundary-sync.v1",
+  "observed_at": "2026-10-07",
+  "canonical_main": {
+    "local": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+    "origin": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+    "disposition": "NOT_MODIFIED; local canonical checkout is behind and has preserved pre-existing dirty/untracked state"
+  },
+  "active_controller": {
+    "branch": "controller/remaining-work/authoritative",
+    "local": "f6562175f4ca9f718203d1b4574940da479a1c74",
+    "origin": "f6562175f4ca9f718203d1b4574940da479a1c74",
+    "disposition": "SYNCHRONIZED"
+  },
+  "area_controller_refs": {
+    "A": "655298844628cff36eb9cf8abb07fc80dfe31966",
+    "B-AUX": "55f8aa08c1d6e8b591e3ff74224e22690608f292",
+    "C": "40f5356c9ae45e39e2381a62c225e03a8a5dc679",
+    "D": "f445628608e121b0d472bae65307d7c11ecd737c",
+    "G": "4f49de3f62ffaf6fc701557bae9fac7695dad045"
+  },
+  "note": "Observed via fresh fetch in the authoritative controller worktree. Canonical checkout state was inspected but left untouched."
+}
