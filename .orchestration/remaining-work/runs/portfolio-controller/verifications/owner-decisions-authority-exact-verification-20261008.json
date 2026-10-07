@@ -1,0 +1,81 @@
+{
+  "schema_version": "portfolio-owner-authority-verification.v2",
+  "receipt_id": "OWNER-DECISIONS-AUTHORITY-EXACT-VERIFICATION-20261008-001",
+  "status": "VERIFIED_PASS",
+  "candidate": {
+    "sha": "42d922c0344fe424757c796f8f24342d760fc4cd",
+    "tree": "d21e764151229906434ff8036398b4b732258384",
+    "parent": "4a7a0d1b4aa059aa6c55141bf5d7f8d2b56b70c3",
+    "authority_base": "c5084214e82a17da074e8679c8673a18ceb8088e"
+  },
+  "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/reviews/owner-decisions-authority-review-20261008-v2.json",
+  "review_sha256": "733aee61647b8f583b65682fc27bb003f08de8653446cd1b68c1b6aae7f0ba7d",
+  "review_disposition": "APPROVE",
+  "verification": {
+    "candidate_parent_and_tree": "PASS",
+    "changed_path_scope": "PASS; exactly seven control-plane files relative to c5084214; no product source, tests, schemas, or main state changed",
+    "atlas_verifier": "PASS: PYTHONPATH=src:. python3 scripts/verify-remaining-work-atlas.py",
+    "diff_check": "PASS: git diff --check c5084214..42d922c0",
+    "candidate_scope_secret_scan": "PASS: gitleaks scanned exact authority diff; no leaks found",
+    "owner_decision_binding": {
+      "sha256": "ca5b4e420ade1692d0a74d8789242b13a36ebfd3b28c70dee0654e7fc5b6eb6b",
+      "candidate_ref": "OWNER-DECISIONS-H3-G02-CONVERGENCE-20261007-001"
+    },
+    "e05_v1_0_1": {
+      "version": "h3-e05-core-v1.0.1",
+      "core_markdown_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+      "only_write_domain_addition": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "consumed_fingerprints_unchanged": true,
+      "candidate": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "source_authority": {
+      "admin_head": "8bd7db6c03e0f65e8c6bae9386a673f0022d2431",
+      "target": "execution/h3-g02-integration-gen2-20261007",
+      "exact_path": "src/vip_fvs/multi_source_retrieval.py",
+      "classification": "AUTHORIZED_CURRENT",
+      "other_new_src_paths_authorized": 0
+    },
+    "f02_f03_closure": {
+      "proof_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/f03-isolated-stage-proof-001.json",
+      "proof_sha256": "00a003fba485de9dcffb0cdf2bd3bcf52c310b9e1a8e873058219e54c6ceccb7",
+      "exact_blob_parity_paths": 14,
+      "src_vip_fvs_delta_paths": 0,
+      "BR-7": true,
+      "mechanism_eligible": false,
+      "mechanism_adopted": false,
+      "production_eligible": false,
+      "gate_promotion": false,
+      "peak_memory": "NOT_OBSERVED",
+      "materialization_latency": "NOT_OBSERVED"
+    },
+    "a07_lineage": {
+      "A05": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+      "A06": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "A07": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "owner_boundary": "CLEARED_FOR_EXACT_A06_CLOSURE_BEFORE_A07_WITHIN_EXISTING_FROZEN_CORE_DOMAINS",
+      "historical_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-boundary-a07-imports-20261007.json"
+    },
+    "atlas_boundary_tuple": "PASS; current ref/digest both null; previous ref/digest retained and digest matches file",
+    "frontier_dependencies": {
+      "H3-G01": "DIRTY_BY_CONTRACT_DELTA_REFRESH_REQUIRED",
+      "H3-G02": "PARKED_PENDING_AREA_G_G01_REFRESH_AND_G02_PREFLIGHT",
+      "H3-G03": "PLANNED_PENDING_G02_VERIFIED",
+      "G03_verified_hard_verify_roots": [
+        "H3-A07",
+        "H3-B05",
+        "H3-C05",
+        "H3-D05",
+        "H3-E05",
+        "H3-F03"
+      ]
+    },
+    "canonical_main": "PASS unchanged at 1bdf57b423ae84034184b8c4d2c441616c78301f"
+  },
+  "limits": {
+    "product_integration_by_portfolio": false,
+    "canonical_main_mutation": false,
+    "gate_promotion": false,
+    "provider_cloud_model_download_protected_media_work": false
+  }
+}

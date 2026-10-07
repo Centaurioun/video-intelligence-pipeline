@@ -1,0 +1,36 @@
+{
+  "schema_version": "portfolio-authority-review.v1",
+  "review_id": "OWNER-DECISIONS-AUTHORITY-REVIEW-20261008-002",
+  "candidate": {
+    "sha": "42d922c0344fe424757c796f8f24342d760fc4cd",
+    "tree": "d21e764151229906434ff8036398b4b732258384",
+    "parent": "4a7a0d1b4aa059aa6c55141bf5d7f8d2b56b70c3",
+    "review_base": "c5084214e82a17da074e8679c8673a18ceb8088e"
+  },
+  "disposition": "APPROVE",
+  "findings": [],
+  "checks": {
+    "changed_paths_reviewed": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/progress.json",
+      ".orchestration/remaining-work/controller-state.json",
+      ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-001.json",
+      ".orchestration/remaining-work/runs/H3-G02/problems/H3-G02-A07-BASE-002.json",
+      ".orchestration/remaining-work/runs/portfolio-controller/owner-decision-application-20261008.json",
+      ".orchestration/remaining-work/runs/portfolio-controller/reviews/owner-decisions-authority-review-20261008.json"
+    ],
+    "candidate_tree_verified": true,
+    "application_sha256": "4491be6ececf00ce0ed21de65145f0c996d0228066c4eb216ddb50015a17d287",
+    "application_digest_bindings": "MATCH across Atlas, controller-state, G01 refresh trigger, G03 dependency derivation, and live Problem A07-BASE-002.",
+    "owner_boundary_pair_correction": "MATCH: Atlas current owner_boundary_ref and owner_boundary_sha256 are both null; prior ref and digest are preserved under previous_owner_boundary_ref/previous_owner_boundary_sha256. Controller-state separately retains the historical ref/digest.",
+    "e05_v1_0_1_binding": "MATCH: exact candidate e52b91d38a9f9c6651a4203eccbe59b03d908905/tree 890816e1cd1913fed7f745bf798957c7873d816f; h3-e05-core-v1.0.1 Markdown SHA256 591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4; authorized added path is tests/vip_fvs/unit/test_real_preview_receipt.py; core/Atlas consumed fingerprints and acceptance/verification references align.",
+    "a05_a06_a07_lineage_and_closure_boundary": "MATCH: accepted candidate SHAs/trees are consistently bound. Current direction is exact accepted A06 predecessor closure before accepted A07, within existing A06/A07 Frozen Core write domains. V4 nine-blob support list is expressly a validated minimum, not an upper bound; any additional imports require exact accepted A06/A07 lineage blob identity and in-domain path, otherwise Area-G must stop. Area-G owns execution; no whole-tree import or Portfolio product integration.",
+    "f02_f03_closure_and_claims": "MATCH: exact accepted F02/F03 candidate identities; six F02 prerequisite paths plus eight F03 delta paths; 14-path isolated parity proof; no src/vip_fvs delta, no whole-tree import. BR-7 preserved; mechanisms not eligible/adopted, production eligibility and Gate promotion false, peak memory/materialization latency NOT_OBSERVED; final G02 parity remains pending.",
+    "sourceauth": "MATCH: exact branch execution/h3-g02-integration-gen2-20261007 and sole new src path src/vip_fvs/multi_source_retrieval.py; other_new_src_paths_authorized=0; cited admin review and exact verification support AUTHORIZED_CURRENT and no unrelated src expansion.",
+    "frontier": "MATCH: G01 DIRTY_BY_CONTRACT_DELTA and explicitly requires refresh against this application digest; G02 PARKED pending Area-G refresh/preflight and its own verification; G03 PLANNED because G02 HARD_BUILD remains unsatisfied despite six satisfied root HARD_VERIFY dependencies.",
+    "forbidden_scope": "No canonical-main mutation, Gate promotion, provider/cloud/model request or download, protected media work, or Portfolio product integration is authorized.",
+    "prior_review_receipt": "Retained as an accurate receipt for the earlier 4a7a0d1 candidate; its disposition and nine-path understanding are explicitly bound to that prior candidate and are superseded for current authority by this review and the corrected application.",
+    "tests": "Not run; no test execution was required."
+  },
+  "scope_limit": "Read-only authority review of the complete candidate diff, cited exact authority/core/proof artifacts, and Atlas frontier bindings. No product code execution or runtime behavior validation."
+}
