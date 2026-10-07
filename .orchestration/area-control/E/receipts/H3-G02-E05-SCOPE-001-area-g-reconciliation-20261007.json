@@ -1,0 +1,34 @@
+{
+  "schema_version": "area-controller-cross-area-evidence-reconciliation-v1",
+  "receipt_id": "H3-G02-E05-SCOPE-001-AREA-G-RECONCILIATION-20261007",
+  "worker_mode": "CONTROLLER_INLINE",
+  "sender_ref": "refs/heads/controller/area/G",
+  "sender_head": "38290b39320fc28fc0706de427301414c380c2d1",
+  "sender_review_path": ".orchestration/remaining-work/convergence/H3-G02-20261007/lanes/G02-H4-E05-FEATURE-REVIEW.json",
+  "reviewed_candidate": {
+    "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "base_sha": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+    "changed_path": "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  },
+  "area_g_disposition": "REVISE",
+  "finding": {
+    "id": "G02-E05-REVIEW-001",
+    "severity": "BLOCKER",
+    "category": "frozen_task_write_domain",
+    "detail": "The candidate changes the test path excluded from the frozen H3-E05 core/Atlas write_domain.",
+    "review_tests_run": false
+  },
+  "reconciliation": {
+    "g14_user_authorization": "One-generation explicit exception for the test path; it did not amend the durable Frozen Core or Atlas write_domain.",
+    "unchanged_core_successor_possible": false,
+    "remove_out_of_domain_path_viable": false,
+    "reason": "The exact G12-base focused suite recorded 57 passed and 2 failed in these two fixtures. Reverting the only authorized G14 fixture changes restores those failures. Moving or suppressing those assertions would alter tests outside the frozen path contract or defeat the required unchanged-suite/fail-closed checks. Changing production behavior to accept missing artifact attempt_id is prohibited.",
+    "current_owner_action": ".orchestration/area-control/E/receipts/OWNER-ACTION-H3-G02-E05-SCOPE-001-20261007.json",
+    "minimum_amendment": "Version the H3-E05 Frozen Core and reconcile its Atlas write_domain to add exactly tests/vip_fvs/unit/test_real_preview_receipt.py before any new writer or portfolio re-acceptance."
+  },
+  "area_e_reconciliation": ".orchestration/area-control/E/receipts/H3-G02-E05-SCOPE-001-reconciliation-20261007.json",
+  "canonical_main_mutated": false,
+  "product_writer_dispatched": false,
+  "recorded_at_utc": "2026-10-07T12:06:10Z"
+}
