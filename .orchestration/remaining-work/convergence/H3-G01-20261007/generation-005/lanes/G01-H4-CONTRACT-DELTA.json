@@ -1,0 +1,36 @@
+{
+  "schema_version": "h3-g01-gen005-read-only-lane.v1",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "lane_id": "G01-H4-CONTRACT-DELTA",
+  "status": "ANALYSIS_COMPLETE",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "read_only": true,
+  "findings": "B05 coordinator/CLI output fingerprints are consumed exactly by C05. The later C05→D02→D05 CLI extension is ordered; D05 inherits D02 CLI bytes. F02/F03 closure is owner-authorized and restricted to exact paths; G02 candidate parity remains to be verified.",
+  "evidence": {
+    "B05_coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+    "B05_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+    "C05_consumed_coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+    "C05_consumed_cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+    "C05_cli_output": "25af12177acb56f7a1cc6e431726003038b29fa4",
+    "D02_cli_output": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+    "D05_cli_retained": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+    "B05_C05_D02_D05_ancestry": [
+      {
+        "ancestor": "7daf80e7acac7ef33ff5958dde753415992e578f",
+        "descendant": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "is_ancestor": true
+      },
+      {
+        "ancestor": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+        "descendant": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "is_ancestor": true
+      },
+      {
+        "ancestor": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "descendant": "766a04213d95b1aba22dd09146471bbf30801635",
+        "is_ancestor": true
+      }
+    ]
+  }
+}

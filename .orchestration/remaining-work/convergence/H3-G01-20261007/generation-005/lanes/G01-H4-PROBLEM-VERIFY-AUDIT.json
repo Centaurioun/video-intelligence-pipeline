@@ -1,0 +1,39 @@
+{
+  "schema_version": "h3-g01-gen005-read-only-lane.v1",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "lane_id": "G01-H4-PROBLEM-VERIFY-AUDIT",
+  "status": "ANALYSIS_COMPLETE_WITH_G02_CLOSURE_GATES",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "read_only": true,
+  "findings": "All six current authority roots are VERIFIED with exact candidate SHA/tree. E05 is now requalified under v1.0.1 with same-candidate independent APPROVE and VERIFIED_PASS receipts. G02 A07/F03 closure Problems remain pending Area G. A07 historical nested accepted_a06 is stale, while current A07 parent/evidence bind e81afeff; record as historical metadata limitation.",
+  "evidence": {
+    "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+    "root_vector": {
+      "H3-A07": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "H3-B05": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "H3-C05": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "H3-D05": "766a04213d95b1aba22dd09146471bbf30801635",
+      "H3-E05": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "H3-F03": "c9973e1e59217c0b51d52d58422d8908219e2a77"
+    },
+    "E05": {
+      "core_version": "h3-e05-core-v1.0.1",
+      "core_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+      "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "candidate_tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+      "review": "APPROVE / NO_BLOCKING_FINDINGS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json",
+      "verification": "VERIFIED_PASS"
+    },
+    "open_G02_problems": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-F03-BASE-001"
+    ],
+    "resolved_G02_problems": [
+      "H3-G02-E05-SCOPE-001",
+      "H3-G02-SOURCEAUTH-001"
+    ]
+  }
+}

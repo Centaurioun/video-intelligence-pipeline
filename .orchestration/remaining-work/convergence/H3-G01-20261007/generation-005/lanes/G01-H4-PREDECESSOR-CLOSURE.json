@@ -1,0 +1,56 @@
+{
+  "schema_version": "h3-g01-gen005-read-only-lane.v1",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "lane_id": "G01-H4-PREDECESSOR-CLOSURE",
+  "status": "ANALYSIS_COMPLETE_WITH_TARGET_PARITY_GATES",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "read_only": true,
+  "findings": "A05→A06→A07 exact path ancestry holds: three A05→A06 paths and two A06→A07 paths. F02 is ancestor of F03; all six authorized F02 prerequisite blobs match in F03, and the eight authorized F03 product/test/schema paths exist. These closures are authorized, but G02 target-branch materialization/parity remains pending.",
+  "evidence": {
+    "A05": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+    "A06": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "A07": "a7f57f08d8b3755a81751627a9566088633129f3",
+    "A05_to_A06_paths": [
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "A06_to_A07_paths": [
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "F02": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+    "F03": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+    "F02_to_F03_is_ancestor": true,
+    "F02_prerequisite_paths": [
+      "src/gate2/workload.py",
+      "src/gate2/faults.py",
+      "src/gate2/recovery.py",
+      "tests/gate2/unit/test_workload.py",
+      "tests/gate2/unit/test_faults.py",
+      "tests/gate2/integration/test_recovery_apparatus.py"
+    ],
+    "F02_prerequisite_blobs": {
+      "src/gate2/workload.py": "dcba4d5163f36a118a2095b198b4310b17f9899a",
+      "src/gate2/faults.py": "77927bf1e243dce448585b4823db5c5aa672026e",
+      "src/gate2/recovery.py": "a13fedb5776f08371fcf653157fccd27d130279d",
+      "tests/gate2/unit/test_workload.py": "f1c4273976f15035090af5f44dcfc7fd6ae5ee13",
+      "tests/gate2/unit/test_faults.py": "1dbe31b580c084c999e5bd22989bfc04f714fa72",
+      "tests/gate2/integration/test_recovery_apparatus.py": "98f4b5c4aa30db3e3f5ebaeecceaa7abd00bdeba"
+    },
+    "same_blobs_in_F03": true,
+    "F03_authorized_paths": [
+      "src/gate2/decision.py",
+      "src/gate2/verify.py",
+      "src/gate2/cli.py",
+      "schemas/gate2/disposition.json",
+      "tests/gate2/unit/test_decision.py",
+      "tests/gate2/unit/test_verify.py",
+      "tests/gate2/integration/test_cli.py",
+      "tests/gate2/integration/test_scale_restart_decision.py"
+    ],
+    "additional_F03_metadata_excluded": true,
+    "zero_src_vip_fvs_changes_required": true
+  }
+}

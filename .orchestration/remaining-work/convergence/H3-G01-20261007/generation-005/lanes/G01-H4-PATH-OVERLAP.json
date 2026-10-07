@@ -1,0 +1,139 @@
+{
+  "schema_version": "h3-g01-gen005-read-only-lane.v1",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "lane_id": "G01-H4-PATH-OVERLAP",
+  "status": "ANALYSIS_COMPLETE_WITH_STALE_FULL_TREE_CAUTION",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "read_only": true,
+  "findings": "All six fresh parent-to-candidate delta path sets are pairwise disjoint (15 intersections empty). F03 candidate tree nevertheless contains pre-B05 CLI/coordinator/integration-test blobs; do not materialize its whole tree.",
+  "evidence": {
+    "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+    "authority_sha": "e969d430284422a322778888c64d36ad40aa17ca",
+    "candidate_vector": {
+      "H3-A07": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "H3-B05": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "H3-C05": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "H3-D05": "766a04213d95b1aba22dd09146471bbf30801635",
+      "H3-E05": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "H3-F03": "c9973e1e59217c0b51d52d58422d8908219e2a77"
+    },
+    "pairwise_intersections": [
+      {
+        "pair": [
+          "H3-A07",
+          "H3-B05"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-A07",
+          "H3-C05"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-A07",
+          "H3-D05"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-A07",
+          "H3-E05"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-A07",
+          "H3-F03"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-B05",
+          "H3-C05"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-B05",
+          "H3-D05"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-B05",
+          "H3-E05"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-B05",
+          "H3-F03"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-C05",
+          "H3-D05"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-C05",
+          "H3-E05"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-C05",
+          "H3-F03"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-D05",
+          "H3-E05"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-D05",
+          "H3-F03"
+        ],
+        "shared_changed_paths": []
+      },
+      {
+        "pair": [
+          "H3-E05",
+          "H3-F03"
+        ],
+        "shared_changed_paths": []
+      }
+    ],
+    "F03_retained_B05_parent_blobs": {
+      "src/vip_fvs/cli.py": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+      "src/vip_fvs/coordinator.py": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "tests/vip_fvs/integration/test_product_index_query.py": "3db8266985a900b0a8af562631b6c25f58ea8d0c"
+    },
+    "B05_candidate_blobs": {
+      "src/vip_fvs/cli.py": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+      "src/vip_fvs/coordinator.py": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+      "tests/vip_fvs/integration/test_product_index_query.py": "d96c60a99a34b4fc0bd0902cd056d568a3b6ab10"
+    }
+  }
+}

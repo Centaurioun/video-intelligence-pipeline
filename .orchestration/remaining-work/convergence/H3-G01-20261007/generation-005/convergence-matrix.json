@@ -1,0 +1,598 @@
+{
+  "schema_version": "h3-g01-convergence-matrix.v1",
+  "run_id": "H3-G01-20261007-GEN-005",
+  "base_sha": "5e79b5f808915f189c0a75612643cdaa8c8fbabb",
+  "authority": {
+    "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
+    "sha": "e969d430284422a322778888c64d36ad40aa17ca",
+    "atlas_blob_oid": "5f98d024a8807faaad33da99dac2cc216bd803e6",
+    "atlas_sha256": "934ef9f370d5ad5b8470ef7e5e623f97a64e2ac75e6e7b06ea1a0009d4bff71e"
+  },
+  "readiness_derivation_ref": ".orchestration/remaining-work/runs/portfolio-controller/g01-readiness-derivation-20261007-r2.json",
+  "readiness_derivation_sha": "b5be0f6ad2b37a8b0068cb2dfeea1c73457dbe3a",
+  "frozen_core": {
+    "ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
+    "version": "h3-g01-core-v1.0.0",
+    "sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61"
+  },
+  "candidate_root_vector": {
+    "H3-A07": {
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61"
+    },
+    "H3-B05": {
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941"
+    },
+    "H3-C05": {
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a"
+    },
+    "H3-D05": {
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab"
+    },
+    "H3-E05": {
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f"
+    },
+    "H3-F03": {
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+    }
+  },
+  "roots": [
+    {
+      "id": "H3-A07",
+      "state": "VERIFIED",
+      "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+      "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+      "parent": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "changed_paths": [
+        "tests/gate0/unit/test_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_seal.py"
+      ],
+      "review_state": "PASS_NO_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+      "verification_state": "PASS; exact candidate tree summarized in acceptance",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-a07-acceptance-g01-readiness-20261007.json",
+      "additional_receipts": {},
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-A07"
+    },
+    {
+      "id": "H3-B05",
+      "state": "VERIFIED",
+      "sha": "7daf80e7acac7ef33ff5958dde753415992e578f",
+      "tree": "bbd4bd4373c1d0ed72da39f8a9cc0c4cf986c941",
+      "parent": "3db8266985a900b0a8af562631b6c25f58ea8d0c",
+      "changed_paths": [
+        "src/vip_fvs/cli.py",
+        "src/vip_fvs/coordinator.py",
+        "tests/vip_fvs/integration/test_product_index_query.py"
+      ],
+      "review_state": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-review-20261007.json",
+      "verification_state": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-B05/canonical-adoption-20261007.json#VERIFIED",
+      "additional_receipts": {},
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-B05"
+    },
+    {
+      "id": "H3-C05",
+      "state": "VERIFIED",
+      "sha": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+      "tree": "3c44fb9e5d87229bc365543cd0329b5ab070ae3a",
+      "parent": "39ea826396834da12067c8878a618fd271f87a84",
+      "changed_paths": [
+        "src/vip_fvs/multi_source_retrieval.py",
+        "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+      ],
+      "review_state": "APPROVE_WITH_NONBLOCKING_SUGGESTION",
+      "review_ref": ".orchestration/remaining-work/runs/H3-C05/reviews/final-feature-review-20261007.json",
+      "verification_state": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json",
+      "additional_receipts": {},
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-C05"
+    },
+    {
+      "id": "H3-D05",
+      "state": "VERIFIED",
+      "sha": "766a04213d95b1aba22dd09146471bbf30801635",
+      "tree": "1e46eb8996a8b38d1ee99e0137efe5bc2903bbab",
+      "parent": "e5880a85e070d52eb63ba0eaf2a74b867c576726",
+      "changed_paths": [
+        ".orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json",
+        ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"
+      ],
+      "review_state": "APPROVE_NO_BLOCKING_FINDINGS; adversarial NO_BLOCKING_FINDINGS",
+      "review_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json",
+      "verification_state": "VERIFIED; exact tree/provenance reconciliation",
+      "verification_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-d05-acceptance-20261007.json#fresh_reconciliation",
+      "additional_receipts": {},
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-D05"
+    },
+    {
+      "id": "H3-E05",
+      "state": "VERIFIED",
+      "sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+      "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+      "parent": "c54bffa73d5975fcd641bb7b67b9a3bd742c298c",
+      "changed_paths": [
+        "tests/vip_fvs/unit/test_real_preview_receipt.py"
+      ],
+      "review_state": "APPROVE / NO_BLOCKING_FINDINGS under h3-e05-core-v1.0.1",
+      "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+      "verification_state": "VERIFIED_PASS under h3-e05-core-v1.0.1",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json",
+      "additional_receipts": {
+        "acceptance_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json",
+        "handoff_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json"
+      },
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-E05"
+    },
+    {
+      "id": "H3-F03",
+      "state": "VERIFIED",
+      "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+      "tree": "99676eb6187809ce28ae7829b19246e52288caec",
+      "parent": "c5615f8a1a94f1de9b9d48fe22c39e7db5ebccca",
+      "changed_paths": [
+        ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-review/review.json",
+        ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-verification/verification.json",
+        ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/decision-contract.json",
+        ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/evidence-envelope.json",
+        ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/prepare_disposition.py",
+        "src/gate2/cli.py",
+        "src/gate2/verify.py",
+        "tests/gate2/integration/test_cli.py",
+        "tests/gate2/unit/test_verify.py"
+      ],
+      "review_state": "APPROVE",
+      "review_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json",
+      "verification_state": "VERIFIED_PASS",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-F03/fresh-authority-reconciliation-20261007.json#VERIFIED",
+      "additional_receipts": {},
+      "authority_atlas_ref": "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-F03"
+    }
+  ],
+  "parent_to_candidate_delta_paths": {
+    "H3-A07": [
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "H3-B05": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py",
+      "tests/vip_fvs/integration/test_product_index_query.py"
+    ],
+    "H3-C05": [
+      "src/vip_fvs/multi_source_retrieval.py",
+      "tests/vip_fvs/integration/test_multi_source_retrieval.py"
+    ],
+    "H3-D05": [
+      ".orchestration/remaining-work/runs/H3-D05/launch-reconciliation-20261007.json",
+      ".orchestration/remaining-work/runs/H3-D05/problems/H3-D05-ORACLE-001.json"
+    ],
+    "H3-E05": [
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "H3-F03": [
+      ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-review/review.json",
+      ".orchestration/remaining-work/runs/H3-F03/candidate-c5615f8a/final-verification/verification.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/decision-contract.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/evidence-envelope.json",
+      ".orchestration/remaining-work/runs/H3-F03/measurement/metrics-001/prepare_disposition.py",
+      "src/gate2/cli.py",
+      "src/gate2/verify.py",
+      "tests/gate2/integration/test_cli.py",
+      "tests/gate2/unit/test_verify.py"
+    ]
+  },
+  "pairwise_interactions": [
+    {
+      "pair": [
+        "H3-A07",
+        "H3-B05"
+      ],
+      "classification": "VERIFY_BLOCKED",
+      "relationship": "AUTHORIZED_PREDECESSOR_CLOSURE_PENDING",
+      "shared_parent_delta_paths": [],
+      "detail": "A07 is on separate A05/A06 lineage. Owner authorizes exact A05→A06 prerequisite then A06→A07 deltas; G02 must prove affected A07 blobs equal accepted lineage before closure.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-A07",
+        "H3-C05"
+      ],
+      "classification": "VERIFY_BLOCKED",
+      "relationship": "AUTHORIZED_PREDECESSOR_CLOSURE_PENDING",
+      "shared_parent_delta_paths": [],
+      "detail": "A07 is on separate A05/A06 lineage. Owner authorizes exact A05→A06 prerequisite then A06→A07 deltas; G02 must prove affected A07 blobs equal accepted lineage before closure.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-A07",
+        "H3-D05"
+      ],
+      "classification": "VERIFY_BLOCKED",
+      "relationship": "AUTHORIZED_PREDECESSOR_CLOSURE_PENDING",
+      "shared_parent_delta_paths": [],
+      "detail": "A07 is on separate A05/A06 lineage. Owner authorizes exact A05→A06 prerequisite then A06→A07 deltas; G02 must prove affected A07 blobs equal accepted lineage before closure.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-A07",
+        "H3-E05"
+      ],
+      "classification": "VERIFY_BLOCKED",
+      "relationship": "AUTHORIZED_PREDECESSOR_CLOSURE_PENDING",
+      "shared_parent_delta_paths": [],
+      "detail": "A07 is on separate A05/A06 lineage. Owner authorizes exact A05→A06 prerequisite then A06→A07 deltas; G02 must prove affected A07 blobs equal accepted lineage before closure.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-A07",
+        "H3-F03"
+      ],
+      "classification": "VERIFY_BLOCKED",
+      "relationship": "AUTHORIZED_A07_AND_F03_CLOSURES_PENDING",
+      "shared_parent_delta_paths": [],
+      "detail": "Both exact predecessor closures are owner-authorized but target branch parity remains open: A05→A06→A07 selective blobs and F02 six prerequisites plus F03 eight paths; preserve B05 blobs and zero VIP-FVS edits.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-B05",
+        "H3-C05"
+      ],
+      "classification": "CONTRACT_RECONCILIATION_REQUIRED",
+      "relationship": "ORDERED_B05_BEFORE_C05",
+      "shared_parent_delta_paths": [],
+      "detail": "B05 coordinator/CLI outputs are exact C05 consumed fingerprints. Required order B05 before C05; fresh C05 verification reports MATCH. Apply reviewed descendant delta and recheck cumulative fingerprints.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-B05",
+        "H3-D05"
+      ],
+      "classification": "MECHANICAL_ORDER_ONLY",
+      "relationship": "B05_ANCESTOR_D05_THROUGH_C05_D02",
+      "shared_parent_delta_paths": [],
+      "detail": "B05→C05→D02→D05 lineage preserves B05 producer blobs; D05 inherits D02 CLI extension.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-B05",
+        "H3-E05"
+      ],
+      "classification": "NO_OVERLAP",
+      "relationship": "DIVERGENT",
+      "shared_parent_delta_paths": [],
+      "detail": "No parent-to-candidate changed-path intersection; no active produced/consumed contract interaction evidenced for this pair.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-B05",
+        "H3-F03"
+      ],
+      "classification": "VERIFY_BLOCKED",
+      "relationship": "STALE_FULL_TREE_BLOB_HAZARD",
+      "shared_parent_delta_paths": [],
+      "detail": "F03 full candidate tree retains older B05 coordinator/CLI/product-test blobs. Owner authorizes exact F02/F03 closure only; G02 must apply exact paths and prove B05 blobs preserved.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-C05",
+        "H3-D05"
+      ],
+      "classification": "MECHANICAL_ORDER_ONLY",
+      "relationship": "C05_ANCESTOR_D05_THROUGH_D02",
+      "shared_parent_delta_paths": [],
+      "detail": "Preserve C05→D02→D05 CLI lineage; apply only audited descendant delta.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-C05",
+        "H3-E05"
+      ],
+      "classification": "NO_OVERLAP",
+      "relationship": "DIVERGENT",
+      "shared_parent_delta_paths": [],
+      "detail": "No parent-to-candidate changed-path intersection; no active produced/consumed contract interaction evidenced for this pair.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-C05",
+        "H3-F03"
+      ],
+      "classification": "VERIFY_BLOCKED",
+      "relationship": "AUTHORIZED_F02_F03_CLOSURE_PENDING",
+      "shared_parent_delta_paths": [],
+      "detail": "F03 has divergent base and extra control-plane/measurement metadata outside the eight authorized product/test/schema paths; exact six-path F02 prerequisites and eight F03 paths only, then parity and zero VIP-FVS changes.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-D05",
+        "H3-E05"
+      ],
+      "classification": "NO_OVERLAP",
+      "relationship": "DIVERGENT",
+      "shared_parent_delta_paths": [],
+      "detail": "No parent-to-candidate changed-path intersection; no active produced/consumed contract interaction evidenced for this pair.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-D05",
+        "H3-F03"
+      ],
+      "classification": "VERIFY_BLOCKED",
+      "relationship": "AUTHORIZED_F02_F03_CLOSURE_PENDING",
+      "shared_parent_delta_paths": [],
+      "detail": "F03 has divergent base and extra control-plane/measurement metadata outside the eight authorized product/test/schema paths; exact six-path F02 prerequisites and eight F03 paths only, then parity and zero VIP-FVS changes.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    },
+    {
+      "pair": [
+        "H3-E05",
+        "H3-F03"
+      ],
+      "classification": "VERIFY_BLOCKED",
+      "relationship": "AUTHORIZED_F02_F03_CLOSURE_PENDING",
+      "shared_parent_delta_paths": [],
+      "detail": "F03 has divergent base and extra control-plane/measurement metadata outside the eight authorized product/test/schema paths; exact six-path F02 prerequisites and eight F03 paths only, then parity and zero VIP-FVS changes.",
+      "evidence": [
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+        ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json"
+      ]
+    }
+  ],
+  "contract_transitions": [
+    {
+      "producer": "H3-B05",
+      "consumer": "H3-C05",
+      "classification": "CONTRACT_RECONCILIATION_REQUIRED",
+      "state": "ORDERED_AND_C05_VERIFIED",
+      "fingerprints": {
+        "coordinator": "18ce7f476a6d3e2ce8565645f57724b291a19ac5",
+        "cli": "6e5bcb6295416c1e8975a7f275807e16480f39d8"
+      },
+      "evidence": [
+        "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-B05",
+        "e969d430284422a322778888c64d36ad40aa17ca:.orchestration/remaining-work/atlas/atlas.json#H3-C05",
+        ".orchestration/remaining-work/runs/H3-C05/fresh-verification-20261007/verification.json"
+      ]
+    },
+    {
+      "producer": "H3-C05",
+      "consumer": "H3-D02/H3-D05",
+      "classification": "MECHANICAL_ORDER_ONLY",
+      "state": "ORDERED_DESCENDANT_EXTENSION",
+      "sequence": [
+        "H3-B05",
+        "H3-C05",
+        "H3-D02",
+        "H3-D05"
+      ],
+      "cli_blob_transition": {
+        "B05": "6e5bcb6295416c1e8975a7f275807e16480f39d8",
+        "C05": "25af12177acb56f7a1cc6e431726003038b29fa4",
+        "D02": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc",
+        "D05": "ba08ba9668a7c4183f58eaefa44f896c7621a4fc"
+      },
+      "ancestry_checks": [
+        {
+          "ancestor": "7daf80e7acac7ef33ff5958dde753415992e578f",
+          "descendant": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+          "is_ancestor": true
+        },
+        {
+          "ancestor": "8058309f465d87cb2b468e830cdb711a20ad59b4",
+          "descendant": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+          "is_ancestor": true
+        },
+        {
+          "ancestor": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+          "descendant": "766a04213d95b1aba22dd09146471bbf30801635",
+          "is_ancestor": true
+        }
+      ]
+    }
+  ],
+  "predecessor_closures": {
+    "A07": {
+      "owner_authorized": true,
+      "owner_authorization_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
+      "A05": {
+        "sha": "bf7e68e856cc64ddc5ca86be8172331320f77e74",
+        "tree": "5653314ba59daa818394f78cc17248478fdf9e5b",
+        "parent": "23662520feb16043ef912532fcca2cd462c23d69",
+        "changed_paths": [
+          "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+          "tests/gate0/unit/test_evidence_boundary.py",
+          "tests/gate0/unit/test_evidence_seal.py"
+        ]
+      },
+      "A06": {
+        "sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+        "tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+        "parent": "216510fb3f1dda1a76fea65d59a831c14da5ece1",
+        "changed_paths": [
+          "tests/gate0/unit/test_evidence_seal.py"
+        ]
+      },
+      "A07": {
+        "sha": "a7f57f08d8b3755a81751627a9566088633129f3",
+        "tree": "b2f32c8908ed57be92494b9603168817269bca61",
+        "parent": "e81afeff19362c2e39a6b39d991f5843988910bd"
+      },
+      "exact_A05_to_A06_paths": [
+        "tests/gate0/unit/evidence_dag_interface_manifest.py",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_seal.py"
+      ],
+      "exact_A06_to_A07_paths": [
+        "tests/gate0/unit/test_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_seal.py"
+      ],
+      "whole_tree_imports": false,
+      "target_branch_parity": "PENDING_G02_GEN2"
+    },
+    "F03": {
+      "owner_authorized": true,
+      "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+      "F02": {
+        "sha": "83bfb1732e18d58688a008fae27785c9f6c6e4ee",
+        "tree": "a4bcb06e8b7885da045d525ff25c14529007c7d0"
+      },
+      "F03": {
+        "sha": "c9973e1e59217c0b51d52d58422d8908219e2a77",
+        "tree": "99676eb6187809ce28ae7829b19246e52288caec"
+      },
+      "exact_F02_prerequisite_paths": [
+        "src/gate2/workload.py",
+        "src/gate2/faults.py",
+        "src/gate2/recovery.py",
+        "tests/gate2/unit/test_workload.py",
+        "tests/gate2/unit/test_faults.py",
+        "tests/gate2/integration/test_recovery_apparatus.py"
+      ],
+      "F02_prerequisite_blobs": {
+        "src/gate2/workload.py": "dcba4d5163f36a118a2095b198b4310b17f9899a",
+        "src/gate2/faults.py": "77927bf1e243dce448585b4823db5c5aa672026e",
+        "src/gate2/recovery.py": "a13fedb5776f08371fcf653157fccd27d130279d",
+        "tests/gate2/unit/test_workload.py": "f1c4273976f15035090af5f44dcfc7fd6ae5ee13",
+        "tests/gate2/unit/test_faults.py": "1dbe31b580c084c999e5bd22989bfc04f714fa72",
+        "tests/gate2/integration/test_recovery_apparatus.py": "98f4b5c4aa30db3e3f5ebaeecceaa7abd00bdeba"
+      },
+      "F03_same_blobs_for_prerequisites": true,
+      "exact_F03_product_test_schema_paths": [
+        "src/gate2/decision.py",
+        "src/gate2/verify.py",
+        "src/gate2/cli.py",
+        "schemas/gate2/disposition.json",
+        "tests/gate2/unit/test_decision.py",
+        "tests/gate2/unit/test_verify.py",
+        "tests/gate2/integration/test_cli.py",
+        "tests/gate2/integration/test_scale_restart_decision.py"
+      ],
+      "F03_authorized_blobs": {
+        "src/gate2/decision.py": "83e2260d5c00f504169d6e377be6a842ad36af5a",
+        "src/gate2/verify.py": "9fa4a0ef05c5495ed2b2a16fbfc1362a3e5e8e35",
+        "src/gate2/cli.py": "4e79a1b7ba662bd0eaa90b3cb602b6b6fdc06593",
+        "schemas/gate2/disposition.json": "b0d8781755d5e6b3ab9cd52852f44a9defcd51f4",
+        "tests/gate2/unit/test_decision.py": "51821a193ccf70691595ce324b55bd849d6ce1fc",
+        "tests/gate2/unit/test_verify.py": "13d1496f341771e4280906dfedd966d8d52b96eb",
+        "tests/gate2/integration/test_cli.py": "18e4141f47e7bc5d9de37a147e3fd05dc68f0045",
+        "tests/gate2/integration/test_scale_restart_decision.py": "81e7490a9b6b4450a196bd8b43bcfb70fa183b6b"
+      },
+      "additional_candidate_metadata_paths_excluded": true,
+      "no_whole_tree_imports": true,
+      "zero_src_vip_fvs_required": true,
+      "target_branch_parity": "PENDING_G02_GEN2"
+    }
+  },
+  "E05_requalification": {
+    "candidate_sha": "e52b91d38a9f9c6651a4203eccbe59b03d908905",
+    "tree": "890816e1cd1913fed7f745bf798957c7873d816f",
+    "core_version": "h3-e05-core-v1.0.1",
+    "core_sha256": "591b9cd82aa6944d4d7661e6f8a8e5893e1c6f969a9a928a615d6bf197963ba4",
+    "acceptance_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-acceptance.json",
+    "handoff_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/area-e-handoff.json",
+    "review_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/review.json",
+    "review": "APPROVE / NO_BLOCKING_FINDINGS",
+    "verification_ref": ".orchestration/remaining-work/runs/H3-E05/requalification-v1.0.1/verification.json",
+    "verification": "VERIFIED_PASS"
+  },
+  "source_authority": {
+    "owner_decision_ref": ".orchestration/remaining-work/runs/portfolio-controller/owner-decisions-h3-g02-convergence-20261007.json",
+    "target_branch": "execution/h3-g02-integration-gen2-20261007",
+    "exact_added_path": "src/vip_fvs/multi_source_retrieval.py",
+    "other_new_src_paths_authorized": 0,
+    "verifier_rules_changed": false,
+    "branch_specific_candidate_check": "PENDING_G02_GEN2"
+  },
+  "g02_blockers": {
+    "open_problems": [
+      "H3-G02-A07-BASE-001",
+      "H3-G02-F03-BASE-001"
+    ],
+    "resolved_problems": [
+      "H3-G02-E05-SCOPE-001",
+      "H3-G02-SOURCEAUTH-001"
+    ],
+    "status": "NOT_READY_FOR_G02_MUTATION"
+  },
+  "g03": {
+    "status": "LOCKED",
+    "reason": "HARD_BUILD_DEPENDENCY H3-G02 remains PLANNED; root verify dependencies currently satisfied but no G02 success."
+  },
+  "limitations": [
+    "All current authority roots are VERIFIED; root terminal states do not substitute for G02 exact target-branch closure/parity checks.",
+    "F03 accepted commit diff includes additional H3-F03 control-plane/measurement records; G02 may apply only owner-authorized eight product/test/schema paths plus the six F02 prerequisite paths.",
+    "A07 resolved historical Problem has a stale nested accepted_a06 SHA; current A07 parent and current compatibility evidence bind e81afeff; preserve as historical metadata limitation.",
+    "D05 authority acceptance binds the exact candidate/tree and records two reviews, but individual peer review receipts are not separately path-pinned inline in the acceptance record."
+  ],
+  "analysis_lane_refs": [
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PATH-OVERLAP.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-CONTRACT-DELTA.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PROBLEM-VERIFY-AUDIT.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-INTEGRATION-ORDER.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-PREDECESSOR-CLOSURE.json",
+    ".orchestration/remaining-work/convergence/H3-G01-20261007/generation-005/lanes/G01-H4-AUTHORITY-REFRESH.json"
+  ],
+  "status": "READY_FOR_G02_PREFLIGHT_ONLY; NOT_READY_FOR_G02_MUTATION"
+}
