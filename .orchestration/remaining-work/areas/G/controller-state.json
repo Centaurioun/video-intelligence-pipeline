@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "cdc4896e3ef9c765383d7b024006cdb31af65fb8",
+  "watch_sha": "089c17f8fdc5fba7256085ebf00ef3387cc14b0e",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T04:13:05Z",
+  "last_observed_at_utc": "2026-10-07T04:26:42Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -46,8 +46,17 @@
       "temporal_review": "APPROVE_WITH_SUGGESTION"
     },
     "H3-D05": {
-      "state": "PLANNED",
-      "candidate_sha": null
+      "state": "READY",
+      "candidate_sha": null,
+      "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay.json",
+      "branch": "execution/h3-d05-integration-20261007",
+      "candidate_base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
+      "dependency_heads": {
+        "H3-D02": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+        "H3-D03": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+        "H3-D04": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
+      },
+      "integration_worktree_observed": true
     },
     "H3-E05": {
       "state": "VERIFIED",
@@ -59,7 +68,7 @@
     }
   },
   "gate_result": "NOT_READY",
-  "gate_reason": "H3-A07, H3-B05, H3-C05, H3-E05, and H3-F03 are VERIFIED with current candidate identities. H3-D05 remains PLANNED without an identity; its HARD_BUILD dependency H3-D02 is READY with a batch-008 launch packet but no candidate, while H3-D03 and H3-D04 are VERIFIED. H3-G01 remains gated until D05 is terminal with an immutable candidate identity.",
+  "gate_reason": "H3-A07, H3-B05, H3-C05, H3-E05, and H3-F03 are VERIFIED with current candidate identities. H3-D02 is now VERIFIED at 05283ba6, enabling H3-D05, which is READY with a dependency-bound launch overlay and integration worktree but still has no candidate identity. H3-G01 remains gated until D05 is terminal with an immutable candidate identity.",
   "next_action": "Continue periodic fetches of the authoritative ref and re-read exact root receipts. Launch H3-G01 only after all six required roots satisfy current dependency semantics with immutable candidate identities.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
@@ -80,13 +89,9 @@
   },
   "observed_upstream_d_chain": {
     "H3-D02": {
-      "state": "READY",
-      "candidate_sha": null,
-      "launch_entry_state": "READY",
-      "launch_pack_ref": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D02/overlay.json",
-      "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
-      "branch": "execution/h3-d02-query-modality-20261007"
+      "state": "VERIFIED",
+      "candidate_sha": "05283ba6aee71834c2fdcadfa677549ccbdf8f8c",
+      "candidate_tree": "d43cb7383adc0644c3cede7703c7c3479d2a9a7e"
     },
     "H3-D03": {
       "state": "VERIFIED",
@@ -97,8 +102,10 @@
       "candidate_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
     },
     "H3-D05": {
-      "state": "PLANNED",
-      "candidate_sha": null
+      "state": "READY",
+      "candidate_sha": null,
+      "launch_overlay_ref": ".orchestration/remaining-work/prompts/H3-D05/overlay.json",
+      "branch": "execution/h3-d05-integration-20261007"
     }
   }
 }
