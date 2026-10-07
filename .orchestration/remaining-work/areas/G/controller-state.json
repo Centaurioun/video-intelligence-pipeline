@@ -11,11 +11,11 @@
   },
   "status": "WAITING_EXTERNAL_DEPENDENCY",
   "watch_ref": "refs/heads/controller/remaining-work/authoritative",
-  "watch_sha": "8033e65d070e029df746408cf3740b1b0f87722c",
+  "watch_sha": "72525e3eadf80e8713a95c5c6a2d2643787703de",
   "watch_sha_remote_verified": true,
   "watch_automation_id": "area-g-dependency-watcher",
   "watch_interval": "every_5_minutes",
-  "last_observed_at_utc": "2026-10-07T10:43:00Z",
+  "last_observed_at_utc": "2026-10-07T10:47:00Z",
   "required_terminal_roots": [
     "H3-A07",
     "H3-B05",
@@ -80,9 +80,9 @@
       "candidate_tree": "99676eb6187809ce28ae7829b19246e52288caec"
     }
   },
-  "gate_result": "WAITING_CURRENT_A07_VERIFIED",
-  "gate_reason": "Current authority 8033e65d070e029df746408cf3740b1b0f87722c marks H3-A06 READY with H3-A06-PREDECESSOR-COMPAT-001 removed from blocking open_problem_ids and retained as authorized_problem_ids. A06 still has no candidate generation; H3-A07 remains PLANNED without a current candidate, so G01 remains blocked.",
-  "next_action": "Wait for a fresh exact H3-A06/H3-A07 qualification in current authority. Only after H3-A07 is VERIFIED, rebuild G01 from current exact roots and authority; keep G02 blocked and G03 locked.",
+  "gate_result": "OWNER_BOUNDARY_REQUIRED_A06_LAUNCH_PREFLIGHT",
+  "gate_reason": "Current authority 72525e3eadf80e8713a95c5c6a2d2643787703de marks H3-A06 candidate e81afeff19362c2e39a6b39d991f5843988910bd STALE_IN_FLIGHT: 294 current-bound tests and current-bound feature review PASS, but exact launch preflight failed (FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN) because the authorized accepted-A05 base is not an ancestor of current main. H3-A06-LAUNCH-PREFLIGHT-001 requires owner direction. H3-A07 remains PLANNED without a candidate; G01/G02/G03 stay gated.",
+  "next_action": "Await owner direction on the exact H3-A06-LAUNCH-PREFLIGHT-001 bounded resolution recorded in current authority; then require fresh exact H3-A06/H3-A07 qualification before rebuilding G01.",
   "g01_frozen_core": ".orchestration/remaining-work/prompts/H3-G01/core.md",
   "g01_frozen_core_version": "h3-g01-core-v1.0.0",
   "excluded_scope": {
@@ -125,9 +125,9 @@
   "portfolio_handoff_consumption_ref": ".orchestration/remaining-work/runs/portfolio-controller/area-handoff-consumption-20261007-r6.json",
   "observed_upstream_a_chain": {
     "H3-A06": {
-      "state": "READY",
-      "candidate_sha": null,
-      "candidate_tree": null,
+      "state": "STALE_IN_FLIGHT",
+      "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+      "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
       "owner_authorization_ref": {
         "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
@@ -139,7 +139,15 @@
       "open_problem_ids": [],
       "authorized_problem_ids": [
         "H3-A06-PREDECESSOR-COMPAT-001"
-      ]
+      ],
+      "execution_branch_head": "888a57c206ced52962b046da073f3f222b3b5ad2",
+      "review": "PASS_CURRENT_BOUND_NO_MATERIAL_FINDINGS",
+      "verification": "294 passed; exact candidate tree; current-bound",
+      "preflight": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
+      "blocking_problem_ids": [
+        "H3-A06-LAUNCH-PREFLIGHT-001"
+      ],
+      "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json"
     },
     "H3-A07": {
       "state": "VERIFIED",
@@ -259,10 +267,10 @@
   "g01_matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
   "g01_resolution_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/resolution-plan.json",
   "g02_launch": {
-    "status": "BLOCKED_CURRENT_G01_PLANNED",
+    "status": "BLOCKED_OWNER_BOUNDARY_A06_LAUNCH_PREFLIGHT",
     "base_sha": "1bdf57b423ae84034184b8c4d2c441616c78301f",
     "base_ref": "refs/remotes/origin/main",
-    "authority_sha": "8033e65d070e029df746408cf3740b1b0f87722c",
+    "authority_sha": "72525e3eadf80e8713a95c5c6a2d2643787703de",
     "matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
     "overlay_ref": null,
     "blocked_root": "H3-E05 exact feature review is REVISE for out-of-scope change; new in-scope candidate or scope authority required",
@@ -278,7 +286,8 @@
       "H3-G02-A07-BASE-001",
       "H3-G02-E05-SCOPE-001",
       "H3-G02-F03-BASE-001",
-      "H3-G02-SOURCEAUTH-001"
+      "H3-G02-SOURCEAUTH-001",
+      "H3-A06-LAUNCH-PREFLIGHT-001"
     ],
     "resolution_sha256": "868687e1631039918efa713ef240c6af1aef6e699461668d86453ab301bc03e1",
     "resolved_blocker_ids": [
@@ -286,9 +295,9 @@
     ],
     "lineage_gate": "Retain C05 -> D02 -> D05 exact CLI dependency finding for next G01 generation; no G02 execution until current G01 is VERIFIED.",
     "overlay_sha256": "c0d5ac0b99ca9c440fce4f22a78fabe6a8c7c30b118bb921a0952b05371a9d54",
-    "blocker_record_sha256": "807ba77755a745ffe180af308b9673dae1ca5929390ae39f86a2b6d081918c8c",
+    "blocker_record_sha256": "452e8b320bc62e557106c5c197326a2c98869aceca308f8d7e4001cd97a69ece",
     "current_authority_reconciliation_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-002.json",
-    "current_authority_reconciliation_sha256": "d49828d5df0970b037bad871d28475eed6f08c2183c98bc2ca6600dce8fb8734",
+    "current_authority_reconciliation_sha256": "0e192826a1deee913925d9b3087a844afa8366175036746011295cc609a39a8a",
     "historical_matrix_sha256": "f8bfe82206fa3833496c5cba6039b9edb221cc3da807f4ea59928effeb0f1af2",
     "matrix_current_for_g02": false,
     "historical_overlay_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/launch-overlay-successor-001.json"
@@ -309,10 +318,10 @@
   },
   "current_authority_reconciliation": {
     "ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/authority-reconciliation-002.json",
-    "sha256": "d49828d5df0970b037bad871d28475eed6f08c2183c98bc2ca6600dce8fb8734",
-    "authority_sha": "8033e65d070e029df746408cf3740b1b0f87722c",
+    "sha256": "0e192826a1deee913925d9b3087a844afa8366175036746011295cc609a39a8a",
+    "authority_sha": "72525e3eadf80e8713a95c5c6a2d2643787703de",
     "g02_blocker_ref": ".orchestration/remaining-work/convergence/H3-G02-20261007/authority-blocker-reconciliation-002.json",
-    "g02_blocker_sha256": "807ba77755a745ffe180af308b9673dae1ca5929390ae39f86a2b6d081918c8c",
+    "g02_blocker_sha256": "452e8b320bc62e557106c5c197326a2c98869aceca308f8d7e4001cd97a69ece",
     "matrix_current_for_g02": false,
     "current_a07_state": "PLANNED",
     "current_d05_state": "VERIFIED"

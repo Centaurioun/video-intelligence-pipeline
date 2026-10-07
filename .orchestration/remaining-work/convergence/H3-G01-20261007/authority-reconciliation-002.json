@@ -2,13 +2,13 @@
   "schema_version": "area-g-current-authority-reconciliation.v1",
   "goal_id": "AREA_G_AUTONOMOUS_FINAL_CONVERGENCE_G01_G03",
   "record_id": "AREA-G-AUTHORITY-RECONCILIATION-002",
-  "fetched_at_utc": "2026-10-07T10:43:00Z",
+  "fetched_at_utc": "2026-10-07T10:47:00Z",
   "authority": {
     "ref": "refs/remotes/origin/controller/remaining-work/authoritative",
-    "sha": "8033e65d070e029df746408cf3740b1b0f87722c",
+    "sha": "72525e3eadf80e8713a95c5c6a2d2643787703de",
     "atlas_path": ".orchestration/remaining-work/atlas/atlas.json",
-    "atlas_blob_oid": "348aab51e9600ea41968625506e780a5a36d19b6",
-    "atlas_sha256": "21d441c6664736bde50890d63073367691adf6968d43d8bc90edfcdef4ed6cc4"
+    "atlas_blob_oid": "ece7945aeb0e4b2dbe310e7477f1aeed81f5692e",
+    "atlas_sha256": "1550790183568a21a9ae8ece7d9a9e1315a2702911949e7ca5bc6067206b9cec"
   },
   "current_root_state": {
     "H3-A07": {
@@ -103,8 +103,8 @@
       "candidate_tree": "5653314ba59daa818394f78cc17248478fdf9e5b"
     },
     "H3-A06": {
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "STALE_IN_FLIGHT",
+      "candidate_generation": "e81afeff19362c2e39a6b39d991f5843988910bd",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A06/overlay-owner-authorized-a05-reconciliation-20261007.json",
       "owner_authorization_ref": {
         "path": ".orchestration/remaining-work/runs/portfolio-controller/owner-authorization-a06-a07-predecessor-reconciliation-20261007.json",
@@ -115,7 +115,17 @@
       "open_problem_ids": [],
       "authorized_problem_ids": [
         "H3-A06-PREDECESSOR-COMPAT-001"
-      ]
+      ],
+      "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+      "candidate_branch": "refs/heads/execution/h3-a06-owner-refresh-20261007",
+      "execution_branch_head": "888a57c206ced52962b046da073f3f222b3b5ad2",
+      "review": "PASS_CURRENT_BOUND_NO_MATERIAL_FINDINGS",
+      "verification": "294 passed; exact candidate tree; current-bound",
+      "preflight": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
+      "blocking_problem_ids": [
+        "H3-A06-LAUNCH-PREFLIGHT-001"
+      ],
+      "owner_boundary_ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json"
     }
   },
   "a06_owner_authorization": {
@@ -172,7 +182,7 @@
     "matrix_correction_ref": ".orchestration/remaining-work/convergence/H3-G01-20261007/G01-CORRECTION-001.json",
     "note": "Retain this verified CLI lineage finding for the next G01 generation. It does not satisfy the current A07/G01 prerequisite."
   },
-  "disposition": "WAITING_EXTERNAL_DEPENDENCY: A06 is READY with its explicitly authorized predecessor Problem removed from blocking open_problem_ids and preserved as authorized_problem_ids. A06 has no candidate generation; A07 remains PLANNED without a current candidate, and G01 remains PLANNED. Do not execute G01 or G02 until a fresh exact A07 candidate is VERIFIED and G01 is rebound to current authority.",
+  "disposition": "OWNER_BOUNDARY_REQUIRED: exact H3-A06 candidate e81afeff19362c2e39a6b39d991f5843988910bd on the owner-authorized accepted A05 lineage passed 294 current-bound tests and feature review, but generic launch preflight failed because the base is not an ancestor of current main. Current authority records H3-A06-LAUNCH-PREFLIGHT-001 as OWNER_BOUNDARY_REQUIRED. H3-A07 remains PLANNED without a candidate; do not launch G01/G02/G03 pending owner direction and subsequent fresh current-authority qualification.",
   "g02_open_gates": [
     "H3-A07 current candidate and fresh G01 matrix absent",
     "H3-G02-E05-SCOPE-001",
@@ -180,5 +190,23 @@
     "H3-G02-SOURCEAUTH-001"
   ],
   "g03_unlocked": false,
-  "canonical_main_mutated": false
+  "canonical_main_mutated": false,
+  "a06_launch_preflight_boundary": {
+    "ref": ".orchestration/remaining-work/runs/portfolio-controller/H3-A06-LAUNCH-PREFLIGHT-001.json",
+    "status": "OWNER_BOUNDARY_REQUIRED",
+    "problem_id": "H3-A06-LAUNCH-PREFLIGHT-001",
+    "candidate_sha": "e81afeff19362c2e39a6b39d991f5843988910bd",
+    "candidate_tree": "8653cc1487ff4cccf296018f1bba03388e56f879",
+    "exact_preflight_result": "FAIL_BASE_NOT_ANCESTOR_OF_CURRENT_MAIN",
+    "current_bound_tests": "294 passed; exact candidate tree; current-bound",
+    "current_bound_feature_review": "PASS_CURRENT_BOUND_NO_MATERIAL_FINDINGS",
+    "owner_action_required": true,
+    "bounded_resolution": "Authorize an exact H3-A06 predecessor-lineage exception in the launch preflight, bound to the current owner authorization, accepted A05 SHA/tree, unchanged H3-A06 core/contracts and no canonical-main integration; or direct another permitted exact base.",
+    "affected_descendants": [
+      "H3-A07",
+      "H3-G01",
+      "H3-G02",
+      "H3-G03"
+    ]
+  }
 }
